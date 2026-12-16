@@ -299,6 +299,10 @@ fn tick() {
             }
         },
     };
+    // The story's holds on place categories, released in their holders' own scopes: entered
+    // from here, outside the framework's.
+    // SAFETY: as above; the owner has started.
+    unsafe { crate::places::holds(image) };
     // SAFETY: as above.
     let verified = state.verified;
     if let Err(error) = unsafe {

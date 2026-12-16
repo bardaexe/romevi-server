@@ -175,7 +175,7 @@ street events. Each is a switch: `on` or `off` (also `1`/`0`, `true`/`false`, `y
 
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
-| [`set map_revealed on\|off`](ref:setting/map_revealed) | The whole map uncovered: no fog on the radar or the pause map | on | live |
+| [`set map_revealed on\|off`](ref:setting/map_revealed) | The whole map uncovered: no fog on the radar or the pause map. Off fogs the map again, places already visited included | on | live |
 | [`set map_idle_entry on\|off`](ref:setting/map_idle_entry) | Keeps the game's own "Explore Leonida" entry on the map. Off removes it | off | live |
 
 **Places.** One switch per kind of place. A place that is on is open: it has its blip and its
@@ -216,18 +216,29 @@ set atms off
 
 A change on the console reaches every game within a few seconds.
 
-**The map works today.** With `map_revealed on` each player's radar and pause map have no fog
-once they are in the world; turned off, the fog comes back within a few seconds. With
+**The map works today.** With `map_revealed on` each game uncovers the whole map once the player
+is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
+there, on the radar and the pause map alike. It does so once per session, and again when you turn
+the setting on. Turned off, the map is fogged again within a few seconds, and that includes the
+places the player has already visited: they are uncovered again by going there. With
 `map_idle_entry off` the game's "Explore Leonida" entry, which the game shows when it has nothing
 else on offer, is not on the map. Each game checks the game's own code first and changes nothing
-it does not recognise: its log (`framework.log`) says so in a `map:` line.
+it does not recognise. Its log (`framework.log`) says what it did in `map:` lines, such as
+`map: fog of war revealed (… regions opened, … points checked)`.
 
-**The places are not yet active.** Their switches are read and sent to every game today, but no
-place opens yet. A kind of place opens in a later update, once everything bought there goes
-through your server and every other player sees it: what a player wears, the weapons they
-carry, how their car looks. Until then every place stays as it is in the game today, whatever its
-switch says. `real_estate` stays off by default even then: buying a home needs the server to
-keep who owns which house, which is a feature of its own.
+**Place icons.** The game's own story keeps whole kinds of places off the map until its missions
+open them: cash machines, shops, property and a few more. In ROME VI the story never gets that
+far, so each game lifts those holds once the player is in the world, and lifts them again if the
+story holds them again. A kind whose switch is off is left held: `atms off` keeps cash machines
+held, `real_estate off` keeps property held, and the shops stay held only when every shop switch
+is off. The game's log says what was held and what was lifted in `places:` lines.
+
+**The places themselves are not yet active.** Their switches are read and sent to every game
+today, but no place opens yet. A kind of place opens in a later update, once everything bought
+there goes through your server and every other player sees it: what a player wears, the weapons
+they carry, how their car looks. Until then, apart from the icons above, every place works as it
+does in the game today, whatever its switch says. `real_estate` stays off by default even then:
+buying a home needs the server to keep who owns which house, which is a feature of its own.
 
 ## Fights
 

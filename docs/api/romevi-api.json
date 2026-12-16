@@ -18114,7 +18114,7 @@
     {
       "id": "ref:setting/map_revealed",
       "name": "map_revealed",
-      "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map.",
+      "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map. Turned off, the map is fogged again, places already visited included.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -19028,7 +19028,7 @@
     {
       "id": "ref:convar/map_revealed",
       "name": "map_revealed",
-      "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map.",
+      "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map. Turned off, the map is fogged again, places already visited included.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/map_revealed"

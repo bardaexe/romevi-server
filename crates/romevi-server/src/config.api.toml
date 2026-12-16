@@ -359,7 +359,7 @@ example = "32"
 
 [[setting]]
 name = "map_revealed"
-summary = "The whole map uncovered in every player's game: no fog on the radar or the pause map."
+summary = "The whole map uncovered in every player's game: no fog on the radar or the pause map. Turned off, the map is fogged again, places already visited included."
 example = "off"
 
 [[setting]]
