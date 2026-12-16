@@ -243,3 +243,53 @@ fn a_tick_without_time_runs_no_thread() {
     assert_eq!(printed, ["one", "two"]);
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
 }
+
+/// A budget no tick of these small scripts runs out of: every resource gets its turn.
+const AMPLE_BUDGET: Duration = Duration::from_secs(3600);
+
+/// A resource whose thread tells `core` each time it runs.
+fn taking_turns(name: &str) -> CachedResource {
+    let script = format!(
+        "Thread.Create(function() local turn = Resource.Import('core').Turn \
+         while true do Thread.Wait(0) turn('{name}') end end)"
+    );
+    bundle(name, &script)
+}
+
+/// The resources whose threads ran in the last tick, in the order they ran.
+fn turns(runtime: &mut Runtime) -> Vec<String> {
+    logs(runtime);
+    runtime.command(0, "turns", true).unwrap();
+    logs(runtime)
+}
+
+/// A tick runs the resources in name order, not the order they started in, and a resource that
+/// stops or starts between ticks leaves or joins that order.
+#[test]
+fn a_tick_runs_the_resources_in_name_order() {
+    let mut runtime = Runtime::new();
+    runtime
+        .start(&bundle(
+            "core",
+            r#"
+            local seen = {}
+            Resource.Export('Turn', function(name) seen[#seen + 1] = name end)
+            Command.Register('turns', function() print(table.concat(seen, ' ')) seen = {} end)
+            "#,
+        ))
+        .unwrap();
+    for name in ["charlie", "alpha", "bravo"] {
+        runtime.start(&taking_turns(name)).unwrap();
+    }
+    runtime.tick(Duration::from_millis(10), AMPLE_BUDGET);
+    turns(&mut runtime);
+    runtime.tick(Duration::from_millis(20), AMPLE_BUDGET);
+    assert_eq!(turns(&mut runtime), ["alpha bravo charlie"]);
+    runtime.stop("bravo").unwrap();
+    runtime.start(&taking_turns("able")).unwrap();
+    runtime.tick(Duration::from_millis(30), AMPLE_BUDGET);
+    turns(&mut runtime);
+    runtime.tick(Duration::from_millis(40), AMPLE_BUDGET);
+    assert_eq!(turns(&mut runtime), ["able alpha charlie"]);
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}

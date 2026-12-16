@@ -12,6 +12,8 @@ mod resource;
 #[allow(clippy::module_inception)]
 mod runtime;
 mod tick;
+#[cfg(test)]
+mod tick_tests;
 
 pub use outbound::*;
 pub use players::*;
