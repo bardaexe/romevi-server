@@ -265,10 +265,10 @@ fn on_damage(image: &Image, info: u64, response: u64) {
     let Some(damage) = Damage::read(image, places, info, response) else {
         return;
     };
-    let cx = context(image);
+    let now = context(image);
     let (decision, observe) = {
         let mut policy = policy();
-        (policy.decide_damage(&damage, &cx), policy.observe.damage)
+        (policy.decide_damage(&damage, &now), policy.observe.damage)
     };
     match decision.verdict {
         Verdict::Allow => {}
@@ -322,13 +322,13 @@ fn on_explosion(image: &Image, args: u64, projectile: u64) -> bool {
     let Some(explosion) = Explosion::read(image, args, projectile) else {
         return true;
     };
-    let cx = context(image);
+    let now = context(image);
     let near = near_local_player(image, Some(explosion.position), 0, BLAST_NEAR);
     let (verdict, observe) = {
         let mut policy = policy();
-        let verdict = policy.decide_explosion(&explosion, &cx);
+        let verdict = policy.decide_explosion(&explosion, &now);
         if verdict != Verdict::Block && near {
-            policy.blast_near(cx.frame + BLAST_FRAMES);
+            policy.blast_near(now.frame + BLAST_FRAMES);
         }
         (verdict, policy.observe.explosion)
     };
@@ -342,7 +342,7 @@ fn on_explosion(image: &Image, args: u64, projectile: u64) -> bool {
         record(Event::Explosion {
             explosion,
             verdict,
-            ordered: cx.ordered,
+            ordered: now.ordered,
         });
     }
     verdict != Verdict::Block
@@ -372,13 +372,13 @@ fn on_fire(image: &Image, target: FireTarget, params: u64) -> bool {
     let Some(fire) = Fire::read(image, target, params) else {
         return true;
     };
-    let cx = context(image);
+    let now = context(image);
     let near = near_local_player(image, fire.position, fire.entity, FIRE_NEAR);
     let (verdict, observe) = {
         let mut policy = policy();
-        let verdict = policy.decide_fire(&fire, &cx);
+        let verdict = policy.decide_fire(&fire, &now);
         if verdict != Verdict::Block && near {
-            policy.blast_near(cx.frame + BLAST_FRAMES);
+            policy.blast_near(now.frame + BLAST_FRAMES);
         }
         (verdict, policy.observe.fire)
     };
@@ -386,7 +386,7 @@ fn on_fire(image: &Image, target: FireTarget, params: u64) -> bool {
         record(Event::Fire {
             fire,
             verdict,
-            ordered: cx.ordered,
+            ordered: now.ordered,
         });
     }
     verdict != Verdict::Block
@@ -452,8 +452,8 @@ fn near_local_player(image: &Image, at: Option<[f32; 3]>, entity: u64, reach: f3
     let Some(at) = at.or_else(|| crate::player::position_of(image, entity)) else {
         return false;
     };
-    let d: f32 = (0..3).map(|i| (at[i] - me.position[i]).powi(2)).sum();
-    d.sqrt() <= reach
+    let distance_squared: f32 = (0..3).map(|i| (at[i] - me.position[i]).powi(2)).sum();
+    distance_squared.sqrt() <= reach
 }
 
 /// Whether a replaced call goes ahead: yes while the hooks are off, and when deciding panics.
