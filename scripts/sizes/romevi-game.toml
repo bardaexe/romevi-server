@@ -9,9 +9,3 @@ exempt = [
     "crates/romevi-game/src/prompts.rs",
     "crates/romevi-game/src/ui/**",
 ]
-
-[[exception]]
-path = "crates/romevi-game/src/hooks/mod.rs"
-what = "file"
-size = 340
-reason = "today"
