@@ -9,5 +9,4 @@ pub(crate) mod money;
 pub(crate) mod objects;
 pub(crate) mod peds;
 pub(crate) mod streets;
-pub(crate) mod sync;
 pub(crate) mod vehicles;

@@ -11,6 +11,7 @@ pub(crate) mod lobby;
 pub(crate) mod ops;
 mod questions;
 pub(crate) mod server;
+mod sync;
 pub(crate) use crate::world::roster::Requester;
 pub(crate) use hub::Hub;
 pub(crate) use lobby::{Lobby, Seat, SeatLink};

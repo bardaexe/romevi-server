@@ -14,12 +14,6 @@ size = 108
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/app/ops/sync.rs"
-what = "fn answer_sync"
-size = 134
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/auth/portal.rs"
 what = "fn verify"
 size = 89
@@ -148,7 +142,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/entity_api.rs"
 what = "file"
-size = 1073
+size = 1072
 reason = "today"
 
 [[exception]]

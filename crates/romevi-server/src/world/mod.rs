@@ -24,6 +24,7 @@ pub(crate) mod routing;
 pub(crate) mod rules;
 pub(crate) mod service;
 pub(crate) mod streets;
+pub(crate) mod sync;
 pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) use service::{Service, Settings};
