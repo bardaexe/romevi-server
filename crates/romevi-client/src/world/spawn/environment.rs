@@ -49,12 +49,17 @@ pub(super) const SET_EVERY: std::time::Duration = std::time::Duration::from_secs
 /// The server's clock runs this many times faster than real time.
 pub(super) const CLOCK_RATE: u64 = 30;
 
+/// Seconds in a day, an hour and a minute.
+const SECONDS_PER_DAY: u64 = 86_400;
+const SECONDS_PER_HOUR: u32 = 3600;
+const SECONDS_PER_MINUTE: u32 = 60;
+
 /// The time of day (seconds after midnight) `elapsed` after a reading of `seconds`.
 pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration) -> u32 {
     let advanced = u64::from(seconds)
         + elapsed.as_secs() * CLOCK_RATE
         + u64::from(elapsed.subsec_millis()) * CLOCK_RATE / 1000;
-    (advanced % 86_400) as u32
+    (advanced % SECONDS_PER_DAY) as u32
 }
 
 /// Carry the server's world settings out; once a frame. Nothing before the server sent them.
@@ -66,24 +71,8 @@ pub(crate) fn environment(game: &crate::game::Game) {
         return;
     };
     let now = reading(&world);
-    let (elapsed, changed) = match RECEIVED.lock() {
-        Ok(mut received) => {
-            let before = received.as_ref().map(|(seen, _)| seen.clone());
-            let fresh = before.as_ref() != Some(&now);
-            if fresh {
-                *received = Some((now.clone(), std::time::Instant::now()));
-            }
-            // Another routing bucket or weather: set at once, not at the next second.
-            let changed = before
-                .is_some_and(|(_, _, _, bucket, weather, _)| (bucket, weather) != (now.3, now.4));
-            (
-                received
-                    .as_ref()
-                    .map_or(std::time::Duration::ZERO, |(_, at)| at.elapsed()),
-                changed,
-            )
-        }
-        Err(_) => return,
+    let Some((elapsed, changed)) = received(&now) else {
+        return;
     };
     if changed && let Ok(mut at) = SET_AT.lock() {
         *at = None;
@@ -110,9 +99,9 @@ pub(crate) fn environment(game: &crate::game::Game) {
     game.run(
         "SET_CLOCK_TIME",
         &[
-            json!(seconds / 3600),
-            json!(seconds / 60 % 60),
-            json!(seconds % 60),
+            json!(seconds / SECONDS_PER_HOUR),
+            json!(seconds / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE),
+            json!(seconds % SECONDS_PER_MINUTE),
             json!(false),
         ],
     );
@@ -124,23 +113,52 @@ pub(crate) fn environment(game: &crate::game::Game) {
         due
     });
     if due {
-        if world.weather != 0 {
-            game.run(
-                "SET_CURR_WEATHER_STATE",
-                &[
-                    json!(world.weather),
-                    json!(world.weather),
-                    json!(0.0),
-                    json!(true),
-                ],
-            );
+        weather_and_wanted(game, &world);
+    }
+}
+
+/// `now`, the server's latest settings, noted: how long ago they came, and whether the routing
+/// bucket or the weather changed with them. `None` when the note cannot be read.
+fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
+    match RECEIVED.lock() {
+        Ok(mut received) => {
+            let before = received.as_ref().map(|(seen, _)| seen.clone());
+            let fresh = before.as_ref() != Some(now);
+            if fresh {
+                *received = Some((now.clone(), std::time::Instant::now()));
+            }
+            // Another routing bucket or weather: set at once, not at the next second.
+            let changed = before
+                .is_some_and(|(_, _, _, bucket, weather, _)| (bucket, weather) != (now.3, now.4));
+            Some((
+                received
+                    .as_ref()
+                    .map_or(std::time::Duration::ZERO, |(_, at)| at.elapsed()),
+                changed,
+            ))
         }
-        game.run("SET_MAX_WANTED_LEVEL", &[json!(0)]);
-        if let Some(player) = game.int("PLAYER_ID", &[]) {
-            game.run(
-                "CLEAR_PLAYER_WANTED_LEVEL",
-                &[json!(format!("{:032X}", player as u32))],
-            );
-        }
+        Err(_) => None,
+    }
+}
+
+/// The server's weather (`0`: the game's own) and no wanted level, set again every [`SET_EVERY`].
+fn weather_and_wanted(game: &crate::game::Game, world: &romevi_session::shared_world::Environment) {
+    if world.weather != 0 {
+        game.run(
+            "SET_CURR_WEATHER_STATE",
+            &[
+                json!(world.weather),
+                json!(world.weather),
+                json!(0.0),
+                json!(true),
+            ],
+        );
+    }
+    game.run("SET_MAX_WANTED_LEVEL", &[json!(0)]);
+    if let Some(player) = game.int("PLAYER_ID", &[]) {
+        game.run(
+            "CLEAR_PLAYER_WANTED_LEVEL",
+            &[json!(format!("{:032X}", player as u32))],
+        );
     }
 }

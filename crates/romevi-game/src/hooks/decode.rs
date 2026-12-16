@@ -7,6 +7,10 @@
 
 use super::sites::field;
 use crate::image::Image;
+use crate::pools::{
+    GENERATION, GENERATION_SHIFT, HANDLE_GENERATION, KIND_MASK, KIND_SHIFT, NOBODY, SLOT_MASK,
+    TAG_BITS,
+};
 
 /// Guarded reads of the game's memory.
 pub trait Memory {
@@ -97,29 +101,33 @@ pub fn handle_of(memory: &impl Memory, pools: u64, entity: u64) -> Option<u32> {
     let kind = memory.u8(entity + field::entity::KIND)?;
     let pool = memory.u64(pools + u64::from(kind) * 8)?;
     let base = memory.u64(pool)?;
-    let stride = u64::from(memory.u32(pool + 8)?);
+    let stride = u64::from(memory.u32(pool + field::pool::STRIDE)?);
     if stride == 0 || entity < base {
         return None;
     }
-    let slot = (((entity - base) / stride) & 0x1_FFFF) as u32;
-    let generations = memory.u64(pool + 0x28)?;
+    let slot = (((entity - base) / stride) & u64::from(SLOT_MASK)) as u32;
+    let generations = memory.u64(pool + field::pool::WORDS)?;
     let generation = memory.u32(generations + u64::from(slot) * 4)?;
-    Some(u32::from(kind & 0x1F) << 17 | slot | (generation & 0x7FE_0000) << 5)
+    Some(
+        u32::from(kind & KIND_MASK as u8) << KIND_SHIFT
+            | slot
+            | (generation & GENERATION) << GENERATION_SHIFT,
+    )
 }
 
 /// The entity a pool handle names, if its slot still holds that generation.
 pub fn entity_of(memory: &impl Memory, pools: u64, handle: u32) -> Option<u64> {
-    if handle == 0 || handle & 0x1_FFFF == 0x1_FFFF {
+    if handle == 0 || handle & SLOT_MASK == NOBODY {
         return None;
     }
-    let kind = (handle >> 17) & 0x1F;
-    let slot = handle & 0x1_FFFF;
+    let kind = (handle >> KIND_SHIFT) & KIND_MASK;
+    let slot = handle & SLOT_MASK;
     let pool = memory.u64(pools + u64::from(kind) * 8)?;
     let base = memory.u64(pool)?;
-    let stride = u64::from(memory.u32(pool + 8)?);
-    let generations = memory.u64(pool + 0x28)?;
+    let stride = u64::from(memory.u32(pool + field::pool::STRIDE)?);
+    let generations = memory.u64(pool + field::pool::WORDS)?;
     let generation = memory.u32(generations + u64::from(slot) * 4)?;
-    ((generation & 0x7FE_0000) << 5 == handle & 0xFFC0_0000)
+    ((generation & GENERATION) << GENERATION_SHIFT == handle & HANDLE_GENERATION)
         .then_some(base + u64::from(slot) * stride)
 }
 
@@ -133,35 +141,44 @@ pub fn entity_of(memory: &impl Memory, pools: u64, handle: u32) -> Option<u64> {
 /// through its type: the child's bone index, then that bone's tag. (Other kinds take another
 /// path, through a table this does not follow.)
 pub fn bone_of(memory: &impl Memory, level: u64, component: u64) -> Option<u32> {
-    use field::component as f;
     let handle = component as u32;
     let child = (component >> 32) as u16;
-    if handle == 0 || child == 0xFFFF || child == 0xFFFE {
+    if handle == 0
+        || child == field::component::NO_COMPONENT
+        || child == field::component::REFUSED_COMPONENT
+    {
         return None;
     }
-    let instances = memory.u64(memory.u64(level)? + f::LEVEL_INSTANCES)?;
-    let entry = instances + u64::from(handle & 0xFFFF) * f::ENTRY_STRIDE;
-    let generation = memory.bytes::<2>(entry + f::ENTRY_GENERATION)?;
-    if u16::from_le_bytes(generation) != (handle >> 16) as u16 {
+    let instances = memory.u64(memory.u64(level)? + field::component::LEVEL_INSTANCES)?;
+    let entry = instances
+        + u64::from(handle & field::component::LEVEL_SLOT_MASK) * field::component::ENTRY_STRIDE;
+    let generation = memory.bytes::<2>(entry + field::component::ENTRY_GENERATION)?;
+    if u16::from_le_bytes(generation) != (handle >> field::component::LEVEL_GENERATION_SHIFT) as u16
+    {
         return None;
     }
     let instance = memory.u64(entry)?;
-    if instance == 0 || memory.u32(instance + f::INSTANCE_HANDLE)? != handle {
+    if instance == 0 || memory.u32(instance + field::component::INSTANCE_HANDLE)? != handle {
         return None;
     }
-    let kind = memory.u8(instance + f::INSTANCE_KIND)?;
-    if kind & !1 != 2 && !(11..17).contains(&kind) {
+    let kind = memory.u8(instance + field::component::INSTANCE_KIND)?;
+    if kind & !1 != field::component::BONED_KIND_PAIR
+        && !field::component::BONED_KINDS.contains(&kind)
+    {
         return None;
     }
-    let kind_of = memory.u64(instance + f::INSTANCE_TYPE)?;
-    let children = memory.u64(kind_of + f::TYPE_CHILDREN)?;
-    let bone = memory.bytes::<2>(children + u64::from(child) * f::CHILD_STRIDE + f::CHILD_BONE)?;
+    let kind_of = memory.u64(instance + field::component::INSTANCE_TYPE)?;
+    let children = memory.u64(kind_of + field::component::TYPE_CHILDREN)?;
+    let bone = memory.bytes::<2>(
+        children + u64::from(child) * field::component::CHILD_STRIDE + field::component::CHILD_BONE,
+    )?;
     let bone = i16::from_le_bytes(bone);
     if bone < 0 {
         return None;
     }
-    let bones = memory.u64(kind_of + f::TYPE_BONES)?;
-    let tag = memory.u32(bones + bone as u64 * f::BONE_STRIDE + f::BONE_TAG)?;
+    let bones = memory.u64(kind_of + field::component::TYPE_BONES)?;
+    let tag = memory
+        .u32(bones + bone as u64 * field::component::BONE_STRIDE + field::component::BONE_TAG)?;
     (tag != 0).then_some(tag)
 }
 
@@ -193,23 +210,22 @@ impl Damage {
         info: u64,
         response: u64,
     ) -> Option<Damage> {
-        use field::damage as f;
-        let inflictor_handle = memory.u32(info + f::INFLICTOR)?;
+        let inflictor_handle = memory.u32(info + field::damage::INFLICTOR)?;
         let inflictor = entity_of(memory, pools, inflictor_handle)
             .map(|a| Entity::read(memory, a))
             .unwrap_or(Entity::NONE);
-        let component = memory.u64(info + f::COMPONENT)?;
+        let component = memory.u64(info + field::damage::COMPONENT)?;
         Some(Damage {
             info,
             response,
-            victim: Entity::read(memory, memory.u64(info + f::VICTIM)?),
+            victim: Entity::read(memory, memory.u64(info + field::damage::VICTIM)?),
             inflictor_handle,
             inflictor,
-            weapon: memory.u32(info + f::WEAPON)?,
+            weapon: memory.u32(info + field::damage::WEAPON)?,
             component,
             bone: bone_of(memory, level, component),
-            amount: memory.f32(info + f::AMOUNT)?,
-            flags: memory.u64(info + f::FLAGS)?,
+            amount: memory.f32(info + field::damage::AMOUNT)?,
+            flags: memory.u64(info + field::damage::FLAGS)?,
         })
     }
 }
@@ -234,17 +250,16 @@ pub struct Explosion {
 
 impl Explosion {
     pub fn read(memory: &impl Memory, args: u64, projectile: u64) -> Option<Explosion> {
-        use field::explosion as f;
         Some(Explosion {
             args,
-            kind: memory.u32(args + f::KIND)?,
-            position: memory.vec3(args + f::POSITION)?,
-            source: memory.u64(args + f::SOURCE)?,
-            owner: memory.u64(args + f::OWNER)?,
-            damage_scale: memory.f32(args + f::DAMAGE_SCALE)?,
-            camera_shake: memory.f32(args + f::CAMERA_SHAKE)?,
-            audible: memory.u8(args + f::AUDIBLE)? != 0,
-            invisible: memory.u8(args + f::INVISIBLE)? != 0,
+            kind: memory.u32(args + field::explosion::KIND)?,
+            position: memory.vec3(args + field::explosion::POSITION)?,
+            source: memory.u64(args + field::explosion::SOURCE)?,
+            owner: memory.u64(args + field::explosion::OWNER)?,
+            damage_scale: memory.f32(args + field::explosion::DAMAGE_SCALE)?,
+            camera_shake: memory.f32(args + field::explosion::CAMERA_SHAKE)?,
+            audible: memory.u8(args + field::explosion::AUDIBLE)? != 0,
+            invisible: memory.u8(args + field::explosion::INVISIBLE)? != 0,
             projectile,
         })
     }
@@ -272,12 +287,11 @@ pub struct Fire {
 
 impl Fire {
     pub fn read(memory: &impl Memory, target: FireTarget, params: u64) -> Option<Fire> {
-        use field::fire as f;
         let (entity, position) = match target {
-            FireTarget::World => (0, Some(memory.vec3(params + f::WORLD_POSITION)?)),
-            FireTarget::Ped => (memory.u64(params + f::PED_ENTITY)?, None),
-            FireTarget::Vehicle => (memory.u64(params + f::VEHICLE_ENTITY)?, None),
-            FireTarget::Object => (memory.u64(params + f::OBJECT_ENTITY)?, None),
+            FireTarget::World => (0, Some(memory.vec3(params + field::fire::WORLD_POSITION)?)),
+            FireTarget::Ped => (memory.u64(params + field::fire::PED_ENTITY)?, None),
+            FireTarget::Vehicle => (memory.u64(params + field::fire::VEHICLE_ENTITY)?, None),
+            FireTarget::Object => (memory.u64(params + field::fire::OBJECT_ENTITY)?, None),
         };
         Some(Fire {
             params,
@@ -303,7 +317,7 @@ impl Projectile {
     pub fn read(memory: &impl Memory, rcx: u64, r8: u64, owner: u64) -> Option<Projectile> {
         Some(Projectile {
             component: rcx,
-            entity: memory.u64(rcx + 8)? & !0xF,
+            entity: memory.u64(rcx + field::projectile::ENTITY)? & !TAG_BITS,
             owner,
             weapon: r8 as u32,
         })
@@ -321,16 +335,15 @@ pub struct Shot {
 
 impl Shot {
     pub fn read(memory: &impl Memory, weapon: u64, params: u64) -> Option<Shot> {
-        use field::shot as f;
         let point = |at: u64| match memory.u64(params + at) {
             Some(0) | None => None,
             Some(p) => memory.vec3(p),
         };
         Some(Shot {
             weapon,
-            shooter: memory.u64(params + f::SHOOTER)?,
-            muzzle: point(f::MUZZLE),
-            end: point(f::END),
+            shooter: memory.u64(params + field::shot::SHOOTER)?,
+            muzzle: point(field::shot::MUZZLE),
+            end: point(field::shot::END),
         })
     }
 }

@@ -3,7 +3,7 @@
 
 //! A native's arguments laid out for its handler, and what it gave back.
 
-use super::kinds::{Kind, Native, Pointee};
+use super::kinds::{Kind, Native, Parameter, Pointee};
 use super::prepare::{MAX_TEXT, Out, guid, mistake, model, out, vector, whole};
 use super::scratch::{ALIGN, Exhausted, Scratch};
 use serde_json::{Value, json};
@@ -19,6 +19,8 @@ const OUT_CELLS: usize = 64;
 pub const CALL_CELLS: usize = 64;
 /// Buffers one call can have: more than any native has pointer parameters.
 pub(super) const MAX_OUTS: usize = 8;
+/// The bytes of one cell: a 64-bit word.
+const CELL_BYTES: usize = size_of::<u64>();
 
 /// Why a call could not be laid out.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -44,13 +46,13 @@ impl Native {
     pub fn scratch_bytes(&self) -> usize {
         let block = |bytes: usize| bytes.max(1).next_multiple_of(ALIGN);
         let text = block(MAX_TEXT + 1);
-        block((CALL_CELLS + RESULT_CELLS) * 8)
+        block((CALL_CELLS + RESULT_CELLS) * CELL_BYTES)
             + self
                 .parameters
                 .iter()
                 .map(|parameter| match parameter.kind {
                     Kind::Text => text,
-                    Kind::Pointer(_) => text.max(block(OUT_CELLS * 8)),
+                    Kind::Pointer(_) => text.max(block(OUT_CELLS * CELL_BYTES)),
                     Kind::Int if parameter.written == "Any" => text,
                     _ => 0,
                 })
@@ -116,7 +118,7 @@ impl Call<'_> {
 
     /// A zeroed buffer for the native to write into: its address.
     fn buffer(&mut self, wanted: Out) -> Result<u64, Failure> {
-        let block = self.scratch.take(OUT_CELLS * 8)?.cast::<u64>();
+        let block = self.scratch.take(OUT_CELLS * CELL_BYTES)?.cast::<u64>();
         let free = self
             .outs
             .iter_mut()
@@ -221,7 +223,9 @@ pub fn marshal<'a>(
     if native.cells() > CALL_CELLS {
         return Err(format!("{} takes more cells than a call has", native.name).into());
     }
-    let cells = scratch.take((CALL_CELLS + RESULT_CELLS) * 8)?.cast::<u64>();
+    let cells = scratch
+        .take((CALL_CELLS + RESULT_CELLS) * CELL_BYTES)?
+        .cast::<u64>();
     // From here on, an early return drops the call, which gives the scratch back.
     let mut call = Call {
         native,
@@ -234,74 +238,93 @@ pub fn marshal<'a>(
         outs: [None; MAX_OUTS],
     };
     for (index, (parameter, value)) in native.parameters.iter().zip(args).enumerate() {
-        let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
-        let string = |call: &mut Call, text: &str| -> Result<u64, Failure> {
-            if text.len() > MAX_TEXT || text.contains('\0') {
-                return Err(wrong());
-            }
-            call.text(text)
-        };
-        match parameter.kind {
-            Kind::Int | Kind::Int32 => match value {
-                Value::String(text) if parameter.written == "Any" => {
-                    let address = string(&mut call, text)?;
-                    call.push(address);
-                }
-                Value::Number(number) if parameter.written == "Any" && whole(value).is_none() => {
-                    let number = number.as_f64().ok_or_else(wrong)?;
-                    call.push_number((number as f32).to_bits());
-                }
-                Value::Number(_) => call.push_number(whole(value).ok_or_else(wrong)? as u32),
-                _ => return Err(wrong()),
-            },
-            Kind::Hash64 => call.push(
-                match value {
-                    Value::String(_) if parameter.takes_model() => model(value),
-                    Value::Number(_) => whole(value),
-                    _ => None,
-                }
-                .ok_or_else(wrong)?,
-            ),
-            Kind::Bool => call.push(u64::from(value.as_bool().ok_or_else(wrong)?)),
-            Kind::Float => call.push(float(value.as_f64().ok_or_else(wrong)? as f32)),
-            Kind::Hash => call.push(
-                value
-                    .as_u64()
-                    .and_then(|hash| u32::try_from(hash).ok())
-                    .map(u64::from)
-                    .ok_or_else(wrong)?,
-            ),
-            Kind::Guid => {
-                let guid = match value {
-                    Value::Null | Value::String(_) => guid(value).ok_or_else(wrong)?,
-                    _ => return Err(wrong()),
-                };
-                call.push(guid as u64);
-                call.push((guid >> 64) as u64);
-            }
-            Kind::Vector => {
-                let [x, y, z] = vector(value).ok_or_else(wrong)?;
-                call.push(float(x) | (float(y) << 32));
-                call.push(float(z));
-            }
-            Kind::Text => {
-                let address = string(&mut call, value.as_str().ok_or_else(wrong)?)?;
-                call.push(address);
-            }
-            Kind::Pointer(declared) => match value {
-                Value::String(text) => {
-                    let address = string(&mut call, text)?;
-                    call.push(address);
-                }
-                _ => {
-                    let wanted = out(value, declared)?.ok_or_else(wrong)?;
-                    let address = call.buffer(wanted)?;
-                    call.push(address);
-                }
-            },
-        }
+        push_argument(&mut call, native, index, parameter, value)?;
     }
     Ok(call)
+}
+
+/// Lays out argument `index` of `native` in the call's cells.
+fn push_argument(
+    call: &mut Call<'_>,
+    native: &Native,
+    index: usize,
+    parameter: &Parameter,
+    value: &Value,
+) -> Result<(), Failure> {
+    let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
+    match parameter.kind {
+        Kind::Int | Kind::Int32 => match value {
+            Value::String(text) if parameter.written == "Any" => {
+                let address = text_address(call, wrong, text)?;
+                call.push(address);
+            }
+            Value::Number(number) if parameter.written == "Any" && whole(value).is_none() => {
+                let number = number.as_f64().ok_or_else(wrong)?;
+                call.push_number((number as f32).to_bits());
+            }
+            Value::Number(_) => call.push_number(whole(value).ok_or_else(wrong)? as u32),
+            _ => return Err(wrong()),
+        },
+        Kind::Hash64 => call.push(
+            match value {
+                Value::String(_) if parameter.takes_model() => model(value),
+                Value::Number(_) => whole(value),
+                _ => None,
+            }
+            .ok_or_else(wrong)?,
+        ),
+        Kind::Bool => call.push(u64::from(value.as_bool().ok_or_else(wrong)?)),
+        Kind::Float => call.push(float(value.as_f64().ok_or_else(wrong)? as f32)),
+        Kind::Hash => call.push(
+            value
+                .as_u64()
+                .and_then(|hash| u32::try_from(hash).ok())
+                .map(u64::from)
+                .ok_or_else(wrong)?,
+        ),
+        Kind::Guid => {
+            let guid = match value {
+                Value::Null | Value::String(_) => guid(value).ok_or_else(wrong)?,
+                _ => return Err(wrong()),
+            };
+            call.push(guid as u64);
+            call.push((guid >> 64) as u64);
+        }
+        Kind::Vector => {
+            let [x, y, z] = vector(value).ok_or_else(wrong)?;
+            call.push(float(x) | (float(y) << 32));
+            call.push(float(z));
+        }
+        Kind::Text => {
+            let address = text_address(call, wrong, value.as_str().ok_or_else(wrong)?)?;
+            call.push(address);
+        }
+        Kind::Pointer(declared) => match value {
+            Value::String(text) => {
+                let address = text_address(call, wrong, text)?;
+                call.push(address);
+            }
+            _ => {
+                let wanted = out(value, declared)?.ok_or_else(wrong)?;
+                let address = call.buffer(wanted)?;
+                call.push(address);
+            }
+        },
+    }
+    Ok(())
+}
+
+/// A text argument copied into the call's scratch: its address. Too long a text, or one with
+/// a NUL in it, is `wrong`.
+fn text_address(
+    call: &mut Call<'_>,
+    wrong: impl Fn() -> Failure,
+    text: &str,
+) -> Result<u64, Failure> {
+    if text.len() > MAX_TEXT || text.contains('\0') {
+        return Err(wrong());
+    }
+    call.text(text)
 }
 
 fn read(kind: Kind, cells: &[u64]) -> Value {

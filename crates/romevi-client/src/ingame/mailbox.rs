@@ -19,6 +19,8 @@ const INBOX: usize = 4096;
 const OUTBOX: usize = 4096;
 /// Page calls waiting for the game's frame.
 const CALLBACKS: usize = 256;
+/// HTTP's "too many requests", for a callback past [`CALLBACKS`].
+const TOO_MANY_REQUESTS: u16 = 429;
 
 #[derive(Default)]
 struct Mailbox {
@@ -61,7 +63,7 @@ pub fn input(keys: &[u32], blocked: bool) {
         BTreeSet::new()
     } else {
         keys.iter()
-            .map(|key| key & 0xff)
+            .map(|key| key & crate::pages::host::KEY_CODE)
             .filter(|code| *code != 0)
             .collect()
     };
@@ -158,7 +160,7 @@ pub fn take_callback(callback: &ToServer) -> bool {
             return false;
         }
         if mailbox.callbacks.len() >= CALLBACKS {
-            crate::pages::host::fail(*id, 429, "too many callbacks at once");
+            crate::pages::host::fail(*id, TOO_MANY_REQUESTS, "too many callbacks at once");
             return true;
         }
         mailbox.callbacks.push_back(Callback {

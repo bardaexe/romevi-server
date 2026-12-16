@@ -48,6 +48,8 @@ const MAX_PAGES: usize = 256;
 const MAX_RESULTS: usize = packet::MAX_PACKET - 1024;
 /// The deepest line an in-game function starts on.
 const MAX_LINE: u32 = 200_000;
+/// The longest file name of an in-game function's source.
+const MAX_FILE_NAME: usize = 256;
 
 const BUILT_INS: &str = include_str!("builtins.lua");
 
@@ -174,15 +176,15 @@ impl Runner {
     }
 
     fn make(&self, name: &str) -> mlua::Result<Space> {
-        let vm = Sandbox::for_game(Arc::clone(&self.budget))?;
-        let resource = Resource::bare(vm);
+        let sandbox = Sandbox::for_game(Arc::clone(&self.budget))?;
+        let resource = Resource::bare(sandbox);
         let lua = &resource.vm.lua;
         crate::output::install(&resource, name)?;
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let p = crate::classes::install_game(&resource, name)?;
+        let primitives = crate::classes::install_game(&resource, name)?;
         crate::classes::part(lua, "ingame/game.rs", || {
-            self.install_api(&p, &shared, &resource, name)?;
-            install_page(lua, &p, &shared, name)
+            self.install_api(&primitives, &shared, &resource, name)?;
+            install_page(lua, &primitives, &shared, name)
         })?;
         crate::classes::load_game(&resource)?;
         let built_in = lua
@@ -206,7 +208,7 @@ impl Runner {
         let place = format!("{}:{}", function.file, function.line);
         let checked = (|| {
             if function.source.len() > packet::MAX_FUNCTION
-                || function.file.len() > 256
+                || function.file.len() > MAX_FILE_NAME
                 || !function.file.starts_with(&format!("{resource}/"))
                 || function.line == 0
                 || function.line > MAX_LINE
@@ -348,7 +350,7 @@ impl Runner {
         let Some(space) = self.spaces.get(resource) else {
             self.turn.pages.push(Page::Reply {
                 id,
-                status: 404,
+                status: crate::runtime::STATUS_NOT_FOUND,
                 body: serde_json::json!({"error": "no such callback"}),
             });
             return;
@@ -361,7 +363,7 @@ impl Runner {
         let Some((handler, owner)) = handler else {
             self.turn.pages.push(Page::Reply {
                 id,
-                status: 404,
+                status: crate::runtime::STATUS_NOT_FOUND,
                 body: serde_json::json!({"error": "no such callback"}),
             });
             return;
@@ -377,7 +379,7 @@ impl Runner {
                 let body: serde_json::Value = lua.from_value(value)?;
                 locked(&shared)?.pages.push(Page::Reply {
                     id,
-                    status: 200,
+                    status: crate::runtime::STATUS_OK,
                     body,
                 });
                 Ok(())
@@ -397,7 +399,7 @@ impl Runner {
             if !answered.swap(true, std::sync::atomic::Ordering::AcqRel) {
                 self.turn.pages.push(Page::Reply {
                     id,
-                    status: 500,
+                    status: crate::runtime::STATUS_FAILED,
                     body: serde_json::json!({"error": "the callback failed"}),
                 });
             }

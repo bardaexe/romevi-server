@@ -19,6 +19,32 @@ use windows::core::w;
 /// The panel's background: black, this opaque.
 const DIM: f32 = 0.72;
 
+/// The panel is this share of the frame's height tall, at least [`MIN_PANEL_HEIGHT`] pixels,
+/// and [`PANEL_ASPECT`] times as wide as tall.
+const PANEL_SHARE: u32 = 6;
+const MIN_PANEL_HEIGHT: u32 = 96;
+const PANEL_ASPECT: u32 = 5;
+
+/// The picture's pixels: 32 bits, BGRX.
+const PIXEL_BITS: u16 = 32;
+const PIXEL_BYTES: usize = 4;
+
+/// The text's colour (`0x00BBGGRR`): white.
+const WHITE: u32 = 0x00FF_FFFF;
+
+/// The two lines: the top and bottom of each, and its letters' height, as shares of the
+/// panel's height, with the font's weight.
+const LINES: [(f32, f32, f32, FONT_WEIGHT); 2] = [
+    (0.10, 0.56, 0.27, FW_SEMIBOLD),
+    (0.56, 0.90, 0.20, FW_NORMAL),
+];
+
+/// The smallest letters drawn, in pixels.
+const MIN_LETTER_HEIGHT: i32 = 8;
+
+/// A byte's largest value, as a share's whole.
+const FULL: f32 = 255.0;
+
 /// Where the panel goes on a frame, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Panel {
@@ -31,8 +57,8 @@ pub(crate) struct Panel {
 /// The panel on a `width` x `height` frame: centred, a sixth of its height tall (at least
 /// 96 pixels, as the frame allows) and five times as wide as tall, within the frame.
 pub(crate) fn panel(width: u32, height: u32) -> Panel {
-    let tall = (height / 6).max(96).min(height);
-    let wide = tall.saturating_mul(5).min(width);
+    let tall = (height / PANEL_SHARE).max(MIN_PANEL_HEIGHT).min(height);
+    let wide = tall.saturating_mul(PANEL_ASPECT).min(width);
     Panel {
         x: (width - wide) / 2,
         y: (height - tall) / 2,
@@ -48,20 +74,8 @@ pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<
         return None;
     }
     let (w, h) = (i32::try_from(width).ok()?, i32::try_from(height).ok()?);
-    let info = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: w,
-            // Top-down rows.
-            biHeight: -h,
-            biPlanes: 1,
-            biBitCount: 32,
-            biCompression: BI_RGB.0,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let length = width as usize * height as usize * 4;
+    let info = bitmap_info(w, h);
+    let length = width as usize * height as usize * PIXEL_BYTES;
     // SAFETY: plain GDI on objects made here and deleted before returning; the DIB's bits hold
     // `length` bytes (32-bit rows need no padding) and are read only after `GdiFlush`.
     unsafe {
@@ -77,15 +91,11 @@ pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<
         };
         let before = SelectObject(dc, bitmap.into());
         std::ptr::write_bytes(bits.cast::<u8>(), 0, length);
-        SetTextColor(dc, COLORREF(0x00FF_FFFF));
+        SetTextColor(dc, COLORREF(WHITE));
         SetBkMode(dc, TRANSPARENT);
-        let rows = [
-            (0.10, 0.56, 0.27, FW_SEMIBOLD),
-            (0.56, 0.90, 0.20, FW_NORMAL),
-        ];
-        for (line, (top, bottom, size, weight)) in lines.iter().zip(rows) {
+        for (line, (top, bottom, size, weight)) in lines.iter().zip(LINES) {
             let font = CreateFontW(
-                -((height as f32 * size).round() as i32).max(8),
+                -((height as f32 * size).round() as i32).max(MIN_LETTER_HEIGHT),
                 0,
                 0,
                 0,
@@ -127,14 +137,31 @@ pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<
     }
 }
 
+/// The picture's bitmap: `w` x `h`, top-down rows of 32-bit pixels.
+fn bitmap_info(w: i32, h: i32) -> BITMAPINFO {
+    BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            // Top-down rows.
+            biHeight: -h,
+            biPlanes: 1,
+            biBitCount: PIXEL_BITS,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
 /// White text whose coverage GDI drew (gray on black, BGRX) over the dimmed background, as
 /// premultiplied BGRA.
 fn compose(drawn: &[u8]) -> Vec<u8> {
     let mut pixels = Vec::with_capacity(drawn.len());
-    for texel in drawn.as_chunks::<4>().0 {
+    for texel in drawn.as_chunks::<PIXEL_BYTES>().0 {
         let cover = texel[0].max(texel[1]).max(texel[2]);
-        let alpha = f32::from(cover) / 255.0;
-        let opaque = ((alpha + DIM * (1.0 - alpha)) * 255.0).round() as u8;
+        let alpha = f32::from(cover) / FULL;
+        let opaque = ((alpha + DIM * (1.0 - alpha)) * FULL).round() as u8;
         pixels.extend_from_slice(&[cover, cover, cover, opaque]);
     }
     pixels

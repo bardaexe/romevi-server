@@ -17,6 +17,9 @@
 //!   they. "Silent" is the game's session meter at zero for [`SILENT_FOR`].
 use std::time::{Duration, Instant};
 
+/// The loudest sample a session may have played and still count as silent.
+const SILENT_PEAK: f32 = 1e-4;
+
 /// How long the game must be silent out of the front before the pages are muted.
 pub const SILENT_FOR: Duration = Duration::from_millis(750);
 
@@ -51,7 +54,7 @@ impl Follow {
             muted: false,
             peak: 0.0,
         });
-        if session.peak > 1e-4 {
+        if session.peak > SILENT_PEAK {
             self.silent_since = None;
         } else if self.silent_since.is_none() {
             self.silent_since = Some(now);

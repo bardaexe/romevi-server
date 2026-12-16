@@ -218,12 +218,15 @@ fn on_map(at: [f32; 3]) -> bool {
     at.iter().all(|v| v.is_finite() && v.abs() <= MAP_LIMIT)
 }
 
+/// The speed code of a speed that is not a number: 1 m/s.
+const DEFAULT_SPEED_CODE: u16 = 100;
+
 /// Metres a second as centimetres a second, at most 65 m/s; a speed that is not a number is 1.
 fn speed_code(speed: f32) -> u16 {
     if speed.is_finite() {
-        (speed * 100.0).round().clamp(0.0, 65535.0) as u16
+        (speed * HUNDREDTHS).round().clamp(0.0, f32::from(u16::MAX)) as u16
     } else {
-        100
+        DEFAULT_SPEED_CODE
     }
 }
 
@@ -380,6 +383,20 @@ pub mod status {
 
 /// The farthest from the map's centre a coordinate may be.
 pub const MAP_LIMIT: f32 = 30_000.0;
+/// An undamaged engine's or body's health.
+pub const FULL_HEALTH: f32 = 1000.0;
+/// The lowest engine health a body keeps: a burning wreck's.
+const MIN_ENGINE_HEALTH: f32 = -4000.0;
+/// Hundredths of a unit: the scale of centimetres and centidegrees on the wire.
+pub(crate) const HUNDREDTHS: f32 = 100.0;
+/// Half a turn in degrees: angles are wrapped into ± this.
+pub(crate) const HALF_TURN_DEGREES: f32 = 180.0;
+/// A whole turn in degrees.
+pub(crate) const FULL_TURN_DEGREES: f32 = 360.0;
+/// The largest centidegrees: half a turn.
+pub(crate) const MAX_CENTIDEGREES: f32 = HALF_TURN_DEGREES * HUNDREDTHS;
+/// The largest hundredths an `i16` carries, both signs alike.
+pub(crate) const MAX_CENTI: f32 = i16::MAX as f32;
 
 /// An entity's state as its simulating game has it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -402,8 +419,8 @@ impl Body {
             position,
             rotation: [0.0, 0.0, heading],
             velocity: [0.0; 3],
-            engine: 1000.0,
-            body: 1000.0,
+            engine: FULL_HEALTH,
+            body: FULL_HEALTH,
             flags: 0,
         }
     }
@@ -440,13 +457,15 @@ pub struct PackedBody {
 
 /// Hundredths of a degree, wrapped into ±180°.
 pub(crate) fn centidegrees(value: f32) -> i16 {
-    let wrapped = (value + 180.0).rem_euclid(360.0) - 180.0;
-    (wrapped * 100.0).round().clamp(-18000.0, 18000.0) as i16
+    let wrapped = (value + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
+    (wrapped * HUNDREDTHS)
+        .round()
+        .clamp(-MAX_CENTIDEGREES, MAX_CENTIDEGREES) as i16
 }
 
 /// Centimetres a second, saturating at ±327 m/s.
 pub(crate) fn centi(value: f32) -> i16 {
-    (value * 100.0).round().clamp(-32767.0, 32767.0) as i16
+    (value * HUNDREDTHS).round().clamp(-MAX_CENTI, MAX_CENTI) as i16
 }
 
 impl PackedBody {
@@ -459,8 +478,8 @@ impl PackedBody {
             position: body.position.map(f32::to_bits),
             rotation: body.rotation.map(centidegrees),
             velocity: body.velocity.map(centi),
-            engine: body.engine.round().clamp(-4000.0, 1000.0) as i16,
-            body: body.body.round().clamp(0.0, 1000.0) as u16,
+            engine: body.engine.round().clamp(MIN_ENGINE_HEALTH, FULL_HEALTH) as i16,
+            body: body.body.round().clamp(0.0, FULL_HEALTH) as u16,
             flags: body.flags & status::KNOWN,
         })
     }
@@ -469,8 +488,8 @@ impl PackedBody {
     pub fn unpack(&self) -> Result<Body, Error> {
         let body = Body {
             position: self.position.map(f32::from_bits),
-            rotation: self.rotation.map(|v| f32::from(v) / 100.0),
-            velocity: self.velocity.map(|v| f32::from(v) / 100.0),
+            rotation: self.rotation.map(|v| f32::from(v) / HUNDREDTHS),
+            velocity: self.velocity.map(|v| f32::from(v) / HUNDREDTHS),
             engine: f32::from(self.engine),
             body: f32::from(self.body),
             flags: self.flags & status::KNOWN,

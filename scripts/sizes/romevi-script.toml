@@ -8,97 +8,13 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-script/src/classes/command.rs"
-what = "fn command"
-size = 78
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/classes/command/spec.rs"
-what = "fn parse"
-size = 93
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/classes/event.rs"
-what = "fn fire_in"
-size = 86
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/classes/exports.rs"
-what = "fn primitives"
-size = 124
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/classes/http.rs"
-what = "fn deliver_http"
-size = 85
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/classes/nui.rs"
-what = "fn primitives"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/classes/server.rs"
-what = "fn server"
-size = 127
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/classes/threads.rs"
-what = "fn threads"
-size = 108
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/ingame/game/install.rs"
-what = "fn install_api"
-size = 109
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/ingame/game/space.rs"
-what = "fn turn"
-size = 104
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/ingame/server.rs"
-what = "fn primitives"
-size = 76
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/ingame/source.rs"
-what = "fn extract"
-size = 81
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/runtime/resource.rs"
-what = "fn prepare"
-size = 75
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/sandbox/lex.rs"
-what = "fn tokens"
-size = 80
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-script/src/sandbox/pattern.rs"
 what = "fn do_match"
 size = 82
-reason = "today"
+reason = "a port of Lua's lstrlib.c match loop, kept in its shape to compare with the original"
 
 [[exception]]
 path = "crates/romevi-script/tests/words.rs"
 what = "file"
 size = 1116
-reason = "today"
+reason = "one test crate of word lists; split, its tests would change binary and name (check-tests)"

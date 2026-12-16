@@ -6,6 +6,17 @@
 
 pub use romevi_session::packet::Keys;
 
+/// Windows' virtual key of F1; F2 to F24 follow it.
+const VK_F1: u32 = 0x70;
+/// The last function key there is: F24.
+const LAST_FUNCTION_KEY: u32 = 24;
+/// Windows' virtual key of the number pad's 0; 1 to 9 follow it.
+const VK_NUMPAD0: u32 = 0x60;
+/// The last number pad digit.
+const LAST_NUMPAD_DIGIT: u32 = 9;
+/// Virtual keys are below this.
+const KEY_CODES: u32 = 256;
+
 const NAMED: [(&str, u32); 52] = [
     ("MOUSE_LEFT", 0x01),
     ("MOUSE_RIGHT", 0x02),
@@ -72,16 +83,16 @@ pub fn code(name: &str) -> Option<u32> {
         return Some(u32::from(*byte));
     }
     if let Some(number) = upper.strip_prefix('F').and_then(|n| n.parse::<u32>().ok())
-        && (1..=24).contains(&number)
+        && (1..=LAST_FUNCTION_KEY).contains(&number)
     {
-        return Some(0x70 + number - 1);
+        return Some(VK_F1 + number - 1);
     }
     if let Some(number) = upper
         .strip_prefix("NUMPAD")
         .and_then(|n| n.parse::<u32>().ok())
-        && number <= 9
+        && number <= LAST_NUMPAD_DIGIT
     {
-        return Some(0x60 + number);
+        return Some(VK_NUMPAD0 + number);
     }
     NAMED
         .iter()
@@ -92,7 +103,7 @@ pub fn code(name: &str) -> Option<u32> {
 /// A key as a script names it: a name, or a virtual key's number.
 pub(crate) fn from_lua(value: &mlua::Value) -> mlua::Result<u32> {
     let code = match value {
-        mlua::Value::Integer(number) => u32::try_from(*number).ok().filter(|n| *n < 256),
+        mlua::Value::Integer(number) => u32::try_from(*number).ok().filter(|n| *n < KEY_CODES),
         mlua::Value::String(name) => code(&name.to_string_lossy()),
         _ => None,
     };

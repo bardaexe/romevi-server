@@ -156,6 +156,9 @@ mod imp {
 
     /// Read-write, copy-on-write, and their executable forms; no guard page.
     const WRITABLE: [u32; 4] = [0x04, 0x08, 0x40, 0x80];
+    /// A page protection's base value, without its modifiers (`PAGE_GUARD`, `PAGE_NOCACHE`,
+    /// `PAGE_WRITECOMBINE`).
+    const PROTECTION_BASE: u32 = 0xFF;
     const PAGE_GUARD: u32 = 0x100;
 
     pub fn writable(address: u64) -> bool {
@@ -175,7 +178,7 @@ mod imp {
         let info = unsafe { info.assume_init() };
         info.state == MEM_COMMIT
             && info.protect & PAGE_GUARD == 0
-            && WRITABLE.contains(&(info.protect & 0xFF))
+            && WRITABLE.contains(&(info.protect & PROTECTION_BASE))
     }
 
     pub fn check(address: u64) -> Result<(), InUse> {

@@ -112,7 +112,7 @@ fn ed25519_pkcs8(seed: &[u8; 32]) -> PrivatePkcs8KeyDer<'static> {
         0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04,
         0x20,
     ];
-    let mut der = Vec::with_capacity(48);
+    let mut der = Vec::with_capacity(PREFIX.len() + seed.len());
     der.extend_from_slice(&PREFIX);
     der.extend_from_slice(seed);
     PrivatePkcs8KeyDer::from(der)

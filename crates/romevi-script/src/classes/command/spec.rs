@@ -27,6 +27,8 @@ const MAX_PARAMS: usize = 16;
 const MAX_OPTIONS: usize = 16;
 const MAX_CHOICES: usize = 32;
 const MAX_HELP: usize = 200;
+/// The longest name of a parameter or an option.
+const MAX_WORD: usize = 32;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct CommandSpec {
@@ -114,7 +116,7 @@ fn words_at(line: &str) -> Vec<(usize, &str)> {
 }
 
 fn word(name: &str) -> bool {
-    (1..=32).contains(&name.len())
+    (1..=MAX_WORD).contains(&name.len())
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
@@ -256,6 +258,18 @@ impl CommandSpec {
             };
             parsed.options.insert(key.to_owned(), value);
         }
+        self.check_args(&parsed, &is_player, &usage)?;
+        Ok(parsed)
+    }
+
+    /// Whether the words fill the parameters: enough of them, not too many, each of its kind
+    /// and among its choices.
+    fn check_args(
+        &self,
+        parsed: &Parsed,
+        is_player: &impl Fn(u64) -> bool,
+        usage: &impl Fn() -> String,
+    ) -> Result<(), String> {
         let required = self.params.iter().filter(|p| !p.optional).count();
         if parsed.args.len() < required {
             let missing = &self.params[parsed.args.len()];
@@ -268,7 +282,7 @@ impl CommandSpec {
             let fits = match param.kind {
                 ParamKind::Number => arg.parse::<f64>().is_ok_and(f64::is_finite),
                 ParamKind::Integer => arg.parse::<i64>().is_ok(),
-                ParamKind::Player => arg.parse::<u64>().is_ok_and(&is_player),
+                ParamKind::Player => arg.parse::<u64>().is_ok_and(is_player),
                 ParamKind::Boolean => matches!(
                     arg.to_ascii_lowercase().as_str(),
                     "true" | "false" | "on" | "off" | "yes" | "no" | "1" | "0"
@@ -295,7 +309,7 @@ impl CommandSpec {
                 ));
             }
         }
-        Ok(parsed)
+        Ok(())
     }
 }
 

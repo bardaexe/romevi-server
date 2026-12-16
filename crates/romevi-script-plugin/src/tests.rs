@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::*;
+use romevi_session::packet::Function;
 
 /// Send `text` as a request, then read its whole reply as the host does: the status and the
 /// reply.

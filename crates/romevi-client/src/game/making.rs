@@ -105,67 +105,17 @@ pub(crate) fn step(
                     return;
                 }
                 *starts += 1;
-                if let Some(what) = tell(Told::Started) {
-                    tracing::info!(
-                        "{what}: making it (model {model:016X}) at [{:.1}, {:.1}, {:.1}]",
-                        at[0],
-                        at[1],
-                        at[2]
-                    );
-                }
-                // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
-                let started = unsafe {
-                    if vehicle {
-                        Creation::vehicle(game.image(), *model, at, heading)
-                    } else {
-                        Creation::ped(game.image(), *model, at, heading)
-                    }
-                };
-                *body = match started {
-                    Ok(creation) => Body::Creating(creation),
-                    Err(error) => {
-                        failed(&tell, &error);
-                        Body::Resting(RETRY_FRAMES)
-                    }
-                };
+                *body = start(game, *model, (at, heading), vehicle, &tell);
             } else {
                 *frames += 1;
-                if *frames > LOAD_FRAMES && *model != FALLBACK_MODEL && !vehicle {
-                    if let Some(what) = tell(Told::Unloaded) {
-                        tracing::info!(
-                            "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
-                             the story player's is used instead"
-                        );
-                    }
-                    *body = Body::Loading {
-                        model: FALLBACK_MODEL,
-                        frames: 0,
-                    };
-                } else if *frames > LOAD_FRAMES {
-                    if let Some(what) = tell(Told::Unloaded) {
-                        tracing::info!(
-                            "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
-                             asked again in {RETRY_FRAMES} frames"
-                        );
-                    }
-                    *body = Body::Resting(RETRY_FRAMES);
+                if let Some(next) = not_loaded(*model, *frames, vehicle, &tell) {
+                    *body = next;
                 }
             }
         }
         Body::Creating(creation) => {
-            // SAFETY: as above.
-            match unsafe { creation.poll(game.image()) } {
-                Progress::Waiting => {}
-                Progress::Done(guid) => {
-                    if let Some(what) = tell(Told::Live) {
-                        tracing::info!("{what}: it is in the game ({guid:032X})");
-                    }
-                    *body = Body::Live(guid);
-                }
-                Progress::Failed(error) => {
-                    failed(&tell, &error);
-                    *body = Body::Resting(RETRY_FRAMES);
-                }
+            if let Some(next) = poll(game, creation, &tell) {
+                *body = next;
             }
         }
         Body::Resting(frames) => {
@@ -176,6 +126,93 @@ pub(crate) fn step(
             }
         }
         Body::Live(_) => {}
+    }
+}
+
+/// A body's creation started, its model loaded: creating, or resting when it could not start.
+fn start(
+    game: &Game,
+    model: u64,
+    (at, heading): ([f32; 3], f32),
+    vehicle: bool,
+    tell: &dyn Fn(Told) -> Option<String>,
+) -> Body {
+    if let Some(what) = tell(Told::Started) {
+        tracing::info!(
+            "{what}: making it (model {model:016X}) at [{:.1}, {:.1}, {:.1}]",
+            at[0],
+            at[1],
+            at[2]
+        );
+    }
+    // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
+    let started = unsafe {
+        if vehicle {
+            Creation::vehicle(game.image(), model, at, heading)
+        } else {
+            Creation::ped(game.image(), model, at, heading)
+        }
+    };
+    match started {
+        Ok(creation) => Body::Creating(creation),
+        Err(error) => {
+            failed(tell, &error);
+            Body::Resting(RETRY_FRAMES)
+        }
+    }
+}
+
+/// A model not loaded after `frames`: past the wait, the story player's model for a ped, a
+/// rest for a vehicle (or a ped already on it); `None` while it may still load.
+fn not_loaded(
+    model: u64,
+    frames: u32,
+    vehicle: bool,
+    tell: &dyn Fn(Told) -> Option<String>,
+) -> Option<Body> {
+    if frames > LOAD_FRAMES && model != FALLBACK_MODEL && !vehicle {
+        if let Some(what) = tell(Told::Unloaded) {
+            tracing::info!(
+                "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
+                 the story player's is used instead"
+            );
+        }
+        Some(Body::Loading {
+            model: FALLBACK_MODEL,
+            frames: 0,
+        })
+    } else if frames > LOAD_FRAMES {
+        if let Some(what) = tell(Told::Unloaded) {
+            tracing::info!(
+                "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
+                 asked again in {RETRY_FRAMES} frames"
+            );
+        }
+        Some(Body::Resting(RETRY_FRAMES))
+    } else {
+        None
+    }
+}
+
+/// A creation looked at: live when done, resting when it failed, `None` while it runs.
+fn poll(
+    game: &Game,
+    creation: &mut Creation,
+    tell: &dyn Fn(Told) -> Option<String>,
+) -> Option<Body> {
+    // SAFETY: as above.
+    match unsafe { creation.poll(game.image()) } {
+        Progress::Waiting => None,
+        Progress::Done(guid) => {
+            if let Some(what) = tell(Told::Live) {
+                tracing::info!("{what}: it is in the game ({guid:032X})");
+            }
+            Some(Body::Live(guid))
+        }
+        Progress::Failed(error) => {
+            failed(tell, &error);
+            Some(Body::Resting(RETRY_FRAMES))
+        }
     }
 }
 

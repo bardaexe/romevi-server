@@ -23,6 +23,14 @@ pub const MAX_FILE: usize = 1024 * 1024;
 pub const MAX_RESOURCES: usize = 64;
 /// The most names one `RESOURCES` answer lists.
 pub const MAX_FILES: usize = 64;
+/// The longest resource name.
+const MAX_NAME: usize = 64;
+/// The longest path of a script's file.
+const MAX_PATH: usize = 192;
+/// The length of a BLAKE3 hash's text: 32 bytes as hex.
+const HASH_TEXT_LEN: usize = 64;
+/// The longest name of an event.
+const MAX_EVENT_NAME: usize = 128;
 
 /// A running resource as `RESOURCES` names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,7 +107,7 @@ pub fn check_name(name: &str) -> Result<(), NameProblem> {
     if name.is_empty() {
         return Err(NameProblem::Empty);
     }
-    if name.len() > 64 {
+    if name.len() > MAX_NAME {
         return Err(NameProblem::TooLong(name.into()));
     }
     if let Some(c) = name
@@ -130,7 +138,7 @@ pub(crate) fn is_device(part: &str) -> bool {
 /// Paths are stored on Windows too, so names Windows refuses are refused here.
 pub fn check_path(path: &str) -> Result<(), PathProblem> {
     let problem = |make: fn(String) -> PathProblem| Err(make(path.to_owned()));
-    if path.len() > 192 {
+    if path.len() > MAX_PATH {
         return problem(PathProblem::TooLong);
     }
     if path.starts_with('@') {
@@ -166,7 +174,7 @@ pub fn check_path(path: &str) -> Result<(), PathProblem> {
 /// A BLAKE3 hash as text: 64 lowercase hex digits.
 pub fn validate_hash(hash: &str) -> Result<(), Error> {
     let digit = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
-    if hash.len() == 64 && hash.bytes().all(digit) {
+    if hash.len() == HASH_TEXT_LEN && hash.bytes().all(digit) {
         Ok(())
     } else {
         Err(Error::BadFrame)
@@ -218,7 +226,8 @@ impl Event {
 
     fn check(&self) -> Result<(), Error> {
         let allowed = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-' | b'.');
-        let named = (1..=128).contains(&self.name.len()) && self.name.bytes().all(allowed);
+        let named =
+            (1..=MAX_EVENT_NAME).contains(&self.name.len()) && self.name.bytes().all(allowed);
         if !named || json(&self.args)?.len() > MAX_PAYLOAD {
             return Err(Error::BadFrame);
         }

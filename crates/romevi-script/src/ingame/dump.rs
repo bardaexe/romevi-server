@@ -39,6 +39,33 @@ const HEADER: usize = 4 + 1 + 1 + 6 + 1 + 1 + 1 + 8 + 8;
 /// Opcodes of Lua 5.4 (lopcodes.h) this reader looks at.
 const OP_GETTABUP: u32 = 11;
 const OP_SETTABUP: u32 = 15;
+/// Where an instruction's fields sit (lopcodes.h): the opcode's 7 bits at the bottom, then A
+/// at bit 7, B at 16 and C at 24, 8 bits each.
+const OPCODE_MASK: u32 = 0x7F;
+const POS_A: u32 = 7;
+const POS_B: u32 = 16;
+const POS_C: u32 = 24;
+const ARGUMENT_MASK: u32 = 0xFF;
+/// The version byte after the signature: Lua 5.4.
+const LUAC_VERSION: u8 = 0x54;
+/// Where the version byte sits.
+const VERSION_AT: usize = 4;
+/// `dumpSize`'s bytes (ldump.c): seven bits of value each, so each byte multiplies what came
+/// before by 128; the top bit marks the last byte.
+const SIZE_BYTE_BASE: usize = 128;
+const SIZE_VALUE_MASK: u8 = 0x7F;
+const SIZE_LAST: u8 = 0x80;
+/// The bytes of an instruction.
+const INSTRUCTION_BYTES: usize = 4;
+/// The tags of a constant (lobject.h's variants): nil, false, true, integer, float, short and
+/// long string.
+const LUA_VNIL: u8 = 0x00;
+const LUA_VFALSE: u8 = 0x01;
+const LUA_VTRUE: u8 = 0x11;
+const LUA_VNUMINT: u8 = 0x03;
+const LUA_VNUMFLT: u8 = 0x13;
+const LUA_VSHRSTR: u8 = 0x04;
+const LUA_VLNGSTR: u8 = 0x14;
 
 struct Reader<'a> {
     bytes: &'a [u8],
@@ -68,11 +95,11 @@ impl Reader<'_> {
         loop {
             let byte = self.byte()?;
             value = value
-                .checked_mul(128)
+                .checked_mul(SIZE_BYTE_BASE)
                 .ok_or("the chunk is malformed")?
-                .checked_add(usize::from(byte & 0x7F))
+                .checked_add(usize::from(byte & SIZE_VALUE_MASK))
                 .ok_or("the chunk is malformed")?;
-            if byte & 0x80 != 0 {
+            if byte & SIZE_LAST != 0 {
                 return Ok(value);
             }
         }
@@ -87,7 +114,7 @@ impl Reader<'_> {
 
     fn u64(&mut self) -> Result<u64, String> {
         let bytes: [u8; 8] = self
-            .block(8)?
+            .block(size_of::<u64>())?
             .try_into()
             .map_err(|_| "the chunk ends early")?;
         Ok(u64::from_le_bytes(bytes))
@@ -100,8 +127,12 @@ impl Reader<'_> {
         let (params, vararg, stack) = (self.byte()?, self.byte()?, self.byte()?);
         let count = self.size()?;
         let code = self
-            .block(count.checked_mul(4).ok_or("the chunk is malformed")?)?
-            .as_chunks::<4>()
+            .block(
+                count
+                    .checked_mul(INSTRUCTION_BYTES)
+                    .ok_or("the chunk is malformed")?,
+            )?
+            .as_chunks::<INSTRUCTION_BYTES>()
             .0
             .iter()
             .map(|word| u32::from_le_bytes(*word))
@@ -109,12 +140,12 @@ impl Reader<'_> {
         let mut constants = Vec::new();
         for _ in 0..self.size()? {
             constants.push(match self.byte()? {
-                0x00 => Constant::Nil,
-                0x01 => Constant::Boolean(false),
-                0x11 => Constant::Boolean(true),
-                0x03 => Constant::Integer(self.u64()? as i64),
-                0x13 => Constant::Number(self.u64()?),
-                0x04 | 0x14 => Constant::Text(self.string()?.unwrap_or_default()),
+                LUA_VNIL => Constant::Nil,
+                LUA_VFALSE => Constant::Boolean(false),
+                LUA_VTRUE => Constant::Boolean(true),
+                LUA_VNUMINT => Constant::Integer(self.u64()? as i64),
+                LUA_VNUMFLT => Constant::Number(self.u64()?),
+                LUA_VSHRSTR | LUA_VLNGSTR => Constant::Text(self.string()?.unwrap_or_default()),
                 other => return Err(format!("a constant of unknown kind {other}")),
             });
         }
@@ -162,7 +193,10 @@ impl Reader<'_> {
 
 /// Read a chunk `Function::dump` wrote.
 pub(crate) fn parse(bytes: &[u8]) -> Result<Proto, String> {
-    if bytes.len() < HEADER + 1 || !bytes.starts_with(SIGNATURE) || bytes[4] != 0x54 {
+    if bytes.len() < HEADER + 1
+        || !bytes.starts_with(SIGNATURE)
+        || bytes[VERSION_AT] != LUAC_VERSION
+    {
         return Err("not a Lua 5.4 chunk".into());
     }
     let mut reader = Reader {
@@ -209,8 +243,12 @@ impl Proto {
             _ => None,
         };
         for word in &self.code {
-            let op = word & 0x7F;
-            let (a, b, c) = ((word >> 7) & 0xFF, (word >> 16) & 0xFF, (word >> 24) & 0xFF);
+            let op = word & OPCODE_MASK;
+            let (a, b, c) = (
+                (word >> POS_A) & ARGUMENT_MASK,
+                (word >> POS_B) & ARGUMENT_MASK,
+                (word >> POS_C) & ARGUMENT_MASK,
+            );
             if op == OP_GETTABUP
                 && env(b)
                 && let Some(name) = name(c)

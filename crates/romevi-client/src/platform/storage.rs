@@ -16,13 +16,16 @@ pub enum Scope {
 
 static SCOPE: OnceLock<Scope> = OnceLock::new();
 
+/// A server's world id as the runtime passes it: 32 hex digits.
+pub(crate) const WORLD_ID_DIGITS: usize = 32;
+
 /// Check what the runtime passes. `None` refuses it.
 pub fn parse(online: u32, world: &[u8]) -> Option<Scope> {
     match online {
         0 if world.is_empty() => Some(Scope::None),
-        1 if world.len() == 32 && world.iter().all(u8::is_ascii_hexdigit) => Some(Scope::Server(
-            String::from_utf8_lossy(world).to_ascii_lowercase(),
-        )),
+        1 if world.len() == WORLD_ID_DIGITS && world.iter().all(u8::is_ascii_hexdigit) => Some(
+            Scope::Server(String::from_utf8_lossy(world).to_ascii_lowercase()),
+        ),
         _ => None,
     }
 }

@@ -6,6 +6,18 @@
 use super::*;
 use std::collections::BTreeMap;
 
+/// Windows' virtual keys of the modifiers: either Shift, Control or Alt (Menu)...
+const VK_SHIFT: u32 = 0x10;
+const VK_CONTROL: u32 = 0x11;
+const VK_MENU: u32 = 0x12;
+/// ...and each one's left and right key.
+const VK_LSHIFT: u32 = 0xA0;
+const VK_RSHIFT: u32 = 0xA1;
+const VK_LCONTROL: u32 = 0xA2;
+const VK_RCONTROL: u32 = 0xA3;
+const VK_LMENU: u32 = 0xA4;
+const VK_RMENU: u32 = 0xA5;
+
 /// The keys as in-game functions read them: what is held now, and the frame each key last went
 /// down and up in. A run sees every press and release since its own last turn: one the budget
 /// left out of a frame, or that waited, misses none.
@@ -53,12 +65,12 @@ impl Keyboard {
 /// Generic and sided modifier keys stand for each other: the game may report either.
 pub(super) fn same_key(wanted: u32, got: u32) -> bool {
     let generic = |code: u32| match code {
-        0xA0 | 0xA1 => 0x10,
-        0xA2 | 0xA3 => 0x11,
-        0xA4 | 0xA5 => 0x12,
+        VK_LSHIFT | VK_RSHIFT => VK_SHIFT,
+        VK_LCONTROL | VK_RCONTROL => VK_CONTROL,
+        VK_LMENU | VK_RMENU => VK_MENU,
         other => other,
     };
     wanted == got
-        || (matches!(wanted, 0x10..=0x12) && generic(got) == wanted)
-        || (matches!(got, 0x10..=0x12) && generic(wanted) == got)
+        || (matches!(wanted, VK_SHIFT..=VK_MENU) && generic(got) == wanted)
+        || (matches!(got, VK_SHIFT..=VK_MENU) && generic(wanted) == got)
 }

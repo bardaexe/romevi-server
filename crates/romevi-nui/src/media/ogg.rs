@@ -25,6 +25,11 @@
 #[cfg(feature = "media")]
 pub use element::{Demux, Pages, register};
 
+/// An Ogg page's fixed header, in bytes (RFC 3533): the segment table follows it.
+const PAGE_HEADER: usize = 27;
+/// Where in an Ogg page's header its number of segments is (RFC 3533).
+const SEGMENT_COUNT_AT: usize = 26;
+
 /// How many bytes at the start of `data` to pass on as one buffer: a whole Ogg page, or what
 /// comes before the next page (bytes that are not Ogg, for the demuxer to skip as it does);
 /// `None` until a whole page is there.
@@ -44,9 +49,9 @@ pub fn next_chunk(data: &[u8]) -> Option<usize> {
         };
     }
     // The page header: 27 bytes, then a segment table of `segments` lengths.
-    let segments = usize::from(*data.get(26)?);
-    let table = data.get(27..27 + segments)?;
-    let size = 27
+    let segments = usize::from(*data.get(SEGMENT_COUNT_AT)?);
+    let table = data.get(PAGE_HEADER..PAGE_HEADER + segments)?;
+    let size = PAGE_HEADER
         + segments
         + table
             .iter()

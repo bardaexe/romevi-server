@@ -12,6 +12,10 @@ use romevi_session::{PlayerId, action};
 
 /// Records one batch may hold, and its span.
 pub(crate) const MAX_RECORDS: usize = 100_000;
+/// The farthest distance a hit record carries, in metres.
+pub(crate) const MAX_DISTANCE: f32 = 10_000.0;
+/// How far a shot's direction may be from a unit vector.
+const UNIT_TOLERANCE: f32 = 0.01;
 
 /// Whether the player allows telemetry: their launcher's choice when the session started, then
 /// its answers to `telemetry-consent`.
@@ -126,6 +130,8 @@ pub(crate) mod decision {
     pub const VEHICLE_REFUSED: u16 = 18;
     /// A resource put the player in a seat (`value`: the seat) or took them out (`value` -2).
     pub const SEAT_ORDERED: u16 = 19;
+    /// [`SEAT_ORDERED`]'s `value` when the player was taken out.
+    pub const SEAT_LEFT: f32 = -2.0;
     /// This game took a vehicle's simulation (`value` 1) or gave it up (`value` 0).
     pub const SIMULATION: u16 = 20;
     /// The server gave the player a pickup (`entity`: the pickup).
@@ -219,10 +225,10 @@ impl Record {
                 origin, direction, ..
             } => {
                 let length = direction.iter().map(|c| c * c).sum::<f32>().sqrt();
-                within(*origin) && (length - 1.0).abs() <= 0.01
+                within(*origin) && (length - 1.0).abs() <= UNIT_TOLERANCE
             }
             Self::Hit { distance, .. } => {
-                distance.is_finite() && (0.0..=10_000.0).contains(distance)
+                distance.is_finite() && (0.0..=MAX_DISTANCE).contains(distance)
             }
             Self::Damage {
                 amount,

@@ -77,6 +77,8 @@ pub fn resolve_handles(
 pub const ARG_ENTITY: &str = "romevi:entity";
 pub const ARG_PLAYER: &str = "romevi:player";
 pub const ARG_HANDLE: &str = "romevi:handle";
+/// How deep into nested tables and lists arguments are resolved.
+const MAX_DEPTH: usize = 32;
 
 /// Whether `value` is one of the reserved forms of [`ARG_ENTITY`].
 pub fn reserved(fields: &serde_json::Map<String, Value>) -> bool {
@@ -116,12 +118,12 @@ pub fn resolve_arguments(
                     _ => Value::Null,
                 };
             }
-            Value::Object(fields) if depth < 32 => {
+            Value::Object(fields) if depth < MAX_DEPTH => {
                 for item in fields.values_mut() {
                     one(item, local, ped, depth + 1);
                 }
             }
-            Value::Array(items) if depth < 32 => {
+            Value::Array(items) if depth < MAX_DEPTH => {
                 for item in items {
                     one(item, local, ped, depth + 1);
                 }

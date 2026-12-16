@@ -21,6 +21,8 @@ pub(super) static TRACE: Trace = Trace {
 
 impl Trace {
     const PER_MINUTE: usize = 240;
+    /// The window [`Self::PER_MINUTE`] counts in.
+    const WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
     /// The longest results shown, in characters.
     const RESULT_CHARS: usize = 300;
 
@@ -36,7 +38,7 @@ impl Trace {
         let mut window = self.window.lock().ok()?;
         let mut left_out = String::new();
         match window.0 {
-            Some(start) if now.duration_since(start) < std::time::Duration::from_secs(60) => {}
+            Some(start) if now.duration_since(start) < Self::WINDOW => {}
             _ => {
                 if window.1 > Self::PER_MINUTE {
                     left_out = format!(

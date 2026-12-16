@@ -23,12 +23,17 @@ pub(super) fn gone(key: &str) -> Option<String> {
     })
 }
 
+/// The edits a key may be off by and still be suggested, however short.
+const MIN_NEAR_EDITS: usize = 2;
+/// A longer key may be off by one edit for every this many characters.
+const CHARS_PER_EDIT: usize = 4;
+
 /// The closest of `names` to a mistyped key, if one is near.
 pub(super) fn near<'a>(key: &str, names: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     names
         .into_iter()
         .map(|name| (distance(key, name), name))
-        .filter(|(d, name)| *d <= 2.max(name.len() / 4))
+        .filter(|(edits, name)| *edits <= MIN_NEAR_EDITS.max(name.len() / CHARS_PER_EDIT))
         .min()
         .map(|(_, name)| name)
 }

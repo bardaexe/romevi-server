@@ -27,7 +27,9 @@ use crate::{
 };
 
 use super::state::{Command, Shared, State};
-use super::{Endpoint, LINK, Owner, REBIND_GAP, RECEIVE_BATCH, WAKE, lock};
+use super::{
+    Endpoint, LINK, Owner, POLL_EVENTS, REBIND_GAP, RECEIVE_BATCH, TRANSMIT_DATAGRAMS, WAKE, lock,
+};
 
 impl Endpoint {
     /// A server listening on a UDP address with this identity.
@@ -73,55 +75,16 @@ impl Endpoint {
         endpoint_config
             .max_udp_payload_size(MAX_UDP_PAYLOAD)
             .map_err(io::Error::other)?;
-        let server_config = match identity {
-            Some(identity) => {
-                let tls = identity
-                    .server_tls(&config.alpn, config.keylog.as_deref())
-                    .map_err(io::Error::other)?;
-                let crypto = QuicServerConfig::try_from(Arc::new(tls)).map_err(io::Error::other)?;
-                let mut server = quinn_proto::ServerConfig::with_crypto(Arc::new(crypto));
-                let mut tokens = ValidationTokenConfig::default();
-                tokens.sent(0);
-                server
-                    .transport_config(config.transport())
-                    .migration(true)
-                    .validation_token_config(tokens);
-                Some(Arc::new(server))
-            }
-            None => None,
-        };
+        let server_config = server_config(identity, &config)?;
         let endpoint = quinn_proto::Endpoint::new(
             Arc::new(endpoint_config),
             server_config,
             !link.may_fragment(),
             None,
         );
+        let state = fresh_state(endpoint, link, registry, identity.is_some(), config);
         let shared = Arc::new(Shared {
-            state: Mutex::new(State {
-                endpoint,
-                link,
-                registry,
-                server: identity.is_some(),
-                config,
-                entries: HashMap::new(),
-                timers: BTreeSet::new(),
-                dirty: Vec::new(),
-                starved: Vec::new(),
-                accepted: VecDeque::new(),
-                datagrams: VecDeque::new(),
-                per_ip: HashMap::new(),
-                blocked: None,
-                unread: None,
-                closing: false,
-                stopped: false,
-                rebind_due: false,
-                last_rebind: None,
-                wake: false,
-                notify_accept: false,
-                notify_datagrams: false,
-                transmit: Vec::with_capacity(usize::from(MAX_UDP_PAYLOAD) * 10),
-                received: Vec::with_capacity(RECEIVE_BATCH),
-            }),
+            state: Mutex::new(state),
             waker,
             wake_pending: AtomicBool::new(false),
             commands: Mutex::new(Vec::new()),
@@ -145,23 +108,74 @@ impl Endpoint {
     }
 }
 
+/// A server's QUIC configuration from its identity; none for a client.
+fn server_config(
+    identity: Option<&Identity>,
+    config: &Config,
+) -> io::Result<Option<Arc<quinn_proto::ServerConfig>>> {
+    let server_config = match identity {
+        Some(identity) => {
+            let tls = identity
+                .server_tls(&config.alpn, config.keylog.as_deref())
+                .map_err(io::Error::other)?;
+            let crypto = QuicServerConfig::try_from(Arc::new(tls)).map_err(io::Error::other)?;
+            let mut server = quinn_proto::ServerConfig::with_crypto(Arc::new(crypto));
+            let mut tokens = ValidationTokenConfig::default();
+            tokens.sent(0);
+            server
+                .transport_config(config.transport())
+                .migration(true)
+                .validation_token_config(tokens);
+            Some(Arc::new(server))
+        }
+        None => None,
+    };
+    Ok(server_config)
+}
+
+/// The I/O thread's state before anything happened.
+fn fresh_state(
+    endpoint: quinn_proto::Endpoint,
+    link: Box<dyn Link>,
+    registry: mio::Registry,
+    server: bool,
+    config: Config,
+) -> State {
+    State {
+        endpoint,
+        link,
+        registry,
+        server,
+        config,
+        entries: HashMap::new(),
+        timers: BTreeSet::new(),
+        dirty: Vec::new(),
+        starved: Vec::new(),
+        accepted: VecDeque::new(),
+        datagrams: VecDeque::new(),
+        per_ip: HashMap::new(),
+        blocked: None,
+        unread: None,
+        closing: false,
+        stopped: false,
+        rebind_due: false,
+        last_rebind: None,
+        wake: false,
+        notify_accept: false,
+        notify_datagrams: false,
+        transmit: Vec::with_capacity(usize::from(MAX_UDP_PAYLOAD) * TRANSMIT_DATAGRAMS),
+        received: Vec::with_capacity(RECEIVE_BATCH),
+    }
+}
+
 pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
-    let mut events = Events::with_capacity(64);
+    let mut events = Events::with_capacity(POLL_EVENTS);
     loop {
         let timeout = lock(&shared.state).timeout(Instant::now());
         if let Err(error) = poll.poll(&mut events, timeout)
             && error.kind() != io::ErrorKind::Interrupted
         {
-            // Nothing sensible is left to do; let handles see the end.
-            let mut state = lock(&shared.state);
-            state.stopped = true;
-            for entry in state.entries.values() {
-                let _ = entry.slot.closed.set(Reason::Stopped);
-                entry.slot.ready.notify_all();
-            }
-            drop(state);
-            shared.accept_ready.notify_all();
-            shared.datagram_ready.notify_all();
+            poll_failed(&shared);
             return;
         }
         shared.wake_pending.store(false, Ordering::Release);
@@ -171,25 +185,7 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         let commands = std::mem::take(&mut *lock(&shared.commands));
         let mut state = lock(&shared.state);
         let now = Instant::now();
-        let mut stop = false;
-        for command in commands {
-            match command {
-                Command::Release(slot) => {
-                    if state.entry(&slot).is_ok() {
-                        state.close(
-                            slot.handle,
-                            VarInt::from_u32(0),
-                            "",
-                            Reason::Local {
-                                code: 0,
-                                reason: String::new(),
-                            },
-                        );
-                    }
-                }
-                Command::Stop => stop = true,
-            }
-        }
+        let stop = apply(&mut state, commands);
         if writable || state.blocked.is_some() {
             state.retry_blocked();
         }
@@ -225,4 +221,41 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
             return;
         }
     }
+}
+
+/// The poll failed: nothing sensible is left to do, so every handle is let see the end.
+fn poll_failed(shared: &Shared) {
+    let mut state = lock(&shared.state);
+    state.stopped = true;
+    for entry in state.entries.values() {
+        let _ = entry.slot.closed.set(Reason::Stopped);
+        entry.slot.ready.notify_all();
+    }
+    drop(state);
+    shared.accept_ready.notify_all();
+    shared.datagram_ready.notify_all();
+}
+
+/// Carries out the handles' commands; whether one asked the endpoint to stop.
+fn apply(state: &mut State, commands: Vec<Command>) -> bool {
+    let mut stop = false;
+    for command in commands {
+        match command {
+            Command::Release(slot) => {
+                if state.entry(&slot).is_ok() {
+                    state.close(
+                        slot.handle,
+                        VarInt::from_u32(0),
+                        "",
+                        Reason::Local {
+                            code: 0,
+                            reason: String::new(),
+                        },
+                    );
+                }
+            }
+            Command::Stop => stop = true,
+        }
+    }
+    stop
 }

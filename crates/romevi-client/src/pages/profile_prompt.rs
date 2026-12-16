@@ -42,6 +42,23 @@ const ASK_EVERY: Duration = Duration::from_secs(1);
 /// The most prompts remembered as answered here.
 const REMEMBERED: usize = 16;
 
+/// The longest request id, server name, text key and text a prompt may carry, and the longest
+/// it may stay open, in seconds.
+const MAX_ID: usize = 64;
+const MAX_SERVER: usize = 100;
+const MAX_TEXT_KEY: usize = 32;
+const MAX_TEXT: usize = 600;
+const MAX_EXPIRES_IN: u64 = 600;
+
+/// The HTTP statuses the page's callbacks answer with.
+const STATUS_OK: u16 = 200;
+const STATUS_BAD_REQUEST: u16 = 400;
+const STATUS_NOT_FOUND: u16 = 404;
+const STATUS_CONFLICT: u16 = 409;
+
+/// The steps each wait of [`ASK_EVERY`] is cut into, to see a stop sooner.
+const WAIT_STEPS: u32 = 10;
+
 static PAGE: Builtin = Builtin {
     resource: RESOURCE,
     files: &[(
@@ -75,7 +92,7 @@ pub(crate) struct Prompt {
 fn prompt_of(value: &Value) -> Option<Prompt> {
     let mut prompt: Prompt = serde_json::from_value(value.clone()).ok()?;
     let id_ok = !prompt.id.is_empty()
-        && prompt.id.len() <= 64
+        && prompt.id.len() <= MAX_ID
         && prompt
             .id
             .bytes()
@@ -86,11 +103,11 @@ fn prompt_of(value: &Value) -> Option<Prompt> {
     {
         return None;
     }
-    prompt.server = prompt.server.chars().take(100).collect();
+    prompt.server = prompt.server.chars().take(MAX_SERVER).collect();
     prompt
         .text
-        .retain(|key, text| key.len() <= 32 && text.len() <= 600);
-    prompt.expires_in = prompt.expires_in.min(600);
+        .retain(|key, text| key.len() <= MAX_TEXT_KEY && text.len() <= MAX_TEXT);
+    prompt.expires_in = prompt.expires_in.min(MAX_EXPIRES_IN);
     Some(prompt)
 }
 
@@ -214,7 +231,10 @@ pub(crate) fn take_callback(callback: &ToServer) -> bool {
     }
     let (status, reply) = match name.as_str() {
         // The page is ready: the prompt shown before it was, if any.
-        "ready" => (200, json!({ "prompt": with(|state| state.shown.clone()) })),
+        "ready" => (
+            STATUS_OK,
+            json!({ "prompt": with(|state| state.shown.clone()) }),
+        ),
         "answer" => match serde_json::from_value::<Answer>(body.clone()) {
             Ok(answer) => {
                 let taken = with(|state| {
@@ -231,14 +251,20 @@ pub(crate) fn take_callback(callback: &ToServer) -> bool {
                 });
                 if taken {
                     focus(false);
-                    (200, json!({}))
+                    (STATUS_OK, json!({}))
                 } else {
-                    (409, json!({ "error": "that prompt is not open" }))
+                    (
+                        STATUS_CONFLICT,
+                        json!({ "error": "that prompt is not open" }),
+                    )
                 }
             }
-            Err(_) => (400, json!({ "error": "not an answer" })),
+            Err(_) => (STATUS_BAD_REQUEST, json!({ "error": "not an answer" })),
         },
-        _ => (404, json!({ "error": "not a callback of this page" })),
+        _ => (
+            STATUS_NOT_FOUND,
+            json!({ "error": "not a callback of this page" }),
+        ),
     };
     crate::pages::host::deliver(ToClient::NuiReply {
         id: *id,
@@ -288,11 +314,11 @@ fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
                 break;
             }
         }
-        for _ in 0..10 {
+        for _ in 0..WAIT_STEPS {
             if stop.load(Ordering::Relaxed) {
                 break;
             }
-            std::thread::sleep(ASK_EVERY / 10);
+            std::thread::sleep(ASK_EVERY / WAIT_STEPS);
         }
     }
     with(|state| {

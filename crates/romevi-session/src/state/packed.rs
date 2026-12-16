@@ -4,7 +4,19 @@
 //! A sample quantized once: what two ends compare and keep, and the bytes it is written in.
 
 use super::part;
+use crate::entity::{
+    FULL_TURN_DEGREES, HALF_TURN_DEGREES, HUNDREDTHS, MAX_CENTI, MAX_CENTIDEGREES,
+};
 use crate::{Action, Combat, Error, Gait, Ride, Transform, action};
+
+/// The steps of a whole turn in a heading's `u16`.
+const TURN_STEPS: f32 = 65536.0;
+/// The bits of a value one LEB128 byte carries.
+pub(super) const VARINT_BITS: u32 = 7;
+/// The value bits of a LEB128 byte.
+const VARINT_VALUE: u64 = 0x7F;
+/// The bit of a LEB128 byte that says another follows.
+const VARINT_MORE: u8 = 0x80;
 
 /// A vehicle as it travels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,20 +60,20 @@ fn floats(values: [u32; 3]) -> [f32; 3] {
 
 /// Centimetres a second, saturating at ±327 m/s.
 fn centi(value: f32) -> i16 {
-    (value * 100.0).round().clamp(-32767.0, 32767.0) as i16
+    (value * HUNDREDTHS).round().clamp(-MAX_CENTI, MAX_CENTI) as i16
 }
 
 fn uncenti(value: i16) -> f32 {
-    f32::from(value) / 100.0
+    f32::from(value) / HUNDREDTHS
 }
 
 fn turn(heading: f32) -> u16 {
     let turns = heading.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
-    ((turns * 65536.0).round() as u32 & 0xFFFF) as u16
+    ((turns * TURN_STEPS).round() as u32 & 0xFFFF) as u16
 }
 
 fn unturn(value: u16) -> f32 {
-    let angle = f32::from(value) / 65536.0 * std::f32::consts::TAU;
+    let angle = f32::from(value) / TURN_STEPS * std::f32::consts::TAU;
     // Back in (-π, π], as headings are read from the game.
     if angle > std::f32::consts::PI {
         angle - std::f32::consts::TAU
@@ -72,8 +84,10 @@ fn unturn(value: u16) -> f32 {
 
 /// Hundredths of a degree, wrapped into ±180°.
 fn centidegrees(value: f32) -> i16 {
-    let wrapped = (value + 180.0).rem_euclid(360.0) - 180.0;
-    (wrapped * 100.0).round().clamp(-18000.0, 18000.0) as i16
+    let wrapped = (value + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
+    (wrapped * HUNDREDTHS)
+        .round()
+        .clamp(-MAX_CENTIDEGREES, MAX_CENTIDEGREES) as i16
 }
 
 impl Packed {
@@ -116,7 +130,7 @@ impl Packed {
                 model: ride.model,
                 seat: ride.seat,
                 position: floats(ride.position),
-                rotation: ride.rotation.map(|v| f32::from(v) / 100.0),
+                rotation: ride.rotation.map(|v| f32::from(v) / HUNDREDTHS),
                 velocity: ride.velocity.map(uncenti),
             }))?
             .with_combat(self.combat.map(|combat| Combat {
@@ -176,13 +190,13 @@ impl Writer {
     /// LEB128.
     pub(super) fn varint(&mut self, mut v: u64) {
         loop {
-            let byte = (v & 0x7F) as u8;
-            v >>= 7;
+            let byte = (v & VARINT_VALUE) as u8;
+            v >>= VARINT_BITS;
             if v == 0 {
                 self.0.push(byte);
                 return;
             }
-            self.0.push(byte | 0x80);
+            self.0.push(byte | VARINT_MORE);
         }
     }
     pub(super) fn three_u32(&mut self, v: [u32; 3]) {

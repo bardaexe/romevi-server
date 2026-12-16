@@ -43,8 +43,8 @@ const LEFT: &str = "the player left";
 /// - `nativeFind(domain, name)`: the native's hash (as a Lua integer) and its name, or nil and
 ///   why there is none (`Native.Ped has no SET_PED_ARMOR. Did you mean SET_PED_ARMOUR?`).
 /// - `nativeDomain(name)`: whether `Native.<name>` is a domain; `noDomain(name)`: why it is not.
-pub(crate) fn common(lua: &mlua::Lua, p: &mlua::Table) -> mlua::Result<()> {
-    p.set(
+pub(crate) fn common(lua: &mlua::Lua, primitives: &mlua::Table) -> mlua::Result<()> {
+    primitives.set(
         "nativeFind",
         lua.create_function(|_, (domain, name): (String, String)| {
             Ok(match natives::table().callable(&domain, &name) {
@@ -53,11 +53,11 @@ pub(crate) fn common(lua: &mlua::Lua, p: &mlua::Table) -> mlua::Result<()> {
             })
         })?,
     )?;
-    p.set(
+    primitives.set(
         "nativeDomain",
         lua.create_function(|_, name: String| Ok(natives::table().domain(&name).is_some()))?,
     )?;
-    p.set(
+    primitives.set(
         "noDomain",
         lua.create_function(|_, name: String| Ok(natives::table().no_domain(&name)))?,
     )
@@ -84,11 +84,15 @@ pub(crate) fn wire(
 /// The server's half: `nativeCall(player, hash, handler, ...)` sends a call to the player's
 /// game; with a `handler`, that function gets the answer: `'ok'` and the results as plain
 /// values, `'failed'` and why, or `'left'` and why. False and why when it cannot be sent.
-pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> mlua::Result<()> {
+pub(crate) fn primitives(
+    resource: &Resource,
+    primitives: &mlua::Table,
+    name: &str,
+) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
-    common(lua, p)?;
+    common(lua, primitives)?;
     let (state, owner) = (Arc::clone(&resource.state), name.to_owned());
-    p.set(
+    primitives.set(
         "nativeCall",
         lua.create_function(
             move |lua, (player, hash, handler, args): (u64, i64, Option<Function>, MultiValue)| {

@@ -6,6 +6,11 @@
 use super::kinds::Native;
 use super::table::{Table, domain_name};
 
+/// A name's suggestion may differ by one edit for every this many characters (and one more).
+const NAME_EDITS_PER: usize = 3;
+/// A call's suggestion may differ by one edit for every this many characters (and one more).
+const CALL_EDITS_PER: usize = 4;
+
 /// Edits from one name to the other: a letter added, removed or changed.
 fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
@@ -46,7 +51,7 @@ impl Table {
             .map(|d| (distance(&d.name, name), &d.name))
             .min();
         match best {
-            Some((edits, closest)) if edits <= name.len() / 3 + 1 => {
+            Some((edits, closest)) if edits <= name.len() / NAME_EDITS_PER + 1 => {
                 format!("Native has no {name}. Did you mean {closest}?")
             }
             _ => format!(
@@ -89,7 +94,7 @@ impl Table {
             .map(|native| (distance(native.name, name), native.name))
             .min();
         match closest {
-            Some((edits, closest)) if edits <= name.len() / 4 + 1 => Err(format!(
+            Some((edits, closest)) if edits <= name.len() / CALL_EDITS_PER + 1 => Err(format!(
                 "Native.{domain} has no {name}. Did you mean {closest}?"
             )),
             _ => Err(format!("Native.{domain} has no {name}")),

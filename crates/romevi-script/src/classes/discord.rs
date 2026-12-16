@@ -99,19 +99,39 @@ impl Presence {
 
 /// Discord's limits, and a size that fits the lease's answer (the launcher checks the same).
 pub mod rules {
+    /// The fewest digits of a Discord snowflake.
+    const MIN_SNOWFLAKE_DIGITS: usize = 17;
+    /// The most digits of a Discord snowflake.
+    const MAX_SNOWFLAKE_DIGITS: usize = 20;
+    /// The fewest characters of a line or an image's text.
+    const MIN_TEXT_CHARS: usize = 2;
+    /// The most characters of a line or an image's text.
+    const MAX_TEXT_CHARS: usize = 128;
+    /// The most bytes of a line, an image's text or an image.
+    const MAX_TEXT_BYTES: usize = 256;
+    /// The most characters of a button's label.
+    const MAX_LABEL_CHARS: usize = 32;
+    /// The most bytes of a button's label.
+    const MAX_LABEL_BYTES: usize = 96;
+    /// The most bytes of a button's address.
+    const MAX_URL_BYTES: usize = 512;
+
     /// A Discord application ID: a snowflake, 17 to 20 digits.
     pub fn app_id(text: &str) -> Result<(), &'static str> {
-        ((17..=20).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit()))
-            .then_some(())
-            .ok_or("an application id is the 17 to 20 digits Discord shows")
+        ((MIN_SNOWFLAKE_DIGITS..=MAX_SNOWFLAKE_DIGITS).contains(&text.len())
+            && text.bytes().all(|b| b.is_ascii_digit()))
+        .then_some(())
+        .ok_or("an application id is the 17 to 20 digits Discord shows")
     }
 
     /// A line or an image's text: 2 to 128 characters, at most 256 bytes, no control characters.
     pub fn text(text: &str) -> Result<(), &'static str> {
         let chars = text.chars().count();
-        ((2..=128).contains(&chars) && text.len() <= 256 && !text.chars().any(char::is_control))
-            .then_some(())
-            .ok_or("a text is 2 to 128 characters without control characters")
+        ((MIN_TEXT_CHARS..=MAX_TEXT_CHARS).contains(&chars)
+            && text.len() <= MAX_TEXT_BYTES
+            && !text.chars().any(char::is_control))
+        .then_some(())
+        .ok_or("a text is 2 to 128 characters without control characters")
     }
 
     /// An image: an asset key of the application, or an https address.
@@ -120,7 +140,7 @@ pub mod rules {
             && text
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
-        (text.len() <= 256 && (key || https(text)))
+        (text.len() <= MAX_TEXT_BYTES && (key || https(text)))
             .then_some(())
             .ok_or("an image is an asset key (letters, digits, _ - .) or an https address, at most 256 characters")
     }
@@ -128,14 +148,16 @@ pub mod rules {
     /// A button's label: 1 to 32 characters, at most 96 bytes, no control characters.
     pub fn label(text: &str) -> Result<(), &'static str> {
         let chars = text.chars().count();
-        ((1..=32).contains(&chars) && text.len() <= 96 && !text.chars().any(char::is_control))
-            .then_some(())
-            .ok_or("a button's label is 1 to 32 characters")
+        ((1..=MAX_LABEL_CHARS).contains(&chars)
+            && text.len() <= MAX_LABEL_BYTES
+            && !text.chars().any(char::is_control))
+        .then_some(())
+        .ok_or("a button's label is 1 to 32 characters")
     }
 
     /// A button's address: https, at most 512 characters.
     pub fn url(text: &str) -> Result<(), &'static str> {
-        (text.len() <= 512 && https(text))
+        (text.len() <= MAX_URL_BYTES && https(text))
             .then_some(())
             .ok_or("a button's address starts with https:// and is at most 512 characters, without spaces or quotes")
     }
@@ -261,10 +283,10 @@ fn read(table: &mlua::Table) -> Result<Presence, String> {
 /// The primitive of `Discord` (`api/discord.lua`): `presence(target, table)` sets this
 /// resource's presence for player `target` (-1: everyone), replacing what it set before; nil
 /// removes it. Returns whether the player is here, and why the table is refused.
-pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<()> {
+pub(crate) fn primitives(resource: &Resource, primitives: &mlua::Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "presence",
         lua.create_function(move |_, (target, table): (i64, Option<mlua::Table>)| {
             let presence = match table.as_ref().map(read).transpose() {

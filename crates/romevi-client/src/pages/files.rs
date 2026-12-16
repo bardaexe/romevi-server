@@ -415,13 +415,16 @@ fn fetch<S: Duplex>(
     }
 }
 
+/// The characters of a report the keys log shows.
+const REPORT_CHARS: usize = 64;
+
 /// The keys log (`ROMEVI_KEYS_LOG=1`): the in-game functions' reports among `answers`, and what
 /// became of them.
 fn log_reports(answers: &[ToServer], what: &str) {
     for answer in answers {
         if let ToServer::Report { task, data } = answer {
             let whole = data.to_string();
-            let mut data: String = whole.chars().take(64).collect();
+            let mut data: String = whole.chars().take(REPORT_CHARS).collect();
             if data.len() < whole.len() {
                 data.push('…');
             }

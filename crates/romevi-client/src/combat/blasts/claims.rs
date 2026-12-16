@@ -19,6 +19,13 @@ use super::local::Followed;
 use super::local::{ASSUMED_SPEED, LAUNCHES, LOCAL, Local, MEASURE_FRAMES, length};
 use super::orders::{Pending, claim};
 
+/// The shortest time a launch's two places are measured over, in seconds.
+const SHORTEST_MEASURE: f32 = 1e-3;
+/// A launch not measured within this many times [`MEASURE_FRAMES`] is dropped.
+const MEASURE_TRIES: u64 = 3;
+/// The fastest launch speed a record carries, in m/s.
+const MAX_SPEED: f32 = 10_000.0;
+
 /// What the hooks saw, with what the frame knows of it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Sighting {
@@ -268,8 +275,11 @@ pub(crate) fn measure(
         match (launch.first, here) {
             (None, Some(at)) => launch.first = Some((at, frame, now)),
             (Some((from, first_frame, then)), Some(at)) if frame > first_frame => {
-                let dt = now.saturating_duration_since(then).as_secs_f32().max(1e-3);
-                let velocity = std::array::from_fn(|i| (at[i] - from[i]) / dt);
+                let elapsed = now
+                    .saturating_duration_since(then)
+                    .as_secs_f32()
+                    .max(SHORTEST_MEASURE);
+                let velocity = std::array::from_fn(|i| (at[i] - from[i]) / elapsed);
                 if length(velocity).is_finite() {
                     launch.reported = true;
                     out.push(Launch {
@@ -296,9 +306,9 @@ pub(crate) fn measure(
         }
     }
     // A launch that could be measured by no means is dropped.
-    local
-        .launches
-        .retain(|l| l.reported || frame.saturating_sub(l.seen_frame) < MEASURE_FRAMES * 3);
+    local.launches.retain(|l| {
+        l.reported || frame.saturating_sub(l.seen_frame) < MEASURE_FRAMES * MEASURE_TRIES
+    });
     out
 }
 
@@ -352,7 +362,7 @@ fn record_claim(pending: &Pending) {
             action: telemetry::act::LAUNCH,
             weapon: launch.weapon,
             entity: Entity::None,
-            arg: length(launch.velocity).round().clamp(0.0, 10_000.0) as i32,
+            arg: length(launch.velocity).round().clamp(0.0, MAX_SPEED) as i32,
         },
         Pending::Explosion(explosion) => Record::Action {
             action: telemetry::act::EXPLOSION,

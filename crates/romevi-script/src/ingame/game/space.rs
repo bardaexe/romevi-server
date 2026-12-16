@@ -15,6 +15,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The longest name a function of a space may have.
+const MAX_NAME: usize = 64;
+
 /// One resource's in-game functions in this game.
 pub(super) struct Space {
     pub(super) resource: Resource,
@@ -58,7 +61,7 @@ impl Space {
             let word = name.bytes().enumerate().all(|(at, byte)| {
                 byte == b'_' || byte.is_ascii_alphabetic() || (at > 0 && byte.is_ascii_digit())
             });
-            if !word || name.is_empty() || name.len() > 64 {
+            if !word || name.is_empty() || name.len() > MAX_NAME {
                 return Err(mlua::Error::runtime(format!("`{name}` is not a name")));
             }
             lua.globals().raw_set(name.as_str(), compiled.clone())?;
@@ -106,39 +109,8 @@ impl Space {
     /// One run's frame. `Some` when it ended.
     fn turn(&mut self, task: u64, now: Duration) -> Option<Result<Vec<serde_json::Value>, String>> {
         let lua = self.resource.vm.lua.clone();
-        let run = self.runs.get_mut(&task)?;
-        // Messages first, to the handler the run set; before its first frame they wait.
-        if run.args.is_none() {
-            let handler = self
-                .shared
-                .lock()
-                .ok()
-                .and_then(|shared| shared.handlers.get(&task).cloned());
-            let messages: Vec<serde_json::Value> = run.inbox.drain(..).collect();
-            if let Some(handler) = handler {
-                for message in messages {
-                    let handled = (|| {
-                        let thread = lua.create_thread(handler.clone())?;
-                        self.set_current(Some(task));
-                        let data = to_lua(&lua, &message)?;
-                        let result = self
-                            .resource
-                            .vm
-                            .resume(&thread, MultiValue::from_iter([data]));
-                        self.set_current(None);
-                        result?;
-                        if thread.status() == ThreadStatus::Resumable {
-                            return Err(mlua::Error::runtime(
-                                "a Server.OnMessage handler cannot wait",
-                            ));
-                        }
-                        Ok(())
-                    })();
-                    if let Err(error) = handled {
-                        return Some(Err(describe(&error)));
-                    }
-                }
-            }
+        if let Err(error) = self.messages(&lua, task)? {
+            return Some(Err(error));
         }
         let run = self.runs.get_mut(&task)?;
         if run.due > now {
@@ -174,6 +146,57 @@ impl Space {
         if let Some(run) = self.runs.get_mut(&task) {
             run.seen = frame;
         }
+        self.finished(task, now, &thread, result)
+    }
+
+    /// Hands a run's messages to the handler it set, before its first frame they wait; the
+    /// first handler that fails ends the turn.
+    fn messages(&mut self, lua: &mlua::Lua, task: u64) -> Option<Result<(), String>> {
+        let run = self.runs.get_mut(&task)?;
+        // Messages first, to the handler the run set; before its first frame they wait.
+        if run.args.is_none() {
+            let handler = self
+                .shared
+                .lock()
+                .ok()
+                .and_then(|shared| shared.handlers.get(&task).cloned());
+            let messages: Vec<serde_json::Value> = run.inbox.drain(..).collect();
+            if let Some(handler) = handler {
+                for message in messages {
+                    let handled = (|| {
+                        let thread = lua.create_thread(handler.clone())?;
+                        self.set_current(Some(task));
+                        let data = to_lua(lua, &message)?;
+                        let result = self
+                            .resource
+                            .vm
+                            .resume(&thread, MultiValue::from_iter([data]));
+                        self.set_current(None);
+                        result?;
+                        if thread.status() == ThreadStatus::Resumable {
+                            return Err(mlua::Error::runtime(
+                                "a Server.OnMessage handler cannot wait",
+                            ));
+                        }
+                        Ok(())
+                    })();
+                    if let Err(error) = handled {
+                        return Some(Err(describe(&error)));
+                    }
+                }
+            }
+        }
+        Some(Ok(()))
+    }
+
+    /// What a run's step came to: a wait, its results, or its error.
+    fn finished(
+        &mut self,
+        task: u64,
+        now: Duration,
+        thread: &Thread,
+        result: mlua::Result<MultiValue>,
+    ) -> Option<Result<Vec<serde_json::Value>, String>> {
         match result {
             Ok(values) if thread.status() == ThreadStatus::Resumable => {
                 let delay = match values.front() {
@@ -215,8 +238,8 @@ impl Space {
             shared.handlers.remove(&task);
         }
         let lua = &self.resource.vm.lua;
-        if let Ok(p) = crate::classes::primitives(lua)
-            && let Ok(Some(ended)) = p.get::<Option<Function>>("runEnded")
+        if let Ok(primitives) = crate::classes::primitives(lua)
+            && let Ok(Some(ended)) = primitives.get::<Option<Function>>("runEnded")
             && let Ok(thread) = lua.create_thread(ended)
         {
             let _ = self.resource.vm.resume(

@@ -45,6 +45,63 @@ impl Domain {
     }
 }
 
+/// One line of `natives.tsv`, read; `bad` says which line was wrong.
+fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native, String> {
+    let fields: Vec<&'static str> = line.split('\t').collect();
+    let [
+        hash,
+        offset,
+        namespace,
+        name,
+        confidence,
+        returns,
+        parameters,
+        aliases,
+        flags,
+    ] = fields[..]
+    else {
+        return Err(bad("nine columns are expected"));
+    };
+    let hash = u64::from_str_radix(hash, 16).map_err(|_| bad("the hash"))?;
+    let offset = u64::from_str_radix(offset, 16).map_err(|_| bad("the handler"))?;
+    let parameters = parameters
+        .split(',')
+        .filter(|p| !p.is_empty())
+        .map(|parameter| {
+            let (name, written) = parameter.split_once(':')?;
+            Some(Parameter {
+                name,
+                written,
+                kind: Kind::of(written),
+            })
+        })
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| bad("a parameter"))?;
+    let (kind, cells) = match returns.split_once('/') {
+        Some((kind, cells)) => (kind, Some(cells.parse().map_err(|_| bad("the result"))?)),
+        None => (returns, None),
+    };
+    let result = (kind != "void").then(|| Kind::of(kind));
+    let result_cells = cells.unwrap_or(result.map_or(0, Kind::cells));
+    if result_cells > RESULT_CELLS {
+        return Err(bad("more result cells than a call has"));
+    }
+    let aliases: Vec<&str> = aliases.split(',').filter(|a| !a.is_empty()).collect();
+    Ok(Native {
+        hash,
+        offset,
+        namespace,
+        name,
+        confidence,
+        parameters,
+        returns,
+        result,
+        result_cells,
+        aliases,
+        denied: flags == "deny",
+    })
+}
+
 static SOURCE: &str = include_str!("../../data/natives.tsv");
 static TABLE: LazyLock<Table> =
     LazyLock::new(|| Table::parse(SOURCE).expect("the built-in native table"));
@@ -68,98 +125,59 @@ impl Table {
                 continue;
             }
             let bad = |what: &str| format!("natives.tsv line {}: {what}", number + 1);
-            let fields: Vec<&'static str> = line.split('\t').collect();
-            let [
-                hash,
-                offset,
-                namespace,
-                name,
-                confidence,
-                returns,
-                parameters,
-                aliases,
-                flags,
-            ] = fields[..]
-            else {
-                return Err(bad("nine columns are expected"));
-            };
-            let hash = u64::from_str_radix(hash, 16).map_err(|_| bad("the hash"))?;
-            let offset = u64::from_str_radix(offset, 16).map_err(|_| bad("the handler"))?;
-            let parameters = parameters
-                .split(',')
-                .filter(|p| !p.is_empty())
-                .map(|parameter| {
-                    let (name, written) = parameter.split_once(':')?;
-                    Some(Parameter {
-                        name,
-                        written,
-                        kind: Kind::of(written),
-                    })
-                })
-                .collect::<Option<Vec<_>>>()
-                .ok_or_else(|| bad("a parameter"))?;
-            let (kind, cells) = match returns.split_once('/') {
-                Some((kind, cells)) => (kind, Some(cells.parse().map_err(|_| bad("the result"))?)),
-                None => (returns, None),
-            };
-            let result = (kind != "void").then(|| Kind::of(kind));
-            let result_cells = cells.unwrap_or(result.map_or(0, Kind::cells));
-            if result_cells > RESULT_CELLS {
-                return Err(bad("more result cells than a call has"));
-            }
-            let index = table.natives.len();
-            if table.by_hash.insert(hash, index).is_some() {
-                return Err(bad("the hash is there twice"));
-            }
-            let aliases: Vec<&str> = aliases.split(',').filter(|a| !a.is_empty()).collect();
-            for known in std::iter::once(name).chain(aliases.iter().copied()) {
-                if table.by_name.insert(squash(known), index).is_some() {
-                    return Err(bad("two natives answer to one name"));
-                }
-            }
-            table.natives.push(Native {
-                hash,
-                offset,
-                namespace,
-                name,
-                confidence,
-                parameters,
-                returns,
-                result,
-                result_cells,
-                aliases,
-                denied: flags == "deny",
-            });
+            let native = read_line(line, &bad)?;
+            table.add(native, &bad)?;
         }
-        for (index, native) in table.natives.iter().enumerate() {
+        table.index_domains()?;
+        Ok(table)
+    }
+
+    /// Adds a native read from a line: its hash and every name it answers to are its own.
+    fn add(&mut self, native: Native, bad: &dyn Fn(&str) -> String) -> Result<(), String> {
+        let index = self.natives.len();
+        if self.by_hash.insert(native.hash, index).is_some() {
+            return Err(bad("the hash is there twice"));
+        }
+        for known in std::iter::once(native.name).chain(native.aliases.iter().copied()) {
+            if self.by_name.insert(squash(known), index).is_some() {
+                return Err(bad("two natives answer to one name"));
+            }
+        }
+        self.natives.push(native);
+        Ok(())
+    }
+
+    /// Indexes the callable natives by exact name and by domain, the domains sorted by name.
+    fn index_domains(&mut self) -> Result<(), String> {
+        for (index, native) in self.natives.iter().enumerate() {
             if native.refusal().is_some() {
                 continue;
             }
-            if table.by_exact.insert(native.name, index).is_some() {
+            if self.by_exact.insert(native.name, index).is_some() {
                 return Err(format!(
                     "natives.tsv: two natives are named {}",
                     native.name
                 ));
             }
             let name = domain_name(native.namespace);
-            if let Some(domain) = table
+            if let Some(domain) = self
                 .domains
                 .iter_mut()
                 .find(|d| d.namespace == native.namespace)
             {
                 domain.natives.push(index);
-            } else if table.domains.iter().any(|d| d.name == name) {
+            } else if self.domains.iter().any(|d| d.name == name) {
                 return Err(format!("natives.tsv: two namespaces are called {name}"));
             } else {
-                table.domains.push(Domain {
+                self.domains.push(Domain {
                     name,
                     namespace: native.namespace,
                     natives: vec![index],
                 });
             }
         }
-        table.domains.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(table)
+        self.domains.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(())
     }
 
     /// The domains, by name.

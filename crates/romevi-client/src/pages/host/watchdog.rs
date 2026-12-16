@@ -49,6 +49,12 @@ pub(super) const SLOW_EVERY: Duration = Duration::from_secs(10);
 /// [`SETTLE_MOST`] of them, so that a server's pages make one start, not one each.
 pub(super) const SETTLE: Duration = Duration::from_millis(300);
 
+/// How long each look for more pages arriving waits.
+const ARRIVAL_WAIT: Duration = Duration::from_millis(50);
+
+/// How long each look for the pages' host being set waits.
+const HOST_WAIT: Duration = Duration::from_millis(10);
+
 pub(super) const SETTLE_MOST: Duration = Duration::from_secs(3);
 
 /// A host still starting (it has not said it runs yet) is not ended to be started again for
@@ -123,7 +129,7 @@ pub(super) fn settle(
         if arrivals.settled(Instant::now()) {
             return true;
         }
-        match outbox.recv_timeout(Duration::from_millis(50)) {
+        match outbox.recv_timeout(ARRIVAL_WAIT) {
             Ok(Out::Page(_)) => arrivals.arrived(Instant::now()),
             Ok(other) => backlog.push_back(other),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -269,7 +275,7 @@ impl Failure {
                 code(*c),
                 seconds(*after)
             ),
-            Failure::Exit { code: c } => format!("the host ended ({})", code(*c)),
+            Failure::Exit { code: exit_code } => format!("the host ended ({})", code(*exit_code)),
             Failure::Other(reason) => reason.clone(),
         }
     }
@@ -403,7 +409,7 @@ pub(super) fn supervise(
         if let Some(nui) = nui() {
             break nui;
         }
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(HOST_WAIT);
     };
     let mut backoff = Backoff::default();
     // Words for the host that came while none ran.

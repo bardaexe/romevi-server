@@ -5,6 +5,13 @@
 
 use super::*;
 
+/// A page's call answered: HTTP's "OK".
+pub(crate) const STATUS_OK: u16 = 200;
+/// A page's call that nothing takes: HTTP's "not found".
+pub(crate) const STATUS_NOT_FOUND: u16 = 404;
+/// A page's call whose handler failed: HTTP's "internal server error".
+pub(crate) const STATUS_FAILED: u16 = 500;
+
 /// What a resource sets for fights between players; the server's referee applies it.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "rule", rename_all = "snake_case")]

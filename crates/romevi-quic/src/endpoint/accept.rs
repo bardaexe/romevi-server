@@ -67,15 +67,15 @@ impl State {
             && incoming.may_retry()
             && (!loopback || limits.retry_loopback)
         {
-            let mut buf = std::mem::take(&mut self.transmit);
-            buf.clear();
-            match self.endpoint.retry(incoming, &mut buf) {
+            let mut buffer = std::mem::take(&mut self.transmit);
+            buffer.clear();
+            match self.endpoint.retry(incoming, &mut buffer) {
                 Ok(transmit) => {
-                    self.transmit = buf;
+                    self.transmit = buffer;
                     self.send_transmit(&transmit);
                 }
                 Err(error) => {
-                    self.transmit = buf;
+                    self.transmit = buffer;
                     self.endpoint.ignore(error.into_incoming());
                 }
             }
@@ -101,18 +101,18 @@ impl State {
             per_ip.handshakes.push_back(now);
             Some(ip)
         };
-        let mut buf = std::mem::take(&mut self.transmit);
-        buf.clear();
-        match self.endpoint.accept(incoming, now, &mut buf, None) {
+        let mut buffer = std::mem::take(&mut self.transmit);
+        buffer.clear();
+        match self.endpoint.accept(incoming, now, &mut buffer, None) {
             Ok((handle, conn)) => {
-                self.transmit = buf;
+                self.transmit = buffer;
                 let slot = Slot::new(handle.0);
                 self.entries
                     .insert(handle.0, Entry::new(conn, slot, None, counted_ip));
                 self.mark(handle.0);
             }
             Err(error) => {
-                self.transmit = buf;
+                self.transmit = buffer;
                 if let Some(ip) = counted_ip {
                     self.forget_ip(ip);
                 }
@@ -124,10 +124,10 @@ impl State {
     }
 
     pub(super) fn refuse(&mut self, incoming: Incoming) {
-        let mut buf = std::mem::take(&mut self.transmit);
-        buf.clear();
-        let transmit = self.endpoint.refuse(incoming, &mut buf);
-        self.transmit = buf;
+        let mut buffer = std::mem::take(&mut self.transmit);
+        buffer.clear();
+        let transmit = self.endpoint.refuse(incoming, &mut buffer);
+        self.transmit = buffer;
         self.send_transmit(&transmit);
     }
 

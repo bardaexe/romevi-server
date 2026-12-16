@@ -14,6 +14,9 @@ use romevi_session::{
 
 use super::process::{Out, Shown, nui};
 
+/// The most page callbacks taken at once.
+const CALLBACKS_AT_ONCE: usize = 16;
+
 /// Show a page, downloaded. Its server is named by where its files are kept (each server
 /// has a cache folder of its own), so that its address, and its storage, are the server's.
 pub fn page(page: &Page) {
@@ -103,7 +106,7 @@ pub fn callbacks() -> Vec<ToServer> {
     let Some(nui) = nui() else { return Vec::new() };
     nui.callbacks
         .lock()
-        .map(|callbacks| callbacks.try_iter().take(16).collect())
+        .map(|callbacks| callbacks.try_iter().take(CALLBACKS_AT_ONCE).collect())
         .unwrap_or_default()
 }
 

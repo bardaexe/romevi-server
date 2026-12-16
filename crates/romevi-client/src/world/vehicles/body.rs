@@ -7,6 +7,7 @@
 use romevi_session::entity::{Body as State, EntityId, status};
 use serde_json::{Value, json};
 
+use crate::game::local::ROTATION_ORDER;
 use crate::game::{Game, motion};
 use crate::platform::telemetry::{self, Entity, Record};
 
@@ -15,19 +16,22 @@ use crate::platform::telemetry::{self, Entity, Record};
 pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     let position = game.vector("GET_ENTITY_COORDS", &[vehicle.clone(), json!(true)])?;
     let rotation = game
-        .vector("GET_ENTITY_ROTATION", &[vehicle.clone(), json!(2)])
+        .vector(
+            "GET_ENTITY_ROTATION",
+            &[vehicle.clone(), json!(ROTATION_ORDER)],
+        )
         .unwrap_or_default();
     let velocity = game
         .vector("GET_ENTITY_SPEED_VECTOR", &[vehicle.clone(), json!(false)])
         .unwrap_or_default();
     let engine = game
         .float("GET_VEHICLE_ENGINE_HEALTH", std::slice::from_ref(vehicle))
-        .unwrap_or(1000.0)
-        .clamp(-4000.0, 1000.0);
+        .unwrap_or(FULL_HEALTH)
+        .clamp(ENGINE_DESTROYED, FULL_HEALTH);
     let body = game
         .float("GET_VEHICLE_BODY_HEALTH", std::slice::from_ref(vehicle))
-        .unwrap_or(1000.0)
-        .clamp(0.0, 1000.0);
+        .unwrap_or(FULL_HEALTH)
+        .clamp(0.0, FULL_HEALTH);
     let mut flags = known & status::DESTROYED;
     if game.bool(
         "GET_IS_VEHICLE_ENGINE_RUNNING",
@@ -38,7 +42,7 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     if game.bool("IS_VEHICLE_SIREN_ON", std::slice::from_ref(vehicle)) {
         flags |= status::SIREN;
     }
-    if engine <= -4000.0 {
+    if engine <= ENGINE_DESTROYED {
         flags |= status::DESTROYED;
     }
     if known & status::PARKED != 0 && parked(game, vehicle, flags, velocity) {
@@ -57,6 +61,10 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
 
 /// The most a parked car moves, in metres a second.
 pub(super) const AT_REST: f32 = 0.5;
+
+/// A vehicle's full engine and body health, and the engine health at which it is destroyed.
+const FULL_HEALTH: f32 = 1000.0;
+const ENGINE_DESTROYED: f32 = -4000.0;
 
 /// Whether a car is parked: its engine off (`flags` as read), at rest, and nobody at the wheel.
 pub(crate) fn parked(game: &Game, vehicle: &Value, flags: u16, velocity: [f32; 3]) -> bool {

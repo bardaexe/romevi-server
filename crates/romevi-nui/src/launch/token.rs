@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 use windows::Win32::{
-    Foundation::{ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree},
+    Foundation::{ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree, WIN32_ERROR},
     Security::{
         ACCESS_ALLOWED_ACE, ACL, AclSizeInformation,
         Authorization::{
@@ -35,6 +35,14 @@ use windows::Win32::{
 use windows::core::{PCWSTR, PWSTR, w};
 
 use super::*;
+
+/// An ACE's type that allows (`ACCESS_ALLOWED_ACE_TYPE`).
+const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
+/// An ACE's flags for "inherited by files and folders" (`OBJECT_INHERIT_ACE |
+/// CONTAINER_INHERIT_ACE`).
+const INHERITED_BY_FILES_AND_FOLDERS: u8 = 0x3;
+/// The well-known SID of the built-in Administrators group.
+const ADMINISTRATORS_SID: &str = "S-1-5-32-544";
 
 /// A SID Windows allocated, freed with the allocator it names.
 pub(super) struct Sid(pub(super) PSID, pub(super) fn(PSID));
@@ -158,8 +166,23 @@ pub fn grant(folder: &Path, sid: PSID) -> Result<(), String> {
         free(descriptor);
         return Ok(());
     }
+    let merged = merged_acl(dacl, sid, READ_AND_RUN);
+    free(descriptor);
+    let updated = merged.map_err(|merged| {
+        format!(
+            "the access list of {}: error {}",
+            folder.display(),
+            merged.0
+        )
+    })?;
+    write_acl(folder, &path, updated)
+}
+
+/// `dacl` (none: an empty one) with `access` granted to `sid`, inheritably: a new ACL, freed
+/// with `LocalFree`.
+fn merged_acl(dacl: *mut ACL, sid: PSID, access: u32) -> Result<*mut ACL, WIN32_ERROR> {
     let entry = EXPLICIT_ACCESS_W {
-        grfAccessPermissions: READ_AND_RUN,
+        grfAccessPermissions: access,
         grfAccessMode: GRANT_ACCESS,
         grfInheritance: SUB_CONTAINERS_AND_OBJECTS_INHERIT,
         Trustee: TRUSTEE_W {
@@ -178,14 +201,14 @@ pub fn grant(folder: &Path, sid: PSID) -> Result<(), String> {
             &mut updated,
         )
     };
-    free(descriptor);
     if merged != ERROR_SUCCESS {
-        return Err(format!(
-            "the access list of {}: error {}",
-            folder.display(),
-            merged.0
-        ));
+        return Err(merged);
     }
+    Ok(updated)
+}
+
+/// `updated` written as the DACL of `folder` (at `path`, a wide string), then freed.
+fn write_acl(folder: &Path, path: &[u16], updated: *mut ACL) -> Result<(), String> {
     // SAFETY: a valid path and ACL; the ACL is freed once after.
     let written = unsafe {
         let written = SetNamedSecurityInfoW(
@@ -235,8 +258,9 @@ pub(super) fn granted(dacl: *mut ACL, sid: PSID, access: u32) -> bool {
         // ACCESS_ALLOWED_ACE whose SID starts at SidStart.
         unsafe {
             let allowed = &*ace.cast::<ACCESS_ALLOWED_ACE>();
-            allowed.Header.AceType == 0
-                && allowed.Header.AceFlags & 0x3 == 0x3
+            allowed.Header.AceType == ACCESS_ALLOWED_ACE_TYPE
+                && allowed.Header.AceFlags & INHERITED_BY_FILES_AND_FOLDERS
+                    == INHERITED_BY_FILES_AND_FOLDERS
                 && allowed.Mask & access == access
                 && EqualSid(PSID((&raw const allowed.SidStart).cast_mut().cast()), sid).is_ok()
         }
@@ -256,7 +280,7 @@ pub(super) fn restricted_token() -> Result<OwnedHandle, String> {
     }
     .map_err(|e| error("the game's token", e))?;
     let token = owned(token);
-    let administrators = sid_from("S-1-5-32-544")?;
+    let administrators = sid_from(ADMINISTRATORS_SID)?;
     let deny = [SID_AND_ATTRIBUTES {
         Sid: administrators.0,
         Attributes: 0,

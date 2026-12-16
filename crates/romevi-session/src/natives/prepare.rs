@@ -4,7 +4,7 @@
 //! What a script gives for a native, checked and put in the wire's form.
 
 use super::hash::{joaat, model_key};
-use super::kinds::{Kind, Native, Pointee};
+use super::kinds::{Kind, Native, Parameter, Pointee};
 use crate::native_args::{player_of, shared_entity};
 use serde_json::{Value, json};
 
@@ -20,6 +20,12 @@ pub fn model(value: &Value) -> Option<u64> {
 
 /// The longest string a native is handed.
 pub const MAX_TEXT: usize = 4096;
+/// Below this an `f64` holds every whole number exactly (2^53 is about 9.007e15).
+const EXACT_INTEGERS: f64 = 9.0e15;
+/// The length of a GUID's text: 16 bytes as hex.
+const GUID_TEXT_LEN: usize = 32;
+/// The most cells a `NativeOut` may ask for.
+const MAX_OUT_CELLS: u64 = 32;
 
 pub(super) fn whole(value: &Value) -> Option<u64> {
     match value {
@@ -30,7 +36,8 @@ pub(super) fn whole(value: &Value) -> Option<u64> {
             .or_else(|| number.as_u64())
             .or_else(|| {
                 let float = number.as_f64()?;
-                (float.fract() == 0.0 && float.abs() < 9.0e15).then_some(float as i64 as u64)
+                (float.fract() == 0.0 && float.abs() < EXACT_INTEGERS)
+                    .then_some(float as i64 as u64)
             }),
         _ => None,
     }
@@ -40,7 +47,7 @@ pub(super) fn guid(value: &Value) -> Option<u128> {
     match value {
         Value::Null | Value::Bool(false) => Some(0),
         Value::Number(number) if number.as_i64() == Some(0) => Some(0),
-        Value::String(text) if text.len() == 32 => u128::from_str_radix(text, 16).ok(),
+        Value::String(text) if text.len() == GUID_TEXT_LEN => u128::from_str_radix(text, 16).ok(),
         _ => None,
     }
 }
@@ -82,7 +89,7 @@ pub(super) fn out(value: &Value, declared: Pointee) -> Result<Option<Out>, Strin
             }
         }),
         Value::Number(cells) => match cells.as_u64() {
-            Some(cells @ 1..=32) => Out::Cells(cells as usize),
+            Some(cells @ 1..=MAX_OUT_CELLS) => Out::Cells(cells as usize),
             _ => return Err("NativeOut(cells): 1 to 32 cells".into()),
         },
         _ => return Err("NativeOut takes a kind or a number of cells".into()),
@@ -155,98 +162,107 @@ fn prepare_with(native: &Native, given: &[Value], exact: bool) -> Result<Vec<Val
             },
             (_, Some(_)) => given.next().cloned().unwrap_or(Value::Null),
         };
-        args.push(match parameter.kind {
-            Kind::Int | Kind::Int32 => match &value {
-                // `Any` may be a float or a string: the game's scripts pass both in one cell.
-                Value::Number(number) if parameter.written == "Any" && whole(&value).is_none() => {
-                    json!(number.as_f64().unwrap_or(0.0))
-                }
-                Value::String(_) if parameter.written == "Any" => text(native, index, value)?,
-                // A one-cell number is 32 bits: what is above them is not sent.
-                _ => json!(
-                    whole(&value).ok_or_else(|| mistake(native, index, "a whole number"))? as u32
-                ),
-            },
-            // A model's name is turned into its key here; a number is the key itself.
-            Kind::Hash64 if parameter.takes_model() => json!(model(&value).ok_or_else(|| {
-                mistake(native, index, "a model key (a number) or a model name")
-            })? as i64),
-            Kind::Hash64 => json!(
-                match value {
-                    Value::Number(_) => whole(&value),
-                    _ => None,
-                }
-                .ok_or_else(|| mistake(
-                    native,
-                    index,
-                    "a 64-bit key (a number)"
-                ))? as i64
-            ),
-            Kind::Bool => match &value {
-                Value::Bool(_) => value,
-                Value::Null => json!(false),
-                _ => json!(
-                    whole(&value).ok_or_else(|| mistake(native, index, "true or false"))? != 0
-                ),
-            },
-            Kind::Float => json!(
-                value
-                    .as_f64()
-                    .ok_or_else(|| mistake(native, index, "a number"))?
-            ),
-            Kind::Hash => match &value {
-                Value::String(name) => json!(joaat(name)),
-                _ => json!(whole(&value).ok_or_else(|| mistake(
-                    native,
-                    index,
-                    "a hash or a name"
-                ))? as u32),
-            },
-            Kind::Guid => match shared_entity(&value) {
-                // A shared entity, by the server's id: the game has its own entity for it.
-                Some(id) => json!({ "entity": id.get() }),
-                // A player: their ped in the game that runs the call.
-                None if player_of(&value).is_some() => value,
-                None => {
-                    let guid = guid(&value).ok_or_else(|| {
-                        mistake(
-                            native,
-                            index,
-                            "an entity a native gave you, a shared entity's id, or nil",
-                        )
-                    })?;
-                    if guid == 0 {
-                        Value::Null
-                    } else {
-                        json!(format!("{guid:032X}"))
-                    }
-                }
-            },
-            Kind::Vector => {
-                let [x, y, z] =
-                    vector(&value).ok_or_else(|| mistake(native, index, "x, y, z or a vector"))?;
-                json!({"x": x, "y": y, "z": z})
-            }
-            Kind::Text => text(native, index, value)?,
-            Kind::Pointer(declared) => match &value {
-                Value::String(_) => text(native, index, value)?,
-                _ => {
-                    out(&value, declared)?.ok_or_else(|| {
-                        mistake(
-                            native,
-                            index,
-                            "a string or NativeOut(kind), never an address",
-                        )
-                    })?;
-                    value
-                }
-            },
-        });
+        args.push(checked(native, index, parameter, value)?);
     }
     if given.next().is_some() {
         return Err(count());
     }
     Ok(args)
+}
+
+/// One argument checked against its parameter and put in the form the game's side reads.
+fn checked(
+    native: &Native,
+    index: usize,
+    parameter: &Parameter,
+    value: Value,
+) -> Result<Value, String> {
+    Ok(match parameter.kind {
+        Kind::Int | Kind::Int32 => match &value {
+            // `Any` may be a float or a string: the game's scripts pass both in one cell.
+            Value::Number(number) if parameter.written == "Any" && whole(&value).is_none() => {
+                json!(number.as_f64().unwrap_or(0.0))
+            }
+            Value::String(_) if parameter.written == "Any" => text(native, index, value)?,
+            // A one-cell number is 32 bits: what is above them is not sent.
+            _ => {
+                json!(whole(&value).ok_or_else(|| mistake(native, index, "a whole number"))? as u32)
+            }
+        },
+        // A model's name is turned into its key here; a number is the key itself.
+        Kind::Hash64 if parameter.takes_model() => {
+            json!(model(&value).ok_or_else(|| {
+                mistake(native, index, "a model key (a number) or a model name")
+            })? as i64)
+        }
+        Kind::Hash64 => json!(
+            match value {
+                Value::Number(_) => whole(&value),
+                _ => None,
+            }
+            .ok_or_else(|| mistake(native, index, "a 64-bit key (a number)"))? as i64
+        ),
+        Kind::Bool => match &value {
+            Value::Bool(_) => value,
+            Value::Null => json!(false),
+            _ => json!(whole(&value).ok_or_else(|| mistake(native, index, "true or false"))? != 0),
+        },
+        Kind::Float => json!(
+            value
+                .as_f64()
+                .ok_or_else(|| mistake(native, index, "a number"))?
+        ),
+        Kind::Hash => match &value {
+            Value::String(name) => json!(joaat(name)),
+            _ => json!(
+                whole(&value).ok_or_else(|| mistake(native, index, "a hash or a name"))? as u32
+            ),
+        },
+        Kind::Guid => entity_argument(native, index, value)?,
+        Kind::Vector => {
+            let [x, y, z] =
+                vector(&value).ok_or_else(|| mistake(native, index, "x, y, z or a vector"))?;
+            json!({"x": x, "y": y, "z": z})
+        }
+        Kind::Text => text(native, index, value)?,
+        Kind::Pointer(declared) => match &value {
+            Value::String(_) => text(native, index, value)?,
+            _ => {
+                out(&value, declared)?.ok_or_else(|| {
+                    mistake(
+                        native,
+                        index,
+                        "a string or NativeOut(kind), never an address",
+                    )
+                })?;
+                value
+            }
+        },
+    })
+}
+
+/// An entity argument: a shared entity's id, a player, an entity a native gave, or nil.
+fn entity_argument(native: &Native, index: usize, value: Value) -> Result<Value, String> {
+    Ok(match shared_entity(&value) {
+        // A shared entity, by the server's id: the game has its own entity for it.
+        Some(id) => json!({ "entity": id.get() }),
+        // A player: their ped in the game that runs the call.
+        None if player_of(&value).is_some() => value,
+        None => {
+            let guid = guid(&value).ok_or_else(|| {
+                mistake(
+                    native,
+                    index,
+                    "an entity a native gave you, a shared entity's id, or nil",
+                )
+            })?;
+            if guid == 0 {
+                Value::Null
+            } else {
+                json!(format!("{guid:032X}"))
+            }
+        }
+    })
 }
 
 fn text(native: &Native, index: usize, value: Value) -> Result<Value, String> {

@@ -3,10 +3,16 @@
 
 //! Loads a trusted local runtime module, for the in-game functions servers send; Lua resources
 //! never choose DLL paths.
-use romevi_session::packet::{Function, Keys, Page, ToServer};
-use serde::{Deserialize, Serialize};
+use romevi_session::packet::{Function, Keys};
 use std::{path::Path, sync::OnceLock};
+
+use entries::{Destroy, Entries, Read, Submit, open};
+use messages::Request;
+pub use messages::{Callback, Log, Output};
+
+mod entries;
 pub mod functions;
+mod messages;
 /// The runtime module's ABI this host speaks (`romevi_script.h`).
 pub const ABI_VERSION: u32 = 4;
 
@@ -32,12 +38,6 @@ const MAX_REQUEST: usize = 64 * 1024 * 1024;
 /// The largest reply taken from it.
 const MAX_REPLY: usize = 1024 * 1024;
 
-type AbiVersion = unsafe extern "C" fn() -> u32;
-type Create = unsafe extern "C" fn(Option<NativeBridge>) -> u64;
-type Submit = unsafe extern "C" fn(u64, *const u8, usize) -> i32;
-type Read = unsafe extern "C" fn(u64, *mut u8, usize) -> usize;
-type Destroy = unsafe extern "C" fn(u64);
-
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
@@ -52,73 +52,6 @@ pub enum Error {
     Runtime(String),
     #[error("resource files must be UTF-8")]
     Encoding,
-}
-
-/// One request to the runtime.
-#[derive(Serialize)]
-#[serde(tag = "op", rename_all = "snake_case")]
-enum Request<'a> {
-    Define {
-        resource: &'a str,
-        function: &'a Function,
-    },
-    Forget {
-        resource: &'a str,
-    },
-    Run {
-        resource: &'a str,
-        task: u64,
-        function: &'a str,
-        args: &'a [serde_json::Value],
-    },
-    Send {
-        resource: &'a str,
-        task: u64,
-        data: &'a serde_json::Value,
-    },
-    Cancel {
-        resource: &'a str,
-        task: u64,
-    },
-    Frame {
-        milliseconds: u64,
-        keys: &'a Keys,
-    },
-    Callback {
-        resource: &'a str,
-        name: &'a str,
-        id: u64,
-        body: &'a serde_json::Value,
-    },
-}
-
-/// A page's call that code in the game took (`Nui.OnCallback` in an in-game function).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Callback {
-    pub resource: String,
-    pub name: String,
-    pub id: u64,
-    pub body: serde_json::Value,
-}
-
-/// `print` in an in-game function.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Log {
-    pub resource: String,
-    pub message: String,
-}
-
-/// What the runtime answered one request with.
-#[derive(Debug, Deserialize)]
-pub struct Output {
-    pub logs: Vec<Log>,
-    pub errors: Vec<String>,
-    /// For the server: what in-game functions' runs gave back.
-    #[serde(default)]
-    pub packets: Vec<ToServer>,
-    /// For the resources' pages in this game.
-    #[serde(default)]
-    pub pages: Vec<Page>,
 }
 
 /// Load the runtime the owner installed beside the framework (`ROMEVI_SCRIPT_PLUGIN`).
@@ -138,64 +71,6 @@ pub struct Plugin {
     destroy: Destroy,
     /// Unloaded only after `destroy` ran (fields drop after `Drop::drop`).
     _library: libloading::Library,
-}
-
-/// Map the runtime module at `path` into the process.
-fn open(path: &Path) -> Result<libloading::Library, Error> {
-    // SAFETY: the trusted-module boundary. The owner selects a trusted local module (never one
-    // a server sent), and its ABI version is checked next, before anything else of it is used.
-    let library = unsafe { libloading::Library::new(path) };
-    library.map_err(Error::Library)
-}
-
-/// The five C entry points of a runtime module, copied out of its symbol table.
-struct Entries {
-    abi_version: AbiVersion,
-    create: Create,
-    submit: Submit,
-    read: Read,
-    destroy: Destroy,
-}
-
-impl Entries {
-    /// Look each entry point up by its C name; the first one missing fails them all.
-    ///
-    /// # Safety
-    /// Each symbol must have the type `romevi_script.h` declares, and `library` must stay
-    /// loaded for as long as the pointers are used.
-    unsafe fn find(library: &libloading::Library) -> Result<Self, libloading::Error> {
-        /// # Safety
-        /// As for [`Entries::find`], for the one symbol `name`.
-        unsafe fn pointer<T: Copy>(
-            library: &libloading::Library,
-            name: &[u8],
-        ) -> Result<T, libloading::Error> {
-            // SAFETY: the caller vouches for the symbol's type and the library's lifetime.
-            unsafe { library.get::<T>(name) }.map(|symbol| *symbol)
-        }
-        // SAFETY: the caller's guarantees cover each of the five.
-        unsafe {
-            Ok(Self {
-                abi_version: pointer(library, b"romevi_script_abi_version\0")?,
-                create: pointer(library, b"romevi_script_create\0")?,
-                submit: pointer(library, b"romevi_script_request\0")?,
-                read: pointer(library, b"romevi_script_read\0")?,
-                destroy: pointer(library, b"romevi_script_destroy\0")?,
-            })
-        }
-    }
-
-    /// A new instance whose natives go through `bridge`: none when the module speaks another
-    /// ABI than [`ABI_VERSION`] or refuses to make one (handle 0).
-    fn instance(&self, bridge: Option<NativeBridge>) -> Option<u64> {
-        // SAFETY: an entry point of the loaded module that takes nothing.
-        let version = unsafe { (self.abi_version)() };
-        if version != ABI_VERSION {
-            return None;
-        }
-        // SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
-        Some(unsafe { (self.create)(bridge) }).filter(|&handle| handle != 0)
-    }
 }
 
 impl Plugin {

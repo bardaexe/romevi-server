@@ -17,6 +17,9 @@ pub const MAX_PER_REPLY: usize = 4;
 /// The longest base64 text of one packet (the base64 of [`MAX_PACKET`] bytes).
 pub const MAX_ENCODED: usize = MAX_PACKET.div_ceil(3) * 4;
 
+/// Half the 32-bit serial-number space: a sequence at least this far ahead counts as behind.
+const SERIAL_HALF: u32 = 1 << 31;
+
 /// One encoded frame and its sequence number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Packet {
@@ -76,7 +79,7 @@ pub struct Received {
 /// steps ahead, counting through the wrap from 4294967295 to 0.
 pub fn is_newer(last: u32, next: u32) -> bool {
     let ahead = next.wrapping_sub(last);
-    ahead != 0 && ahead < 1 << 31
+    ahead != 0 && ahead < SERIAL_HALF
 }
 
 /// The reply that hands `entries` (at most [`MAX_PER_REPLY`]) to a listener:

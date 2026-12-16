@@ -65,6 +65,46 @@ impl Runtime {
         manifest: &Manifest,
     ) -> mlua::Result<()> {
         let name = bundle.info.name.as_str();
+        self.install_classes(resource, bundle)?;
+        crate::classes::load(resource)?;
+        let ran = install_require(resource, name, bundle, manifest)?;
+        let scripts = manifest
+            .scripts
+            .iter()
+            .filter_map(|path| {
+                let text = std::str::from_utf8(bundle.files.get(path)?).ok()?;
+                Some((path.clone(), text.to_owned()))
+            })
+            .collect();
+        crate::ingame::server::open(resource, scripts)?;
+        lock(&resource.state)?.functions.joined = self.joined.clone();
+        for path in &manifest.scripts {
+            let Some(bytes) = bundle.files.get(path) else {
+                return Err(mlua::Error::runtime(format!("missing script {path}")));
+            };
+            // An earlier script required it: it ran then.
+            if ran.contains_key(path.as_str())? {
+                continue;
+            }
+            ran.raw_set(path.as_str(), true)?;
+            let chunk = format!("@{name}/{path}");
+            crate::classes::exec(resource, bytes, (chunk.as_str(), path.as_str()), &ran)?;
+        }
+        let warnings = crate::ingame::server::finish(resource, name)?;
+        let mut state = lock(&resource.state)?;
+        for warning in warnings {
+            state.outgoing.push_back(Outbound::Log {
+                resource: name.to_owned(),
+                message: format!("warning: {warning}"),
+            });
+        }
+        Ok(())
+    }
+
+    /// The players and the clock, `print`, exports, HTTP, the API's classes and the
+    /// host's initializers, in that order.
+    fn install_classes(&self, resource: &Resource, bundle: &CachedResource) -> mlua::Result<()> {
+        let name = bundle.info.name.as_str();
         let lua = &resource.vm.lua;
         {
             let players = self
@@ -98,38 +138,6 @@ impl Runtime {
         for (index, initialize) in self.initializers.iter().enumerate() {
             let owner = format!("Runtime::also_configure's initializer {}", index + 1);
             crate::classes::part(lua, &owner, || initialize(name, lua))?;
-        }
-        crate::classes::load(resource)?;
-        let ran = install_require(resource, name, bundle, manifest)?;
-        let scripts = manifest
-            .scripts
-            .iter()
-            .filter_map(|path| {
-                let text = std::str::from_utf8(bundle.files.get(path)?).ok()?;
-                Some((path.clone(), text.to_owned()))
-            })
-            .collect();
-        crate::ingame::server::open(resource, scripts)?;
-        lock(&resource.state)?.functions.joined = self.joined.clone();
-        for path in &manifest.scripts {
-            let Some(bytes) = bundle.files.get(path) else {
-                return Err(mlua::Error::runtime(format!("missing script {path}")));
-            };
-            // An earlier script required it: it ran then.
-            if ran.contains_key(path.as_str())? {
-                continue;
-            }
-            ran.raw_set(path.as_str(), true)?;
-            let chunk = format!("@{name}/{path}");
-            crate::classes::exec(resource, bytes, (chunk.as_str(), path.as_str()), &ran)?;
-        }
-        let warnings = crate::ingame::server::finish(resource, name)?;
-        let mut state = lock(&resource.state)?;
-        for warning in warnings {
-            state.outgoing.push_back(Outbound::Log {
-                resource: name.to_owned(),
-                message: format!("warning: {warning}"),
-            });
         }
         Ok(())
     }

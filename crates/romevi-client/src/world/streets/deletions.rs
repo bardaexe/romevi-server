@@ -126,8 +126,18 @@ pub(super) fn check_deletions(
     }
 }
 
+/// The server's refusal codes that mean this game's own goes: a resource's refusal, the limits,
+/// another game's cell, a double.
+const REFUSED_BY_RESOURCE: u32 = 4;
+const REFUSED_LIMITS: u32 = 5;
+const REFUSED_OTHER_CELL: u32 = 11;
+const REFUSED_DOUBLE: u32 = 12;
+
 /// Whether a refusal's code means this game's own goes: a resource's refusal (4), the limits
 /// (5), another game's cell (11), a double (12).
 pub(super) fn deletes(code: u32) -> bool {
-    matches!(code, 4 | 5 | 11 | 12)
+    matches!(
+        code,
+        REFUSED_BY_RESOURCE | REFUSED_LIMITS | REFUSED_OTHER_CELL | REFUSED_DOUBLE
+    )
 }

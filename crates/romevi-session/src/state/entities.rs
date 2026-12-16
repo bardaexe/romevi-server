@@ -5,8 +5,19 @@
 //! changed, and the detail.
 
 use super::entity_part;
-use super::packed::{Reader, Writer};
+use super::packed::{Reader, VARINT_BITS, Writer};
 use crate::Error;
+
+/// The bytes of an entry's spawn part: its kind and its model.
+const SPAWN_BYTES: usize = 1 + 8;
+/// The bytes of a position: three `u32`s.
+const POSITION_BYTES: usize = 12;
+/// The bytes of a rotation: three `i16`s.
+const ROTATION_BYTES: usize = 6;
+/// The bytes of a velocity: three `i16`s.
+const VELOCITY_BYTES: usize = 6;
+/// The bytes of a status: engine, body and flags, two each.
+const STATUS_BYTES: usize = 6;
 use crate::entity::{EntityId, PackedBody, PackedEntity};
 
 pub(super) fn write_body(out: &mut Writer, body: &PackedBody) {
@@ -192,24 +203,10 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 
 /// Read a detail for an entity of kind `kind` into `entity`.
 fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), Error> {
-    use crate::entity::{Detail, Kind, ObjectDetail, PedDetail, Role, Task};
-    let entity_id = |value: u64| crate::entity::EntityId::new(value).ok_or(Error::BadFrame);
+    use crate::entity::{Detail, Kind, ObjectDetail, PedDetail, Role};
     match Kind::from_code(entity.kind & !crate::entity::STREET).ok_or(Error::BadFrame)? {
         Kind::Vehicle => {
-            let count = input.u8()?;
-            let mut seats: crate::entity::Seats = Vec::with_capacity(usize::from(count));
-            for _ in 0..count {
-                let seat = input.u8()? as i8;
-                let player = input.varint()?;
-                if !(crate::DRIVER..=crate::MAX_SEAT).contains(&seat)
-                    || player == 0
-                    || seats.iter().any(|(s, p)| *s == seat || *p == player)
-                {
-                    return Err(Error::BadFrame);
-                }
-                seats.push((seat, player));
-            }
-            entity.seats = seats;
+            entity.seats = read_seats(input)?;
             entity.detail = Detail::None;
         }
         Kind::Ped => {
@@ -218,48 +215,7 @@ fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), 
             let max_health = input.u16()?;
             let flags = input.u8()?;
             let task_number = input.u16()?;
-            let task = match input.u8()? {
-                0 => Task::Stand,
-                1 => Task::Wander,
-                2 => Task::GoTo {
-                    to: input.three_u32()?,
-                    speed: input.u16()?,
-                },
-                3 => Task::Follow {
-                    target: input.varint()?,
-                    offset: input.three_i16()?,
-                    speed: input.u16()?,
-                },
-                4 => Task::EnterVehicle {
-                    vehicle: entity_id(input.varint()?)?,
-                    seat: input.u8()? as i8,
-                },
-                5 => Task::LeaveVehicle {
-                    vehicle: entity_id(input.varint()?)?,
-                },
-                6 => {
-                    let mut text = || -> Result<String, Error> {
-                        let length = usize::from(input.u8()?);
-                        let (head, rest) =
-                            input.0.split_at_checked(length).ok_or(Error::BadFrame)?;
-                        input.0 = rest;
-                        String::from_utf8(head.to_vec()).map_err(|_| Error::BadFrame)
-                    };
-                    let dictionary = text()?;
-                    let name = text()?;
-                    Task::Animation {
-                        dictionary,
-                        name,
-                        flags: input.u32()? as i32,
-                        duration: input.u32()? as i32,
-                        ai_flags: input.u32()? as i32,
-                    }
-                }
-                7 => Task::Combat {
-                    target: input.varint()?,
-                },
-                _ => return Err(Error::BadFrame),
-            };
+            let task = read_task(input)?;
             entity.seats.clear();
             entity.detail = Detail::Ped(PedDetail {
                 weapon,
@@ -281,6 +237,71 @@ fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), 
     Ok(())
 }
 
+/// A vehicle's seats: each seat taken once, by one player.
+fn read_seats(input: &mut Reader<'_>) -> Result<crate::entity::Seats, Error> {
+    let count = input.u8()?;
+    let mut seats: crate::entity::Seats = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        let seat = input.u8()? as i8;
+        let player = input.varint()?;
+        if !(crate::DRIVER..=crate::MAX_SEAT).contains(&seat)
+            || player == 0
+            || seats.iter().any(|(s, p)| *s == seat || *p == player)
+        {
+            return Err(Error::BadFrame);
+        }
+        seats.push((seat, player));
+    }
+    Ok(seats)
+}
+
+/// A ped's task, by its code.
+fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
+    use crate::entity::Task;
+    let entity_id = |value: u64| crate::entity::EntityId::new(value).ok_or(Error::BadFrame);
+    Ok(match input.u8()? {
+        0 => Task::Stand,
+        1 => Task::Wander,
+        2 => Task::GoTo {
+            to: input.three_u32()?,
+            speed: input.u16()?,
+        },
+        3 => Task::Follow {
+            target: input.varint()?,
+            offset: input.three_i16()?,
+            speed: input.u16()?,
+        },
+        4 => Task::EnterVehicle {
+            vehicle: entity_id(input.varint()?)?,
+            seat: input.u8()? as i8,
+        },
+        5 => Task::LeaveVehicle {
+            vehicle: entity_id(input.varint()?)?,
+        },
+        6 => {
+            let mut text = || -> Result<String, Error> {
+                let length = usize::from(input.u8()?);
+                let (head, rest) = input.0.split_at_checked(length).ok_or(Error::BadFrame)?;
+                input.0 = rest;
+                String::from_utf8(head.to_vec()).map_err(|_| Error::BadFrame)
+            };
+            let dictionary = text()?;
+            let name = text()?;
+            Task::Animation {
+                dictionary,
+                name,
+                flags: input.u32()? as i32,
+                duration: input.u32()? as i32,
+                ai_flags: input.u32()? as i32,
+            }
+        }
+        7 => Task::Combat {
+            target: input.varint()?,
+        },
+        _ => return Err(Error::BadFrame),
+    })
+}
+
 /// The bytes `entity`'s entry takes against `base`: 0 when it did not change. Counted without
 /// writing the entry (a server sizes every entity near each viewer at every sync); only a
 /// changed detail is written to be measured.
@@ -298,11 +319,11 @@ pub fn entity_entry_size(
         return 0;
     }
     let parts = [
-        (entity_part::SPAWN, 1 + 8),
-        (entity_part::POSITION, 12),
-        (entity_part::ROTATION, 6),
-        (entity_part::VELOCITY, 6),
-        (entity_part::STATUS, 6),
+        (entity_part::SPAWN, SPAWN_BYTES),
+        (entity_part::POSITION, POSITION_BYTES),
+        (entity_part::ROTATION, ROTATION_BYTES),
+        (entity_part::VELOCITY, VELOCITY_BYTES),
+        (entity_part::STATUS, STATUS_BYTES),
         (
             entity_part::CONTROL,
             varint_len(entity.simulator) + varint_len(u64::from(entity.generation)),
@@ -324,7 +345,7 @@ pub fn entity_entry_size(
 
 /// The bytes [`Writer::varint`] writes for `v`.
 pub(super) fn varint_len(v: u64) -> usize {
-    ((u64::BITS - v.leading_zeros()).max(1) as usize).div_ceil(7)
+    ((u64::BITS - v.leading_zeros()).max(1) as usize).div_ceil(VARINT_BITS as usize)
 }
 
 /// Read an entity's entry against what the game knew of it (`base`); `None` for removed.

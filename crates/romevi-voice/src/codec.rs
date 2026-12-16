@@ -10,6 +10,10 @@ use crate::{FRAME_SAMPLES, MAX_PACKET, SAMPLE_RATE, VoiceError, packet::Packet};
 /// A rate that keeps speech clear at a fraction of the encoder's music default.
 const VOICE_BITRATE: i32 = 32_000;
 
+/// Metres within which a voice counts as at the listener's own spot: it is heard centred, not
+/// panned, because the side it is on cannot be told apart from rounding.
+const CENTRED_WITHIN: f32 = 0.01;
+
 fn codec_error(error: opus_pure::Error) -> VoiceError {
     VoiceError::Codec(error.to_string())
 }
@@ -89,7 +93,7 @@ pub fn gains(listener: ([f32; 3], f32), speaker: [f32; 3], radius: f32) -> [f32;
     let volume = (1.0 - distance / radius).clamp(0.0, 1.0);
     // The listener's right hand, in the horizontal plane: +y at heading 0.
     let right = [-heading.sin(), heading.cos()];
-    let side = if distance <= 0.01 {
+    let side = if distance <= CENTRED_WITHIN {
         0.0
     } else {
         ((offset[0] * right[0] + offset[1] * right[1]) / distance).clamp(-1.0, 1.0)

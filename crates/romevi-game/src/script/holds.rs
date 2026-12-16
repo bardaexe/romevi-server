@@ -29,6 +29,8 @@ const HOLDERS: u64 = 0x92D_FAF0;
 pub const ENTRY: usize = 12;
 /// More entries than this is not the list.
 pub const MAX_ENTRIES: u32 = 4096;
+/// Where in a holder entry its category is (u32; the thread's id is first).
+const ENTRY_CATEGORY: usize = 4;
 
 /// One hold: which thread holds which category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -59,7 +61,7 @@ pub fn parse_holders(count: u32, block: &[u8]) -> Option<Vec<Holder>> {
                     |at: usize| u32::from_le_bytes(entry[at..at + 4].try_into().expect("4 bytes"));
                 Holder {
                     thread: word(0),
-                    category: word(4),
+                    category: word(ENTRY_CATEGORY),
                 }
             })
             .collect(),
@@ -85,7 +87,7 @@ fn entries(image: &Image, pointer: u64, length: usize) -> Option<Vec<u8>> {
     if length == 0 {
         return Some(Vec::new());
     }
-    if pointer < 0x10000 {
+    if pointer < crate::image::LOWEST_ADDRESS {
         return None;
     }
     let mut block = vec![0u8; length];
