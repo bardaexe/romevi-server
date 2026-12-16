@@ -50,7 +50,7 @@ pub(super) const SLOW_EVERY: Duration = Duration::from_secs(10);
 pub(super) const SETTLE: Duration = Duration::from_millis(300);
 
 /// How long each look for more pages arriving waits.
-const ARRIVAL_WAIT: Duration = Duration::from_millis(50);
+pub(super) const ARRIVAL_WAIT: Duration = Duration::from_millis(50);
 
 /// How long each look for the pages' host being set waits.
 const HOST_WAIT: Duration = Duration::from_millis(10);
@@ -114,23 +114,37 @@ pub(super) fn restart_for_network(
 pub(super) fn settle(
     outbox: &mpsc::Receiver<Out>,
     backlog: &mut VecDeque<Out>,
+    arrivals: Arrivals,
+) -> bool {
+    settle_on(outbox, backlog, arrivals, Instant::now, || {
+        outbox.recv_timeout(ARRIVAL_WAIT)
+    })
+}
+
+/// [`settle`] on a clock and a wait of its own: `now` tells the time, `wait` waits a while for
+/// the next word (the outbox's, for [`ARRIVAL_WAIT`]), so a test can drive it without waiting.
+pub(super) fn settle_on(
+    outbox: &mpsc::Receiver<Out>,
+    backlog: &mut VecDeque<Out>,
     mut arrivals: Arrivals,
+    mut now: impl FnMut() -> Instant,
+    mut wait: impl FnMut() -> Result<Out, mpsc::RecvTimeoutError>,
 ) -> bool {
     loop {
         // What is queued already counts first.
         loop {
             match outbox.try_recv() {
-                Ok(Out::Page(_)) => arrivals.arrived(Instant::now()),
+                Ok(Out::Page(_)) => arrivals.arrived(now()),
                 Ok(other) => backlog.push_back(other),
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => return false,
             }
         }
-        if arrivals.settled(Instant::now()) {
+        if arrivals.settled(now()) {
             return true;
         }
-        match outbox.recv_timeout(ARRIVAL_WAIT) {
-            Ok(Out::Page(_)) => arrivals.arrived(Instant::now()),
+        match wait() {
+            Ok(Out::Page(_)) => arrivals.arrived(now()),
             Ok(other) => backlog.push_back(other),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return false,

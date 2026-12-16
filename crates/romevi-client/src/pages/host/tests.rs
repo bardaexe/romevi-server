@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use std::{
+    cell::Cell,
     collections::VecDeque,
     sync::mpsc,
     time::{Duration, Instant},
@@ -16,8 +17,8 @@ use super::input::{ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
 use super::process::Out;
 use super::talk::{callbacks, pages, unload};
 use super::watchdog::{
-    Arrivals, Backoff, Failure, Health, Heard, SETTLE, SETTLE_MOST, STARTING, judge, rest,
-    restart_for_network, settle,
+    ARRIVAL_WAIT, Arrivals, Backoff, Failure, Health, Heard, SETTLE, SETTLE_MOST, STARTING, judge,
+    rest, restart_for_network, settle, settle_on,
 };
 
 fn input(keys: &[u32], x: i32, y: i32, wheel: i32, flags: u32) -> Input {
@@ -281,31 +282,39 @@ fn a_start_waits_for_the_pages_and_keeps_the_other_words() {
     }))
     .unwrap();
     out.send(page("hud")).unwrap();
-    // Three more, one a turn. The thread says the longest gap it really left between
-    // pages: on a machine too busy to keep gaps well under SETTLE, a quiet came in
-    // between and settling early was right, so only the backlog is checked then.
-    let sender = out.clone();
-    let more = std::thread::spawn(move || {
-        let mut last = Instant::now();
-        let mut longest = Duration::ZERO;
-        for name in ["map", "phone", "bank"] {
-            std::thread::sleep(Duration::from_millis(60));
-            sender.send(Out::Page(name.to_owned())).unwrap();
-            longest = longest.max(last.elapsed());
-            last = Instant::now();
-        }
-        longest
-    });
-    let began = Instant::now();
+    // Three more while it waits, one a turn. The clock is the test's own: a look that finds
+    // nothing moves it on by ARRIVAL_WAIT, one that finds a page moves it to the page's time.
+    let start = Instant::now();
+    let clock = Cell::new(start);
+    let mut later: VecDeque<(Instant, Out)> = [(60, "map"), (120, "phone"), (180, "bank")]
+        .into_iter()
+        .map(|(ms, name)| (start + Duration::from_millis(ms), page(name)))
+        .collect();
     let mut backlog = VecDeque::new();
-    assert!(settle(&outbox, &mut backlog, Arrivals::default()));
-    let longest = more.join().unwrap();
-    if longest < SETTLE / 2 {
-        // It waited for the last page (sent 180 ms in) and the quiet after it.
-        assert!(began.elapsed() >= Duration::from_millis(180) + SETTLE);
-        assert!(outbox.try_recv().is_err());
-    }
-    while outbox.try_recv().is_ok() {}
+    let wait = || {
+        let looked = clock.get() + ARRIVAL_WAIT;
+        match later.front() {
+            Some((at, _)) if *at <= looked => {
+                clock.set((*at).max(clock.get()));
+                Ok(later.pop_front().unwrap().1)
+            }
+            _ => {
+                clock.set(looked);
+                Err(mpsc::RecvTimeoutError::Timeout)
+            }
+        }
+    };
+    assert!(settle_on(
+        &outbox,
+        &mut backlog,
+        Arrivals::default(),
+        || clock.get(),
+        wait
+    ));
+    // It waited for the last page (180 ms in) and the quiet after it.
+    assert!(later.is_empty());
+    assert!(clock.get() >= start + Duration::from_millis(180) + SETTLE);
+    assert!(outbox.try_recv().is_err());
     // The pages are shown by the start itself; the word is kept for the host.
     assert_eq!(backlog.len(), 1);
     assert!(matches!(
@@ -313,9 +322,15 @@ fn a_start_waits_for_the_pages_and_keeps_the_other_words() {
         Some(Out::Say(ToHost::Focus { resource, .. })) if resource == "chat"
     ));
     // Nothing arriving: no wait.
-    let began = Instant::now();
+    let no_wait = || -> Result<Out, mpsc::RecvTimeoutError> { panic!("it waited") };
+    assert!(settle_on(
+        &outbox,
+        &mut backlog,
+        Arrivals::default(),
+        Instant::now,
+        no_wait
+    ));
     assert!(settle(&outbox, &mut backlog, Arrivals::default()));
-    assert!(began.elapsed() < SETTLE);
     // The game closed the pages.
     drop(out);
     assert!(!settle(&outbox, &mut backlog, Arrivals::default()));
