@@ -11,52 +11,52 @@ exempt = [
 path = "crates/romevi-nui/src/bin/romevi-nui/engine.rs"
 what = "fn serve"
 size = 84
-reason = "today"
+reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/input.rs"
 what = "fn key"
 size = 95
-reason = "today"
+reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
 what = "file"
 size = 226
-reason = "today"
+reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
 what = "fn main"
 size = 185
-reason = "today"
+reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/turn.rs"
 what = "fn handle"
 size = 141
-reason = "today"
+reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/turn.rs"
 what = "fn read_direct"
 size = 94
-reason = "today"
+reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/media/h264.rs"
 what = "file"
 size = 764
-reason = "today"
+reason = "builds only with the `media` feature (GStreamer), which this sweep does not build"
 
 [[exception]]
 path = "crates/romevi-nui/src/media/h264.rs"
 what = "fn copy"
 size = 86
-reason = "today"
+reason = "builds only with the `media` feature (GStreamer), which this sweep does not build"
 
 [[exception]]
 path = "crates/romevi-nui/src/media/h264.rs"
 what = "fn pull"
 size = 74
-reason = "today"
+reason = "builds only with the `media` feature (GStreamer), which this sweep does not build"

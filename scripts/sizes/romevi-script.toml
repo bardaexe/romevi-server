@@ -11,10 +11,10 @@ exempt = [
 path = "crates/romevi-script/src/sandbox/pattern.rs"
 what = "fn do_match"
 size = 82
-reason = "today"
+reason = "a port of Lua's lstrlib.c match loop, kept in its shape to compare with the original"
 
 [[exception]]
 path = "crates/romevi-script/tests/words.rs"
 what = "file"
 size = 1116
-reason = "today"
+reason = "one test crate of word lists; split, its tests would change binary and name (check-tests)"
