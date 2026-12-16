@@ -49,8 +49,8 @@
 //!   its own population. A bucket in `strict` lockdown takes no proposal.
 //!
 //! Here: who populates which cell (`cells`) and how a game's proposals are settled against the
-//! registry (`settle`); the hub's side, which reads the lobby and answers the games, is
-//! `app/ops/streets.rs`.
+//! registry (`settle`); the `World` methods that read the world and answer the games are
+//! `world::rules::streets`, and the resources are asked in `app/questions.rs`.
 mod cells;
 mod settle;
 #[cfg(test)]

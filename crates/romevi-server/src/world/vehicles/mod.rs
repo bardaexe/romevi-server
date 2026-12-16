@@ -3,7 +3,7 @@
 
 //! Shared vehicles, the server's side (phase 2): what the games ask (proposals, seats) is decided
 //! here, what the registry did on its own is told, and resources act on vehicles through the
-//! calls of `app/ops/vehicles/resources.rs` (`resources/entities.rs` makes them Lua).
+//! `World` methods of `world/rules/vehicles/` (`resources/entities.rs` makes them Lua).
 //!
 //! A game asks on its connection (`PUSH`): `vehicle.propose`, `vehicle.seat`, `vehicle.leave`.
 //! A proposal or a seat is checked, then put to the resources (`romevi:vehicleProposed`,
@@ -27,8 +27,8 @@
 //! generation}` and `romevi:vehicleDestroyed` `{vehicle}`.
 //!
 //! Here: what a game asks that the resources are asked about first ([`Pending`]) and the events
-//! named above (`events`); the hub's side is `app/ops/vehicles/`, and what the registry did is
-//! told by `app/ops/happenings.rs`.
+//! named above (`events`); the `World` methods are `world::rules::vehicles`, and what the registry did
+//! is told by `world::rules::told`.
 mod events;
 mod pending;
 

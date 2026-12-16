@@ -24,7 +24,7 @@
 //!
 //! Map props (lamp posts, fences) are not shared.
 //!
-//! Here: the pickups' events and limits (`pickups`); the hub's side is `app/ops/objects.rs`.
+//! Here: the pickups' events and limits (`pickups`); the `World` methods are `world::rules::objects`.
 mod pickups;
 
 pub(crate) use pickups::{COLLECTED, MAX_RESPAWN, PICKING_UP, PICKUP_REACH, answer, respawned};

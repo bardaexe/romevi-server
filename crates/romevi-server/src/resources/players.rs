@@ -21,7 +21,19 @@ use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex, Weak},
+    time::Instant,
 };
+
+/// `setPlayerHealth` carried out: whether the health was set, or why not (`gone`, `dead`).
+fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Option<&'static str>) {
+    let player = romevi_session::PlayerId::new(player);
+    let made = shared.decide(|world| world.set_player_health(player, health, Instant::now()));
+    match made {
+        Ok(()) => (true, None),
+        Err("no such player") => (false, Some("gone")),
+        Err(_) => (false, Some("dead")),
+    }
+}
 
 #[cfg(test)]
 mod money_tests;
@@ -259,13 +271,7 @@ fn primitives(
             let Some(shared) = server.as_ref().and_then(Weak::upgrade) else {
                 return Ok((false, Some("gone")));
             };
-            Ok(
-                match shared.set_player_health(romevi_session::PlayerId::new(id(player)), health) {
-                    Ok(()) => (true, None),
-                    Err("no such player") => (false, Some("gone")),
-                    Err(_) => (false, Some("dead")),
-                },
-            )
+            Ok(set_health(&shared, id(player), health))
         })?,
     )?;
     let server = world.clone();
@@ -344,9 +350,10 @@ fn seats(
             ) else {
                 return Ok(gone);
             };
-            Ok(super::entity_api::answer(
-                shared.put_in_vehicle(id, vehicle, seat),
-            ))
+            let (now, requires_spawn) = (std::time::Instant::now(), shared.requires_spawn());
+            Ok(super::entity_api::answer(shared.decide(|world| {
+                world.put_in_vehicle(id, (vehicle, seat), now, requires_spawn)
+            })))
         })?,
     )?;
     let w = world.clone();
@@ -356,9 +363,11 @@ fn seats(
             let Some((id, shared)) = player(id).zip(w.upgrade()) else {
                 return Ok(false);
             };
-            Ok(shared
-                .vehicle_of(id)
-                .is_some_and(|(vehicle, _)| shared.take_out_of_vehicle(id, vehicle)))
+            Ok(shared.vehicle_of(id).is_some_and(|(vehicle, _)| {
+                shared
+                    .decide(|world| world.take_out_of_vehicle(id, vehicle).ok_or(()))
+                    .is_ok()
+            }))
         })?,
     )?;
     Ok(())

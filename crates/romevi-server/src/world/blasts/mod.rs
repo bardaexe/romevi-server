@@ -4,7 +4,7 @@
 //! Explosions, projectiles and fire: the server decides (phase 3 of
 //! `docs/design/SERVER-AUTHORITY.md`). Here: the resources' rules (`rules`), the server's book
 //! (`book`), how claims are judged (`claims`), the explosion types ([`kinds`]) and what is
-//! ordered and told (`orders`); the hub's side is `app/ops/blasts/`.
+//! ordered and told (`orders`); the `World` methods are `world::rules::blasts`.
 //!
 //! - **Explosions.** The game where something explodes (a grenade, a rocket, a vehicle, the
 //!   world, a legacy client script) claims it (`blast.explosion`). The server takes it with basic

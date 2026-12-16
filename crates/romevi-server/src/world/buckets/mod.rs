@@ -34,8 +34,8 @@
 //!   the new one's, as they do for anything out of range.
 //!
 //! The routing itself (which bucket each player and entity is in, each bucket's sky and
-//! settings) is `world::routing`; the hub's side, which moves players and closes buckets, is
-//! `app/ops/buckets.rs`.
+//! settings) is `world::routing`; the `World` methods that move players and close
+//! buckets are `world::rules::buckets`, given bucket 0's sky by `app/buckets.rs`.
 use std::time::Duration;
 
 /// How long a bucket nobody is in stays open, unless the owner sets

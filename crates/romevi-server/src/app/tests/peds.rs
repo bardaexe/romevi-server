@@ -150,7 +150,10 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
 
     // Its task: the simulating game ends it; another game's word on it is not taken.
     shared
-        .give_task(guard, Task::go_to([5.0, 0.0, 0.0], 1.0).unwrap())
+        .decide(|world| {
+            let task = Task::go_to([5.0, 0.0, 0.0], 1.0).unwrap();
+            world.give_task(guard, task, std::time::Instant::now())
+        })
         .unwrap();
     let view = a.sync(&[]);
     let detail = entity(&view, guard).unwrap().detail.ped().unwrap().clone();
@@ -243,7 +246,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
         .create_ped("compound", PED_MODEL, [12.0, 0.0, 0.0], 0.0)
         .unwrap();
     shared
-        .set_ped(other, |detail| detail.flags |= ped_flag::INVINCIBLE)
+        .world(|world| world.set_ped(other, |detail| detail.flags |= ped_flag::INVINCIBLE))
         .unwrap();
     b.sync(&[]);
     b.connection
@@ -309,7 +312,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
 #[test]
 fn a_ped_s_death_carries_the_killing_blow_s_bone_and_the_part_the_server_names() {
     let ped = EntityId::new(1_048_577).unwrap();
-    let (source, event) = super::died_event(ped, Some(2), PISTOL, SKEL_HEAD).unwrap();
+    let (source, event) = crate::world::peds::died_event(ped, Some(2), PISTOL, SKEL_HEAD).unwrap();
     assert_eq!(
         (source, event.name.as_str()),
         (2, crate::world::peds::PED_DIED)
@@ -319,7 +322,7 @@ fn a_ped_s_death_carries_the_killing_blow_s_bone_and_the_part_the_server_names()
     assert_eq!(died["bone"], SKEL_HEAD);
     assert_eq!(died["part"], "head");
     // A death with no blow the server took: no bone, no part.
-    let (_, event) = super::died_event(ped, None, 0, 0).unwrap();
+    let (_, event) = crate::world::peds::died_event(ped, None, 0, 0).unwrap();
     assert_eq!(event.args[0]["bone"], 0);
     assert_eq!(event.args[0]["part"], Value::Null);
 }

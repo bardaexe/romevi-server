@@ -20,6 +20,20 @@ pub(crate) struct Decisions {
 }
 
 impl Decisions {
+    /// Add `other`'s decisions after these.
+    pub(crate) fn extend(&mut self, other: Decisions) {
+        let Decisions {
+            orders,
+            everyone,
+            resources,
+            worlds,
+        } = other;
+        self.orders.extend(orders);
+        self.everyone.extend(everyone);
+        self.resources.extend(resources);
+        self.worlds.extend(worlds);
+    }
+
     pub(crate) fn order(&mut self, to: impl IntoIterator<Item = PlayerId>, event: &Event) {
         for id in to {
             if !self

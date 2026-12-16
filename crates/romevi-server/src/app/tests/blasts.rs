@@ -334,7 +334,7 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
     };
     assert_eq!(refused["code"], Refusal::Forbidden as u32);
     // The car's fire was kept: the server's book is not quiet.
-    assert!(!server.shared.blasts.lock().unwrap().quiet());
+    assert!(!server.shared.world(|world| world.blasts.quiet()));
     assert_eq!(next_order(&victim_stream, Duration::from_millis(300)), None);
 }
 
@@ -346,13 +346,13 @@ fn claims_past_the_rate_are_refused() {
     // longer than the second on a slow machine, which would let the window pass.
     let id = thrower.player_id;
     let now = Instant::now();
-    {
-        let mut book = server.shared.blasts.lock().unwrap();
+    server.shared.world(|world| {
+        let book = &mut world.blasts;
         for _ in 0..MAX_CLAIMS_PER_SECOND {
             book.claim(id, now);
         }
         assert!(!book.claim(id, now), "the second's claims are used up");
-    }
+    });
     let refused = (0..5)
         .filter(|_| {
             thrower
@@ -502,9 +502,10 @@ fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
         .shared
         .create_vehicle("test", 0x0123_4567, &Body::at([5.0, 0.0, 0.0], 0.0))
         .unwrap();
+    let (now, spawn) = (Instant::now(), server.shared.requires_spawn());
     server
         .shared
-        .put_in_vehicle(thrower.player_id, car, DRIVER)
+        .decide(|world| world.put_in_vehicle(thrower.player_id, (car, DRIVER), now, spawn))
         .unwrap();
     let generation = server.shared.with_entity(car, |e| e.generation).unwrap();
     let blown = |vehicle: u64| {
@@ -577,7 +578,7 @@ fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
     assert_eq!(fire.1["vehicle"], car.get());
     // Resources hear of the wreck.
     let mut decisions = crate::world::decisions::Decisions::default();
-    crate::app::ops::happenings::told(
+    crate::world::rules::told(
         vec![crate::world::entities::Happening::Destroyed { entity: car }],
         &mut decisions,
     );

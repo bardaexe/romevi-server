@@ -8,18 +8,6 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-server/src/app/ops/streets/load.rs"
-what = "fn run"
-size = 108
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/app/ops/sync.rs"
-what = "fn answer_sync"
-size = 134
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/auth/portal.rs"
 what = "fn verify"
 size = 89
@@ -94,7 +82,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/net/control/join.rs"
 what = "fn join"
-size = 114
+size = 113
 reason = "today"
 
 [[exception]]
@@ -112,13 +100,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources.rs"
 what = "file"
-size = 582
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources.rs"
-what = "fn apply"
-size = 73
+size = 578
 reason = "today"
 
 [[exception]]
@@ -154,7 +136,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/entity_api.rs"
 what = "file"
-size = 1073
+size = 1072
 reason = "today"
 
 [[exception]]
@@ -244,7 +226,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/players.rs"
 what = "fn primitives"
-size = 134
+size = 128
 reason = "today"
 
 [[exception]]

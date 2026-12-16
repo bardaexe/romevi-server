@@ -1,6 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use crate::world::decisions::Decisions;
 use crate::{Server, app::Hub, world::streets::Asked, world::vehicles::Pending};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
@@ -475,7 +476,7 @@ fn handle(
         Request::Street(asked) => {
             let mut refused = std::collections::BTreeSet::new();
             if host.street_heard() {
-                for (reference, event) in server.street_events(&asked) {
+                for (reference, event) in server.world(|world| world.street_events(&asked)) {
                     if host.street(&event, asked.player.get()) {
                         refused.insert(reference);
                     }
@@ -537,9 +538,8 @@ fn synchronize_connections(server: &Hub, host: &mut host::Host) {
 /// sent, and log what failed in the scripts.
 fn apply(server: &Hub, host: &mut host::Host) {
     use host::WorldAction;
-    let mut moderation = Vec::new();
-    let mut blasts = Vec::new();
-    let mut confirmed = Vec::new();
+    let (mut moderation, mut confirmed) = (Vec::new(), Vec::new());
+    let (timing, mut decisions) = (server.blast_timing(), Decisions::default());
     {
         let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
         for action in host.outgoing() {
@@ -555,12 +555,10 @@ fn apply(server: &Hub, host: &mut host::Host) {
                     }
                 }
                 WorldAction::Despawn(player) => lobby.despawned(PlayerId::new(player)),
-                WorldAction::Fight(resource, rule) => {
-                    if let Ok(mut rules) = server.rules.lock() {
-                        rules.change(&resource, rule);
-                    }
+                WorldAction::Fight(resource, rule) => lobby.fight_rules.change(&resource, rule),
+                WorldAction::Blast(resource, blast) => {
+                    decisions.extend(lobby.blast_order(&resource, blast, timing));
                 }
-                WorldAction::Blast(resource, blast) => blasts.push((resource, blast)),
                 WorldAction::Teleport(player, coords) => {
                     let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
                         continue;
@@ -584,10 +582,7 @@ fn apply(server: &Hub, host: &mut host::Host) {
             }
         }
     }
-    // The blast referee locks the lobby itself.
-    for (resource, blast) in blasts {
-        server.blast_order(&resource, blast);
-    }
+    server.dispatch(decisions);
     for command in moderation {
         let source = command.source;
         match server.moderate(command) {

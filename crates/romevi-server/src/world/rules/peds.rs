@@ -1,0 +1,450 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Peds that resources create (`crate::world::peds` holds the relationship groups, the damage
+//! rules and the events): hits taken on peds, creation within the resources' limits, tasks,
+//! health and relationship groups.
+use std::time::Instant;
+
+use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped, ped_flag};
+use romevi_session::{Error, PlayerId, resource::Event};
+use serde_json::json;
+
+use crate::world::World;
+use crate::world::decisions::Decisions;
+use crate::world::entities::{Happening, Origin, Refusal, Removal, holder};
+use crate::world::fights;
+use crate::world::peds::{
+    Blow, MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, PED_DAMAGED, TASK_ENDED, created, died_event,
+    source,
+};
+use crate::world::roster::{Requester, Sight};
+use crate::world::rules::told;
+
+/// The most a relation between two groups is (hate); 255 is the game's "none".
+const MAX_RELATION: u8 = 5;
+/// The relation the game reads as none.
+const NO_RELATION: u8 = 255;
+
+/// How many entities, and of them peds, one resource may have in the world
+/// (`resource_entity_limit`, `resource_ped_limit`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ResourceLimits {
+    pub(crate) entities: usize,
+    pub(crate) peds: usize,
+}
+
+impl<L: Sight> World<L> {
+    /// Whom an order about ped `id` goes to: its simulating game, `other`'s, and every game
+    /// that has it in view.
+    pub(crate) fn ped_watchers(&self, id: EntityId, other: PlayerId) -> Vec<PlayerId> {
+        let mut watchers = vec![other];
+        watchers.extend(self.entities.get(id).and_then(|entity| entity.simulator));
+        watchers.extend(
+            self.seats
+                .iter()
+                .filter(|(_, seat)| seat.link.in_range(id))
+                .map(|(player, _)| *player),
+        );
+        watchers.sort();
+        watchers.dedup();
+        watchers
+    }
+
+    /// Lower ped `id`'s health by a hit the referee took, and order and tell it.
+    pub(crate) fn hurt_ped(
+        &mut self,
+        id: EntityId,
+        blow: Blow,
+        now: Instant,
+        decisions: &mut Decisions,
+    ) {
+        let Some(entity) = self.entities.get_mut(id) else {
+            return;
+        };
+        let (health, max) = entity.health();
+        let amount = blow.points / 100.0 * max;
+        let left = (health - amount).max(0.0);
+        let killed = left <= 0.0 && !entity.dead();
+        entity.life.last_hurt = Some((blow.attacker, blow.weapon, now));
+        let _ = self.entities.decide_body(id, |body| {
+            body.engine = left;
+            if killed {
+                body.flags |= ped::DEAD;
+            }
+        });
+        let watchers = self.ped_watchers(id, blow.claimant);
+        if let Ok(event) = Event::new(
+            fights::DAMAGE,
+            vec![json!({
+                "target": id.get(),
+                "attacker": blow.attacker,
+                "weapon": blow.weapon,
+                "damage": amount,
+                "health": left,
+                "dead": killed,
+                "bone": blow.bone,
+            })],
+        ) {
+            decisions.order(watchers, &event);
+        }
+        if let Ok(event) = Event::new(
+            PED_DAMAGED,
+            vec![json!({
+                "ped": id.get(),
+                "attacker": blow.attacker,
+                "weapon": blow.weapon,
+                "damage": amount,
+                "health": left,
+                "bone": blow.bone,
+                "part": fights::part(blow.bone),
+            })],
+        ) {
+            decisions.resources.push((source(blow.attacker), event));
+        }
+        if killed {
+            decisions
+                .resources
+                .extend(died_event(id, Some(blow.attacker), blow.weapon, blow.bone));
+        }
+    }
+}
+
+impl<L> World<L> {
+    /// Bring an entity `resource` made into the world, within its `limits`; resources hear
+    /// `romevi:entityCreated`.
+    pub(crate) fn create_for(
+        &mut self,
+        resource: &str,
+        (kind, model): (Kind, u64),
+        body: &Body,
+        detail: Detail,
+        limits: ResourceLimits,
+    ) -> Result<(EntityId, Decisions), Refusal> {
+        let (made, made_peds) = self.entities.made_by(resource);
+        if made >= limits.entities || (kind == Kind::Ped && made_peds >= limits.peds) {
+            return Err(Refusal::Limit);
+        }
+        let id = self.entities.create_with(
+            kind,
+            model,
+            body,
+            Origin::Resource(resource.to_owned()),
+            detail,
+        )?;
+        let mut decisions = Decisions::default();
+        decisions
+            .resources
+            .extend(created(id, kind, model, resource));
+        Ok((id, decisions))
+    }
+
+    /// `CreateVehicle`: a vehicle at rest at `body`, brought in by `resource` within its limits.
+    pub(crate) fn create_vehicle(
+        &mut self,
+        resource: &str,
+        model: u64,
+        body: &Body,
+        limits: ResourceLimits,
+    ) -> Result<(EntityId, Decisions), Refusal> {
+        self.create_for(resource, (Kind::Vehicle, model), body, Detail::None, limits)
+    }
+
+    /// `CreatePed`: a ped at rest at `at`, with all its health.
+    pub(crate) fn create_ped(
+        &mut self,
+        resource: &str,
+        model: u64,
+        (at, heading): ([f32; 3], f32),
+        limits: ResourceLimits,
+    ) -> Result<(EntityId, Decisions), Refusal> {
+        let detail = PedDetail::default();
+        let body = Body {
+            engine: f32::from(detail.max_health),
+            body: 0.0,
+            ..Body::at(at, heading)
+        };
+        self.create_for(
+            resource,
+            (Kind::Ped, model),
+            &body,
+            Detail::Ped(detail),
+            limits,
+        )
+    }
+
+    /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
+    /// it set for fights, explosions, projectiles and fire go, and what it made (vehicles, peds,
+    /// objects) leaves the world, but what it keeps by its orphan mode (2,
+    /// `SetEntityOrphanMode`).
+    pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
+        self.set_street_model_allowed(name, None, true);
+        self.fight_rules.stopped(name);
+        self.blasts.rules.stopped(name);
+        let mut happenings = Vec::new();
+        for id in self.entities.of_resource(name) {
+            if self.entities.get(id).is_some_and(|entity| !entity.kept()) {
+                happenings.extend(self.entities.take_out(id, Removal::ResourceStopped));
+            }
+        }
+        let mut decisions = Decisions::default();
+        told(happenings, &mut decisions);
+        decisions
+    }
+
+    /// Change what the server decided of ped `id`.
+    pub(crate) fn set_ped(
+        &mut self,
+        id: EntityId,
+        edit: impl FnOnce(&mut PedDetail),
+    ) -> Result<(), Refusal> {
+        if self.entities.get(id).map(|e| e.kind) != Some(Kind::Ped) {
+            return Err(Refusal::Unknown);
+        }
+        self.entities.set_detail(id, |detail| {
+            if let Detail::Ped(ped) = detail {
+                edit(ped);
+            }
+        })
+    }
+
+    /// Give ped `id` a task: its simulating game starts it. Getting into a vehicle takes the
+    /// seat now (refused when someone has it); getting out gives it up.
+    pub(crate) fn give_task(
+        &mut self,
+        id: EntityId,
+        task: Task,
+        now: Instant,
+    ) -> Result<Decisions, Refusal> {
+        if !task.valid() {
+            return Err(Refusal::State);
+        }
+        if self.entities.get(id).map(|e| e.kind) != Some(Kind::Ped) {
+            return Err(Refusal::Unknown);
+        }
+        let happenings = self.task_seat(id, &task, now)?;
+        self.entities.set_detail(id, |detail| {
+            if let Detail::Ped(ped) = detail {
+                ped.task = task;
+                ped.task_number = ped.task_number.wrapping_add(1);
+                ped.flags &= !ped_flag::TASK_ENDED;
+            }
+        })?;
+        let mut decisions = Decisions::default();
+        told(happenings, &mut decisions);
+        Ok(decisions)
+    }
+
+    /// What a task does to ped `id`'s seat before it starts, or why it may not start.
+    fn task_seat(
+        &mut self,
+        id: EntityId,
+        task: &Task,
+        now: Instant,
+    ) -> Result<Vec<Happening>, Refusal> {
+        let mut happenings = Vec::new();
+        match task {
+            Task::EnterVehicle { vehicle, seat } => {
+                let before = self.entities.seat_of(holder(id));
+                self.entities.sit_ped(id, *vehicle, *seat, now)?;
+                if let Some((from, from_seat)) =
+                    before.filter(|before| *before != (*vehicle, *seat))
+                {
+                    happenings.push(Happening::Left {
+                        player: holder(id),
+                        entity: from,
+                        seat: from_seat,
+                    });
+                }
+            }
+            Task::LeaveVehicle { vehicle } => {
+                if self
+                    .entities
+                    .seat_of(holder(id))
+                    .is_some_and(|(inside, _)| inside == *vehicle)
+                    && let Some((entity, seat)) = self.entities.leave(holder(id))
+                {
+                    happenings.push(Happening::Left {
+                        player: holder(id),
+                        entity,
+                        seat,
+                    });
+                }
+            }
+            Task::Combat { target } | Task::Follow { target, .. }
+                if *target == u64::from(id.get()) =>
+            {
+                return Err(Refusal::State);
+            }
+            // Whom it fights or follows is in its routing bucket.
+            Task::Combat { target } | Task::Follow { target, .. }
+                if self.entities.bucket_of(PlayerId::new(*target))
+                    != self.entities.get(id).map_or(0, |e| e.bucket) =>
+            {
+                return Err(Refusal::Bucket);
+            }
+            _ => {}
+        }
+        Ok(happenings)
+    }
+
+    /// `ped:PutInVehicle`: in the seat at once (whoever had it is refused, as with a task), and
+    /// standing there.
+    pub(crate) fn put_ped_in_vehicle(
+        &mut self,
+        id: EntityId,
+        (vehicle, seat): (EntityId, i8),
+        now: Instant,
+    ) -> Result<Decisions, Refusal> {
+        self.entities.sit_ped(id, vehicle, seat, now)?;
+        self.give_task(id, Task::Stand, now)
+    }
+
+    /// Set ped `id`'s health (the game's units, at most its maximum): the server's word, which
+    /// its simulating game takes up. At 0 it dies (nobody's kill); above 0 a dead ped lives
+    /// again.
+    pub(crate) fn set_ped_health(
+        &mut self,
+        id: EntityId,
+        health: f32,
+    ) -> Result<Decisions, Refusal> {
+        if !health.is_finite() {
+            return Err(Refusal::State);
+        }
+        let entity = self
+            .entities
+            .get(id)
+            .filter(|entity| entity.kind == Kind::Ped)
+            .ok_or(Refusal::Unknown)?;
+        let (_, max) = entity.health();
+        let was = entity.dead();
+        let health = health.clamp(0.0, max);
+        self.entities.change(id, |body| {
+            body.engine = health;
+            if health <= 0.0 {
+                body.flags |= ped::DEAD;
+            } else {
+                body.flags &= !ped::DEAD;
+            }
+        })?;
+        let mut decisions = Decisions::default();
+        if health <= 0.0 && !was {
+            decisions.resources.extend(died_event(id, None, 0, 0));
+        }
+        Ok(decisions)
+    }
+
+    /// Set ped `id`'s armour (0 to 1000): taken up by its simulating game.
+    pub(crate) fn set_ped_armour(&mut self, id: EntityId, armour: f32) -> Result<(), Refusal> {
+        if !armour.is_finite() {
+            return Err(Refusal::State);
+        }
+        if self.entities.get(id).map(|e| e.kind) != Some(Kind::Ped) {
+            return Err(Refusal::Unknown);
+        }
+        self.entities
+            .change(id, |body| body.body = armour.clamp(0.0, ped::MAX_HEALTH))
+    }
+
+    /// `ped.task` from `member`'s game: the task numbered `number` of ped `entity` ended there.
+    /// Taken from the ped's simulating game only, for its current task.
+    pub(crate) fn task_ended(
+        &mut self,
+        member: &Requester,
+        entity: u32,
+        number: u16,
+    ) -> Result<Decisions, Error> {
+        let id = EntityId::new(u64::from(entity)).ok_or(Error::BadFrame)?;
+        let held = self
+            .seats
+            .get(&member.id)
+            .is_some_and(|seat| seat.connection == member.connection);
+        if !held {
+            return Err(Error::Key);
+        }
+        let current = self.entities.get(id).and_then(|entity| {
+            let ped = entity.ped()?;
+            (entity.simulator == Some(member.id)
+                && ped.task_number == number
+                && ped.flags & ped_flag::TASK_ENDED == 0)
+                .then(|| ped.task.name())
+        });
+        let mut decisions = Decisions::default();
+        if let Some(name) = current {
+            let _ = self.entities.set_detail(id, |detail| {
+                if let Detail::Ped(ped) = detail {
+                    ped.flags |= ped_flag::TASK_ENDED;
+                }
+            });
+            if let Ok(event) = Event::new(
+                TASK_ENDED,
+                vec![json!({"ped": id.get(), "task": name, "number": number})],
+            ) {
+                decisions.resources.push((0, event));
+            }
+        }
+        Ok(decisions)
+    }
+
+    // Relationship groups.
+
+    /// `AddRelationshipGroup`: the group's hash (the game's hash of its name).
+    pub(crate) fn add_group(&mut self, name: &str) -> Result<(u32, Decisions), Refusal> {
+        if name.is_empty()
+            || name.len() > MAX_GROUP_NAME
+            || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Err(Refusal::State);
+        }
+        let hash = romevi_session::natives::joaat(name);
+        let relations = &mut self.relations;
+        let changed = if relations.groups.contains_key(&hash) {
+            false
+        } else if relations.groups.len() >= MAX_GROUPS {
+            return Err(Refusal::Limit);
+        } else {
+            relations.groups.insert(hash, name.to_owned());
+            true
+        };
+        Ok((hash, self.relations_changed(changed)))
+    }
+
+    /// Set how `group` feels about `other` (0 to 5, or 255), or clear it (`None`).
+    pub(crate) fn set_relationship(
+        &mut self,
+        relation: Option<u8>,
+        group: u32,
+        other: u32,
+    ) -> Result<Decisions, Refusal> {
+        if relation.is_some_and(|r| r > MAX_RELATION && r != NO_RELATION) {
+            return Err(Refusal::State);
+        }
+        let relations = &mut self.relations;
+        let changed = match relation {
+            Some(relation) => {
+                if relations.pairs.len() >= MAX_RELATIONS
+                    && !relations.pairs.contains_key(&(group, other))
+                {
+                    return Err(Refusal::Limit);
+                }
+                relations.pairs.insert((group, other), relation) != Some(relation)
+            }
+            None => relations.pairs.remove(&(group, other)).is_some(),
+        };
+        Ok(self.relations_changed(changed))
+    }
+
+    /// How `group` feels about `other`, as resources set it.
+    pub(crate) fn relationship(&self, group: u32, other: u32) -> Option<u8> {
+        self.relations.pairs.get(&(group, other)).copied()
+    }
+
+    /// When the table `changed`, every game with a push stream gets it.
+    fn relations_changed(&self, changed: bool) -> Decisions {
+        let mut decisions = Decisions::default();
+        if changed && let Some(event) = self.relations.event() {
+            decisions.everyone.push(event);
+        }
+        decisions
+    }
+}

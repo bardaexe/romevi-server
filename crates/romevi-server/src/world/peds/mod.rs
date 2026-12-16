@@ -35,7 +35,7 @@
 //!   relations: [[relation, group, other], ...]}`). Players are in the game's `PLAYER` group.
 //!
 //! Here: the relationship groups (`relations`), hits on peds and their deaths (`damage`) and
-//! the events of resource-made entities (`events`); the hub's side is `app/ops/peds.rs`.
+//! the events of resource-made entities (`events`); the `World` methods are `world::rules::peds`.
 mod damage;
 mod events;
 mod relations;

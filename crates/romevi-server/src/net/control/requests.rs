@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The requests of a control stream whose seat it holds.
+use crate::world::fights::Claim;
+use crate::world::vehicles::Pending;
 use crate::{
     app::{Hub, Lobby, Requester},
     net::{
@@ -10,6 +12,7 @@ use crate::{
     },
 };
 use romevi_quic::Close;
+use romevi_session::entity::EntityId;
 use romevi_session::{Duplex, Error, FREE_ROAM, MODE, PLAYER_ROLE, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
 
@@ -219,7 +222,9 @@ impl Hub {
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
             | ToServer::Hooks { .. }) => {
-                return self.blast_claim(member, &claim);
+                let timing = self.blast_timing();
+                let judged = self.world(|world| world.blast_claim(member, &claim, timing))?;
+                return Some(judged.map(|decisions| self.dispatch(decisions)));
             }
             ToServer::Shot {
                 seen,
@@ -228,7 +233,43 @@ impl Hub {
                 direction,
                 hit,
                 shooter,
-            } => self.shot(member, seen, weapon, (origin, direction), hit, shooter),
+            } => {
+                let claim = Claim {
+                    seen,
+                    weapon,
+                    origin,
+                    direction,
+                    hit,
+                    shooter,
+                };
+                let (moment, window) = (self.moment(), self.rewind_window());
+                self.world(|world| world.shot(member, claim, moment, window))
+                    .map(|decisions| self.dispatch(decisions))
+            }
+            packet @ (ToServer::Propose { .. } | ToServer::Seat { .. }) => {
+                self.vehicle_packet(member, packet)
+            }
+            ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
+            ToServer::TaskEnded { entity, number } => {
+                self.decide(|world| world.task_ended(member, entity, number))
+            }
+            ToServer::Take { entity } => self.take_pickup(member, entity),
+            ToServer::Street { entities } => self.propose_street(member, &entities),
+            ToServer::Appearance { entities } => {
+                self.decide(|world| world.street_appearance(member, &entities))
+            }
+            _ => return None,
+        })
+    }
+
+    /// A game's vehicle proposal or seat request: put to the resources, then settled.
+    fn vehicle_packet(
+        &self,
+        member: &Requester,
+        packet: romevi_session::packet::ToServer,
+    ) -> Result<(), Error> {
+        use romevi_session::packet::ToServer;
+        match packet {
             ToServer::Propose {
                 reference,
                 model,
@@ -239,27 +280,37 @@ impl Hub {
                 body,
                 flags,
                 seat,
-            } => self.propose(
-                member,
-                reference,
-                model,
-                romevi_session::entity::Body {
-                    position,
-                    rotation,
-                    velocity,
-                    engine,
-                    body,
-                    flags,
-                },
-                seat,
-            ),
-            ToServer::Seat { entity, seat } => self.ask_seat(member, entity, seat),
-            ToServer::Leave { entity } => self.left_vehicle(member, entity),
-            ToServer::TaskEnded { entity, number } => self.task_ended(member, entity, number),
-            ToServer::Take { entity } => self.take_pickup(member, entity),
-            ToServer::Street { entities } => self.propose_street(member, &entities),
-            ToServer::Appearance { entities } => self.street_appearance(member, &entities),
-            _ => return None,
-        })
+            } => {
+                self.ask(Pending::Propose {
+                    player: member.id,
+                    connection: member.connection,
+                    reference,
+                    model,
+                    body: romevi_session::entity::Body {
+                        position,
+                        rotation,
+                        velocity,
+                        engine,
+                        body,
+                        flags,
+                    },
+                    seat,
+                });
+                Ok(())
+            }
+            ToServer::Seat { entity, seat } => {
+                let Some(entity) = EntityId::new(u64::from(entity)) else {
+                    return Err(Error::BadFrame);
+                };
+                self.ask(Pending::Seat {
+                    player: member.id,
+                    connection: member.connection,
+                    entity,
+                    seat,
+                });
+                Ok(())
+            }
+            _ => Ok(()),
+        }
     }
 }

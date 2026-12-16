@@ -277,7 +277,7 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
 - `GET_SCRIPT_TASK_STATUS`: its values other than 7. Whether a finished go-to reads 7 or keeps
   its last status; the go-to's end does not depend on this, as arriving ends it too.
 - `ADD_RELATIONSHIP_GROUP`: that the group it writes out equals the name's hash, as the server
-  assumes (`app/ops/peds.rs` uses `joaat(name)`).
+  assumes (`world/rules/peds.rs` uses `joaat(name)`).
 - Armour: that `_GET_PED_TOTAL_ARMOUR` reads armour, and `SET_PED_ARMOUR`'s scale (× 1000).
 - Objects: that a prop's copy appears (vicehook's cells, run here from the framework's own
   script thread: the program it runs must have the object task type, as for stand-ins).

@@ -1,0 +1,179 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! One game's sync, as the world takes it: its player's motion checked and kept, its reports of
+//! the entities it simulates, the entities' upkeep, and what its view is made of. The server
+//! reads the sync with the player's viewer and makes the view under the viewer's own lock
+//! (`crate::app::sync`).
+use romevi_session::entity::Kind;
+use romevi_session::state::Sync;
+use romevi_session::{Error, Motion, PlayerId, Transform, action};
+
+use crate::world::decisions::Decisions;
+use crate::world::entities::{self, Happening, Lifetimes};
+use crate::world::fights::Death;
+use crate::world::rules::told;
+use crate::world::views::{self, Candidate};
+use crate::world::{Moment, World, motion};
+
+/// What a sync leaves once the world took it.
+pub(crate) struct Synced {
+    /// What happened to the entities, told.
+    pub(crate) decisions: Decisions,
+    /// The player died, as their game reported.
+    pub(crate) death: Option<Death>,
+    /// What the player's view is made of.
+    pub(crate) view: ViewParts,
+}
+
+/// What a player's view is made of, taken under the world's lock and made after it.
+pub(crate) struct ViewParts {
+    /// Where the viewer is; none sees nothing.
+    pub(crate) at: Option<Transform>,
+    /// The other players of the viewer's bucket, as the viewer is shown them.
+    pub(crate) others: Vec<(PlayerId, Option<Transform>)>,
+    pub(crate) header: views::Header,
+    /// The entities that may be in the view.
+    pub(crate) candidates: Vec<Candidate>,
+}
+
+impl<L> World<L> {
+    /// Take `sync` from player `id`'s game: only after the game reported the current world in
+    /// free roam (and, on a server that spawns, after its spawn) is its state taken and others
+    /// shown to it; a sample the motion checks refuse is not stored. `lifetimes` (the owner's
+    /// settings) is read only when the entities' upkeep is due. The seat must be there.
+    pub(crate) fn take_sync(
+        &mut self,
+        id: PlayerId,
+        sync: &Sync,
+        moment: Moment,
+        lifetimes: impl FnOnce() -> Lifetimes,
+    ) -> Result<Synced, Error> {
+        let epoch = self.world_epoch;
+        let seat = self.seats.get_mut(&id).ok_or(Error::Key)?;
+        seat.heard = Some(moment.now);
+        let in_world = seat.loaded == Some(epoch) && (!moment.requires_spawn || seat.spawned);
+        let current = sync.epoch == epoch;
+        let (mut happenings, death) = self.take_motion(id, sync, (in_world && current, moment))?;
+        let seeing = in_world && current;
+        if seeing {
+            happenings.extend(self.take_reports(id, sync, moment));
+        }
+        happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
+        let mut decisions = Decisions::default();
+        told(happenings, &mut decisions);
+        Ok(Synced {
+            decisions,
+            death,
+            view: self.view_parts(id, seeing, moment.clock),
+        })
+    }
+
+    /// The player's motion from `sync`, kept when it is newer, `taken` (in the world and of the
+    /// current one) and the checks accept it; the seat they left, and a death their game
+    /// reported.
+    fn take_motion(
+        &mut self,
+        id: PlayerId,
+        sync: &Sync,
+        (taken, moment): (bool, Moment),
+    ) -> Result<(Vec<Happening>, Option<Death>), Error> {
+        let transform = sync
+            .sample
+            .map(|sample| sample.unpack())
+            .transpose()?
+            .map(motion::sanitize);
+        let motion = Motion {
+            sequence: sync.sequence,
+            transform,
+        };
+        let World {
+            players,
+            seats,
+            entities,
+            ..
+        } = self;
+        let seat = seats.get_mut(&id).ok_or(Error::Key)?;
+        let player = players.get_mut(&id).ok_or(Error::BadFrame)?;
+        let newer = player.motion.is_none_or(|old| motion.is_newer_than(old));
+        // The checker remembers what it accepts: it is asked only when all else holds.
+        let accepted = newer && taken && seat.motion.accept(transform, moment.now);
+        let mut happenings = Vec::new();
+        let mut death = None;
+        if accepted {
+            player.motion = Some(motion);
+            if let Some(pose) = transform {
+                seat.model = pose.model();
+                death = seat.standing.observe(pose, moment.now, moment.clock);
+            }
+            let in_vehicle = transform
+                .is_some_and(|pose| pose.ride().is_some() || pose.action().has(action::IN_VEHICLE));
+            if let Some((entity, seat)) = entities.observe(id, in_vehicle, moment.now) {
+                happenings.push(Happening::Left {
+                    player: id,
+                    entity,
+                    seat,
+                });
+            }
+        }
+        Ok((happenings, death))
+    }
+
+    /// The game's reports of the entities it simulates: what died or was destroyed by them.
+    fn take_reports(&mut self, id: PlayerId, sync: &Sync, moment: Moment) -> Vec<Happening> {
+        let mut happenings = Vec::new();
+        for report in &sync.reports {
+            let was = self.entities.destroyed(report.id);
+            if !self.entities.report(id, sync.sequence, report) {
+                continue;
+            }
+            self.entities.remember(report.id, moment.clock);
+            if was || !self.entities.destroyed(report.id) {
+                continue;
+            }
+            let Some(entity) = self.entities.get(report.id) else {
+                continue;
+            };
+            happenings.push(if entity.kind == Kind::Ped {
+                let (killer, weapon) = crate::world::peds::credited(&entity.life, moment.now);
+                entities::Happening::Died {
+                    entity: report.id,
+                    killer,
+                    weapon,
+                }
+            } else {
+                entities::Happening::Destroyed { entity: report.id }
+            });
+        }
+        happenings
+    }
+
+    /// What player `id`'s view is made of; a player not `seeing` the world sees nothing of it.
+    fn view_parts(&self, id: PlayerId, seeing: bool, clock: u32) -> ViewParts {
+        let at = if seeing { self.pose(id) } else { None };
+        let bucket = self.entities.routing.bucket_of(id);
+        let others: Vec<(PlayerId, Option<Transform>)> = self
+            .players
+            .values()
+            .filter(|other| other.id != id && self.entities.routing.bucket_of(other.id) == bucket)
+            .map(|other| {
+                let pose = other.motion.and_then(|motion| motion.transform);
+                let shown = pose.map(|pose| match self.seats.get(&other.id) {
+                    Some(seat) => seat.standing.apply(pose),
+                    None => pose,
+                });
+                (other.id, shown)
+            })
+            .collect();
+        ViewParts {
+            at,
+            others,
+            header: views::Header {
+                time: clock,
+                revision: self.revision,
+                epoch: self.world_epoch,
+            },
+            candidates: views::candidates(id, at, &self.entities),
+        }
+    }
+}

@@ -33,7 +33,7 @@ pub(crate) struct Hub {
     /// The world database, once set.
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
-    pub(crate) money: std::sync::OnceLock<crate::app::ops::money::Store>,
+    pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// Every seat needs a live launcher lease. Never turned off once on.
     pub(crate) require_launcher: AtomicBool,
     /// The launchers' leases.
@@ -81,14 +81,7 @@ pub(crate) struct Hub {
     pub(crate) profiles: profiles::Broker,
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
-    /// The resources' fight rules.
-    pub(crate) rules: Mutex<world::fights::Rules>,
     /// Explosions, projectiles and fires.
-    pub(crate) blasts: Mutex<world::blasts::Book>,
-    /// The relationship groups.
-    pub(crate) relations: Mutex<world::peds::Relations>,
-    /// Models kept out of the streets, by resource.
-    pub(crate) street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
     /// Each player's push stream channel, with the number of the connection it belongs to.
     pub(crate) streams:
         Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
@@ -260,5 +253,33 @@ impl Hub {
             .read()
             .map(|convars| world::features::Features::from_convars(&convars))
             .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+impl Hub {
+    /// A resource's blast order, carried out as the script host does: for the tests.
+    pub(crate) fn blast_order(&self, resource: &str, blast: romevi_script::Blast) {
+        let timing = self.blast_timing();
+        let decisions = self.world(|world| world.blast_order(resource, blast, timing));
+        self.dispatch(decisions);
+    }
+
+    /// Resource `name` stopped, carried out as the script host does: for the tests.
+    pub(crate) fn resource_stopped(&self, name: &str) {
+        let decisions = self.world(|world| world.resource_stopped(name));
+        self.dispatch(decisions);
+    }
+
+    /// A resource's `player.Health`, carried out as the script host does: for the tests.
+    pub(crate) fn set_player_health(
+        &self,
+        id: romevi_session::PlayerId,
+        health: f32,
+    ) -> Result<(), &'static str> {
+        let now = Instant::now();
+        let decisions = self.world(|world| world.set_player_health(id, health, now))?;
+        self.dispatch(decisions);
+        Ok(())
     }
 }

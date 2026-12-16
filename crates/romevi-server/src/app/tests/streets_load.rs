@@ -6,7 +6,7 @@
 //! population made in its cells and reporting what it simulates. The population is pedestrians
 //! and single drivers' cars, or car parks and full cars (parked empty cars, and cars with a
 //! driver and three passengers). Ignored by default; run with
-//! `cargo test --release -p romevi-server --lib app::ops::streets::load -- --ignored --nocapture`.
+//! `cargo test --release -p romevi-server --lib app::tests::streets_load -- --ignored --nocapture`.
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};

@@ -83,6 +83,17 @@ pub(crate) struct Shot {
     pub hit: Hit,
 }
 
+/// A shot as a game claims it (`fight.shot`): a [`Shot`] once it hit something, and whose.
+pub(crate) struct Claim {
+    pub seen: u32,
+    pub weapon: u32,
+    pub origin: [f32; 3],
+    pub direction: [f32; 3],
+    pub hit: Option<Hit>,
+    /// The shared ped that fired, by its entity id; none for the game's own player.
+    pub shooter: Option<u32>,
+}
+
 /// Judge a hit at server time `now` with the rewind `window`: the points of damage it takes,
 /// or why it is refused.
 pub(crate) fn judge(

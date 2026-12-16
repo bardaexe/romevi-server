@@ -314,7 +314,7 @@ game's report names what it was showing), the shot packet (`fight.shot`), the hi
 with `hit_rewind_ms`, the weapon table (`romevi-server/src/world/fights/weapons.rs`), the resources'
 rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`),
 damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
-`romevi:playerDied` (`world/fights/`, `app/ops/fights.rs`). In the game: the orders are carried out and
+`romevi:playerDied` (`world/fights/`, `world/rules/fights.rs`). In the game: the orders are carried out and
 the respawn resurrects (`romevi-client/src/fight.rs`). The game's hit reports come from the
 engine hooks (`romevi-client/src/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
 reports none.
@@ -322,7 +322,7 @@ reports none.
 Phase 2, as protocol 15: the registry (`romevi-server/src/world/entities/`: ids from `1 << 20`,
 never reused while the server runs; generations; the simulating player; seats; a grid of
 128 m cells for interest; abandonment with `vehicle_abandon_seconds` and FiveM's orphan
-modes), the decisions (`world/vehicles/`, with the hub's side in `app/ops/vehicles/`:
+modes), the decisions (`world/vehicles/`, with the `World` methods in `world/rules/vehicles/` and the resources' questions in `app/questions.rs`:
 proposals and seats checked, put to the resources as cancellable events, checked again and
 settled; hand-overs and given-up seats every 100 ms; the answers and orders on the push
 streams), entities in views (`romevi-session/src/state/`
@@ -353,12 +353,12 @@ thrower's stand-in, the orders carried out, and the local player's explosion and
 withheld for the server's.
 
 Phase 3 with vehicles: a claim may name a shared vehicle by id, and the registry decides it
-(`vehicle_claim` in `app/ops/blasts/`): only the game that simulates it may claim its
+(`vehicle_claim` in `world/rules/blasts/`): only the game that simulates it may claim its
 explosion or fire. The explosion makes it a wreck as that game has it, with no new generation
 (`Registry::wreck_reported`), and raises `romevi:vehicleDestroyed`; a simulating game's report
 that first shows it wrecked raises it too, and a wreck stays one. A vehicle's health is its
 simulating game's word: the server computes no damage to vehicles (`vehicles_near` and
-`damage_vehicle` in `app/ops/vehicles/` stay for the server's own word, unused). The game names the
+`damage_vehicle` in `world/rules/vehicles/` stay for the server's own word, unused). The game names the
 vehicles it simulates in its claims (its copies, resolved to addresses by `hits.rs`); copies
 of vehicles another game simulates are vehicle copies of the hooks' policy (no damage, no fire
 unless ordered, collisions kept), and a copy the server has as a wreck is wrecked by an
@@ -425,7 +425,7 @@ registry indexes who simulates what (a view no longer walks every entity for it)
 reuse the registry's grid; `sv_maxclients` goes up to `PLAYER_CEILING` (128) with
 `MAX_PLAYERS` (8) the default, the license's plan still the limit; every server setting is a
 server.cfg command checked at start and on the console (`config::WORLD_SETTINGS`). Measured
-(`app/ops/streets/load.rs`, headless games over loopback TCP, release build):
+(`app/tests/streets_load.rs`, headless games over loopback TCP, release build):
 
 | Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -481,8 +481,8 @@ the view (choosing what it carries and encoding it) took most of the time under 
 waiting for the lock most of the rest; the simulator rule's search of players near each entity
 and expiring were small. Now: the lock is held only to take what the view may carry
 (`views::candidates`: the entities in reach, packed, and the players' poses); the view is made
-after it is let go, under the viewer's own lock (`Seat::viewer` is an `Arc<Mutex<Viewer>>`, taken
-alone or under the world's, never the other way round). An entity entry's size is counted, not
+after it is let go, under the viewer's own lock (`SeatLink::viewer` is an `Arc<Mutex<Viewer>>`,
+taken alone or under the world's, never the other way round). An entity entry's size is counted, not
 written (`entity_entry_size`), and once per entity; only the 64 players a view lists are packed;
 the simulator rule's relevance checks use the round's grid of players (`Nearby`). The load
 measurement now also reports the time under the lock (`Load::held`, and the console's
@@ -491,13 +491,14 @@ sync and 61 % of a core, then 152 µs, 39 % and 56 µs under the lock (held 14 %
 all within 100 m, 378 µs and 97 %, then 164 µs, 42 % and 31 µs under the lock (8 %). The
 earlier table's lower numbers are from before the crowd's simulation was spread: each game of a
 crowd now reports its share, so the server reads more reports (in, a player: 0.8 then 1.4 KB/s
-in a crowd). Not done: one lock still covers the world; splitting the registry from the players
-was not clearly safe and was left.
+in a crowd). One lock covers the world (`Hub::world`): the fight rules, the blast book, the
+relationship groups and the models kept out of the streets sit in `World` with the players and
+the registry; splitting the registry from the players was not clearly safe and was left.
 
 **A resource's rules go with it.** The fight rules (weapon damage, friendly fire, teams, safe
 zones) and the blast rules (explosion types, their damage, projectiles, fire, no-blast zones)
 each remember the resource that set them last (`fights::Owners`); when it stops, they go back
-to the defaults (`Shared::resource_stopped`). Rules its `onResourceStop` handler sets are not
+to the defaults (`World::resource_stopped`). Rules its `onResourceStop` handler sets are not
 taken; an explosion or fire it orders is.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no

@@ -1,0 +1,230 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What resources do with entities, the server's side: an entity read or changed directly under
+//! the world's lock (nothing to decide or tell), and the `World` rules resources call, each given
+//! the time and the owner's limits and carried out.
+use romevi_session::PlayerId;
+use std::time::{Duration, Instant};
+
+#[cfg(test)]
+use romevi_session::entity::Kind;
+use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Task};
+
+use crate::app::Hub;
+use crate::world::entities::{Entity, Orphan, Refusal};
+
+impl Hub {
+    /// Read an entity.
+    pub(crate) fn with_entity<T>(
+        &self,
+        id: EntityId,
+        read: impl FnOnce(&Entity) -> T,
+    ) -> Option<T> {
+        self.world(|world| world.entities.get(id).map(read))
+    }
+
+    /// Every vehicle, by id.
+    #[cfg(test)]
+    pub(crate) fn vehicles(&self) -> Vec<EntityId> {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby
+            .entities
+            .all()
+            .filter(|entity| entity.kind == Kind::Vehicle)
+            .map(|entity| entity.id)
+            .collect()
+    }
+
+    /// Change an entity's state: the server's word over its simulator's.
+    pub(crate) fn change_entity(
+        &self,
+        id: EntityId,
+        edit: impl FnOnce(&mut Body),
+    ) -> Result<(), Refusal> {
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby.entities.change(id, edit)
+    }
+
+    pub(crate) fn lock_vehicle(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby.entities.set_locked(id, locked)
+    }
+
+    pub(crate) fn set_orphan(&self, id: EntityId, orphan: Orphan) -> Result<(), Refusal> {
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby.entities.set_orphan(id, orphan)
+    }
+
+    /// The vehicle and seat `player` has.
+    pub(crate) fn vehicle_of(&self, player: PlayerId) -> Option<(EntityId, i8)> {
+        self.world(|world| world.entities.seat_of(player))
+    }
+
+    /// `DeleteEntity`: whether it was there.
+    pub(crate) fn delete_entity(&self, id: EntityId) -> bool {
+        self.decide(|world| world.delete_entity(id).ok_or(()))
+            .is_ok()
+    }
+
+    /// Every entity of `kind`, by id.
+    #[cfg(test)]
+    pub(crate) fn entities_of(&self, kind: Kind) -> Vec<EntityId> {
+        self.world(|world| world.entities_of(kind))
+    }
+
+    // What resources make and change: each call is given the time and the owner's limits, runs
+    // the `World` rule under the one lock, and carries out what it decided.
+
+    /// `CreateVehicle`: a vehicle at rest at `body`, brought in by `resource` within its limits.
+    pub(crate) fn create_vehicle(
+        &self,
+        resource: &str,
+        model: u64,
+        body: &Body,
+    ) -> Result<EntityId, Refusal> {
+        let limits = self.resource_limits();
+        self.decide_returning(|world| world.create_vehicle(resource, model, body, limits))
+    }
+
+    /// `CreatePed`: a ped at rest at `at`, with all its health.
+    pub(crate) fn create_ped(
+        &self,
+        resource: &str,
+        model: u64,
+        at: [f32; 3],
+        heading: f32,
+    ) -> Result<EntityId, Refusal> {
+        let limits = self.resource_limits();
+        self.decide_returning(|world| world.create_ped(resource, model, (at, heading), limits))
+    }
+
+    /// `CreateObject` and the like: an object for `detail`'s role at `at`; a pickup comes back
+    /// `respawn` after it is taken.
+    pub(crate) fn create_object(
+        &self,
+        resource: &str,
+        model: u64,
+        (at, heading): ([f32; 3], f32),
+        detail: ObjectDetail,
+        respawn: Option<Duration>,
+    ) -> Result<EntityId, Refusal> {
+        let limits = self.resource_limits();
+        self.decide_returning(|world| {
+            world.create_object(resource, (model, at, heading), (detail, respawn), limits)
+        })
+    }
+
+    /// `Door`: door `hash` of `model` at `at`, the resource's.
+    pub(crate) fn add_door(
+        &self,
+        resource: &str,
+        hash: u32,
+        model: u64,
+        at: [f32; 3],
+    ) -> Result<EntityId, Refusal> {
+        let limits = self.resource_limits();
+        self.decide_returning(|world| world.add_door(resource, (hash, model, at), limits))
+    }
+
+    /// Door `hash` leaves the world: whether it was there.
+    pub(crate) fn remove_door(&self, hash: u32) -> bool {
+        self.decide(|world| world.remove_door(hash).ok_or(()))
+            .is_ok()
+    }
+
+    /// Whether door `hash` is locked; none when there is no such door.
+    pub(crate) fn door_locked(&self, hash: u32) -> Option<bool> {
+        self.world(|world| world.door_locked(hash))
+    }
+
+    pub(crate) fn lock_door(&self, hash: u32, locked: bool) -> Result<(), Refusal> {
+        self.world(|world| world.lock_door(hash, locked))
+    }
+
+    /// Set or clear `flag` of object `id` (of `role`, when given).
+    pub(crate) fn set_object_flag(
+        &self,
+        id: EntityId,
+        role: Option<Role>,
+        flag: u8,
+        on: bool,
+    ) -> Result<(), Refusal> {
+        self.world(|world| world.set_object_flag(id, role, flag, on))
+    }
+
+    /// Wreck vehicle `id` by the server's word.
+    pub(crate) fn wreck_vehicle(&self, id: EntityId) -> Result<(), Refusal> {
+        self.decide(|world| world.wreck_vehicle(id))
+    }
+
+    /// Change what the server decided of ped `id`.
+    pub(crate) fn set_ped(
+        &self,
+        id: EntityId,
+        edit: impl FnOnce(&mut PedDetail),
+    ) -> Result<(), Refusal> {
+        self.world(|world| world.set_ped(id, edit))
+    }
+
+    /// Give ped `id` a task.
+    pub(crate) fn give_task(&self, id: EntityId, task: Task) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.decide(|world| world.give_task(id, task, now))
+    }
+
+    /// Put ped `id` in `seat` of `vehicle`.
+    pub(crate) fn put_ped_in_vehicle(
+        &self,
+        id: EntityId,
+        vehicle: EntityId,
+        seat: i8,
+    ) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.decide(|world| world.put_ped_in_vehicle(id, (vehicle, seat), now))
+    }
+
+    pub(crate) fn set_ped_health(&self, id: EntityId, health: f32) -> Result<(), Refusal> {
+        self.decide(|world| world.set_ped_health(id, health))
+    }
+
+    pub(crate) fn set_ped_armour(&self, id: EntityId, armour: f32) -> Result<(), Refusal> {
+        self.world(|world| world.set_ped_armour(id, armour))
+    }
+
+    /// A relationship group named `name`: its hash.
+    pub(crate) fn add_group(&self, name: &str) -> Result<u32, Refusal> {
+        self.decide_returning(|world| world.add_group(name))
+    }
+
+    /// How `group` feels about `other` (none: as the game has it).
+    pub(crate) fn set_relationship(
+        &self,
+        relation: Option<u8>,
+        group: u32,
+        other: u32,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.set_relationship(relation, group, other))
+    }
+
+    /// How `group` feels about `other`, as resources set it.
+    pub(crate) fn relationship(&self, group: u32, other: u32) -> Option<u8> {
+        self.world(|world| world.relationship(group, other))
+    }
+
+    /// `SetStreetModelAllowed(model, allowed)` from `resource`.
+    pub(crate) fn set_street_model_allowed(
+        &self,
+        resource: &str,
+        model: Option<u64>,
+        allowed: bool,
+    ) {
+        self.world(|world| world.set_street_model_allowed(resource, model, allowed));
+    }
+
+    /// Whether a resource keeps `model` out of the streets.
+    #[cfg(test)]
+    pub(crate) fn street_model_refused(&self, model: u64) -> bool {
+        self.world(|world| world.street_model_refused(model))
+    }
+}
