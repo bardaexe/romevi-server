@@ -51,12 +51,6 @@ reason = "today"
 
 [[exception]]
 path = "crates/romevi-server/src/resources/catalog.rs"
-what = "file"
-size = 646
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/catalog.rs"
 what = "fn load_one"
 size = 77
 reason = "today"

@@ -512,6 +512,8 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/identity/moderation.rs` (`Hub::{moderate, ban_seat, lift_ban}`, `held`, `now`) | `src/app/moderation.rs`; parsing a command stays in `identity/moderation.rs` |
 | `romevi-server/src/identity/launcher/stream.rs` (a launcher's lease stream, served by the hub) | `src/net/launcher.rs`; the leases and the seal stay in `identity/launcher/` |
 | `romevi-server/src/console/editor.rs` (`Typing`, `typing`, `param_index`, `matches`, `Complete`, `values`, and the test of the typed word) | `src/console/complete.rs` |
+| `romevi-server/src/resources/catalog.rs` (`is_category`'s neighbours `CATEGORY_DEPTH`, `Index`) | `src/resources/catalog/index.rs` |
+| `romevi-server/src/resources/catalog.rs` (`Folders`, `Source`, `load_ui`, `walk`, `read`, `read_limited`, and their test) | `src/resources/catalog/files.rs` |
 | `romevi-server/src/datagrams.rs`, `src/datagrams/tests.rs` | `src/net/datagrams.rs`, `src/net/datagrams/tests.rs` |
 | `romevi-server/src/discovery.rs` (`romevi_server::discovery`, which named no item: the `Server` and `Hub` methods stay as they are) | `src/net/discovery.rs` |
 | `romevi-server/src/voice.rs`, `src/voice/relay.rs`, `src/voice/relay/tests.rs`, `src/voice/stream_tests.rs` | `src/net/voice.rs`, `src/net/voice/...` |
