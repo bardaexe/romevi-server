@@ -119,7 +119,7 @@ pub(super) fn entry_line(applied: Applied) -> String {
 /// Once a frame, from the features' tick. `free_roam`: the story is ended and the player is in
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
-    let Some(features) = romevi_session::features::current() else {
+    let Some(features) = crate::platform::features::current() else {
         return;
     };
     let Ok(mut done) = DONE.lock() else {

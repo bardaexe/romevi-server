@@ -9,10 +9,9 @@
 //! Read tolerantly, so a later server can add to it without a new schema: fields this game does
 //! not know are ignored, and so are place types it does not know; a place type the server does
 //! not name is off. The types of the fields it knows are strict.
-use crate::{Error, resource::Event};
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The event's name.
 pub const EVENT: &str = "romevi:features";
@@ -72,40 +71,6 @@ impl Features {
             ..other.clone()
         }
     }
-}
-
-static FEATURES: Mutex<Option<Features>> = Mutex::new(None);
-
-/// The features held. A thread that panicked while holding them left a whole value (updates
-/// only replace it), so a poisoned lock is taken as it is.
-fn held() -> MutexGuard<'static, Option<Features>> {
-    FEATURES.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// The session ended: the next server says again.
-pub fn clear() {
-    *held() = None;
-}
-
-/// What the server last said; none before it said anything (an older server never does).
-pub fn current() -> Option<Features> {
-    held().clone()
-}
-
-/// Take the server's `romevi:features` of one synchronisation; an older revision than the one
-/// held is dropped.
-pub fn receive(events: &[Event]) -> Result<(), Error> {
-    for event in events.iter().filter(|event| event.name == EVENT) {
-        let features = Features::parse(event.args.first().ok_or(Error::BadFrame)?)?;
-        let mut held = held();
-        if held
-            .as_ref()
-            .is_none_or(|old| features.revision >= old.revision)
-        {
-            *held = Some(features);
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -173,30 +138,5 @@ mod tests {
         long["places"]["x".repeat(65)] = json!(true);
         assert!(Features::parse(&long).is_err());
         assert!(Features::parse(&json!("features")).is_err());
-    }
-
-    #[test]
-    fn the_newest_revision_is_kept_and_a_change_is_seen() {
-        clear();
-        let event = |revision: u64, revealed: bool| {
-            let mut value = good();
-            value["revision"] = json!(revision);
-            value["mapRevealed"] = json!(revealed);
-            Event::new(EVENT, vec![value]).unwrap()
-        };
-        receive(&[event(10, true)]).unwrap();
-        receive(&[event(9, false)]).unwrap();
-        assert!(current().unwrap().map_revealed);
-        receive(&[event(11, false)]).unwrap();
-        let now = current().unwrap();
-        assert!(!now.map_revealed);
-        assert!(!now.same_settings(&Features::parse(&good()).unwrap()));
-        let mut later = now.clone();
-        later.revision = 99;
-        assert!(now.same_settings(&later));
-        // Other events are not looked at.
-        receive(&[Event::new("romevi:world", vec![json!(1)]).unwrap()]).unwrap();
-        clear();
-        assert!(current().is_none());
     }
 }

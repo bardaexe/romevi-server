@@ -268,7 +268,7 @@ pub(crate) static RECORDER: Mutex<Recorder> = Mutex::new(Recorder {
 /// (unknown counts as not yet).
 pub(crate) fn allowed() -> bool {
     PLAYER.load(Ordering::Acquire)
-        && romevi_session::shared_world::current().is_some_and(|world| world.telemetry)
+        && crate::platform::shared_world::current().is_some_and(|world| world.telemetry)
 }
 
 pub(crate) fn push(recorder: &mut Recorder, record: Record) {

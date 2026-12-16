@@ -186,7 +186,7 @@ pub(super) static HOLDS: Mutex<Holds> = Mutex::new(Holds {
 /// From the frame driver, on the thread that runs the game's scripts this frame, after the
 /// framework's script thread started and outside its scope.
 pub(crate) unsafe fn holds(image: &Image) {
-    let Some(features) = romevi_session::features::current() else {
+    let Some(features) = crate::platform::features::current() else {
         return;
     };
     if !crate::platform::session::session().is_some_and(Session::in_world) {

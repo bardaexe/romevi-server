@@ -275,7 +275,7 @@ fn run(link: Link, counter: Arc<AtomicU64>, mut header: Header, stop: &AtomicBoo
     loop {
         let stopping = stop.load(Ordering::Relaxed);
         let player = sender.consent(CONSENT_EVERY);
-        let server = romevi_session::shared_world::current().map(|world| world.telemetry);
+        let server = crate::platform::shared_world::current().map(|world| world.telemetry);
         if off(sender.disabled, player, server) {
             // Off for now: nothing is kept, and no token is asked for (nor kept, when the player
             // declined).

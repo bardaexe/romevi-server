@@ -68,8 +68,8 @@ pub(crate) fn clear() {
     streets::clear();
     crate::gameui::clear();
     crate::combat::blasts::clear();
-    romevi_session::shared_world::clear();
-    romevi_session::features::clear();
+    crate::platform::shared_world::clear();
+    crate::platform::features::clear();
     places::clear();
 }
 
@@ -82,13 +82,13 @@ pub(crate) fn moved() {
 /// What exists in this game (the map, the places), from `events`: kept for the main thread
 /// ([`places`]).
 pub(crate) fn features(events: &[Event]) {
-    let before = romevi_session::features::current();
-    if let Err(error) = romevi_session::features::receive(events) {
+    let before = crate::platform::features::current();
+    if let Err(error) = crate::platform::features::receive(events) {
         tracing::warn!("the server's features were not understood: {error}");
     }
     places::received(
         before.as_ref(),
-        romevi_session::features::current().as_ref(),
+        crate::platform::features::current().as_ref(),
     );
 }
 
