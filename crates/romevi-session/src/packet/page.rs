@@ -1,0 +1,70 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! In-game functions as the server defines them, and what code in a game does with its page.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// An in-game function as the server defines it to a player's game: its source text (never
+/// bytecode) and where it was written, so that an error names the server script's file and line.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Function {
+    /// The BLAKE3 hash of `file`, `line` and `source`: what a run names.
+    pub hash: String,
+    /// `function(...) ... end`, as written.
+    pub source: String,
+    /// The script it is in, as `resource/path`.
+    pub file: String,
+    /// The line its first word is on.
+    pub line: u32,
+    /// The globals of the resource's server scripts that hold it: other in-game functions of the
+    /// resource call it by these names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
+}
+
+impl Function {
+    /// The hash a function with this text, in this place, has.
+    pub fn hash_of(file: &str, line: u32, source: &str) -> String {
+        crate::resource::hash(format!("{file}\n{line}\n{source}").as_bytes())
+    }
+}
+
+/// The keys and mouse buttons of one frame in a player's game, as Windows virtual keys (1, 2
+/// and 4 are the mouse buttons), for in-game functions. Never on the wire. Empty while the game
+/// is not in front, its menu is open, or a page has the keyboard.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Keys {
+    /// Held now.
+    #[serde(default)]
+    pub held: Vec<u32>,
+    /// Went down since the frame before.
+    #[serde(default)]
+    pub pressed: Vec<u32>,
+    /// Went up since the frame before.
+    #[serde(default)]
+    pub released: Vec<u32>,
+}
+
+/// What code running in a player's game (legacy client scripts, in-game functions) does with its
+/// own resource's page. Never on the wire: the Lua runtime hands it to the framework.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum Page {
+    /// `SendNUIMessage(data)`.
+    Message { resource: String, data: Value },
+    /// `SetNuiFocus(hasFocus, hasCursor)`.
+    Focus {
+        resource: String,
+        focus: bool,
+        cursor: bool,
+    },
+    /// The answer to a page's callback that a handler in the game took.
+    Reply { id: u64, status: u16, body: Value },
+    /// `RegisterNUICallback(name, ...)` in the game: the page's calls to `name` are this game's
+    /// to answer, not the server's.
+    Callback { resource: String, name: String },
+    /// The resource's code in this game is gone: its page's calls go to the server again.
+    Release { resource: String },
+}

@@ -1,0 +1,175 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What leaves the runtime for the server: the outgoing queue, fight rules and the game's calls.
+
+use super::*;
+
+/// What a resource sets for fights between players; the server's referee applies it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+pub enum FightRule {
+    /// A weapon's damage in points of a 100-point bar; none: the server's table again.
+    WeaponDamage { weapon: u32, damage: Option<f32> },
+    /// Whether players on the same team hurt each other (on by default).
+    FriendlyFire { enabled: bool },
+    /// The player's team; none: no team.
+    Team { player: u64, team: Option<String> },
+    /// A safe zone: a circle on the ground, any height; no radius removes it.
+    SafeZone {
+        name: String,
+        center: [f32; 3],
+        radius: Option<f32>,
+    },
+}
+
+/// What the runtime hands the server ([`Runtime::drain`]).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "direction", rename_all = "snake_case")]
+pub enum Outbound {
+    /// A line for the server's console: a script's `print`, a warning at start.
+    Log { resource: String, message: String },
+    /// A debug line: something that went wrong for a resource without being its script's error.
+    Debug { resource: String, message: String },
+    /// Remove the player from the server.
+    Drop { player: u64, reason: String },
+    /// Move the player.
+    Teleport { player: u64, coords: [f32; 3] },
+    /// Put the player in the world; the server shows them once their game confirms.
+    Spawn {
+        player: u64,
+        position: [f32; 3],
+        heading: f32,
+    },
+    /// Take the player out of the world until spawned again.
+    Despawn { player: u64 },
+    /// A rule for fights between players; the resource's rules go when it stops.
+    Fight { resource: String, rule: FightRule },
+    /// `Command.Run`: run as `resource.<name>` if its ACEs allow; with a player, as that player.
+    Command {
+        resource: String,
+        line: String,
+        player: Option<u64>,
+    },
+    /// A command handler's answer; player 0 is the console.
+    Reply {
+        resource: String,
+        player: u64,
+        text: String,
+    },
+    /// `Nui.Send` to the resource's page in a player's game (-1: everyone).
+    NuiMessage {
+        target: i64,
+        resource: String,
+        data: serde_json::Value,
+    },
+    /// `Nui.SetFocus`.
+    NuiFocus {
+        target: i64,
+        resource: String,
+        focus: bool,
+        cursor: bool,
+    },
+    /// Run a native in a player's game (-1: everyone); `id` 0 wants no answer.
+    Native {
+        target: i64,
+        id: u64,
+        hash: u64,
+        args: Vec<serde_json::Value>,
+        resource: String,
+    },
+    /// A rule or order for explosions, projectiles and fire.
+    Blast {
+        resource: String,
+        blast: crate::blasts::Blast,
+    },
+    /// What a `Nui.OnCallback` handler answered the page with.
+    NuiReply {
+        player: u64,
+        id: u64,
+        status: u16,
+        body: serde_json::Value,
+    },
+    /// Give a player's game an in-game function of the resource.
+    Define {
+        target: u64,
+        resource: String,
+        function: romevi_session::packet::Function,
+    },
+    /// The resource stopped: every game forgets its in-game functions and runs.
+    Forget { resource: String },
+    /// Run an in-game function (its hash, or a built-in name) in a player's game.
+    Run {
+        player: u64,
+        resource: String,
+        task: u64,
+        function: String,
+        args: Vec<serde_json::Value>,
+    },
+    /// `task:Send(data)`.
+    Send {
+        player: u64,
+        resource: String,
+        task: u64,
+        data: serde_json::Value,
+    },
+    /// `task:Cancel()`.
+    Cancel {
+        player: u64,
+        resource: String,
+        task: u64,
+    },
+    /// `player:GetProfile`: ask the portal; [`Runtime::profile_result`] takes the answer.
+    Profile {
+        player: u64,
+        id: u64,
+        fields: Vec<String>,
+        resource: String,
+    },
+}
+
+/// The game an in-game function runs in.
+pub trait Game: Send + Sync {
+    /// Run the native registered as `hash`, with arguments in the wire form of
+    /// `romevi_session::natives`, for a script of `resource`: its results, or why not.
+    fn invoke(
+        &self,
+        resource: &str,
+        hash: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String>;
+}
+
+impl Runtime {
+    /// Everything queued for the server: the runtime's own queue first, then each running
+    /// resource's, in name order.
+    pub fn drain(&mut self) -> Vec<Outbound> {
+        let mut out: Vec<Outbound> = self.outgoing.drain(..).collect();
+        for resource in self.resources.values() {
+            if let Ok(mut state) = resource.state.lock() {
+                out.extend(state.outgoing.drain(..));
+            }
+        }
+        out
+    }
+
+    /// One error line for the server. A waiting thread that ended quietly (its player left, or
+    /// its resource is stopping) is no error: a debug line says so.
+    pub(crate) fn record(&mut self, error: String) {
+        if let Some((_, after)) = error.split_once(crate::failure::QUIET) {
+            let resource = error.split('/').next().unwrap_or_default().to_owned();
+            let message = after.lines().next().unwrap_or_default();
+            if self.outgoing.len() < QUEUE {
+                self.outgoing.push_back(Outbound::Debug {
+                    resource,
+                    message: format!("a waiting thread ended: {message}"),
+                });
+            }
+            return;
+        }
+        if self.errors.len() >= ERRORS {
+            self.errors.pop_front();
+        }
+        self.errors.push_back(error);
+    }
+}

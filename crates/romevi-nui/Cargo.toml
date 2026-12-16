@@ -18,6 +18,7 @@ media = ["engine", "servo/media-gstreamer", "dep:gst", "dep:gst-video"]
 
 [[bin]]
 name = "romevi-nui"
+path = "src/bin/romevi-nui/main.rs"
 required-features = ["engine"]
 
 [dependencies]

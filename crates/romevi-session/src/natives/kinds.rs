@@ -1,0 +1,148 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What a native takes and gives: the kinds of its parameters and its result.
+
+/// What a parameter or a result is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A whole number in one cell: `int`, handles such as `Cam` and `Blip`, `Any`.
+    Int,
+    /// `int` itself: 32 bits, signed, when it is a result.
+    Int32,
+    Bool,
+    Float,
+    /// A 32-bit name hash (joaat).
+    Hash,
+    /// A 64-bit model key (`Hash64`): one cell, every bit of it.
+    Hash64,
+    /// A script reference to an entity: two cells.
+    Guid,
+    /// Three floats in two cells.
+    Vector,
+    /// `const char*`.
+    Text,
+    /// A pointer to something the native reads or fills.
+    Pointer(Pointee),
+}
+
+/// What a pointer parameter points at, as far as its type says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pointee {
+    Int,
+    Bool,
+    Float,
+    Guid,
+    Vector,
+    /// `Any*`: not known.
+    Unknown,
+}
+
+impl Kind {
+    pub(super) fn of(name: &str) -> Self {
+        match name {
+            "BOOL" => Self::Bool,
+            "float" => Self::Float,
+            "int" => Self::Int32,
+            "Hash" | "Hash32" => Self::Hash,
+            "Hash64" => Self::Hash64,
+            "Vector3" => Self::Vector,
+            "Entity" | "Ped" | "Vehicle" | "Object" | "Pickup" => Self::Guid,
+            "const char*" => Self::Text,
+            _ => match name.strip_suffix('*') {
+                Some("int" | "Hash" | "Hash32") => Self::Pointer(Pointee::Int),
+                Some("BOOL") => Self::Pointer(Pointee::Bool),
+                Some("float") => Self::Pointer(Pointee::Float),
+                Some("Vector3") => Self::Pointer(Pointee::Vector),
+                Some("Entity" | "Ped" | "Vehicle" | "Object" | "Pickup" | "InventoryGuid") => {
+                    Self::Pointer(Pointee::Guid)
+                }
+                Some(_) => Self::Pointer(Pointee::Unknown),
+                None => Self::Int,
+            },
+        }
+    }
+
+    /// How many argument cells it takes.
+    pub fn cells(self) -> usize {
+        match self {
+            Self::Guid | Self::Vector => 2,
+            _ => 1,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Parameter {
+    pub name: &'static str,
+    /// The type as the table writes it (`Ped`, `Any*`, …).
+    pub written: &'static str,
+    pub kind: Kind,
+}
+
+impl Parameter {
+    /// A `Hash64` parameter that takes a model key (`modelKey`), which a script may also give
+    /// as the model's name ([`model_key`]). The other `Hash64` parameters (a door's handle, an
+    /// IPL's key) take a number only.
+    pub fn takes_model(&self) -> bool {
+        self.kind == Kind::Hash64 && self.name == "modelKey"
+    }
+}
+
+/// One native of the supported game build.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Native {
+    /// The 64-bit id the game registers it under.
+    pub hash: u64,
+    /// Its handler's offset from the game's image base.
+    pub offset: u64,
+    pub namespace: &'static str,
+    pub name: &'static str,
+    /// How the name is known, in the source's own word.
+    pub confidence: &'static str,
+    pub parameters: Vec<Parameter>,
+    /// The result's type as the table writes it, and how many result cells it fills.
+    pub returns: &'static str,
+    pub result: Option<Kind>,
+    pub result_cells: usize,
+    pub aliases: Vec<&'static str>,
+    /// Never callable: it crashes the game.
+    pub denied: bool,
+}
+
+impl Native {
+    /// Whether the native has a name, proven or proposed (`_NAME`). Only those run.
+    pub fn named(&self) -> bool {
+        self.confidence != "unnamed"
+    }
+
+    /// Why this native never runs, if it does not: only natives registered in the table
+    /// under a name do, and the ones known to crash the game are out.
+    pub fn refusal(&self) -> Option<String> {
+        if self.denied {
+            Some(format!("{} is refused: it crashes the game", self.name))
+        } else if !self.named() {
+            Some(format!(
+                "native 0x{:016X} is refused: it has no name in ROME VI's table, and only named natives run",
+                self.hash
+            ))
+        } else {
+            None
+        }
+    }
+
+    /// The argument cells a call fills.
+    pub fn cells(&self) -> usize {
+        self.parameters.iter().map(|p| p.kind.cells()).sum()
+    }
+
+    /// `BOOL IS_PED_IN_ANY_VEHICLE(Ped ped, BOOL atGetIn)`.
+    pub fn signature(&self) -> String {
+        let parameters: Vec<String> = self
+            .parameters
+            .iter()
+            .map(|p| format!("{} {}", p.written, p.name))
+            .collect();
+        format!("{} {}({})", self.returns, self.name, parameters.join(", "))
+    }
+}

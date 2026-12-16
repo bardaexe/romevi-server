@@ -1,0 +1,285 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use super::*;
+use serde_json::json;
+
+#[test]
+fn packets_round_trip_in_both_directions() {
+    for packet in [
+        ToClient::NuiMessage {
+            resource: "hud".into(),
+            data: json!({"action": "open", "items": [1, 2, 3]}),
+        },
+        ToClient::NuiFocus {
+            resource: "hud".into(),
+            focus: true,
+            cursor: false,
+        },
+        ToClient::NuiReply {
+            id: 7,
+            status: 200,
+            body: json!("ok"),
+        },
+        ToClient::Native {
+            id: 3,
+            name: "SET_PED_ARMOUR".into(),
+            args: vec![json!(1), json!(100)],
+            resource: Some("hud".into()),
+        },
+        ToClient::Native {
+            id: 0,
+            name: "SET_PED_ARMOUR".into(),
+            args: vec![],
+            resource: None,
+        },
+        ToClient::Define {
+            resource: "hud".into(),
+            function: Function {
+                hash: Function::hash_of("hud/server.lua", 3, "function() end"),
+                source: "function() end".into(),
+                file: "hud/server.lua".into(),
+                line: 3,
+                names: vec!["Draw".into()],
+            },
+        },
+        ToClient::Forget {
+            resource: "hud".into(),
+        },
+        ToClient::Run {
+            resource: "hud".into(),
+            task: 9,
+            function: "romevi:preload".into(),
+            args: vec![json!({"models": [1]})],
+        },
+        ToClient::Send {
+            resource: "hud".into(),
+            task: 9,
+            data: json!({"health": 50}),
+        },
+        ToClient::Cancel {
+            resource: "hud".into(),
+            task: 9,
+        },
+        ToClient::UiInteractions {
+            set: vec![crate::ui::Interaction {
+                id: 4,
+                target: crate::ui::Target::Entity {
+                    id: 1 << 20,
+                    offset: [0.0, 0.0, 0.5],
+                },
+                label: "Buy a coffee".into(),
+                hold: 600,
+                radius: 1.5,
+                facing: true,
+                on_foot: false,
+            }],
+            remove: vec![2, 3],
+        },
+        ToClient::UiMenu(crate::ui::Menu {
+            serial: 7,
+            title: "Bean Machine".into(),
+            rows: vec![
+                crate::ui::Row {
+                    label: "Espresso".into(),
+                    description: "Small and strong.".into(),
+                    price: "$4".into(),
+                    ..Default::default()
+                },
+                crate::ui::Row {
+                    label: "Beans".into(),
+                    category: "To take home".into(),
+                    disabled: true,
+                    ..Default::default()
+                },
+            ],
+            highlight: 1,
+            at: Some([1.0, 2.0, 3.0]),
+        }),
+        ToClient::UiMenuRows {
+            serial: 8,
+            before: 7,
+            rows: vec![],
+        },
+        ToClient::UiMenuClose { serial: 8 },
+        ToClient::UiDialog {
+            id: 2,
+            title: "Garage".into(),
+            text: "Sell it?".into(),
+            choices: vec!["Yes".into(), "No".into()],
+        },
+        ToClient::UiDialogClose { id: 2 },
+        ToClient::UiNotice {
+            kind: "card".into(),
+            title: "Garage".into(),
+            text: "Sold.".into(),
+            ms: Some(4000),
+        },
+        ToClient::UiNoticeClear { kind: None },
+        ToClient::UiObjective {
+            text: Some("Find the car".into()),
+        },
+    ] {
+        assert_eq!(ToClient::decode(&packet.encode().unwrap()).unwrap(), packet);
+    }
+    for packet in [
+        ToServer::NuiCallback {
+            resource: "hud".into(),
+            name: "close".into(),
+            id: 7,
+            body: json!({"x": 1}),
+        },
+        ToServer::NativeResult {
+            id: 3,
+            error: None,
+            results: vec![json!(100)],
+        },
+        ToServer::NativeResult {
+            id: 4,
+            error: Some("unknown native".into()),
+            results: vec![],
+        },
+        ToServer::Done {
+            task: 9,
+            results: vec![json!(true)],
+        },
+        ToServer::Failed {
+            task: 9,
+            error: "hud/server.lua:4: boom".into(),
+        },
+        ToServer::Report {
+            task: 9,
+            data: json!({"key": "E"}),
+        },
+        ToServer::Ended {
+            reason: "out of native memory".into(),
+            resource: Some("hud".into()),
+            native: Some("SET_PED_ARMOUR".into()),
+        },
+        ToServer::Propose {
+            reference: 3,
+            model: 0x1234_5678_9ABC_DEF0,
+            position: [1.0, 2.0, 3.0],
+            rotation: [0.0, 0.0, 90.0],
+            velocity: [0.0; 3],
+            engine: 1000.0,
+            body: 990.0,
+            flags: 1,
+            seat: -1,
+        },
+        ToServer::Seat {
+            entity: 1 << 20,
+            seat: 0,
+        },
+        ToServer::Leave { entity: 1 << 20 },
+        ToServer::TaskEnded {
+            entity: 1 << 20,
+            number: 3,
+        },
+        ToServer::Take { entity: 1 << 20 },
+        ToServer::Street {
+            entities: vec![
+                Ambient {
+                    reference: 1,
+                    kind: 1,
+                    model: 0xC0FFEE,
+                    position: [1.0, 2.0, 3.0],
+                    rotation: [0.0, 0.0, 45.0],
+                    velocity: [5.0, 0.0, 0.0],
+                    engine: 1000.0,
+                    body: 1000.0,
+                    flags: 1,
+                    seat: None,
+                    appearance: Appearance {
+                        outfit: 0,
+                        dirt: Some(4.5),
+                    },
+                },
+                Ambient {
+                    reference: 2,
+                    kind: 2,
+                    model: 0xBEEF,
+                    position: [1.0, 2.0, 3.0],
+                    rotation: [0.0; 3],
+                    velocity: [0.0; 3],
+                    engine: 200.0,
+                    body: 0.0,
+                    flags: 0,
+                    seat: Some((1, -1)),
+                    appearance: Appearance {
+                        outfit: 0x1234,
+                        dirt: None,
+                    },
+                },
+            ],
+        },
+        ToServer::Appearance {
+            entities: vec![1 << 20, (1 << 20) + 1],
+        },
+        ToServer::Shot {
+            seen: 5,
+            weapon: 7,
+            origin: [0.0; 3],
+            direction: [1.0, 0.0, 0.0],
+            hit: Some(Hit {
+                target: 3,
+                point: [4.0, 0.0, 0.0],
+                bone: 0,
+            }),
+            shooter: Some(1 << 20),
+        },
+        ToServer::Burning { burning: true },
+        ToServer::Hooks { on: false },
+        ToServer::NuiReleased {
+            resource: "hud".into(),
+        },
+        ToServer::UiUsed { id: 4 },
+        ToServer::UiMenuSelected { serial: 7, row: 0 },
+        ToServer::UiMenuHighlighted { serial: 7, row: 1 },
+        ToServer::UiMenuClosed {
+            serial: 7,
+            reason: crate::ui::Closed::Back,
+        },
+        ToServer::UiDialogAnswer {
+            id: 2,
+            choice: Some(1),
+        },
+        ToServer::UiDialogAnswer {
+            id: 2,
+            choice: None,
+        },
+        ToServer::UiSupport(crate::ui::Support::ALL),
+    ] {
+        assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
+    }
+    assert_eq!(
+        String::from_utf8(
+            ToClient::NuiFocus {
+                resource: "hud".into(),
+                focus: true,
+                cursor: true
+            }
+            .encode()
+            .unwrap()
+        )
+        .unwrap(),
+        r#"{"t":"nui.focus","resource":"hud","focus":true,"cursor":true}"#
+    );
+}
+
+#[test]
+fn oversized_and_unknown_packets_are_refused() {
+    let big = ToClient::NuiMessage {
+        resource: "hud".into(),
+        data: json!("x".repeat(MAX_PACKET)),
+    };
+    assert!(big.encode().is_err());
+    assert!(ToClient::decode(br#"{"t":"format.disk"}"#).is_err());
+    // A server that names no resource is understood all the same.
+    assert!(matches!(
+        ToClient::decode(br#"{"t":"native","id":1,"name":"0x1","args":[]}"#),
+        Ok(ToClient::Native { resource: None, .. })
+    ));
+    assert!(ToServer::decode(b"").is_err());
+    assert!(ToServer::decode(&vec![b' '; MAX_PACKET + 1]).is_err());
+}

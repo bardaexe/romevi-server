@@ -83,7 +83,7 @@ A fresh online save starts the game's story. The previous framework's `story_iso
 settle timer `0x18019E1E0`, thread list `0x1801A1270`) kept it from running by ending every
 other script thread each frame. That also ended the story's own script, which the pause menu and
 the map need, and cut missions off instead of letting them leave, so the game still held one as
-current. `crates/romevi-game/src/story.rs` keeps the readiness gate and keeps the story out the
+current. `crates/romevi-game/src/script/story.rs` keeps the readiness gate and keeps the story out the
 game's own way:
 
 1. **Ready**, all at once:
@@ -140,7 +140,7 @@ without it, and removes a player whose game has not reported it within 5 minutes
 The game has no `CREATE_PED`, no `CREATE_OBJECT` that gives an object, and no
 `GIVE_WEAPON_TO_PED`. Its scripts create entities, and give items, with async natives that
 return a task; the entity is in the task once the game finishes it, some frames later.
-`romevi-game/src/spawn.rs` does it the way vicehook found for this build (MIT, Ethan Aldrich:
+`romevi-game/src/entities/spawn/` does it the way vicehook found for this build (MIT, Ethan Aldrich:
 `external/vicehook`, `docs/SPAWNING.md` and `src/spawn.cpp`):
 
 - `VI_CREATE_PED_ASYNC` (`0x84FAC91ED5FE7B56`, `+0x4BC8CF0`), 14 cells: the 64-bit model key,

@@ -1,0 +1,69 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The in-game API's Lua state: the class files a player's game runs too and their primitives
+//! (`api/ingamefunction.lua`).
+
+use super::*;
+use crate::runtime::Resource;
+use mlua::{MultiValue, Table};
+use std::sync::Arc;
+
+/// The class files a player's game runs too: the in-game API (5.2) is built on them and on
+/// `ingame/api.lua`.
+pub(super) const IN_GAME_FILES: [&str; 5] = [
+    "class.lua",
+    "handler.lua",
+    "hash.lua",
+    "json.lua",
+    "vectors.lua",
+];
+
+/// The in-game API's own file.
+pub(super) const IN_GAME_API: &str = include_str!("../ingame/api.lua");
+
+/// The primitives of a resource's Lua state in a player's game, for the in-game API: what the
+/// helper needs, JSON, hashes and natives' names. `ingame/game.rs` adds the game's own.
+pub(crate) fn install_game(resource: &Resource, name: &str) -> mlua::Result<Table> {
+    let lua = &resource.vm.lua;
+    let p = lua.create_table()?;
+    lua.set_named_registry_value(PRIMITIVES, &p)?;
+    // Every thread of an in-game function may wait; a handler that does is stopped there.
+    let waiting = lua.create_table()?;
+    let always = lua.create_table()?;
+    always.set("__index", lua.create_function(|_, _: MultiValue| Ok(true))?)?;
+    waiting.set_metatable(Some(always))?;
+    p.set("waiting", waiting)?;
+    let mark = lua.create_table()?;
+    lua.set_named_registry_value(MARK, &mark)?;
+    p.set("mark", mark)?;
+    let hooks = lua.create_table()?;
+    lua.set_named_registry_value(HOOKS, &hooks)?;
+    p.set("hooks", hooks)?;
+    p.set("name", name)?;
+    p.set("stopping", false)?;
+    p.set("quiet", crate::failure::QUIET)?;
+    p.set("where", lua.create_function(caller)?)?;
+    p.set("transfer", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
+    p.set("listen", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
+    let state = Arc::clone(&resource.state);
+    p.set(
+        "now",
+        lua.create_function(move |_, ()| {
+            i64::try_from(lock(&state)?.now.as_millis()).map_err(mlua::Error::external)
+        })?,
+    )?;
+    part(lua, "the core's JSON and hashes", || pure(lua, &p))?;
+    part(lua, "natives.rs", || crate::natives::common(lua, &p))?;
+    Ok(p)
+}
+
+/// Run the in-game API's files in a game's Lua state, then the helper's `finish`.
+pub(crate) fn load_game(resource: &Resource) -> mlua::Result<()> {
+    let files: Vec<(&str, &str)> = IN_GAME_FILES
+        .iter()
+        .filter_map(|wanted| API_FILES.iter().find(|(name, _)| name == wanted).copied())
+        .chain(std::iter::once(("ingame.lua", IN_GAME_API)))
+        .collect();
+    load_files(resource, &files)
+}

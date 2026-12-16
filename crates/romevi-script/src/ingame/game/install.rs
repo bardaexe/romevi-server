@@ -1,0 +1,195 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What a resource's Lua state in the game gets: the in-game API's primitives and the page's.
+
+use super::*;
+use crate::runtime::Resource;
+use mlua::{Function, LuaSerdeExt, MultiValue, Value};
+use romevi_session::packet::{self, Page, ToServer};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+impl Runner {
+    /// The game's primitives of the in-game API (`ingame/api.lua` says what each does).
+    pub(super) fn install_api(
+        &self,
+        p: &mlua::Table,
+        shared: &Arc<Mutex<Shared>>,
+        resource: &Resource,
+        name: &str,
+    ) -> mlua::Result<()> {
+        let lua = &resource.vm.lua;
+        let (game, owner) = (self.game.clone(), name.to_owned());
+        p.set(
+            "nativeInvoke",
+            lua.create_function(move |lua, (hash, args): (i64, MultiValue)| {
+                let fail = |why: String| -> mlua::Result<MultiValue> {
+                    Ok(MultiValue::from_iter([
+                        Value::Boolean(false),
+                        Value::String(lua.create_string(why)?),
+                    ]))
+                };
+                let (native, wire) = match crate::natives::wire(lua, hash, args) {
+                    Ok(found) => found,
+                    Err(why) => return fail(why),
+                };
+                let Some(game) = &game else {
+                    return fail(format!("{}: natives do not run here", native.name));
+                };
+                match game.invoke(&owner, native.hash, wire) {
+                    Ok(results) => {
+                        let mut values = MultiValue::from_iter([Value::Boolean(true)]);
+                        for value in &results {
+                            values.push_back(crate::to_lua(lua, value)?);
+                        }
+                        Ok(values)
+                    }
+                    // The game's own reasons name the native already.
+                    Err(error) if error.starts_with(&format!("{}:", native.name)) => fail(error),
+                    Err(error) => fail(format!("{}: {error}", native.name)),
+                }
+            })?,
+        )?;
+        p.set(
+            "keyCode",
+            lua.create_function(|_, key: Value| {
+                Ok(match keys::from_lua(&key) {
+                    Ok(code) => (Some(code), None),
+                    Err(error) => (None, Some(crate::failure::message(&error))),
+                })
+            })?,
+        )?;
+        let state = Arc::clone(&self.keys);
+        p.set(
+            "keyState",
+            lua.create_function(move |_, (which, code): (u8, u32)| {
+                Ok(locked(&state)?.state(which, code))
+            })?,
+        )?;
+        let (out, reports, clock) = (
+            Arc::clone(shared),
+            Arc::clone(&self.reports),
+            Arc::clone(&resource.state),
+        );
+        p.set(
+            "report",
+            lua.create_function(move |lua, data: Value| {
+                let data: serde_json::Value = lua.from_value(data)?;
+                let size = serde_json::to_vec(&data).map_or(usize::MAX, |bytes| bytes.len());
+                if size > packet::MAX_REPORT {
+                    return Err(mlua::Error::runtime(format!(
+                        "Server.Report: at most {} KiB of data",
+                        packet::MAX_REPORT / 1024
+                    )));
+                }
+                let mut shared = locked(&out)?;
+                let task = shared.current.ok_or_else(|| {
+                    mlua::Error::runtime(
+                        "Server.Report works inside an in-game function's run (or a page \
+                         callback it registered, while it runs)",
+                    )
+                })?;
+                let now = locked(&clock)?.now;
+                let mut recent = locked(&reports)?;
+                while recent
+                    .front()
+                    .is_some_and(|at| now.saturating_sub(*at) >= Duration::from_secs(1))
+                {
+                    recent.pop_front();
+                }
+                // Over the rate the report is dropped; the function is told, and goes on.
+                if recent.len() >= packet::MAX_REPORTS_PER_SECOND {
+                    return Ok(false);
+                }
+                recent.push_back(now);
+                shared.packets.push(ToServer::Report { task, data });
+                Ok(true)
+            })?,
+        )?;
+        let current = Arc::clone(shared);
+        p.set(
+            "currentTask",
+            lua.create_function(move |_, ()| Ok(locked(&current)?.current))?,
+        )?;
+        let on = Arc::clone(shared);
+        p.set(
+            "onMessage",
+            lua.create_function(move |_, (task, handler): (u64, Function)| {
+                locked(&on)?.handlers.insert(task, handler);
+                Ok(())
+            })?,
+        )
+    }
+}
+
+/// The resource's own page, here in the game: the primitives of `Nui.Send`, `Nui.SetFocus` and
+/// `Nui.OnCallback`.
+pub(super) fn install_page(
+    lua: &mlua::Lua,
+    p: &mlua::Table,
+    shared: &Arc<Mutex<Shared>>,
+    name: &str,
+) -> mlua::Result<()> {
+    let (out, owner) = (Arc::clone(shared), name.to_owned());
+    let page = move |page: Page| -> mlua::Result<()> {
+        let mut shared = locked(&out)?;
+        if shared.pages.len() >= MAX_PAGES {
+            return Err(mlua::Error::runtime(
+                "too much said to the page at once: spread it over Thread.Wait(0)",
+            ));
+        }
+        shared.pages.push(page);
+        Ok(())
+    };
+    let message = page.clone();
+    let resource = owner.clone();
+    p.set(
+        "nuiSend",
+        lua.create_function(move |lua, data: Value| {
+            message(Page::Message {
+                resource: resource.clone(),
+                data: lua.from_value(data)?,
+            })
+        })?,
+    )?;
+    let focus = page.clone();
+    let resource = owner.clone();
+    p.set(
+        "nuiFocus",
+        lua.create_function(move |_, (has_focus, has_cursor): (bool, Option<bool>)| {
+            focus(Page::Focus {
+                resource: resource.clone(),
+                focus: has_focus,
+                cursor: has_cursor.unwrap_or(false),
+            })
+        })?,
+    )?;
+    let (registry, resource) = (Arc::clone(shared), owner);
+    p.set(
+        "nuiCallback",
+        lua.create_function(move |_, (name, handler): (String, Function)| {
+            crate::nui::callback_name(&name)?;
+            let mut shared = locked(&registry)?;
+            if !shared.callbacks.contains_key(&name) && shared.callbacks.len() >= MAX_CALLBACKS {
+                return Err(mlua::Error::runtime(format!(
+                    "a resource takes at most {MAX_CALLBACKS} page callbacks in the game"
+                )));
+            }
+            let owner = shared.current;
+            if shared
+                .callbacks
+                .insert(name.clone(), (handler, owner))
+                .is_none()
+            {
+                shared.pages.push(Page::Callback {
+                    resource: resource.clone(),
+                    name,
+                });
+            }
+            Ok(())
+        })?,
+    )
+}

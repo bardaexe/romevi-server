@@ -1,0 +1,115 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What a resource's `manifest.lua` lists, and reading it in a sandbox of its own.
+
+use super::*;
+use crate::sandbox::Sandbox;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+/// What a resource's `manifest.lua` lists.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Manifest {
+    /// Lua scripts, run on the server in this order when the resource starts.
+    pub scripts: Vec<String>,
+    /// Data files the scripts may read.
+    pub files: Vec<String>,
+    /// Resources that must run first.
+    pub dependencies: Vec<String>,
+    /// The page (NUI): an HTML file shown over the game.
+    #[serde(default)]
+    pub ui_page: Option<String>,
+    /// With a page: every `files` entry as written, patterns included; the server expands them.
+    #[serde(default)]
+    pub ui_files: Vec<String>,
+    /// With a page: the sites on the web it may reach, as `ui::check_site` keeps them.
+    #[serde(default)]
+    pub ui_sites: Vec<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub version: Option<String>,
+    /// Lines that were read but do nothing, each saying where and why.
+    #[serde(default, skip)]
+    pub notes: Vec<String>,
+}
+
+impl Manifest {
+    pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
+        Self::read(bytes).map_err(|error| match error {
+            Read::Manifest(error) => error,
+            Read::Lua(error) => {
+                ManifestError::new(None, format!("the manifest could not run: {error}"))
+            }
+        })
+    }
+
+    pub(super) fn read(bytes: &[u8]) -> Result<Self, Read> {
+        let sandbox = Sandbox::new()?;
+        let shared: Shared = Arc::default();
+        install(&sandbox.lua, &shared)?;
+        let run = sandbox.exec(bytes, "@manifest.lua");
+        let mut reading = std::mem::take(&mut *locked(&shared)?);
+        drop(sandbox);
+        if let Some(failure) = reading.failure.take() {
+            return Err(Read::Manifest(failure));
+        }
+        if let Err(error) = run {
+            return Err(Read::Manifest(located(&error)));
+        }
+        let (ui_page, ui_files, ui_sites) = match reading.page.take() {
+            Some((page, _)) => (Some(page), reading.ui_files, reading.sites),
+            None => {
+                if let Some(refusal) = reading.page_only.take() {
+                    return Err(Read::Manifest(refusal));
+                }
+                if !reading.sites.is_empty() {
+                    reading.notes.push(note(
+                        reading.sites_at,
+                        "`ui_sites` does nothing without `ui_page`; ignored".to_owned(),
+                    ));
+                }
+                (None, Vec::new(), Vec::new())
+            }
+        };
+        let mut list = |name: &str| reading.lists.remove(name).unwrap_or_default();
+        let (scripts, files, dependencies) = (list("scripts"), list("files"), list("dependencies"));
+        let listed = scripts.len() + files.len();
+        if listed > FILES {
+            return Err(Read::Manifest(ManifestError::new(
+                None,
+                format!(
+                    "it lists {listed} files; a resource has at most {FILES} (the manifest is the 64th)"
+                ),
+            )));
+        }
+        let mut text = |name: &str| reading.texts.remove(name);
+        let (description, author, version) = (text("description"), text("author"), text("version"));
+        Ok(Self {
+            scripts,
+            files,
+            dependencies,
+            ui_page,
+            ui_files,
+            ui_sites,
+            description,
+            author,
+            version,
+            notes: reading.notes,
+        })
+    }
+}
+
+pub(super) enum Read {
+    Manifest(ManifestError),
+    Lua(mlua::Error),
+}
+
+impl From<mlua::Error> for Read {
+    fn from(error: mlua::Error) -> Self {
+        Self::Lua(error)
+    }
+}

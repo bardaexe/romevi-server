@@ -9,21 +9,16 @@
 //! game.
 
 pub mod callhook;
-pub mod frame;
-pub mod guard;
-pub mod holds;
+pub mod entities;
 pub mod hooks;
 pub mod image;
-pub mod lock;
 pub mod map;
-pub mod memory;
 pub mod natives;
-pub mod player;
-pub mod pools;
 pub mod probe;
 pub mod prompts;
-pub mod repair;
 pub mod script;
-pub mod spawn;
-pub mod story;
 pub mod ui;
+
+pub use entities::{player, pools, spawn};
+pub use image::{guard, lock, memory, repair};
+pub use script::{frame, holds, story};

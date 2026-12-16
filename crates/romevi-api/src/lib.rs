@@ -13,16 +13,19 @@
 //!
 //! `cargo run -p romevi-api` writes `docs/api`; `cargo run -p romevi-api -- --check` (and the
 //! crate's test) fails when what is there is not what the code makes, or when an example breaks
-//! the brief (`examples.rs`). `-- --examples <file>...` checks those examples files alone, and
+//! the brief (`example_check/`). `-- --examples <file>...` checks those examples files alone, and
 //! `-- --missing` lists the ids that have no example yet.
 pub mod build;
 pub mod classes;
 pub mod docs;
-pub mod examples;
+#[doc(hidden)]
+pub mod example_check;
 pub mod facts;
 pub mod luals;
 pub mod model;
 pub mod natives;
+// The examples' checks are in `example_check/`: a folder named `examples` is Cargo's.
+pub use example_check as examples;
 
 use std::{
     collections::BTreeMap,
