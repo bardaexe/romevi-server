@@ -129,7 +129,7 @@ fn support(image: &Image) -> Support {
 
 fn position_prompts() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var(POSITION_PROMPTS).is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| crate::platform::settings::switch(POSITION_PROMPTS))
 }
 
 /// Once a frame on the game's thread, after the shared entities and the other players.

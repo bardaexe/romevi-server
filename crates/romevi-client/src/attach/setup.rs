@@ -30,11 +30,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         }
         None => Default::default(),
     };
-    let values = settings::resolve(
-        |name| std::env::var(name).ok(),
-        &voice,
-        dll_dir().as_deref(),
-    );
+    let values = settings::resolve(settings::text, &voice, dll_dir().as_deref());
     for (name, value) in &values {
         // SAFETY: the runtime attaches the framework before any game thread starts, and this DLL
         // has started none: nothing else reads or writes the environment now.
@@ -66,8 +62,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         ),
     }
     // The development probe (never on for players): settled before the start hook is in place.
-    let probe =
-        romevi_game::probe::configure(std::env::var(romevi_game::probe::ENV).ok().as_deref());
+    let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
             "world probe on ({}): starts logged {}, saves counted {}, scripts allowed in free roam: {}",
@@ -115,7 +110,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // The key prompts show the player's own keys, unless the switch is off.
     crate::prompts::install(image);
     // The game hooks only when the switch says so; without them the game runs unpatched.
-    if std::env::var(settings::GAME_HOOKS).as_deref() == Ok("1") {
+    if settings::switch(settings::GAME_HOOKS) {
         crate::hits::install(image);
     }
     tracing::info!(
@@ -128,7 +123,5 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
 
 /// The folder this DLL was loaded from.
 fn dll_dir() -> Option<PathBuf> {
-    std::env::var_os("ROMEVI_CLIENT_DLL")
-        .map(PathBuf::from)
-        .and_then(|p| p.parent().map(PathBuf::from))
+    settings::client_dll().and_then(|p| p.parent().map(PathBuf::from))
 }

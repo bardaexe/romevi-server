@@ -61,8 +61,10 @@ impl std::fmt::Debug for Link {
 
 impl Link {
     pub fn from_env() -> Result<Self, Error> {
-        let endpoint = std::env::var("ROMEVI_LAUNCHER_PIPE").map_err(|_| Error::Missing)?;
-        let secret = std::env::var("ROMEVI_LAUNCHER_SECRET").map_err(|_| Error::Missing)?;
+        let endpoint =
+            crate::platform::settings::text("ROMEVI_LAUNCHER_PIPE").ok_or(Error::Missing)?;
+        let secret =
+            crate::platform::settings::text("ROMEVI_LAUNCHER_SECRET").ok_or(Error::Missing)?;
         Self::new(endpoint, &secret)
     }
 

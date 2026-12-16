@@ -284,8 +284,8 @@ impl Session {
 
     fn run(&self) -> Result<(), String> {
         let link = Link::from_env().map_err(|_| launcher::REQUIRED.to_string())?;
-        let server = std::env::var("ROMEVI_SERVER")
-            .map_err(|_| "No server was chosen in the launcher.".to_string())?;
+        let server = settings::server()
+            .ok_or_else(|| "No server was chosen in the launcher.".to_string())?;
         let address = resolve(&server)
             .ok_or_else(|| format!("The server address {server} could not be found."))?;
 

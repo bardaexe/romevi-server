@@ -11,6 +11,7 @@ use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 use romevi_game::story::{self, Isolation};
 
+use crate::platform::settings;
 use crate::session::Session;
 
 /// The session starts with the first tick: the player is in the world by then.
@@ -88,7 +89,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::peds::tick(&game, me, session.in_world(), &entities);
     crate::objects::tick(&game, me, session.in_world(), &entities, reading.as_ref());
     // The other players near this one, as stand-ins.
-    let shown = guests() && session.in_world();
+    let shown = settings::guests() && session.in_world();
     let age = |player| session.sample_age(player);
     crate::others::tick(
         &game,
@@ -113,12 +114,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::blasts::tick(&game, me);
     });
     crate::telemetry::frame(session, reading.as_ref());
-}
-
-/// Whether other players are drawn (`ROMEVI_COOP_GUEST_ACTORS`, on unless `0`).
-fn guests() -> bool {
-    static GUESTS: OnceLock<bool> = OnceLock::new();
-    *GUESTS.get_or_init(|| std::env::var("ROMEVI_COOP_GUEST_ACTORS").map_or(true, |v| v != "0"))
 }
 
 /// End the game's story and keep it ended; tell the session when it is.

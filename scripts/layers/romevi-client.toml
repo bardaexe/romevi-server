@@ -126,15 +126,6 @@ edges = [
     "world/vehicles -> world/others",
 ]
 forbidden = [
-    "src/features.rs: env::var",
-    "src/ingame.rs: env::var",
-    "src/nui.rs: env::var",
-    "src/nui.rs: env::var_os",
-    "src/prompts/mod.rs: env::var",
-    "src/prompts/mod.rs: env::var_os",
-    "src/session.rs: env::var",
-    "src/telemetry.rs: env::var",
-    "src/ui/mod.rs: env::var",
 ]
 stems = [
 ]

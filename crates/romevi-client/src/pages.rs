@@ -215,14 +215,14 @@ impl Pages {
             match connection.push_all(&answers) {
                 Ok(sent) => {
                     let sent = sent.max(1);
-                    if crate::ingame::keys_log() {
+                    if crate::platform::settings::keys_log() {
                         log_reports(&answers[..sent.min(answers.len())], "sent");
                     }
                     answers.drain(..sent);
                 }
                 // An answer the server no longer waits for is nobody's loss.
                 Err(error @ (Error::Rate | Error::Resource | Error::BadFrame)) => {
-                    if crate::ingame::keys_log() {
+                    if crate::platform::settings::keys_log() {
                         log_reports(&answers, &format!("refused by the server ({error})"));
                     }
                     break;
