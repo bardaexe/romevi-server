@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use anyhow::{Context, bail};
-
 /// What a shared-world setting takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Takes {
