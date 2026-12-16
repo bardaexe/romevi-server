@@ -1,6 +1,6 @@
-romevi-abi: blocks 0, unsafe fn 5, unsafe impl 0
+romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 128, unsafe fn 31, unsafe impl 3
+romevi-client: blocks 128, unsafe fn 36, unsafe impl 3
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -428,7 +428,7 @@ romevi-quic: blocks 2, unsafe fn 0, unsafe impl 0
 romevi-quic: SAFETY: as above.
 romevi-quic: SAFETY: the only test in this binary; no other thread reads the environment yet.
 romevi-script: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-script-loader: blocks 10, unsafe fn 8, unsafe impl 0
+romevi-script-loader: blocks 10, unsafe fn 14, unsafe impl 0
 romevi-script-loader: SAFETY: `romevi_script.h` gives these symbols these types, and `library` moves into the `Plugin`, which outlives every use of the pointers.
 romevi-script-loader: SAFETY: an entry point of the loaded module that takes nothing.
 romevi-script-loader: SAFETY: as above; `reply` is owned, live, and `length` bytes long.
@@ -439,7 +439,7 @@ romevi-script-loader: SAFETY: the module is ABI-checked and loaded while `self` 
 romevi-script-loader: SAFETY: the module is still loaded (it is unloaded after this, with the fields), and the handle is not used again.
 romevi-script-loader: SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
 romevi-script-loader: SAFETY: the trusted-module boundary. The owner selects a trusted local module (never one a server sent), and its ABI version is checked next, before anything else of it is used.
-romevi-script-plugin: blocks 13, unsafe fn 5, unsafe impl 0
+romevi-script-plugin: blocks 13, unsafe fn 8, unsafe impl 0
 romevi-script-plugin: SAFETY: `buffer` has `length - 1` writable bytes of its own.
 romevi-script-plugin: SAFETY: `reply` has `length` writable bytes of its own.
 romevi-script-plugin: SAFETY: a null buffer only asks the length.
