@@ -224,16 +224,7 @@ fn entered(
 }
 
 impl Shared {
-    /// Whether `id`'s game is in the server's world now.
-    pub(crate) fn in_world(&self, lobby: &Lobby, id: PlayerId) -> bool {
-        let requires_spawn = self.requires_spawn();
-        lobby.seats.get(&id).is_some_and(|seat| {
-            seat.left.is_none()
-                && seat.connection != 0
-                && seat.loaded == Some(lobby.world_epoch)
-                && (!requires_spawn || seat.spawned)
-        })
-    }
+    pub(crate) fn in_world(&self, lobby: &Lobby, id: PlayerId) -> bool { todo!("B-e §3 in_world") }
 
     /// A time the owner sets in seconds with convar `name` (0: for ever), `default` when not
     /// set.

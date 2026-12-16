@@ -4,10 +4,6 @@
 //! Fights between players: the server is the referee (protocol 14, phase 1 of
 //! `docs/design/SERVER-AUTHORITY.md`).
 //!
-//! - **Health.** The server keeps every player's health. A game may report less (its own world
-//!   hurt the player: a fall, drowning), but more only as fast as [`REGEN_PER_SECOND`], or all of
-//!   it after a respawn. Others are shown the server's value, not the game's own. A resource
-//!   sets it with `SetPlayerHealth` ([`Standing::set`]), ordered to the games as damage is.
 //! - **Hits.** The shooter's game reports each shot (`fight.shot`) with what it hit. The server
 //!   judges the hit against where the target was when the shooter saw it ([`History`]), looking
 //!   back at most the hit-rewind window (`hit_rewind_ms`, [`DEFAULT_REWIND_MS`]): a shooter on a
@@ -19,20 +15,14 @@
 //!   ([`Rules`]: weapon damage, friendly fire between teams, safe zones). The server lowers the
 //!   health it keeps and orders every game concerned to show it; at zero the player is dead.
 //! - **Coming back** is `player:Spawn` only ([`Standing::respawn`]).
-//!
 //! The server keeps no wanted level: police are off in every game, and what stars mean is the
 //! resources' business.
-
 pub(crate) mod weapons;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant};
-
 use romevi_session::packet::Hit;
 use romevi_session::{Combat, PlayerId, Transform, action};
-
-/// How fast health may rise without a respawn, in the game's units a second.
-pub(crate) const REGEN_PER_SECOND: f32 = 5.0;
 /// After a resource sets a player's health, how long their game has to take it up: until then
 /// its reports of life (sent before it had the order) do not change it.
 pub(crate) const SET_GRACE: Duration = Duration::from_secs(2);
@@ -59,7 +49,6 @@ pub(crate) const MAX_SHOTS_PER_SECOND: u32 = 30;
 pub(crate) const KILL_CREDIT: Duration = Duration::from_secs(10);
 /// The maximum health assumed until a game reports its own.
 const DEFAULT_MAX_HEALTH: f32 = 200.0;
-
 /// Where a player was, by the server's clock (milliseconds).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct History(VecDeque<(u32, [f32; 3])>);
@@ -111,158 +100,17 @@ pub(crate) struct Death {
     pub bone: u32,
 }
 
-/// One player's health and fight as the server keeps them.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Standing {
-    health: Option<f32>,
-    max_health: Option<f32>,
-    dead: bool,
-    /// The server declared the death: the game's reports of life wait for a respawn.
-    declared: bool,
-    seen_at: Option<Instant>,
-    pub(crate) history: History,
-    last_hurt: Option<(PlayerId, u32, Instant)>,
-    /// Shots in the current second: when it started, and how many.
-    shots: Option<(Instant, u32)>,
-    /// When a resource last set the health ([`SET_GRACE`]).
-    set_at: Option<Instant>,
-}
-
-impl Standing {
-    /// Take a game's report of its own player (`at`, the server's clock). A death the server
-    /// did not declare (the game's own world killed the player) is returned once.
-    pub(crate) fn observe(&mut self, pose: Transform, now: Instant, at: u32) -> Option<Death> {
-        self.history.push(at, pose.position());
-        let combat = pose.combat()?;
-        if combat.max_health > 0 {
-            self.max_health = Some(f32::from(combat.max_health));
-        }
-        let dead = pose.action().flags & action::DEAD != 0 || combat.health == 0;
-        let elapsed = self
-            .seen_at
-            .map_or(0.0, |at| now.saturating_duration_since(at).as_secs_f32());
-        self.seen_at = Some(now);
-        if self.declared {
-            return None;
-        }
-        let reported = if dead { 0.0 } else { f32::from(combat.health) };
-        let settling = !dead
-            && self
-                .set_at
-                .is_some_and(|at| now.saturating_duration_since(at) < SET_GRACE);
-        self.health = Some(match self.health {
-            None => reported,
-            Some(kept) if settling => kept,
-            Some(kept) => reported.min(kept + REGEN_PER_SECOND * elapsed),
-        });
-        if dead && !self.dead {
-            self.dead = true;
-            let credited = self
-                .last_hurt
-                .filter(|(_, _, when)| now.saturating_duration_since(*when) <= KILL_CREDIT);
-            return Some(Death {
-                killer: credited.map(|(killer, _, _)| killer),
-                weapon: credited.map_or(0, |(_, weapon, _)| weapon),
-                // The player's own world dealt the last blow (a fall, drowning).
-                bone: 0,
-            });
-        }
-        None
-    }
-
-    /// The server's health in place of the game's own.
-    pub(crate) fn apply(&self, pose: Transform) -> Transform {
-        let Some(combat) = pose.combat() else {
-            return pose;
-        };
-        let health = self.health.map_or(combat.health, |health| {
-            health.round().clamp(0.0, f32::from(u16::MAX)) as u16
-        });
-        let mut action = pose.action();
-        if self.declared {
-            action.flags |= action::DEAD;
-        }
-        pose.with_combat(Some(Combat { health, ..combat }))
-            .and_then(|pose| pose.with_action(action))
-            .unwrap_or(pose)
-    }
-
-    pub(crate) fn dead(&self) -> bool {
-        self.dead
-    }
-
-    /// The health the server keeps, in the game's units, and the maximum.
-    pub(crate) fn health(&self) -> (f32, f32) {
-        let max = self.max_health.unwrap_or(DEFAULT_MAX_HEALTH);
-        (self.health.unwrap_or(max), max)
-    }
-
-    /// Take `amount` (the game's units) dealt with `weapon`, blamed on `attacker` (a player, or
-    /// a shared ped by its entity id) or, with none, on nobody (an explosion or fire of the
-    /// world's): the health left, and whether this killed. A death that follows without an
-    /// attacker is nobody's kill.
-    pub(crate) fn harm(
-        &mut self,
-        amount: f32,
-        attacker: Option<PlayerId>,
-        weapon: u32,
-        now: Instant,
-    ) -> (f32, bool) {
-        let (health, _) = self.health();
-        let left = (health - amount).max(0.0);
-        self.health = Some(left);
-        self.last_hurt = attacker.map(|attacker| (attacker, weapon, now));
-        let killed = left <= 0.0 && !self.dead;
-        if killed {
-            self.dead = true;
-            self.declared = true;
-        }
-        (left, killed)
-    }
-
-    /// A resource sets the health (the game's units, at most the maximum): the health now, and
-    /// whether this killed (nobody's kill). The dead are not brought back: `player:Spawn` does.
-    pub(crate) fn set(&mut self, health: f32, now: Instant) -> Option<(f32, bool)> {
-        if self.dead || !health.is_finite() {
-            return None;
-        }
-        let (_, max) = self.health();
-        let health = health.clamp(0.0, max);
-        self.health = Some(health);
-        self.set_at = Some(now);
-        let killed = health <= 0.0;
-        if killed {
-            self.dead = true;
-            self.declared = true;
-            self.last_hurt = None;
-        }
-        Some((health, killed))
-    }
-
-    /// A shot from this player: false past [`MAX_SHOTS_PER_SECOND`].
-    pub(crate) fn shoot(&mut self, now: Instant) -> bool {
-        match &mut self.shots {
-            Some((since, count))
-                if now.saturating_duration_since(*since) < Duration::from_secs(1) =>
-            {
-                *count += 1;
-                *count <= MAX_SHOTS_PER_SECOND
-            }
-            shots => {
-                *shots = Some((now, 1));
-                true
-            }
-        }
-    }
-
-    /// Spawned again: alive with all their health, and nothing kept from before.
-    pub(crate) fn respawn(&mut self) {
-        *self = Self {
-            max_health: self.max_health,
-            ..Self::default()
-        };
-    }
-}
+#[derive(Clone, Debug, Default)] pub(crate) struct Standing { pub(crate) history: History } // B-e §2.3 Standing
+impl Standing { // B-e stub
+    pub(crate) fn observe(&mut self, pose: Transform, now: Instant, at: u32) -> Option<Death> { todo!("B-e §2.4 observe") }
+    pub(crate) fn apply(&self, pose: Transform) -> Transform { todo!("B-e §2.5 apply") }
+    pub(crate) fn dead(&self) -> bool { todo!("B-e §2.6 dead") }
+    pub(crate) fn health(&self) -> (f32, f32) { todo!("B-e §2.7 health") }
+    pub(crate) fn harm(&mut self, amount: f32, attacker: Option<PlayerId>, weapon: u32, now: Instant) -> (f32, bool) { todo!("B-e §2.8 harm") }
+    pub(crate) fn set(&mut self, health: f32, now: Instant) -> Option<(f32, bool)> { todo!("B-e §2.9 set") }
+    pub(crate) fn shoot(&mut self, now: Instant) -> bool { todo!("B-e §2.10 shoot") }
+    pub(crate) fn respawn(&mut self) { todo!("B-e §2.11 respawn") }
+} // B-e stub
 
 /// A safe zone: no one inside it is hurt by a player, and no one inside it hurts a player.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -487,9 +335,7 @@ impl<'a> Fighter<'a> {
     }
 }
 
-fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
+fn distance(a: [f32; 3], b: [f32; 3]) -> f32 { todo!("B-e §2.12 distance") }
 
 /// The time a hit is judged at: what the shooter saw, but no older than the window and no
 /// later than now.
@@ -571,67 +417,12 @@ pub(crate) fn judge(
         return Err(Refusal::FriendlyFire);
     }
     Ok(rules.damage(shot.weapon))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
+} // B-e stub
+#[cfg(test)] // B-e stub
+mod tests { // B-e stub
+    use super::*; // B-e stub
     use romevi_session::Action;
-
-    fn pose(health: u16, flags: u16) -> Transform {
-        Transform::new([0.0; 3], 0.0)
-            .unwrap()
-            .with_action(Action {
-                flags,
-                ..Action::default()
-            })
-            .unwrap()
-            .with_combat(Some(Combat {
-                weapon: 0,
-                health,
-                max_health: 200,
-                aim: None,
-            }))
-            .unwrap()
-    }
-
-    fn health(standing: &Standing) -> u16 {
-        standing.apply(pose(200, 0)).combat().unwrap().health
-    }
-
-    #[test]
-    fn health_rises_only_slowly_except_after_a_respawn() {
-        let start = Instant::now();
-        let second = Duration::from_secs(1);
-        let mut standing = Standing::default();
-        // Its own world hurt it: 192 left.
-        standing.observe(pose(192, 0), start, 0);
-        assert_eq!(health(&standing), 192);
-        // A game that claims all its health back gets 5 a second.
-        standing.observe(pose(200, 0), start + second, 1000);
-        assert_eq!(health(&standing), 197);
-        // Its own world hurting it counts at once.
-        standing.observe(pose(120, 0), start + second * 2, 2000);
-        assert_eq!(health(&standing), 120);
-        // Its own world killed it: a death, nobody's kill, told once.
-        let died = standing.observe(pose(0, action::DEAD), start + second * 3, 3000);
-        assert_eq!(
-            died,
-            Some(Death {
-                killer: None,
-                weapon: 0,
-                bone: 0,
-            })
-        );
-        assert_eq!(
-            standing.observe(pose(0, action::DEAD), start + second * 3, 3050),
-            None
-        );
-        // Respawned: all of it.
-        standing.respawn();
-        standing.observe(pose(200, 0), start + second * 4, 4000);
-        assert_eq!(health(&standing), 200);
-    }
+    fn pose(health: u16, flags: u16) -> Transform { todo!("B-e §2.13 pose") }
 
     #[test]
     fn a_death_the_server_declared_holds_until_the_respawn() {
@@ -910,4 +701,4 @@ mod tests {
         assert!(!standing.shoot(now));
         assert!(standing.shoot(now + Duration::from_secs(1)));
     }
-}
+} // B-e stub
