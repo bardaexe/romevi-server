@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 // A script's tokens, its in-game function bodies, and which side each position runs on; and
 // the problems the extension reports on its own (LuaLS reports the rest).

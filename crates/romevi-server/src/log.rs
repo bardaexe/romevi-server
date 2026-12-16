@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's console log: one line per thing that happened, `time  topic  message`, coloured
 //! in a terminal. How much shows is the verbosity: a level for everything (`verbosity info`), and

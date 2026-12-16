@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Threads that wait (`Thread.Wait`, a handler or a timer that waits, a top level that waits):
 //! each goes on once the runtime's clock reaches the time it asked for.

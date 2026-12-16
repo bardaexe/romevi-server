@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- SPDX-License-Identifier: MIT
 
 -- Pickup (3.6): an object a player takes by walking into it. An Object. What it gives is the
 -- resource's to decide, in Pickup.OnCollected. Its helpers are in entity.lua.

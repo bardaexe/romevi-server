@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 -- ROME VI's own in-game functions (ingame/mod.rs). They run in a player's game like a resource's,
 -- in the resource's Lua state there, with the in-game API, by these names. ingame/game.rs runs

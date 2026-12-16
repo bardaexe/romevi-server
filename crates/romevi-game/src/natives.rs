@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game's script natives: the functions its scripts call. The framework calls their handlers
 //! directly, with the same call context the game's script VM passes, and only from the game's

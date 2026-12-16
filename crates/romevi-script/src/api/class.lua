@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- SPDX-License-Identifier: MIT
 
 -- The class helper: every class, group and value type of the API is declared through it, and it
 -- records them (docs/design/SCRIPT-API.md, 8.3). Each file of `api/` is a chunk the runtime calls

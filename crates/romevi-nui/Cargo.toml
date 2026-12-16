@@ -4,7 +4,7 @@ description = "The NUI host: renders the pages of a server's resources off-scree
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license = "GPL-3.0-or-later"
+license = "LicenseRef-ROMEVI-1.0"
 publish.workspace = true
 
 [features]

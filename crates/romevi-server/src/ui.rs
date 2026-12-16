@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game's own UI for server resources (`Interaction`, `Menu`, `Dialog`, `player:Notify`;
 //! their Lua is `romevi-script`'s `api/interaction.lua`, `menu.lua`, `dialog.lua` and

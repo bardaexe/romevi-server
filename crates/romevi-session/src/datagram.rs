@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Players' state as QUIC datagrams (RFC 9221), the `MOTION` lane: a game's
 //! [`crate::state::Sync`] and the server's [`crate::state::View`] in answer, in up to

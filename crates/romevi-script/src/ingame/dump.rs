@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What a compiled Lua 5.4 function is made of, read from its binary chunk (`lua_dump`, ldump.c
 //! of Lua 5.4.8): its code, constants, upvalues and their names, and the functions inside it.

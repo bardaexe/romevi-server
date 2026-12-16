@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A headless client against a real server on a loopback socket: a resource's page (NUI) is
 //! downloaded on the files stream and cached by hash, the server talks to it and it calls the

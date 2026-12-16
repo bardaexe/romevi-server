@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What exists in this game, as the server's owner set it: the map (fog, the game's own idle
 //! entry), each place type, the game's activities and its street events. It arrives as the event

@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- SPDX-License-Identifier: MIT
 
 -- Event (3.15): a resource's own events, between resources on the server. Emitted events are
 -- delivered at the next tick, to every resource that hears them, in the order they started.

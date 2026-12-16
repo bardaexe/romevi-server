@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What anyone may learn about a server, for the server list and the launcher: `PUBLIC 1` on a
 //! stream of a new connection, answered `SERVER 1 <base64 of JSON>` ([`Info`]).

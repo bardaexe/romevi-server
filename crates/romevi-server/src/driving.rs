@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Shared vehicles, the server's side (phase 2): what the games ask (proposals, seats) is decided
 //! here, what the registry did on its own is told, and resources act on vehicles through the

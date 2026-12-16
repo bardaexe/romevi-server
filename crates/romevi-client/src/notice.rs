@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The framework's own notice over the game: a dimmed panel with two lines of text, drawn into
 //! the frame by `crate::compose` without the pages' host, so it shows when no server page exists

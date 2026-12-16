@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Starting the host locked down. What a page runs was written by a server, and servers are not
 //! trusted: the host is a process that can reach almost nothing of the player's PC.

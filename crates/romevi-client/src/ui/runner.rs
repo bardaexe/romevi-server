@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The list menu's logic, without the game: which rows a page shows, where the highlight is,
 //! categories as lists of their own, paging, and what the player's buttons mean. The game's

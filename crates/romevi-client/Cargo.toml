@@ -4,7 +4,7 @@ description = "The in-game ROME VI client: loaded by the game runtime, joins ser
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license = "GPL-3.0-or-later"
+license = "LicenseRef-ROMEVI-1.0 AND GPL-3.0-or-later"
 publish.workspace = true
 
 [lib]

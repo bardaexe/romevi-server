@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- SPDX-License-Identifier: MIT
 
 -- Where each team comes back (the fourth number is the heading, in degrees), and the safe zone
 -- around it: no one in it hurts or is hurt, and nothing explodes, is launched or burns there.

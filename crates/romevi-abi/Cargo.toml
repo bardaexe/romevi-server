@@ -4,7 +4,7 @@ description = "The game runtime's contract with the ROME VI client DLL, version 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license = "GPL-3.0-or-later"
+license = "MIT"
 publish.workspace = true
 
 [lints]

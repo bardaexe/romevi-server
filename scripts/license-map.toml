@@ -1,17 +1,60 @@
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 #
-# Which license each file of this repository is under, in the form scripts/check-licenses.py
-# reads. Everything is under the GNU General Public License, version 3 or later (the root
-# LICENSE): ROME VI's own code, the examples, the script API definitions, the native table, and
-# the GPL code taken from VODKA, larp, Darner and SixM. The MIT parts taken from others (VISE,
-# vise-skate, vicehook, Sprint Indoors & Hotel Fast Travel) sit inside GPL files and keep their
-# notices in the files' headers and in NOTICE.md. A third-party file kept whole under its own
-# license would get a [[paths]] rule here.
+# Which license each file of this repository is under: the root LICENSE in a form
+# scripts/check-licenses.py reads. The first [[paths]] rule that matches a file gives its
+# license; every other file is under `default`. Change this file and the root LICENSE together.
 
-default = "GPL-3.0-or-later"
+default = "LicenseRef-ROMEVI-1.0"
 copyright = "Copyright (c) 2026 ROME VI and the ROME VI contributors."
 
 # Files with these extensions carry an SPDX-License-Identifier line in their first lines. Other
 # files (documentation, data, manifests, pictures) are covered by the root LICENSE alone.
 headers = ["rs", "lua", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css", "html"]
+
+# Code ported, taken or copied from these projects (GPL-3.0-or-later) may live only in the GPL
+# paths below.
+gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode"]
+# The early outside contributor's code (AutumnSoftwares, GPL-3.0-or-later) was replaced by a
+# clean-room rewrite in December 2026 (docs/design/rewrite/), so no path is held under the GPL
+# for it any more.
+
+# The key-prompt code: ported from VODKA, larp and Darner. Phase C of the licensing plan
+# gathers all of it in crates/romevi-prompts.
+[[paths]]
+license = "GPL-3.0-or-later"
+match = [
+    "crates/romevi-prompts/**",
+    "crates/romevi-game/src/callhook.rs",
+    "crates/romevi-game/src/prompts.rs",
+    "crates/romevi-client/src/prompts/**",
+    # The game's own UI for server resources: ported from SixM (with VISE's and vise-skate's
+    # MIT recipes), until it moves into a GPL crate of its own beside romevi-prompts.
+    "crates/romevi-game/src/ui/**",
+    "crates/romevi-client/src/ui/mod.rs",
+]
+
+# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions.
+[[paths]]
+license = "CC-BY-4.0"
+match = [
+    "crates/romevi-session/data/natives.tsv",
+    "docs/natives/**",
+    "docs/api/lua/natives.lua",
+    "tools/vscode/data/api/lua/natives.lua",
+]
+
+# What resource authors copy from, and the interface between the runtime and the framework.
+[[paths]]
+license = "MIT"
+match = [
+    "examples/**",
+    "tools/vscode/**",
+    "crates/romevi-abi/**",
+    "crates/**/*.api.toml",
+    "crates/**/*.examples.toml",
+    "crates/romevi-script/src/api/*.lua",
+    "crates/romevi-session/data/natives/examples/**",
+    "docs/api/**",
+]
+

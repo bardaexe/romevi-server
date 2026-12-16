@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! `cargo run -p romevi-api`: write the developer reference into `docs/api`.
 //! `cargo run -p romevi-api -- --check`: fail when `docs/api` is not what the code makes, or when

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 // The extension's copy of docs/api must be the checkout's: `npm run sync` makes it.
 import assert from 'node:assert/strict';

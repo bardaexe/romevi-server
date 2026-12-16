@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 // Runs the extension-host tests (suite.ts) in a downloaded VS Code, on a temporary server
 // folder made of the shipped examples: `npm run test:host`.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Spawning a player: a resource names the place (`player:Spawn`), the player's game puts them
 //! there and answers with the spawn's one-time token, and only then does the server show them.

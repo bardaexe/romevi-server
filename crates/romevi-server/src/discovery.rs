@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What this server says about itself (`PUBLIC 1`: public facts only, plus its portal id once
 //! the license lease named it). The portal runs the server list.

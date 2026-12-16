@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server orders this game to do with its own player: put them at their spawn
 //! (`romevi:spawn`, answered with the spawn's token once done), move them (`romevi:teleport`),

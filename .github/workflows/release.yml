@@ -28,7 +28,7 @@ on:
       - LICENSE
       - LICENSES/**
       - NOTICE.md
-      - TRADEMARKS.md
+      - ADDITIONAL-TERMS.md
       - about.toml
       - about.hbs
       - scripts/next-build.py

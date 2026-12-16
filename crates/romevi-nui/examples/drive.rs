@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Drive `romevi-nui.exe` without the game: start it as the game does (locked down,
 //! [`romevi_nui::launch`]), show a page from a folder, say what a server would say to it, click

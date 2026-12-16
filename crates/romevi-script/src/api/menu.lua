@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- SPDX-License-Identifier: MIT
 
 -- Menu (3.33): a list of items shown in the game's own list menu, one player at a time. The
 -- items, their data and every player's own changes stay here; the server sends a game only what

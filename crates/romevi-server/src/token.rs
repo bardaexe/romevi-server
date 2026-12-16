@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Session tokens: the secret a member shows (`RESUME <version> <token>`) to take its seat back
 //! after its connection dropped. Player ids are sequential and public, so only this proves who

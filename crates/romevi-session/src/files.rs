@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The files stream: the files of the resources' pages (`UI`, `BLOB`) on a stream of their own
 //! beside the control and push streams of the same connection. Its bytes are sent after theirs

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What a script's 32-bit number can point at, in a process of its own: each one is refused
 //! when it points into memory in use, and faults when it is used otherwise.

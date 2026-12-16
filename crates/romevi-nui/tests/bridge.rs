@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The page's `Nui` object (the bridge every page is given), run in Node with a stand-in for the
 //! browser: `Nui.resource`, `Nui.call` to the page's own address with its secret,

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! ROME VI's developer reference, generated from the code: the Lua API of server scripts and
 //! in-game functions (its classes and groups), the events, the console's commands and

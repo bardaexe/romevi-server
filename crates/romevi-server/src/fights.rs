@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Fights between players: the server is the referee (protocol 14, phase 1 of
 //! `docs/design/SERVER-AUTHORITY.md`).

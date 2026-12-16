@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Hooks on the game's damage, explosions, fires, projectiles and shots: see what the game is about
 //! to do, and per the framework's [`Policy`] let it, stop it or change the amount.

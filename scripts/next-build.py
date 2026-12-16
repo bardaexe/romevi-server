@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 """Picks a build's number: plain numbers (1, 2, 3, ...), one count per product across every
 channel, because a build goes to Dev first and then on to Alpha, Beta and Release.

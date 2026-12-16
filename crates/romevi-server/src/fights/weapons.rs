@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's default weapon table: how much a hit with each weapon takes, in points of a
 //! 100-point health bar (scaled to the victim's own maximum health when applied).

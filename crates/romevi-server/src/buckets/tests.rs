@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Routing buckets: the rules of one (clock, weather, idle closing) with an injected clock, then
 //! two games on a real server on loopback (QUIC), one moved to another bucket.

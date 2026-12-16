@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The launcher's lease: while a player plays, their launcher keeps a lease open on an encrypted
 //! stream of its own and renews it. The game joins with the lease (`JOIN ... <ticket> <lease>`);

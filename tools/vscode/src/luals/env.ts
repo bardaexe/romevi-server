@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 // The LuaLS library this extension installs, made from the generated definition files
 // (docs/api/lua). LuaLS's globals are the same for every file of a workspace, so only the

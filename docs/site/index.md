@@ -39,8 +39,8 @@ ROME VI is young, and these guides say so where it matters. Much of the shared w
 game client but **has not been tried in the game yet**. Pages mark those parts with
 "Not tried in the game yet". Treat them as designed and built, not as proven.
 
-## License and credits
+## Licenses
 
-ROME VI is free software under the GNU General Public License, version 3 or later, and its
-source code is public: [License](players/licenses.md) says what that means for you and your
-resources. ROME VI is built on the work of many others: [Credits](players/credits.md) names them.
+ROME VI's own code is source-available; the parts that come from free software stay under the
+GPL, and the code examples in these docs are under the MIT License, so you can copy them into
+your resources. [Licenses and credits](players/licenses.md) has the details and the credits.

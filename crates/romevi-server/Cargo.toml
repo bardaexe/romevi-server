@@ -4,7 +4,7 @@ description = "ROME VI's dedicated free-roam multiplayer server, which decides e
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license = "GPL-3.0-or-later"
+license = "LicenseRef-ROMEVI-1.0"
 publish.workspace = true
 autobins = false
 

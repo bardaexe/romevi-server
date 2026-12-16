@@ -114,13 +114,3 @@ npm run package     # romevi-<version>.vsix
 
 `LUALS=<path to lua-language-server> npm test` also runs LuaLS itself on the shipped examples
 with the library and plugin.
-
-## License
-
-The extension is free software under the GNU General Public License, version 3 or later
-(`LICENSE`), like the rest of ROME VI. The native definitions in `data/api/lua/natives.lua`
-(and the natives in `data/api/romevi-api.json`) are made from "NativeDB for Xbox build 1.0.2.1,
-ScriptHook VI contributors" (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), changed
-by ROME VI: reduced to the columns the editor needs, with names added from VISE and
-gta6-hash-database (MIT License). The names "ROME VI" and "Rage Online Modding Engine VI" and the
-extension's icon are not covered by the GPL.

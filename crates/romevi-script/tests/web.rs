@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Web, pages, presence and profiles in the new API (docs/design/SCRIPT-API.md, stream 3d), as
 //! resources use them: real resources started in a runtime, ticked by hand.
