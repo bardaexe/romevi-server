@@ -741,6 +741,13 @@ impl State {
         sent
     }
 
+    /// Hear of writability only while a send waits for room. Should the registration fail,
+    /// the blocked send is still tried again every [`BLOCKED_RETRY`].
+    fn watch_writable(&mut self) {
+        let wanted = self.blocked.is_some();
+        let _ = self.link.watch_writable(&self.registry, LINK, wanted);
+    }
+
     fn retry_blocked(&mut self) {
         let Some(blocked) = self.blocked.take() else {
             return;
@@ -1131,6 +1138,7 @@ fn run(shared: Arc<Shared>, mut poll: Poll) {
             }
         }
         state.drive(now);
+        state.watch_writable();
         let accept = std::mem::take(&mut state.notify_accept);
         let datagrams = std::mem::take(&mut state.notify_datagrams);
         if stop {
