@@ -33,10 +33,10 @@
 //!   (`SetStreetModelAllowed`, `romevi:streetEntity`) is deleted; one refused for another
 //!   reason stays this game's own, and is not proposed again for a while. One the census no
 //!   longer finds is forgotten.
-//! - **An empty routing bucket** (`registry::streets_empty`): the game spawns nothing (`crate::world::spawn`), and every
-//!   census sweeps away what its own population had made, by the same rules: only what is
-//!   proven the game's ambient population, never what the server, a resource or the framework
-//!   made, nor anything shared.
+//! - **An empty routing bucket** (`registry::streets_empty`): the game spawns nothing
+//!   (`crate::world::spawn`), and every census sweeps away what its own population had made, by
+//!   the same rules: only what is proven the game's ambient population, never what the server,
+//!   a resource or the framework made, nor anything shared.
 //! - **Appearance.** A proposal carries how the entity looks, as far as natives in the table
 //!   read it: a pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt
 //!   (`GET_VEHICLE_DIRT_LEVEL`). The other games ask for it (`street.appearance`, answered
