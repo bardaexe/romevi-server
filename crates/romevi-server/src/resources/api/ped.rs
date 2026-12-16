@@ -13,19 +13,30 @@ use std::sync::Weak;
 use super::entity::{GONE, answer, flag, id_of, living_ped, read, server, set, word};
 
 /// A ped's state, seat and orders.
-pub(super) fn peds(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
-    let (w, resource) = (world.clone(), name.to_owned());
+pub(super) fn peds(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    seating(name, lua, table, world)?;
+    health(lua, table, world)?;
+    armour_and_flags(lua, table, world)?;
+    weapon_and_group(lua, table, world)?;
+    tasks(lua, table, world)
+}
+
+/// Peds made in a vehicle by resource `name`, and the vehicle and seat a ped is in.
+fn seating(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let (hub, resource) = (world.clone(), name.to_owned());
     set(
         lua,
-        t,
+        table,
         "createInVehicle",
         lua.create_function(move |_, (model, vehicle, seat): (i64, i64, i8)| {
-            let shared = server(&w)?;
+            let shared = server(&hub)?;
             let Some(vehicle) = id_of(vehicle) else {
                 return Ok((None, Some("gone")));
             };
             let Some(at) = shared
-                .with_entity(vehicle, |e| (e.kind == Kind::Vehicle).then(|| e.position()))
+                .with_entity(vehicle, |entity| {
+                    (entity.kind == Kind::Vehicle).then(|| entity.position())
+                })
                 .flatten()
             else {
                 return Ok((None, Some("gone")));
@@ -41,187 +52,223 @@ pub(super) fn peds(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua:
             Ok((Some(u64::from(id.get())), None))
         })?,
     )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "health",
-        lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[Kind::Ped], |e| f64::from(e.health().0)))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "setHealth",
-        lua.create_function(move |_, (id, health): (i64, f32)| {
-            let ped = match living_ped(&w, id) {
-                Ok(ped) => ped,
-                Err(why) => return Ok((false, Some(why))),
-            };
-            Ok(answer(server(&w)?.set_ped_health(ped, health)))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "maxHealth",
-        lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[Kind::Ped], |e| f64::from(e.health().1)))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "setMaxHealth",
-        lua.create_function(move |_, (id, max): (i64, f32)| {
-            let Some(id) = id_of(id) else { return Ok(GONE) };
-            let max = max.clamp(1.0, ped::MAX_HEALTH) as u16;
-            Ok(answer(server(&w)?.set_ped(id, |ped| ped.max_health = max)))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "armour",
-        lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[Kind::Ped], |e| f64::from(e.body.body)))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "setArmour",
-        lua.create_function(move |_, (id, armour): (i64, f32)| {
-            let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(server(&w)?.set_ped_armour(id, armour)))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "dead",
-        lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[Kind::Ped], Entity::dead).unwrap_or(false))
-        })?,
-    )?;
-    for (getter, setter, bit) in [
-        ("invincible", "setInvincible", ped_flag::INVINCIBLE),
-        ("pedFrozen", "setPedFrozen", ped_flag::FROZEN),
-    ] {
-        let w = world.clone();
-        set(
-            lua,
-            t,
-            getter,
-            lua.create_function(move |_, id: i64| {
-                Ok(read(&w, id, &[Kind::Ped], |e| {
-                    e.ped().is_some_and(|p| p.flags & bit != 0)
-                })
-                .unwrap_or(false))
-            })?,
-        )?;
-        let w = world.clone();
-        set(
-            lua,
-            t,
-            setter,
-            lua.create_function(move |_, (id, on): (i64, bool)| {
-                let Some(id) = id_of(id) else { return Ok(GONE) };
-                Ok(answer(
-                    server(&w)?.set_ped(id, |ped| flag(&mut ped.flags, bit, on)),
-                ))
-            })?,
-        )?;
-    }
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "weapon",
-        lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[Kind::Ped], |e| e.ped().map_or(0, |p| p.weapon)).filter(|w| *w != 0))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "setWeapon",
-        lua.create_function(move |_, (id, weapon): (i64, i64)| {
-            let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(
-                server(&w)?.set_ped(id, |ped| ped.weapon = weapon as u32),
-            ))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "group",
-        lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[Kind::Ped], |e| e.ped().map_or(0, |p| p.group)).filter(|g| *g != 0))
-        })?,
-    )?;
-    let w = world.clone();
-    set(
-        lua,
-        t,
-        "setGroup",
-        lua.create_function(move |_, (id, group): (i64, i64)| {
-            let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(
-                server(&w)?.set_ped(id, |ped| ped.group = group as u32),
-            ))
-        })?,
-    )?;
     // seat(ped): the vehicle it sits in and the seat.
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "seat",
         lua.create_function(move |_, id: i64| {
-            let seat = read(&w, id, &[Kind::Ped], |e| e.id)
-                .and_then(|ped| server(&w).ok()?.vehicle_of(entities::holder(ped)));
+            let seat = read(&hub, id, &[Kind::Ped], |entity| entity.id)
+                .and_then(|ped| server(&hub).ok()?.vehicle_of(entities::holder(ped)));
             Ok((
                 seat.map(|(vehicle, _)| u64::from(vehicle.get())),
                 seat.map(|(_, seat)| seat),
             ))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "putIn",
         lua.create_function(move |_, (id, vehicle, seat): (i64, i64, i8)| {
             let (Some(id), Some(vehicle)) = (id_of(id), id_of(vehicle)) else {
                 return Ok(GONE);
             };
-            Ok(answer(server(&w)?.put_ped_in_vehicle(id, vehicle, seat)))
+            Ok(answer(server(&hub)?.put_ped_in_vehicle(id, vehicle, seat)))
         })?,
     )?;
-    tasks(lua, t, world)
+    Ok(())
+}
+
+/// A ped's health and the most it can have.
+fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "health",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Ped], |entity| {
+                f64::from(entity.health().0)
+            }))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setHealth",
+        lua.create_function(move |_, (id, health): (i64, f32)| {
+            let ped = match living_ped(&hub, id) {
+                Ok(ped) => ped,
+                Err(why) => return Ok((false, Some(why))),
+            };
+            Ok(answer(server(&hub)?.set_ped_health(ped, health)))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "maxHealth",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Ped], |entity| {
+                f64::from(entity.health().1)
+            }))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setMaxHealth",
+        lua.create_function(move |_, (id, max): (i64, f32)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            let max = max.clamp(1.0, ped::MAX_HEALTH) as u16;
+            Ok(answer(
+                server(&hub)?.set_ped(id, |ped| ped.max_health = max),
+            ))
+        })?,
+    )?;
+    Ok(())
+}
+
+/// A ped's armour, whether it is dead, and its flags (invincible, frozen).
+fn armour_and_flags(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "armour",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Ped], |entity| {
+                f64::from(entity.body.body)
+            }))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setArmour",
+        lua.create_function(move |_, (id, armour): (i64, f32)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_ped_armour(id, armour)))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "dead",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Ped], Entity::dead).unwrap_or(false))
+        })?,
+    )?;
+    for (getter, setter, bit) in [
+        ("invincible", "setInvincible", ped_flag::INVINCIBLE),
+        ("pedFrozen", "setPedFrozen", ped_flag::FROZEN),
+    ] {
+        let hub = world.clone();
+        set(
+            lua,
+            table,
+            getter,
+            lua.create_function(move |_, id: i64| {
+                Ok(read(&hub, id, &[Kind::Ped], |entity| {
+                    entity.ped().is_some_and(|ped| ped.flags & bit != 0)
+                })
+                .unwrap_or(false))
+            })?,
+        )?;
+        let hub = world.clone();
+        set(
+            lua,
+            table,
+            setter,
+            lua.create_function(move |_, (id, on): (i64, bool)| {
+                let Some(id) = id_of(id) else { return Ok(GONE) };
+                Ok(answer(
+                    server(&hub)?.set_ped(id, |ped| flag(&mut ped.flags, bit, on)),
+                ))
+            })?,
+        )?;
+    }
+    Ok(())
+}
+
+/// A ped's weapon and its relationship group.
+fn weapon_and_group(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "weapon",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Ped], |entity| {
+                entity.ped().map_or(0, |ped| ped.weapon)
+            })
+            .filter(|weapon| *weapon != 0))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setWeapon",
+        lua.create_function(move |_, (id, weapon): (i64, i64)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(
+                server(&hub)?.set_ped(id, |ped| ped.weapon = weapon as u32),
+            ))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "group",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Ped], |entity| {
+                entity.ped().map_or(0, |ped| ped.group)
+            })
+            .filter(|g| *g != 0))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setGroup",
+        lua.create_function(move |_, (id, group): (i64, i64)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(
+                server(&hub)?.set_ped(id, |ped| ped.group = group as u32),
+            ))
+        })?,
+    )?;
+    Ok(())
 }
 
 /// `task(ped, name, ...)`: an order. The ped must be alive.
-pub(super) fn tasks(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
-    let w = world.clone();
+pub(super) fn tasks(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    ordering(lua, table, world)?;
+    current(lua, table, world)?;
+    Ok(())
+}
+
+/// `task(ped, name, ...)`: an order. The ped must be alive.
+fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "task",
         lua.create_function(
             move |_, (id, name, args): (i64, String, mlua::Variadic<Value>)| {
-                let ped = match living_ped(&w, id) {
+                let ped = match living_ped(&hub, id) {
                     Ok(ped) => ped,
                     Err(why) => return Ok((false, Some(why))),
                 };
@@ -238,7 +285,7 @@ pub(super) fn tasks(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()>
                         _ => String::new(),
                     }
                 };
-                let shared = server(&w)?;
+                let shared = server(&hub)?;
                 let task = match name.as_str() {
                     "stand" => Some(Task::Stand),
                     "wander" => Some(Task::Wander),
@@ -281,24 +328,33 @@ pub(super) fn tasks(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()>
             },
         )?,
     )?;
+    Ok(())
+}
+
+/// `currentTask(ped)`: what a ped is doing.
+fn current(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     // currentTask(ped): its task's name, number and whether it ended; nothing before its first.
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "currentTask",
         lua.create_function(move |_, id: i64| {
-            let task = read(&w, id, &[Kind::Ped], |e| {
-                e.ped().filter(|p| p.task_number != 0).map(|p| {
+            let task = read(&hub, id, &[Kind::Ped], |entity| {
+                entity.ped().filter(|ped| ped.task_number != 0).map(|ped| {
                     (
-                        p.task.name(),
-                        p.task_number,
-                        p.flags & ped_flag::TASK_ENDED != 0,
+                        ped.task.name(),
+                        ped.task_number,
+                        ped.flags & ped_flag::TASK_ENDED != 0,
                     )
                 })
             })
             .flatten();
-            Ok((task.map(|t| t.0), task.map(|t| t.1), task.map(|t| t.2)))
+            Ok((
+                task.map(|(name, _, _)| name),
+                task.map(|(_, number, _)| number),
+                task.map(|(_, _, ended)| ended),
+            ))
         })?,
     )?;
     Ok(())

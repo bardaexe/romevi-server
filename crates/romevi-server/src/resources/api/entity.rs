@@ -112,8 +112,8 @@ pub(super) fn read<T>(
     let id = id_of(id)?;
     server(world)
         .ok()?
-        .with_entity(id, |e| {
-            (kinds.is_empty() || kinds.contains(&e.kind)).then(|| read(e))
+        .with_entity(id, |entity| {
+            (kinds.is_empty() || kinds.contains(&entity.kind)).then(|| read(entity))
         })
         .flatten()
 }
@@ -123,7 +123,7 @@ pub(super) fn living_ped(world: &Weak<Hub>, id: i64) -> Result<EntityId, &'stati
     let ped = id_of(id).ok_or("gone")?;
     match server(world)
         .ok()
-        .and_then(|s| s.with_entity(ped, |e| (e.kind, e.dead())))
+        .and_then(|server| server.with_entity(ped, |entity| (entity.kind, entity.dead())))
     {
         Some((Kind::Ped, false)) => Ok(ped),
         Some((Kind::Ped, true)) => Err("dead"),
@@ -155,29 +155,51 @@ pub(in crate::resources) fn install(name: &str, lua: &Lua, world: &Weak<Hub>) ->
 }
 
 /// Every entity: what it is, where, whose.
-pub(super) fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
-    let w = world.clone();
+pub(super) fn common(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    listing(lua, table, world)?;
+    creation(name, lua, table, world)?;
+    placement(lua, table, world)?;
+    motion_and_bucket(lua, table, world)?;
+    belonging(lua, table, world)?;
+    Ok(())
+}
+
+/// What an entity is, and every entity there is.
+fn listing(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "info",
         lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[], |e| (kind_word(e), e.model as i64)).unzip())
+            Ok(read(&hub, id, &[], |entity| {
+                (kind_word(entity), entity.model as i64)
+            })
+            .unzip())
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "list",
         lua.create_function(move |lua, ()| {
-            let shared = server(&w)?;
+            let shared = server(&hub)?;
             let mut found: Vec<(u64, &'static str, i64)> = {
-                let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                let lobby = shared
+                    .lobby
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 lobby
                     .entities
                     .all()
-                    .map(|e| (u64::from(e.id.get()), kind_word(e), e.model as i64))
+                    .map(|entity| {
+                        (
+                            u64::from(entity.id.get()),
+                            kind_word(entity),
+                            entity.model as i64,
+                        )
+                    })
                     .filter(|(_, kind, _)| *kind != "door")
                     .collect()
             };
@@ -188,11 +210,16 @@ pub(super) fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlu
             Ok((ids, kinds, models))
         })?,
     )?;
+    Ok(())
+}
+
+/// Entities made and removed by resource `name`.
+fn creation(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     // create(kind, model, x, y, z, heading, respawnMs): the new id, or nil and a word.
-    let (w, resource) = (world.clone(), name.to_owned());
+    let (hub, resource) = (world.clone(), name.to_owned());
     set(
         lua,
-        t,
+        table,
         "create",
         lua.create_function(
             move |_,
@@ -205,7 +232,7 @@ pub(super) fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlu
                 f32,
                 Option<u64>,
             )| {
-                let shared = server(&w)?;
+                let shared = server(&hub)?;
                 let (at, model) = ([x, y, z], model as u64);
                 let made = match kind.as_str() {
                     "vehicle" => shared.create_vehicle(&resource, model, &Body::at(at, heading)),
@@ -233,107 +260,133 @@ pub(super) fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlu
             },
         )?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "delete",
         lua.create_function(move |_, id: i64| {
-            Ok(id_of(id).is_some_and(|id| server(&w).is_ok_and(|s| s.delete_entity(id))))
+            Ok(id_of(id)
+                .is_some_and(|id| server(&hub).is_ok_and(|server| server.delete_entity(id))))
         })?,
     )?;
-    let w = world.clone();
+    Ok(())
+}
+
+/// Where an entity is and which way it faces.
+fn placement(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "position",
         lua.create_function(move |_, id: i64| {
-            let at = read(&w, id, &[], Entity::position);
-            Ok((at.map(|a| a[0]), at.map(|a| a[1]), at.map(|a| a[2])))
+            let at = read(&hub, id, &[], Entity::position);
+            Ok((at.map(|at| at[0]), at.map(|at| at[1]), at.map(|at| at[2])))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "setPosition",
         lua.create_function(move |_, (id, x, y, z): (i64, f32, f32, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
             Ok(answer(
-                server(&w)?.change_entity(id, |body| body.position = [x, y, z]),
+                server(&hub)?.change_entity(id, |body| body.position = [x, y, z]),
             ))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "heading",
         lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[], |e| e.body.unpack().ok().map(|b| b.heading())).flatten())
+            Ok(read(&hub, id, &[], |entity| {
+                entity.body.unpack().ok().map(|body| body.heading())
+            })
+            .flatten())
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "setHeading",
         lua.create_function(move |_, (id, heading): (i64, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
             Ok(answer(
-                server(&w)?.change_entity(id, |body| body.rotation[2] = heading),
+                server(&hub)?.change_entity(id, |body| body.rotation[2] = heading),
             ))
         })?,
     )?;
-    let w = world.clone();
+    Ok(())
+}
+
+/// How an entity moves, and its routing bucket.
+fn motion_and_bucket(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "velocity",
         lua.create_function(move |_, id: i64| {
-            let v = read(&w, id, &[], |e| e.body.unpack().ok().map(|b| b.velocity)).flatten();
-            Ok((v.map(|v| v[0]), v.map(|v| v[1]), v.map(|v| v[2])))
+            let velocity = read(&hub, id, &[], |entity| {
+                entity.body.unpack().ok().map(|body| body.velocity)
+            })
+            .flatten();
+            Ok((
+                velocity.map(|velocity| velocity[0]),
+                velocity.map(|velocity| velocity[1]),
+                velocity.map(|velocity| velocity[2]),
+            ))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "setVelocity",
         lua.create_function(move |_, (id, x, y, z): (i64, f32, f32, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
             Ok(answer(
-                server(&w)?.change_entity(id, |body| body.velocity = [x, y, z]),
+                server(&hub)?.change_entity(id, |body| body.velocity = [x, y, z]),
             ))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "bucket",
         lua.create_function(move |_, id: i64| {
-            Ok(id_of(id).and_then(|id| server(&w).ok()?.entity_bucket(id)))
+            Ok(id_of(id).and_then(|id| server(&hub).ok()?.entity_bucket(id)))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "setBucket",
         lua.create_function(move |_, (id, bucket): (i64, u32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(server(&w)?.set_entity_bucket(id, bucket)))
+            Ok(answer(server(&hub)?.set_entity_bucket(id, bucket)))
         })?,
     )?;
+    Ok(())
+}
+
+/// Whose an entity is: its creator, who simulates it, whether it is the streets', and how long it stays.
+fn belonging(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     // creator(id): 'player' and their id, 'resource' and its name, or nothing.
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "creator",
         lua.create_function(move |lua, id: i64| {
-            Ok(match read(&w, id, &[], |e| e.origin.clone()) {
+            Ok(match read(&hub, id, &[], |entity| entity.origin.clone()) {
                 Some(entities::Origin::Player(player)) => {
                     (Some("player"), Value::Integer(player.get() as i64))
                 }
@@ -344,34 +397,37 @@ pub(super) fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlu
             })
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "simulator",
         lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[], |e| e.simulator.map(|p| p.get())).flatten())
+            Ok(read(&hub, id, &[], |entity| {
+                entity.simulator.map(|player| player.get())
+            })
+            .flatten())
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "street",
         lua.create_function(move |_, id: i64| {
-            Ok(read(&w, id, &[], Entity::ambient).unwrap_or(false))
+            Ok(read(&hub, id, &[], Entity::ambient).unwrap_or(false))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "setLifetime",
         lua.create_function(move |_, (id, mode): (i64, i64)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
             let mode =
                 Orphan::from_code(mode).ok_or_else(|| mlua::Error::runtime("no such lifetime"))?;
-            Ok(answer(server(&w)?.set_orphan(id, mode)))
+            Ok(answer(server(&hub)?.set_orphan(id, mode)))
         })?,
     )?;
     Ok(())
