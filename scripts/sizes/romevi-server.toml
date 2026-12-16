@@ -26,12 +26,6 @@ size = 71
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/console/complete.rs"
-what = "fn values"
-size = 130
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/console/editor.rs"
 what = "fn run"
 size = 116

@@ -134,25 +134,18 @@ impl Complete {
     }
 }
 
+/// One value a param can be: (value, how the menu shows it, a description).
+type Choice = (String, Option<String>, Option<String>);
+
 /// What a param can be: (value, how the menu shows it, a description).
 fn values(
     shared: &Hub,
     command: &str,
     param: &romevi_script::CommandParam,
     args: &[&str],
-) -> Vec<(String, Option<String>, Option<String>)> {
+) -> Vec<Choice> {
     if !param.choices.is_empty() {
-        let help = |choice: &str| match (command, choice) {
-            ("verbosity", level) => {
-                crate::log::Level::parse(level).map(|l| l.describe().to_owned())
-            }
-            _ => None,
-        };
-        return param
-            .choices
-            .iter()
-            .map(|c| (c.clone(), None, help(c)))
-            .collect();
+        return listed_choices(command, &param.choices);
     }
     match (command, param.name.as_str(), param.kind) {
         ("help", _, _) => command_names(shared)
@@ -161,109 +154,150 @@ fn values(
             .collect(),
         ("verbosity", "topic", _) => crate::log::TOPICS
             .iter()
-            .map(|(t, help)| ((*t).to_owned(), None, Some((*help).to_owned())))
+            .map(|(topic, help)| ((*topic).to_owned(), None, Some((*help).to_owned())))
             .collect(),
         ("set", "variable", _) => setting_names(shared),
-        ("unset", _, _) => shared
-            .convars
-            .read()
-            .map(|v| v.keys().map(|k| (k.clone(), None, None)).collect())
-            .unwrap_or_default(),
-        (_, _, ParamKind::Player) => {
-            let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby
-                .seats
-                .iter()
-                .filter(|(_, seat)| seat.left.is_none())
-                .map(|(id, seat)| {
-                    let name = lobby.players.get(id).map_or("?", |p| p.name.as_str());
-                    let admin = if shared.is_admin(*id, seat) {
-                        " · admin"
-                    } else {
-                        ""
-                    };
-                    (
-                        id.get().to_string(),
-                        Some(format!("{} {name}", id.get())),
-                        Some(format!("{name}{admin}")),
-                    )
-                })
-                .collect()
-        }
-        (_, _, ParamKind::Resource) => {
-            let (catalog, categories) = shared
-                .console
-                .read()
-                .map(|c| (c.resources.clone(), c.categories.clone()))
-                .unwrap_or_default();
-            let mut list: Vec<_> = catalog
-                .iter()
-                .filter(|r| match command {
-                    "stop" | "restart" => r.state == super::State::Running,
-                    "start" => r.state != super::State::Running,
-                    _ => true,
-                })
-                .map(|r| {
-                    let state = match &r.state {
-                        super::State::Running => "running".to_owned(),
-                        super::State::Stopped => "stopped".to_owned(),
-                        super::State::Failed(why) => format!("failed: {why}"),
-                    };
-                    (r.name.clone(), None, Some(state))
-                })
-                .collect();
-            if matches!(command, "start" | "stop" | "restart" | "ensure") {
-                list.extend(categories.into_iter().map(|category| {
-                    let inside = catalog
-                        .iter()
-                        .filter(|r| {
-                            r.category
-                                .as_deref()
-                                .is_some_and(|c| c.split('/').any(|part| part == category))
-                        })
-                        .count();
-                    (
-                        category,
-                        None,
-                        Some(format!(
-                            "category · {inside} resource{}",
-                            if inside == 1 { "" } else { "s" }
-                        )),
-                    )
-                }));
-            }
-            list
-        }
+        ("unset", _, _) => convar_names(shared),
+        (_, _, ParamKind::Player) => players(shared),
+        (_, _, ParamKind::Resource) => resources(shared, command),
         (_, _, ParamKind::Boolean) => ["true", "false"]
             .iter()
-            .map(|b| ((*b).to_owned(), None, None))
+            .map(|word| ((*word).to_owned(), None, None))
             .collect(),
-        ("admin", "account", _) if args.first() == Some(&"remove") => shared
-            .permissions
-            .read()
-            .map(|p| {
-                p.links()
-                    .filter(|(_, parent)| *parent == romevi_script::ace::ADMINS)
-                    .filter_map(|(child, _)| child.strip_prefix("identifier.account:"))
-                    .map(|account| (account.to_owned(), None, None))
-                    .collect()
-            })
-            .unwrap_or_default(),
+        ("admin", "account", _) if args.first() == Some(&"remove") => admin_accounts(shared),
         ("add_principal" | "remove_principal", "parent", _)
-        | ("add_ace" | "remove_ace" | "test_ace", "principal", _) => {
-            let mut known: std::collections::BTreeSet<String> = [
-                romevi_script::ace::ADMINS.to_owned(),
-                romevi_script::ace::EVERYONE.to_owned(),
-            ]
-            .into();
-            if let Ok(p) = shared.permissions.read() {
-                known.extend(p.aces().map(|a| a.principal.clone()));
-                known.extend(p.links().map(|(_, parent)| parent.clone()));
-            }
-            known.into_iter().map(|k| (k, None, None)).collect()
-        }
+        | ("add_ace" | "remove_ace" | "test_ace", "principal", _) => principals(shared),
         _ => Vec::new(),
     }
+}
+
+/// A param's own choices; `verbosity`'s levels say what each adds.
+fn listed_choices(command: &str, choices: &[String]) -> Vec<Choice> {
+    let help = |choice: &str| match (command, choice) {
+        ("verbosity", level) => {
+            crate::log::Level::parse(level).map(|level| level.describe().to_owned())
+        }
+        _ => None,
+    };
+    choices
+        .iter()
+        .map(|choice| (choice.clone(), None, help(choice)))
+        .collect()
+}
+
+/// The convars set now.
+fn convar_names(shared: &Hub) -> Vec<Choice> {
+    shared
+        .convars
+        .read()
+        .map(|convars| {
+            convars
+                .keys()
+                .map(|key| (key.clone(), None, None))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The players on the server: their id, shown with their name and whether they are an admin.
+fn players(shared: &Hub) -> Vec<Choice> {
+    let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
+    lobby
+        .seats
+        .iter()
+        .filter(|(_, seat)| seat.left.is_none())
+        .map(|(id, seat)| {
+            let name = lobby.players.get(id).map_or("?", |p| p.name.as_str());
+            let admin = if shared.is_admin(*id, seat) {
+                " · admin"
+            } else {
+                ""
+            };
+            (
+                id.get().to_string(),
+                Some(format!("{} {name}", id.get())),
+                Some(format!("{name}{admin}")),
+            )
+        })
+        .collect()
+}
+
+/// The resources `command` can act on, with their state; for the commands that take one, the
+/// categories too.
+fn resources(shared: &Hub, command: &str) -> Vec<Choice> {
+    let (catalog, categories) = shared
+        .console
+        .read()
+        .map(|console| (console.resources.clone(), console.categories.clone()))
+        .unwrap_or_default();
+    let mut list: Vec<_> = catalog
+        .iter()
+        .filter(|resource| match command {
+            "stop" | "restart" => resource.state == super::State::Running,
+            "start" => resource.state != super::State::Running,
+            _ => true,
+        })
+        .map(|resource| {
+            let state = match &resource.state {
+                super::State::Running => "running".to_owned(),
+                super::State::Stopped => "stopped".to_owned(),
+                super::State::Failed(why) => format!("failed: {why}"),
+            };
+            (resource.name.clone(), None, Some(state))
+        })
+        .collect();
+    if matches!(command, "start" | "stop" | "restart" | "ensure") {
+        list.extend(categories.into_iter().map(|category| {
+            let inside = catalog
+                .iter()
+                .filter(|resource| {
+                    resource
+                        .category
+                        .as_deref()
+                        .is_some_and(|path| path.split('/').any(|part| part == category))
+                })
+                .count();
+            (
+                category,
+                None,
+                Some(format!(
+                    "category · {inside} resource{}",
+                    if inside == 1 { "" } else { "s" }
+                )),
+            )
+        }));
+    }
+    list
+}
+
+/// The portal accounts that are admins (`admin remove`).
+fn admin_accounts(shared: &Hub) -> Vec<Choice> {
+    shared
+        .permissions
+        .read()
+        .map(|permissions| {
+            permissions
+                .links()
+                .filter(|(_, parent)| *parent == romevi_script::ace::ADMINS)
+                .filter_map(|(child, _)| child.strip_prefix("identifier.account:"))
+                .map(|account| (account.to_owned(), None, None))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The principals the permissions name, and the two built in.
+fn principals(shared: &Hub) -> Vec<Choice> {
+    let mut known: std::collections::BTreeSet<String> = [
+        romevi_script::ace::ADMINS.to_owned(),
+        romevi_script::ace::EVERYONE.to_owned(),
+    ]
+    .into();
+    if let Ok(permissions) = shared.permissions.read() {
+        known.extend(permissions.aces().map(|ace| ace.principal.clone()));
+        known.extend(permissions.links().map(|(_, parent)| parent.clone()));
+    }
+    known.into_iter().map(|name| (name, None, None)).collect()
 }
 
 #[cfg(test)]
