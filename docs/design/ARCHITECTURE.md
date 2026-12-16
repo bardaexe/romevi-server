@@ -104,9 +104,9 @@ that list.
 Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
 `decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
 features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
-those and never each other; `sync` and `mod.rs` use all of them. No file under `world/` names `Mutex`, `RwLock`,
-`thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app` or
-`crate::resources`: time is an argument, which also keeps the tests free of real time.
+those and never each other; `sync` and `mod.rs` use all of them. No file under `world/` names
+`Mutex`, `RwLock`, `thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app`
+or `crate::resources`: time is an argument, which also keeps the tests free of real time.
 
 ## romevi-client
 
@@ -324,3 +324,6 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/streets/tests.rs`: the registry's tests | `src/world/streets/tests.rs` |
 | `romevi-server/src/streets/server_tests.rs` | `src/app/ops/streets/tests.rs` |
 | `romevi-server/src/streets/load.rs` | `src/app/ops/streets/load.rs` |
+| `romevi-server/src/buckets.rs`: module documentation, `DEFAULT_IDLE`, `ZERO_FOLLOWS` | `src/world/buckets/mod.rs` |
+| `romevi-server/src/buckets.rs`: the `impl Hub` (players and entities moved, a bucket's settings, a bucket closed) | `src/app/ops/buckets.rs` |
+| `romevi-server/src/buckets/tests.rs` | `src/app/ops/buckets/tests.rs` |

@@ -43,7 +43,7 @@
 //! - **Taken from the streets.** A player who takes the wheel of a street car pulls its driver
 //!   out (the seat is the player's), and the car becomes theirs, as one they brought in
 //!   ([`entities::MAX_PROPOSED`]).
-//! - **Routing buckets** (`crate::buckets`). Each bucket has its own cells, populated by its own
+//! - **Routing buckets** (`world::buckets`). Each bucket has its own cells, populated by its own
 //!   players, and its own street entities. A bucket whose population a resource turned off has
 //!   none: its games are told it is empty, with no cells ([`Limits::CLOSED`]), so each removes
 //!   its own population. A bucket in `strict` lockdown takes no proposal.

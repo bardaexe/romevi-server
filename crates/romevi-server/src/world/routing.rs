@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Which routing bucket each player is in, and the open buckets' settings: population,
-//! lockdown, time and weather (`crate::buckets` is the service around it).
+//! lockdown, time and weather (`crate::world::buckets` is the service around it).
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 

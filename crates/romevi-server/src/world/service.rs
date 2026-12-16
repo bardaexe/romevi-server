@@ -104,7 +104,7 @@ impl Service {
         u32::try_from(seconds).unwrap_or(0)
     }
 
-    /// The world's clock and weather now: bucket 0's (`crate::buckets`).
+    /// The world's clock and weather now: bucket 0's (`crate::world::buckets`).
     pub fn sky(&self) -> crate::world::routing::Sky {
         crate::world::routing::Sky {
             seconds: self.seconds_at(now()),

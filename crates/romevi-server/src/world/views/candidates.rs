@@ -27,7 +27,7 @@ pub(crate) struct Candidate {
 
 /// What a view of `me` at `at` may carry of the registry: what `me`'s game simulates and where
 /// `me` sits, then every entity within [`ENTITY_LEAVE_RADIUS`] (the view keeps those within its
-/// radii); only those of `me`'s routing bucket (`crate::buckets`). Taken under the world's lock;
+/// radii); only those of `me`'s routing bucket (`world::buckets`). Taken under the world's lock;
 /// the view is made from it after.
 pub(crate) fn candidates(
     me: PlayerId,

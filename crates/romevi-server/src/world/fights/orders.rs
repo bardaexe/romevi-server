@@ -16,8 +16,8 @@
 //!   (`fights::Refusal`).
 //!
 //! A target may be a shared ped (its entity id) and a shot a shared ped's, which its simulating
-//! game claims (phase 4, `crate::world::peds`): the same rule, with the ped's own history and health.
-//! Shooter and target are in the claiming game's routing bucket (`crate::buckets`), or the shot
+//! game claims (phase 4, `world::peds`): the same rule, with the ped's own history and health.
+//! Shooter and target are in the claiming game's routing bucket (`world::buckets`), or the shot
 //! is refused as theirs would be.
 //!
 //! Resources' orders to a player's own character, given the player's id where a ped's is taken

@@ -140,7 +140,7 @@ pub(crate) struct Entity {
     pub kind: Kind,
     pub model: u64,
     pub origin: Origin,
-    /// The routing bucket it is in (`crate::buckets`).
+    /// The routing bucket it is in (`crate::world::buckets`).
     pub bucket: u32,
     pub simulator: Option<PlayerId>,
     pub generation: u32,

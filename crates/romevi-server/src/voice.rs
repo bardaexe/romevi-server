@@ -3,7 +3,7 @@
 
 //! Optional voice channel: a stream of a game's connection (`VOICEJOIN <version>`), acting for
 //! the seat that connection holds without claiming another. Players hear only those near
-//! them in their own routing bucket (`crate::buckets`).
+//! them in their own routing bucket (`crate::world::buckets`).
 use std::{
     sync::{Mutex, atomic::Ordering},
     time::Instant,

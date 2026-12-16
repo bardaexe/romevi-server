@@ -5,6 +5,7 @@
 //! the world as its database keeps it (`service`); the entities, the players' views of them, and
 //! the motion checks.
 pub(crate) mod blasts;
+pub(crate) mod buckets;
 pub(crate) mod decisions;
 pub(crate) mod entities;
 pub(crate) mod fights;

@@ -31,7 +31,7 @@
 //!   type's damage and radius, and zones where none of them is taken. Phase 1's safe zones
 //!   protect the players in them from all of it, and friendly fire off spares teammates.
 //!
-//! Everything here is within one routing bucket (`crate::buckets`): a claim's, its claimer's; a
+//! Everything here is within one routing bucket (`world::buckets`): a claim's, its claimer's; a
 //! resource's explosion or fire, its owner's (bucket 0 without one). Only the games of that
 //! bucket are ordered, hurt or set alight, and a player who changes bucket stops burning.
 //!
