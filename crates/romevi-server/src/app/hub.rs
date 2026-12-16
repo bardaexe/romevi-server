@@ -81,8 +81,6 @@ pub(crate) struct Hub {
     pub(crate) profiles: profiles::Broker,
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
-    /// The resources' fight rules.
-    pub(crate) rules: Mutex<world::fights::Rules>,
     /// Explosions, projectiles and fires.
     pub(crate) blasts: Mutex<world::blasts::Book>,
     /// The relationship groups.
@@ -260,5 +258,20 @@ impl Hub {
             .read()
             .map(|convars| world::features::Features::from_convars(&convars))
             .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+impl Hub {
+    /// A resource's `player.Health`, carried out as the script host does: for the tests.
+    pub(crate) fn set_player_health(
+        &self,
+        id: romevi_session::PlayerId,
+        health: f32,
+    ) -> Result<(), &'static str> {
+        let now = Instant::now();
+        let decisions = self.world(|world| world.set_player_health(id, health, now))?;
+        self.dispatch(decisions);
+        Ok(())
     }
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The requests of a control stream whose seat it holds.
+use crate::world::fights::Claim;
 use crate::{
     app::{Hub, Lobby, Requester},
     net::{
@@ -228,7 +229,19 @@ impl Hub {
                 direction,
                 hit,
                 shooter,
-            } => self.shot(member, seen, weapon, (origin, direction), hit, shooter),
+            } => {
+                let claim = Claim {
+                    seen,
+                    weapon,
+                    origin,
+                    direction,
+                    hit,
+                    shooter,
+                };
+                let (moment, window) = (self.moment(), self.rewind_window());
+                self.world(|world| world.shot(member, claim, moment, window))
+                    .map(|decisions| self.dispatch(decisions))
+            }
             ToServer::Propose {
                 reference,
                 model,

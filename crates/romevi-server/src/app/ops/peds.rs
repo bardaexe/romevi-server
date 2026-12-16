@@ -10,90 +10,12 @@ use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped,
 use romevi_session::{Error, PlayerId, resource::Event};
 use serde_json::json;
 
-use crate::app::{Hub, Lobby, Requester};
+use crate::app::{Hub, Requester};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Origin, Refusal, Removal, holder};
-use crate::world::fights;
 use crate::world::peds::{
-    Blow, MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, PED_DAMAGED, TASK_ENDED, created, died_event,
-    source,
+    MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, TASK_ENDED, created, died_event,
 };
-use crate::world::roster::Sight;
-
-/// Whom an order about ped `id` goes to: its simulating game, `other`'s, and every game that has
-/// it in view.
-pub(crate) fn watchers(lobby: &Lobby, id: EntityId, other: PlayerId) -> Vec<PlayerId> {
-    let mut watchers = vec![other];
-    watchers.extend(lobby.entities.get(id).and_then(|entity| entity.simulator));
-    watchers.extend(
-        lobby
-            .seats
-            .iter()
-            .filter(|(_, seat)| seat.link.in_range(id))
-            .map(|(player, _)| *player),
-    );
-    watchers.sort();
-    watchers.dedup();
-    watchers
-}
-
-/// Lower ped `id`'s health by a hit the referee took, and order and tell it.
-pub(crate) fn hurt(
-    lobby: &mut Lobby,
-    id: EntityId,
-    blow: Blow,
-    now: Instant,
-    decisions: &mut Decisions,
-) {
-    let Some(entity) = lobby.entities.get_mut(id) else {
-        return;
-    };
-    let (health, max) = entity.health();
-    let amount = blow.points / 100.0 * max;
-    let left = (health - amount).max(0.0);
-    let killed = left <= 0.0 && !entity.dead();
-    entity.life.last_hurt = Some((blow.attacker, blow.weapon, now));
-    let _ = lobby.entities.decide_body(id, |body| {
-        body.engine = left;
-        if killed {
-            body.flags |= ped::DEAD;
-        }
-    });
-    let watchers = watchers(lobby, id, blow.claimant);
-    if let Ok(event) = Event::new(
-        fights::DAMAGE,
-        vec![json!({
-            "target": id.get(),
-            "attacker": blow.attacker,
-            "weapon": blow.weapon,
-            "damage": amount,
-            "health": left,
-            "dead": killed,
-            "bone": blow.bone,
-        })],
-    ) {
-        decisions.order(watchers, &event);
-    }
-    if let Ok(event) = Event::new(
-        PED_DAMAGED,
-        vec![json!({
-            "ped": id.get(),
-            "attacker": blow.attacker,
-            "weapon": blow.weapon,
-            "damage": amount,
-            "health": left,
-            "bone": blow.bone,
-            "part": fights::part(blow.bone),
-        })],
-    ) {
-        decisions.resources.push((source(blow.attacker), event));
-    }
-    if killed {
-        decisions
-            .resources
-            .extend(died_event(id, Some(blow.attacker), blow.weapon, blow.bone));
-    }
-}
 
 impl Hub {
     /// How many entities, and peds, one resource may have in the world:
@@ -167,10 +89,6 @@ impl Hub {
         // The models it kept out of the streets may come back, and the rules it set for fights,
         // explosions, projectiles and fire go.
         self.set_street_model_allowed(name, None, true);
-        self.rules
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .stopped(name);
         self.blasts
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -179,6 +97,7 @@ impl Hub {
         let mut happenings = Vec::new();
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby.fight_rules.stopped(name);
             for id in lobby.entities.of_resource(name) {
                 if lobby.entities.get(id).is_some_and(|entity| !entity.kept()) {
                     happenings.extend(lobby.entities.take_out(id, Removal::ResourceStopped));

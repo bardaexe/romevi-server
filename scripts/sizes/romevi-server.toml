@@ -94,7 +94,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/net/control/join.rs"
 what = "fn join"
-size = 114
+size = 113
 reason = "today"
 
 [[exception]]
@@ -112,13 +112,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources.rs"
 what = "file"
-size = 582
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources.rs"
-what = "fn apply"
-size = 73
+size = 578
 reason = "today"
 
 [[exception]]
@@ -244,7 +238,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/players.rs"
 what = "fn primitives"
-size = 134
+size = 128
 reason = "today"
 
 [[exception]]

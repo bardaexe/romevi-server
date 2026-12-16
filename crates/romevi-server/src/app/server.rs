@@ -134,7 +134,6 @@ impl Server {
             presence: Default::default(),
             profiles: Default::default(),
             blobs: Default::default(),
-            rules: Default::default(),
             blasts: Default::default(),
             relations: Default::default(),
             street_models: Default::default(),

@@ -158,7 +158,7 @@ impl Hub {
             self.dispatch(decisions);
         }
         if let Some(death) = death {
-            self.reported_death(id, death);
+            self.dispatch(self.world(|world| world.reported_death(id, death)));
         }
         self.exposure(id);
         Ok(view)

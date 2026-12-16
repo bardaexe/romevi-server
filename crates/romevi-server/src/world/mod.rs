@@ -50,6 +50,8 @@ pub(crate) struct World<L> {
     /// Goes up at every change to the roster or to who holds a seat: sent in `STATE` and in
     /// every view's header.
     pub(crate) revision: u64,
+    /// The resources' fight rules.
+    pub(crate) fight_rules: fights::Rules,
 }
 
 impl<L> World<L> {
@@ -62,6 +64,7 @@ impl<L> World<L> {
             next_player: 1,
             next_connection: 1,
             revision: 0,
+            fight_rules: fights::Rules::default(),
         }
     }
 }

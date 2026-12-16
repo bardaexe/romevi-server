@@ -7,6 +7,17 @@ use crate::app::Hub;
 use crate::world::decisions::{Decisions, Outgoing};
 
 impl Hub {
+    /// Run a rule that decides or refuses under the world's lock, then carry out what it
+    /// decided.
+    pub(crate) fn decide<E>(
+        &self,
+        rule: impl FnOnce(&mut crate::app::Lobby) -> Result<Decisions, E>,
+    ) -> Result<(), E> {
+        let decisions = self.world(rule)?;
+        self.dispatch(decisions);
+        Ok(())
+    }
+
     /// Carry out what was decided: each order on its player's push stream, the orders for every
     /// game on each push stream, the events to the resources, then the games sent their world
     /// again. Called with the world's lock let go.

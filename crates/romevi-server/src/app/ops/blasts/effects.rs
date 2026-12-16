@@ -10,7 +10,6 @@ use romevi_session::PlayerId;
 use serde_json::json;
 
 use super::{Boom, Moment};
-use crate::app::ops::fights::watchers;
 use crate::app::{Hub, Lobby};
 use crate::world::blasts::orders::{EXPLOSION, FIRE, event, id_or_null, id_or_zero};
 use crate::world::blasts::{Book, EXPLOSION_RANGE, FIRE_RANGE, Kind, distance};
@@ -146,8 +145,13 @@ impl Hub {
 
     /// Whether the resources' fight rules keep `victim`, at `place`, from `attacker`'s blast: a
     /// safe zone, or a teammate without friendly fire.
-    fn blast_spared(&self, place: [f32; 3], victim: PlayerId, attacker: Option<PlayerId>) -> bool {
-        let rules = self.rules.lock().unwrap_or_else(|e| e.into_inner());
+    fn blast_spared(
+        lobby: &Lobby,
+        place: [f32; 3],
+        victim: PlayerId,
+        attacker: Option<PlayerId>,
+    ) -> bool {
+        let rules = &lobby.fight_rules;
         rules.safe(place)
             || attacker.is_some_and(|attacker| {
                 attacker != victim && !rules.friendly_fire && rules.teammates(attacker, victim)
@@ -170,7 +174,7 @@ impl Hub {
         let Some(place) = self.blast_place(lobby, victim) else {
             return;
         };
-        if self.blast_spared(place, victim, attacker) {
+        if Self::blast_spared(lobby, place, victim, attacker) {
             return;
         }
         let Some(seat) = lobby.seats.get_mut(&victim) else {
@@ -182,7 +186,7 @@ impl Hub {
         let (_, max) = seat.standing.health();
         let amount = points / 100.0 * max;
         let (health, killed) = seat.standing.harm(amount, attacker, weapon, now);
-        let watchers = watchers(lobby, victim, attacker.unwrap_or(victim));
+        let watchers = lobby.watchers(victim, attacker.unwrap_or(victim));
         if let Some(order) = event(
             fights::DAMAGE,
             json!({

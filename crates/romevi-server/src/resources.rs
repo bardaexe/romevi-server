@@ -555,11 +555,7 @@ fn apply(server: &Hub, host: &mut host::Host) {
                     }
                 }
                 WorldAction::Despawn(player) => lobby.despawned(PlayerId::new(player)),
-                WorldAction::Fight(resource, rule) => {
-                    if let Ok(mut rules) = server.rules.lock() {
-                        rules.change(&resource, rule);
-                    }
-                }
+                WorldAction::Fight(resource, rule) => lobby.fight_rules.change(&resource, rule),
                 WorldAction::Blast(resource, blast) => blasts.push((resource, blast)),
                 WorldAction::Teleport(player, coords) => {
                     let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {

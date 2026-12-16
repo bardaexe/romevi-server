@@ -29,9 +29,10 @@ fn order(stream: &romevi_session::Listener) -> (String, serde_json::Value) {
     let until = std::time::Instant::now() + Duration::from_secs(5);
     while std::time::Instant::now() < until {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events
-                .into_iter()
-                .find(|event| event.name == super::DAMAGE || event.name == super::REFUSED)
+            && let Some(event) = events.into_iter().find(|event| {
+                event.name == crate::world::fights::DAMAGE
+                    || event.name == crate::world::fights::REFUSED
+            })
         {
             return (event.name, event.args[0].clone());
         }
@@ -72,7 +73,7 @@ fn a_resource_sets_a_player_s_health_and_the_games_are_ordered_it() {
     for (set, health) in [(60.0, 60.0), (5000.0, 200.0)] {
         server.shared.set_player_health(id, set).unwrap();
         let (name, order) = order(&stream);
-        assert_eq!(name, super::DAMAGE);
+        assert_eq!(name, crate::world::fights::DAMAGE);
         assert_eq!(
             (order["health"].as_f64(), order["dead"].as_bool()),
             (Some(health), Some(false))
@@ -163,13 +164,13 @@ fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
     // A hit 10 m beside where the victim is: refused, and only the shooter is told.
     shoot(&mut shooter, target, 20.0);
     let (name, refused) = order(&shooter_stream);
-    assert_eq!(name, super::REFUSED);
+    assert_eq!(name, crate::world::fights::REFUSED);
     assert_eq!(refused["code"], 4);
     // A pistol takes 25 points of 100: 50 of the victim's 200.
     shoot(&mut shooter, target, 10.0);
     for stream in [&victim_stream, &shooter_stream] {
         let (name, damage) = order(stream);
-        assert_eq!(name, super::DAMAGE);
+        assert_eq!(name, crate::world::fights::DAMAGE);
         assert_eq!(damage["health"], 150.0);
         assert_eq!(damage["dead"], false);
         assert_eq!(damage["attacker"], shooter.player_id.get());
@@ -185,7 +186,7 @@ fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
     shoot(&mut shooter, target, 10.0);
     loop {
         let (name, refused) = order(&shooter_stream);
-        if name == super::REFUSED {
+        if name == crate::world::fights::REFUSED {
             assert_eq!(refused["code"], 3);
             break;
         }
@@ -231,26 +232,28 @@ fn hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death() {
     };
     let target = victim.player_id.get();
     let shoot = |bone: u32| {
+        let claim = crate::world::fights::Claim {
+            seen: server.shared.clock(),
+            weapon: PISTOL,
+            origin: [0.0, 0.0, 1.0],
+            direction: [1.0, 0.0, 0.0],
+            hit: Some(Hit {
+                target,
+                point: [10.0, 0.0, 1.0],
+                bone,
+            }),
+            shooter: None,
+        };
+        let (moment, window) = (server.shared.moment(), server.shared.rewind_window());
         server
             .shared
-            .judge_shot(
-                &member,
-                server.shared.clock(),
-                PISTOL,
-                ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
-                Some(Hit {
-                    target,
-                    point: [10.0, 0.0, 1.0],
-                    bone,
-                }),
-                None,
-            )
+            .world(|world| world.shot(&member, claim, moment, window))
             .unwrap()
     };
     // A bone the game does not have: the tag as sent, no part.
     let decisions = shoot(31086);
     let (_, damaged) = &decisions.resources[0];
-    assert_eq!(damaged.name, super::PLAYER_DAMAGED);
+    assert_eq!(damaged.name, crate::world::fights::PLAYER_DAMAGED);
     assert_eq!(damaged.args[0]["bone"], 31086);
     assert_eq!(damaged.args[0]["part"], serde_json::Value::Null);
     // The head: named by the server.
@@ -270,7 +273,7 @@ fn hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death() {
     assert_eq!(
         named,
         [
-            super::PLAYER_DAMAGED,
+            crate::world::fights::PLAYER_DAMAGED,
             crate::world::fights::orders::PLAYER_DIED
         ]
     );
