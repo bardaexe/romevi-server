@@ -1,0 +1,265 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The server: how it is started ([`ServerOptions`]), bound, run and closed ([`Closer`]).
+use crate::{
+    app::{Hub, Lobby},
+    auth, datagrams, money,
+    net::{accept::accept, connection::word, load::Load},
+    world,
+};
+use romevi_quic::{Close, Endpoint, Fingerprint, Identity};
+use romevi_session::{MAX_PLAYERS, PLAYER_CEILING, validate_key};
+#[cfg(test)]
+use std::thread;
+use std::{
+    io,
+    net::SocketAddr,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+/// How a server is started: where it listens, how many players it seats, and its join key.
+pub struct ServerOptions {
+    /// The UDP address the QUIC endpoint binds.
+    pub listen: SocketAddr,
+    /// Player slots, 2 to [`PLAYER_CEILING`].
+    pub capacity: usize,
+    /// The join key of a server without player accounts: empty (an open server, loopback only)
+    /// or 16 to 64 characters. An account server has none (it is cleared).
+    pub key: String,
+}
+
+/// The server: what the binary and the tests hold. Dropping it closes every connection.
+pub struct Server {
+    pub(crate) shared: Arc<Hub>,
+}
+
+impl Server {
+    /// A server without player accounts, with a new random key of its own.
+    pub fn bind(options: ServerOptions) -> io::Result<Self> {
+        Self::bind_access(options, false, &fresh_identity()?)
+    }
+
+    /// A server whose players sign in with portal accounts, with a new random key of its own.
+    pub fn bind_accounts(options: ServerOptions) -> io::Result<Self> {
+        Self::bind_accounts_as(options, &fresh_identity()?)
+    }
+
+    /// [`Server::bind_accounts`] with the server's own key (kept in `db/profiles.redb`).
+    pub fn bind_accounts_as(mut options: ServerOptions, identity: &Identity) -> io::Result<Self> {
+        options.key.clear();
+        Self::bind_access(options, true, identity)
+    }
+
+    /// The checks every server passes before its endpoint opens.
+    pub(crate) fn bind_access(
+        options: ServerOptions,
+        account_only: bool,
+        identity: &Identity,
+    ) -> io::Result<Self> {
+        if !(2..=PLAYER_CEILING).contains(&options.capacity) {
+            return Err(invalid(&format!(
+                "capacity must be 2 to {PLAYER_CEILING} players, not {}",
+                options.capacity
+            )));
+        }
+        if validate_key(&options.key).is_err() {
+            return Err(invalid("invalid server key"));
+        }
+        // An open server (no key, no accounts) is for this PC only.
+        if !account_only
+            && options.key.is_empty()
+            && !options.listen.ip().to_canonical().is_loopback()
+        {
+            return Err(invalid(
+                "a server without accounts that others can reach needs a key of 16 to 64 characters",
+            ));
+        }
+        let endpoint = Endpoint::server(options.listen, identity, romevi_quic::Config::server())?;
+        Ok(Self::on(
+            options,
+            account_only,
+            endpoint,
+            identity.fingerprint(),
+        ))
+    }
+
+    /// A server (no accounts) on an in-memory link: a test's lossy network.
+    #[cfg(test)]
+    pub(crate) fn bind_on(options: ServerOptions, link: romevi_quic::MemoryLink) -> Self {
+        let identity = fresh_identity().expect("a server key");
+        let endpoint =
+            Endpoint::server_on(link, &identity, romevi_quic::Config::server()).expect("endpoint");
+        Self::on(options, false, endpoint, identity.fingerprint())
+    }
+
+    /// The server's state before anything is served.
+    pub(crate) fn on(
+        options: ServerOptions,
+        account_only: bool,
+        endpoint: Endpoint,
+        server_key: Fingerprint,
+    ) -> Self {
+        let address = endpoint.local_addr().unwrap_or(options.listen);
+        let shared = Hub {
+            public_name: Default::default(),
+            portal_id: Default::default(),
+            account_only: AtomicBool::new(account_only),
+            world: Default::default(),
+            money: Default::default(),
+            // Account servers want the launcher from the start.
+            require_launcher: AtomicBool::new(account_only),
+            launchers: Default::default(),
+            removals: Default::default(),
+            capacity: AtomicUsize::new(options.capacity),
+            slot_limit: AtomicUsize::new(MAX_PLAYERS),
+            load: Load::default(),
+            key: options.key,
+            endpoint,
+            server_key,
+            links: Default::default(),
+            stream_workers: AtomicUsize::new(0),
+            lobby: Mutex::new(Lobby::new()),
+            accounts: Default::default(),
+            resources: Default::default(),
+            voice: Default::default(),
+            permissions: Default::default(),
+            console: Default::default(),
+            convars: Default::default(),
+            config_directory: Default::default(),
+            presence: Default::default(),
+            profiles: Default::default(),
+            blobs: Default::default(),
+            rules: Default::default(),
+            blasts: Default::default(),
+            relations: Default::default(),
+            street_models: Default::default(),
+            streams: Default::default(),
+            started: Instant::now(),
+            address,
+        };
+        Self {
+            shared: Arc::new(shared),
+        }
+    }
+
+    /// Profiles and sign-in. They learn the server's key first, so a ticket made for another
+    /// server is refused. Only the first call counts.
+    pub fn set_accounts(&self, accounts: auth::Auth) {
+        accounts.set_server_key(&self.shared.server_key.to_string());
+        let _ = self.shared.accounts.set(accounts);
+    }
+
+    /// From now on every seat needs a live launcher lease; there is no way back.
+    pub fn require_launcher(&self) {
+        self.shared.require_launcher.store(true, Ordering::Release);
+    }
+
+    /// The shared world and the players' money, both in the database at `path`.
+    pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
+        let world = world::Service::open(path, weather)?;
+        if self.shared.world.set(world).is_err() {
+            anyhow::bail!("the shared world is already configured");
+        }
+        let money = money::Store::open(path)?;
+        if self.shared.money.set(money).is_err() {
+            anyhow::bail!("the money store is already configured");
+        }
+        Ok(())
+    }
+
+    /// The UDP address the server listens on (the real port when it was asked for port 0).
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.shared.endpoint.local_addr()
+    }
+
+    /// The server's key: what the portal lists and games pin.
+    pub fn server_key(&self) -> Fingerprint {
+        self.shared.server_key
+    }
+
+    /// What closes every connection when the server stops ([`Closer::close`]).
+    pub fn closer(&self) -> Closer {
+        Closer(self.shared.endpoint.clone())
+    }
+
+    /// Serve until the endpoint is closed.
+    pub fn run(&self) -> io::Result<()> {
+        if self.shared.account_only.load(Ordering::Acquire) && self.shared.accounts.get().is_none()
+        {
+            return Err(invalid("account access needs an accounts database"));
+        }
+        datagrams::start(&self.shared)?;
+        accept(&self.shared)
+    }
+
+    /// Serve connections on threads of their own (tests).
+    #[cfg(test)]
+    pub(crate) fn serve_in_background(&self) {
+        datagrams::start(&self.shared).expect("the state thread");
+        let shared = Arc::clone(&self.shared);
+        thread::spawn(move || accept(&shared));
+    }
+}
+
+/// An `InvalidInput` error: options or setup the server cannot start with.
+pub(crate) fn invalid(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message.to_owned())
+}
+
+/// Closing the server: every connection is closed with [`Close::Stopping`], so the games start
+/// reconnecting at once.
+pub struct Closer(Endpoint);
+
+impl Closer {
+    /// Closes every connection and refuses new ones; waits at most a second for the last
+    /// packets to go.
+    pub fn close(&self) {
+        self.0.close(Close::Stopping.code(), word(Close::Stopping));
+        self.0
+            .wait_idle(Some(Instant::now() + Duration::from_secs(1)));
+    }
+}
+
+/// A server dropped (a test's end) closes its connections.
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.shared
+            .endpoint
+            .close(Close::Stopping.code(), word(Close::Stopping));
+    }
+}
+
+/// A server key of its own, new each time.
+pub(crate) fn fresh_identity() -> io::Result<Identity> {
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).map_err(|error| io::Error::other(error.to_string()))?;
+    Identity::from_seed(&seed).map_err(io::Error::other)
+}
+
+impl Server {
+    /// The server's owner (the portal account that holds the license): always an admin. Never
+    /// stored: it comes from the license's lease at every start.
+    pub fn set_owner(&self, owner: Option<String>) {
+        self.shared
+            .permissions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .set_owner(owner);
+    }
+
+    /// The ACEs and principals server.cfg set up; the owner stays as it was.
+    pub fn set_permissions(&self, mut permissions: romevi_script::ace::Permissions) {
+        let mut slot = self
+            .shared
+            .permissions
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        permissions.set_owner(slot.owner().map(str::to_owned));
+        *slot = permissions;
+    }
+}

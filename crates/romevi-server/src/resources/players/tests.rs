@@ -39,7 +39,7 @@ impl Fixture {
         Self(root)
     }
 
-    fn host(&self, world: Option<std::sync::Weak<crate::Shared>>) -> Host {
+    fn host(&self, world: Option<std::sync::Weak<crate::app::Hub>>) -> Host {
         let host = Host::with_world(
             self.0.clone(),
             self.0.join("framework.sqlite"),

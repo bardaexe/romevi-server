@@ -155,7 +155,11 @@ pub(super) fn orders(players: &Players) -> Vec<(u64, Event)> {
 }
 
 /// Add the primitives of the classes to every server resource of `runtime`.
-pub(super) fn install(runtime: &mut Runtime, players: Players, world: Option<Weak<crate::Shared>>) {
+pub(super) fn install(
+    runtime: &mut Runtime,
+    players: Players,
+    world: Option<Weak<crate::app::Hub>>,
+) {
     runtime.also_configure(move |name, lua| primitives(name, lua, &players, world.as_ref()));
 }
 
@@ -163,7 +167,7 @@ fn primitives(
     name: &str,
     lua: &mlua::Lua,
     players: &Players,
-    world: Option<&Weak<crate::Shared>>,
+    world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
     let p = romevi_script::primitives(lua)?;
     let id = |value: i64| u64::try_from(value).unwrap_or(0);
@@ -301,7 +305,7 @@ fn primitives(
 fn seats(
     lua: &mlua::Lua,
     p: &mlua::Table,
-    world: Option<&Weak<crate::Shared>>,
+    world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
     use romevi_session::PlayerId;
     let Some(world) = world else {
@@ -371,14 +375,14 @@ fn seats(
 fn money(
     lua: &mlua::Lua,
     p: &mlua::Table,
-    world: Option<&Weak<crate::Shared>>,
+    world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
     use crate::money::{Balances, Cause, Change, Purse, account_key};
     let Some(world) = world else {
         return Ok(());
     };
     // The server and the account's key, or the reason there are none.
-    let open = |world: &Weak<crate::Shared>, account: &str| {
+    let open = |world: &Weak<crate::app::Hub>, account: &str| {
         let shared = world.upgrade().ok_or("gone")?;
         let key = account_key(account).ok_or("gone")?.to_owned();
         Ok::<_, &'static str>((shared, key))

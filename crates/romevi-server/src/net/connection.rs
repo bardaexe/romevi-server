@@ -1,0 +1,252 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! One QUIC connection and its streams: the [`Link`] they share, the seats' connections
+//! ([`Links`]), and the first line of a stream that names its conversation.
+use crate::{app::Hub, net::control::unspelled, token::key_matches};
+use romevi_quic::Close;
+use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
+use std::{
+    collections::{BTreeMap, HashMap},
+    io,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+/// Streams served at once (a thread each): a player's control, push and files streams, its voice
+/// and its launcher's lease, at the most players the protocol carries, and room for those
+/// joining or looking. (Connections are capped by the transport: `romevi_quic::Limits`.)
+pub(crate) const MAX_STREAM_WORKERS: usize = 5 * romevi_session::PLAYER_CEILING + 64;
+
+/// The shortest time between two requests the server takes on one control stream or one files
+/// stream. A request that comes sooner is not refused: it waits until the gap has passed.
+pub(crate) const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
+
+/// The QUIC connection a stream arrived on, and the seat bound to it once `JOIN` or `RESUME`
+/// succeeded on its control stream: `LISTEN`, `FILES` and `VOICEJOIN` act for that seat.
+pub(crate) struct Link {
+    /// None for a test's in-memory streams.
+    pub(crate) quic: Option<romevi_quic::Connection>,
+    /// The seat's player and its connection number.
+    pub(crate) seat: Mutex<Option<(PlayerId, u64)>>,
+    /// A control stream was opened on it (one a connection).
+    pub(crate) control: AtomicBool,
+    /// A files stream is open on it (one at a time).
+    pub(crate) files: AtomicBool,
+}
+
+impl Link {
+    pub(crate) fn new(quic: Option<romevi_quic::Connection>) -> Self {
+        Self {
+            quic,
+            seat: Mutex::new(None),
+            control: AtomicBool::new(false),
+            files: AtomicBool::new(false),
+        }
+    }
+
+    pub(crate) fn seat(&self) -> Option<(PlayerId, u64)> {
+        *self.seat.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// The QUIC connections that hold seats: by the seat's connection number (to close them with a
+/// code), and each seat by its connection's id (for its datagrams).
+#[derive(Default)]
+pub(crate) struct Links {
+    pub(crate) by_number: BTreeMap<u64, romevi_quic::Connection>,
+    pub(crate) seats: HashMap<u64, (PlayerId, u64)>,
+}
+
+/// The reason word a close code goes with: the `ERROR` word of the same thing.
+pub(crate) fn word(close: Close) -> &'static str {
+    match close {
+        Close::Left => "left",
+        Close::Kicked => "kicked",
+        Close::Banned => "banned",
+        Close::Story => "story",
+        Close::Launcher => "launcher",
+        Close::Replaced => "replaced",
+        Close::Stopping => "stopping",
+        Close::Full => "full",
+    }
+}
+
+/// One stream counted in [`Hub::stream_workers`] for as long as this lives, however its
+/// serving ends.
+pub(crate) struct StreamSlot(Arc<Hub>);
+
+impl StreamSlot {
+    /// A slot, unless [`MAX_STREAM_WORKERS`] streams are served already. The count goes up
+    /// first, so two streams racing for the last slot cannot both get it; a refused one gives
+    /// its count back as it is dropped.
+    pub(crate) fn take(shared: &Arc<Hub>) -> Option<Self> {
+        let before = shared.stream_workers.fetch_add(1, Ordering::AcqRel);
+        let slot = Self(Arc::clone(shared));
+        (before < MAX_STREAM_WORKERS).then_some(slot)
+    }
+}
+
+impl Drop for StreamSlot {
+    fn drop(&mut self) {
+        self.0.stream_workers.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// One QUIC connection: its streams until it ends, each on a thread of its own, all sharing
+/// one [`Link`].
+pub(crate) fn serve_connection(shared: &Arc<Hub>, quic: romevi_quic::Connection) {
+    let link = Arc::new(Link::new(Some(quic.clone())));
+    while let Ok(stream) = quic.accept_bi(None) {
+        // Over the limit: the stream is dropped, which ends it; the connection stays.
+        let Some(slot) = StreamSlot::take(shared) else {
+            continue;
+        };
+        let link = Arc::clone(&link);
+        let started = thread::Builder::new()
+            .name("romevi-stream".into())
+            .spawn(move || {
+                let served = Wire::over(stream)
+                    .map_err(Error::from)
+                    .and_then(|wire| slot.0.serve_wire(wire, &link));
+                if let Err(error) = served
+                    && !ordinary_end(&error)
+                {
+                    debug!("player", "a stream ended: {error}");
+                }
+                drop(slot);
+            });
+        if let Err(error) = started {
+            error!("server", "could not start a stream's thread: {error}");
+        }
+    }
+}
+
+/// The ways a stream ends every day: the other side left, went quiet or lost its connection.
+pub(crate) fn ordinary_end(error: &Error) -> bool {
+    matches!(error, Error::Io(error) if matches!(
+        error.kind(),
+        io::ErrorKind::UnexpectedEof | io::ErrorKind::TimedOut | io::ErrorKind::ConnectionReset
+    ))
+}
+
+/// Wait until [`MIN_REQUEST_GAP`] has passed since `last`, then take the request now.
+pub(crate) fn keep_gap(last: &mut Instant) {
+    let due = *last + MIN_REQUEST_GAP;
+    let now = Instant::now();
+    if now < due {
+        thread::sleep(due - now);
+    }
+    *last = Instant::now();
+}
+
+/// The `ERROR` line of `error`.
+pub(crate) fn refusal(error: &Error) -> String {
+    format!("ERROR {}", error.code())
+}
+
+impl Hub {
+    /// The connection numbered `connection` holds its seat now: its QUIC connection is closed
+    /// with a code when the seat is taken from it, and its datagrams act for the seat.
+    pub(crate) fn bind(&self, link: &Link, id: PlayerId, connection: u64) {
+        *link.seat.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, connection));
+        if let Some(quic) = &link.quic {
+            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            links.seats.insert(quic.id(), (id, connection));
+            links.by_number.insert(connection, quic.clone());
+        }
+    }
+
+    /// The connection numbered `connection` no longer acts for a seat.
+    pub(crate) fn unbind(&self, connection: u64) {
+        let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(quic) = links.by_number.remove(&connection) {
+            links.seats.remove(&quic.id());
+        }
+    }
+
+    /// Close the QUIC connection numbered `connection` with `close`: the game reads why at
+    /// once, with no request of its own in flight.
+    pub(crate) fn hang_up(&self, connection: u64, close: Close) {
+        let quic = {
+            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            let quic = links.by_number.remove(&connection);
+            if let Some(quic) = &quic {
+                links.seats.remove(&quic.id());
+            }
+            quic
+        };
+        if let Some(quic) = quic {
+            quic.close(close.code(), word(close));
+        }
+    }
+
+    /// The seat a connection's datagrams act for.
+    pub(crate) fn seat_of(&self, quic: &romevi_quic::Connection) -> Option<(PlayerId, u64)> {
+        self.links
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .seats
+            .get(&quic.id())
+            .copied()
+    }
+
+    /// A stream: its first line, then the conversation it names.
+    pub(crate) fn serve_wire<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        link: &Link,
+    ) -> Result<(), Error> {
+        let hello = wire.read()?;
+        self.serve_stream(wire, &hello, link)
+    }
+
+    /// The conversation a stream's first line (`hello`) names.
+    pub(crate) fn serve_stream<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        hello: &str,
+        link: &Link,
+    ) -> Result<(), Error> {
+        if hello == "PUBLIC 1" {
+            let facts = romevi_session::discovery::encode(&self.public_info()?)?;
+            return wire.write(&format!("SERVER 1 {facts}"));
+        }
+        match hello.split_whitespace().next() {
+            Some("LAUNCHER") => self.serve_launcher(wire, hello),
+            Some("VOICEJOIN") => self.serve_voice(wire, hello, link),
+            Some("LISTEN") => self.serve_listen(wire, hello, link),
+            Some("FILES") => self.serve_files(wire, hello, link),
+            Some("INSPECT") => {
+                let answer = self.authenticate(hello).and_then(|()| self.state(None));
+                match answer {
+                    Ok(roster) => wire.write(&roster),
+                    Err(error) => wire.write(&refusal(&error)),
+                }
+            }
+            Some("AUTH") => match self.accounts.get() {
+                Some(accounts) => wire.write(&accounts.answer(hello)),
+                None => wire.write("ERROR accounts-off"),
+            },
+            _ => self.serve_session(wire, hello, link),
+        }
+    }
+
+    /// `INSPECT <version> <key>`: may this stream read the roster? (`-` is the empty key.)
+    pub(crate) fn authenticate(&self, frame: &str) -> Result<(), Error> {
+        let words: Vec<&str> = frame.split_whitespace().collect();
+        let presented = match words.as_slice() {
+            ["INSPECT", ours, key] if *ours == VERSION => *key,
+            ["INSPECT", ours, ..] if *ours == VERSION => return Err(Error::BadFrame),
+            ["INSPECT", ..] => return Err(Error::Version),
+            _ => return Err(Error::BadFrame),
+        };
+        key_matches(&self.key, unspelled(presented))
+            .then_some(())
+            .ok_or(Error::Key)
+    }
+}

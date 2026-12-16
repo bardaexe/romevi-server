@@ -1,6 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use std::time::{Duration, Instant};
+
+use romevi_session::entity::{
+    Body, Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, Report, Role, object_flag,
+    ped,
+};
+use romevi_session::{DRIVER, PlayerId};
+
 use super::*;
 
 fn car(registry: &mut Registry, x: f32) -> EntityId {

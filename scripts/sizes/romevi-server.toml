@@ -8,6 +8,12 @@ exempt = [
 ]
 
 [[exception]]
+path = "crates/romevi-server/src/app/ops/sync.rs"
+what = "fn answer_sync"
+size = 134
+reason = "today"
+
+[[exception]]
 path = "crates/romevi-server/src/auth/portal.rs"
 what = "fn verify"
 size = 89
@@ -56,15 +62,9 @@ size = 1084
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/buckets.rs"
-what = "file"
-size = 564
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/console.rs"
 what = "file"
-size = 1463
+size = 1445
 reason = "today"
 
 [[exception]]
@@ -128,57 +128,15 @@ size = 677
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "file"
-size = 1239
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn choose"
-size = 154
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn create_with"
-size = 81
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn maintain"
-size = 127
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn sit"
-size = 75
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/lib.rs"
-what = "file"
-size = 1613
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/lib.rs"
-what = "fn answer_sync"
-size = 134
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/lib.rs"
-what = "fn join"
-size = 114
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/money.rs"
 what = "fn command"
 size = 85
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/net/control/join.rs"
+what = "fn join"
+size = 114
 reason = "today"
 
 [[exception]]
@@ -292,7 +250,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/host.rs"
 what = "file"
-size = 1625
+size = 1621
 reason = "today"
 
 [[exception]]
@@ -369,12 +327,6 @@ reason = "today"
 
 [[exception]]
 path = "crates/romevi-server/src/streets.rs"
-what = "file"
-size = 523
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/streets.rs"
 what = "fn assign"
 size = 74
 reason = "today"
@@ -404,7 +356,19 @@ size = 938
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/views.rs"
+path = "crates/romevi-server/src/world/entities/registry.rs"
+what = "fn create_with"
+size = 81
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/entities/seats.rs"
+what = "fn sit"
+size = 75
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/views/viewer.rs"
 what = "fn entities"
 size = 98
 reason = "today"

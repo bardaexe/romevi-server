@@ -964,9 +964,9 @@ fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
         .expect("the fire is shown");
     assert_eq!(fire.1["vehicle"], car.get());
     // Resources hear of the wreck.
-    let mut decisions = crate::referee::Decisions::default();
+    let mut decisions = crate::world::decisions::Decisions::default();
     crate::driving::told(
-        vec![crate::entities::Happening::Destroyed { entity: car }],
+        vec![crate::world::entities::Happening::Destroyed { entity: car }],
         &mut decisions,
     );
     assert_eq!(decisions.resources[0].1.name, "romevi:vehicleDestroyed");

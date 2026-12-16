@@ -38,9 +38,9 @@ use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
 use serde_json::json;
 
+use crate::app::{Hub, Requester};
 use crate::fights::{self, Death, Fighter, Refusal, Shot};
-use crate::resources::Outgoing;
-use crate::{Requester, Shared};
+use crate::world::decisions::{Decisions, Outgoing};
 
 pub(crate) const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";
@@ -53,28 +53,7 @@ pub(crate) fn part(tag: u32) -> serde_json::Value {
     bones::part_name(tag).map_or(serde_json::Value::Null, serde_json::Value::from)
 }
 
-/// What one fight decision sends: orders to games, events to resources.
-#[derive(Default)]
-pub(crate) struct Decisions {
-    pub(crate) orders: Vec<(PlayerId, Event)>,
-    pub(crate) resources: Vec<(u64, Event)>,
-}
-
-impl Decisions {
-    pub(crate) fn order(&mut self, to: impl IntoIterator<Item = PlayerId>, event: &Event) {
-        for id in to {
-            if !self
-                .orders
-                .iter()
-                .any(|(other, e)| *other == id && e == event)
-            {
-                self.orders.push((id, event.clone()));
-            }
-        }
-    }
-}
-
-impl Shared {
+impl Hub {
     /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
     pub(crate) fn rewind_window(&self) -> u32 {
         self.convars
@@ -103,7 +82,7 @@ impl Shared {
         Ok(())
     }
 
-    /// What [`Shared::shot`] decides, not yet sent.
+    /// What [`Hub::shot`] decides, not yet sent.
     fn judge_shot(
         &self,
         member: &Requester,
@@ -120,7 +99,7 @@ impl Shared {
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             let epoch = lobby.world_epoch;
-            let in_world = |lobby: &crate::Lobby, id: PlayerId| {
+            let in_world = |lobby: &crate::app::Lobby, id: PlayerId| {
                 lobby.seats.get(&id).is_some_and(|seat| {
                     seat.left.is_none()
                         && seat.loaded == Some(epoch)
@@ -131,7 +110,7 @@ impl Shared {
                 None => None,
                 Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
             };
-            let crate::Lobby {
+            let crate::app::Lobby {
                 seats, entities, ..
             } = &mut *lobby;
             let seat = seats
@@ -359,7 +338,11 @@ impl Shared {
 }
 
 /// Who is told about `target`: its own game, `other`'s, and every game that has it in view.
-pub(crate) fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) -> Vec<PlayerId> {
+pub(crate) fn watchers(
+    lobby: &crate::app::Lobby,
+    target: PlayerId,
+    other: PlayerId,
+) -> Vec<PlayerId> {
     let mut watchers = vec![target, other];
     watchers.extend(
         lobby
@@ -691,7 +674,7 @@ mod tests {
         }
         let member = {
             let lobby = server.shared.lobby.lock().unwrap();
-            crate::Requester {
+            crate::app::Requester {
                 id: shooter.player_id,
                 connection: lobby.seats[&shooter.player_id].connection,
             }

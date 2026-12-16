@@ -191,7 +191,7 @@ A stand-in looks after itself:
 ## Vehicles
 
 Vehicles are shared (phase 2): the server keeps a registry of them and decides who sits where
-and which game simulates each; the games simulate and show (`romevi-server/src/entities.rs`,
+and which game simulates each; the games simulate and show (`romevi-server/src/world/entities/`,
 `driving.rs`). The DLL's side is `romevi-client/src/vehicles.rs`:
 
 - **Copies.** The views list the shared vehicles near the player (250 m in, 275 m out, as for

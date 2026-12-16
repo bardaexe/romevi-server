@@ -1,0 +1,67 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What a view may carry, taken under the world's lock.
+use std::collections::BTreeSet;
+
+use romevi_session::{
+    PlayerId, Transform,
+    entity::{EntityId, Kind, PackedEntity},
+};
+
+use super::{ENTITY_LEAVE_RADIUS, radii};
+use crate::world::entities::{Registry, distance as between};
+
+/// An entity a view may carry, as the registry had it under the world's lock.
+pub(crate) struct Candidate {
+    pub(super) id: EntityId,
+    pub(super) state: PackedEntity,
+    pub(super) kind: Kind,
+    /// From the viewer.
+    pub(super) distance: f32,
+    /// The viewer's game simulates it or the viewer sits in it: in the view wherever it is.
+    pub(super) mine: bool,
+    pub(super) simulating: bool,
+    pub(super) seated: bool,
+}
+
+/// What a view of `me` at `at` may carry of the registry: what `me`'s game simulates and where
+/// `me` sits, then every entity within [`ENTITY_LEAVE_RADIUS`] (the view keeps those within its
+/// radii); only those of `me`'s routing bucket (`crate::buckets`). Taken under the world's lock;
+/// the view is made from it after.
+pub(crate) fn candidates(
+    me: PlayerId,
+    at: Option<Transform>,
+    registry: &Registry,
+) -> Vec<Candidate> {
+    let Some(at) = at.map(Transform::position) else {
+        return Vec::new();
+    };
+    let bucket = registry.routing.bucket_of(me);
+    let mine: BTreeSet<EntityId> = registry
+        .simulated_by(me)
+        .into_iter()
+        .chain(registry.seat_of(me).map(|(id, _)| id))
+        .filter(|id| registry.get(*id).is_some_and(|e| e.bucket == bucket))
+        .collect();
+    let near = registry
+        .near(at, ENTITY_LEAVE_RADIUS)
+        .filter(|entity| entity.bucket == bucket && !mine.contains(&entity.id))
+        .filter(|entity| {
+            let distance = between(at, entity.position());
+            distance <= radii(entity.kind).1
+        });
+    mine.iter()
+        .filter_map(|id| registry.get(*id))
+        .chain(near)
+        .map(|entity| Candidate {
+            id: entity.id,
+            state: entity.packed(),
+            kind: entity.kind,
+            distance: between(at, entity.position()),
+            mine: mine.contains(&entity.id),
+            simulating: entity.simulator == Some(me),
+            seated: entity.seats.values().any(|p| *p == me),
+        })
+        .collect()
+}

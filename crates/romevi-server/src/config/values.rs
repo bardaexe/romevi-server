@@ -138,11 +138,11 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
     ),
     (
         "resource_entity_limit",
-        Takes::Whole(0, crate::entities::MAX_ENTITIES as u64, ""),
+        Takes::Whole(0, crate::world::entities::MAX_ENTITIES as u64, ""),
     ),
     (
         "resource_ped_limit",
-        Takes::Whole(0, crate::entities::MAX_ENTITIES as u64, ""),
+        Takes::Whole(0, crate::world::entities::MAX_ENTITIES as u64, ""),
     ),
     ("street_cell_peds", Takes::Whole(0, 64, "")),
     ("street_cell_vehicles", Takes::Whole(0, 64, "")),

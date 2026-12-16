@@ -1,0 +1,151 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! A seat's push stream (`LISTEN`): what the server sends a player on its own.
+use crate::{
+    app::Hub,
+    features,
+    net::connection::Link,
+    world::{self, decisions},
+};
+use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire, push};
+use std::time::{Duration, Instant};
+
+/// How often a push stream carries the world's clock (`romevi:world`).
+pub(crate) const CLOCK_EVERY: Duration = Duration::from_secs(60);
+
+/// What a push stream last sent of the world, to know when to send it again.
+#[derive(Default)]
+pub(crate) struct WorldSent {
+    /// When it was last sent.
+    pub(crate) at: Option<Instant>,
+    /// The owner's settings, the features and the player's place it was sent for.
+    pub(crate) with: Option<(world::Settings, features::Features, (u32, u64))>,
+    /// Something changed that the read above does not see: send it again.
+    pub(crate) stale: bool,
+}
+
+impl Hub {
+    /// `LISTEN <version>`: the push stream of the seat its connection holds. Everything the
+    /// server sends this player on its own goes here as soon as it is ready: the resources'
+    /// events and packets (through `resources::Service::listen`), and the world's clock when the
+    /// stream opens and every [`CLOCK_EVERY`]. The stream ends when its seat is freed or taken
+    /// back on another connection.
+    pub(crate) fn serve_listen<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        hello: &str,
+        link: &Link,
+    ) -> Result<(), Error> {
+        let mut fields = hello.split_whitespace().skip(1);
+        if fields.next() != Some(VERSION) {
+            return wire.write("ERROR version");
+        }
+        if fields.next().is_some() {
+            return wire.write("ERROR bad-frame");
+        }
+        let held = link.seat().filter(|(id, connection)| {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby
+                .seats
+                .get(id)
+                .is_some_and(|seat| seat.connection == *connection && seat.left.is_none())
+        });
+        let Some((id, connection)) = held else {
+            return wire.write("ERROR key");
+        };
+        // The stream's own channel: the server's orders and the resources' frames both go in.
+        let (send, pushed) = std::sync::mpsc::channel();
+        if let Ok(mut streams) = self.streams.lock() {
+            streams.insert(id, (connection, send.clone()));
+        }
+        if let Some(service) = self.resources.get() {
+            service.listen(id, connection, send)?;
+        }
+        let result = self.serve_pushes(&mut wire, id, connection, &pushed);
+        if let Ok(mut streams) = self.streams.lock()
+            && streams
+                .get(&id)
+                .is_some_and(|(open, _)| *open == connection)
+        {
+            streams.remove(&id);
+        }
+        result
+    }
+
+    /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups,
+    /// then the world's event whenever it is due and everything that comes on `pushed`, until
+    /// the seat is no longer this connection's or the channel closes.
+    pub(crate) fn serve_pushes<S: Duplex>(
+        &self,
+        wire: &mut Wire<S>,
+        id: PlayerId,
+        connection: u64,
+        pushed: &std::sync::mpsc::Receiver<decisions::Outgoing>,
+    ) -> Result<(), Error> {
+        use decisions::Outgoing;
+        use std::sync::mpsc::RecvTimeoutError;
+        wire.write("LISTENING")?;
+        if let Some(groups) = self.relations_event() {
+            wire.write(&format!("EVENTS {}", groups.token()?))?;
+        }
+        let mut world = WorldSent::default();
+        loop {
+            self.push_world(wire, id, &mut world)?;
+            match pushed.recv_timeout(push::SEAT_CHECK_EVERY) {
+                Ok(Outgoing::Events(tokens)) => {
+                    wire.write(&format!("EVENTS {}", tokens.join(" ")))?;
+                }
+                Ok(Outgoing::Packets(bytes)) => {
+                    wire.write_with_bytes(&format!("DATA {}", bytes.len()), &bytes)?;
+                }
+                // Sent at the top of the loop, at once.
+                Ok(Outgoing::World) => world.stale = true,
+                Err(RecvTimeoutError::Timeout) => {
+                    let still = {
+                        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                        lobby.seats.get(&id).is_some_and(|seat| {
+                            seat.connection == connection && seat.left.is_none()
+                        })
+                    };
+                    if !still {
+                        return Ok(());
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            }
+        }
+    }
+
+    /// The world's event and the features' on `id`'s push stream, when they are due: never sent,
+    /// [`CLOCK_EVERY`] since the last time, marked stale, or the settings, the features or the
+    /// player's place changed. Without a world service nothing is written.
+    pub(crate) fn push_world<S: Duplex>(
+        &self,
+        wire: &mut Wire<S>,
+        id: PlayerId,
+        sent: &mut WorldSent,
+    ) -> Result<(), Error> {
+        let settings = self.world_settings();
+        let features = self.features();
+        let (place, stamp) = self.place_of(id);
+        let now = (settings, features, stamp);
+        let due = sent.stale
+            || sent.with != Some(now)
+            || sent.at.is_none_or(|at| at.elapsed() >= CLOCK_EVERY);
+        if !due {
+            return Ok(());
+        }
+        if let Some(world) = self.world.get() {
+            let event = world.event_in(settings, &place)?;
+            let present = features.event(world::now())?;
+            wire.write(&format!("EVENTS {} {}", event.token()?, present.token()?))?;
+        }
+        *sent = WorldSent {
+            at: Some(Instant::now()),
+            with: Some(now),
+            stale: false,
+        };
+        Ok(())
+    }
+}

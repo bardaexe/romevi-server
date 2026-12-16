@@ -15,7 +15,7 @@ fn bind(capacity: usize) -> Server {
 }
 
 /// `JOIN`, keeping only the seat (not its token).
-fn join<'a>(shared: &'a Shared, frame: &str) -> Result<Member<'a>, Error> {
+fn join<'a>(shared: &'a Hub, frame: &str) -> Result<Member<'a>, Error> {
     shared.join(frame).map(|(member, _)| member)
 }
 
@@ -72,7 +72,7 @@ fn sync_in(epoch: u64, sequence: u32, x: f32, model: u64) -> Vec<u8> {
 }
 
 /// Send a sync as `member`; the view it is answered with.
-fn send(shared: &Shared, member: &Member<'_>, bytes: &[u8]) -> romevi_session::state::View {
+fn send(shared: &Hub, member: &Member<'_>, bytes: &[u8]) -> romevi_session::state::View {
     let answer = shared
         .sync(
             &Requester {
@@ -87,7 +87,7 @@ fn send(shared: &Shared, member: &Member<'_>, bytes: &[u8]) -> romevi_session::s
 }
 
 /// Where the server keeps each player, in join order.
-fn positions(shared: &Shared) -> Vec<f32> {
+fn positions(shared: &Hub) -> Vec<f32> {
     shared
         .lobby
         .lock()

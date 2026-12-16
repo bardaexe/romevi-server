@@ -10,14 +10,14 @@ use std::sync::Weak;
 use romevi_script::mlua::{self, Lua};
 use romevi_session::PlayerId;
 
-use crate::Shared;
-use crate::buckets::Lockdown;
+use crate::app::Hub;
+use crate::world::routing::Lockdown;
 
 use super::entity_api::{entity, server};
 
 /// The primitives of the `Bucket` class (`romevi-script/src/api/bucket.lua`): what it needs of
 /// the routing buckets, by number. The class checks its arguments; these trust them.
-pub(super) fn primitives(lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
+pub(super) fn primitives(lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
     let p = romevi_script::primitives(lua)?;
     let w = world.clone();
     p.set(

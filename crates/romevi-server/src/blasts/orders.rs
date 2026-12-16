@@ -40,9 +40,9 @@ use serde_json::{Value, json};
 use super::{
     Book, EXPLOSION_RANGE, FIRE_RANGE, MAX_CLAIM_SCALE, PROJECTILE_RANGE, distance, path_distance,
 };
+use crate::app::{Hub, Lobby, Requester};
 use crate::fights::{self, Death};
-use crate::referee::{self, Decisions};
-use crate::{Lobby, Requester, Shared};
+use crate::{referee, world::decisions::Decisions};
 
 pub(crate) const EXPLOSION: &str = "romevi:explosion";
 pub(crate) const PROJECTILE: &str = "romevi:projectile";
@@ -85,7 +85,7 @@ fn event(name: &str, body: Value) -> Option<Event> {
     Event::new(name, vec![body]).ok()
 }
 
-impl Shared {
+impl Hub {
     /// Whether `id` is in the server's world (its seat taken, its game in the world, spawned
     /// where the server spawns).
     fn blast_in_world(&self, lobby: &Lobby, id: PlayerId) -> bool {
@@ -234,7 +234,7 @@ impl Shared {
         }
         if let Some(id) = wrecked {
             crate::driving::told(
-                vec![crate::entities::Happening::Destroyed { entity: id }],
+                vec![crate::world::entities::Happening::Destroyed { entity: id }],
                 &mut decisions,
             );
         }

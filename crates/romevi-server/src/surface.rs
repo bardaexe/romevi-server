@@ -218,7 +218,7 @@ pub fn check_config_line(line: &str) -> anyhow::Result<()> {
 const CONFIG_FOLDER: &str = "romevi-config-line-";
 
 /// The most entities the server keeps, all resources and players together.
-pub const MAX_ENTITIES: usize = crate::entities::MAX_ENTITIES;
+pub const MAX_ENTITIES: usize = crate::world::entities::MAX_ENTITIES;
 
 /// What a shared-world setting is when nothing sets it, as the server reads it.
 pub fn world_setting_default(name: &str) -> Option<String> {
@@ -230,11 +230,11 @@ pub fn world_setting_default(name: &str) -> Option<String> {
         "population_traffic" => world.traffic.to_string(),
         "telemetry" => if world.telemetry { "on" } else { "off" }.to_owned(),
         "hit_rewind_ms" => crate::fights::DEFAULT_REWIND_MS.to_string(),
-        "vehicle_abandon_seconds" => seconds(crate::entities::DEFAULT_ABANDON),
-        "ped_dead_remove_seconds" => seconds(crate::entities::DEFAULT_DEAD),
+        "vehicle_abandon_seconds" => seconds(crate::world::entities::DEFAULT_ABANDON),
+        "ped_dead_remove_seconds" => seconds(crate::world::entities::DEFAULT_DEAD),
         "routing_bucket_idle_seconds" => seconds(crate::buckets::DEFAULT_IDLE),
-        "resource_entity_limit" => crate::entities::DEFAULT_RESOURCE_LIMIT.to_string(),
-        "resource_ped_limit" => crate::entities::DEFAULT_RESOURCE_PEDS.to_string(),
+        "resource_entity_limit" => crate::world::entities::DEFAULT_RESOURCE_LIMIT.to_string(),
+        "resource_ped_limit" => crate::world::entities::DEFAULT_RESOURCE_PEDS.to_string(),
         "street_cell_peds" => crate::streets::DEFAULT_CELL_PEDS.to_string(),
         "street_cell_vehicles" => crate::streets::DEFAULT_CELL_VEHICLES.to_string(),
         "street_player_peds" => crate::streets::DEFAULT_PLAYER_PEDS.to_string(),

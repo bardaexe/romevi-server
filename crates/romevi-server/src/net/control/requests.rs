@@ -1,0 +1,265 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The requests of a control stream whose seat it holds.
+use crate::{
+    app::{Hub, Lobby, Requester},
+    net::{
+        connection::{keep_gap, refusal},
+        control::Member,
+    },
+};
+use romevi_quic::Close;
+use romevi_session::{Duplex, Error, FREE_ROAM, MODE, PLAYER_ROLE, PlayerId, Wire};
+use std::{sync::atomic::Ordering, time::Instant};
+
+impl Hub {
+    /// The requests of a control stream whose seat `member` holds.
+    pub(crate) fn serve_requests<S: Duplex>(
+        &self,
+        wire: &mut Wire<S>,
+        member: &Member<'_>,
+    ) -> Result<(), Error> {
+        let mut last = Instant::now();
+        loop {
+            let frame = wire.read_next()?;
+            if let Some(removed) = self.removals.take(member.connection) {
+                return wire.write(&refusal(&removed));
+            }
+            keep_gap(&mut last);
+            if self.requires_launcher() {
+                let live = {
+                    let lobby = self.lobby.lock().map_err(|_| Error::Launcher)?;
+                    lobby
+                        .seats
+                        .get(&member.id)
+                        .is_some_and(|seat| self.lease_live(seat))
+                };
+                if !live {
+                    wire.write("ERROR launcher")?;
+                    self.hang_up(member.connection, Close::Launcher);
+                    return Ok(());
+                }
+            }
+            if !self.holds_seat(member.id, member.connection) {
+                return Ok(());
+            }
+            if frame.split_whitespace().next() == Some("PUSH") {
+                if !self.take_push(wire, member, &frame)? {
+                    return Ok(());
+                }
+                continue;
+            }
+            let answer = self.request(member, &frame);
+            wire.write(&answer.unwrap_or_else(|error| refusal(&error)))?;
+        }
+    }
+
+    /// `PUSH <length>` and its bytes, answered. False when the stream must end (what follows the
+    /// frame cannot be read as frames).
+    pub(crate) fn take_push<S: Duplex>(
+        &self,
+        wire: &mut Wire<S>,
+        member: &Member<'_>,
+        frame: &str,
+    ) -> Result<bool, Error> {
+        let mut fields = frame.split_whitespace().skip(1);
+        let length = fields.next().and_then(|field| field.parse::<usize>().ok());
+        let Some(length) =
+            length.filter(|length| (1..=romevi_session::packet::MAX_PACKET).contains(length))
+        else {
+            wire.write("ERROR bad-frame")?;
+            return Ok(false);
+        };
+        if fields.next().is_some() {
+            wire.write("ERROR bad-frame")?;
+            return Ok(false);
+        }
+        let packet = wire.read_bytes(length)?;
+        let asking = Requester {
+            id: member.id,
+            connection: member.connection,
+        };
+        let handled = match self.own_packet(&asking, &packet) {
+            Some(handled) => handled,
+            None => match self.resources.get() {
+                Some(service) => service.push(member.id, member.connection, packet),
+                None => Err(Error::Resource),
+            },
+        };
+        match handled {
+            Ok(()) => wire.write("OK")?,
+            Err(error) => wire.write(&refusal(&error))?,
+        }
+        Ok(true)
+    }
+
+    /// Whether the connection numbered `connection` still holds `id`'s seat.
+    pub(crate) fn holds_seat(&self, id: PlayerId, connection: u64) -> bool {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby
+            .seats
+            .get(&id)
+            .is_some_and(|seat| seat.connection == connection)
+    }
+
+    /// One control-stream request of `member`.
+    pub(crate) fn request(&self, member: &Member<'_>, frame: &str) -> Result<String, Error> {
+        self.request_for(
+            &Requester {
+                id: member.id,
+                connection: member.connection,
+            },
+            frame,
+        )
+    }
+
+    /// Whether `asking`'s connection still acts for its seat: it holds it, the seat has not
+    /// ended, and (when required) its lease is live.
+    pub(crate) fn acts_for(&self, asking: &Requester) -> Result<(), Error> {
+        let lobby = self.lobby.lock().map_err(|_| Error::Key)?;
+        let seat = lobby
+            .seats
+            .get(&asking.id)
+            .filter(|seat| seat.connection == asking.connection && seat.left.is_none())
+            .ok_or(Error::Key)?;
+        if self.requires_launcher() && !self.lease_live(seat) {
+            return Err(Error::Launcher);
+        }
+        Ok(())
+    }
+
+    /// One control-stream request: the answer line.
+    pub(crate) fn request_for(&self, asking: &Requester, frame: &str) -> Result<String, Error> {
+        self.acts_for(asking)?;
+        let mut fields = frame.split_whitespace();
+        let first = fields.next();
+        if matches!(first, Some("RESOURCES" | "EVENT")) {
+            return match self.resources.get() {
+                Some(service) => service.frame(asking.id, asking.connection, frame),
+                None if frame == "RESOURCES" => Ok("RESOURCES 0".to_owned()),
+                None => Err(Error::Resource),
+            };
+        }
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        self.expire_lobby(&mut lobby);
+        match first {
+            Some("POLL") if fields.next().is_none() => Ok(self.encode_state(&lobby)),
+            Some("LOADED") => {
+                let epoch: u64 = fields
+                    .next()
+                    .and_then(|field| field.parse().ok())
+                    .ok_or(Error::BadFrame)?;
+                if fields.next() != Some(FREE_ROAM) {
+                    debug!(
+                        "player",
+                        "player {} reported its world without free roam",
+                        asking.id.get()
+                    );
+                    return Err(Error::Story);
+                }
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                // A report for an older world changes nothing.
+                if epoch == lobby.world_epoch {
+                    let name = lobby.name(asking.id);
+                    if let Some(seat) = lobby.seats.get_mut(&asking.id) {
+                        if seat.loaded.is_none() {
+                            info!(
+                                "player",
+                                "{name} (player {}) is in free roam",
+                                asking.id.get()
+                            );
+                        }
+                        seat.loaded = Some(epoch);
+                    }
+                }
+                Ok("OK".to_owned())
+            }
+            _ => Err(Error::BadFrame),
+        }
+    }
+
+    /// The roster: who is on the server.
+    pub(crate) fn state(&self, viewer: Option<PlayerId>) -> Result<String, Error> {
+        // Everyone reads the same roster; what differs per player travels in views.
+        let _ = viewer;
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(self.encode_state(&lobby))
+    }
+
+    /// `STATE <mode> <revision> <world epoch> <capacity>` and ` <id>:<role>:<name>` for every
+    /// player, in id order, seats in grace included.
+    pub(crate) fn encode_state(&self, lobby: &Lobby) -> String {
+        use std::fmt::Write as _;
+        let mut line = format!(
+            "STATE {MODE} {} {} {}",
+            lobby.revision,
+            lobby.world_epoch,
+            self.capacity.load(Ordering::Acquire)
+        );
+        for player in lobby.players.values() {
+            let _ = write!(line, " {}:{PLAYER_ROLE}:{}", player.id.get(), player.name);
+        }
+        line
+    }
+
+    /// A packet that is the server's own (a shot, a vehicle's, a blast claim), handled: none
+    /// when it is the resources'.
+    pub(crate) fn own_packet(
+        &self,
+        member: &Requester,
+        packet: &[u8],
+    ) -> Option<Result<(), Error>> {
+        use romevi_session::packet::ToServer;
+        Some(match ToServer::decode(packet).ok()? {
+            claim @ (ToServer::Explosion(_)
+            | ToServer::Projectile(_)
+            | ToServer::Fire(_)
+            | ToServer::Burning { .. }
+            | ToServer::Hooks { .. }) => {
+                return self.blast_claim(member, &claim);
+            }
+            ToServer::Shot {
+                seen,
+                weapon,
+                origin,
+                direction,
+                hit,
+                shooter,
+            } => self.shot(member, seen, weapon, (origin, direction), hit, shooter),
+            ToServer::Propose {
+                reference,
+                model,
+                position,
+                rotation,
+                velocity,
+                engine,
+                body,
+                flags,
+                seat,
+            } => self.propose(
+                member,
+                reference,
+                model,
+                romevi_session::entity::Body {
+                    position,
+                    rotation,
+                    velocity,
+                    engine,
+                    body,
+                    flags,
+                },
+                seat,
+            ),
+            ToServer::Seat { entity, seat } => self.ask_seat(member, entity, seat),
+            ToServer::Leave { entity } => self.left_vehicle(member, entity),
+            ToServer::TaskEnded { entity, number } => self.task_ended(member, entity, number),
+            ToServer::Take { entity } => self.take_pickup(member, entity),
+            ToServer::Street { entities } => self.propose_street(member, &entities),
+            ToServer::Appearance { entities } => self.street_appearance(member, &entities),
+            _ => return None,
+        })
+    }
+}

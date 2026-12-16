@@ -48,7 +48,7 @@
 //!   none: its games are told it is empty, with no cells ([`Limits::CLOSED`]), so each removes
 //!   its own population. A bucket in `strict` lockdown takes no proposal.
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, status};
 use romevi_session::packet::{Ambient, Appearance, MAX_APPEARANCES, MAX_STREET_PROPOSALS};
@@ -56,9 +56,10 @@ use romevi_session::resource::Event;
 use romevi_session::{DRIVER, Error, MAX_SEAT, PlayerId};
 use serde_json::json;
 
-use crate::entities::{self, CELL, Happening, Origin, Presence, Refusal, Registry};
-use crate::referee::Decisions;
-use crate::{Requester, Shared};
+use crate::app::{Hub, Requester};
+use crate::world::decisions::Decisions;
+use crate::world::entities::limits::Limits;
+use crate::world::entities::{self, CELL, Happening, Origin, Presence, Refusal, Registry};
 
 /// A player's game populates the cells within this (from the player to the cell's nearest
 /// point).
@@ -93,50 +94,6 @@ pub(crate) const fn relevant(kind: Kind) -> f32 {
     match kind {
         Kind::Ped => 250.0,
         Kind::Vehicle | Kind::Object => entities::RELEVANT_RADIUS,
-    }
-}
-
-/// How full the streets may be: a cell, and what one game simulates. All zero: the streets
-/// are not shared.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Limits {
-    pub cell_peds: u16,
-    pub cell_vehicles: u16,
-    pub player_peds: u16,
-    pub player_vehicles: u16,
-    /// A routing bucket without population: its streets are empty.
-    pub closed: bool,
-}
-
-impl Limits {
-    /// A routing bucket without population: nobody populates a cell, nothing is shared, and
-    /// its games remove their own population.
-    pub(crate) const CLOSED: Self = Self {
-        cell_peds: 0,
-        cell_vehicles: 0,
-        player_peds: 0,
-        player_vehicles: 0,
-        closed: true,
-    };
-
-    /// Whether the streets are shared at all: the owner's cell limits, not a routing bucket's
-    /// population (`street_cell_peds 0` and `street_cell_vehicles 0` turn sharing off whatever
-    /// a resource does to a bucket).
-    pub(crate) fn on(&self) -> bool {
-        self.cell_peds > 0 || self.cell_vehicles > 0
-    }
-
-    /// Whether games populate cells of the streets.
-    fn populates(&self) -> bool {
-        !self.closed && self.on()
-    }
-
-    /// A cell's limit and a game's, for `kind`.
-    fn of(&self, kind: Kind) -> (usize, usize) {
-        match kind {
-            Kind::Ped => (self.cell_peds.into(), self.player_peds.into()),
-            _ => (self.cell_vehicles.into(), self.player_vehicles.into()),
-        }
     }
 }
 
@@ -187,7 +144,7 @@ impl Cells {
     pub(crate) fn assign(
         &mut self,
         players: &[Presence],
-        routing: &crate::buckets::Routing,
+        routing: &crate::world::routing::Routing,
         limits: Limits,
     ) -> Vec<Happening> {
         let limits_in = |bucket: u32| {
@@ -419,7 +376,7 @@ fn settle_one(
     }
     registry.hand(id, Some(player));
     if let Some((vehicle, seat)) = seat
-        && let Err(code) = registry.sit_ped(id, vehicle, seat)
+        && let Err(code) = registry.sit_ped(id, vehicle, seat, Instant::now())
     {
         registry.remove(id);
         return Err(code);
@@ -483,7 +440,7 @@ fn with_their_cars(proposals: &[Ambient], refused: &mut BTreeSet<u32>) {
     refused.extend(people);
 }
 
-impl Shared {
+impl Hub {
     /// `SetStreetModelAllowed(model, allowed)` from `resource`: a model it keeps out of the
     /// streets, or lets back. `None`: every model it refused (it stopped).
     pub(crate) fn set_street_model_allowed(

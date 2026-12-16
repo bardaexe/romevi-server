@@ -9,7 +9,7 @@ use std::{
     time::Instant,
 };
 
-use crate::{Link, Server, Shared};
+use crate::{Server, app::Hub, net::Link};
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use romevi_voice::VoiceError;
 
@@ -31,7 +31,7 @@ impl Server {
     }
 }
 
-impl Shared {
+impl Hub {
     /// Starts the relay at `radius`. `taken` is what to say when another caller turned voice
     /// on first.
     fn switch_voice_on(&self, radius: f32, taken: &str) -> anyhow::Result<()> {

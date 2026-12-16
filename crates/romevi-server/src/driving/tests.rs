@@ -258,7 +258,7 @@ fn a_seated_player_who_leaves_the_server_gives_up_the_car() {
         .create_vehicle("test", MODEL, &Body::at([0.0; 3], 0.0))
         .unwrap();
     let now = Instant::now();
-    let presence = |id: u64, active: bool| crate::entities::Presence {
+    let presence = |id: u64, active: bool| crate::world::entities::Presence {
         id: romevi_session::PlayerId::new(id),
         position: Some([0.0; 3]),
         active,
@@ -270,7 +270,7 @@ fn a_seated_player_who_leaves_the_server_gives_up_the_car() {
         .sit(player, car, DRIVER, None, true, now)
         .unwrap();
     let happened = lobby.entities.maintain(now, &[presence(1, false)], None);
-    assert!(happened.contains(&crate::entities::Happening::Left {
+    assert!(happened.contains(&crate::world::entities::Happening::Left {
         player,
         entity: car,
         seat: DRIVER

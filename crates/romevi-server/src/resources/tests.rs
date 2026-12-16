@@ -1074,7 +1074,7 @@ fn a_resource_s_rules_carry_its_name_and_a_stopping_one_s_are_not_taken() {
         ]
     );
     host.console("stop arena").unwrap();
-    // Its rules went with it (`Shared::resource_stopped`); what its stop handler set is not
+    // Its rules went with it (`Hub::resource_stopped`); what its stop handler set is not
     // taken, but an order is.
     assert_eq!(owners(host.outgoing()), [("arena".to_owned(), "explode")]);
 }
@@ -1775,7 +1775,7 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
             4660,
             [100.0, 200.0, 30.0],
             true,
-            crate::entities::Orphan::Keep
+            crate::world::entities::Orphan::Keep
         )
     );
     let event = |name: &str, body: serde_json::Value| Event::new(name, vec![body]).unwrap();
@@ -1996,7 +1996,7 @@ fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
     .encode(None);
     shared
         .sync(
-            &crate::Requester {
+            &crate::app::Requester {
                 id,
                 connection: member.connection,
             },

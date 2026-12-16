@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Peds that resources create (phase 4 of `docs/design/SERVER-AUTHORITY.md`), the server's side.
-//! They are registry entities (`crate::entities`), simulated by a nearby player's game; what the
+//! They are registry entities (`crate::world::entities`), simulated by a nearby player's game; what the
 //! server decides of them travels in the views ([`PedDetail`]): weapon, relationship group,
 //! invincibility, and the task a resource gave, which the simulating game runs.
 //!
@@ -38,14 +38,13 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped, ped_flag};
-use romevi_session::resource::Event;
-use romevi_session::{Error, PlayerId};
+use romevi_session::{Error, PlayerId, resource::Event};
 use serde_json::{Value, json};
 
-use crate::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
+use crate::app::{Hub, Lobby, Requester};
 use crate::fights::{self, Fighter};
-use crate::referee::{self, Decisions};
-use crate::{Lobby, Requester, Shared};
+use crate::world::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
+use crate::{referee, world::decisions::Decisions};
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";
 pub(crate) const PED_DIED: &str = "romevi:pedDied";
@@ -272,7 +271,7 @@ pub(crate) fn created(
     .map(|event| (0, event))
 }
 
-impl Shared {
+impl Hub {
     /// How many entities, and peds, one resource may have in the world:
     /// `resource_entity_limit` and `resource_ped_limit`.
     pub(crate) fn resource_limits(&self) -> (usize, usize) {
@@ -413,7 +412,8 @@ impl Shared {
             match &task {
                 Task::EnterVehicle { vehicle, seat } => {
                     let before = lobby.entities.seat_of(holder(id));
-                    lobby.entities.sit_ped(id, *vehicle, *seat)?;
+                    let now = Instant::now();
+                    lobby.entities.sit_ped(id, *vehicle, *seat, now)?;
                     if let Some((from, from_seat)) =
                         before.filter(|before| *before != (*vehicle, *seat))
                     {
@@ -478,7 +478,7 @@ impl Shared {
     ) -> Result<(), Refusal> {
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby.entities.sit_ped(id, vehicle, seat)?;
+            lobby.entities.sit_ped(id, vehicle, seat, Instant::now())?;
         }
         self.give_task(id, Task::Stand)
     }

@@ -240,3 +240,41 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/natives.rs` (`RUNNING_NAMES`, `RUNNING`, `CALLING`, `running_name`, `running`, `native_fault`, `described`, `fault_ending`, `faulted`) | `romevi-client/src/natives/fault.rs` |
 | `romevi-client/src/natives.rs` (`Trace`, `TRACE`) | `romevi-client/src/natives/trace.rs` |
 | `romevi-client/src/natives.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/natives/handles.rs` |
+| `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
+| `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
+| `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |
+| `romevi-server/src/lib.rs`: `Lobby`, `Seat`, `Handover`, `GRACE` | `src/app/lobby.rs` (to `src/world/roster.rs` once the seat's connection side is split off) |
+| `romevi-server/src/lib.rs`: `clock`, `sync`, `answer_sync` | `src/app/ops/sync.rs` |
+| `romevi-server/src/lib.rs`: `accept` | `src/net/accept.rs` |
+| `romevi-server/src/lib.rs`: `Link`, `Links`, `word`, `StreamSlot`, `serve_connection`, `ordinary_end`, `keep_gap`, `refusal`, `MAX_STREAM_WORKERS`, `MIN_REQUEST_GAP`, `bind`, `unbind`, `hang_up`, `seat_of`, `serve_wire`, `serve_stream`, `authenticate` | `src/net/connection.rs` |
+| `romevi-server/src/lib.rs`: `Member`, `serve_session`, `unspelled` | `src/net/control/mod.rs` |
+| `romevi-server/src/lib.rs`: `signed_in`, `join` | `src/net/control/join.rs` |
+| `romevi-server/src/lib.rs`: `resume`, `resume_token`, `seat_by_token` | `src/net/control/resume.rs` |
+| `romevi-server/src/lib.rs`: `serve_requests`, `take_push`, `holds_seat`, `request`, `acts_for`, `request_for`, `state`, `encode_state`, `own_packet` | `src/net/control/requests.rs` |
+| `romevi-server/src/lib.rs`: `serve_listen`, `serve_pushes`, `push_world`, `WorldSent`, `CLOCK_EVERY` | `src/net/push.rs` |
+| `romevi-server/src/lib.rs`: `serve_files`, `files_request`, `blob`, `FilesAnswer`, `FilesOpen` | `src/net/files.rs` |
+| `romevi-server/src/lib.rs`: `Load` | `src/net/load.rs` |
+| `romevi-server/src/lib.rs`: `MAX_SYNC` | `src/datagrams.rs` |
+| `romevi-server/src/lib.rs`: `key_matches` | `src/token.rs` |
+| `romevi-server/src/lobby_tests.rs`, `quic_tests.rs`, `stream_tests.rs` | `src/net/tests/lobby.rs`, `quic.rs`, `stream.rs` |
+| `romevi-server/src/console.rs`: `Catalog`, `ResourceState`, `State` | `src/app/catalog.rs` (still `romevi_server::console::{Catalog, ResourceState, State}`) |
+| `romevi-server/src/world.rs` | `src/world/service.rs` (`crate::world::{Service, Settings, now}` re-exported) |
+| `romevi-server/src/resources/host.rs`: `Outgoing` | `src/world/decisions.rs` |
+| `romevi-server/src/referee.rs`: `Decisions` | `src/world/decisions.rs` |
+| `romevi-server/src/buckets.rs`: `Routing`, `Bucket`, `Clock`, `Lockdown`, `Sky`, `Place` and the clock's constants | `src/world/routing.rs` (`Sky` sits with the routing that uses it, not in `world/buckets/`); their three pure tests `src/world/routing/tests.rs` |
+| `romevi-server/src/streets.rs`: `Limits` | `src/entities/limits.rs` (then `src/world/entities/limits.rs`) |
+| `romevi-server/src/entities.rs`: `Lifetimes` | `src/entities/limits.rs` (then `src/world/entities/limits.rs`) |
+| `romevi-server/src/entities.rs`: module documentation, the constants | `src/world/entities/mod.rs` |
+| `romevi-server/src/entities.rs`: `Orphan`, `Origin`, `Refusal`, `Removal`, `Life`, `Pickup`, `Entity`, `Happening`, `is_ped`, `holder` | `src/world/entities/entity.rs` |
+| `romevi-server/src/entities.rs`: `Registry`, `newer` and the registry's own methods (`create`, `create_with`, `change`, `remove`, `index`, ...) | `src/world/entities/registry.rs` |
+| `romevi-server/src/entities.rs`: `Sat`, `Occupant`, `Registry::{sit_ped, seat_of, sit, may_sit, leave, observe}` | `src/world/entities/seats.rs` |
+| `romevi-server/src/entities.rs`: `Load`, `Registry::{simulated_by, hand, report, destroyed, wreck_reported, choose}` | `src/world/entities/simulate.rs` |
+| `romevi-server/src/entities.rs`: `Presence`, `Registry::{due, maintain, take_out}` | `src/world/entities/upkeep.rs` |
+| `romevi-server/src/entities.rs`: `Placed`, `Nearby`, `cell_of`, `cell`, `distance`, `Registry::{in_cell, near}` | `src/world/entities/grid.rs` |
+| `romevi-server/src/entities/limits.rs`, `entities/tests.rs` | `src/world/entities/limits.rs`, `src/world/entities/tests.rs` |
+| `romevi-server/src/views.rs`: module documentation, the radii constants | `src/world/views/mod.rs` |
+| `romevi-server/src/views.rs`: `radii`, `budget` | `src/world/views/budget.rs` |
+| `romevi-server/src/views.rs`: `Candidate`, `candidates` | `src/world/views/candidates.rs` |
+| `romevi-server/src/views.rs`: `Viewer`, `Header`, `distance` | `src/world/views/viewer.rs` |
+| `romevi-server/src/views.rs`: `mod tests` | `src/world/views/tests.rs` |
+| `romevi-server/src/validate.rs` | `src/world/motion.rs` |

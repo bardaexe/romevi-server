@@ -18,7 +18,7 @@
 //!   loot) is first put to `Player.OnMoneyChanging`, which may refuse it.
 //! - **The console's `money`** ([`command`]) shows and changes a connected player's balances;
 //!   players allowed `command.money` may run it too.
-use crate::Shared;
+use crate::app::Hub;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -430,7 +430,7 @@ pub(crate) struct Proposal {
     pub cause: Cause,
 }
 
-impl Shared {
+impl Hub {
     /// The balances. A server given no world file keeps them in memory.
     pub(crate) fn money(&self) -> &Store {
         self.money.get_or_init(|| {
@@ -536,7 +536,7 @@ pub(crate) fn dollars(amount: i64) -> String {
 /// `money <player> [cash|bank set|add|remove <amount>]`, as the console or a player allowed
 /// `command.money` typed it (without the name), `by` whom (for the log): what to show, or why
 /// not.
-pub(crate) fn command(shared: &Shared, args: &[&str], by: &str) -> Result<String, String> {
+pub(crate) fn command(shared: &Hub, args: &[&str], by: &str) -> Result<String, String> {
     const USAGE: &str = "use money <player> or money <player> cash|bank set|add|remove <amount>";
     let player = args
         .first()

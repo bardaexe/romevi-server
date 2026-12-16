@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Objects that resources create (phase 4 of `docs/design/SERVER-AUTHORITY.md`): props, doors
-//! and pickups, the server's side. They are registry entities (`crate::entities`) of kind
+//! and pickups, the server's side. They are registry entities (`crate::world::entities`) of kind
 //! object, whose detail ([`ObjectDetail`]) says what they are for.
 //!
 //! - **Props.** Physical, simulated by a nearby game like a vehicle nobody drives, or frozen
@@ -31,10 +31,10 @@ use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
 use serde_json::json;
 
+use crate::app::{Hub, Lobby, Requester};
 use crate::driving::Pending;
-use crate::entities::{self, Refusal};
-use crate::referee::Decisions;
-use crate::{Lobby, Requester, Shared};
+use crate::world::decisions::Decisions;
+use crate::world::entities::{self, Refusal};
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
 const PICKUP: &str = "romevi:pickup";
@@ -132,7 +132,7 @@ pub(crate) fn taken(
     }
 }
 
-impl Shared {
+impl Hub {
     /// `CreateObject` and the like: an object for `role` at `at`, made by `resource`. A
     /// pickup comes back `respawn` after it is taken (none: it leaves the world).
     pub(crate) fn create_object(
