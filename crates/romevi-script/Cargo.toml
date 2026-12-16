@@ -1,19 +1,27 @@
+# The resource runtime: Lua 5.4 states in a sandbox, their scheduler, exports and the API.
+lints.workspace = true
+
 [package]
 name = "romevi-script"
 description = "Sandboxed Lua 5.4 resources for ROME VI clients and servers"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
 license = "LicenseRef-ROMEVI-1.0"
-publish.workspace = true
+edition = { workspace = true }
+rust-version = { workspace = true }
+version = { workspace = true }
+publish = { workspace = true }
 
 [dependencies]
-romevi-session = { path = "../romevi-session" }
-mlua = { version = "0.11", features = ["lua54", "vendored", "serialize", "send"] }
-serde = { version = "1", features = ["derive"] }
+# Bundles, manifests, packets and the words of the wire.
+romevi-session.path = "../romevi-session"
+# Values that cross between resources, pages and the game as JSON.
 serde_json = "1"
-thiserror.workspace = true
+serde = { version = "1", features = ["derive"] }
+# The error derive the workspace shares.
+thiserror = { workspace = true }
+# Requests the `Http` class makes.
 ureq = "3"
 
-[lints]
-workspace = true
+# Lua 5.4, built from source; tables map to serde values, and states move between threads.
+[dependencies.mlua]
+version = "0.11"
+features = ["send", "serialize", "vendored", "lua54"]

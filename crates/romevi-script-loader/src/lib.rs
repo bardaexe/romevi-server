@@ -140,39 +140,78 @@ pub struct Plugin {
     _library: libloading::Library,
 }
 
+/// Map the runtime module at `path` into the process.
+fn open(path: &Path) -> Result<libloading::Library, Error> {
+    // SAFETY: the trusted-module boundary. The owner selects a trusted local module (never one
+    // a server sent), and its ABI version is checked next, before anything else of it is used.
+    let library = unsafe { libloading::Library::new(path) };
+    library.map_err(Error::Library)
+}
+
+/// The five C entry points of a runtime module, copied out of its symbol table.
+struct Entries {
+    abi_version: AbiVersion,
+    create: Create,
+    submit: Submit,
+    read: Read,
+    destroy: Destroy,
+}
+
+impl Entries {
+    /// Look each entry point up by its C name; the first one missing fails them all.
+    ///
+    /// # Safety
+    /// Each symbol must have the type `romevi_script.h` declares, and `library` must stay
+    /// loaded for as long as the pointers are used.
+    unsafe fn find(library: &libloading::Library) -> Result<Self, libloading::Error> {
+        /// # Safety
+        /// As for [`Entries::find`], for the one symbol `name`.
+        unsafe fn pointer<T: Copy>(
+            library: &libloading::Library,
+            name: &[u8],
+        ) -> Result<T, libloading::Error> {
+            // SAFETY: the caller vouches for the symbol's type and the library's lifetime.
+            unsafe { library.get::<T>(name) }.map(|symbol| *symbol)
+        }
+        // SAFETY: the caller's guarantees cover each of the five.
+        unsafe {
+            Ok(Self {
+                abi_version: pointer(library, b"romevi_script_abi_version\0")?,
+                create: pointer(library, b"romevi_script_create\0")?,
+                submit: pointer(library, b"romevi_script_request\0")?,
+                read: pointer(library, b"romevi_script_read\0")?,
+                destroy: pointer(library, b"romevi_script_destroy\0")?,
+            })
+        }
+    }
+
+    /// A new instance whose natives go through `bridge`: none when the module speaks another
+    /// ABI than [`ABI_VERSION`] or refuses to make one (handle 0).
+    fn instance(&self, bridge: Option<NativeBridge>) -> Option<u64> {
+        // SAFETY: an entry point of the loaded module that takes nothing.
+        let version = unsafe { (self.abi_version)() };
+        if version != ABI_VERSION {
+            return None;
+        }
+        // SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
+        Some(unsafe { (self.create)(bridge) }).filter(|&handle| handle != 0)
+    }
+}
+
 impl Plugin {
     /// Load the runtime module at `path` and make an instance whose natives go through
     /// `bridge`.
     pub fn load(path: &Path, bridge: Option<NativeBridge>) -> Result<Self, Error> {
-        let path = path.canonicalize()?;
-        // SAFETY: the owner selects a trusted local module (never one a server sent), and its
-        // ABI version is checked before anything else of it is used.
-        let library = unsafe { libloading::Library::new(&path)? };
-        // SAFETY: the symbols have the types `romevi_script.h` gives them; the pointers are
-        // used only while `library` stays loaded, which `Plugin` keeps.
-        let (version, create, request, read, destroy) = unsafe {
-            (
-                *library.get::<AbiVersion>(b"romevi_script_abi_version\0")?,
-                *library.get::<Create>(b"romevi_script_create\0")?,
-                *library.get::<Submit>(b"romevi_script_request\0")?,
-                *library.get::<Read>(b"romevi_script_read\0")?,
-                *library.get::<Destroy>(b"romevi_script_destroy\0")?,
-            )
-        };
-        // SAFETY: a function of the loaded module that takes nothing.
-        if unsafe { version() } != ABI_VERSION {
-            return Err(Error::Abi);
-        }
-        // SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
-        let handle = unsafe { create(bridge) };
-        if handle == 0 {
-            return Err(Error::Abi);
-        }
+        let library = open(&path.canonicalize()?)?;
+        // SAFETY: `romevi_script.h` gives these symbols these types, and `library` moves into
+        // the `Plugin`, which outlives every use of the pointers.
+        let entries = unsafe { Entries::find(&library) }?;
+        let handle = entries.instance(bridge).ok_or(Error::Abi)?;
         Ok(Self {
             handle,
-            request,
-            read,
-            destroy,
+            request: entries.submit,
+            read: entries.read,
+            destroy: entries.destroy,
             _library: library,
         })
     }

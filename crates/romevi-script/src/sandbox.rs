@@ -219,18 +219,21 @@ impl Sandbox {
 
     /// Run `bytes` (Lua source; bytecode is refused) to the end as a new thread.
     pub fn exec(&self, bytes: &[u8], name: &str) -> mlua::Result<()> {
-        let function = self
-            .lua
-            .load(bytes)
-            .set_mode(mlua::ChunkMode::Text)
-            .set_name(name)
-            .into_function()?;
-        let thread = self.lua.create_thread(function)?;
-        self.resume(&thread, mlua::MultiValue::new())?;
-        if thread.status() == mlua::ThreadStatus::Resumable {
-            return Err(mlua::Error::runtime("top-level code cannot yield"));
+        let main = self.lua.create_thread(self.text_chunk(bytes, name)?)?;
+        self.resume(&main, mlua::MultiValue::default())?;
+        // A chunk that is still resumable stopped at a yield instead of at its end.
+        match main.status() {
+            mlua::ThreadStatus::Resumable => {
+                Err(mlua::Error::runtime("top-level code cannot yield"))
+            }
+            _ => Ok(()),
         }
-        Ok(())
+    }
+
+    /// `source` compiled as Lua text under the chunk name `chunk`; precompiled chunks fail.
+    fn text_chunk(&self, source: &[u8], chunk: &str) -> mlua::Result<mlua::Function> {
+        let named = self.lua.load(source).set_name(chunk);
+        named.set_mode(mlua::ChunkMode::Text).into_function()
     }
 }
 
@@ -281,5 +284,23 @@ mod tests {
                 "=test",
             )
             .unwrap();
+    }
+
+    #[test]
+    fn exec_runs_text_to_its_end_and_refuses_a_yield_or_bytecode() {
+        let sandbox = Sandbox::new().unwrap();
+        let yielded = sandbox
+            .exec(b"coroutine.yield(1)", "=main.lua")
+            .unwrap_err();
+        assert!(
+            yielded.to_string().contains("top-level code cannot yield"),
+            "{yielded}"
+        );
+        // A precompiled chunk (it starts with the escape byte) does not load.
+        assert!(sandbox.exec(b"\x1bLua\x54\x00", "=main.lua").is_err());
+        // Errors come back as they are, under the chunk's name.
+        let failed = sandbox.exec(b"error('no')", "=main.lua").unwrap_err();
+        assert!(failed.to_string().contains("main.lua:1: no"), "{failed}");
+        sandbox.exec(b"local done = true", "=main.lua").unwrap();
     }
 }

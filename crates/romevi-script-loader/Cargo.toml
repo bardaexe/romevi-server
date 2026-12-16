@@ -1,18 +1,22 @@
+# The host side of the in-game runtime: opens the owner's runtime module and talks to it.
+lints.workspace = true
+
 [package]
 name = "romevi-script-loader"
 description = "Host loader for the optional ROME VI Lua runtime DLL"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
 license = "LicenseRef-ROMEVI-1.0"
-publish.workspace = true
+edition = { workspace = true }
+rust-version = { workspace = true }
+version = { workspace = true }
+publish = { workspace = true }
 
 [dependencies]
-romevi-session = { path = "../romevi-session" }
+# Opens the module and finds its five C entry points.
 libloading = "0.8"
-serde = { version = "1", features = ["derive"] }
+# Functions, keys and pages as the packets carry them.
+romevi-session.path = "../romevi-session"
+# Requests go out and replies come back as JSON.
 serde_json = "1"
-thiserror.workspace = true
-
-[lints]
-workspace = true
+serde = { version = "1", features = ["derive"] }
+# The loader's `Error`.
+thiserror = { workspace = true }
