@@ -480,7 +480,6 @@ impl Host { // B-f stub
     }
 
     pub fn flush(&mut self) { todo!("B-f §2.13 flush") }
-
     /// A game's UI report, checked by the registry against the world as it is now.
     /// The players as the UI registry sees them, read again: where they are, alive, spawned,
     /// their bucket.

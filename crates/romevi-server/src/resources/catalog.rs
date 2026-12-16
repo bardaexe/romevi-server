@@ -143,7 +143,6 @@ pub(super) struct Loaded {
 }
 
 #[cfg(test)] pub(super) fn load_selected(root: &Path, names: &[String]) -> Loaded { todo!("B-f §5.2 load_selected") }
-
 pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -> Loaded { todo!("B-f §5.3 load_with_assets") }
 fn mebibytes(bytes: usize) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
