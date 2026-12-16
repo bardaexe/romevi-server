@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 
 use romevi_session::entity::{Kind, status};
+use romevi_session::order::{Appearances, Order, StreetAnswer};
 use romevi_session::packet::{Ambient, MAX_APPEARANCES};
 use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
@@ -16,9 +17,7 @@ use crate::world::decisions::Decisions;
 use crate::world::entities::Refusal;
 use crate::world::entities::limits::Limits;
 use crate::world::roster::Requester;
-use crate::world::streets::{
-    ANSWER, APPEARANCE, Answer, Asked, STREET_ENTITY, appearances, settle, with_their_cars,
-};
+use crate::world::streets::{Answer, Asked, STREET_ENTITY, appearances, settle, with_their_cars};
 use crate::world::{Moment, World};
 
 impl<L> World<L> {
@@ -146,28 +145,22 @@ impl<L> World<L> {
         let bucket = self.entities.bucket_of(member.id);
         let looks = appearances(&self.entities, bucket, ids);
         let mut decisions = Decisions::default();
-        if let Ok(event) = Event::new(APPEARANCE, vec![json!({ "looks": looks })]) {
-            decisions.order([member.id], &event);
-        }
+        decisions.order([member.id], &Order::Appearances(Appearances { looks }));
         Ok(decisions)
     }
 }
 
-/// `romevi:street` to `player`'s game.
+/// The answer to `player`'s proposals, to their game.
 pub(crate) fn street_answer(player: PlayerId, answers: Vec<Answer>) -> Decisions {
     let (mut accepted, mut refused) = (Vec::new(), Vec::new());
     for answer in answers {
         match answer {
-            Answer::Accepted(reference, id) => accepted.push(json!([reference, id.get()])),
-            Answer::Refused(reference, code) => refused.push(json!([reference, code as u32])),
+            Answer::Accepted(reference, id) => accepted.push((reference, id.get())),
+            Answer::Refused(reference, code) => refused.push((reference, code as u32)),
         }
     }
     let mut decisions = Decisions::default();
-    if let Ok(event) = Event::new(
-        ANSWER,
-        vec![json!({"accepted": accepted, "refused": refused})],
-    ) {
-        decisions.order([player], &event);
-    }
+    let order = Order::StreetAnswer(StreetAnswer { accepted, refused });
+    decisions.order([player], &order);
     decisions
 }

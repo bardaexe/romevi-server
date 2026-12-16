@@ -73,7 +73,7 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
             && events
                 .iter()
-                .any(|event| event.name == world::fights::DAMAGE)
+                .any(|event| event.name == romevi_session::order::DAMAGE)
         {
             break;
         }
@@ -443,7 +443,7 @@ fn waits(
                 Some(Pushed::Events(events))
                     if events
                         .iter()
-                        .any(|event| event.name == world::fights::DAMAGE) =>
+                        .any(|event| event.name == romevi_session::order::DAMAGE) =>
                 {
                     break;
                 }

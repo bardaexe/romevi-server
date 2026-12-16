@@ -153,14 +153,14 @@ pub struct BlastRefused {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Proposal {
     pub reference: u32,
-    pub entity: u64,
+    pub entity: u32,
     pub code: u32,
 }
 
 /// The answer to the seat the player asked for: granted, or refused with `code`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Seat {
-    pub entity: u64,
+    pub entity: u32,
     pub seat: i8,
     pub granted: bool,
     pub code: u32,
@@ -169,7 +169,7 @@ pub struct Seat {
 /// A resource put the player in `seat` of `entity`; none: out of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeatOrder {
-    pub entity: u64,
+    pub entity: u32,
     pub seat: Option<i8>,
 }
 
@@ -184,7 +184,7 @@ pub struct Relationships {
 /// The answer to a pickup the player claimed: granted, or refused with `code`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pickup {
-    pub entity: u64,
+    pub entity: u32,
     pub granted: bool,
     pub code: u32,
 }
@@ -206,7 +206,7 @@ pub struct Streets {
 /// Which proposals were taken, `(reference, entity)`, and which refused, `(reference, code)`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StreetAnswer {
-    pub accepted: Vec<(u32, u64)>,
+    pub accepted: Vec<(u32, u32)>,
     pub refused: Vec<(u32, u32)>,
 }
 
@@ -214,5 +214,5 @@ pub struct StreetAnswer {
 /// none a dirt not known.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Appearances {
-    pub looks: Vec<(u64, u32, Option<f32>)>,
+    pub looks: Vec<(u32, u32, Option<f32>)>,
 }

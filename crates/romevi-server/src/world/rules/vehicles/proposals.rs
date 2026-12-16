@@ -7,6 +7,7 @@
 use std::time::Instant;
 
 use romevi_session::entity::{EntityId, Kind};
+use romevi_session::order::{Order, Proposal, Seat};
 use romevi_session::resource::Event;
 use romevi_session::{DRIVER, Error};
 use serde_json::json;
@@ -16,7 +17,7 @@ use crate::world::entities::{self, Happening, Origin, Refusal};
 use crate::world::roster::Requester;
 use crate::world::rules::told;
 use crate::world::vehicles::{
-    CREATED, ENTERING, PROPOSAL, Pending, SEAT, VEHICLE_PROPOSED, entered, event, model_value,
+    CREATED, ENTERING, Pending, VEHICLE_PROPOSED, entered, event, model_value,
 };
 use crate::world::{Moment, World};
 
@@ -49,19 +50,20 @@ impl Pending {
     /// The answer when it is refused.
     pub(crate) fn refused(&self, code: Refusal, decisions: &mut Decisions) {
         let answer = match self {
-            Self::Propose { reference, .. } => event(
-                PROPOSAL,
-                json!({"reference": reference, "entity": 0, "code": code as u32}),
-            ),
-            Self::Seat { entity, seat, .. } => event(
-                SEAT,
-                json!({"entity": entity.get(), "seat": seat, "granted": false, "code": code as u32}),
-            ),
+            Self::Propose { reference, .. } => Order::Proposal(Proposal {
+                reference: *reference,
+                entity: 0,
+                code: code as u32,
+            }),
+            Self::Seat { entity, seat, .. } => Order::Seat(Seat {
+                entity: entity.get(),
+                seat: *seat,
+                granted: false,
+                code: code as u32,
+            }),
             Self::Pickup { entity, .. } => crate::world::objects::answer(*entity, Some(code)),
         };
-        if let Some(answer) = answer {
-            decisions.order([self.player()], &answer);
-        }
+        decisions.order([self.player()], &answer);
     }
 }
 
@@ -170,12 +172,13 @@ impl<L> World<L> {
                 match self.entities.sit(*player, *entity, *seat, at, false, now) {
                     Err(code) => pending.refused(code, decisions),
                     Ok(sat) => {
-                        if let Some(answer) = event(
-                            SEAT,
-                            json!({"entity": entity.get(), "seat": seat, "granted": true, "code": 0}),
-                        ) {
-                            decisions.order([*player], &answer);
-                        }
+                        let answer = Order::Seat(Seat {
+                            entity: entity.get(),
+                            seat: *seat,
+                            granted: true,
+                            code: 0,
+                        });
+                        decisions.order([*player], &answer);
                         if let Some((before, _)) = sat.from.filter(|(id, _)| id != entity) {
                             let seat = sat.from.map_or(0, |(_, seat)| seat);
                             told(
@@ -231,12 +234,12 @@ impl<L> World<L> {
             self.name(*player),
             player.get()
         );
-        if let Some(answer) = event(
-            PROPOSAL,
-            json!({"reference": reference, "entity": id.get(), "code": 0}),
-        ) {
-            decisions.order([*player], &answer);
-        }
+        let answer = Order::Proposal(Proposal {
+            reference: *reference,
+            entity: id.get(),
+            code: 0,
+        });
+        decisions.order([*player], &answer);
         decisions.resources.extend(
             event(
                 CREATED,

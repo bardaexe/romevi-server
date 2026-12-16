@@ -37,23 +37,15 @@ use romevi_session::{Player, PlayerId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
-/// The events the world raises or hears by name, between the server, the games and the
-/// resources: the reference lists them (`crate::reference::events`).
+/// The events the world tells the resources by name (its orders to games are
+/// `romevi_session::order`'s): the reference lists them (`crate::reference::events`).
 pub(crate) const EVENTS: &[&str] = &[
-    service::WORLD,
-    features::EVENT,
     buckets::CLOSED,
-    fights::orders::DAMAGE,
-    fights::orders::REFUSED,
     fights::orders::PLAYER_DAMAGED,
     fights::orders::PLAYER_DIED,
     blasts::orders::EXPLOSION,
     blasts::orders::PROJECTILE,
     blasts::orders::FIRE,
-    blasts::orders::REFUSED,
-    vehicles::PROPOSAL,
-    vehicles::SEAT,
-    vehicles::SEAT_ORDER,
     vehicles::VEHICLE_PROPOSED,
     vehicles::ENTERING,
     vehicles::ENTERED,
@@ -66,15 +58,10 @@ pub(crate) const EVENTS: &[&str] = &[
     peds::PED_DIED,
     peds::TASK_ENDED,
     peds::PED_LEFT_VEHICLE,
-    peds::RELATIONSHIPS,
     objects::PICKING_UP,
-    objects::PICKUP,
     objects::COLLECTED,
     objects::RESPAWNED,
-    streets::STREETS,
     streets::STREET_ENTITY,
-    streets::ANSWER,
-    streets::APPEARANCE,
     gameui::DIALOG_ANSWERED,
 ];
 

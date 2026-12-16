@@ -5,7 +5,7 @@
 
 use super::{EVENTS, Host};
 use crate::world::decisions::Outgoing;
-use romevi_session::{FRAME_LIMIT, push, resource::Event};
+use romevi_session::{FRAME_LIMIT, Order, push};
 use std::sync::mpsc;
 
 impl Host {
@@ -35,24 +35,24 @@ impl Host {
         }
     }
 
-    /// Sends what waits for player `id` to its stream `to`: the events, then the packets.
+    /// Sends what waits for player `id` to its stream `to`: the orders, then the packets.
     /// False when the stream is gone.
     pub(super) fn flush_to(&mut self, id: u64, to: &mpsc::Sender<Outgoing>) -> bool {
-        let waiting: Vec<Event> = self
+        let waiting: Vec<Order> = self
             .queues
             .get_mut(&id)
             .map(|queue| queue.drain(..).collect())
             .unwrap_or_default();
         let mut batch: Vec<String> = Vec::new();
         let mut size = EVENTS.len();
-        for event in waiting {
-            let Ok(token) = event.token() else {
+        for order in waiting {
+            let Ok(token) = order.to_event().and_then(|event| event.token()) else {
                 continue;
             };
             if EVENTS.len() + 1 + token.len() > FRAME_LIMIT {
                 warn!(
                     "event",
-                    "an event for player {id} is too large to send; it was dropped"
+                    "an order for player {id} is too large to send; it was dropped"
                 );
                 continue;
             }

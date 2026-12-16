@@ -90,7 +90,7 @@ fn orders_to(decisions: &Decisions, to: u64) -> Vec<&str> {
         .orders
         .iter()
         .filter(|(id, _)| id.get() == to)
-        .map(|(_, event)| event.name.as_str())
+        .map(|(_, order)| order.name())
         .collect()
 }
 
@@ -249,9 +249,10 @@ fn streets_a_model_kept_out_is_refused_as_the_resources_refusal() {
     assert!(world.street_events(&asked).is_empty());
     let decisions = world.settle_street(asked, &BTreeSet::new(), Limits::default(), moment(now));
     assert_eq!(orders_to(&decisions, 1), ["romevi:street"]);
-    let answer = &decisions.orders[0].1.args[0];
-    assert_eq!(answer["refused"][0][0], 4);
-    assert_eq!(answer["refused"][0][1], Refusal::Resource as u32);
+    let romevi_session::Order::StreetAnswer(answer) = &decisions.orders[0].1 else {
+        panic!("the streets' answer");
+    };
+    assert_eq!(answer.refused[0], (4, Refusal::Resource as u32));
     // Let back, it is no longer refused by model.
     world.set_street_model_allowed("traffic", None, true);
     assert!(!world.street_model_refused(MODEL));

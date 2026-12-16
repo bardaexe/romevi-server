@@ -12,8 +12,8 @@ use romevi_session::packet::ToServer;
 use romevi_session::{Action, Combat, DRIVER, Pushed, Transform};
 
 use crate::world::blasts::MAX_CLAIMS_PER_SECOND;
-use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE, REFUSED};
-use crate::{Server, ServerOptions, world::fights::DAMAGE};
+use crate::{Server, ServerOptions};
+use romevi_session::order::{BLAST_REFUSED, DAMAGE, EXPLOSION, FIRE, PROJECTILE};
 
 const ROCKET: u32 = 4;
 const MOLOTOV: u32 = 3;
@@ -104,7 +104,7 @@ fn two_games(server: &Server) -> (Connection, Connection) {
     (thrower, victim)
 }
 
-const ORDERS: [&str; 5] = [EXPLOSION, PROJECTILE, FIRE, REFUSED, DAMAGE];
+const ORDERS: [&str; 5] = [EXPLOSION, PROJECTILE, FIRE, BLAST_REFUSED, DAMAGE];
 
 /// The next blast or damage order on a push stream, if one comes within `wait`.
 fn next_order(
@@ -169,7 +169,7 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
     // A detonation of a launch that ended already is refused; only the thrower hears it.
     thrower.push(&ToServer::Explosion(detonation)).unwrap();
     let (name, refused) = order(&thrower_stream);
-    assert_eq!(name, REFUSED);
+    assert_eq!(name, BLAST_REFUSED);
     assert_eq!(refused["claim"], "explosion");
     assert_eq!(refused["code"], Refusal::Projectile as u32);
 
@@ -329,7 +329,7 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
     // Drain the car's damage order on the thrower's stream first.
     let refused = loop {
         let (name, body) = order(&thrower_stream);
-        if name == REFUSED {
+        if name == BLAST_REFUSED {
             break body;
         }
     };
@@ -487,7 +487,7 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     thrower.push(&ToServer::Burning { burning: true }).unwrap();
     let refused = orders_within(&thrower_stream, Duration::from_millis(300))
         .into_iter()
-        .find(|(name, _)| name == REFUSED)
+        .find(|(name, _)| name == BLAST_REFUSED)
         .expect("refused");
     assert_eq!(refused.1["claim"], "fire");
     assert_eq!(refused.1["code"], Refusal::Forbidden as u32);
@@ -519,7 +519,7 @@ fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
     let refused = |stream: &romevi_link::Listener| {
         orders_within(stream, Duration::from_millis(300))
             .into_iter()
-            .find(|(name, _)| name == REFUSED)
+            .find(|(name, _)| name == BLAST_REFUSED)
             .map(|(_, body)| body)
     };
     // Not by a game that does not simulate it, nor a vehicle that does not exist.

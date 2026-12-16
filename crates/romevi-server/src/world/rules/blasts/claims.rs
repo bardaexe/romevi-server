@@ -4,6 +4,7 @@
 //! A game's blast claims (`blast.explosion`, `blast.projectile`, `blast.fire`, `blast.burning`,
 //! `game.hooks`), judged and decided.
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch, Refusal};
+use romevi_session::order::{Claim, Order, Projectile};
 use romevi_session::packet::ToServer;
 use romevi_session::{Error, PlayerId};
 use serde_json::json;
@@ -57,7 +58,7 @@ impl<L: Sight> World<L> {
                 Ok((flight, vehicle))
             });
         match judged {
-            Err(refusal) => refuse(&mut decisions, member.id, "explosion", refusal, 0),
+            Err(refusal) => refuse(&mut decisions, member.id, Claim::Explosion, refusal, 0),
             Ok((flight, vehicle)) => {
                 // The vehicle is a wreck, as the claimer's game has it.
                 let wrecked = vehicle.filter(|id| self.entities.wreck_reported(*id) == Ok(true));
@@ -104,7 +105,7 @@ impl<L: Sight> World<L> {
             Err(refusal) => refuse(
                 &mut decisions,
                 member.id,
-                "projectile",
+                Claim::Projectile,
                 refusal,
                 u64::from(claim.id),
             ),
@@ -114,18 +115,14 @@ impl<L: Sight> World<L> {
                     self.blast_audience(bucket, Some(member.id), moment.requires_spawn, |place| {
                         path_distance(place, claim.at, claim.velocity) <= PROJECTILE_RANGE
                     });
-                if let Some(order) = event(
-                    PROJECTILE,
-                    json!({
-                        "id": id,
-                        "owner": member.id.get(),
-                        "weapon": claim.weapon,
-                        "at": claim.at,
-                        "velocity": claim.velocity,
-                    }),
-                ) {
-                    decisions.order(audience, &order);
-                }
+                let order = Order::Projectile(Projectile {
+                    id,
+                    owner: member.id.get(),
+                    weapon: claim.weapon,
+                    at: claim.at,
+                    velocity: claim.velocity,
+                });
+                decisions.order(audience, &order);
                 if let Some(told) = event(
                     PROJECTILE,
                     json!({
@@ -173,7 +170,7 @@ impl<L: Sight> World<L> {
                 _ => Ok(()),
             });
         match judged {
-            Err(refusal) => refuse(&mut decisions, member.id, "fire", refusal, 0),
+            Err(refusal) => refuse(&mut decisions, member.id, Claim::Fire, refusal, 0),
             Ok(()) => {
                 let owner = claim.own.then_some(member.id);
                 match target {
@@ -223,7 +220,7 @@ impl<L: Sight> World<L> {
             Some(place) => Ok(place),
         };
         match judged {
-            Err(refusal) => refuse(&mut decisions, member.id, "fire", refusal, 0),
+            Err(refusal) => refuse(&mut decisions, member.id, Claim::Fire, refusal, 0),
             Ok(place) => {
                 if self.blasts.report_burning(member.id, true, moment.now) {
                     let bucket = self.blast_bucket(Some(member.id));

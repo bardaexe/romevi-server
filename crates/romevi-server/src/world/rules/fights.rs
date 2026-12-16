@@ -6,6 +6,7 @@
 use std::time::Instant;
 
 use romevi_session::entity::EntityId;
+use romevi_session::order::{Damage, Order, Refused};
 use romevi_session::packet::Hit;
 use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
@@ -13,8 +14,7 @@ use serde_json::json;
 
 use crate::world::decisions::Decisions;
 use crate::world::fights::{
-    self, Claim, DAMAGE, Death, FULL_HEALTH_POINTS, Fighter, PLAYER_DAMAGED, REFUSED, Refusal,
-    Shot, died, part,
+    self, Claim, Death, FULL_HEALTH_POINTS, Fighter, PLAYER_DAMAGED, Refusal, Shot, died, part,
 };
 use crate::world::roster::{Requester, Sight};
 use crate::world::{Moment, World};
@@ -98,20 +98,17 @@ impl<L: Sight> World<L> {
             .set(health, now)
             .ok_or("dead (player:Spawn brings them back), or not a number")?;
         let watchers = self.watchers(id, id);
-        if let Ok(event) = Event::new(
-            DAMAGE,
-            vec![json!({
-                "target": id.get(),
-                "attacker": 0,
-                "weapon": 0,
-                "damage": 0.0,
-                "health": health,
-                "dead": killed,
-                "bone": 0,
-            })],
-        ) {
-            decisions.order(watchers, &event);
-        }
+        let order = Order::Damage(Damage {
+            target: id.get(),
+            attacker: 0,
+            weapon: 0,
+            damage: 0.0,
+            health,
+            dead: killed,
+            bone: 0,
+            cause: None,
+        });
+        decisions.order(watchers, &order);
         if killed {
             died(
                 &mut decisions,
@@ -240,12 +237,11 @@ impl<L: Sight> World<L> {
     ) -> Result<(), Error> {
         match verdict {
             Err(refusal) => {
-                if let Ok(event) = Event::new(
-                    REFUSED,
-                    vec![json!({"target": hit.target, "code": refusal as u32})],
-                ) {
-                    decisions.order([claimant], &event);
-                }
+                let order = Order::Refused(Refused {
+                    target: hit.target,
+                    code: refusal as u32,
+                });
+                decisions.order([claimant], &order);
             }
             Ok(points) => match EntityId::new(hit.target) {
                 Some(ped) => self.hurt_ped(
@@ -287,20 +283,17 @@ impl<L: Sight> World<L> {
             seat.standing
                 .harm(amount, Some(PlayerId::new(attacker)), weapon, now);
         let watchers = self.watchers(target, claimant);
-        if let Ok(event) = Event::new(
-            DAMAGE,
-            vec![json!({
-                "target": target.get(),
-                "attacker": attacker,
-                "weapon": weapon,
-                "damage": amount,
-                "health": health,
-                "dead": killed,
-                "bone": hit.bone,
-            })],
-        ) {
-            decisions.order(watchers, &event);
-        }
+        let order = Order::Damage(Damage {
+            target: target.get(),
+            attacker,
+            weapon,
+            damage: amount,
+            health,
+            dead: killed,
+            bone: hit.bone,
+            cause: None,
+        });
+        decisions.order(watchers, &order);
         if let Ok(event) = Event::new(
             PLAYER_DAMAGED,
             vec![json!({

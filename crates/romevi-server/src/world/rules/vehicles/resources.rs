@@ -7,13 +7,13 @@ use std::time::Instant;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{EntityId, Kind, status};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::world::World;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Refusal, Removal};
 use crate::world::rules::told;
-use crate::world::vehicles::{DESTROYED, SEAT_ORDER, entered, event};
+use crate::world::vehicles::{DESTROYED, entered, event, seat_order};
 
 /// The engine health a wreck has: the game's own floor.
 const WRECKED_ENGINE: f32 = -4000.0;
@@ -54,21 +54,15 @@ impl<L> World<L> {
             return Err(Refusal::Absent);
         }
         let sat = self.entities.sit(player, id, seat, None, true, now)?;
-        if let Some(order) = event(SEAT_ORDER, json!({"entity": id.get(), "seat": seat})) {
-            decisions.order([player], &order);
-        }
+        decisions.order([player], &seat_order(id, Some(seat)));
         for happening in &sat.happenings {
             if let Happening::Left {
                 player: displaced,
                 entity,
                 ..
             } = happening
-                && let Some(order) = event(
-                    SEAT_ORDER,
-                    json!({"entity": entity.get(), "seat": Value::Null}),
-                )
             {
-                decisions.order([*displaced], &order);
+                decisions.order([*displaced], &seat_order(*entity, None));
             }
         }
         if let Some((before, from_seat)) = sat.from.filter(|(before, _)| *before != id) {
@@ -106,12 +100,7 @@ impl<L> World<L> {
         }
         let (entity, seat) = self.entities.leave(player)?;
         let mut decisions = Decisions::default();
-        if let Some(order) = event(
-            SEAT_ORDER,
-            json!({"entity": entity.get(), "seat": Value::Null}),
-        ) {
-            decisions.order([player], &order);
-        }
+        decisions.order([player], &seat_order(entity, None));
         told(
             vec![Happening::Left {
                 player,

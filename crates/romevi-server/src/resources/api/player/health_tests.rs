@@ -97,7 +97,7 @@ fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
     assert_eq!(
         ordered
             .iter()
-            .find(|event| event.name == crate::world::fights::DAMAGE)
+            .find(|event| event.name == romevi_session::order::DAMAGE)
             .map(|event| event.args[0]["health"].clone()),
         Some(serde_json::json!(120.0))
     );

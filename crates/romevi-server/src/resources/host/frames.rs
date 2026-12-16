@@ -5,12 +5,10 @@
 //! what waits for their game.
 
 use super::{Host, WorldAction};
-use crate::resources::{
-    catalog::{self, Bundle},
-    entry,
-};
+use crate::resources::catalog::{self, Bundle};
 use romevi_session::{
     Error, FRAME_LIMIT,
+    order::Spawned,
     packet::{self},
     resource::{self, Event},
 };
@@ -88,12 +86,10 @@ impl Host {
         window.push_back(now);
         // Only the framework's own answer is taken: resources do not hear games'
         // events.
-        if event.name != entry::SPAWNED {
-            return Err(Error::BadFrame);
-        }
+        let spawned = Spawned::from_event(event).ok_or(Error::BadFrame)?;
         let prepared = self
             .entries
-            .acknowledgement(source, &event.args, now)
+            .acknowledgement(source, &spawned.token, now)
             .ok_or(Error::Resource)?;
         let connection = self.connections.get(&source).copied().unwrap_or(0);
         self.actions.push(WorldAction::Enter {

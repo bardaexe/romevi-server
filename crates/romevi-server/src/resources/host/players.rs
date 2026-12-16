@@ -8,6 +8,7 @@ use super::{Host, WorldAction};
 use crate::identity::moderation;
 use crate::resources::{api::player, entry};
 use romevi_script::ScriptPlayer;
+use romevi_session::order::{Order, SpawnTaken};
 use romevi_session::resource::{self, Event};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -116,13 +117,13 @@ impl Host {
         if !self.in_world.insert(source) {
             return;
         }
-        if let Some(event) = self.entries.send(source, Instant::now()) {
+        if let Some(order) = self.entries.send(source, Instant::now()) {
             debug!(
                 "player",
                 "{} · #{source} is in free roam: the spawn that waited is sent",
                 self.name(source)
             );
-            self.enqueue(source, event);
+            self.enqueue(source, order);
         }
     }
 
@@ -133,9 +134,9 @@ impl Host {
             .map_or_else(|| format!("player {id}"), |player| player.name.clone())
     }
 
-    /// Queue `event` for player `id`'s game. A full queue loses its oldest event, said on the
+    /// Queue `order` for player `id`'s game. A full queue loses its oldest order, said on the
     /// console. False when the player has no queue (not on the server).
-    pub(super) fn enqueue(&mut self, id: u64, event: Event) -> bool {
+    pub(super) fn enqueue(&mut self, id: u64, order: Order) -> bool {
         let Some(queue) = self.queues.get_mut(&id) else {
             return false;
         };
@@ -144,11 +145,11 @@ impl Host {
         {
             warn!(
                 "event",
-                "player {id}'s event queue is full; the oldest event ({}) was dropped",
-                dropped.name
+                "player {id}'s order queue is full; the oldest order ({}) was dropped",
+                dropped.name()
             );
         }
-        queue.push_back(event);
+        queue.push_back(order);
         true
     }
 
@@ -164,7 +165,10 @@ impl Host {
             self.name(source)
         );
         player::spawned(&self.book, source);
-        self.enqueue(source, event.clone());
+        let taken = Order::SpawnTaken(SpawnTaken {
+            token: prepared.token().to_owned(),
+        });
+        self.enqueue(source, taken);
         self.lifecycle(&event, source);
     }
 
@@ -255,12 +259,12 @@ impl Host {
             );
             return;
         }
-        if let Some(event) = self.entries.send(player, Instant::now()) {
+        if let Some(order) = self.entries.send(player, Instant::now()) {
             info!(
                 "player",
                 "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · #{player}"
             );
-            self.enqueue(player, event);
+            self.enqueue(player, order);
         }
     }
 

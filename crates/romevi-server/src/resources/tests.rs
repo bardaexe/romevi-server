@@ -128,7 +128,12 @@ pub(super) fn game_frame(
     let mut events: Vec<Event> = host
         .queues
         .get_mut(&1)
-        .map(|queue| queue.drain(..).collect())
+        .map(|queue| {
+            queue
+                .drain(..)
+                .map(|order| order.to_event().unwrap())
+                .collect()
+        })
         .unwrap_or_default();
     // What the scripts reported, as events of their name.
     events.extend(

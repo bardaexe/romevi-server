@@ -42,8 +42,9 @@ impl Hub {
         if !orders.is_empty()
             && let Ok(streams) = self.streams.lock()
         {
-            for (id, event) in orders {
-                if let (Some((_, stream)), Ok(token)) = (streams.get(&id), event.token()) {
+            for (id, order) in orders {
+                let token = order.to_event().and_then(|event| event.token());
+                if let (Some((_, stream)), Ok(token)) = (streams.get(&id), token) {
                     let _ = stream.send(Outgoing::Events(vec![token]));
                 }
             }
@@ -51,8 +52,8 @@ impl Hub {
         if !everyone.is_empty()
             && let Ok(streams) = self.streams.lock()
         {
-            for event in everyone {
-                let Ok(token) = event.token() else {
+            for order in everyone {
+                let Ok(token) = order.to_event().and_then(|event| event.token()) else {
                     continue;
                 };
                 for (_, stream) in streams.values() {

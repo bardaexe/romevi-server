@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 
 /// The name of the event that carries the world.
 pub const WORLD: &str = "romevi:world";
+/// The schema of the world a game reads.
+pub const SCHEMA: u32 = 2;
 /// Seconds in a day.
 const DAY: u32 = 86_400;
 
@@ -67,7 +69,7 @@ impl Environment {
         let world = self;
         let id_ok =
             world.id.len() == WORLD_ID_TEXT_LEN && world.id.bytes().all(|b| b.is_ascii_hexdigit());
-        if world.schema != 2
+        if world.schema != SCHEMA
             || !id_ok
             || world.seconds >= DAY
             || !world.crowd.is_finite()

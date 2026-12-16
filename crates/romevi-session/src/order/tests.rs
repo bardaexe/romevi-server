@@ -209,7 +209,7 @@ fn samples() -> Vec<(Order, Event)> {
             }),
             old(
                 PROPOSAL,
-                vec![json!({"reference": 7u32, "entity": 1_000_002u64, "code": 0})],
+                vec![json!({"reference": 7u32, "entity": 1_000_002u32, "code": 0})],
             ),
         ),
         (
@@ -222,7 +222,7 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 SEAT,
                 vec![
-                    json!({"entity": 1_000_002u64, "seat": -1i8, "granted": false,
+                    json!({"entity": 1_000_002u32, "seat": -1i8, "granted": false,
                     "code": 6u32}),
                 ],
             ),
@@ -234,7 +234,7 @@ fn samples() -> Vec<(Order, Event)> {
             }),
             old(
                 SEAT_ORDER,
-                vec![json!({"entity": 1_000_002u64, "seat": 0i8})],
+                vec![json!({"entity": 1_000_002u32, "seat": 0i8})],
             ),
         ),
         (
@@ -244,7 +244,7 @@ fn samples() -> Vec<(Order, Event)> {
             }),
             old(
                 SEAT_ORDER,
-                vec![json!({"entity": 1_000_002u64, "seat": Value::Null})],
+                vec![json!({"entity": 1_000_002u32, "seat": Value::Null})],
             ),
         ),
         (
@@ -268,7 +268,7 @@ fn samples() -> Vec<(Order, Event)> {
             }),
             old(
                 PICKUP,
-                vec![json!({"entity": 1_000_003u64, "granted": true, "code": 0})],
+                vec![json!({"entity": 1_000_003u32, "granted": true, "code": 0})],
             ),
         ),
         (
@@ -295,7 +295,7 @@ fn samples() -> Vec<(Order, Event)> {
             }),
             old(
                 STREET_ANSWER,
-                vec![json!({"accepted": [[1u32, 1_000_004u64]], "refused": [[2u32, 5u32]]})],
+                vec![json!({"accepted": [[1u32, 1_000_004u32]], "refused": [[2u32, 5u32]]})],
             ),
         ),
         (
@@ -305,8 +305,8 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 APPEARANCES,
                 vec![json!({"looks": [
-                    json!([1_000_004u64, 3u32, Some(7.5f32)]),
-                    json!([1_000_005u64, 0u32, Option::<f32>::None]),
+                    json!([1_000_004u32, 3u32, Some(7.5f32)]),
+                    json!([1_000_005u32, 0u32, Option::<f32>::None]),
                 ]})],
             ),
         ),

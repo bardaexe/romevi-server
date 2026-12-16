@@ -10,7 +10,7 @@ use crate::{
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire, push};
 use std::time::{Duration, Instant};
 
-/// How often a push stream carries the world's clock (`romevi:world`).
+/// How often a push stream carries the world's clock (`Order::World`).
 pub(crate) const CLOCK_EVERY: Duration = Duration::from_secs(60);
 
 /// What a push stream last sent of the world, to know when to send it again.
@@ -85,8 +85,8 @@ impl Hub {
         use decisions::Outgoing;
         use std::sync::mpsc::RecvTimeoutError;
         wire.write("LISTENING")?;
-        if let Some(groups) = self.world(|world| world.relations.event()) {
-            wire.write(&format!("EVENTS {}", groups.token()?))?;
+        if let Some(groups) = self.world(|world| world.relations.order()) {
+            wire.write(&format!("EVENTS {}", groups.to_event()?.token()?))?;
         }
         let mut world = WorldSent::default();
         loop {
@@ -137,8 +137,8 @@ impl Hub {
         }
         if let Some(world) = self.world_store.get() {
             let wall = crate::app::hub::wall_clock();
-            let event = world.event_in(settings, &place, wall)?;
-            let present = features.event(wall)?;
+            let event = world.order_in(settings, &place, wall).to_event()?;
+            let present = features.order(wall).to_event()?;
             wire.write(&format!("EVENTS {} {}", event.token()?, present.token()?))?;
         }
         *sent = WorldSent {

@@ -251,12 +251,15 @@ pub fn log_topics() -> Vec<(&'static str, &'static str)> {
     crate::log::TOPICS.to_vec()
 }
 
-/// The events the server raises or hears by name: the world's (between the server, the games
-/// and the resources) and the script host's. Each is a constant beside the code that uses it.
+/// The events the server raises or hears by name: what the world and the script host tell the
+/// resources (each a constant beside the code that uses it), and the orders to games and the
+/// games' answer (`romevi_session::order`).
 pub fn events() -> Vec<&'static str> {
     crate::world::EVENTS
         .iter()
         .chain(crate::resources::EVENTS)
+        .chain(&romevi_session::order::NAMES)
+        .chain(&[romevi_session::order::SPAWNED])
         .copied()
         .collect()
 }
@@ -430,7 +433,7 @@ mod tests {
         let unlisted: Vec<_> = written.difference(&listed).collect();
         assert!(
             unlisted.is_empty(),
-            "not in world::EVENTS or resources::EVENTS: {unlisted:?}"
+            "not in world::EVENTS, resources::EVENTS or the orders: {unlisted:?}"
         );
     }
 

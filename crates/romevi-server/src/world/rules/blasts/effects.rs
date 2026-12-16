@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use romevi_script::Blast;
 use romevi_session::PlayerId;
+use romevi_session::order::{self, Cause, Damage, Order};
 use serde_json::json;
 
 use super::{Boom, Timing};
@@ -35,18 +36,14 @@ impl<L: Sight> World<L> {
         let audience = self.blast_audience(bucket, except, requires_spawn, |place| {
             distance(place, at) <= FIRE_RANGE
         });
-        if let Some(order) = event(
-            FIRE,
-            json!({
-                "at": at,
-                "owner": id_or_zero(owner),
-                "player": id_or_zero(player),
-                "vehicle": vehicle.unwrap_or(0),
-                "weapon": weapon,
-            }),
-        ) {
-            decisions.order(audience, &order);
-        }
+        let order = Order::Fire(order::Fire {
+            at,
+            owner: id_or_zero(owner),
+            player: id_or_zero(player),
+            vehicle: vehicle.unwrap_or(0),
+            weapon,
+        });
+        decisions.order(audience, &order);
         if let Some(told) = event(
             FIRE,
             json!({
@@ -74,20 +71,16 @@ impl<L: Sight> World<L> {
         let audience = self.blast_audience(boom.bucket, except, spawn, |place| {
             distance(place, boom.at) <= EXPLOSION_RANGE
         });
-        if let Some(order) = event(
-            EXPLOSION,
-            json!({
-                "kind": boom.kind,
-                "at": boom.at,
-                "scale": boom.scale,
-                "owner": id_or_zero(boom.attacker),
-                "weapon": boom.weapon,
-                "projectile": boom.projectile,
-                "vehicle": boom.vehicle.unwrap_or(0),
-            }),
-        ) {
-            decisions.order(audience, &order);
-        }
+        let order = Order::Explosion(order::Explosion {
+            kind: boom.kind,
+            at: boom.at,
+            scale: boom.scale,
+            owner: id_or_zero(boom.attacker),
+            weapon: boom.weapon,
+            projectile: boom.projectile,
+            vehicle: boom.vehicle.unwrap_or(0),
+        });
+        decisions.order(audience, &order);
         if let Some(told) = event(
             EXPLOSION,
             json!({
@@ -118,7 +111,7 @@ impl<L: Sight> World<L> {
                 victim,
                 points,
                 (boom.attacker, boom.weapon),
-                "explosion",
+                Cause::Explosion,
                 (timing.moment.now, spawn),
             );
         }
@@ -159,7 +152,7 @@ impl<L: Sight> World<L> {
         victim: PlayerId,
         points: f32,
         (attacker, weapon): (Option<PlayerId>, u32),
-        cause: &str,
+        cause: Cause,
         (now, requires_spawn): (Instant, bool),
     ) {
         let Some(place) = self.blast_place(victim, requires_spawn) else {
@@ -178,21 +171,17 @@ impl<L: Sight> World<L> {
         let amount = points / crate::world::fights::FULL_HEALTH_POINTS * max;
         let (health, killed) = seat.standing.harm(amount, attacker, weapon, now);
         let watchers = self.watchers(victim, attacker.unwrap_or(victim));
-        if let Some(order) = event(
-            fights::DAMAGE,
-            json!({
-                "target": victim.get(),
-                "attacker": id_or_zero(attacker),
-                "weapon": weapon,
-                "damage": amount,
-                "health": health,
-                "dead": killed,
-                "bone": 0,
-                "cause": cause,
-            }),
-        ) {
-            decisions.order(watchers, &order);
-        }
+        let order = Order::Damage(Damage {
+            target: victim.get(),
+            attacker: id_or_zero(attacker),
+            weapon,
+            damage: amount,
+            health,
+            dead: killed,
+            bone: 0,
+            cause: Some(cause),
+        });
+        decisions.order(watchers, &order);
         if let Some(told) = event(
             fights::PLAYER_DAMAGED,
             json!({
@@ -202,7 +191,7 @@ impl<L: Sight> World<L> {
                 "health": health,
                 "bone": 0,
                 "part": null,
-                "cause": cause,
+                "cause": cause.as_str(),
             }),
         ) {
             decisions.resources.push((victim.get(), told));
@@ -342,7 +331,7 @@ impl<L: Sight> World<L> {
                 player,
                 points,
                 (owner, weapon),
-                "fire",
+                Cause::Fire,
                 (now, spawn),
             );
         }

@@ -49,7 +49,6 @@ pub(crate) const PED_DIED: &str = "romevi:pedDied";
 pub(crate) const TASK_ENDED: &str = "romevi:pedTaskEnded";
 /// To resources: a ped gave up its seat in a vehicle.
 pub(crate) const PED_LEFT_VEHICLE: &str = "romevi:pedLeftVehicle";
-pub(crate) const RELATIONSHIPS: &str = "romevi:relationships";
 pub(crate) const CREATED: &str = "romevi:entityCreated";
 /// The most relationship groups resources add, and the most relations they set.
 pub(crate) const MAX_GROUPS: usize = 256;

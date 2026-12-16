@@ -7,7 +7,8 @@
 use crate::resources::host::Host;
 use crate::resources::tests::{Fixture, player, seen};
 use romevi_session::{
-    Error,
+    Error, Order,
+    order::{self},
     resource::{self, Event},
 };
 
@@ -27,7 +28,7 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
     let names = |host: &Host| {
         host.queues[&1]
             .iter()
-            .map(|event| event.name.clone())
+            .map(|order| order.name().to_owned())
             .collect::<Vec<_>>()
     };
     // Hidden until confirmed; the game is told where, with a one-time token, once it is in
@@ -37,25 +38,27 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
             .iter()
             .any(|action| matches!(action, crate::resources::host::WorldAction::Despawn(1)))
     );
-    assert!(!names(&host).contains(&"romevi:spawn".to_owned()));
+    assert!(!names(&host).contains(&order::SPAWN.to_owned()));
     host.in_world(1, true);
     host.in_world(1, true);
     assert_eq!(
         names(&host)
             .iter()
-            .filter(|name| *name == "romevi:spawn")
+            .filter(|name| *name == order::SPAWN)
             .count(),
         1,
         "sent once"
     );
     let spawn = host.queues[&1]
         .iter()
-        .find(|event| event.name == "romevi:spawn")
-        .cloned()
+        .find_map(|order| match order {
+            Order::Spawn(spawn) => Some(spawn.clone()),
+            _ => None,
+        })
         .expect("spawn sent");
     // 90 degrees, which the game takes in radians.
-    let heading = spawn.args[0]["heading"].as_f64().unwrap();
-    assert_eq!(spawn.args[0]["x"].as_f64(), Some(1.0));
+    let heading = spawn.heading;
+    assert_eq!(spawn.x, 1.0);
     assert!(
         (heading - std::f64::consts::FRAC_PI_2).abs() < 1e-6,
         "{heading}"
@@ -70,7 +73,11 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
         host.frame(1, &answer(serde_json::json!("not-the-token"))),
         Err(Error::Resource)
     ));
-    assert_eq!(host.frame(1, &answer(spawn.args[1].clone())).unwrap(), "OK");
+    assert_eq!(
+        host.frame(1, &answer(serde_json::json!(spawn.token)))
+            .unwrap(),
+        "OK"
+    );
     let prepared = host
         .outgoing()
         .into_iter()
@@ -86,7 +93,7 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
     host.entered(1, &prepared);
     host.outgoing();
     assert!(
-        names(&host).ends_with(&["romevi:playerSpawned".to_owned()]),
+        names(&host).ends_with(&[order::SPAWN_TAKEN.to_owned()]),
         "{:?}",
         names(&host)
     );
@@ -102,7 +109,7 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
             .any(|action| matches!(action, crate::resources::host::WorldAction::Despawn(1)))
     );
     assert!(matches!(
-        host.frame(1, &answer(spawn.args[1].clone())),
+        host.frame(1, &answer(serde_json::json!(spawn.token))),
         Err(Error::Resource)
     ));
 }
@@ -125,12 +132,9 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
     }
     assert!(matches!(host.frame(1, &ping), Err(Error::Rate)));
 
-    let queue = |host: &mut Host, event: Event| host.queues.get_mut(&1).unwrap().push_back(event);
-    for n in 0..20 {
-        queue(
-            &mut host,
-            Event::new("note", vec![serde_json::json!(n)]).unwrap(),
-        );
+    let queue = |host: &mut Host, order: Order| host.queues.get_mut(&1).unwrap().push_back(order);
+    for amount in 0..20 {
+        queue(&mut host, Order::Armour(order::Armour { amount }));
     }
     let (send, stream) = std::sync::mpsc::channel();
     host.listen(1, 7, send);
@@ -157,10 +161,8 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
 
     let large = "x".repeat(4000);
     for _ in 0..2 {
-        queue(
-            &mut host,
-            Event::new("large", vec![serde_json::json!(large)]).unwrap(),
-        );
+        let token = large.clone();
+        queue(&mut host, Order::SpawnTaken(order::SpawnTaken { token }));
     }
     host.flush();
     let sent = batches(&stream);
@@ -172,10 +174,7 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
 
     // The stream is gone: the next flush drops it.
     drop(stream);
-    queue(
-        &mut host,
-        Event::new("note", vec![serde_json::json!(0)]).unwrap(),
-    );
+    queue(&mut host, Order::Armour(order::Armour { amount: 0 }));
     host.flush();
     assert!(host.listeners.is_empty());
 }

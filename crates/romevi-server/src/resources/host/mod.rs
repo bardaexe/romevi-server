@@ -23,7 +23,7 @@ mod players;
 mod presence;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
-use romevi_session::resource::Event;
+use romevi_session::Order;
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
@@ -31,8 +31,6 @@ use std::{
     time::Instant,
 };
 
-/// To a player: a resource moved them to `[x, y, z]`.
-pub(super) const TELEPORT: &str = "romevi:teleport";
 const NOT_PERMITTED: &str = "Command unavailable or not permitted.";
 /// The most passes of one frame step: a chain of handlers that keeps answering itself goes on
 /// in the next turn.
@@ -55,8 +53,8 @@ pub(super) struct Host {
     /// The resources started, in start order (dependencies first). One that stopped stays
     /// until it starts again or a refresh replaces the list.
     pub bundles: Vec<Bundle>,
-    /// Per known player: the events waiting for their game, oldest first.
-    pub queues: BTreeMap<u64, VecDeque<Event>>,
+    /// Per known player: the orders waiting for their game, oldest first.
+    pub queues: BTreeMap<u64, VecDeque<Order>>,
     /// The players, as last handed over.
     players: BTreeMap<u64, ScriptPlayer>,
     /// The resources folder.

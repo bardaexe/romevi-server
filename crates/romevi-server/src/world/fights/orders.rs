@@ -5,14 +5,13 @@
 //! `romevi:playerDied`). The events resources hear carry the bone hit and the body part the server names from it ([`part`]): the game sends the
 //! bone's tag alone, and a part is never taken from it.
 //!
-//! Orders to games, as events on the push stream:
+//! Orders to games (`romevi_session::order`):
 //!
-//! - `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}`: the target's
-//!   health is now `health` (the game's units); `dead` when it died; `bone` the game's tag of the
-//!   bone hit (0: none or unknown). Sent to the target's game,
+//! - `Order::Damage`: the target's health is now `health` (the game's units); `dead` when it
+//!   died; `bone` the game's tag of the bone hit (0: none or unknown). Sent to the target's game,
 //!   the attacker's, and every game that has the target in view. A resource's
 //!   `SetPlayerHealth` is ordered the same way, with no attacker and no damage.
-//! - `romevi:refused` `{target, code}`: to the shooter, a hit the server did not take, and why
+//! - `Order::Refused`: to the shooter, a hit the server did not take, and why
 //!   (`fights::Refusal`).
 //!
 //! A target may be a shared ped (its entity id) and a shot a shared ped's, which its simulating
@@ -23,19 +22,18 @@
 //! Resources' orders to a player's own character, given the player's id where a ped's is taken
 //! (`resources/peds.rs`), go the same way:
 //!
-//! - `romevi:giveWeapon` `[weapon]`: the game gives its player the weapon (a `WEAPONSPEC_` key)
-//!   and puts it in hand.
-//! - `romevi:armour` `[amount]`: the game sets its player's armour.
+//! - `Order::GiveWeapon`: the game gives its player the weapon (a `WEAPONSPEC_` key) and puts it
+//!   in hand.
+//! - `Order::Armour`: the game sets its player's armour.
 
 use super::Death;
 use crate::world::decisions::Decisions;
 use romevi_session::PlayerId;
 use romevi_session::bones;
+use romevi_session::order::{Damage, Order};
 use romevi_session::resource::Event;
 use serde_json::json;
 
-pub(crate) const DAMAGE: &str = "romevi:damage";
-pub(crate) const REFUSED: &str = "romevi:refused";
 pub(crate) const PLAYER_DAMAGED: &str = "romevi:playerDamaged";
 pub(crate) const PLAYER_DIED: &str = "romevi:playerDied";
 
@@ -53,21 +51,18 @@ pub(crate) fn died(
     death: Death,
     watchers: Option<Vec<PlayerId>>,
 ) {
-    if let Some(watchers) = watchers
-        && let Ok(event) = Event::new(
-            DAMAGE,
-            vec![json!({
-                "target": player.get(),
-                "attacker": death.killer.map_or(0, PlayerId::get),
-                "weapon": death.weapon,
-                "damage": 0.0,
-                "health": 0.0,
-                "dead": true,
-                "bone": death.bone,
-            })],
-        )
-    {
-        decisions.order(watchers, &event);
+    if let Some(watchers) = watchers {
+        let order = Order::Damage(Damage {
+            target: player.get(),
+            attacker: death.killer.map_or(0, PlayerId::get),
+            weapon: death.weapon,
+            damage: 0.0,
+            health: 0.0,
+            dead: true,
+            bone: death.bone,
+            cause: None,
+        });
+        decisions.order(watchers, &order);
     }
     if let Ok(event) = Event::new(
         PLAYER_DIED,
@@ -118,7 +113,10 @@ mod tests {
         assert_eq!(died.args[0]["killer"], 4);
         assert_eq!(died.args[0]["bone"], SKEL_HEAD);
         assert_eq!(died.args[0]["part"], "head");
-        assert_eq!(decisions.orders[0].1.args[0]["bone"], SKEL_HEAD);
+        assert!(matches!(
+            &decisions.orders[0].1,
+            romevi_session::Order::Damage(damage) if damage.bone == SKEL_HEAD
+        ));
         // Nobody's death (a resource set the health to 0): no bone, no part.
         let mut decisions = super::Decisions::default();
         super::died(

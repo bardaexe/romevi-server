@@ -111,9 +111,9 @@ pub(super) fn taken(host: &mut Host, id: u64, name: &str) -> Vec<Vec<Value>> {
         return Vec::new();
     };
     let mut found = Vec::new();
-    queue.retain(|event| {
-        if event.name == name {
-            found.push(event.args.clone());
+    queue.retain(|order| {
+        if order.name() == name {
+            found.push(order.to_event().expect("an order fits an event").args);
             false
         } else {
             true

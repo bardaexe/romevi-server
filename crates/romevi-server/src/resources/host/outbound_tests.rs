@@ -405,7 +405,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
         assert!(
             host.queues[&id]
                 .iter()
-                .any(|event| event.name == "romevi:spawn")
+                .any(|order| order.name() == romevi_session::order::SPAWN)
         );
     }
     // A death is answered with a respawn, after the wait.
@@ -426,7 +426,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
     assert!(
         host.queues[&1]
             .iter()
-            .any(|event| event.name == "romevi:spawn")
+            .any(|order| order.name() == romevi_session::order::SPAWN)
     );
     // Two minutes in, an air strike: a rocket of nobody's in the middle of the arena.
     host.runtime.tick(

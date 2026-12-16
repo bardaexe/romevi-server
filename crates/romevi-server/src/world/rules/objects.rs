@@ -73,9 +73,7 @@ impl<L> World<L> {
             self.name(player),
             player.get()
         );
-        if let Some(answer) = answer(entity, None) {
-            decisions.order([player], &answer);
-        }
+        decisions.order([player], &answer(entity, None));
         if let Ok(event) = Event::new(
             COLLECTED,
             vec![json!({"pickup": entity.get(), "model": model as i64})],
