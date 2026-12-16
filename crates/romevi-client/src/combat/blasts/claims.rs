@@ -4,17 +4,20 @@
 //! What the game hooks saw, turned into claims: explosions, launches once measured, fires, and
 //! the local player's burning.
 
-use super::local::Followed;
-use super::local::{ASSUMED_SPEED, LAUNCHES, LOCAL, Local, MEASURE_FRAMES, length};
-use super::orders::{Pending, claim};
-use crate::telemetry::{self, Entity, Record};
+use std::collections::BTreeMap;
+use std::time::Instant;
+
 use romevi_game::hooks::{self, Event, FireTarget, Verdict};
 use romevi_game::image::Image;
 use romevi_session::PlayerId;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch};
 use romevi_session::entity::EntityId;
-use std::collections::BTreeMap;
-use std::time::Instant;
+
+use crate::telemetry::{self, Entity, Record};
+
+use super::local::Followed;
+use super::local::{ASSUMED_SPEED, LAUNCHES, LOCAL, Local, MEASURE_FRAMES, length};
+use super::orders::{Pending, claim};
 
 /// What the hooks saw, with what the frame knows of it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -125,97 +128,128 @@ pub(crate) fn decide(
     local.expire(now);
     let mut out = Vec::new();
     for sighting in sightings {
-        match *sighting {
+        let claim = match *sighting {
             Sighting::Launch {
                 entity,
                 component,
                 weapon,
             } => {
-                if local.launches.len() == LAUNCHES {
-                    local.launches.remove(0);
-                }
-                local.next_launch = local.next_launch.wrapping_add(1);
-                local.launches.push(Followed {
-                    id: local.next_launch,
-                    entity,
-                    component,
-                    weapon,
-                    seen_frame: frame,
-                    first: None,
-                    reported: false,
-                    left: now,
-                });
+                follow_launch(local, entity, component, weapon, frame, now);
+                None
             }
-            Sighting::Explosion {
-                kind,
-                at,
-                scale,
-                own,
-                projectile,
-                source,
-                foreign,
-                vehicle,
-            } => {
-                let launch = [projectile, source]
-                    .into_iter()
-                    .filter(|address| *address != 0)
-                    .find_map(|address| {
-                        local
-                            .launches
-                            .iter()
-                            .position(|l| l.entity == address || l.component == address)
-                    })
-                    .map(|i| local.launches.remove(i));
-                let mine = own || launch.is_some();
-                // A shared vehicle of this game's going off is never another's chain: only
-                // this game can claim it.
-                let chained = !mine && vehicle.is_none() && local.consequence(at, true, now);
-                local.remember(at, true, now);
-                if foreign || chained || !at.iter().all(|c| c.is_finite()) {
-                    continue;
-                }
-                out.push(Pending::Explosion(Explosion {
-                    seen: 0,
-                    kind,
-                    at,
-                    scale: if scale.is_finite() {
-                        scale.clamp(0.0, 1.0)
-                    } else {
-                        1.0
-                    },
-                    own: mine,
-                    weapon: launch.map_or(0, |l| l.weapon),
-                    projectile: launch.filter(|l| l.reported).map(|l| l.id),
-                    vehicle: vehicle.map(|id| u64::from(id.get())),
-                }));
-            }
-            Sighting::Fire {
-                at,
-                on,
-                me: mine,
-                foreign,
-                vehicle,
-            } => {
-                let Some(at) = at.filter(|at| at.iter().all(|c| c.is_finite())) else {
-                    continue;
-                };
-                let spreading = local.consequence(at, false, now);
-                local.remember(at, false, now);
-                if foreign || spreading {
-                    continue;
-                }
-                out.push(Pending::Fire(Ignition {
-                    at,
-                    on,
-                    player: if mine { me.map(PlayerId::get) } else { None },
-                    vehicle: vehicle.map(|id| u64::from(id.get())),
-                    own: false,
-                    weapon: 0,
-                }));
-            }
-        }
+            Sighting::Explosion { .. } => explosion_claim(local, sighting, now),
+            Sighting::Fire { .. } => fire_claim(local, sighting, me, now),
+        };
+        out.extend(claim);
     }
     out
+}
+
+/// A launch of the local player's followed until it is measured; the oldest goes first.
+fn follow_launch(
+    local: &mut Local,
+    entity: u64,
+    component: u64,
+    weapon: u32,
+    frame: u64,
+    now: Instant,
+) {
+    if local.launches.len() == LAUNCHES {
+        local.launches.remove(0);
+    }
+    local.next_launch = local.next_launch.wrapping_add(1);
+    local.launches.push(Followed {
+        id: local.next_launch,
+        entity,
+        component,
+        weapon,
+        seen_frame: frame,
+        first: None,
+        reported: false,
+        left: now,
+    });
+}
+
+/// An explosion's claim, unless it is another game's or the chain of one this game has.
+fn explosion_claim(local: &mut Local, sighting: &Sighting, now: Instant) -> Option<Pending> {
+    let Sighting::Explosion {
+        kind,
+        at,
+        scale,
+        own,
+        projectile,
+        source,
+        foreign,
+        vehicle,
+    } = *sighting
+    else {
+        return None;
+    };
+    let launch = [projectile, source]
+        .into_iter()
+        .filter(|address| *address != 0)
+        .find_map(|address| {
+            local
+                .launches
+                .iter()
+                .position(|l| l.entity == address || l.component == address)
+        })
+        .map(|i| local.launches.remove(i));
+    let mine = own || launch.is_some();
+    // A shared vehicle of this game's going off is never another's chain: only
+    // this game can claim it.
+    let chained = !mine && vehicle.is_none() && local.consequence(at, true, now);
+    local.remember(at, true, now);
+    if foreign || chained || !at.iter().all(|c| c.is_finite()) {
+        return None;
+    }
+    Some(Pending::Explosion(Explosion {
+        seen: 0,
+        kind,
+        at,
+        scale: if scale.is_finite() {
+            scale.clamp(0.0, 1.0)
+        } else {
+            1.0
+        },
+        own: mine,
+        weapon: launch.map_or(0, |l| l.weapon),
+        projectile: launch.filter(|l| l.reported).map(|l| l.id),
+        vehicle: vehicle.map(|id| u64::from(id.get())),
+    }))
+}
+
+/// A fire's claim, unless it is another game's or spreading from one this game has.
+fn fire_claim(
+    local: &mut Local,
+    sighting: &Sighting,
+    me: Option<PlayerId>,
+    now: Instant,
+) -> Option<Pending> {
+    let Sighting::Fire {
+        at,
+        on,
+        me: mine,
+        foreign,
+        vehicle,
+    } = *sighting
+    else {
+        return None;
+    };
+    let at = at.filter(|at| at.iter().all(|c| c.is_finite()))?;
+    let spreading = local.consequence(at, false, now);
+    local.remember(at, false, now);
+    if foreign || spreading {
+        return None;
+    }
+    Some(Pending::Fire(Ignition {
+        at,
+        on,
+        player: if mine { me.map(PlayerId::get) } else { None },
+        vehicle: vehicle.map(|id| u64::from(id.get())),
+        own: false,
+        weapon: 0,
+    }))
 }
 
 /// Follow the launches not reported yet: a launch is reported once two frames' places give its
@@ -268,9 +302,9 @@ pub(crate) fn measure(
     out
 }
 
-/// From `crate::combat::hits`, once a frame: the hooks' explosion, fire and projectile events, with the
-/// shared vehicles this game simulates by their address. Each claim is queued for the server and
-/// recorded for telemetry.
+/// From `crate::combat::hits`, once a frame: the hooks' explosion, fire and projectile events, with
+/// the shared vehicles this game simulates by their address. Each claim is queued for the server
+/// and recorded for telemetry.
 pub(crate) fn observe(
     image: &Image,
     events: &[Event],

@@ -17,30 +17,6 @@ size = 105
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/combat/blasts/claims.rs"
-what = "fn decide"
-size = 102
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/combat/blasts/tick.rs"
-what = "fn tick"
-size = 89
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/combat/fight.rs"
-what = "fn tick"
-size = 102
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/combat/hits.rs"
-what = "fn tick"
-size = 124
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/compose.rs"
 what = "file"
 size = 706

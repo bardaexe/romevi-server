@@ -6,10 +6,10 @@
 //!
 //! Installed only when `ROMEVI_GAME_HOOKS` is `1` ([`install`], at attach). Then, each frame:
 //!
-//! - the stand-ins' addresses become the policy's stand-ins: they take no damage in this game
-//!   and deal none (their shots are for show). The copies of shared vehicles this game does not
-//!   simulate (`crate::world::vehicles`) become its vehicle copies: they take no damage and catch no
-//!   fire here, their health being their simulating game's word, but still hit what they run
+//! - the stand-ins' addresses become the policy's stand-ins: they take no damage in this game and
+//!   deal none (their shots are for show). The copies of shared vehicles this game does not
+//!   simulate (`crate::world::vehicles`) become its vehicle copies: they take no damage and catch
+//!   no fire here, their health being their simulating game's word, but still hit what they run
 //!   into;
 //! - the local player's shots (`CWeapon::Fire`) and the damage they did to stand-ins (the damage
 //!   funnel) become [`fight::report`]s: the ray, the weapon, the player hit and the bone hit
@@ -17,8 +17,8 @@
 //!   is never sent; the server decides it, and names the body part from the bone;
 //! - [`expect`] lets the damage of a server order through (`fight::tick` runs inside
 //!   `hooks::ordered`, and a pass covers damage the game applies a little later);
-//! - explosions, fires and projectile set-ups go to [`crate::combat::blasts`], which claims the ones
-//!   that started here, naming the shared vehicles this game simulates by the server's id; the
+//! - explosions, fires and projectile set-ups go to [`crate::combat::blasts`], which claims the
+//!   ones that started here, naming the shared vehicles this game simulates by the server's id; the
 //!   local player's explosion and fire damage is withheld, the server's to decide (phase 3).
 //!
 //! Shared peds (phase 4, `crate::world::peds`): the copies of those another game simulates are
@@ -158,6 +158,25 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
         }
     }
     let local = image.read_u64(image.at(player::LOCAL_PLAYER)).unwrap_or(0);
+    set_policy(&known, &peds, copies);
+    if let Some(me) = me
+        && local != 0
+    {
+        known.insert(local, me.get());
+    }
+    let (shots, struck, blasts) = sort_events(image, &known, &peds, local, me);
+    observe_blasts(image, &blasts, reading, local, me, &simulated);
+    if let Ok(mut stand_ins) = STAND_INS.lock() {
+        *stand_ins = known;
+    }
+    for report in reports(&shots, &struck, reading) {
+        fight::report(report);
+    }
+}
+
+/// The policy's stand-ins (the known peds but the shared peds this game simulates), the
+/// shared vehicles' copies it withholds from harm, and the shared peds this game simulates.
+fn set_policy(known: &BTreeMap<u64, u64>, peds: &BTreeMap<u64, EntityId>, copies: Vec<u64>) {
     hooks::with_policy(|policy| {
         policy.set_stand_ins(
             known
@@ -168,12 +187,17 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
         policy.set_vehicle_copies(copies);
         policy.set_simulated_peds(peds.keys().copied());
     });
-    if let Some(me) = me
-        && local != 0
-    {
-        known.insert(local, me.get());
-    }
+}
 
+/// This frame's events from the hooks: the local player's shots, the claimed damage to known
+/// peds, and the explosions, fires and projectile set-ups.
+fn sort_events(
+    image: &Image,
+    known: &BTreeMap<u64, u64>,
+    peds: &BTreeMap<u64, EntityId>,
+    local: u64,
+    me: Option<PlayerId>,
+) -> (Vec<Shot>, Vec<Struck>, Vec<Event>) {
     let (events, dropped) = hooks::drain();
     if dropped > 0 {
         tracing::debug!("game hooks: {dropped} events dropped");
@@ -227,19 +251,26 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
             _ => {}
         }
     }
+    (shots, struck, blasts)
+}
+
+/// The explosions, fires and projectile set-ups to the blasts, which claim the ones that
+/// started here.
+fn observe_blasts(
+    image: &Image,
+    blasts: &[Event],
+    reading: Option<&Reading>,
+    local: u64,
+    me: Option<PlayerId>,
+    simulated: &BTreeMap<u64, EntityId>,
+) {
     // A launch that could not be measured leaves from the player along the camera.
     let fallback = reading.and_then(|me| {
         let (_, direction) = me.camera?;
         let [x, y, z] = me.position;
         Some(([x, y, z + 1.0], direction))
     });
-    crate::combat::blasts::observe(image, &blasts, local, me, fallback, &simulated);
-    if let Ok(mut stand_ins) = STAND_INS.lock() {
-        *stand_ins = known;
-    }
-    for report in reports(&shots, &struck, reading) {
-        fight::report(report);
-    }
+    crate::combat::blasts::observe(image, blasts, local, me, fallback, simulated);
 }
 
 fn me_id(me: Option<PlayerId>) -> u64 {

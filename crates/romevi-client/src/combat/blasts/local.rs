@@ -4,12 +4,14 @@
 //! What this game already has: the launches of the local player's it follows, the places of recent
 //! explosions and fires, and the copies of others' projectiles.
 
-use super::tick::COPY_LIFE;
-use romevi_session::PlayerId;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
+
+use romevi_session::PlayerId;
+
+use super::tick::COPY_LIFE;
 
 /// Launches of the local player's followed at once; the oldest goes first.
 pub(super) const LAUNCHES: usize = 32;

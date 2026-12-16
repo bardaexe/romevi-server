@@ -3,23 +3,35 @@
 
 //! The server's blast orders carried out once a frame: explosions, projectiles' copies, fires.
 
-use super::local::Flying;
-use super::local::{BURNING, LAUNCHES, LOCAL, length};
-use super::orders::{Claim, ORDERS, Order, Pending, claim};
-use crate::game::Game;
-use crate::telemetry::{self, Entity, Record};
-use romevi_game::hooks::{self};
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use romevi_game::hooks;
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use serde_json::{Value, json};
-use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+
+use crate::game::Game;
+use crate::telemetry::{self, Entity, Record};
+
+use super::local::Flying;
+use super::local::{BURNING, LAUNCHES, LOCAL, length};
+use super::orders::{Claim, ORDERS, Order, Pending, claim};
 
 /// How far a copy is aimed.
 pub(super) const COPY_RANGE: f32 = 300.0;
 
 /// A copy is forgotten this long after it left.
 pub(super) const COPY_LIFE: Duration = Duration::from_secs(15);
+
+/// While the local player burns, the hooks' policy has them near a blast for this many frames
+/// more (renewed every frame they burn).
+const BURNING_NEAR_FRAMES: u64 = 10;
+
+/// The telemetry code of an ordered fire: on a player, on a vehicle, or on the ground.
+const FIRE_ON_PLAYER: u32 = 1;
+const FIRE_ON_VEHICLE: u32 = 2;
+const FIRE_ON_GROUND: u32 = 0;
 
 pub(super) fn vector(v: [f32; 3]) -> Value {
     json!({"x": v[0], "y": v[1], "z": v[2]})
@@ -32,92 +44,101 @@ fn entity_of(player: Option<PlayerId>) -> Entity {
 /// Carry the server's blast orders out; once a frame, inside `hooks::ordered`. `me` is this
 /// player's server id.
 pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
-    // The local player burning: the game's own burn damage to them is the server's to decide,
-    // and the server is told when it starts and stops.
-    if hooks::installed() {
-        let burning = game
-            .ped()
-            .is_some_and(|ped| game.bool("IS_ENTITY_ON_FIRE", &[ped]));
-        if burning {
-            let until = hooks::frame() + 10;
-            hooks::with_policy(|policy| policy.blast_near(until));
-        }
-        if BURNING.swap(burning, Ordering::AcqRel) != burning {
-            claim(Pending::Burning(burning));
-        }
-    }
+    burning(game);
     let batch: Vec<Order> = match ORDERS.lock() {
         Ok(mut orders) => orders.drain(..).collect(),
         Err(_) => return,
     };
     let now = Instant::now();
     for order in batch {
-        match order {
-            Order::Explosion {
-                kind,
-                at,
-                scale,
-                owner,
-                weapon,
-                projectile,
-            } => {
-                explode(game, kind, at, scale, owner, projectile, now);
-                telemetry::record(Record::Decision {
-                    decision: telemetry::decision::EXPLOSION,
-                    entity: entity_of(owner),
-                    weapon,
-                    value: scale,
-                    code: kind,
-                });
-            }
-            Order::Projectile {
-                id,
-                owner,
-                weapon,
-                at,
-                velocity,
-            } => {
-                fly(game, id, owner, weapon, at, velocity, now);
-                telemetry::record(Record::Decision {
-                    decision: telemetry::decision::PROJECTILE,
-                    entity: Entity::Player(owner),
-                    weapon,
-                    value: length(velocity),
-                    code: 0,
-                });
-            }
-            Order::Fire {
-                at,
-                owner,
-                player,
-                vehicle,
-                weapon,
-            } => {
-                ignite(game, at, player, EntityId::new(vehicle), me, now);
-                telemetry::record(Record::Decision {
-                    decision: telemetry::decision::FIRE,
-                    entity: entity_of(player.or(owner)),
-                    weapon,
-                    value: 0.0,
-                    code: match (player, vehicle) {
-                        (Some(_), _) => 1,
-                        (None, 1..) => 2,
-                        (None, 0) => 0,
-                    },
-                });
-            }
-            Order::Refused { claim, code } => telemetry::record(Record::Decision {
-                decision: match claim {
-                    Claim::Explosion => telemetry::decision::EXPLOSION_REFUSED,
-                    Claim::Projectile => telemetry::decision::PROJECTILE_REFUSED,
-                    Claim::Fire => telemetry::decision::FIRE_REFUSED,
-                },
-                entity: Entity::None,
-                weapon: 0,
-                value: 0.0,
-                code,
-            }),
+        carry_out(game, me, order, now);
+    }
+}
+
+/// The local player burning: the game's own burn damage to them is the server's to decide, and
+/// the server is told when it starts and stops.
+fn burning(game: &Game) {
+    if hooks::installed() {
+        let burning = game
+            .ped()
+            .is_some_and(|ped| game.bool("IS_ENTITY_ON_FIRE", &[ped]));
+        if burning {
+            let until = hooks::frame() + BURNING_NEAR_FRAMES;
+            hooks::with_policy(|policy| policy.blast_near(until));
         }
+        if BURNING.swap(burning, Ordering::AcqRel) != burning {
+            claim(Pending::Burning(burning));
+        }
+    }
+}
+
+/// One of the server's blast orders shown, and recorded.
+fn carry_out(game: &Game, me: Option<PlayerId>, order: Order, now: Instant) {
+    match order {
+        Order::Explosion {
+            kind,
+            at,
+            scale,
+            owner,
+            weapon,
+            projectile,
+        } => {
+            explode(game, kind, at, scale, owner, projectile, now);
+            telemetry::record(Record::Decision {
+                decision: telemetry::decision::EXPLOSION,
+                entity: entity_of(owner),
+                weapon,
+                value: scale,
+                code: kind,
+            });
+        }
+        Order::Projectile {
+            id,
+            owner,
+            weapon,
+            at,
+            velocity,
+        } => {
+            fly(game, id, owner, weapon, at, velocity, now);
+            telemetry::record(Record::Decision {
+                decision: telemetry::decision::PROJECTILE,
+                entity: Entity::Player(owner),
+                weapon,
+                value: length(velocity),
+                code: 0,
+            });
+        }
+        Order::Fire {
+            at,
+            owner,
+            player,
+            vehicle,
+            weapon,
+        } => {
+            ignite(game, at, player, EntityId::new(vehicle), me, now);
+            telemetry::record(Record::Decision {
+                decision: telemetry::decision::FIRE,
+                entity: entity_of(player.or(owner)),
+                weapon,
+                value: 0.0,
+                code: match (player, vehicle) {
+                    (Some(_), _) => FIRE_ON_PLAYER,
+                    (None, 1..) => FIRE_ON_VEHICLE,
+                    (None, 0) => FIRE_ON_GROUND,
+                },
+            });
+        }
+        Order::Refused { claim, code } => telemetry::record(Record::Decision {
+            decision: match claim {
+                Claim::Explosion => telemetry::decision::EXPLOSION_REFUSED,
+                Claim::Projectile => telemetry::decision::PROJECTILE_REFUSED,
+                Claim::Fire => telemetry::decision::FIRE_REFUSED,
+            },
+            entity: Entity::None,
+            weapon: 0,
+            value: 0.0,
+            code,
+        }),
     }
 }
 

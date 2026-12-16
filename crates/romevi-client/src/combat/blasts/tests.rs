@@ -1,15 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
 use romevi_game::hooks::{Event, FireTarget, Verdict};
+use romevi_game::hooks::{Explosion as Seen, Fire as Burnt, Projectile};
 use romevi_session::PlayerId;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch};
 use romevi_session::entity::EntityId;
 use romevi_session::packet::ToServer;
 use romevi_session::resource::Event as Pushed;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
 
 use super::claims::{Sighting, decide, measure, sightings};
 use super::local::Flying;
@@ -19,7 +21,6 @@ use super::orders::{
     hooks_status, read,
 };
 use super::tick::{COPY_RANGE, copy_args, explosion_args, vector};
-use romevi_game::hooks::{Explosion as Seen, Fire as Burnt, Projectile};
 
 const ME: u64 = 0x1000;
 const ROCKET: u64 = 0x5000;

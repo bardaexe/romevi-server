@@ -4,16 +4,18 @@
 //! The server's blast orders and the claims this game sends: read from the pushed events, queued
 //! for the frame, and taken by the session thread.
 
-use super::local::{BURNING, LOCAL, Local};
-use romevi_game::hooks::{self};
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use romevi_game::hooks;
 use romevi_session::PlayerId;
 use romevi_session::blast::{Explosion, Ignition, Launch};
 use romevi_session::packet::ToServer;
 use romevi_session::resource::Event as Pushed;
 use serde_json::Value;
-use std::collections::VecDeque;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::local::{BURNING, LOCAL, Local};
 
 pub(super) const EXPLOSION: &str = "romevi:explosion";
 

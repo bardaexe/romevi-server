@@ -186,13 +186,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
     };
     for order in batch {
         match order {
-            Order::Refused { target, code } => telemetry::record(Record::Decision {
-                decision: telemetry::decision::HIT_REFUSED,
-                entity: target_entity(target.get()),
-                weapon: 0,
-                value: 0.0,
-                code,
-            }),
+            Order::Refused { target, code } => refused(target, code),
             Order::Damage {
                 target,
                 attacker,
@@ -201,84 +195,183 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                 health,
                 dead,
                 bone,
-            } => {
-                crate::combat::hits::expect(game.image(), target, me);
-                let killer = attacker
-                    .and_then(|attacker| match EntityId::new(attacker.get()) {
-                        Some(ped) => crate::world::registry::ped(ped),
-                        None => crate::world::registry::stand_in(attacker),
-                    })
-                    .map_or(Value::Null, crate::game::entity);
-                if let Some(ped) = EntityId::new(target.get()) {
-                    // A shared ped: its health in this game's copy.
-                    crate::world::peds::damaged(game, ped, health, dead, &killer);
-                    if attacker == me && damage > 0.0 {
-                        telemetry::record(Record::Damage {
-                            given: true,
-                            entity: target_entity(target.get()),
-                            weapon,
-                            bone,
-                            amount: damage,
-                            health_after: health,
-                            fatal: dead,
-                        });
-                    }
-                } else if Some(target) == me {
-                    if let Some(ped) = game.ped() {
-                        // The server's health, and at 0 the death, in this game.
-                        let amount = if dead { 0 } else { health.round() as i64 };
-                        game.run(
-                            "SET_ENTITY_HEALTH",
-                            &[ped, json!(amount), killer, json!(false), json!(false)],
-                        );
-                    }
-                    if damage > 0.0 {
-                        telemetry::record(Record::Damage {
-                            given: false,
-                            entity: entity_of(attacker),
-                            weapon,
-                            bone,
-                            amount: damage,
-                            health_after: health,
-                            fatal: dead,
-                        });
-                    }
-                    if dead {
-                        telemetry::record(Record::Death {
-                            killer: entity_of(attacker),
-                            weapon,
-                            bone,
-                        });
-                    }
-                } else {
-                    if dead {
-                        crate::world::others::kill(game, target, &killer);
-                    }
-                    if attacker == me && damage > 0.0 {
-                        telemetry::record(Record::Damage {
-                            given: true,
-                            entity: Entity::Player(target),
-                            weapon,
-                            bone,
-                            amount: damage,
-                            health_after: health,
-                            fatal: dead,
-                        });
-                    }
-                }
-                telemetry::record(Record::Decision {
-                    decision: if dead {
-                        telemetry::decision::DEATH
-                    } else {
-                        telemetry::decision::DAMAGE
-                    },
-                    entity: target_entity(target.get()),
+            } => damaged(
+                game,
+                me,
+                &Dealt {
+                    target,
+                    attacker,
                     weapon,
-                    value: damage,
-                    code: 0,
-                });
-            }
+                    damage,
+                    health,
+                    dead,
+                    bone,
+                },
+            ),
         }
+    }
+}
+
+/// The fields of an [`Order::Damage`], for its steps.
+#[derive(Clone, Copy)]
+struct Dealt {
+    target: PlayerId,
+    attacker: Option<PlayerId>,
+    weapon: u32,
+    damage: f32,
+    health: f32,
+    dead: bool,
+    bone: u32,
+}
+
+/// `romevi:refused`: recorded.
+fn refused(target: PlayerId, code: u32) {
+    telemetry::record(Record::Decision {
+        decision: telemetry::decision::HIT_REFUSED,
+        entity: target_entity(target.get()),
+        weapon: 0,
+        value: 0.0,
+        code,
+    })
+}
+
+/// `romevi:damage`: let through by the hooks, applied to a shared ped, the local player or a
+/// stand-in, and recorded.
+fn damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt) {
+    let Dealt {
+        target,
+        attacker,
+        weapon,
+        damage,
+        dead,
+        ..
+    } = *dealt;
+    crate::combat::hits::expect(game.image(), target, me);
+    let killer = killer(attacker);
+    if let Some(ped) = EntityId::new(target.get()) {
+        shared_ped_damaged(game, me, ped, dealt, &killer);
+    } else if Some(target) == me {
+        local_player_damaged(game, dealt, killer);
+    } else {
+        stand_in_damaged(game, me, dealt, &killer);
+    }
+    telemetry::record(Record::Decision {
+        decision: if dead {
+            telemetry::decision::DEATH
+        } else {
+            telemetry::decision::DAMAGE
+        },
+        entity: target_entity(target.get()),
+        weapon,
+        value: damage,
+        code: 0,
+    });
+}
+
+/// The attacker's ped in this game (a shared ped's copy or a player's stand-in), as a native
+/// argument; none: `null`.
+fn killer(attacker: Option<PlayerId>) -> Value {
+    attacker
+        .and_then(|attacker| match EntityId::new(attacker.get()) {
+            Some(ped) => crate::world::registry::ped(ped),
+            None => crate::world::registry::stand_in(attacker),
+        })
+        .map_or(Value::Null, crate::game::entity)
+}
+
+/// A shared ped: its health in this game's copy.
+fn shared_ped_damaged(
+    game: &Game,
+    me: Option<PlayerId>,
+    ped: EntityId,
+    dealt: &Dealt,
+    killer: &Value,
+) {
+    let Dealt {
+        target,
+        attacker,
+        weapon,
+        damage,
+        health,
+        dead,
+        bone,
+    } = *dealt;
+    crate::world::peds::damaged(game, ped, health, dead, killer);
+    if attacker == me && damage > 0.0 {
+        telemetry::record(Record::Damage {
+            given: true,
+            entity: target_entity(target.get()),
+            weapon,
+            bone,
+            amount: damage,
+            health_after: health,
+            fatal: dead,
+        });
+    }
+}
+
+/// The local player: the server's health, and at 0 the death, in this game.
+fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
+    let Dealt {
+        attacker,
+        weapon,
+        damage,
+        health,
+        dead,
+        bone,
+        ..
+    } = *dealt;
+    if let Some(ped) = game.ped() {
+        let amount = if dead { 0 } else { health.round() as i64 };
+        game.run(
+            "SET_ENTITY_HEALTH",
+            &[ped, json!(amount), killer, json!(false), json!(false)],
+        );
+    }
+    if damage > 0.0 {
+        telemetry::record(Record::Damage {
+            given: false,
+            entity: entity_of(attacker),
+            weapon,
+            bone,
+            amount: damage,
+            health_after: health,
+            fatal: dead,
+        });
+    }
+    if dead {
+        telemetry::record(Record::Death {
+            killer: entity_of(attacker),
+            weapon,
+            bone,
+        });
+    }
+}
+
+/// Another player: their stand-in dies when the order says so.
+fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &Value) {
+    let Dealt {
+        target,
+        attacker,
+        weapon,
+        damage,
+        health,
+        dead,
+        bone,
+    } = *dealt;
+    if dead {
+        crate::world::others::kill(game, target, killer);
+    }
+    if attacker == me && damage > 0.0 {
+        telemetry::record(Record::Damage {
+            given: true,
+            entity: Entity::Player(target),
+            weapon,
+            bone,
+            amount: damage,
+            health_after: health,
+            fatal: dead,
+        });
     }
 }
 
