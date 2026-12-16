@@ -21,22 +21,9 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 pub(in crate::resources) struct Folder(pub(in crate::resources) PathBuf);
 
 impl Folder {
-    pub(in crate::resources) fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-bucket-class-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
+    pub(in crate::resources) fn new() -> Self { todo!("B-f §10.3 Folder::new") }
 
-    pub(in crate::resources) fn resource(&self, name: &str, script: &str) {
-        let root = self.0.join(name);
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'main.lua'").unwrap();
-        std::fs::write(root.join("main.lua"), script).unwrap();
-    }
+    pub(in crate::resources) fn resource(&self, name: &str, script: &str) { todo!("B-f §10.3 Folder::resource") }
 
     pub(in crate::resources) fn database(&self) -> PathBuf {
         self.0.join("framework.sqlite")

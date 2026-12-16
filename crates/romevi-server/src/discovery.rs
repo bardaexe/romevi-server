@@ -3,13 +3,13 @@
 
 //! What this server says about itself (`PUBLIC 1`: public facts only, plus its portal id once
 //! the license lease named it). The portal runs the server list.
-use crate::{Server, Shared};
+use crate::{Server, Shared}; // B-f stub
 use romevi_session::{
     Error,
     discovery::{self, Info},
 };
 use std::sync::atomic::Ordering;
-impl Shared {
+impl Shared { // B-f stub
     /// The name players see.
     pub(crate) fn name(&self) -> String {
         self.public_name
@@ -18,55 +18,21 @@ impl Shared {
             .and_then(|name| name.clone())
             .unwrap_or_else(|| "ROME VI dedicated server".into())
     }
-    pub(super) fn public_info(&self) -> Result<Info, Error> {
-        let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
-        let players = lobby
-            .seats
-            .values()
-            .filter(|seat| seat.left.is_none() && seat.connection != 0)
-            .count();
-        Ok(Info {
-            name: self.name(),
-            protocol: romevi_session::VERSION.into(),
-            mode: romevi_session::MODE.into(),
-            players,
-            capacity: self.capacity.load(Ordering::Acquire),
-            password: !self.account_only.load(Ordering::Acquire) && !self.key.is_empty(),
-            sign_in: self.accounts.get().is_some(),
-            launcher: self.require_launcher.load(Ordering::Acquire),
-            public_key: self.accounts.get().map(|accounts| accounts.public_key()),
-            id: self
-                .portal_id
-                .read()
-                .unwrap_or_else(|e| e.into_inner())
-                .clone(),
-        })
-    }
+    pub(super) fn public_info(&self) -> Result<Info, Error> { todo!("B-f §7.1 public_info") }
     /// The portal's id for this server, from its license lease; `None` until it holds one.
     pub(crate) fn set_portal_id(&self, id: Option<String>) {
         let id = id.filter(|id| discovery::portal_id(id));
         *self.portal_id.write().unwrap_or_else(|e| e.into_inner()) = id;
     }
-}
-impl Server {
+} // B-f stub
+impl Server { // B-f stub
     /// The server's id on the portal, from its license lease (`portal::Lease::server_id`):
     /// `PUBLIC 1` names it, so the launcher on the same PC shows the server's page. Anything but
     /// a lowercase UUID is dropped.
     pub fn set_portal_id(&self, id: Option<String>) {
         self.shared.set_portal_id(id);
     }
-    pub fn set_name(&self, name: &str) -> Result<(), Error> {
-        if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
-            return Err(Error::BadFrame);
-        }
-        let mut slot = self
-            .shared
-            .public_name
-            .write()
-            .unwrap_or_else(|e| e.into_inner());
-        *slot = Some(name.into());
-        Ok(())
-    }
+    pub fn set_name(&self, name: &str) -> Result<(), Error> { todo!("B-f §7.2 set_name") }
 }
 #[cfg(test)]
 mod tests {

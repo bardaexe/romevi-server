@@ -5,58 +5,14 @@ use romevi_script::{
     Runtime,
     mlua::{self, LuaSerdeExt, Value},
 };
-use rusqlite::{Connection, params_from_iter, types::Value as SqlValue};
+use rusqlite::{params_from_iter, types::Value as SqlValue, Connection}; // B-f stub
 use std::{
     path::Path,
     sync::{Arc, Mutex},
 };
-
-pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
-    let db = Connection::open(path)?;
-    db.busy_timeout(std::time::Duration::from_secs(2))?;
-    db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS resource_kvp (resource TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(resource,key));")?;
-    db.set_limit(rusqlite::limits::Limit::SQLITE_LIMIT_LENGTH, 1024 * 1024)?;
-    db.set_limit(rusqlite::limits::Limit::SQLITE_LIMIT_SQL_LENGTH, 65536)?;
-    db.authorizer(Some(|ctx: rusqlite::hooks::AuthContext<'_>| {
-        use rusqlite::hooks::{AuthAction, Authorization};
-        match ctx.action {
-            // SQLite supplies no filename while preparing parameterized ATTACH;
-            // rusqlite represents that authorization action as Unknown.
-            AuthAction::Unknown { .. }
-            | AuthAction::Attach { .. }
-            | AuthAction::Detach { .. }
-            | AuthAction::Pragma { .. } => Authorization::Deny,
-            AuthAction::Function { function_name }
-                if function_name.eq_ignore_ascii_case("load_extension") =>
-            {
-                Authorization::Deny
-            }
-            _ => Authorization::Allow,
-        }
-    }))?;
-    Ok(Arc::new(Mutex::new(db)))
-}
-
-/// The primitives of `Storage` and `Database` in every resource, and, with a server, those of
-/// the entity classes and `Bucket`.
-pub(super) fn install(
-    runtime: &mut Runtime,
-    db: Arc<Mutex<Connection>>,
-    world: Option<std::sync::Weak<crate::Shared>>,
-) {
-    runtime.configure(move |name, lua| {
-        if let Some(world) = &world {
-            super::entity_api::install(name, lua, world)?;
-            super::buckets::primitives(lua, world)?;
-        }
-        primitives(name, lua, &db)
-    })
-}
-
-fn locked(db: &Mutex<Connection>) -> mlua::Result<std::sync::MutexGuard<'_, Connection>> {
-    db.lock()
-        .map_err(|error| mlua::Error::runtime(error.to_string()))
-}
+pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> { todo!("B-f §3.1 open") }
+pub(super) fn install(runtime: &mut Runtime, db: Arc<Mutex<Connection>>, world: Option<std::sync::Weak<crate::Shared>>) { todo!("B-f §3.2 install") }
+fn locked(db: &Mutex<Connection>) -> mlua::Result<std::sync::MutexGuard<'_, Connection>> { todo!("B-f §3.3 locked") }
 
 /// The primitives of the `Storage` and `Database` groups (`romevi-script/src/api/storage.lua`
 /// and `database.lua`). The groups check their arguments; an SQL error is handed back as text.
@@ -153,14 +109,7 @@ fn values(lua: &mlua::Lua, params: &mlua::Table) -> mlua::Result<Vec<SqlValue>> 
         .collect()
 }
 
-fn to_lua(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result<Value> {
-    lua.to_value_with(
-        value,
-        mlua::SerializeOptions::new()
-            .serialize_none_to_null(false)
-            .serialize_unit_to_null(false),
-    )
-}
+fn to_lua(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result<Value> { todo!("B-f §3.4 to_lua") }
 
 /// Run a statement to its end, whatever it returns.
 fn run(db: &Connection, sql: &str, values: &[SqlValue]) -> rusqlite::Result<()> {
@@ -208,74 +157,9 @@ fn statement(
     }
 }
 
-fn parameter(lua: &mlua::Lua, value: Value) -> mlua::Result<SqlValue> {
-    match value {
-        Value::Nil => Ok(SqlValue::Null),
-        Value::Boolean(v) => Ok(SqlValue::Integer(i64::from(v))),
-        Value::Integer(v) => Ok(SqlValue::Integer(v)),
-        Value::Number(v) => Ok(SqlValue::Real(v)),
-        Value::String(v) => Ok(SqlValue::Text(v.to_str()?.to_owned())),
-        _ => Err(mlua::Error::runtime(format!(
-            "unsupported SQL parameter: {}",
-            lua.from_value::<serde_json::Value>(value)?
-        ))),
-    }
-}
-
-fn query(
-    db: &Connection,
-    statement: (&str, &[SqlValue]),
-    operation: &str,
-) -> anyhow::Result<serde_json::Value> {
-    use rusqlite::types::ValueRef;
-    deadline(db)?;
-    let mut stmt = db.prepare(statement.0)?;
-    let params = params_from_iter(statement.1);
-    if stmt.column_count() == 0 {
-        let changes = stmt.execute(params)?;
-        return Ok(match operation {
-            "insert" => serde_json::json!(db.last_insert_rowid()),
-            _ => serde_json::json!(changes),
-        });
-    }
-    let columns = stmt
-        .column_names()
-        .iter()
-        .map(|name| (*name).to_owned())
-        .collect::<Vec<_>>();
-    let mut rows = stmt.query(params)?;
-    let mut output = Vec::new();
-    while let Some(row) = rows.next()? {
-        if output.len() >= 4096 {
-            anyhow::bail!("SQL row limit");
-        }
-        let mut object = serde_json::Map::new();
-        for (index, name) in columns.iter().enumerate() {
-            let value = match row.get_ref(index)? {
-                ValueRef::Null => serde_json::Value::Null,
-                ValueRef::Integer(v) => serde_json::json!(v),
-                ValueRef::Real(v) => serde_json::json!(v),
-                ValueRef::Text(v) => serde_json::json!(std::str::from_utf8(v)?),
-                ValueRef::Blob(_) => anyhow::bail!("SQL blobs are unsupported"),
-            };
-            if operation == "scalar" {
-                return Ok(value);
-            }
-            object.insert(name.clone(), value);
-        }
-        output.push(serde_json::Value::Object(object));
-    }
-    Ok(if operation == "scalar" {
-        serde_json::Value::Null
-    } else {
-        serde_json::Value::Array(output)
-    })
-}
-
-fn deadline(db: &Connection) -> rusqlite::Result<()> {
-    let end = std::time::Instant::now() + std::time::Duration::from_millis(100);
-    db.progress_handler(1000, Some(move || std::time::Instant::now() >= end))
-}
+fn parameter(lua: &mlua::Lua, value: Value) -> mlua::Result<SqlValue> { todo!("B-f §3.5 parameter") }
+fn query(db: &Connection, statement: (&str, &[SqlValue]), operation: &str) -> anyhow::Result<serde_json::Value> { todo!("B-f §3.6 query") }
+fn deadline(db: &Connection) -> rusqlite::Result<()> { todo!("B-f §3.7 deadline") }
 
 #[cfg(test)]
 mod tests;

@@ -331,11 +331,7 @@ pub(crate) struct Header {
     pub epoch: u64,
 }
 
-fn distance(a: Transform, b: Transform) -> f32 {
-    let [x, y, z] = a.position();
-    let [bx, by, bz] = b.position();
-    ((x - bx).powi(2) + (y - by).powi(2) + (z - bz).powi(2)).sqrt()
-}
+fn distance(a: Transform, b: Transform) -> f32 { todo!("B-f §10.1 distance") }
 
 #[cfg(test)]
 mod tests {
@@ -346,9 +342,7 @@ mod tests {
 
     const ME: PlayerId = PlayerId::new(1);
 
-    fn at(x: f32) -> Option<Transform> {
-        Some(Transform::new([x, 0.0, 0.0], 0.0).unwrap())
-    }
+    fn at(x: f32) -> Option<Transform> { todo!("B-f §10.2 at") }
 
     const HEADER: Header = Header {
         time: 0,

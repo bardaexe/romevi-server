@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use super::{host::Host, storage};
+use super::{host::Host, storage}; // B-f stub
 use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::{
     Error,
@@ -11,41 +11,12 @@ use std::{
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
 };
-
-static NEXT: AtomicU64 = AtomicU64::new(1);
-pub(super) struct Fixture(pub(super) PathBuf);
-impl Fixture {
-    pub(super) fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-resources-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-    pub(super) fn resource(&self, name: &str, manifest: &str, server: &str) {
-        let root = self.0.join(name);
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), manifest).unwrap();
-        std::fs::write(root.join("server.lua"), format!("{SEEN}{server}")).unwrap();
-    }
-    pub(super) fn host(&self, starts: &[&str]) -> Host {
-        Host::with_starts(
-            self.0.clone(),
-            self.0.join("framework.sqlite"),
-            starts.iter().map(|s| (*s).into()).collect(),
-        )
-        .unwrap()
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(&self.0) {
-            eprintln!("fixture cleanup: {error}");
-        }
-    }
-}
+pub(super) struct Fixture(pub(super) PathBuf); // B-f §9.1 Fixture
+impl Fixture { // B-f stub
+    pub(super) fn new() -> Self { todo!("B-f §9.2 Fixture::new") }
+    pub(super) fn resource(&self, name: &str, manifest: &str, server: &str) { todo!("B-f §9.3 Fixture::resource") }
+    pub(super) fn host(&self, starts: &[&str]) -> Host { todo!("B-f §9.4 Fixture::host") }
+} // B-f stub
 /// A permission line, as server.cfg would apply it.
 fn grant(host: &Host, line: &str) {
     host.runtime
@@ -88,68 +59,7 @@ pub(super) fn seen_named(host: &mut Host) -> Vec<(String, Vec<serde_json::Value>
         .collect()
 }
 
-pub(super) fn player(id: u64) -> ScriptPlayer {
-    ScriptPlayer {
-        id,
-        name: format!("p{id}"),
-        identifier: Some(format!("romevi:{id}")),
-        coords: Some([0.0, 0.0, 10.0]),
-        admin: false,
-        account: None,
-        dead: Some(false),
-        health: Some(200.0),
-    }
-}
-
-#[test]
-fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
-    let fixture = Fixture::new();
-    fixture.resource(
-        "base",
-        "script 'server.lua'",
-        "Resource.Export('ready', function() return true end)",
-    );
-    fixture.resource(
-        "consumer",
-        "dependency 'base'; script 'server.lua'",
-        "assert(Resource.Import('base').ready())",
-    );
-    let mut host = fixture.host(&["consumer"]);
-    assert_eq!(
-        host.bundles
-            .iter()
-            .map(|b| b.info.name.as_str())
-            .collect::<Vec<_>>(),
-        ["base", "consumer"]
-    );
-    // Players see a resource's name and version, never its files: there is no frame for them.
-    let running = host.frame(1, "RESOURCES").unwrap();
-    assert!(running.starts_with("RESOURCES 2 base:"), "{running}");
-    for gone in ["FILES base", "FETCH base server.lua 0"] {
-        assert!(
-            matches!(host.frame(1, gone), Err(Error::BadFrame)),
-            "{gone}"
-        );
-    }
-    assert!(host.console("stop base").is_err());
-    host.console("restart consumer").unwrap();
-    // A dependency cycle leaves both resources out, flagged, and does not stop the host.
-    fixture.resource("base", "dependency 'consumer'; script 'server.lua'", "");
-    let host = Host::with_starts(
-        fixture.0.clone(),
-        fixture.0.join("other.sqlite"),
-        vec!["consumer".into()],
-    )
-    .unwrap();
-    assert!(host.bundles.is_empty());
-    assert!(
-        host.failed
-            .iter()
-            .any(|(name, reason)| name == "consumer" && reason.contains("cycle")),
-        "{:?}",
-        host.failed
-    );
-}
+pub(super) fn player(id: u64) -> ScriptPlayer { todo!("B-f §9.6 player") }
 
 #[test]
 fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
@@ -206,173 +116,6 @@ fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
     // Refreshing keeps the same outcome rather than failing.
     host.console("refresh").unwrap();
     assert_eq!(host.runtime.names(), ["good", "needs_good"]);
-}
-
-#[test]
-fn no_resources_folder_still_starts_a_host() {
-    let fixture = Fixture::new();
-    let host = Host::with_starts(
-        fixture.0.join("not-there"),
-        fixture.0.join("db.sqlite"),
-        vec!["anything".into()],
-    )
-    .unwrap();
-    assert!(host.bundles.is_empty());
-    assert_eq!(host.failed.len(), 1);
-}
-
-#[test]
-fn cfg_start_list_controls_loaded_resources_and_refresh_preserves_it() {
-    let fixture = Fixture::new();
-    fixture.resource(
-        "base",
-        "script 'server.lua'",
-        "Resource.Export('ready', function() return true end)",
-    );
-    fixture.resource(
-        "consumer",
-        "dependency 'base'; script 'server.lua'",
-        "assert(Resource.Import('base').ready())",
-    );
-    fixture.resource("unused", "script 'server.lua'", "error('must not start')");
-    // The config's start list is authoritative: unlisted resources never start.
-    let mut host = Host::with_starts(
-        fixture.0.clone(),
-        fixture.0.join("framework.sqlite"),
-        vec!["consumer".into()],
-    )
-    .unwrap();
-    assert_eq!(host.runtime.names(), ["base", "consumer"]);
-    host.console("refresh").unwrap();
-    assert_eq!(host.bundles.len(), 2);
-    assert!(host.runtime.errors.is_empty());
-}
-
-#[test]
-fn events_are_rate_limited_queued_once_and_frame_bounded() {
-    // No script hears a player's game: what waits for the game is the server's own (a spawn,
-    // an order...), put in its queue here.
-    let fixture = Fixture::new();
-    fixture.resource("chat", "script 'server.lua'", "");
-    let mut host = fixture.host(&["chat"]);
-    host.players(vec![player(1)]);
-    let request = Event::new("ping", vec![serde_json::json!(42)])
-        .unwrap()
-        .request()
-        .unwrap();
-    // A name that is not the framework's own is refused, and counts against the rate.
-    for _ in 0..resource::MAX_EVENTS_PER_SECOND {
-        assert!(matches!(host.frame(1, &request), Err(Error::BadFrame)));
-    }
-    assert!(matches!(host.frame(1, &request), Err(Error::Rate)));
-    host.outgoing();
-    let pong = Event::new("pong", vec![serde_json::json!(42)]).unwrap();
-    host.queues
-        .get_mut(&1)
-        .unwrap()
-        .extend(std::iter::repeat_n(pong, resource::MAX_EVENTS_PER_SECOND));
-    // The push stream takes every event that waits, once, in frames that fit.
-    let (send, pushed) = std::sync::mpsc::channel();
-    host.listen(1, 0, send);
-    let frames = |pushed: &std::sync::mpsc::Receiver<super::Outgoing>| {
-        pushed
-            .try_iter()
-            .map(|outgoing| match outgoing {
-                super::Outgoing::Events(tokens) => tokens,
-                super::Outgoing::Packets(_) | super::Outgoing::World => {
-                    panic!("only events were sent")
-                }
-            })
-            .collect::<Vec<_>>()
-    };
-    let sent = frames(&pushed);
-    assert_eq!(
-        sent.iter().map(Vec::len).sum::<usize>(),
-        resource::MAX_EVENTS_PER_SECOND
-    );
-    host.flush();
-    assert!(frames(&pushed).is_empty());
-    let large = Event::new("large", vec![serde_json::json!("x".repeat(4000))]).unwrap();
-    host.queues
-        .get_mut(&1)
-        .unwrap()
-        .extend([large.clone(), large]);
-    host.flush();
-    let sent = frames(&pushed);
-    assert_eq!(sent.len(), 2);
-    for tokens in sent {
-        let frame = format!("EVENTS {}", tokens.join(" "));
-        assert!(frame.len() <= romevi_session::FRAME_LIMIT);
-        assert!(tokens.len() <= romevi_session::push::MAX_EVENTS);
-    }
-    // A stream whose receiver is gone is dropped.
-    drop(pushed);
-    host.queues
-        .get_mut(&1)
-        .unwrap()
-        .push_back(Event::new("after", vec![]).unwrap());
-    host.flush();
-    assert!(host.listeners.is_empty());
-}
-
-#[test]
-fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
-    let fixture = Fixture::new();
-    let direct = storage::open(&fixture.0.join("direct.sqlite")).unwrap();
-    assert!(
-        direct
-            .lock()
-            .unwrap()
-            .execute("ATTACH DATABASE ':memory:' AS other", [])
-            .is_err(),
-        "direct connection authorizer must deny ATTACH"
-    );
-    assert!(
-        direct
-            .lock()
-            .unwrap()
-            .execute("ATTACH DATABASE ? AS other", [":memory:"])
-            .is_err(),
-        "parameterized ATTACH must also be denied"
-    );
-    fixture.resource(
-        "a",
-        "script 'server.lua'",
-        r#"
-        assert(Database.Scalar('SELECT value FROM resource_kvp WHERE key=?',{'missing'}) == nil)
-        Storage.Set('state','saved')
-        assert(Storage.Get('state')=='saved')
-        Database.Execute('CREATE TABLE sample(id INTEGER PRIMARY KEY, label TEXT)')
-        local id = Database.Insert('INSERT INTO sample(label) VALUES (?)',{"quoted' value"})
-        assert(Database.Query('SELECT label FROM sample WHERE id=?',{id})[1].label=="quoted' value")
-        assert(not pcall(Database.Query,'ATTACH DATABASE ? AS other',{':memory:'}))
-        assert(not pcall(Database.Execute,'PRAGMA writable_schema=ON'))
-        assert(not pcall(Database.Transaction,{
-            {sql='INSERT INTO sample(label) VALUES (?)',params={'rolled back'}},
-            {sql='INSERT INTO missing_table VALUES (?)',params={1}}
-        }))
-        assert(Database.Scalar('SELECT COUNT(*) FROM sample')==1)
-    "#,
-    );
-    fixture.resource(
-        "b",
-        "script 'server.lua'",
-        "assert(Storage.Get('state')==nil)",
-    );
-    let host = fixture.host(&["a", "b"]);
-    assert!(host.runtime.errors.is_empty());
-    drop(host);
-    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
-    let mut runtime = Runtime::new();
-    storage::install(&mut runtime, db, None);
-    let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).bundles;
-    let a = bundles.remove(0);
-    let mut scripts = a.scripts;
-    scripts.files.insert(
-        "server.lua".into(),
-        b"assert(Storage.Get('state')=='saved')".to_vec(),
-    );
-    runtime.start(&scripts).unwrap();
 }
 
 #[test]

@@ -21,25 +21,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(script: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!(
-            "romevi-money-api-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let root = folder.join("bank");
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
-        let prelude = super::super::tests::SEEN;
-        std::fs::write(root.join("server.lua"), format!("{prelude}\n{script}")).unwrap();
-        let server = crate::Server::bind(crate::ServerOptions {
-            listen: "127.0.0.1:0".parse().unwrap(),
-            capacity: 4,
-            key: String::new(),
-        })
-        .unwrap();
-        Self { folder, server }
-    }
+    fn new(script: &str) -> Self { todo!("B-f §10.3 Fixture::new") }
 
     fn host(&self) -> Host {
         let host = Host::with_world(

@@ -12,17 +12,7 @@ use std::{
 struct Folder(PathBuf);
 
 impl Folder {
-    fn new() -> Self {
-        let mut random = [0; 8];
-        getrandom::fill(&mut random).unwrap();
-        let path = std::env::temp_dir().join(format!(
-            "romevi-money-{}-{}",
-            std::process::id(),
-            u64::from_le_bytes(random)
-        ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
+    fn new() -> Self { todo!("B-f §10.3 Folder::new") }
 
     fn world(&self) -> PathBuf {
         self.0.join("world.sqlite")

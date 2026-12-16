@@ -99,9 +99,7 @@ pub(crate) const TARGET_REACH: f32 = 6.0;
 /// The largest scale a claim is taken at.
 const MAX_CLAIM_SCALE: f32 = 1.0;
 
-pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
+pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 { todo!("B-f §10.1 distance") }
 
 fn finite(v: [f32; 3]) -> bool {
     v.iter().all(|c| c.is_finite())

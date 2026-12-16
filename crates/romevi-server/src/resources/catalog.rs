@@ -9,16 +9,7 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
 };
-
-pub(super) struct Bundle {
-    /// The resource's name, and its version as players see it: the hash of its page (`RESOURCES`).
-    pub info: ResourceInfo,
-    /// Its scripts and data files, and the manifest: the server's alone.
-    pub scripts: CachedResource,
-    pub manifest: Manifest,
-    /// The resource's page (`ui_page`) and its files, when it has one.
-    pub ui: Option<Ui>,
-}
+pub(super) struct Bundle { pub info: ResourceInfo, pub scripts: CachedResource, pub manifest: Manifest, pub ui: Option<Ui> } // B-f §5.1 Bundle
 
 /// A resource's page as players download it: the index, and every file by its hash.
 pub(super) struct Ui {
@@ -34,8 +25,7 @@ impl Ui {
     pub fn frame(&self) -> String {
         format!("UI {} {}", self.encoded.len(), self.hash)
     }
-}
-
+} // B-f stub
 /// Resources held only in memory (assets from the portal): name → path → bytes.
 pub type Assets = BTreeMap<String, BTreeMap<String, Vec<u8>>>;
 
@@ -152,102 +142,9 @@ pub(super) struct Loaded {
     pub failed: Vec<(String, String)>,
 }
 
-/// Loads the resources server.cfg starts (`ensure`), their dependencies first.
-#[cfg(test)]
-pub(super) fn load_selected(root: &Path, names: &[String]) -> Loaded {
-    load_with_assets(root, names, &Assets::new())
-}
+#[cfg(test)] pub(super) fn load_selected(root: &Path, names: &[String]) -> Loaded { todo!("B-f §5.2 load_selected") }
 
-/// As `load_selected`, looking for each name among `assets` before the folders in `root`.
-///
-/// A resource that cannot load (a missing folder or file, a bad manifest, a dependency that
-/// failed, the download limit) is left out and reported; it never stops the others.
-///
-/// A category (`[core]`, a folder whose name is in brackets) stands for every resource inside
-/// it, nested categories included.
-pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -> Loaded {
-    let folders = Folders {
-        root: root.to_path_buf(),
-        canonical: root.canonicalize().ok(),
-        index: Index::scan(root),
-    };
-    let mut bundles = BTreeMap::new();
-    let mut order = Vec::new();
-    let mut failed = BTreeMap::new();
-    let mut expanded: Vec<String> = Vec::new();
-    for name in names {
-        if is_category(name) {
-            match folders.index.members(name) {
-                Some(members) => expanded.extend(members.iter().cloned()),
-                None => {
-                    let error = LoadError::NoCategory {
-                        name: name.clone(),
-                        root: root.to_path_buf(),
-                    };
-                    failed.insert(name.clone(), error.to_string());
-                }
-            }
-        } else {
-            expanded.push(name.clone());
-        }
-    }
-    let mut seen = BTreeSet::new();
-    expanded.retain(|name| seen.insert(name.clone()));
-    for name in &expanded {
-        let mut visiting = Vec::new();
-        if let Err(error) = visit(
-            (&folders, assets, name),
-            (&mut bundles, &mut order),
-            &mut visiting,
-            &mut failed,
-        ) {
-            failed
-                .entry(name.clone())
-                .or_insert_with(|| error.to_string());
-        }
-    }
-    let mut loaded = Loaded::default();
-    let mut pages = 0usize;
-    for name in order {
-        let Some(bundle) = bundles.remove(&name) else {
-            continue;
-        };
-        if let Some(dependency) = bundle
-            .manifest
-            .dependencies
-            .iter()
-            .find(|d| failed.contains_key(*d))
-        {
-            failed.insert(
-                name,
-                format!("it depends on `{dependency}`, which did not load"),
-            );
-            continue;
-        }
-        let page = bundle.ui.as_ref().map_or(0, |ui| ui.index.size());
-        if pages + page > resource::ui::MAX_DOWNLOAD {
-            failed.insert(
-                name,
-                format!(
-                    "players would download {} for its page, after {} for the pages before \
-                     it; all pages together can be at most {}",
-                    mebibytes(page),
-                    mebibytes(pages),
-                    mebibytes(resource::ui::MAX_DOWNLOAD)
-                ),
-            );
-            continue;
-        }
-        pages += page;
-        for note in &bundle.manifest.notes {
-            warn!("resource", "{name}: {note}");
-        }
-        loaded.bundles.push(bundle);
-    }
-    loaded.failed = failed.into_iter().collect();
-    loaded
-}
-
+pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -> Loaded { todo!("B-f §5.3 load_with_assets") }
 fn mebibytes(bytes: usize) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
 }
@@ -460,121 +357,6 @@ impl Source<'_> {
     }
 }
 
-fn visit(
-    location: (&Folders, &Assets, &str),
-    output: (&mut BTreeMap<String, Bundle>, &mut Vec<String>),
-    visiting: &mut Vec<String>,
-    failed: &mut BTreeMap<String, String>,
-) -> Result<(), LoadError> {
-    let (_, _, name) = location;
-    resource::check_name(name)?;
-    if output.0.contains_key(name) {
-        return Ok(());
-    }
-    if let Some(reason) = failed.get(name) {
-        return Err(LoadError::Again(reason.clone()));
-    }
-    if let Some(at) = visiting.iter().position(|n| n == name) {
-        let mut cycle = visiting[at..].to_vec();
-        cycle.push(name.into());
-        return Err(LoadError::Cycle(cycle));
-    }
-    visiting.push(name.into());
-    let result = load_one(location, output, visiting, failed);
-    visiting.pop();
-    if let Err(error) = &result {
-        failed.insert(name.into(), error.to_string());
-    }
-    result
-}
-
-fn load_one(
-    location: (&Folders, &Assets, &str),
-    output: (&mut BTreeMap<String, Bundle>, &mut Vec<String>),
-    visiting: &mut Vec<String>,
-    failed: &mut BTreeMap<String, String>,
-) -> Result<(), LoadError> {
-    let (folders, assets, name) = location;
-    if visiting.len() > resource::MAX_RESOURCES || output.0.len() >= resource::MAX_RESOURCES {
-        return Err(LoadError::Limit);
-    }
-    let folder = match assets.get(name) {
-        Some(files) => Source::Memory(files),
-        None => {
-            let (folder, shown) = folders.locate(name)?;
-            Source::Folder(folder, shown)
-        }
-    };
-    let source = folder.manifest()?;
-    let manifest = Manifest::parse(&source)?;
-    for dependency in &manifest.dependencies {
-        match visit(
-            (folders, assets, dependency),
-            (output.0, output.1),
-            visiting,
-            failed,
-        ) {
-            Ok(()) => {}
-            Err(LoadError::Cycle(cycle)) => return Err(LoadError::Cycle(cycle)),
-            Err(error) => {
-                return Err(LoadError::Dependency {
-                    name: dependency.clone(),
-                    reason: error.to_string(),
-                });
-            }
-        }
-    }
-    let server_files: BTreeSet<_> = manifest.scripts.iter().collect();
-    let mut all = BTreeMap::new();
-    for path in &manifest.files {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("files"));
-        }
-        all.insert(path.clone(), folder.read("files", path)?);
-    }
-    let ui = match &manifest.ui_page {
-        Some(page) => Some(load_ui(
-            &folder,
-            page,
-            &manifest.ui_files,
-            &manifest.ui_sites,
-            &server_files,
-        )?),
-        None => None,
-    };
-    all.insert(manifest::FILE.into(), source);
-    for path in &manifest.scripts {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("scripts"));
-        }
-        all.insert(path.clone(), folder.read("scripts", path)?);
-    }
-    // What players see of a resource is its page: a changed page is a new version.
-    let shown = match (&manifest.ui_page, &ui) {
-        (Some(page), Some(ui)) => format!("ui_page {page}\npage {}\n", ui.hash),
-        _ => String::new(),
-    };
-    let info = ResourceInfo {
-        name: name.into(),
-        version_hash: resource::hash(shown.as_bytes()),
-    };
-    let scripts = CachedResource {
-        info: info.clone(),
-        files: all,
-    };
-    output.0.insert(
-        name.into(),
-        Bundle {
-            info,
-            scripts,
-            manifest,
-            ui,
-        },
-    );
-    output.1.push(name.into());
-    Ok(())
-}
-
 /// The page of a resource: `page` and everything `patterns` (its `files`) name.
 fn load_ui(
     source: &Source,
@@ -674,50 +456,5 @@ fn walk(folder: &Path, relative: &str, depth: usize, output: &mut Vec<String>) {
     }
 }
 
-fn read(location: (&Path, &Path), list: &'static str, path: &str) -> Result<Vec<u8>, LoadError> {
-    read_limited(location, list, path, resource::MAX_FILE).map_err(|error| match error {
-        LoadError::PageFileTooBig { path, size } => LoadError::TooBig { path, size },
-        other => other,
-    })
-}
-
-fn read_limited(
-    (folder, shown): (&Path, &Path),
-    list: &'static str,
-    path: &str,
-    limit: usize,
-) -> Result<Vec<u8>, LoadError> {
-    let missing = || LoadError::Missing {
-        list,
-        path: path.into(),
-        folder: shown.display().to_string(),
-    };
-    let file = folder.join(path);
-    if !file.is_file() {
-        return Err(missing());
-    }
-    let file = file.canonicalize().map_err(|_| missing())?;
-    if !file.starts_with(folder) {
-        return Err(LoadError::Escapes(shown.join(path)));
-    }
-    let unreadable = |error| LoadError::Unreadable {
-        path: path.into(),
-        error,
-    };
-    let mut bytes = Vec::new();
-    fs::File::open(file)
-        .map_err(unreadable)?
-        .take(u64::try_from(limit + 1).unwrap_or(u64::MAX))
-        .read_to_end(&mut bytes)
-        .map_err(unreadable)?;
-    if bytes.len() > limit {
-        let size = fs::metadata(folder.join(path)).map_or(bytes.len(), |m| {
-            usize::try_from(m.len()).unwrap_or(usize::MAX)
-        });
-        return Err(LoadError::PageFileTooBig {
-            path: path.into(),
-            size,
-        });
-    }
-    Ok(bytes)
-}
+fn read(location: (&Path, &Path), list: &'static str, path: &str) -> Result<Vec<u8>, LoadError> { todo!("B-f §5.6 read") }
+fn read_limited(location: (&Path, &Path), list: &'static str, path: &str, limit: usize) -> Result<Vec<u8>, LoadError> { todo!("B-f §5.7 read_limited") }

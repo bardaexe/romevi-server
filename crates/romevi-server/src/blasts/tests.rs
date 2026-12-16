@@ -430,19 +430,7 @@ fn resources_set_damage_and_radius_per_type() {
 
 // --- over QUIC, with two games --------------------------------------------------------------
 
-fn pose(x: f32) -> Transform {
-    Transform::new([x, 0.0, 0.0], 0.0)
-        .unwrap()
-        .with_action(Action::default())
-        .unwrap()
-        .with_combat(Some(Combat {
-            weapon: LAUNCHER,
-            health: 200,
-            max_health: 200,
-            aim: None,
-        }))
-        .unwrap()
-}
+fn pose(x: f32) -> Transform { todo!("B-f §10.2 pose") }
 
 fn serve() -> Server {
     let server = Server::bind(ServerOptions {

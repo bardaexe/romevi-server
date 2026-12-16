@@ -30,18 +30,7 @@ end)
 struct Fixture(PathBuf);
 
 impl Fixture {
-    fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-players-start-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let root = path.join("late");
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
-        std::fs::write(root.join("server.lua"), SCRIPT).unwrap();
-        Self(path)
-    }
+    fn new() -> Self { todo!("B-f §10.3 Fixture::new") }
 }
 
 impl Drop for Fixture {

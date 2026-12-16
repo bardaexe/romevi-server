@@ -19,19 +19,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 struct Fixture(PathBuf);
 
 impl Fixture {
-    fn new(script: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-players-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let root = path.join("mode");
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
-        let prelude = super::super::tests::SEEN;
-        std::fs::write(root.join("server.lua"), format!("{prelude}\n{script}")).unwrap();
-        Self(path)
-    }
+    fn new(script: &str) -> Self { todo!("B-f §10.3 Fixture::new") }
 
     fn host(&self, world: Option<std::sync::Weak<crate::Shared>>) -> Host {
         let host = Host::with_world(
