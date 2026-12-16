@@ -1,12 +1,70 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
-#[derive(Debug)] pub enum VoiceError { Authentication, Position } // B-h §3.1 VoiceError
-pub mod packet { pub struct Packet; /* B-h §3.3 Packet */ pub struct Received; /* B-h §3.3 Received */ }
-pub mod client { // B-h stub
-    use crate::{VoiceError, packet::{Packet, Received}}; // B-h stub
-    pub struct Client<S> { pub player: u64, _stream: S } // B-h §3.2 Client
-    impl<S: std::io::Read + std::io::Write> Client<S> { // B-h stub
-        pub fn attach_over(_stream: S, _version: &str) -> Result<Self, VoiceError> { todo!("B-h §3.2 attach_over") }
-        pub fn exchange(&mut self, _packet: Option<&Packet>) -> Result<Vec<Received>, VoiceError> { todo!("B-h §3.2 exchange") }
-    } // B-h stub
-} // B-h stub
+
+//! Proximity voice: players hear the players near them.
+//!
+//! The game opens a stream of its own on its connection to the server and says
+//! `VOICEJOIN <version>`; from then on it sends its speech as Opus packets and asks for the
+//! packets waiting for it, one line each way ([`client`], [`packet`]). The server decides who
+//! hears whom; the game only fades and pans what it receives by distance and direction
+//! ([`codec::gains`]).
+//!
+//! The game side ([`engine`]) is a set of background workers (capture, network, playback)
+//! that the game's own threads drive through a small shared state ([`state::Voice`]) without
+//! ever waiting on a device or the network. Audio devices are Windows' own (WinMM).
+//!
+//! Local companion speech (speech recognition and synthesis for an in-game companion) is not
+//! part of this crate.
+
+pub mod client;
+pub mod codec;
+mod device;
+pub mod engine;
+pub mod packet;
+pub mod state;
+
+/// Samples a second, captured, sent and played.
+pub const SAMPLE_RATE: u32 = 48_000;
+/// One frame of audio: what one packet carries.
+pub const FRAME_MS: u32 = 40;
+/// Samples (a channel) in one frame: 40 ms at 48 kHz.
+pub const FRAME_SAMPLES: usize = 1920;
+/// The most bytes one Opus frame may take.
+pub const MAX_PACKET: usize = 1275;
+/// How far the game hears a voice, in metres: full at the listener, silent here and beyond.
+pub const DEFAULT_RADIUS: f32 = 30.0;
+
+/// Everything that can go wrong with voice.
+#[derive(Debug, thiserror::Error)]
+pub enum VoiceError {
+    /// A line, packet or sample buffer that is malformed or out of bounds.
+    #[error("malformed or oversized voice data")]
+    Frame,
+    /// No usable world position to hear from or speak at, or a radius out of range.
+    #[error("no usable world position for voice")]
+    Position,
+    /// Too many packets in one second.
+    #[error("voice packets are coming too fast")]
+    Rate,
+    /// A packet that is not newer than the last one taken from its speaker.
+    #[error("a replayed or stale voice packet")]
+    Sequence,
+    /// The other side speaks another version, or not this protocol at all.
+    #[error("the server does not speak this voice protocol")]
+    Protocol,
+    /// The server refused the seat (or has no voice).
+    #[error("the server refused voice for this seat")]
+    Authentication,
+    /// An audio device call failed with this system error code.
+    #[error("audio device error {0}")]
+    Device(u32),
+    /// The Opus encoder or decoder failed.
+    #[error("voice codec error: {0}")]
+    Codec(String),
+    /// Voice could not start.
+    #[error("voice could not start: {0}")]
+    Start(String),
+    /// The stream failed.
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
