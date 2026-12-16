@@ -15,9 +15,3 @@ path = "crates/romevi-game/src/hooks/mod.rs"
 what = "file"
 size = 403
 reason = "today"
-
-[[exception]]
-path = "crates/romevi-game/src/natives.rs"
-what = "file"
-size = 576
-reason = "today"
