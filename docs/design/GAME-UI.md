@@ -57,7 +57,7 @@ one. `_CLEAR_MESSAGE_REQUEST(type, id)` takes one down.
 
 ## 3. Natives
 
-All from the natives table (`crates/romevi-session/data/natives.tsv`); names are proposed names,
+All from the natives table (`crates/romevi-natives/data/natives.tsv`); names are proposed names,
 the ids are what count.
 
 | Native | Id | Use |

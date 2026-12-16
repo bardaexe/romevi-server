@@ -5,7 +5,7 @@ Status: research, for the owner. It answers question 14 of [SERVER-AUTHORITY.md]
 
 Studied: `game_scarlett_master.exe`, the Xbox Series build the runtime plays (game build 1.0.2.1,
 PE timestamp 1794606036, SHA-256 `e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993`,
-the build `crates/romevi-session/data/natives.tsv` was generated from). It lives in the game folder
+the build `crates/romevi-natives/data/natives.tsv` was generated from). It lives in the game folder
 the launcher's settings name (`game_dir`); it was only read. Addresses below are offsets from the
 image base (`0x140000000`), as in [GAME.md](../framework/GAME.md).
 

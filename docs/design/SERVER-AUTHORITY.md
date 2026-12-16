@@ -183,7 +183,7 @@ names):
 On a server the owner's value **replaces the player's own density setting** from the runtime
 (VODKA's `crowd_density` and `traffic_density`), so every player's streets match. The server
 sends the two values with the clock and weather; a value outside 0 to 1.5 is clamped by the
-game. All four natives are in the table (`romevi-session/data/natives.tsv`, `docs/framework/natives.md`)
+game. All four natives are in the table (`romevi-natives/data/natives.tsv`, `docs/framework/natives.md`)
 but untraced; that they behave as named is checked when this is built.
 
 The convars come first (phase 0) and the sharing last (phase 5). In between, every game fills
@@ -226,7 +226,7 @@ The game is never updated: the build is frozen, and the framework refuses any ot
 (`docs/framework/GAME.md`). So learning the game's own network code is a cost paid once, not
 with every update.
 
-The native table (`romevi-session/data/natives.tsv`) lists dozens of `NETWORK_` natives. If the build holds a working entity
+The native table (`romevi-natives/data/natives.tsv`) lists dozens of `NETWORK_` natives. If the build holds a working entity
 synchronisation of its own, it could be used the way FiveM's OneSync uses GTA V's: the game
 copies every kind of entity between games itself, and the server carries and arbitrates the
 data. That would cover far more of "everything the game offers" than code written by hand.

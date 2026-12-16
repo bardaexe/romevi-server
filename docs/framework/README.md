@@ -231,7 +231,7 @@ and which game simulates each; the games simulate and show (`romevi-server/src/w
   player in that seat, or out when `seat` is null.
 - **Natives.** A resource's native call (`player.Native.<Domain>.<NAME>(...)`) may name a shared
   vehicle (a `Vehicle` object, sent as its id); the game runs it on its copy
-  (`romevi_session::natives::resolve_handles`), and refuses the call when it has none.
+  (`romevi_session::native_args::resolve_handles`), and refuses the call when it has none.
 - **Collisions** are the game's: copies collide with each other and with the local player.
   Resources turn that off per vehicle with the native `_SET_ENTITY_GHOSTED`, in each player's game
   (`player.Native.Entity._SET_ENTITY_GHOSTED(vehicle, true)`; see HOSTING.md).
@@ -511,7 +511,7 @@ stream opens, every minute and when its owner changes a setting. Every frame the
   setting on a server: the runtime leaves it off when online);
 - turns the police off: no wanted level, the server keeps none.
 
-The natives it uses are the table's (`romevi-session/data/natives.tsv`), each run under the
+The natives it uses are the table's (`romevi-natives/data/natives.tsv`), each run under the
 fault guard; a native that is refused is logged once by name (`... failed in this game`), and one
 that faults ends the game like any other (below).
 
@@ -668,7 +668,7 @@ A server script's `player.Native.<Domain>.<NAME>(...)` (or
 packet (`ToClient::Native`, the native by its hash, with the resource that asked). The session
 thread queues it (`romevi-client/src/natives/requests.rs`); the frame tick runs the queue inside the
 framework's script scope, at most 256 a frame: the native is looked up in the build's table
-(`romevi_session::natives`, the same file the server checked the call against), refused if the
+(`romevi_natives`, the same file the server checked the call against), refused if the
 table refuses it (a native with no name there, one known to crash, or one that takes a script
 array), its arguments laid out
 as the script VM lays them out (an entity and a vector two cells each; a pointer parameter only
@@ -690,7 +690,7 @@ the game asks Windows whether it points into memory in use there, and refuses it
 (`romevi-game/src/image/memory.rs`). The low 4 GiB are not reserved up front: the game allocates
 there itself. Each call, the server's, the in-game functions' and the framework's own, is laid
 out in one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
-(`romevi_session::natives::Scratch`); it fits the largest call the table allows. Should it run
+(`romevi_natives::Scratch`); it fits the largest call the table allows. Should it run
 out anyway, the game tells the server which resource and native it was running (`game.ended`),
 leaves, and closes with exit code 70, rather than drop calls (`romevi-client/src/platform/fatal.rs`).
 
@@ -704,7 +704,7 @@ compiled on its own it must make the same code, and a function that uses a local
 server script is refused with the variable's name. A run (`fn.run`, from `fn:Run(player, ...)` or
 `fn:RunForAll(...)`: the hash, a task id, the arguments as JSON) is queued by the session thread
 (`romevi-client/src/ingame/mailbox.rs`) for the frame tick, which turns the API objects among the
-arguments into this game's handles for them (`romevi_session::natives::resolve_arguments`; nil
+arguments into this game's handles for them (`romevi_session::native_args::resolve_arguments`; nil
 when the game does not have one) and hands everything to `romevi-lua.dll` through
 `romevi-script-loader` (`functions.rs`). There each resource has a Lua state of its own
 (`Sandbox::for_game`); the function is compiled from its text on its own line under the script's

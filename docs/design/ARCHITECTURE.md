@@ -22,8 +22,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
 | `romevi-quic` | QUIC transport | none |
-| `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | none |
-| `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | `romevi-natives` |
+| `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
+| `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe | `romevi-session`, `romevi-quic` |
 | `romevi-voice` | Proximity voice | none |
 | `romevi-prompts` | Key prompts (GPL) | none |
@@ -41,7 +41,8 @@ The release workflows of this repo and of the runtime repo build by crate name a
 `romevi-nui` (`romevi-nui.exe`, features `media` and `engine`), `romevi-server`. These names, the
 DLLs' exported functions and the `repr(C)` layouts that cross a DLL or process boundary do not
 change; tests pin them. The page host depends on `romevi-session` alone, so a build cache keyed on
-`crates/romevi-nui/**` and `crates/romevi-session/**` is complete.
+`crates/romevi-nui/**` and `crates/romevi-session/**` is complete. That is why `romevi-session`
+uses no other crate of ours: `romevi-natives` uses it, not the other way round.
 
 ## romevi-server
 
@@ -598,6 +599,11 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-session/src/natives.rs` (`prepare`, `prepare_exact`, `model`, `MAX_TEXT`) | `romevi-session/src/natives/prepare.rs` |
 | `romevi-session/src/natives.rs` (`Call`, `marshal`, `Failure`, `CALL_CELLS`, `RESULT_CELLS`) | `romevi-session/src/natives/call.rs` |
 | `romevi-session/src/natives.rs` (`resolve_entities`, `resolve_handles`, `resolve_arguments`, `reserved`, `ARG_*`, `PLAYER`) | `romevi-session/src/native_args.rs` (`romevi_session::natives::*` kept) |
+| `romevi-session/src/natives/{kinds,table,search,hash,prepare,call,scratch}.rs`, `call_tests.rs`, `table_tests.rs` | `romevi-natives/src/` with the same names; `natives/mod.rs` is `romevi-natives/src/lib.rs` (`romevi_session::natives::X` is `romevi_natives::X`) |
+| `romevi_session::natives::{resolve_entities, resolve_handles, resolve_arguments, reserved, ARG_ENTITY, ARG_PLAYER, ARG_HANDLE, PLAYER}` | `romevi_session::native_args::*` (where they were defined; the session no longer has a `natives` module) |
+| `romevi-session/src/native_args.rs` (`shared_entity`, `player_of`, crate-private) | the same file, public: `romevi_natives::prepare` reads an entity argument with them |
+| `romevi-session/data/natives.tsv`, `data/natives/examples/**` | `romevi-natives/data/natives.tsv`, `data/natives/examples/**` (CC BY 4.0 and MIT, as before) |
+| `romevi-session/tests/flat_memory.rs` | `romevi-natives/tests/flat_memory.rs` |
 | `romevi-quic/src/endpoint.rs` (module doc, the constants, `Endpoint`, `Owner`, `lock`, `deadline_passed`) | `romevi-quic/src/endpoint/mod.rs` |
 | `romevi-quic/src/endpoint.rs` (`Shared`, `Command`, `Slot`, `Entry`, `PerIp`, `Blocked`, `State`, `State::{entry, touch, mark, close, remove}`) | `romevi-quic/src/endpoint/state.rs` |
 | `romevi-quic/src/endpoint.rs` (`Endpoint::{server, server_on, client, client_for, client_on, start, shared}`, `run`) | `romevi-quic/src/endpoint/start.rs` |
