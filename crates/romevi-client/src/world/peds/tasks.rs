@@ -246,9 +246,9 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
         _ if since.elapsed() < SETTLE => false,
         Task::GoTo { to, .. } => {
             let to = to.map(f32::from_bits);
-            let d: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
+            let distance: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
             // Or the game no longer runs it (given up, or taken over).
-            d <= ARRIVED
+            distance <= ARRIVED
                 || game.int("GET_SCRIPT_TASK_STATUS", &[ped.clone(), json!(GO_TO_TASK)])
                     == Some(NO_TASK)
         }

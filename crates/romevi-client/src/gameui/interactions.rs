@@ -75,8 +75,9 @@ pub(crate) struct Interactions {
 }
 
 fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    let difference = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    (difference[0] * difference[0] + difference[1] * difference[1] + difference[2] * difference[2])
+        .sqrt()
 }
 
 /// Whether the player is within `item`'s reach of where it is (`located`); one already `made`

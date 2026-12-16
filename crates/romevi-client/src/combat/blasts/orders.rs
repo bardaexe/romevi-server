@@ -94,12 +94,12 @@ fn vec3(value: &Value) -> Option<[f32; 3]> {
         return None;
     }
     let mut out = [0.0; 3];
-    for (slot, v) in out.iter_mut().zip(array) {
-        let v = v.as_f64()? as f32;
-        if !v.is_finite() {
+    for (slot, item) in out.iter_mut().zip(array) {
+        let component = item.as_f64()? as f32;
+        if !component.is_finite() {
             return None;
         }
-        *slot = v;
+        *slot = component;
     }
     Some(out)
 }

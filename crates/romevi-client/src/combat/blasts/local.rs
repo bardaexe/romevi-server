@@ -78,8 +78,8 @@ pub(super) struct Flying {
 
 impl Flying {
     fn now_at(&self, now: Instant) -> [f32; 3] {
-        let t = now.saturating_duration_since(self.left).as_secs_f32();
-        std::array::from_fn(|i| self.at[i] + self.velocity[i] * t)
+        let flown = now.saturating_duration_since(self.left).as_secs_f32();
+        std::array::from_fn(|i| self.at[i] + self.velocity[i] * flown)
     }
 }
 
