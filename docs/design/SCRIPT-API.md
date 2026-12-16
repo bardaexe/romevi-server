@@ -2433,7 +2433,7 @@ Phase 7's tooling (before the examples were written) took these:
 - An example still to be written is `todo = true` with its title only: it is neither shown nor
   checked, and counts as missing. The old natives' examples became such entries, their titles
   kept; their old code is gone.
-- Rule 4 lives in `crates/romevi-api/src/examples.rs`. Besides 8.5's words it checks what 10.1
+- Rule 4 lives in `crates/romevi-api/src/example_check/`. Besides 8.5's words it checks what 10.1
   says a machine can: no `...`, no weapon, model, weather, key, animation or web address but rule
   5's (or one the entry's own reference text quotes), no world position farther than 30 m from
   rule 5's, none of the deleted API's names (even as a local), no other platform named, and the
@@ -2443,7 +2443,7 @@ Phase 7's tooling (before the examples were written) took these:
   `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
   `surface::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
-  `COVERAGE` in `examples.rs`, on since the examples were written. `-- --missing` lists what is
+  `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
   missing; `-- --examples <file>...` checks those files alone, for one writer's batch.
 
 Writing the documentation (phase 8) showed gaps, closed with these:

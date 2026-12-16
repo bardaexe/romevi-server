@@ -1,9 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The reference, put together from the code's facts and the doc files, and every way the two
-//! disagree. A disagreement is never papered over: `build` fails, listing each one with the file
-//! to change.
+//! The reference put together, the script surface checked against it, and the server's
+//! commands and the server.cfg directives.
+
+use super::*;
 use crate::{
     docs::{self, Example, Loaded, Param},
     facts::Facts,
@@ -11,121 +12,9 @@ use crate::{
 };
 use romevi_script::CommandSpec;
 use romevi_server::surface::{self as server, Takes};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
-const SIDES: [&str; 2] = ["server", "ingame"];
-
-/// The kinds of id, and what each names.
-pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
-    BTreeMap::from([
-        (
-            "class",
-            "A class, a group or a value type: ref:class/Player, ref:class/Thread, ref:class/Vector3",
-        ),
-        (
-            "function",
-            "A function of a class or a group, called with a dot: ref:function/Player.Get, ref:function/Thread.Wait",
-        ),
-        (
-            "method",
-            "A method of a class's objects, called with a colon: ref:method/Promise:Await",
-        ),
-        (
-            "property",
-            "A property of an object or of a group, read without a call: ref:property/Resource.Name",
-        ),
-        ("hook", "A hook of a class: ref:hook/Server.OnTick"),
-        (
-            "shape",
-            "A plain table with named fields: ref:shape/CommandOptions",
-        ),
-        (
-            "reason",
-            "A word a method gives with `false`: ref:reason/gone",
-        ),
-        (
-            "global",
-            "One of Lua's own names whose behaviour ROME VI defines: ref:global/print",
-        ),
-        ("page", "A member of a page's `Nui` object: ref:page/call"),
-        (
-            "event",
-            "A message between the server and players' games, or one the server hands the resources' hooks: ref:event/romevi:playerDied",
-        ),
-        (
-            "command",
-            "A console command or a server.cfg line: ref:command/sv_maxclients, ref:command/ensure",
-        ),
-        (
-            "setting",
-            "A `set <name> <value>` setting of the server's own: ref:setting/population_crowd",
-        ),
-        (
-            "convar",
-            "A setting resources read with Server.GetSetting that the server itself uses: ref:convar/hit_rewind_ms",
-        ),
-        ("manifest", "A manifest.lua key: ref:manifest/ui_page"),
-        (
-            "ace",
-            "An ACE object the server checks: ref:ace/command.kick",
-        ),
-        (
-            "principal",
-            "A kind of ACE principal: ref:principal/group.admin",
-        ),
-        ("native", "A game native: ref:native/SET_ENTITY_HEALTH"),
-    ])
-}
-
-/// Where problems are collected.
-#[derive(Default)]
-pub(crate) struct Problems(Vec<String>);
-
-impl Problems {
-    pub(crate) fn add(&mut self, text: String) {
-        self.0.push(text);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn list(&self) -> &[String] {
-        &self.0
-    }
-}
-
-fn internal(name: &str) -> bool {
-    name.split(['.', ':']).any(|part| part.starts_with("__"))
-}
-
-/// The reference as the code makes it, with the code's facts and the examples files it read.
-pub struct Reference {
-    pub api: Api,
-    pub facts: Facts,
-    pub examples: Vec<docs::LoadedExamples>,
-}
-
-/// The reference, with every examples file's examples attached (`examples.rs` checks them).
-pub fn build(root: &Path) -> anyhow::Result<Api> {
-    Ok(reference(root, None)?.api)
-}
-
-/// The reference, with the examples of every examples file, or only of `only` when given.
-pub fn reference(root: &Path, only: Option<&[std::path::PathBuf]>) -> anyhow::Result<Reference> {
-    let facts = Facts::read(root)?;
-    let files = docs::load(root)?;
-    let examples = docs::load_examples(root, only)?;
-    let natives = crate::natives::read(root)?;
-    let api = assemble(&facts, &files, &examples, natives)?;
-    Ok(Reference {
-        api,
-        facts,
-        examples,
-    })
-}
-
-fn assemble(
+pub(super) fn assemble(
     facts: &Facts,
     files: &[Loaded],
     example_files: &[docs::LoadedExamples],
@@ -147,7 +36,7 @@ fn assemble(
     let (aces, principals) = permissions(facts, files, &mut problems);
 
     // Examples kept apart from the entries, by id; one still to be written is not shown. Every
-    // id must be an entry's; what an example says is checked in `examples.rs`.
+    // id must be an entry's; what an example says is checked in `example_check/`.
     let mut by_id: BTreeMap<String, Vec<Example>> = BTreeMap::new();
     let mut known: BTreeMap<String, &str> = BTreeMap::new();
     for file in example_files {
@@ -302,7 +191,7 @@ fn assemble(
 /// Rule 1 of the reference, for the globals: on each side, scripts have the classes and groups
 /// the runtime recorded (checked against `[[class]]` in `classes.rs`), the `[[global]]` names,
 /// and Lua's own that the sandbox keeps. Any other global is a problem.
-fn surface(facts: &Facts, globals: &[model::Global], problems: &mut Problems) {
+pub(super) fn surface(facts: &Facts, globals: &[model::Global], problems: &mut Problems) {
     for side in SIDES {
         let (surface, baseline) = facts.side(side);
         let recorded: BTreeSet<&str> = facts
@@ -350,68 +239,7 @@ fn surface(facts: &Facts, globals: &[model::Global], problems: &mut Problems) {
     }
 }
 
-fn events(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<model::Event> {
-    let mut list = Vec::new();
-    let not_events: BTreeSet<&str> = files
-        .iter()
-        .flat_map(|f| f.doc.not_event.iter().map(|n| n.name.as_str()))
-        .collect();
-    for file in files {
-        for doc in &file.doc.event {
-            if !facts.events.contains(&doc.name) {
-                problems.add(format!(
-                    "{}: event `{}` is described, but no code raises or hears it",
-                    file.path, doc.name
-                ));
-            }
-            if !["resources", "game", "internal"].contains(&doc.audience.as_str()) {
-                problems.add(format!(
-                    "{}: event `{}` has audience `{}`",
-                    file.path, doc.name, doc.audience
-                ));
-            }
-            list.push(model::Event {
-                id: format!("ref:event/{}", doc.name),
-                name: doc.name.clone(),
-                audience: doc.audience.clone(),
-                summary: doc.summary.trim().to_owned(),
-                description: doc.description.trim().to_owned(),
-                source: doc.source.clone(),
-                args: doc.args.clone(),
-                fields: doc.fields.clone(),
-                since: doc.since.clone(),
-                see: doc.see.clone(),
-                defined_in: file.path.clone(),
-            });
-        }
-        for not in &file.doc.not_event {
-            if !facts.events.contains(&not.name) {
-                problems.add(format!(
-                    "{}: `{}` is listed as not an event, but the code no longer has it",
-                    file.path, not.name
-                ));
-            }
-        }
-    }
-    for name in &facts.events {
-        if !list.iter().any(|e| &e.name == name) && !not_events.contains(name.as_str()) {
-            problems.add(format!(
-                "the code raises or hears `{name}`, which no [[event]] (or [[not_event]]) \
-                 describes: add it to crates/romevi-server/src/events.api.toml"
-            ));
-        }
-    }
-    let mut seen = BTreeSet::new();
-    for event in &list {
-        if !seen.insert(&event.name) {
-            problems.add(format!("event `{}` is described twice", event.name));
-        }
-    }
-    list.sort_by(|a, b| a.id.cmp(&b.id));
-    list
-}
-
-fn command_params(spec: &CommandSpec) -> Vec<model::CommandParam> {
+pub(super) fn command_params(spec: &CommandSpec) -> Vec<model::CommandParam> {
     spec.params
         .iter()
         .map(|p| model::CommandParam {
@@ -424,7 +252,7 @@ fn command_params(spec: &CommandSpec) -> Vec<model::CommandParam> {
         .collect()
 }
 
-fn directive_params(args: &[Param]) -> Vec<model::CommandParam> {
+pub(super) fn directive_params(args: &[Param]) -> Vec<model::CommandParam> {
     args.iter()
         .map(|p| model::CommandParam {
             name: p.name.clone(),
@@ -436,7 +264,7 @@ fn directive_params(args: &[Param]) -> Vec<model::CommandParam> {
         .collect()
 }
 
-fn directive_usage(name: &str, args: &[Param]) -> String {
+pub(super) fn directive_usage(name: &str, args: &[Param]) -> String {
     let mut usage = name.to_owned();
     for arg in args {
         if arg.optional {
@@ -598,7 +426,7 @@ fn commands(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<mod
 }
 
 /// The defaults the code holds for server.cfg lines.
-fn directive_default(name: &str) -> Option<String> {
+pub(super) fn directive_default(name: &str) -> Option<String> {
     match name {
         "sv_maxclients" => Some(romevi_session::MAX_PLAYERS.to_string()),
         "endpoint_add_tcp" => Some(romevi_session::DEFAULT_ADDRESS.to_owned()),
@@ -606,7 +434,7 @@ fn directive_default(name: &str) -> Option<String> {
     }
 }
 
-fn takes_text(takes: Takes) -> (String, String, Option<model::Range>) {
+pub(super) fn takes_text(takes: Takes) -> (String, String, Option<model::Range>) {
     match takes {
         Takes::Number(min, max, unit) => (
             "number".into(),
@@ -631,244 +459,5 @@ fn takes_text(takes: Takes) -> (String, String, Option<model::Range>) {
             "on or off (also 1/0, true/false, yes/no)".into(),
             None,
         ),
-    }
-}
-
-fn settings(
-    facts: &Facts,
-    files: &[Loaded],
-    problems: &mut Problems,
-) -> (Vec<model::Setting>, Vec<model::Convar>) {
-    let mut list = Vec::new();
-    let mut convars = Vec::new();
-    let known =
-        |name: &str| facts.settings.contains(name) || facts.world.iter().any(|(w, _)| *w == name);
-    for file in files {
-        for doc in &file.doc.setting {
-            if !known(&doc.name) {
-                problems.add(format!(
-                    "{}: setting `{}` is described, but `set` does not treat it as the server's \
-                     own",
-                    file.path, doc.name
-                ));
-            }
-            if let Some(console) = &doc.console
-                && !facts.commands.iter().any(|c| c.name == console)
-            {
-                problems.add(format!(
-                    "{}: `{}` names console command `{console}`, which does not exist",
-                    file.path, doc.name
-                ));
-            }
-            let line = format!("set {} \"{}\"", doc.name, doc.example);
-            match (doc.status.as_str(), server::check_config_line(&line)) {
-                ("refused", Ok(())) => problems.add(format!(
-                    "{}: `{}` is said to be refused, but server.cfg takes `{line}`",
-                    file.path, doc.name
-                )),
-                ("refused", Err(_)) | (_, Ok(())) => {}
-                (_, Err(why)) => problems.add(format!(
-                    "{}: server.cfg refuses the example of `{}` (`{line}`): {why:#}",
-                    file.path, doc.name
-                )),
-            }
-            let world = facts.world.iter().find(|(w, _)| *w == doc.name);
-            let (kind, takes, range, default, live, console) = match world {
-                Some((name, takes)) => {
-                    if doc.takes.is_some() || doc.default.is_some() {
-                        problems.add(format!(
-                            "{}: `{name}` takes and defaults come from the code; remove them",
-                            file.path
-                        ));
-                    }
-                    let (kind, text, range) = takes_text(*takes);
-                    (
-                        kind,
-                        text,
-                        range,
-                        server::world_setting_default(name),
-                        true,
-                        Some("set".to_owned()),
-                    )
-                }
-                None => (
-                    "text".to_owned(),
-                    doc.takes.clone().unwrap_or_else(|| "text".into()),
-                    None,
-                    doc.default.clone(),
-                    doc.status == "active"
-                        && doc.console.is_some()
-                        && !facts.restart.contains(&doc.name.as_str()),
-                    doc.console.clone(),
-                ),
-            };
-            if let Some((name, _)) = world {
-                convars.push(model::Convar {
-                    id: format!("ref:convar/{name}"),
-                    name: (*name).to_owned(),
-                    summary: doc.summary.trim().to_owned(),
-                    kind: kind.clone(),
-                    default: default.clone(),
-                    setting: format!("ref:setting/{name}"),
-                });
-            }
-            list.push(model::Setting {
-                id: format!("ref:setting/{}", doc.name),
-                name: doc.name.clone(),
-                summary: doc.summary.trim().to_owned(),
-                description: doc.description.trim().to_owned(),
-                kind,
-                takes,
-                range,
-                default,
-                live,
-                console,
-                convar: world.is_some(),
-                status: doc.status.clone(),
-                example: line,
-                see: doc.see.clone(),
-                defined_in: file.path.clone(),
-            });
-        }
-    }
-    let names = facts
-        .settings
-        .iter()
-        .map(String::as_str)
-        .chain(facts.world.iter().map(|(w, _)| *w));
-    for name in names {
-        if !list.iter().any(|s| s.name == name) {
-            problems.add(format!(
-                "`set {name}` is one of the server's own settings, which no [[setting]] \
-                 describes: add it to crates/romevi-server/src/config.api.toml"
-            ));
-        }
-    }
-    list.sort_by(|a, b| a.id.cmp(&b.id));
-    convars.sort_by(|a, b| a.id.cmp(&b.id));
-    (list, convars)
-}
-
-fn manifest(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<model::ManifestKey> {
-    let mut list = Vec::new();
-    let mut covered = BTreeSet::new();
-    for file in files {
-        for doc in &file.doc.manifest {
-            for name in std::iter::once(&doc.name).chain(&doc.aliases) {
-                covered.insert(name.clone());
-                if !facts.manifest_keys.contains(&name.as_str()) {
-                    problems.add(format!(
-                        "{}: manifest key `{name}` is described, but manifests do not read it",
-                        file.path
-                    ));
-                }
-            }
-            list.push(model::ManifestKey {
-                id: format!("ref:manifest/{}", doc.name),
-                name: doc.name.clone(),
-                aliases: doc.aliases.clone(),
-                status: "read".into(),
-                summary: doc.summary.trim().to_owned(),
-                description: doc.description.trim().to_owned(),
-                takes: doc.takes.clone(),
-                example: Some(doc.example.clone()),
-                see: doc.see.clone(),
-                defined_in: file.path.clone(),
-            });
-        }
-    }
-    for name in &facts.manifest_keys {
-        if !covered.contains(*name) {
-            problems.add(format!(
-                "manifests read `{name}`, which no [[manifest]] describes: add it to \
-                 crates/romevi-script/src/manifest.api.toml"
-            ));
-        }
-    }
-    list.sort_by(|a, b| a.id.cmp(&b.id));
-    list
-}
-
-fn permissions(
-    facts: &Facts,
-    files: &[Loaded],
-    problems: &mut Problems,
-) -> (Vec<model::Ace>, Vec<model::Principal>) {
-    let allowed = |object: &str| {
-        facts
-            .default_aces
-            .iter()
-            .filter(|(_, o, allow)| o == object && *allow)
-            .map(|(p, _, _)| p.clone())
-            .collect::<Vec<_>>()
-    };
-    let mut aces = vec![model::Ace {
-        id: "ref:ace/command".into(),
-        object: "command".into(),
-        summary: "Every command: covers `command.<name>` for each one, the server's and the \
-                  resources'."
-            .into(),
-        allowed_by_default: allowed("command"),
-        command: None,
-    }];
-    for command in &facts.commands {
-        let object = format!("command.{}", command.name);
-        aces.push(model::Ace {
-            id: format!("ref:ace/{object}"),
-            allowed_by_default: allowed(&object),
-            object,
-            summary: format!(
-                "Run the console command `{}` from a resource's `Command.Run`{}.",
-                command.name,
-                if facts.player_commands.contains(&command.name) {
-                    ", or as a player"
-                } else {
-                    ""
-                }
-            ),
-            command: Some(format!("ref:command/{}", command.name)),
-        });
-    }
-    for (principal, object, _) in &facts.default_aces {
-        if !aces.iter().any(|a| &a.object == object) {
-            problems.add(format!(
-                "every server allows {principal} `{object}`, an object the reference does not list"
-            ));
-        }
-    }
-    aces.sort_by(|a, b| a.id.cmp(&b.id));
-    let mut principals: Vec<model::Principal> = files
-        .iter()
-        .flat_map(|file| {
-            file.doc.principal.iter().map(|doc| model::Principal {
-                id: format!("ref:principal/{}", doc.name),
-                name: doc.name.clone(),
-                summary: doc.summary.trim().to_owned(),
-                defined_in: file.path.clone(),
-            })
-        })
-        .collect();
-    for known in [romevi_script::ace::ADMINS, romevi_script::ace::EVERYONE] {
-        if !principals.iter().any(|p| p.name == known) {
-            problems.add(format!("no [[principal]] describes `{known}`"));
-        }
-    }
-    for principal in &principals {
-        let written = principal.name.replace(['<', '>'], "x");
-        if let Err(why) = romevi_script::ace::check_principal(&written) {
-            problems.add(format!("principal `{}`: {why}", principal.name));
-        }
-    }
-    principals.sort_by(|a, b| a.id.cmp(&b.id));
-    (aces, principals)
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn internal_names_are_left_out() {
-        assert!(super::internal("__resourceName"));
-        assert!(super::internal("Thread.__x"));
-        assert!(!super::internal("Thread.Wait"));
     }
 }

@@ -1,0 +1,254 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Checking one example and every example.
+
+use super::*;
+use crate::{
+    build::Reference,
+    docs::{Example, NATIVE_EXAMPLES},
+    model::Api,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The problems of one example, without starting it.
+pub(super) fn check_one(index: &Index, given: BTreeSet<String>, example: &Example) -> Vec<String> {
+    let mut problems = Vec::new();
+    if example.title.trim().is_empty() {
+        problems.push("it has no title".to_owned());
+    }
+    if example.lua.trim().is_empty() {
+        problems.push("it has no `lua` (an example still to be written is `todo = true`)".into());
+        return problems;
+    }
+    let lua = romevi_script::mlua::Lua::new();
+    if let Err(error) = lua.load(&example.lua).set_name("=example").into_function() {
+        problems.push(format!("it is not Lua that parses: {error}"));
+        return problems;
+    }
+    for text in [&example.title, &example.lua]
+        .into_iter()
+        .chain(example.page.as_ref())
+    {
+        if let Some(word) = names_platform(text) {
+            problems.push(format!(
+                "it names another platform (`{word}`); examples never do (10.1, rule 9)"
+            ));
+        }
+    }
+    if example.lua.to_lowercase().contains("your code here") {
+        problems.push("it says \"your code here\"; every example is whole (10.1, rule 2)".into());
+    }
+    if let Some(page) = &example.page {
+        for word in OLD_PAGE {
+            if page.contains(word) {
+                problems.push(format!(
+                    "its page uses `{word}`; a page talks to the server through `Nui` only \
+                     (10.1, rule 11)"
+                ));
+            }
+        }
+    }
+    let (tokens, comments) = lex(&example.lua);
+    for (line, comment) in &comments {
+        if comment.contains("...") || comment.contains('\u{2026}') {
+            problems.push(format!(
+                "line {line}: the comment stands for code that is not there; every example is \
+                 whole (10.1, rule 2)"
+            ));
+        }
+    }
+    let mut ingame = vec![false; tokens.len()];
+    for at in 0..tokens.len() {
+        if tokens[at].word("InGameFunction")
+            && tokens.get(at + 1).is_some_and(|t| t.sym("("))
+            && tokens.get(at + 2).is_some_and(|t| t.word("function"))
+            && let Some(end) = block_end(&tokens, at + 2)
+        {
+            for flag in &mut ingame[at + 2..=end] {
+                *flag = true;
+            }
+        }
+    }
+    let lines = example.lua.lines().filter(|l| !l.trim().is_empty()).count();
+    let most = if ingame.contains(&true) { 16 } else { 12 };
+    if !(3..=most).contains(&lines) {
+        problems.push(format!(
+            "it has {lines} lines; an example has 3 to 12 (16 with an in-game function) \
+             (10.1, rule 3)"
+        ));
+    }
+    let identifier = |text: &str| {
+        text.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    let own: BTreeSet<String> = tokens
+        .iter()
+        .enumerate()
+        .filter(|(at, token)| match token.kind {
+            Tk::Str => identifier(&token.text),
+            Tk::Name => tokens.get(at + 1).is_some_and(|next| next.sym("=")),
+            _ => false,
+        })
+        .map(|(_, token)| token.text.clone())
+        .collect();
+    let server_locals = declared(&tokens, |at| !ingame[at]);
+    let ingame_locals = declared(&tokens, |at| ingame[at]);
+    let mut check = Check {
+        index,
+        given,
+        tokens,
+        ingame,
+        server_locals,
+        ingame_locals,
+        taken: BTreeSet::new(),
+        own,
+        problems: Vec::new(),
+    };
+    check.run();
+    for problem in check.problems {
+        if !problems.contains(&problem) {
+            problems.push(problem);
+        }
+    }
+    problems
+}
+
+/// What breaks the brief in `example` of the entry `id`, without starting it.
+pub fn check_example(reference: &Reference, id: &str, example: &Example) -> Vec<String> {
+    let index = Index::new(reference);
+    let given = entries(&reference.api)
+        .get(id)
+        .map(|entry| given_names(&entry.text))
+        .unwrap_or_default();
+    check_one(&index, given, example)
+}
+
+/// Check the examples `reference` read; start each as a resource when `start`; list the
+/// missing ids of the examples files `homes` (every file when none).
+pub fn check(
+    reference: &Reference,
+    start: bool,
+    homes: Option<&BTreeSet<String>>,
+) -> anyhow::Result<Report> {
+    let index = Index::new(reference);
+    let entries = entries(&reference.api);
+    let mut report = Report::default();
+    let mut scripts: Vec<(String, String)> = Vec::new();
+    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+    for file in &reference.examples {
+        for (id, example) in &file.examples {
+            let what = format!("{}: `{id}` \"{}\"", file.path, example.title.trim());
+            let Some(entry) = entries.get(id) else {
+                continue; // the reference's build named it already
+            };
+            match (&entry.home, &entry.domain) {
+                (Some(home), _) if *home != file.path => report.problems.push(format!(
+                    "{what}: its example goes in {home}, beside its entry"
+                )),
+                (None, Some(domain)) => {
+                    let stem = file
+                        .path
+                        .strip_prefix(NATIVE_EXAMPLES)
+                        .and_then(|rest| rest.strip_prefix('/'))
+                        .and_then(|rest| rest.strip_suffix(".toml"))
+                        .map(|stem| stem.split('-').next().unwrap_or_default());
+                    if stem != Some(domain.to_ascii_lowercase().as_str()) {
+                        report.problems.push(format!(
+                            "{what}: a native's example goes in {NATIVE_EXAMPLES}/{}.toml (its \
+                             domain's file)",
+                            domain.to_ascii_lowercase()
+                        ));
+                    }
+                }
+                _ => {}
+            }
+            *seen.entry(id).or_default() += 1;
+            if seen[id.as_str()] == 2 {
+                report.problems.push(format!(
+                    "{what}: `{id}` has more than one example; the brief asks for one (10.1, \
+                     rule 1)"
+                ));
+            }
+            if example.todo {
+                if !example.lua.trim().is_empty() {
+                    report.problems.push(format!(
+                        "{what}: it has its `lua` and still says `todo = true`: remove the todo"
+                    ));
+                } else {
+                    report.todo.push((file.path.clone(), id.clone()));
+                }
+                continue;
+            }
+            report.checked += 1;
+            for problem in check_one(&index, given_names(&entry.text), example) {
+                report.problems.push(format!("{what}: {problem}"));
+            }
+            scripts.push((what, example.lua.clone()));
+        }
+    }
+    if start && !scripts.is_empty() {
+        let lua: Vec<String> = scripts.iter().map(|(_, lua)| lua.clone()).collect();
+        let results = romevi_server::surface::start_scripts(&lua)?;
+        for ((what, _), result) in scripts.iter().zip(results) {
+            if let Some(why) = result {
+                report.problems.push(format!(
+                    "{what}: it does not start as a resource (manifest `script 'server.lua'`) \
+                     without an error: {why}"
+                ));
+            }
+        }
+    }
+    report.missing = missing(&reference.api, &entries)
+        .into_iter()
+        .filter(|(home, _)| homes.is_none_or(|homes| homes.contains(home)))
+        .collect();
+    Ok(report)
+}
+
+/// The ids rule 4 wants an example of that have none: `(file, id)`, by file.
+pub(super) fn missing(api: &Api, entries: &BTreeMap<String, Entry>) -> Vec<(String, String)> {
+    let mut ids: Vec<(&str, bool)> = Vec::new();
+    for class in &api.classes {
+        ids.push((&class.id, !class.examples.is_empty()));
+        for member in class.functions.iter().chain(&class.methods) {
+            ids.push((&member.id, !member.examples.is_empty()));
+        }
+        for hook in &class.hooks {
+            ids.push((&hook.id, !hook.examples.is_empty()));
+        }
+    }
+    let mut missing: Vec<(String, String)> = ids
+        .into_iter()
+        .filter(|(id, has)| !has && !WITHOUT_EXAMPLE.contains(id))
+        .filter_map(|(id, _)| {
+            let entry = entries.get(id)?;
+            entry
+                .required
+                .then(|| (entry.home.clone().unwrap_or_default(), id.to_owned()))
+        })
+        .collect();
+    missing.sort();
+    missing.dedup();
+    missing
+}
+
+/// Every id rule 4 wants an example of, with its file: `(file, id)`.
+pub fn required(api: &Api) -> Vec<(String, String)> {
+    let entries = entries(api);
+    let mut all: Vec<(String, String)> = entries
+        .iter()
+        .filter(|(_, e)| e.required)
+        .map(|(id, e)| (e.home.clone().unwrap_or_default(), id.clone()))
+        .collect();
+    all.sort();
+    all
+}
+
+/// The whole check, as `--check` and the crate's test run it: every examples file, each example
+/// started.
+pub fn check_all(root: &std::path::Path) -> anyhow::Result<Report> {
+    romevi_server::log::silence();
+    let reference = crate::build::reference(root, None)?;
+    check(&reference, true, None)
+}

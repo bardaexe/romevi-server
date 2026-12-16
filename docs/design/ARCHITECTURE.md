@@ -344,3 +344,30 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-nui/src/main.rs` (`Waker`, `Delegate`, `Clipboard`, `Host`, `Stats`, `sound`, `Host::{run, flush, respond, block, serve, file, tick}`, `prepare_media`) | `romevi-nui/src/bin/romevi-nui/engine.rs` |
 | `romevi-nui/src/main.rs` (`Phase`, the heartbeat, `report_panics`, `Host::{handle, publish, read_direct}`, `Read`, `shows`, `take`) | `romevi-nui/src/bin/romevi-nui/turn.rs` |
 | `romevi-nui/src/main.rs` (`key`) | `romevi-nui/src/bin/romevi-nui/input.rs` |
+| `romevi-api/src/examples.rs` (module doc) | `romevi-api/src/example_check/mod.rs` (the module is `example_check`, re-exported as `romevi_api::examples`: `check-sizes.py` takes a folder named `examples` for Cargo's examples) |
+| `romevi-api/src/examples.rs` (`COVERAGE`, `WITHOUT_EXAMPLE`, `Report`) | `romevi-api/src/example_check/report.rs` |
+| `romevi-api/src/examples.rs` (what the brief allows: the names' lists, `closest`, `did_you_mean`, `Name`, `name_kind`, `model_like`, `names_platform`) | `romevi-api/src/example_check/brief.rs` |
+| `romevi-api/src/examples.rs` (`ClassView`, `Side`, `Natives`, `Index`, `on`, `Entry`, `home_of`, `params_text`, `entries`, `given_names`) | `romevi-api/src/example_check/load.rs` |
+| `romevi-api/src/examples.rs` (`Tk`, `Token`, `lex` and the token helpers, `declared`) | `romevi-api/src/example_check/lex.rs` |
+| `romevi-api/src/examples.rs` (`Check` and its methods but the natives') | `romevi-api/src/example_check/check.rs` |
+| `romevi-api/src/examples.rs` (`Check::{native_global, native_of_player, domain, native_call}`) | `romevi-api/src/example_check/natives.rs` |
+| `romevi-api/src/examples.rs` (`check_one`, `check_example`, `check`, `missing`, `required`, `check_all`) | `romevi-api/src/example_check/run.rs` |
+| `romevi-api/src/examples.rs` (tests) | `romevi-api/src/example_check/tests.rs` |
+| `romevi-api/src/classes.rs` (module doc, `SIDES`, `BASIC`, `Built`, `member_id`, `member_sides`, `pascal`, `camel`) | `romevi-api/src/classes/mod.rs` |
+| `romevi-api/src/classes.rs` (`assemble`) | `romevi-api/src/classes/assemble.rs` |
+| `romevi-api/src/classes.rs` (`member`, `add_members`) | `romevi-api/src/classes/members.rs` |
+| `romevi-api/src/classes.rs` (`check_classes`, `check_signature`, `check_type`, `check_record`) | `romevi-api/src/classes/check.rs` |
+| `romevi-api/src/classes.rs` (`type_names`, `tokenize`, `TypeParser`) | `romevi-api/src/classes/types.rs` |
+| `romevi-api/src/classes.rs` (tests) | `romevi-api/src/classes/tests.rs` |
+| `romevi-api/src/build.rs` (module doc, `SIDES`, `Problems`, `internal`, `Reference`, `build`, `reference`) | `romevi-api/src/build/mod.rs` |
+| `romevi-api/src/build.rs` (`id_kinds`) | `romevi-api/src/build/ids.rs` |
+| `romevi-api/src/build.rs` (`assemble`, `surface`, `command_params`, `directive_params`, `directive_usage`, `commands`, `directive_default`, `takes_text`) | `romevi-api/src/build/assemble.rs` |
+| `romevi-api/src/build.rs` (`events`) | `romevi-api/src/build/events.rs` |
+| `romevi-api/src/build.rs` (`settings`, `permissions`) | `romevi-api/src/build/settings.rs` |
+| `romevi-api/src/build.rs` (`manifest`) | `romevi-api/src/build/manifest.rs` |
+| `romevi-api/src/build.rs` (tests) | `romevi-api/src/build/tests.rs` |
+| `romevi-api/src/luals.rs` (module doc) | `romevi-api/src/luals/mod.rs` |
+| `romevi-api/src/luals.rs` (`KEYWORDS`, `identifier`, `tidy`, `comment`, `one_line`, `words`, `push_line`, `typed`, `fun_type`) | `romevi-api/src/luals/write.rs` |
+| `romevi-api/src/luals.rs` (`new_class`) | `romevi-api/src/luals/class.rs` |
+| `romevi-api/src/luals.rs` (`SIDE_TITLES`, `side`, `lua_type`) | `romevi-api/src/luals/side.rs` |
+| `romevi-api/src/luals.rs` (`natives`, `new_param_type`, `new_result_type`, `domains`, `native_params`) | `romevi-api/src/luals/natives.rs` |
