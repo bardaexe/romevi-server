@@ -44,21 +44,9 @@ size = 130
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/identity/auth/portal.rs"
-what = "fn verify"
-size = 89
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/net/control/join.rs"
 what = "fn join"
 size = 113
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/portal/profiles.rs"
-what = "fn send"
-size = 71
 reason = "today"
 
 [[exception]]

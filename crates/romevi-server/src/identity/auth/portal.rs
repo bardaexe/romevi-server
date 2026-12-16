@@ -33,6 +33,12 @@ const LEEWAY: u64 = 60;
 const REFETCH_GAP: Duration = Duration::from_secs(60);
 const MAX_TICKET: usize = 4096;
 const MAX_SEEN: usize = 16384;
+/// The longest a ticket may be valid, from issued to expiry, in seconds.
+const MAX_LIFETIME: u64 = 600;
+/// The longest account id and ticket id, in characters.
+const MAX_ID: usize = 64;
+/// The longest display name, in characters.
+const MAX_NAME: usize = 100;
 
 type Fetch = Box<dyn Fn() -> anyhow::Result<Vec<(String, [u8; 32])>> + Send + Sync>;
 
@@ -173,6 +179,16 @@ impl PortalKeys {
         server_key: Option<&str>,
         now: u64,
     ) -> Result<Account, &'static str> {
+        let claims = self.signed_claims(ticket)?;
+        let expires = self.check_claims(&claims, audience, server_key, now)?;
+        let (account, jti) = account_of(&claims)?;
+        self.take_once(jti, expires, now)?;
+        Ok(account)
+    }
+
+    /// The claims of `ticket`, once its form, its header and its signature by one of the
+    /// portal's keys are checked.
+    fn signed_claims(&self, ticket: &str) -> Result<Value, &'static str> {
         if ticket.len() > MAX_TICKET {
             return Err("ticket");
         }
@@ -197,7 +213,18 @@ impl PortalKeys {
         VerifyingKey::from_bytes(&key)
             .and_then(|key| key.verify_strict(signed.as_bytes(), &signature))
             .map_err(|_| "signature")?;
-        let claims: Value = decode(claims).ok_or("ticket")?;
+        decode(claims).ok_or("ticket")
+    }
+
+    /// Whether `claims` are this portal's for this server (`audience`, `server_key`) and valid at
+    /// `now`: when the ticket expires, if they are.
+    fn check_claims(
+        &self,
+        claims: &Value,
+        audience: &str,
+        server_key: Option<&str>,
+        now: u64,
+    ) -> Result<u64, &'static str> {
         if claims["iss"].as_str().map(|i| i.trim_end_matches('/')) != Some(self.issuer.as_str()) {
             return Err("issuer");
         }
@@ -222,39 +249,48 @@ impl PortalKeys {
         if expires.saturating_add(LEEWAY) < now
             || issued > now.saturating_add(LEEWAY)
             || expires < issued
-            || expires - issued > 600
+            || expires - issued > MAX_LIFETIME
         {
             return Err("expired");
         }
-        let id = claims["sub"]
-            .as_str()
-            .filter(|s| plain(s, 64))
-            .ok_or("ticket")?;
-        let name = claims["nickname"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty() && plain(s, 100))
-            .or_else(|| claims["name"].as_str().filter(|s| plain(s, 100)))
-            .ok_or("ticket")?;
-        let jti = claims["jti"]
-            .as_str()
-            .filter(|s| plain(s, 64))
-            .ok_or("ticket")?;
-        {
-            let mut seen = self.seen.lock().map_err(|_| "server")?;
-            seen.retain(|_, until| until.saturating_add(LEEWAY) >= now);
-            if seen.contains_key(jti) {
-                return Err("replayed");
-            }
-            if seen.len() >= MAX_SEEN {
-                return Err("busy");
-            }
-            seen.insert(jti.to_owned(), expires);
-        }
-        Ok(Account {
-            id: id.to_owned(),
-            name: name.to_owned(),
-        })
+        Ok(expires)
     }
+
+    /// Takes the ticket `jti` (running out at `expires`) once: a second time is a replay.
+    fn take_once(&self, jti: &str, expires: u64, now: u64) -> Result<(), &'static str> {
+        let mut seen = self.seen.lock().map_err(|_| "server")?;
+        seen.retain(|_, until| until.saturating_add(LEEWAY) >= now);
+        if seen.contains_key(jti) {
+            return Err("replayed");
+        }
+        if seen.len() >= MAX_SEEN {
+            return Err("busy");
+        }
+        seen.insert(jti.to_owned(), expires);
+        Ok(())
+    }
+}
+
+/// The account a ticket's `claims` name, and the ticket's id (`jti`).
+fn account_of(claims: &Value) -> Result<(Account, &str), &'static str> {
+    let id = claims["sub"]
+        .as_str()
+        .filter(|s| plain(s, MAX_ID))
+        .ok_or("ticket")?;
+    let name = claims["nickname"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty() && plain(s, MAX_NAME))
+        .or_else(|| claims["name"].as_str().filter(|s| plain(s, MAX_NAME)))
+        .ok_or("ticket")?;
+    let jti = claims["jti"]
+        .as_str()
+        .filter(|s| plain(s, MAX_ID))
+        .ok_or("ticket")?;
+    let account = Account {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    Ok((account, jti))
 }
 
 fn plain(text: &str, max: usize) -> bool {

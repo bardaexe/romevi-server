@@ -46,6 +46,8 @@ const QUEUED: usize = 1024;
 const SENT_PER_TURN: usize = 32;
 /// The most requests one poll asks about (the portal's own limit).
 const POLLED_AT_ONCE: usize = 64;
+/// The longest request id the portal sends.
+const MAX_REQUEST_ID: usize = 64;
 
 /// What the portal is asked; the portal's client, or a stand-in in tests.
 pub(crate) trait Source {
@@ -130,6 +132,41 @@ fn shared(value: &Value) -> Map<String, Value> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The answer to `call` when asking the portal failed with `error`, which is logged: every
+/// field refused, and why the portal could not be reached when it could not.
+fn failed(call: &Call, error: PortalError) -> Answer {
+    match &error {
+        PortalError::Refused { code, .. } if code == "not_on_server" => debug!(
+            "profile",
+            "the portal does not see player {} on this server; their profile is not shared",
+            call.player
+        ),
+        _ => warn!(
+            "profile",
+            "asking the portal for player {}'s profile failed: {error}", call.player
+        ),
+    }
+    let unreachable = matches!(error, PortalError::Unavailable(_)).then(|| error.to_string());
+    Answer {
+        player: call.player,
+        id: call.id,
+        profile: Map::new(),
+        unreachable,
+    }
+}
+
+/// The id of the request the portal opened for the player, when it opened one: up to
+/// [`MAX_REQUEST_ID`] hex digits and dashes.
+fn request_id(reply: &Value) -> Option<&str> {
+    reply
+        .get("request")
+        .and_then(|r| r.get("id"))
+        .and_then(Value::as_str)
+        .filter(|id| {
+            id.len() <= MAX_REQUEST_ID && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+        })
 }
 
 impl Broker {
@@ -228,34 +265,11 @@ impl Broker {
         let reply = match answer {
             Ok(reply) => reply,
             Err(error) => {
-                match &error {
-                    PortalError::Refused { code, .. } if code == "not_on_server" => debug!(
-                        "profile",
-                        "the portal does not see player {} on this server; their profile is not shared",
-                        call.player
-                    ),
-                    _ => warn!(
-                        "profile",
-                        "asking the portal for player {}'s profile failed: {error}", call.player
-                    ),
-                }
-                let unreachable =
-                    matches!(error, PortalError::Unavailable(_)).then(|| error.to_string());
-                book.done.push(Answer {
-                    player: call.player,
-                    id: call.id,
-                    profile: Map::new(),
-                    unreachable,
-                });
+                book.done.push(failed(&call, error));
                 return;
             }
         };
-        let request = reply
-            .get("request")
-            .and_then(|r| r.get("id"))
-            .and_then(Value::as_str)
-            .filter(|id| id.len() <= 64 && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'));
-        match request {
+        match request_id(&reply) {
             Some(id) => {
                 let within = reply["request"]["expires_in"]
                     .as_u64()
