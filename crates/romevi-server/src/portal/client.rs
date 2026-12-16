@@ -16,6 +16,36 @@ use crate::config::LICENSE_PREFIX;
 /// Responses other than packages are small; packages are capped like portal uploads.
 const MAX_REPLY: u64 = 1 << 20;
 pub(super) const MAX_PACKAGE: u64 = 64 << 20;
+/// The longest license key taken, in bytes.
+const MAX_LICENSE_KEY: usize = 96;
+/// How long a call to the portal may take, and its connection.
+const CALL_TIMEOUT: Duration = Duration::from_secs(20);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+/// How long releasing the lease may take: a closing window gives the process seconds.
+const RELEASE_TIMEOUT: Duration = Duration::from_secs(4);
+/// A version id: a UUID, in characters.
+const VERSION_ID_LEN: usize = 36;
+
+/// The HTTP statuses the portal's answers are read by.
+mod status {
+    pub(super) const OK: u16 = 200;
+    pub(super) const NO_CONTENT: u16 = 204;
+    pub(super) const LAST_SUCCESS: u16 = 299;
+    pub(super) const FIRST_REDIRECT: u16 = 300;
+    pub(super) const FIRST_CLIENT_ERROR: u16 = 400;
+    pub(super) const REQUEST_TIMEOUT: u16 = 408;
+    pub(super) const TOO_MANY_REQUESTS: u16 = 429;
+    pub(super) const FIRST_SERVER_ERROR: u16 = 500;
+}
+
+/// What marks a random UUID: the version (4) in the high half of byte 6, the variant (RFC 4122)
+/// in the top bits of byte 8.
+const UUID_VERSION_BYTE: usize = 6;
+const UUID_VERSION: u8 = 0x40;
+const UUID_VERSION_KEEP: u8 = 0x0f;
+const UUID_VARIANT_BYTE: usize = 8;
+const UUID_VARIANT: u8 = 0x80;
+const UUID_VARIANT_KEEP: u8 = 0x3f;
 
 /// What the portal said no to, when it answered.
 #[derive(Debug)]
@@ -96,14 +126,14 @@ impl Portal {
         }
         let key = license_key.trim();
         if !key.starts_with(LICENSE_PREFIX)
-            || key.len() > 96
+            || key.len() > MAX_LICENSE_KEY
             || !key.bytes().all(|b| b.is_ascii_graphic())
         {
             bail!("license_key is not a ROME VI license key (it starts with {LICENSE_PREFIX})");
         }
         let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(20)))
-            .timeout_connect(Some(Duration::from_secs(8)))
+            .timeout_global(Some(CALL_TIMEOUT))
+            .timeout_connect(Some(CONNECT_TIMEOUT))
             .http_status_as_error(false)
             // Package downloads redirect to storage; that hop must not carry the license.
             .max_redirects(0)
@@ -153,7 +183,7 @@ impl Portal {
             .agent
             .post(format!("{}/api/v1/game/release", self.base))
             .config()
-            .timeout_global(Some(Duration::from_secs(4)))
+            .timeout_global(Some(RELEASE_TIMEOUT))
             .build()
             .header("authorization", self.authorization.as_str())
             .content_type("application/json")
@@ -201,7 +231,7 @@ impl Portal {
             .version_id
             .bytes()
             .all(|b| b.is_ascii_hexdigit() || b == b'-')
-            || asset.version_id.len() != 36
+            || asset.version_id.len() != VERSION_ID_LEN
         {
             bail!("the portal sent an invalid version id");
         }
@@ -223,7 +253,7 @@ impl Portal {
             .call()
             .map_err(|e| PortalError::Unavailable(e.to_string()))?;
         let status = response.status().as_u16();
-        if (300..400).contains(&status) {
+        if (status::FIRST_REDIRECT..status::FIRST_CLIENT_ERROR).contains(&status) {
             // A short-lived storage link: fetched without the license.
             let location = response
                 .headers()
@@ -239,7 +269,7 @@ impl Portal {
                 .get(&location)
                 .call()
                 .map_err(|e| PortalError::Unavailable(e.to_string()))?;
-            if response.status().as_u16() != 200 {
+            if response.status().as_u16() != status::OK {
                 bail!("storage answered {}", response.status());
             }
             return Ok(response
@@ -248,7 +278,7 @@ impl Portal {
                 .limit(MAX_PACKAGE)
                 .read_to_vec()?);
         }
-        if status != 200 {
+        if status != status::OK {
             let body = response
                 .body_mut()
                 .with_config()
@@ -309,8 +339,10 @@ fn reply(
         .read_to_vec()
         .map_err(|e| PortalError::Unavailable(e.to_string()))?;
     match status {
-        204 => Ok(Value::Null),
-        200..=299 => serde_json::from_slice(&body).map_err(|_| unexpected("reply")),
+        status::NO_CONTENT => Ok(Value::Null),
+        status::OK..=status::LAST_SUCCESS => {
+            serde_json::from_slice(&body).map_err(|_| unexpected("reply"))
+        }
         _ => Err(refusal(status, &body)),
     }
 }
@@ -328,7 +360,10 @@ pub(super) fn refusal(status: u16, body: &[u8]) -> PortalError {
     match code.as_str() {
         "license_in_use" => PortalError::InUse,
         "lease_lost" => PortalError::LeaseLost,
-        _ if status >= 500 || status == 429 || status == 408 => {
+        _ if status >= status::FIRST_SERVER_ERROR
+            || status == status::TOO_MANY_REQUESTS
+            || status == status::REQUEST_TIMEOUT =>
+        {
             PortalError::Unavailable(format!("status {status}"))
         }
         _ => PortalError::Refused {
@@ -349,18 +384,19 @@ pub(super) fn unexpected(what: &str) -> PortalError {
 
 /// A random UUID (version 4) for this run of the server.
 pub(super) fn instance_id() -> String {
-    let mut b = [0u8; 16];
-    getrandom::fill(&mut b).expect("the operating system's random source");
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    let h = hex(&b);
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("the operating system's random source");
+    bytes[UUID_VERSION_BYTE] = (bytes[UUID_VERSION_BYTE] & UUID_VERSION_KEEP) | UUID_VERSION;
+    bytes[UUID_VARIANT_BYTE] = (bytes[UUID_VARIANT_BYTE] & UUID_VARIANT_KEEP) | UUID_VARIANT;
+    let text = hex(&bytes);
+    // The hex digits in the UUID's groups of 8, 4, 4, 4 and 12.
     format!(
         "{}-{}-{}-{}-{}",
-        &h[0..8],
-        &h[8..12],
-        &h[12..16],
-        &h[16..20],
-        &h[20..32]
+        &text[0..8],
+        &text[8..12],
+        &text[12..16],
+        &text[16..20],
+        &text[20..32]
     )
 }
 

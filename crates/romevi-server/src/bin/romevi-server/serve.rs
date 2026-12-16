@@ -15,6 +15,8 @@ use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
 /// The server's name when server.cfg gives none.
 const DEFAULT_NAME: &str = "ROME VI dedicated server";
+/// How long the resources have to stop when the server closes.
+const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Runs the dedicated server until it is stopped; never returns once it is up.
 pub(crate) fn serve(options: ServeOptions) -> Result<()> {
@@ -234,10 +236,7 @@ impl Shutdown {
         // while the resources stop.
         let license = Arc::clone(&self.license);
         let released = std::thread::spawn(move || license.release());
-        if !self
-            .resources
-            .stop_resources(std::time::Duration::from_secs(3))
-        {
+        if !self.resources.stop_resources(STOP_RESOURCES_WITHIN) {
             warn!("resource", "not every resource stopped in time");
         }
         let _ = released.join();

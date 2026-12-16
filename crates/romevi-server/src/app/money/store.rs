@@ -15,6 +15,8 @@ use crate::world::money::{Balances, Cause, Change, Changed, Purse, Refusal};
 /// How many changes wait for the resources at most; older ones are dropped (a server without
 /// resources never takes them).
 const WAITING: usize = 4096;
+/// How long a write waits for the database's lock before it fails.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn now() -> i64 {
     SystemTime::now()
@@ -44,7 +46,7 @@ impl Store {
     }
 
     fn with(db: Connection) -> anyhow::Result<Self> {
-        db.busy_timeout(Duration::from_secs(10))?;
+        db.busy_timeout(BUSY_TIMEOUT)?;
         db.execute_batch(
             "PRAGMA journal_mode=WAL;
              CREATE TABLE IF NOT EXISTS money (
