@@ -129,10 +129,10 @@ pub(crate) fn setup(resource: &Resource, limits: Limits) -> mlua::Result<()> {
 /// callback)` sends a request whose answer `callback(status, body, headers, why)` gets at a later
 /// tick, the body kept whatever the status. Returns why it cannot be sent, for the script's error:
 /// an address that is not http or https, a bad method or header, or too many requests at once.
-pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
+pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "httpRequest",
         lua.create_function(
             move |_,
@@ -411,7 +411,7 @@ impl Runtime {
                 }
                 let callback = requests.waiting.remove(&answer.id);
                 if let Some(why) = &answer.error
-                    && state.outgoing.len() < 256
+                    && state.outgoing.len() < crate::runtime::RESOURCE_QUEUE
                 {
                     state.outgoing.push_back(Outbound::Debug {
                         resource: name.clone(),

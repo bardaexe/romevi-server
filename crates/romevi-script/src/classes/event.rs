@@ -60,7 +60,7 @@ pub(super) fn fire_in(
         .get::<Table>("entries")?
         .sequence_values::<Table>()
         .collect::<mlua::Result<Vec<_>>>()?;
-    let p = primitives(lua)?;
+    let primitives = primitives(lua)?;
     let mut refused = false;
     for entry in entries {
         if entry.get::<Option<bool>>("removed")?.unwrap_or_default() {
@@ -74,13 +74,13 @@ pub(super) fn fire_in(
         }
         let thread = lua.create_thread(entry.get::<Function>("fn")?)?;
         if nowait {
-            p.set("stopping", true)?;
+            primitives.set("stopping", true)?;
         } else {
             waitable(lua, &thread)?;
         }
         let result = resource.vm.resume(&thread, args.clone());
         if nowait {
-            p.set("stopping", false)?;
+            primitives.set("stopping", false)?;
         }
         match result {
             Err(error) => errors.push(crate::failure::with_traceback(owner, id, &error)),
@@ -96,7 +96,7 @@ pub(super) fn fire_in(
                     errors.push(crate::failure::in_handler(owner, id, &error));
                 } else if asks {
                     let mut state = lock(&resource.state)?;
-                    if state.outgoing.len() < 256 {
+                    if state.outgoing.len() < crate::runtime::RESOURCE_QUEUE {
                         state.outgoing.push_back(Outbound::Debug {
                             resource: owner.to_owned(),
                             message: format!(

@@ -5,6 +5,10 @@
 //! scripting API's classes on top. It knows nothing of the game engine; the server and a
 //! player's game drive it and act on what it hands back.
 #![forbid(unsafe_code)]
+
+/// Bytes in a kibibyte, for limits told in KiB.
+pub(crate) const KIB: usize = 1024;
+
 pub mod ace;
 mod classes;
 pub mod ingame;

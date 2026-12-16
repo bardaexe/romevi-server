@@ -34,6 +34,8 @@ pub use keys::Keys;
 
 /// The most in-game functions one resource defines.
 pub const MAX_FUNCTIONS: usize = 256;
+/// The most characters of an error line told back.
+pub(crate) const SHOWN_CHARS: usize = 1024;
 /// What ROME VI's own in-game functions are called by.
 pub const PRELOAD: &str = "romevi:preload";
 pub const KEY_MAPPING: &str = "romevi:keys";
@@ -66,7 +68,7 @@ pub(crate) fn describe(error: &mlua::Error) -> String {
         other => other.to_string(),
     };
     let line = text.lines().next().unwrap_or_default();
-    let mut short: String = line.chars().take(1024).collect();
+    let mut short: String = line.chars().take(SHOWN_CHARS).collect();
     if short.len() < line.len() {
         short.push('…');
     }

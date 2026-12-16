@@ -18,6 +18,11 @@ use std::{
 /// How deep a value crossing between resources may nest; deeper (a table that holds itself)
 /// is refused.
 const DEPTH: usize = 16;
+/// The instructions a call across resources must leave of the budget: below this it counts
+/// as having hit the instruction limit.
+const BUDGET_FLOOR: usize = 1000;
+/// The most exports one resource has.
+const MAX_EXPORTS: usize = 128;
 
 /// One running resource in the registry.
 struct Endpoint {
@@ -199,7 +204,7 @@ fn step(
     budget: &AtomicUsize,
 ) -> mlua::Result<MultiValue> {
     let result = thread.resume::<MultiValue>(args);
-    if budget.load(Ordering::Relaxed) < 1000 {
+    if budget.load(Ordering::Relaxed) < BUDGET_FLOOR {
         return Err(mlua::Error::runtime("resource instruction limit"));
     }
     match result {
@@ -239,21 +244,22 @@ fn step(
 
 /// `Resource.Export` and `Resource.Import`'s primitives.
 pub(crate) fn primitives(
-    p: &Table,
+    primitives: &Table,
     lua: &Lua,
     owner: &str,
     registry: ExportRegistry,
     budget: Arc<AtomicUsize>,
 ) -> mlua::Result<()> {
     let (exports, name) = (registry.clone(), owner.to_owned());
-    p.set(
+    primitives.set(
         "export",
         lua.create_function(move |_, (export, function): (String, Function)| {
             let mut resources = exports.lock()?;
             let Some(endpoint) = resources.get_mut(&name) else {
                 return Ok((false, Some("the resource has stopped".to_owned())));
             };
-            if endpoint.functions.len() >= 128 && !endpoint.functions.contains_key(&export) {
+            if endpoint.functions.len() >= MAX_EXPORTS && !endpoint.functions.contains_key(&export)
+            {
                 return Ok((false, Some("a resource has at most 128 exports".to_owned())));
             }
             endpoint.functions.insert(export, function);
@@ -261,7 +267,7 @@ pub(crate) fn primitives(
         })?,
     )?;
     let exports = registry.clone();
-    p.set(
+    primitives.set(
         "exportNames",
         lua.create_function(move |_, resource: String| {
             let resources = exports.lock()?;
@@ -274,7 +280,7 @@ pub(crate) fn primitives(
         })?,
     )?;
     let (exports, name) = (registry.clone(), owner.to_owned());
-    p.set(
+    primitives.set(
         "ownExport",
         lua.create_function(move |_, export: String| {
             Ok(exports
@@ -284,7 +290,7 @@ pub(crate) fn primitives(
         })?,
     )?;
     let (exports, limit) = (registry.clone(), Arc::clone(&budget));
-    p.set(
+    primitives.set(
         "callExport",
         lua.create_function(
             move |caller, (resource, export, args): (String, String, MultiValue)| {
@@ -323,7 +329,7 @@ pub(crate) fn primitives(
         )?,
     )?;
     let exports = registry.clone();
-    p.set(
+    primitives.set(
         "resumeExport",
         lua.create_function(move |caller, (resource, id): (String, u64)| {
             let parked = {
@@ -352,7 +358,7 @@ pub(crate) fn primitives(
             )
         })?,
     )?;
-    p.set(
+    primitives.set(
         "abandonExport",
         lua.create_function(move |_, (resource, id): (String, u64)| {
             if let Some(endpoint) = registry.lock()?.get_mut(&resource) {

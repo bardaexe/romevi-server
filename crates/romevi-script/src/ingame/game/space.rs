@@ -15,6 +15,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The longest name a function of a space may have.
+const MAX_NAME: usize = 64;
+
 /// One resource's in-game functions in this game.
 pub(super) struct Space {
     pub(super) resource: Resource,
@@ -58,7 +61,7 @@ impl Space {
             let word = name.bytes().enumerate().all(|(at, byte)| {
                 byte == b'_' || byte.is_ascii_alphabetic() || (at > 0 && byte.is_ascii_digit())
             });
-            if !word || name.is_empty() || name.len() > 64 {
+            if !word || name.is_empty() || name.len() > MAX_NAME {
                 return Err(mlua::Error::runtime(format!("`{name}` is not a name")));
             }
             lua.globals().raw_set(name.as_str(), compiled.clone())?;
@@ -215,8 +218,8 @@ impl Space {
             shared.handlers.remove(&task);
         }
         let lua = &self.resource.vm.lua;
-        if let Ok(p) = crate::classes::primitives(lua)
-            && let Ok(Some(ended)) = p.get::<Option<Function>>("runEnded")
+        if let Ok(primitives) = crate::classes::primitives(lua)
+            && let Ok(Some(ended)) = primitives.get::<Option<Function>>("runEnded")
             && let Ok(thread) = lua.create_thread(ended)
         {
             let _ = self.resource.vm.resume(

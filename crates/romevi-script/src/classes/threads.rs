@@ -15,6 +15,9 @@ use std::{
     time::Duration,
 };
 
+/// The unhandled rejections told one by one in a tick; the rest are counted.
+const REJECTIONS_SHOWN: usize = 8;
+
 /// Let `thread` wait (`Thread.Wait`, `promise:Await`).
 pub(crate) fn waitable(lua: &Lua, thread: &Thread) -> mlua::Result<()> {
     lua.named_registry_value::<Table>(WAITING)?
@@ -115,8 +118,8 @@ pub(crate) fn traceback(lua: &Lua, (): ()) -> mlua::Result<String> {
 pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<String> {
     let lua = &resource.vm.lua;
     let result = (|| {
-        let p: Table = lua.named_registry_value(PRIMITIVES)?;
-        let Ok(check) = p.get::<Function>("unhandledRejections") else {
+        let primitives: Table = lua.named_registry_value(PRIMITIVES)?;
+        let Ok(check) = primitives.get::<Function>("unhandledRejections") else {
             return Ok(Vec::new());
         };
         let thread = lua.create_thread(check)?;
@@ -126,7 +129,7 @@ pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<Stri
         };
         let mut errors = Vec::new();
         let total = list.raw_len();
-        for item in list.sequence_values::<Table>().take(8) {
+        for item in list.sequence_values::<Table>().take(REJECTIONS_SHOWN) {
             let item = item?;
             let reason: String = item.get(1)?;
             let trace: Option<String> = item.get(2)?;
@@ -140,10 +143,10 @@ pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<Stri
                 &mlua::Error::RuntimeError(text),
             ));
         }
-        if total > 8 {
+        if total > REJECTIONS_SHOWN {
             errors.push(format!(
                 "{owner}/unhandled rejection: {} more rejections nobody handled this tick",
-                total - 8
+                total - REJECTIONS_SHOWN
             ));
         }
         Ok::<_, mlua::Error>(errors)
@@ -158,10 +161,10 @@ pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<Stri
 }
 
 /// Hooks, threads, timers and events.
-pub(super) fn threads(resource: &Resource, p: &Table) -> mlua::Result<()> {
+pub(super) fn threads(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "listen",
         lua.create_function(move |_, (id, delta): (String, i64)| {
             let mut state = lock(&state)?;
@@ -174,7 +177,7 @@ pub(super) fn threads(resource: &Resource, p: &Table) -> mlua::Result<()> {
         })?,
     )?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "spawn",
         lua.create_function(move |lua, function: Function| {
             let mut state = lock(&state)?;
@@ -189,7 +192,7 @@ pub(super) fn threads(resource: &Resource, p: &Table) -> mlua::Result<()> {
         })?,
     )?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "timer",
         lua.create_function(move |_, (ms, every, function): (u64, bool, Function)| {
             let mut state = lock(&state)?;
@@ -211,7 +214,7 @@ pub(super) fn threads(resource: &Resource, p: &Table) -> mlua::Result<()> {
         })?,
     )?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "cancelTimer",
         lua.create_function(move |_, id: u64| {
             let mut state = lock(&state)?;
@@ -221,21 +224,21 @@ pub(super) fn threads(resource: &Resource, p: &Table) -> mlua::Result<()> {
         })?,
     )?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "timerActive",
         lua.create_function(move |_, id: u64| {
             Ok(lock(&state)?.timers.iter().any(|timer| timer.id == id))
         })?,
     )?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "now",
         lua.create_function(move |_, ()| {
             i64::try_from(lock(&state)?.now.as_millis()).map_err(mlua::Error::external)
         })?,
     )?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "emit",
         lua.create_function(move |lua, (name, values): (String, MultiValue)| {
             let mut state = lock(&state)?;
@@ -251,12 +254,12 @@ pub(super) fn threads(resource: &Resource, p: &Table) -> mlua::Result<()> {
             Ok(true)
         })?,
     )?;
-    let (state, owner) = (Arc::clone(&resource.state), lua_name(p)?);
-    p.set(
+    let (state, owner) = (Arc::clone(&resource.state), lua_name(primitives)?);
+    primitives.set(
         "debug",
         lua.create_function(move |_, message: String| {
             let mut state = lock(&state)?;
-            if state.outgoing.len() < 256 {
+            if state.outgoing.len() < crate::runtime::RESOURCE_QUEUE {
                 state.outgoing.push_back(Outbound::Debug {
                     resource: owner.clone(),
                     message,

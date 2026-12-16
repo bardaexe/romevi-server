@@ -84,7 +84,7 @@ pub(crate) fn extract(
         if source.len() > romevi_session::packet::MAX_FUNCTION {
             return Err(format!(
                 "{place}: an in-game function is at most {} KiB of text",
-                romevi_session::packet::MAX_FUNCTION / 1024
+                romevi_session::packet::MAX_FUNCTION / crate::KIB
             ));
         }
         let Ok(compiled) = lua

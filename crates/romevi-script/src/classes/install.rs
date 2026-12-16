@@ -74,7 +74,7 @@ pub(crate) fn part(
     if !cfg!(debug_assertions) {
         return install();
     }
-    let Ok(p) = primitives(lua) else {
+    let Ok(primitives) = primitives(lua) else {
         return install();
     };
     let owners = match lua.named_registry_value::<Option<Table>>(OWNERS)? {
@@ -86,7 +86,7 @@ pub(crate) fn part(
         }
     };
     // What was set before the first part (the table's own names) is the core's.
-    let before: Vec<(Value, Value)> = p.pairs().collect::<mlua::Result<_>>()?;
+    let before: Vec<(Value, Value)> = primitives.pairs().collect::<mlua::Result<_>>()?;
     for (key, _) in &before {
         if owners.raw_get::<Value>(key.clone())?.is_nil() {
             owners.raw_set(key.clone(), "the core")?;
@@ -94,7 +94,7 @@ pub(crate) fn part(
     }
     install()?;
     for (key, value) in &before {
-        if p.raw_get::<Value>(key.clone())? != *value {
+        if primitives.raw_get::<Value>(key.clone())? != *value {
             let first: String = owners.raw_get(key.clone())?;
             return Err(mlua::Error::runtime(format!(
                 "P.{}: {owner} replaced what {first} set; a part of the API must not take another's name",
@@ -102,7 +102,7 @@ pub(crate) fn part(
             )));
         }
     }
-    for pair in p.pairs::<Value, Value>() {
+    for pair in primitives.pairs::<Value, Value>() {
         let (key, _) = pair?;
         if owners.raw_get::<Value>(key.clone())?.is_nil() {
             owners.raw_set(key, owner)?;
@@ -129,57 +129,68 @@ pub(super) fn lock(state: &Arc<Mutex<State>>) -> mlua::Result<MutexGuard<'_, Sta
 /// The core primitives of a server resource.
 pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
-    let p = lua.create_table()?;
-    lua.set_named_registry_value(PRIMITIVES, &p)?;
+    let primitives = lua.create_table()?;
+    lua.set_named_registry_value(PRIMITIVES, &primitives)?;
     let waiting = lua.create_table()?;
     let weak = lua.create_table()?;
     weak.set("__mode", "k")?;
     waiting.set_metatable(Some(weak))?;
     lua.set_named_registry_value(WAITING, &waiting)?;
-    p.set("waiting", waiting)?;
+    primitives.set("waiting", waiting)?;
     let mark = lua.create_table()?;
     lua.set_named_registry_value(MARK, &mark)?;
-    p.set("mark", mark)?;
+    primitives.set("mark", mark)?;
     let hooks = lua.create_table()?;
     lua.set_named_registry_value(HOOKS, &hooks)?;
-    p.set("hooks", hooks)?;
-    p.set("name", context.name)?;
-    p.set("stopping", false)?;
-    p.set("where", lua.create_function(caller)?)?;
-    p.set("traceback", lua.create_function(traceback)?)?;
-    p.set(
+    primitives.set("hooks", hooks)?;
+    primitives.set("name", context.name)?;
+    primitives.set("stopping", false)?;
+    primitives.set("where", lua.create_function(caller)?)?;
+    primitives.set("traceback", lua.create_function(traceback)?)?;
+    primitives.set(
         "transfer",
         lua.create_function(|lua, (outward, inward): (Function, Function)| {
             lua.set_named_registry_value(OUTWARD, outward)?;
             lua.set_named_registry_value(INWARD, inward)
         })?,
     )?;
-    p.set("quiet", crate::failure::QUIET)?;
-    part(lua, "the core's threads", || threads(resource, &p))?;
-    part(lua, "the core's server", || server(resource, &p, &context))?;
+    primitives.set("quiet", crate::failure::QUIET)?;
+    part(lua, "the core's threads", || threads(resource, &primitives))?;
+    part(lua, "the core's server", || {
+        server(resource, &primitives, &context)
+    })?;
     // Natives and in-game functions (streams 3e and 3f).
     part(lua, "natives.rs", || {
-        crate::natives::primitives(resource, &p, context.name)
+        crate::natives::primitives(resource, &primitives, context.name)
     })?;
     part(lua, "ingame/server.rs", || {
-        crate::ingame::server::primitives(resource, &p, context.name)
+        crate::ingame::server::primitives(resource, &primitives, context.name)
     })?;
     // Web, pages, presence and profiles (stream 3d).
-    part(lua, "http.rs", || crate::http::primitives(resource, &p))?;
-    part(lua, "nui.rs", || crate::nui::primitives(resource, &p))?;
+    part(lua, "http.rs", || {
+        crate::http::primitives(resource, &primitives)
+    })?;
+    part(lua, "nui.rs", || {
+        crate::nui::primitives(resource, &primitives)
+    })?;
     part(lua, "presence.rs", || {
-        crate::presence::primitives(resource, &p)
+        crate::presence::primitives(resource, &primitives)
     })?;
     part(lua, "profiles.rs", || {
-        crate::profiles::primitives(resource, &p)
+        crate::profiles::primitives(resource, &primitives)
     })?;
     // Players, fights, the world and streets (stream 3a).
     part(lua, "players.rs", || {
-        crate::players::primitives(resource, &p, context.name, Arc::clone(&context.aces))
+        crate::players::primitives(
+            resource,
+            &primitives,
+            context.name,
+            Arc::clone(&context.aces),
+        )
     })?;
     part(lua, "exports.rs", || {
         crate::exports::primitives(
-            &p,
+            &primitives,
             lua,
             context.name,
             context.exports.clone(),
@@ -188,13 +199,13 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     })
 }
 
-pub(super) fn lua_name(p: &Table) -> mlua::Result<String> {
-    p.get("name")
+pub(super) fn lua_name(primitives: &Table) -> mlua::Result<String> {
+    primitives.get("name")
 }
 
 /// JSON and hashes, on both sides.
-pub(super) fn pure(lua: &Lua, p: &Table) -> mlua::Result<()> {
-    p.set(
+pub(super) fn pure(lua: &Lua, primitives: &Table) -> mlua::Result<()> {
+    primitives.set(
         "jsonEncode",
         lua.create_function(|lua, value: Value| {
             let encoded = lua
@@ -207,7 +218,7 @@ pub(super) fn pure(lua: &Lua, p: &Table) -> mlua::Result<()> {
             })
         })?,
     )?;
-    p.set(
+    primitives.set(
         "jsonDecode",
         lua.create_function(|lua, text: mlua::String| {
             match serde_json::from_slice::<serde_json::Value>(&text.as_bytes()) {
@@ -216,13 +227,13 @@ pub(super) fn pure(lua: &Lua, p: &Table) -> mlua::Result<()> {
             }
         })?,
     )?;
-    p.set(
+    primitives.set(
         "hashOf",
         lua.create_function(|_, name: mlua::String| {
             Ok(romevi_session::natives::joaat(&name.to_str()?))
         })?,
     )?;
-    p.set(
+    primitives.set(
         "modelKey",
         lua.create_function(|_, name: mlua::String| {
             Ok(romevi_session::natives::model_key(&name.to_str()?) as i64)
@@ -238,7 +249,7 @@ pub(crate) fn load(resource: &Resource) -> mlua::Result<()> {
 
 pub(super) fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
-    let p = primitives(lua)?;
+    let primitives = primitives(lua)?;
     let api = lua.create_table()?;
     let run = |function: Function, args: MultiValue| -> mlua::Result<MultiValue> {
         let thread = lua.create_thread(function)?;
@@ -256,7 +267,10 @@ pub(super) fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::R
             .into_function()?;
         run(
             function,
-            MultiValue::from_vec(vec![Value::Table(api.clone()), Value::Table(p.clone())]),
+            MultiValue::from_vec(vec![
+                Value::Table(api.clone()),
+                Value::Table(primitives.clone()),
+            ]),
         )?;
     }
     let finish: Function = api.get("finish")?;

@@ -27,6 +27,8 @@ const MAX_PARAMS: usize = 16;
 const MAX_OPTIONS: usize = 16;
 const MAX_CHOICES: usize = 32;
 const MAX_HELP: usize = 200;
+/// The longest name of a parameter or an option.
+const MAX_WORD: usize = 32;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct CommandSpec {
@@ -114,7 +116,7 @@ fn words_at(line: &str) -> Vec<(usize, &str)> {
 }
 
 fn word(name: &str) -> bool {
-    (1..=32).contains(&name.len())
+    (1..=MAX_WORD).contains(&name.len())
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')

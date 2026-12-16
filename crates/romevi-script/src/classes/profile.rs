@@ -43,12 +43,12 @@ pub(crate) struct Asking {
 /// and `profile(player, fields, handler)`, which asks for `fields` (names of `profileFields`,
 /// each once) of player `player`'s profile. `handler` gets `(true, shared, refused)`, or
 /// `(false, why)` when the portal could not be reached.
-pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<()> {
+pub(crate) fn primitives(resource: &Resource, primitives: &mlua::Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
-    p.set("profileFields", FIELDS)?;
-    let owner: String = p.get("name")?;
+    primitives.set("profileFields", FIELDS)?;
+    let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "profile",
         lua.create_function(
             move |_, (player, given, handler): (u64, Vec<String>, Function)| {
@@ -64,7 +64,7 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<(
                         "a resource waits for at most {WAITING} profiles at once"
                     )));
                 }
-                if state.outgoing.len() >= 256 {
+                if state.outgoing.len() >= crate::runtime::RESOURCE_QUEUE {
                     return Ok(Some(
                         "too much waits to go out; ask less at once".to_owned(),
                     ));
