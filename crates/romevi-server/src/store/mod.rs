@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server keeps on disk: the profile store and its bans (`accounts`, `bans`) and the
-//! resources' database (`scripts`).
+//! resources' database (`scripts`), and the world file (`world`).
 pub mod accounts;
 pub(crate) mod bans;
 pub(crate) mod scripts;
+pub(crate) mod world;

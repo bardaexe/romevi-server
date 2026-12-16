@@ -416,6 +416,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/bin/romevi-server.rs` (`serve`, `Shutdown`, `find_config`, `DEFAULT_NAME`) | `src/bin/romevi-server/serve.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`open_accounts`, `server_identity`) | `src/bin/romevi-server/keys.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`inspect`) | `src/bin/romevi-server/inspect.rs` |
+| `romevi-server/src/world/service.rs`: `Service::open` (the world file) | `src/store/world.rs` (`store::world::open`, `Stored`); `world::Service::new` checks what it read |
 | `romevi-server/src/resources/storage.rs` (`open`, `run`, `statement`, `query`, `deadline`, the database's limits) | `src/store/scripts.rs`; the Lua side (`install`, `primitives`, `parameter`, `values`, `to_lua`, `locked`) stays |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |

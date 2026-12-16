@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use romevi_session::{Error, resource::Event};
-use rusqlite::{Connection, OptionalExtension, params};
-use std::path::Path;
 
 use crate::config::{Setting, Takes, Value, When};
 use romevi_session::shared_world::MAX_POPULATION;
@@ -48,9 +46,9 @@ const DAY: u64 = 86_400;
 /// How much faster than real time the world's clock runs.
 const SPEED: u64 = 30;
 /// A new world starts at noon.
-const NOON: u32 = 43_200;
+pub(crate) const NOON: u32 = 43_200;
 
-/// The world as `db/world.sqlite` keeps it: its identity, its clock and its weather.
+/// The world: its identity, its clock and its weather, as the world file keeps them.
 pub(crate) struct Service {
     /// 32 lower-case hex characters, made once when the world file was new.
     id: String,
@@ -62,61 +60,16 @@ pub(crate) struct Service {
 }
 
 impl Service {
-    /// Opens the world file at `path` (`:memory:` works) and reads its metadata, making a new
-    /// world when it has none, its clock set at the wall-clock second `wall`. A `weather` given
-    /// (server.cfg's `set world_weather`) replaces the stored one.
-    pub fn open(path: &Path, weather: Option<u32>, wall: u64) -> anyhow::Result<Self> {
-        let mut db = Connection::open(path)?;
-        // Answers with the mode it took (`memory` for an in-memory database).
-        db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS world_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-            [],
-        )?;
-        let tx = db.transaction()?;
-        let read =
-            |tx: &rusqlite::Transaction<'_>, key: &str| -> rusqlite::Result<Option<String>> {
-                tx.query_row(
-                    "SELECT value FROM world_metadata WHERE key = ?1",
-                    params![key],
-                    |row| row.get(0),
-                )
-                .optional()
-            };
-        let write = |tx: &rusqlite::Transaction<'_>, key: &str, value: String| {
-            tx.execute(
-                "INSERT INTO world_metadata (key, value) VALUES (?1, ?2) \
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                params![key, value],
-            )
-        };
-        if read(&tx, "id")?.is_none() {
-            let mut random = [0u8; 16];
-            getrandom::fill(&mut random)
-                .map_err(|error| anyhow::anyhow!("world identifier: {error}"))?;
-            let id: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-            write(&tx, "id", id)?;
-            write(&tx, "anchor", wall.to_string())?;
-            write(&tx, "start", NOON.to_string())?;
-            write(&tx, "weather", "0".to_owned())?;
-        }
-        if let Some(weather) = weather {
-            write(&tx, "weather", weather.to_string())?;
-        }
-        let value = |key: &str| -> anyhow::Result<String> {
-            read(&tx, key)?.ok_or_else(|| anyhow::anyhow!("the world file has no {key}"))
-        };
-        let id = value("id")?;
-        let anchor: u64 = value("anchor")?.parse()?;
-        let start: u32 = value("start")?.parse()?;
-        let weather: u32 = value("weather")?.parse()?;
+    /// The world as the world file keeps it (`crate::store::world`): its identifier (32 hex
+    /// characters), the Unix second its clock was set (`anchor`), the seconds into the day then
+    /// (`start`) and its weather. Refused when they are not a world's.
+    pub fn new(id: String, anchor: u64, start: u32, weather: u32) -> anyhow::Result<Self> {
         if id.len() != 32
             || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
             || u64::from(start) >= DAY
         {
             anyhow::bail!("invalid stored world metadata");
         }
-        tx.commit()?;
         Ok(Self {
             id,
             anchor,
@@ -247,7 +200,7 @@ mod tests {
             ("telemetry", "1"),
         ]));
         assert_eq!((odd.crowd, odd.traffic, odd.telemetry), (1.0, 0.0, true));
-        let service = Service::open(Path::new(":memory:"), None, 0).unwrap();
+        let service = Service::new("0".repeat(32), 0, NOON, 0).unwrap();
         let event = service.event(set, 0).unwrap();
         let state = romevi_session::shared_world::Environment::parse(&event.args[0]).unwrap();
         assert_eq!(state.population(), (0.25, 1.5));
@@ -268,26 +221,10 @@ mod tests {
     }
 
     #[test]
-    fn a_world_file_keeps_its_id_and_weather_across_opens() {
-        let wall = crate::app::hub::wall_clock();
-        let path = std::env::temp_dir().join(format!(
-            "romevi-world-test-{}-{wall}.sqlite",
-            std::process::id(),
-        ));
-        let remove = || {
-            for suffix in ["", "-wal", "-shm"] {
-                let mut name = path.clone().into_os_string();
-                name.push(suffix);
-                let _ = std::fs::remove_file(name);
-            }
-        };
-        remove();
-        let first = Service::open(&path, Some(12), wall).unwrap();
-        let second = Service::open(&path, None, wall + 1).unwrap();
-        remove();
-        assert_eq!(first.id, second.id);
-        assert_eq!(first.id.len(), 32);
-        assert_eq!(second.weather, 12);
-        assert_eq!(first.anchor, second.anchor);
+    fn a_stored_world_is_checked() {
+        assert!(Service::new("ab".repeat(16), 0, NOON, 0).is_ok());
+        assert!(Service::new("xy".repeat(16), 0, NOON, 0).is_err());
+        assert!(Service::new("ab".repeat(15), 0, NOON, 0).is_err());
+        assert!(Service::new("ab".repeat(16), 0, DAY as u32, 0).is_err());
     }
 }
