@@ -50,9 +50,9 @@ pub(super) fn locked(
 /// The primitives of the `Storage` group (`romevi-script/src/api/storage.lua`). The group checks
 /// its arguments.
 fn primitives(owner: &str, lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua::Result<()> {
-    let p = romevi_script::primitives(lua)?;
+    let primitives = romevi_script::primitives(lua)?;
     let (kept, resource) = (Arc::clone(db), owner.to_owned());
-    p.set(
+    primitives.set(
         "storageGet",
         lua.create_function(move |_, key: String| {
             use rusqlite::OptionalExtension;
@@ -67,7 +67,7 @@ fn primitives(owner: &str, lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua
         })?,
     )?;
     let (kept, resource) = (Arc::clone(db), owner.to_owned());
-    p.set(
+    primitives.set(
         "storageSet",
         lua.create_function(move |_, (key, value): (String, Option<String>)| {
             let db = locked(&kept)?;

@@ -47,7 +47,7 @@ impl<'a, 'r> Check<'a, 'r> {
     /// A name, not a field, that is not a local: a global of its side.
     pub(super) fn free(&self, at: usize) -> bool {
         let token = &self.tokens[at];
-        token.kind == Tk::Name
+        token.kind == TokenKind::Name
             && !KEYWORDS.contains(&token.text.as_str())
             && !(at > 0 && (self.tokens[at - 1].sym(".") || self.tokens[at - 1].sym(":")))
             && !self.local(at, &token.text)
@@ -58,19 +58,19 @@ impl<'a, 'r> Check<'a, 'r> {
         for at in 0..self.tokens.len() {
             let token = self.tokens[at].clone();
             match (token.kind, token.text.as_str()) {
-                (Tk::Sym, "(") => brackets.push("("),
-                (Tk::Sym, "{") => brackets.push("{"),
-                (Tk::Sym, "[") => brackets.push("["),
-                (Tk::Sym, ")" | "}" | "]") => {
+                (TokenKind::Sym, "(") => brackets.push("("),
+                (TokenKind::Sym, "{") => brackets.push("{"),
+                (TokenKind::Sym, "[") => brackets.push("["),
+                (TokenKind::Sym, ")" | "}" | "]") => {
                     brackets.pop();
                 }
-                (Tk::Sym, "...") => self.problem(
+                (TokenKind::Sym, "...") => self.problem(
                     at,
                     "`...` stands for code that is not there; every example is whole (10.1, rule 2)"
                         .into(),
                 ),
-                (Tk::Str, text) => self.string(at, text, None),
-                (Tk::Name, _) => self.name(at, brackets.last().copied()),
+                (TokenKind::Str, text) => self.string(at, text, None),
+                (TokenKind::Name, _) => self.name(at, brackets.last().copied()),
                 _ => {}
             }
         }
@@ -160,11 +160,11 @@ impl<'a, 'r> Check<'a, 'r> {
         let mut at = from;
         while let Some(token) = self.tokens.get(at).cloned() {
             match (token.kind, token.text.as_str()) {
-                (Tk::Sym, "(" | "{" | "[") => depth += 1,
-                (Tk::Sym, ")" | "}" | "]") if depth == 0 => break,
-                (Tk::Sym, ")" | "}" | "]") => depth -= 1,
-                (Tk::Sym, "," | ";") if depth == 0 => break,
-                (Tk::Str, text) => self.string(at, text, Some(kind)),
+                (TokenKind::Sym, "(" | "{" | "[") => depth += 1,
+                (TokenKind::Sym, ")" | "}" | "]") if depth == 0 => break,
+                (TokenKind::Sym, ")" | "}" | "]") => depth -= 1,
+                (TokenKind::Sym, "," | ";") if depth == 0 => break,
+                (TokenKind::Str, text) => self.string(at, text, Some(kind)),
                 _ => {}
             }
             at += 1;
@@ -288,7 +288,7 @@ impl<'a, 'r> Check<'a, 'r> {
             return;
         };
         for (index, (start, end)) in args.into_iter().enumerate() {
-            if end != start + 1 || self.tokens[start].kind != Tk::Str {
+            if end != start + 1 || self.tokens[start].kind != TokenKind::Str {
                 continue;
             }
             let kind = candidates.iter().find_map(|params| {
@@ -368,8 +368,8 @@ impl<'a, 'r> Check<'a, 'r> {
         let number = |(start, end): (usize, usize)| -> Option<f64> {
             let tokens = &self.tokens[start..end];
             match tokens {
-                [n] if n.kind == Tk::Num => n.text.parse().ok(),
-                [minus, n] if minus.sym("-") && n.kind == Tk::Num => {
+                [n] if n.kind == TokenKind::Num => n.text.parse().ok(),
+                [minus, n] if minus.sym("-") && n.kind == TokenKind::Num => {
                     n.text.parse::<f64>().ok().map(|v| -v)
                 }
                 _ => None,
@@ -386,7 +386,7 @@ impl<'a, 'r> Check<'a, 'r> {
             .map(|(v, p)| (v - p) * (v - p))
             .sum::<f64>()
             .sqrt();
-        if length > 100.0 && distance > NEAR {
+        if length > POSITION_LENGTH && distance > NEAR {
             self.problem(
                 at,
                 format!(

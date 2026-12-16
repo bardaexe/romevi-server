@@ -55,6 +55,9 @@ pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
     module_path!(),
 )];
 
+/// Damage points are a percent of a full health bar: this many take all of it.
+pub(crate) const FULL_HEALTH_POINTS: f32 = 100.0;
+
 /// After a resource sets a player's health, how long their game has to take it up: until then
 /// its reports of life (sent before it had the order) do not change it.
 pub(crate) const SET_GRACE: Duration = Duration::from_secs(2);

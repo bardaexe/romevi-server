@@ -64,7 +64,10 @@ impl Server {
 
     /// The name players see: at most 64 characters, none of them a control character.
     pub fn set_name(&self, name: &str) -> Result<(), Error> {
-        if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
+        if name.is_empty()
+            || name.chars().count() > crate::config::MAX_HOSTNAME
+            || name.chars().any(char::is_control)
+        {
             return Err(Error::BadFrame);
         }
         *self

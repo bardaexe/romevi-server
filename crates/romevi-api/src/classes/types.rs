@@ -24,30 +24,30 @@ pub(super) fn tokenize(text: &str) -> Result<Vec<String>, String> {
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
     while i < chars.len() {
-        let c = chars[i];
-        if c.is_whitespace() {
+        let character = chars[i];
+        if character.is_whitespace() {
             i += 1;
-        } else if c == '\'' || c == '"' {
+        } else if character == '\'' || character == '"' {
             let end = chars[i + 1..]
                 .iter()
-                .position(|d| *d == c)
+                .position(|d| *d == character)
                 .ok_or("a string is not closed")?;
             tokens.push(chars[i..i + end + 2].iter().collect());
             i += end + 2;
-        } else if c.is_ascii_alphanumeric() || c == '_' || c == '.' {
+        } else if character.is_ascii_alphanumeric() || character == '_' || character == '.' {
             let start = i;
             while i < chars.len() && (chars[i].is_ascii_alphanumeric() || "_.".contains(chars[i])) {
                 i += 1;
             }
             tokens.push(chars[start..i].iter().collect());
-        } else if c == '[' && chars.get(i + 1) == Some(&']') {
+        } else if character == '[' && chars.get(i + 1) == Some(&']') {
             tokens.push("[]".into());
             i += 2;
-        } else if "|?(),:<>".contains(c) {
-            tokens.push(c.to_string());
+        } else if "|?(),:<>".contains(character) {
+            tokens.push(character.to_string());
             i += 1;
         } else {
-            return Err(format!("`{c}`"));
+            return Err(format!("`{character}`"));
         }
     }
     Ok(tokens)

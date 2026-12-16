@@ -21,6 +21,8 @@ use std::{
 
 /// Where `help` lists these.
 const GROUP: &str = "Server";
+/// The width of the topic column in `verbosity`.
+const TOPIC_COLUMN: usize = 10;
 
 /// The commands of this group.
 pub(super) const TABLE: Table = Table {
@@ -106,139 +108,151 @@ pub(super) const TABLE: Table = Table {
     ],
 };
 
+/// The width of the name column when one command is explained.
+const NAME_COLUMN: usize = 12;
+/// The width of the usage column in the list of commands.
+const USAGE_COLUMN: usize = 34;
+
 pub(super) fn help(shared: &Hub, about: Option<&str>) {
-    if let Some(name) = about {
-        let Some((name, spec)) = spec_of(shared, name) else {
-            fail(&format!("there is no command {name}"));
-            return;
-        };
-        heading(&spec.usage(&name));
-        if let Some(text) = &spec.help {
-            say(&format!("  {text}"));
-        }
-        for p in &spec.params {
-            let extra = if p.choices.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", p.choices.join(", "))
-            };
-            say(&format!(
-                "  {}  {}{extra}",
-                paint(YELLOW, &format!("{:<12}", p.name)),
-                p.help.as_deref().unwrap_or("")
-            ));
-        }
-        for o in &spec.options {
-            let flag = match &o.value {
-                Some(v) => format!("--{} <{v}>", o.name),
-                None => format!("--{}", o.name),
-            };
-            say(&format!(
-                "  {}  {}",
-                paint(YELLOW, &format!("{flag:<12}")),
-                o.help.as_deref().unwrap_or("")
-            ));
-        }
-        if name == "verbosity" {
-            for level in Level::ALL {
-                say(&format!(
-                    "  {}  {}",
-                    paint(DIM, &format!("{:<12}", level.name())),
-                    level.describe()
-                ));
-            }
+    match about {
+        Some(name) => explain(shared, name),
+        None => {
+            list_builtins();
+            list_resource_commands(shared);
             say(&paint(
                 DIM,
-                &format!("  topics: {}", log::TOPICS.map(|(t, _)| t).join(", ")),
+                "\nTab completes, → accepts a hint, ↑ goes back through history. help <command> explains one.",
             ));
         }
-        return;
     }
-    let mut group = "";
-    for b in builtins() {
-        if b.group != group {
-            group = b.group;
-            heading(&format!("\n{group}"));
-        }
-        let usage = b.spec.usage(b.name);
+}
+
+/// `help <command>`: its usage, help, parameters and options.
+fn explain(shared: &Hub, name: &str) {
+    let Some((name, spec)) = spec_of(shared, name) else {
+        fail(&format!("there is no command {name}"));
+        return;
+    };
+    heading(&spec.usage(&name));
+    if let Some(text) = &spec.help {
+        say(&format!("  {text}"));
+    }
+    for param in &spec.params {
+        let extra = if param.choices.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", param.choices.join(", "))
+        };
         say(&format!(
-            "  {}  {}",
-            paint(GREEN, &format!("{usage:<34}")),
-            paint(DIM, b.spec.help.as_deref().unwrap_or(""))
+            "  {}  {}{extra}",
+            paint(YELLOW, &format!("{:<NAME_COLUMN$}", param.name)),
+            param.help.as_deref().unwrap_or("")
         ));
     }
-    let catalog = shared
-        .console
-        .read()
-        .map(|c| c.commands.clone())
-        .unwrap_or_default();
-    let theirs: Vec<_> = catalog
-        .iter()
-        .filter(|c| builtin(&c.name).is_none())
-        .collect();
-    if !theirs.is_empty() {
-        heading("\nFrom resources");
-        for c in theirs {
-            let usage = c
-                .spec
-                .as_ref()
-                .map_or_else(|| c.name.clone(), |s| s.usage(&c.name));
-            let help = c
-                .spec
-                .as_ref()
-                .and_then(|s| s.help.clone())
-                .unwrap_or_default();
-            let admin = if c.restricted { " · admins" } else { "" };
-            say(&format!(
-                "  {}  {}",
-                paint(GREEN, &format!("{usage:<34}")),
-                paint(DIM, &format!("{help} ({}{admin})", c.resource))
-            ));
-        }
+    for option in &spec.options {
+        let flag = match &option.value {
+            Some(value) => format!("--{} <{value}>", option.name),
+            None => format!("--{}", option.name),
+        };
+        say(&format!(
+            "  {}  {}",
+            paint(YELLOW, &format!("{flag:<NAME_COLUMN$}")),
+            option.help.as_deref().unwrap_or("")
+        ));
+    }
+    if name == "verbosity" {
+        explain_levels();
+    }
+}
+
+/// The levels and topics `verbosity` takes.
+fn explain_levels() {
+    for level in Level::ALL {
+        say(&format!(
+            "  {}  {}",
+            paint(DIM, &format!("{:<NAME_COLUMN$}", level.name())),
+            level.describe()
+        ));
     }
     say(&paint(
         DIM,
-        "\nTab completes, → accepts a hint, ↑ goes back through history. help <command> explains one.",
+        &format!(
+            "  topics: {}",
+            log::TOPICS.map(|(topic, _)| topic).join(", ")
+        ),
     ));
 }
 
-pub(super) fn status(shared: &Hub) {
-    let (players, reconnecting, buckets) = {
-        let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        let playing = lobby
-            .seats
-            .values()
-            .filter(|s| s.left.is_none() && s.connection != 0)
-            .count();
-        // The routing buckets other than 0, with how many players each has.
-        let buckets: Vec<(u32, usize)> = lobby
-            .entities
-            .routing
-            .open_buckets()
-            .into_iter()
-            .filter(|b| *b != 0)
-            .map(|b| {
-                let inside = lobby
-                    .players
-                    .keys()
-                    .filter(|id| lobby.entities.routing.bucket_of(**id) == b)
-                    .count();
-                (b, inside)
-            })
-            .collect();
-        (playing, lobby.seats.len() - playing, buckets)
-    };
+/// The server's own commands, group by group.
+fn list_builtins() {
+    let mut group = "";
+    for command in builtins() {
+        if command.group != group {
+            group = command.group;
+            heading(&format!("\n{group}"));
+        }
+        let usage = command.spec.usage(command.name);
+        say(&format!(
+            "  {}  {}",
+            paint(GREEN, &format!("{usage:<USAGE_COLUMN$}")),
+            paint(DIM, command.spec.help.as_deref().unwrap_or(""))
+        ));
+    }
+}
+
+/// The commands resources registered, each with its resource.
+fn list_resource_commands(shared: &Hub) {
     let catalog = shared
         .console
         .read()
-        .map(|c| c.resources.clone())
+        .map(|catalog| catalog.commands.clone())
         .unwrap_or_default();
-    let running = catalog.iter().filter(|r| r.state == State::Running).count();
-    let failed = catalog
+    let theirs: Vec<_> = catalog
         .iter()
-        .filter(|r| matches!(r.state, State::Failed(_)))
-        .count();
-    let up = shared.started.elapsed().as_secs();
+        .filter(|command| builtin(&command.name).is_none())
+        .collect();
+    if theirs.is_empty() {
+        return;
+    }
+    heading("\nFrom resources");
+    for command in theirs {
+        let usage = command
+            .spec
+            .as_ref()
+            .map_or_else(|| command.name.clone(), |spec| spec.usage(&command.name));
+        let help = command
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.help.clone())
+            .unwrap_or_default();
+        let admin = if command.restricted { " · admins" } else { "" };
+        say(&format!(
+            "  {}  {}",
+            paint(GREEN, &format!("{usage:<USAGE_COLUMN$}")),
+            paint(DIM, &format!("{help} ({}{admin})", command.resource))
+        ));
+    }
+}
+
+/// Nanoseconds in a microsecond.
+const NANOS_PER_MICRO: u64 = 1000;
+/// Seconds in an hour.
+const SECONDS_PER_HOUR: u64 = 3600;
+/// Seconds in a minute.
+const SECONDS_PER_MINUTE: u64 = 60;
+/// The most open buckets `status` names one by one.
+const BUCKETS_SHOWN: usize = 8;
+
+/// The seats and buckets `status` shows.
+struct Seats {
+    playing: usize,
+    reconnecting: usize,
+    /// The routing buckets other than 0, with how many players each has.
+    buckets: Vec<(u32, usize)>,
+}
+
+pub(super) fn status(shared: &Hub) {
+    let seats = seats(shared);
     heading(&shared.name());
     say(&format!("  address     UDP {}", shared.address));
     say(&format!("  server key  {}", shared.server_key));
@@ -247,15 +261,67 @@ pub(super) fn status(shared: &Hub) {
         shared.endpoint.connections()
     ));
     say(&format!(
-        "  players     {players}/{} (the license allows {}){}",
+        "  players     {}/{} (the license allows {}){}",
+        seats.playing,
         shared.capacity.load(Ordering::Acquire),
         shared.slot_limit.load(Ordering::Acquire),
-        if reconnecting > 0 {
-            format!(" · {reconnecting} reconnecting")
+        if seats.reconnecting > 0 {
+            format!(" · {} reconnecting", seats.reconnecting)
         } else {
             String::new()
         }
     ));
+    say_syncs(shared);
+    say_buckets(&seats.buckets);
+    say_resources(shared);
+    say(&format!(
+        "  voice       {}",
+        shared
+            .voice_radius()
+            .map_or("off".to_owned(), |radius| format!("{radius} m"))
+    ));
+    let up = shared.started.elapsed().as_secs();
+    say(&format!(
+        "  up for      {}h {:02}m {:02}s",
+        up / SECONDS_PER_HOUR,
+        up % SECONDS_PER_HOUR / SECONDS_PER_MINUTE,
+        up % SECONDS_PER_MINUTE
+    ));
+    say(&format!("  verbosity   {}", log::level().name()));
+}
+
+/// The players playing and reconnecting, and the open buckets.
+fn seats(shared: &Hub) -> Seats {
+    let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
+    let playing = lobby
+        .seats
+        .values()
+        .filter(|seat| seat.left.is_none() && seat.connection != 0)
+        .count();
+    let buckets = lobby
+        .entities
+        .routing
+        .open_buckets()
+        .into_iter()
+        .filter(|bucket| *bucket != 0)
+        .map(|bucket| {
+            let inside = lobby
+                .players
+                .keys()
+                .filter(|id| lobby.entities.routing.bucket_of(**id) == bucket)
+                .count();
+            (bucket, inside)
+        })
+        .collect();
+    Seats {
+        playing,
+        reconnecting: lobby.seats.len() - playing,
+        buckets,
+    }
+}
+
+/// How long a sync takes on average and how much it carries, once there was one.
+fn say_syncs(shared: &Hub) {
     let [syncs, nanos, held, received, sent] = shared.load.read();
     if let (Some(each), Some(locked), Some(into), Some(out)) = (
         nanos.checked_div(syncs),
@@ -265,26 +331,47 @@ pub(super) fn status(shared: &Hub) {
     ) {
         say(&format!(
             "  syncs       {syncs} answered · {} µs each, {} µs under the world's lock · {into} B in, {out} B out each",
-            each / 1000,
-            locked / 1000
+            each / NANOS_PER_MICRO,
+            locked / NANOS_PER_MICRO
         ));
     }
-    if !buckets.is_empty() {
-        const SHOWN: usize = 8;
-        let mut listed: Vec<String> = buckets
-            .iter()
-            .take(SHOWN)
-            .map(|(b, inside)| format!("{b} ({inside})"))
-            .collect();
-        if buckets.len() > SHOWN {
-            listed.push(format!("{} more", buckets.len() - SHOWN));
-        }
-        say(&format!(
-            "  buckets     {} open besides 0 · {}",
-            buckets.len(),
-            listed.join(", ")
-        ));
+}
+
+/// The open buckets besides 0, the first few by name.
+fn say_buckets(buckets: &[(u32, usize)]) {
+    if buckets.is_empty() {
+        return;
     }
+    let mut listed: Vec<String> = buckets
+        .iter()
+        .take(BUCKETS_SHOWN)
+        .map(|(bucket, inside)| format!("{bucket} ({inside})"))
+        .collect();
+    if buckets.len() > BUCKETS_SHOWN {
+        listed.push(format!("{} more", buckets.len() - BUCKETS_SHOWN));
+    }
+    say(&format!(
+        "  buckets     {} open besides 0 · {}",
+        buckets.len(),
+        listed.join(", ")
+    ));
+}
+
+/// How many resources run and how many failed.
+fn say_resources(shared: &Hub) {
+    let catalog = shared
+        .console
+        .read()
+        .map(|catalog| catalog.resources.clone())
+        .unwrap_or_default();
+    let running = catalog
+        .iter()
+        .filter(|resource| resource.state == State::Running)
+        .count();
+    let failed = catalog
+        .iter()
+        .filter(|resource| matches!(resource.state, State::Failed(_)))
+        .count();
     say(&format!(
         "  resources   {running} running{}",
         if failed > 0 {
@@ -293,19 +380,6 @@ pub(super) fn status(shared: &Hub) {
             String::new()
         }
     ));
-    say(&format!(
-        "  voice       {}",
-        shared
-            .voice_radius()
-            .map_or("off".to_owned(), |r| format!("{r} m"))
-    ));
-    say(&format!(
-        "  up for      {}h {:02}m {:02}s",
-        up / 3600,
-        up % 3600 / 60,
-        up % 60
-    ));
-    say(&format!("  verbosity   {}", log::level().name()));
 }
 
 pub(super) fn verbosity(args: &[&str]) {
@@ -317,7 +391,7 @@ pub(super) fn verbosity(args: &[&str]) {
                 log::level().describe()
             ));
             for (topic, level) in log::topic_levels() {
-                say(&format!("  {topic:<10} {}", level.name()));
+                say(&format!("  {topic:<TOPIC_COLUMN$} {}", level.name()));
             }
             say(&paint(
                 DIM,

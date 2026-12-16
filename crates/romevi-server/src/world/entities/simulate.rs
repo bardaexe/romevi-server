@@ -11,6 +11,9 @@ use romevi_session::entity::{EntityId, Kind, Report, ped, ped_flag, status};
 use super::limits::Limits;
 use super::*;
 
+/// The engine health of a wreck, as the game has it.
+const WRECKED_ENGINE: i16 = -4000;
+
 /// What one game simulates, as a round of [`Registry::maintain`] counts it.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Load {
@@ -110,7 +113,7 @@ impl Registry {
         let mut body = entity.body;
         let was = body.flags & status::DESTROYED != 0;
         body.flags = (body.flags | status::DESTROYED) & !status::ENGINE;
-        body.engine = -4000;
+        body.engine = WRECKED_ENGINE;
         body.body = 0;
         self.set_body(id, body);
         Ok(!was)

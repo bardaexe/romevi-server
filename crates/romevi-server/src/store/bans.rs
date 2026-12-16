@@ -108,7 +108,7 @@ impl Store {
 mod tests {
     use super::super::accounts::tests::TempFile;
     use super::*;
-    use crate::identity::names::Rules;
+    use crate::store::names::Rules;
 
     fn reason() -> Reason {
         Reason::parse("Repeated disruption").unwrap()

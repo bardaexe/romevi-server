@@ -53,7 +53,7 @@ src/
   config/             server.cfg: registry.rs (what a command and a setting are, the
                       Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
                       retired.rs
-  store/              what is on disk: accounts, bans, world, scripts (the money store
+  store/              what is on disk: accounts, bans, names, world, scripts (the money store
                       stays in app/money: it keeps world::money's types, and store may not
                       use world)
   world/              the rules. Pure: no locks, threads, clocks, sockets
@@ -67,11 +67,12 @@ src/
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/
-  identity/           who may join and act: auth, tickets, tokens, names, launcher, moderation,
+  identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
-                      api/ (one file per class, named as the class), hooks.rs
+                      api/ (one file per class, named as the class), hooks.rs, listing.rs
+                      (what it publishes for the console)
   net/                connections and streams: accept, connection, control/, push, files,
                       datagrams, voice, discovery, load
   console/            editor, completion, painting, commands/
@@ -704,3 +705,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-api/src/luals.rs` (`new_class`) | `romevi-api/src/luals/class.rs` |
 | `romevi-api/src/luals.rs` (`SIDE_TITLES`, `side`, `lua_type`) | `romevi-api/src/luals/side.rs` |
 | `romevi-api/src/luals.rs` (`natives`, `new_param_type`, `new_result_type`, `domains`, `native_params`) | `romevi-api/src/luals/natives.rs` |
+| `romevi-server/src/identity/names.rs` | `src/store/names.rs` (still `romevi_server::identity::names`): the profile store gives the names out, and `store` may not use `identity` |
+| `romevi-server/src/app/catalog.rs` (`Catalog`, `ResourceState`, `State`) | `src/resources/listing.rs` (`app::catalog` and `console` re-export them): the script host publishes them, and `resources` no longer names `console` for them |
+| `romevi-server/src/resources/api/player.rs` (`money`, `money_change`, `money_changed`, `money_asked`) | `src/resources/api/player/money.rs` (`player::{money_changed, money_asked}` re-exported) |
+| `romevi-server/src/resources/api/player/tests.rs` (the hurt, fight and blast tests, and health) | `src/resources/api/player/combat_tests.rs`; the streets, command reply and settings tests `player/server_tests.rs`; the fixture stays |

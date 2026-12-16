@@ -1,11 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Who a player is: sign-in (`auth`) and its tickets and tokens, player names, the launcher's
-//! sign-in streams and moderation (kicks and bans).
+//! Who a player is: sign-in (`auth`) and its tickets and tokens, player names (kept with the
+//! profiles in `store::names`), the launcher's sign-in streams and moderation (kicks and bans).
 pub mod auth;
 pub(crate) mod launcher;
 pub(crate) mod moderation;
-pub mod names;
+pub use crate::store::names;
 pub mod ticket;
 pub(crate) mod token;

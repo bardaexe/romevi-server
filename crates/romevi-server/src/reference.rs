@@ -11,6 +11,13 @@ use romevi_script::{
     surface::{ClassRecord, Global},
 };
 
+/// The player slots of a server bound to probe scripts.
+const PROBE_CAPACITY: usize = 4;
+/// The hosts that check the examples side by side: one a core, this many at most, and this
+/// many when the cores are not known.
+const MAX_HOSTS: usize = 8;
+const DEFAULT_HOSTS: usize = 4;
+
 /// What a server script sees, with the server's entity, storage and database functions: the
 /// globals of a resource started as the server starts its resources, on a world of its own, and
 /// the classes of the API as the runtime's class helper recorded them.
@@ -28,7 +35,7 @@ pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
         )?;
         let server = crate::Server::bind(crate::ServerOptions {
             listen: "127.0.0.1:0".parse()?,
-            capacity: 4,
+            capacity: PROBE_CAPACITY,
             key: String::new(),
         })?;
         crate::resources::surface(
@@ -52,7 +59,8 @@ pub fn start_scripts(scripts: &[String]) -> anyhow::Result<Vec<Option<String>>> 
     let root = std::env::temp_dir().join(format!("romevi-examples-{}", u64::from_le_bytes(random)));
     let started = (|| -> anyhow::Result<Vec<Option<String>>> {
         // Several hosts, each with a world and a folder of its own, share the work.
-        let hosts = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+        let hosts = std::thread::available_parallelism()
+            .map_or(DEFAULT_HOSTS, |cores| cores.get().min(MAX_HOSTS));
         let size = scripts.len().div_ceil(hosts).max(1);
         let mut chunks = Vec::new();
         for (part, chunk) in scripts.chunks(size).enumerate() {
@@ -79,7 +87,7 @@ pub fn start_scripts(scripts: &[String]) -> anyhow::Result<Vec<Option<String>>> 
                     scope.spawn(move || {
                         let server = crate::Server::bind(crate::ServerOptions {
                             listen: "127.0.0.1:0".parse()?,
-                            capacity: 4,
+                            capacity: PROBE_CAPACITY,
                             key: String::new(),
                         })?;
                         crate::resources::try_resources(

@@ -40,9 +40,9 @@ impl History {
                 return Some(position);
             };
             let span = then.wrapping_sub(start).max(1) as f32;
-            let t = at.wrapping_sub(start) as f32 / span;
+            let share = at.wrapping_sub(start) as f32 / span;
             return Some(std::array::from_fn(|i| {
-                from[i] + (position[i] - from[i]) * t
+                from[i] + (position[i] - from[i]) * share
             }));
         }
         before.map(|(_, position)| position)

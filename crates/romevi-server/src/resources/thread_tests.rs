@@ -42,7 +42,9 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
             .iter()
             .map(|account| {
                 let profile = store.sign_in(account, "Player", 0).unwrap();
-                store.ticket_key().unwrap().issue(profile.id, u64::MAX / 2)
+                crate::identity::ticket::Key::stored_in(store)
+                    .unwrap()
+                    .issue(profile.id, u64::MAX / 2)
             })
             .collect()
     };

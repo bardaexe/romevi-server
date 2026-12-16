@@ -22,6 +22,9 @@ pub(super) const CLIPS: [&str; 1] = ["your_clip"];
 /// The position rule 5 allows, and how far from it a point may be.
 pub(super) const PLACE: [f64; 3] = [-990.0, -2700.0, 20.0];
 pub(super) const NEAR: f64 = 30.0;
+/// A vector longer than this, in metres, is a position in the world (not a direction or an
+/// offset), so rule 5 applies to it.
+pub(super) const POSITION_LENGTH: f64 = 100.0;
 
 /// The game's weather names: any but `CLEAR` is one rule 5 does not allow.
 pub(super) const WEATHER_NAMES: [&str; 27] = [
@@ -297,6 +300,11 @@ pub(super) const KEYWORDS: [&str; 22] = [
     "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
 ];
 
+/// A slip is at most one edit for every this many letters of the name, counting short names as
+/// this long.
+const LETTERS_PER_EDIT: usize = 3;
+const SHORTEST_COUNTED: usize = 4;
+
 /// The closest of `names` to `name`, when close enough to be a slip.
 pub(super) fn closest<'n>(name: &str, names: impl IntoIterator<Item = &'n str>) -> Option<&'n str> {
     let distance = |a: &str, b: &str| {
@@ -321,7 +329,9 @@ pub(super) fn closest<'n>(name: &str, names: impl IntoIterator<Item = &'n str>) 
     names
         .into_iter()
         .map(|n| (distance(name, n), n))
-        .filter(|(d, _)| *d <= name.chars().count().max(4) / 3)
+        .filter(|(edits, _)| {
+            *edits <= name.chars().count().max(SHORTEST_COUNTED) / LETTERS_PER_EDIT
+        })
         .min()
         .map(|(_, n)| n)
 }
@@ -392,6 +402,10 @@ pub(super) fn name_kind(name: &str, kind: &str, member: &str) -> Option<Name> {
     }
 }
 
+/// A ped model's name has at least this many parts, the first of 1 to this many letters
+/// (`s_m_y_...`, `a_f_m_...`).
+const PED_MODEL_PARTS: usize = 3;
+
 /// A model's name, by its look: `prop_...`, `s_m_y_...`.
 pub(super) fn model_like(text: &str) -> bool {
     let simple = |s: &str| {
@@ -406,7 +420,9 @@ pub(super) fn model_like(text: &str) -> bool {
         return true;
     }
     let parts: Vec<&str> = text.split('_').collect();
-    parts.len() >= 3 && (1..=3).contains(&parts[0].len()) && matches!(parts[1], "m" | "f")
+    parts.len() >= PED_MODEL_PARTS
+        && (1..=PED_MODEL_PARTS).contains(&parts[0].len())
+        && matches!(parts[1], "m" | "f")
 }
 
 /// Whether `text` names another platform.

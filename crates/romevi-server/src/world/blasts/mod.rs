@@ -115,6 +115,6 @@ pub(crate) fn path_distance(point: [f32; 3], from: [f32; 3], velocity: [f32; 3])
         return distance(point, from);
     }
     let along: f32 = (0..3).map(|i| (point[i] - from[i]) * path[i]).sum::<f32>() / length2;
-    let t = along.clamp(0.0, 1.0);
-    distance(point, std::array::from_fn(|i| from[i] + path[i] * t))
+    let share = along.clamp(0.0, 1.0);
+    distance(point, std::array::from_fn(|i| from[i] + path[i] * share))
 }

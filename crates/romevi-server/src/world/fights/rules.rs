@@ -6,6 +6,9 @@ use super::weapons;
 use romevi_session::PlayerId;
 use std::collections::BTreeMap;
 
+/// The most damage a resource may give a weapon.
+const MAX_WEAPON_DAMAGE: f32 = 1000.0;
+
 /// A safe zone: no one inside it is hurt by a player, and no one inside it hurts a player.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Zone {
@@ -98,7 +101,8 @@ impl Rules {
         match rule {
             FightRule::WeaponDamage { weapon, damage } => match damage {
                 Some(damage) if damage.is_finite() => {
-                    self.damage.insert(weapon, damage.clamp(0.0, 1000.0));
+                    self.damage
+                        .insert(weapon, damage.clamp(0.0, MAX_WEAPON_DAMAGE));
                     self.owners.mark(Owned::Damage(weapon), owner, true);
                 }
                 _ => {

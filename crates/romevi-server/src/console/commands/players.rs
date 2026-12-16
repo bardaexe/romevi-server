@@ -12,6 +12,12 @@ use std::sync::atomic::Ordering;
 
 /// Where `help` lists these.
 const GROUP: &str = "Players";
+/// The width of the id column in `players`.
+const ID_COLUMN: usize = 3;
+/// The width of the name column in `players`: the longest name.
+const NAME_COLUMN: usize = crate::config::MAX_PLAYER_NAME;
+/// The longest portal account id `admin` takes, in bytes (as the profile store takes it).
+const MAX_ACCOUNT: usize = 64;
 
 /// The commands of this group.
 pub(super) const TABLE: Table = Table {
@@ -164,7 +170,7 @@ pub(super) fn players(shared: &Hub) {
             b => paint(YELLOW, &format!(" bucket {b}")),
         };
         say(&format!(
-            "  {:>3}  {name:<20}{admin}{state}{bucket}{account}",
+            "  {:>ID_COLUMN$}  {name:<NAME_COLUMN$}{admin}{state}{bucket}{account}",
             id.get()
         ));
     }
@@ -196,7 +202,7 @@ pub(super) fn admins(shared: &Hub) {
 
 pub(super) fn admin(shared: &Hub, action: &str, account: &str) {
     let valid = !account.is_empty()
-        && account.len() <= 64
+        && account.len() <= MAX_ACCOUNT
         && account
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');

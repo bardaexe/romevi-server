@@ -175,7 +175,7 @@ impl<L: Sight> World<L> {
             return;
         }
         let (_, max) = seat.standing.health();
-        let amount = points / 100.0 * max;
+        let amount = points / crate::world::fights::FULL_HEALTH_POINTS * max;
         let (health, killed) = seat.standing.harm(amount, attacker, weapon, now);
         let watchers = self.watchers(victim, attacker.unwrap_or(victim));
         if let Some(order) = event(

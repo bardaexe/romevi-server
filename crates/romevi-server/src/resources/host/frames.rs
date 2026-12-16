@@ -16,30 +16,15 @@ use romevi_session::{
 };
 use std::time::{Duration, Instant};
 
+/// The window `resource::MAX_EVENTS_PER_SECOND` counts a game's events in.
+const EVENT_WINDOW: Duration = Duration::from_secs(1);
+
 impl Host {
     /// A player's text request: `RESOURCES`, `UI <name>` or `EVENT <name> <payload>`.
     pub fn frame(&mut self, source: u64, frame: &str) -> Result<String, Error> {
         let mut words = frame.split_whitespace();
         match words.next() {
-            Some("RESOURCES") if words.next().is_none() => {
-                let running = self.runtime.names();
-                let listed: Vec<&Bundle> = self
-                    .bundles
-                    .iter()
-                    .filter(|bundle| running.contains(&bundle.info.name))
-                    .collect();
-                let mut answer = format!("RESOURCES {}", listed.len());
-                for bundle in listed {
-                    answer.push(' ');
-                    answer.push_str(&bundle.info.name);
-                    answer.push(':');
-                    answer.push_str(&bundle.info.version_hash);
-                }
-                if answer.len() > FRAME_LIMIT {
-                    return Err(Error::Resource);
-                }
-                Ok(answer)
-            }
+            Some("RESOURCES") if words.next().is_none() => self.resources_frame(),
             Some("UI") => {
                 let (Some(name), None) = (words.next(), words.next()) else {
                     return Err(Error::BadFrame);
@@ -58,38 +43,65 @@ impl Host {
                 if words.next().is_some() || !self.players.contains_key(&source) {
                     return Err(Error::BadFrame);
                 }
-                let now = Instant::now();
-                let window = self.events.entry(source).or_default();
-                while window
-                    .front()
-                    .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
-                {
-                    window.pop_front();
-                }
-                if window.len() >= resource::MAX_EVENTS_PER_SECOND {
-                    return Err(Error::Rate);
-                }
-                // Counted even when refused below: a game cannot try names for free.
-                window.push_back(now);
-                // Only the framework's own answer is taken: resources do not hear games'
-                // events.
-                if event.name != entry::SPAWNED {
-                    return Err(Error::BadFrame);
-                }
-                let prepared = self
-                    .entries
-                    .acknowledgement(source, &event.args, now)
-                    .ok_or(Error::Resource)?;
-                let connection = self.connections.get(&source).copied().unwrap_or(0);
-                self.actions.push(WorldAction::Enter {
-                    player: source,
-                    connection,
-                    prepared,
-                });
-                Ok("OK".to_owned())
+                self.event_frame(source, &event)
             }
             _ => Err(Error::BadFrame),
         }
+    }
+
+    /// `RESOURCES <count> <name>:<version>...`: the running resources.
+    fn resources_frame(&self) -> Result<String, Error> {
+        let running = self.runtime.names();
+        let listed: Vec<&Bundle> = self
+            .bundles
+            .iter()
+            .filter(|bundle| running.contains(&bundle.info.name))
+            .collect();
+        let mut answer = format!("RESOURCES {}", listed.len());
+        for bundle in listed {
+            answer.push(' ');
+            answer.push_str(&bundle.info.name);
+            answer.push(':');
+            answer.push_str(&bundle.info.version_hash);
+        }
+        if answer.len() > FRAME_LIMIT {
+            return Err(Error::Resource);
+        }
+        Ok(answer)
+    }
+
+    /// An event a player's game sent: counted against its rate, and taken only when it is the
+    /// framework's answer to a spawn.
+    fn event_frame(&mut self, source: u64, event: &Event) -> Result<String, Error> {
+        let now = Instant::now();
+        let window = self.events.entry(source).or_default();
+        while window
+            .front()
+            .is_some_and(|at| now.duration_since(*at) >= EVENT_WINDOW)
+        {
+            window.pop_front();
+        }
+        if window.len() >= resource::MAX_EVENTS_PER_SECOND {
+            return Err(Error::Rate);
+        }
+        // Counted even when refused below: a game cannot try names for free.
+        window.push_back(now);
+        // Only the framework's own answer is taken: resources do not hear games'
+        // events.
+        if event.name != entry::SPAWNED {
+            return Err(Error::BadFrame);
+        }
+        let prepared = self
+            .entries
+            .acknowledgement(source, &event.args, now)
+            .ok_or(Error::Resource)?;
+        let connection = self.connections.get(&source).copied().unwrap_or(0);
+        self.actions.push(WorldAction::Enter {
+            player: source,
+            connection,
+            prepared,
+        });
+        Ok("OK".to_owned())
     }
 
     /// The packets that wait for `source`'s game, oldest first, one a line: as many as fit in

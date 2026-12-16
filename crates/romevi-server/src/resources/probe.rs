@@ -8,6 +8,9 @@ use super::{Assets, host};
 use crate::app::Hub;
 use std::{path::PathBuf, sync::Weak, time::Duration};
 
+/// How long one tick of a probed resource may run.
+const TICK_BUDGET: Duration = Duration::from_millis(100);
+
 /// Start each resource of `names` in `root` alone, as the server starts resources, with `world`'s
 /// entity functions; tick it once and stop it (`crate::reference::start_scripts`). For each, none
 /// when it started, ran its first tick and stopped without an error, or what went wrong.
@@ -27,7 +30,7 @@ pub(crate) fn try_resources(
         }
         // A top level that waits goes on in the next tick.
         let now = Duration::from_secs(at as u64 + 1);
-        host.runtime.tick(now, Duration::from_millis(100));
+        host.runtime.tick(now, TICK_BUDGET);
         host.outgoing();
         let stopped = host.console(&format!("stop {name}"));
         let mut errors: Vec<String> = host.runtime.errors.drain(..).collect();
