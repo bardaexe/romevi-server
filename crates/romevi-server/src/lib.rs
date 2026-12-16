@@ -28,9 +28,9 @@ mod datagrams;
 pub mod discovery;
 pub mod identity;
 pub mod portal;
-pub mod store;
 #[doc(hidden)]
-pub mod surface;
+pub mod reference;
+pub mod store;
 mod voice;
 mod world;
 pub use app::server::{Closer, Server, ServerOptions};

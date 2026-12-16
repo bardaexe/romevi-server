@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Resources started alone for the reference (`crate::surface`): each example started, ticked and
+//! Resources started alone for the reference (`crate::reference`): each example started, ticked and
 //! stopped, and what a server script sees.
 
 use super::{Assets, host};
@@ -9,7 +9,7 @@ use crate::app::Hub;
 use std::{path::PathBuf, sync::Weak, time::Duration};
 
 /// Start each resource of `names` in `root` alone, as the server starts resources, with `world`'s
-/// entity functions; tick it once and stop it (`crate::surface::start_scripts`). For each, none
+/// entity functions; tick it once and stop it (`crate::reference::start_scripts`). For each, none
 /// when it started, ran its first tick and stopped without an error, or what went wrong.
 pub(crate) fn try_resources(
     root: PathBuf,
@@ -39,7 +39,7 @@ pub(crate) fn try_resources(
     Ok(results)
 }
 
-/// What a server script sees (`crate::surface`): the globals of the resource `probe` in `root`,
+/// What a server script sees (`crate::reference`): the globals of the resource `probe` in `root`,
 /// started as the server starts resources, with `world`'s entity functions, and the classes its
 /// class helper recorded.
 pub(crate) fn surface(

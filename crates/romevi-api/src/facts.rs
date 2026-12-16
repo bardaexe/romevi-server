@@ -5,7 +5,7 @@
 //! the console's commands, the lines server.cfg reads, the settings' ranges and defaults, the
 //! manifest's keys) and from the source where it cannot (the events the server raises).
 use romevi_script::surface::{self, ClassRecord, Global};
-use romevi_server::surface as server;
+use romevi_server::reference as server;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,

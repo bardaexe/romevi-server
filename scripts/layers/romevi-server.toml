@@ -45,7 +45,6 @@ reference = ["log", "config", "store", "world", "identity", "portal", "resources
 lib = "app"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
-surface = "reference"
 voice = "net/voice"
 
 # The world's rules are pure: no locks, threads, clocks or sockets; time is an argument.

@@ -451,7 +451,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/console/commands/{server,settings}.rs`: `START_ONLY`, `RESTART_SETTINGS` | `When::Start` on the commands and settings of `console::REGISTRY` |
 | `romevi-server/src/resources/catalog.rs`: `is_category` | `src/config/values.rs` (still `crate::resources::catalog::is_category`) |
 | `romevi-server/src/surface.rs`: `world_setting_default` (a match) | `world::default_of`, from each setting's `default` |
-| `romevi-api/src/facts.rs`: `match_arms` (read `fn directive(` and `fn setting(` from the source) | `romevi_server::surface::{directives, server_settings}` |
+| `romevi-api/src/facts.rs`: `match_arms` (read `fn directive(` and `fn setting(` from the source) | `romevi_server::reference::{directives, server_settings}` |
 | `romevi-server/src/auth.rs`, `auth/portal.rs` | `src/identity/auth/mod.rs`, `src/identity/auth/portal.rs` (`romevi_server::identity::auth`) |
 | `romevi-server/src/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` | `src/identity/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` (`romevi_server::identity::{ticket, names}`) |
 | `romevi-server/src/launcher.rs` (`Lease`, `Registry`, `Owner`, `LIFE`, `MAX_LEASES`, `TOKEN_FORM`) | `src/identity/launcher/leases.rs` |
@@ -505,6 +505,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/resources/hooks.rs` (`EntityHooks::translate`, a 139-line match on event names) | `Notice::read` (the event read once, by the world's constants) and `EntityHooks::{translate, lifetime, vehicle, ped}` in the same file |
 | `romevi-server/src/resources/tests.rs` (`Fixture`, `grant`, `SEEN`, `seen`, `seen_named`, `player`, `game_frame`) | stays: what the resources' tests share |
 | `romevi-server/src/resources/tests.rs` (the tests) | by subject: `src/resources/host/{lifecycle,commands,presence,players,frames,outbound}_tests.rs`, `src/resources/api/{vehicle,streets,ped,database}/tests.rs`, `api/player/health_tests.rs`, `api/bucket/calls_tests.rs`, `src/resources/thread_tests.rs` |
+| `romevi-server/src/surface.rs` (the typed tables and probes the reference reads) | `src/reference.rs` (`romevi_server::reference`) |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

@@ -2443,7 +2443,7 @@ Phase 7's tooling (before the examples were written) took these:
   in-game function: the brief's own model of one (10.2) has 13.
 - Each example starts in the server's resource host, as a resource of its own whose manifest is
   `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
-  `surface::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
+  `reference::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
   `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
   missing; `-- --examples <file>...` checks those files alone, for one writer's batch.
