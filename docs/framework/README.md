@@ -784,8 +784,17 @@ then the game's words that came meanwhile are handed over and the engine runs on
 the 2 ms pause, so a click that came during a paint reaches its page in the same turn.
 `ROMEVI_NUI_STATS=1` makes it log, every 5 seconds, the pictures a second and where their time
 went (painting, reading back, handing over). `cargo run -p romevi-nui --example drive` drives
-it without the game; `--load 8` keeps 8 threads busy beside it (as a game that fills the
-processor) and `--priority normal` starts it the old way, for comparison.
+it without the game; `--load 7` keeps 7 threads busy beside it, above normal (as a game that
+fills the processor raises its own; `--load-priority highest` puts them at the host's own
+level), and `--priority normal` starts it the old way, for comparison. On an 8-thread PC, 7
+busy threads at the host's level leave it about 19 pictures a second and a loop that never
+waits more than a fraction of a second; at normal priority it says nothing for 17 seconds and
+then makes a picture every few seconds. A known limit of the test: 8 threads spinning on all 8
+cores above normal also starve something outside the host that the engine waits for (none of
+the host's threads is then ready to run: they all wait), and then even a host above normal,
+whose loop keeps turning, shows the page once and never animates it (the same
+with the host before this change). A game that left no processor free at all would likely
+show the same.
 
 **Sound and video.** Built with the `media` feature, Servo plays `<audio>`, `<video>` and
 WebAudio through GStreamer 1.26, inside `romevi-nui.exe`: nothing of it runs in the game. The

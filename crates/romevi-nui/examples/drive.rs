@@ -10,7 +10,7 @@
 //!     [--name hud] [--size 1920x1080] [--wait 5] [--site https://cdn.example.com]...
 //!     [--message '{"action":"open"}']... [--focus] [--click 640,360] [--type hello]
 //!     [--audio 0.5,false] [--pause 2] [--sessions] [--unload] [--processors 2]
-//!     [--early '{"action":"open"}']... [--load 8] [--priority normal]
+//!     [--early '{"action":"open"}']... [--load 8] [--load-priority highest] [--priority normal]
 //! ```
 //!
 //! Callbacks the page makes are printed and answered `{"ok":true}`. `--site` lets the page
@@ -21,9 +21,10 @@
 //! right after the page, before it has loaded (the others go once it has had time to). The
 //! pictures the host made a second, and the longest wait between two, are printed at the end.
 //!
-//! `--load <n>` keeps n threads of this program busy from before the start to the end, at the
-//! priority of an above-normal process's threads (as a game that fills the processor does), to
-//! see how the host fares beside it. `--priority normal` starts the host at normal priority
+//! `--load <n>` keeps n threads of this program busy from before the start to the end, above
+//! normal priority (as the game raises its own; `--load-priority highest`: as the threads of an
+//! above-normal process, the host's own level), to see how the host fares beside a game that
+//! fills the processor. `--priority normal` starts the host at normal priority
 //! instead of above normal (the game's way), for comparison. At the end the example says when
 //! the host first spoke and first finished a turn of its loop, the longest gap between two of
 //! its "alive" words, and the longest its loop went without a turn (as the host said it).
@@ -43,18 +44,20 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use windows::Win32::System::Threading::{
+    THREAD_PRIORITY, THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_HIGHEST,
+};
 
-/// `count` threads that keep a processor each busy until `stop`, at base priority 10: what the
-/// threads of an above-normal process have, and the host's main thread above normal.
-fn load(count: usize, stop: &Arc<AtomicBool>) {
-    use windows::Win32::System::Threading::{
-        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
-    };
+/// `count` threads that keep a processor each busy until `stop`, at `priority` (a thread
+/// priority of this normal-priority process: above normal is base 9, as the game's own raised
+/// threads; highest is base 10, as the threads of an above-normal process and the host's).
+fn load(count: usize, priority: THREAD_PRIORITY, stop: &Arc<AtomicBool>) {
+    use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority};
     for _ in 0..count {
         let stop = Arc::clone(stop);
         std::thread::spawn(move || {
             // SAFETY: this thread's own pseudo-handle.
-            let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) };
+            let _ = unsafe { SetThreadPriority(GetCurrentThread(), priority) };
             let mut spun = 0u64;
             while !stop.load(Ordering::Relaxed) {
                 spun = std::hint::black_box(spun.wrapping_add(1));
@@ -221,6 +224,7 @@ fn main() {
     let mut limits = Limits::default();
     let mut early = Vec::new();
     let (mut busy, mut priority) = (0usize, Priority::AboveNormal);
+    let mut busy_priority = THREAD_PRIORITY_ABOVE_NORMAL;
     // What happens, in the order given, a moment apart.
     let mut steps: Vec<Step> = Vec::new();
     let mut options = options.iter();
@@ -242,6 +246,13 @@ fn main() {
             }
             "--site" => sites.push(value()),
             "--load" => busy = value().parse().expect("--load takes a number of threads"),
+            "--load-priority" => {
+                busy_priority = match value().as_str() {
+                    "above" => THREAD_PRIORITY_ABOVE_NORMAL,
+                    "highest" => THREAD_PRIORITY_HIGHEST,
+                    other => panic!("--load-priority takes above or highest, not {other}"),
+                }
+            }
             "--priority" => {
                 priority = match value().as_str() {
                     "normal" => Priority::Normal,
@@ -308,7 +319,16 @@ fn main() {
     let picture = Shared::create().unwrap();
     let stop = Arc::new(AtomicBool::new(false));
     if busy > 0 {
-        load(busy, &stop);
+        load(busy, busy_priority, &stop);
+        // This thread starts the host, answers it and takes its pictures as the game would: above
+        // the busy threads (it sleeps between its looks), or it would be starved itself.
+        // SAFETY: this thread's own pseudo-handle.
+        let _ = unsafe {
+            windows::Win32::System::Threading::SetThreadPriority(
+                windows::Win32::System::Threading::GetCurrentThread(),
+                windows::Win32::System::Threading::THREAD_PRIORITY_TIME_CRITICAL,
+            )
+        };
         println!("{busy} busy threads");
     }
     let started = Instant::now();

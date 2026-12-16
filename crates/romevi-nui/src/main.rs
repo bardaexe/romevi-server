@@ -137,7 +137,12 @@ fn report_panics() {
         let place = info
             .location()
             .map_or_else(String::new, |at| format!(" at {}:{}", at.file(), at.line()));
-        let mut message = info.payload_as_str().unwrap_or("(no message)").to_owned();
+        let payload = info.payload();
+        let mut message = payload
+            .downcast_ref::<&str>()
+            .map(|text| (*text).to_owned())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "(no message)".to_owned());
         if message.len() > 2000 {
             let mut end = 2000;
             while !message.is_char_boundary(end) {
@@ -1033,9 +1038,13 @@ fn prepare_media() {
     romevi_nui::ogg::register();
 }
 
+/// The game's words as the reading thread hands them over (a file's bytes with its line);
+/// `None` when the game is gone.
+type Words = Option<(ToHost, Option<Vec<u8>>)>;
+
 /// The game's words that came since the last look, handed to the host. `false` when the game
 /// said to quit or is gone.
-fn take(host: &mut Host, messages: &mpsc::Receiver<Option<(ToHost, Option<Vec<u8>>)>>) -> bool {
+fn take(host: &mut Host, messages: &mpsc::Receiver<Words>) -> bool {
     loop {
         match messages.try_recv() {
             Ok(Some((ToHost::File { id, size }, bytes))) => {
@@ -1081,7 +1090,7 @@ fn main() {
 
     // The game's messages, read on a thread of their own (a file's bytes with its line);
     // `None` when it is gone.
-    let (to_host, messages) = mpsc::channel::<Option<(ToHost, Option<Vec<u8>>)>>();
+    let (to_host, messages) = mpsc::channel::<Words>();
     std::thread::spawn(move || {
         let mut input = BufReader::new(input);
         loop {
