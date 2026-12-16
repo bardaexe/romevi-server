@@ -249,6 +249,7 @@ pub(crate) fn settle(
     at: Option<[f32; 3]>,
     proposals: &[Ambient],
     limits: Limits,
+    now: Instant,
 ) -> Vec<Answer> {
     let mut answers = Vec::new();
     let mut accepted: BTreeMap<u32, EntityId> = BTreeMap::new();
@@ -263,7 +264,7 @@ pub(crate) fn settle(
             .copied();
         let outcome = match theirs {
             Some(code) => Err(code),
-            None => settle_one(registry, player, at, proposal, limits, &accepted),
+            None => settle_one(registry, player, at, proposal, (limits, now), &accepted),
         };
         let answer = match outcome {
             Ok(id) => {
@@ -285,7 +286,7 @@ fn settle_one(
     player: PlayerId,
     at: Option<[f32; 3]>,
     proposal: &Ambient,
-    limits: Limits,
+    (limits, now): (Limits, Instant),
     accepted: &BTreeMap<u32, EntityId>,
 ) -> Result<EntityId, Refusal> {
     let at = at.ok_or(Refusal::Absent)?;
@@ -376,7 +377,7 @@ fn settle_one(
     }
     registry.hand(id, Some(player));
     if let Some((vehicle, seat)) = seat
-        && let Err(code) = registry.sit_ped(id, vehicle, seat, Instant::now())
+        && let Err(code) = registry.sit_ped(id, vehicle, seat, now)
     {
         registry.remove(id);
         return Err(code);
@@ -584,7 +585,8 @@ impl Hub {
                 .ok()
                 .flatten()
                 .filter(|_| limits.on());
-            answers = settle(&mut lobby.entities, asked.player, at, &kept, limits);
+            let now = Instant::now();
+            answers = settle(&mut lobby.entities, asked.player, at, &kept, limits, now);
         }
         answers.extend(
             asked

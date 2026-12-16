@@ -55,6 +55,17 @@ fn lifetimes() -> Lifetimes {
     }
 }
 
+/// `settle` at the time it is called.
+fn settle(
+    registry: &mut Registry,
+    player: PlayerId,
+    at: Option<[f32; 3]>,
+    proposals: &[Ambient],
+    limits: Limits,
+) -> Vec<Answer> {
+    super::settle(registry, player, at, proposals, limits, Instant::now())
+}
+
 fn told(happenings: &[Happening]) -> BTreeMap<u64, Vec<(i32, i32)>> {
     happenings
         .iter()
