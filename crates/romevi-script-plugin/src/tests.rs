@@ -1,52 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use super::*;
-
-fn submit(handle: u64, text: &str) -> (i32, serde_json::Value) {
-    // SAFETY: owned input and output buffers remain live for both ABI calls.
-    let status = unsafe { romevi_script_request(handle, text.as_ptr(), text.len()) };
-    let length = unsafe { romevi_script_read(handle, std::ptr::null_mut(), 0) };
-    let mut bytes = vec![0u8; length];
-    unsafe { romevi_script_read(handle, bytes.as_mut_ptr(), bytes.len()) };
-    (status, serde_json::from_slice(&bytes).unwrap())
-}
-
-#[test]
-fn abi_4_takes_in_game_operations_only_and_rejects_bad_handles_and_packets() {
-    assert_eq!(romevi_script_abi_version(), 4);
-    let handle = romevi_script_create(None);
-    assert_ne!(handle, 0);
-    let (status, output) = submit(handle, r#"{"op":"forget","resource":"hud"}"#);
-    assert_eq!(status, 0);
-    assert_eq!(output["logs"], serde_json::json!([]));
-    // The operations of client scripts are gone with them.
-    for gone in [
-        r#"{"op":"start","name":"hud","files":{}}"#,
-        r#"{"op":"event","name":"ping","args":[]}"#,
-        r#"{"op":"tick","milliseconds":16}"#,
-    ] {
-        assert_eq!(submit(handle, gone).0, 1, "{gone}");
-    }
-    // A page's call that no code here took is answered 404.
-    let (_, output) = submit(
-        handle,
-        r#"{"op":"callback","resource":"hud","name":"pick","id":3,"body":{}}"#,
-    );
-    assert_eq!(output["pages"][0]["status"], 404);
-    assert_eq!(submit(handle, "{bad").0, 1);
-    // SAFETY: null is explicitly refused before any pointer is dereferenced.
-    assert_eq!(
-        unsafe { romevi_script_request(handle, std::ptr::null(), 3) },
-        -1
-    );
-    romevi_script_destroy(handle);
-    // SAFETY: this live buffer is readable; the destroyed handle is refused.
-    assert_eq!(
-        unsafe { romevi_script_request(handle, b"{}".as_ptr(), 2) },
-        -1
-    );
-}
+use super::*; // B-g stub
+fn submit(handle: u64, text: &str) -> (i32, serde_json::Value) { todo!("B-g §10.2 submit") }
 
 /// A game that answers natives through the bridge, as `romevi-client` does: operation 1 with
 /// the native's hash, the resource and the checked arguments in, the results (or why not) out.
@@ -219,8 +175,4 @@ fn a_function_defined_on_one_thread_runs_and_waits_on_others() {
     assert_eq!(submit_status(handle), -1);
 }
 
-fn submit_status(handle: u64) -> i32 {
-    let text = r#"{"op":"forget","resource":"hud"}"#;
-    // SAFETY: an owned, live input buffer.
-    unsafe { romevi_script_request(handle, text.as_ptr(), text.len()) }
-}
+fn submit_status(handle: u64) -> i32 { todo!("B-g §10.2 submit_status") }

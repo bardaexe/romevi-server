@@ -269,19 +269,7 @@ mod tests {
     use serde_json::json;
     use std::{collections::BTreeMap, time::Duration};
 
-    fn resource(script: &str) -> CachedResource {
-        let files = BTreeMap::from([
-            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
-            ("main.lua".into(), script.as_bytes().to_vec()),
-        ]);
-        CachedResource {
-            info: ResourceInfo {
-                name: "game".into(),
-                version_hash: version_hash(&files),
-            },
-            files,
-        }
-    }
+    fn resource(script: &str) -> CachedResource { todo!("B-g §10.1 resource") }
 
     /// Player 3 joins: their game is ready for natives, and the running resources are told
     /// they are here (`Player.Get` finds only listed players), as the server does.

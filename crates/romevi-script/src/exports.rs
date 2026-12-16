@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::runtime::Resource;
+use crate::runtime::Resource; // B-g stub
 use mlua::{Function, Lua, MultiValue, Table, Thread, ThreadStatus, Value, WeakLua};
 use std::{
     collections::BTreeMap,
@@ -10,23 +10,10 @@ use std::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
-
-struct Endpoint {
-    lua: WeakLua,
-    functions: BTreeMap<String, Function>,
-    alive: Arc<AtomicBool>,
-    /// Calls of its exports (`Resource.Import`) that wait, by id: the caller waits with them.
-    waiting: BTreeMap<u64, Thread>,
-    next: u64,
-}
-#[derive(Clone, Default)]
-pub(crate) struct ExportRegistry(Arc<Mutex<BTreeMap<String, Endpoint>>>);
-impl ExportRegistry {
-    fn lock(&self) -> mlua::Result<MutexGuard<'_, BTreeMap<String, Endpoint>>> {
-        self.0
-            .lock()
-            .map_err(|e| mlua::Error::runtime(e.to_string()))
-    }
+struct Endpoint { lua: WeakLua, functions: BTreeMap<String, Function>, alive: Arc<AtomicBool>, waiting: BTreeMap<u64, Thread>, next: u64 } // B-g §4.1 Endpoint
+#[derive(Clone, Default)] pub(crate) struct ExportRegistry(Arc<Mutex<BTreeMap<String, Endpoint>>>); // B-g §4.2 ExportRegistry
+impl ExportRegistry { // B-g stub
+    fn lock(&self) -> mlua::Result<MutexGuard<'_, BTreeMap<String, Endpoint>>> { todo!("B-g §4.2 lock") }
 
     /// Whether resource `name` is running: the flag its exports and callbacks check.
     pub fn alive(&self, name: &str) -> Option<Arc<AtomicBool>> {
@@ -36,49 +23,12 @@ impl ExportRegistry {
             .map(|endpoint| Arc::clone(&endpoint.alive))
     }
 
-    pub fn remove(&self, name: &str) -> mlua::Result<()> {
-        if let Some(endpoint) = self
-            .0
-            .lock()
-            .map_err(|e| mlua::Error::runtime(e.to_string()))?
-            .remove(name)
-        {
-            endpoint.alive.store(false, Ordering::Relaxed);
-        }
-        Ok(())
-    }
-}
-/// Register resource `name`'s Lua state: its exports (`Resource.Export`) are found by name.
-pub(crate) fn register(
-    resource: &Resource,
-    name: &str,
-    registry: &ExportRegistry,
-) -> mlua::Result<()> {
-    registry.lock()?.insert(
-        name.into(),
-        Endpoint {
-            lua: resource.vm.lua.weak(),
-            functions: BTreeMap::new(),
-            alive: Arc::new(AtomicBool::new(true)),
-            waiting: BTreeMap::new(),
-            next: 0,
-        },
-    );
-    Ok(())
-}
-
-/// Values crossing from one resource's Lua state to another's: numbers, strings and booleans as
-/// they are, tables copied, functions as functions that call back, and the API's objects as
-/// the other resource's object for the same thing (`C:Transfer` in `api/class.lua`).
-pub(crate) struct Transfer<'a> {
-    pub origin: &'a Lua,
-    pub target: &'a Lua,
-    pub alive: Arc<AtomicBool>,
-}
-impl Transfer<'_> {
-    pub fn values(&self, values: MultiValue) -> mlua::Result<MultiValue> {
-        values.into_iter().map(|v| self.value(v, 0)).collect()
-    }
+    pub fn remove(&self, name: &str) -> mlua::Result<()> { todo!("B-g §4.3 remove") }
+} // B-g stub
+pub(crate) fn register(resource: &Resource, name: &str, registry: &ExportRegistry) -> mlua::Result<()> { todo!("B-g §4.4 register") }
+pub(crate) struct Transfer<'a> { pub origin: &'a Lua, pub target: &'a Lua, pub alive: Arc<AtomicBool> } // B-g §4.5 Transfer
+impl Transfer<'_> { // B-g stub
+    pub fn values(&self, values: MultiValue) -> mlua::Result<MultiValue> { todo!("B-g §4.6 values") }
 
     /// An object of the API: its class gives plain values, the other side makes its own.
     fn object(&self, object: Table, depth: usize) -> mlua::Result<Value> {
@@ -95,67 +45,8 @@ impl Transfer<'_> {
         }
     }
 
-    fn value(&self, value: Value, depth: usize) -> mlua::Result<Value> {
-        if depth > 16 {
-            return Err(mlua::Error::runtime("export value nesting limit"));
-        }
-        match value {
-            Value::Nil | Value::Boolean(_) | Value::Integer(_) | Value::Number(_) => Ok(value),
-            // The `null` placeholder some values carry is `nil` on the other side.
-            Value::LightUserData(pointer) if pointer.0.is_null() => Ok(Value::Nil),
-            Value::String(value) => Ok(Value::String(self.target.create_string(value.as_bytes())?)),
-            Value::Table(value)
-                if value.metatable().is_some_and(|meta| {
-                    matches!(meta.raw_get::<Value>("__class"), Ok(Value::String(_)))
-                }) =>
-            {
-                self.object(value, depth)
-            }
-            Value::Table(value) => {
-                let table = self.target.create_table()?;
-                for pair in value.pairs::<Value, Value>() {
-                    let (key, value) = pair?;
-                    table.set(self.value(key, depth + 1)?, self.value(value, depth + 1)?)?;
-                }
-                Ok(Value::Table(table))
-            }
-            Value::Function(function) => {
-                let origin = self.origin.weak();
-                let alive = Arc::clone(&self.alive);
-                Ok(Value::Function(self.target.create_function(
-                    move |caller, args: MultiValue| {
-                        if !alive.load(Ordering::Relaxed) {
-                            return Err(mlua::Error::runtime("export resource stopped"));
-                        }
-                        let origin = origin.try_upgrade().ok_or_else(|| {
-                            mlua::Error::runtime("export callback resource stopped")
-                        })?;
-                        let transfer = Transfer {
-                            origin: caller,
-                            target: &origin,
-                            alive: Arc::clone(&alive),
-                        };
-                        let args = args
-                            .into_iter()
-                            .map(|v| transfer.value(v, 0))
-                            .collect::<mlua::Result<MultiValue>>()?;
-                        let result = function.call::<MultiValue>(args)?;
-                        let transfer = Transfer {
-                            origin: &origin,
-                            target: caller,
-                            alive: Arc::clone(&alive),
-                        };
-                        result
-                            .into_iter()
-                            .map(|v| transfer.value(v, 0))
-                            .collect::<mlua::Result<MultiValue>>()
-                    },
-                )?))
-            }
-            _ => Err(mlua::Error::runtime("unsupported export value")),
-        }
-    }
-}
+    fn value(&self, value: Value, depth: usize) -> mlua::Result<Value> { todo!("B-g §4.7 value") }
+} // B-g stub
 
 /// The most calls of one resource's exports that wait at once.
 const WAITING: usize = 128;

@@ -132,19 +132,7 @@ fn answer(mut stream: TcpStream, active: &AtomicUsize, most: &AtomicUsize, count
     );
 }
 
-fn bundle(name: &str, script: &str) -> CachedResource {
-    let files = BTreeMap::from([
-        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
-        ("main.lua".into(), script.as_bytes().to_vec()),
-    ]);
-    CachedResource {
-        info: ResourceInfo {
-            name: name.into(),
-            version_hash: version_hash(&files),
-        },
-        files,
-    }
-}
+fn bundle(name: &str, script: &str) -> CachedResource { todo!("B-g §10.1 bundle") }
 
 fn started(limits: Limits, script: &str) -> Runtime {
     let mut runtime = Runtime::new();

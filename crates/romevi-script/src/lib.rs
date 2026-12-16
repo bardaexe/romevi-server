@@ -1,8 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Lua 5.4 resource runtime, independent of the title engine.
-#![forbid(unsafe_code)]
+#![forbid(unsafe_code)] // B-g stub
 pub mod ace;
 mod blasts;
 mod classes;
@@ -12,17 +11,17 @@ mod failure;
 mod http;
 pub mod ingame;
 mod lex;
-pub mod manifest;
+pub mod manifest; // B-g stub
 mod natives;
 mod nui;
-mod output;
+mod output; // B-g stub
 mod pattern;
 mod players;
 pub mod presence;
 pub mod profiles;
-mod runtime;
+mod runtime; // B-g stub
 mod sandbox;
-mod scheduler;
+mod scheduler; // B-g stub
 mod spec;
 #[doc(hidden)]
 pub mod surface;
@@ -30,7 +29,7 @@ pub use blasts::Blast;
 pub use classes::primitives;
 pub use commands::refusal;
 pub use failure::describe as describe_failure;
-pub use mlua;
+pub use mlua; // B-g stub
 pub use presence::Presence;
 pub use runtime::{
     CommandInfo, Convars, FightRule, Game, Hook, HookKind, Outbound, Runtime, ScriptPlayer,

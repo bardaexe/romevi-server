@@ -1,86 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState};
+use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState}; // B-g stub
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
-
-pub const MEMORY_LIMIT: usize = 16 * 1024 * 1024;
-pub const INSTRUCTIONS: usize = 100_000;
-
-#[derive(Clone)]
-pub struct Sandbox {
-    pub lua: Lua,
-    budget: Arc<AtomicUsize>,
-    /// In a game: the script ran out of memory, whether or not it caught the error.
-    exhausted: Option<Arc<AtomicBool>>,
-}
-
-impl Sandbox {
-    pub fn new() -> mlua::Result<Self> {
-        Self::with_budget(Arc::new(AtomicUsize::new(INSTRUCTIONS)))
-    }
-
-    pub fn with_budget(budget: Arc<AtomicUsize>) -> mlua::Result<Self> {
-        let lua = Lua::new_with(
-            StdLib::TABLE
-                | StdLib::STRING
-                | StdLib::MATH
-                | StdLib::UTF8
-                | StdLib::COROUTINE
-                | StdLib::OS,
-            LuaOptions::default(),
-        )?;
-        lua.set_memory_limit(MEMORY_LIMIT)?;
-        let globals = lua.globals();
-        let os: mlua::Table = globals.get("os")?;
-        let safe_os = lua.create_table()?;
-        for name in ["time", "clock", "date", "difftime"] {
-            safe_os.set(name, os.get::<mlua::Value>(name)?)?;
-        }
-        globals.set("os", safe_os)?;
-        for name in [
-            "io",
-            "debug",
-            "package",
-            "require",
-            "dofile",
-            "loadfile",
-            "load",
-            "collectgarbage",
-        ] {
-            globals.set(name, mlua::Nil)?;
-        }
-        // Bytecode can break out of any sandbox: none is loaded, and none is made.
-        globals
-            .get::<mlua::Table>("string")?
-            .set("dump", mlua::Nil)?;
-        let remaining = Arc::clone(&budget);
-        lua.set_global_hook(
-            HookTriggers::new().every_nth_instruction(1000),
-            move |_, _| {
-                // Yield cannot be swallowed by pcall. The host discards this coroutine.
-                if remaining
-                    .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-                        n.checked_sub(1000)
-                    })
-                    .is_err()
-                {
-                    Ok(VmState::Yield)
-                } else {
-                    Ok(VmState::Continue)
-                }
-            },
-        )?;
-        Ok(Self {
-            lua,
-            budget,
-            exhausted: None,
-        })
-    }
-
+pub const MEMORY_LIMIT: usize = 16 << 20; // B-g §2.1 MEMORY_LIMIT
+pub const INSTRUCTIONS: usize = 100000; // B-g §2.1 INSTRUCTIONS
+#[derive(Clone)] pub struct Sandbox { pub lua: Lua, budget: Arc<AtomicUsize>, exhausted: Option<Arc<AtomicBool>> } // B-g §2.2 Sandbox
+impl Sandbox { // B-g stub
+    pub fn new() -> mlua::Result<Self> { todo!("B-g §2.3 new") }
+    pub fn with_budget(budget: Arc<AtomicUsize>) -> mlua::Result<Self> { todo!("B-g §2.4 with_budget") }
     /// The sandbox for a server's code in a player's game. Servers are not trusted there:
     /// on top of [`Sandbox::with_budget`] it has no `os` at all; string patterns are matched by
     /// a matcher whose every step counts against the instruction budget (`crate::pattern`),
@@ -136,43 +67,9 @@ impl Sandbox {
         Ok(sandbox)
     }
 
-    pub fn resume(
-        &self,
-        thread: &Thread,
-        args: mlua::MultiValue,
-    ) -> mlua::Result<mlua::MultiValue> {
-        self.budget.store(INSTRUCTIONS, Ordering::Relaxed);
-        let result = thread.resume(args);
-        if self.budget.load(Ordering::Relaxed) < 1000 {
-            return Err(mlua::Error::runtime("resource instruction limit"));
-        }
-        if let Some(exhausted) = &self.exhausted
-            && exhausted.swap(false, Ordering::Relaxed)
-        {
-            // What it held is not needed any more: its thread is not resumed again.
-            let _ = self.lua.gc_collect();
-            return Err(mlua::Error::MemoryError(
-                "the resource used all of its memory".into(),
-            ));
-        }
-        result
-    }
-
-    pub fn exec(&self, bytes: &[u8], name: &str) -> mlua::Result<()> {
-        let function = self
-            .lua
-            .load(bytes)
-            .set_mode(mlua::ChunkMode::Text)
-            .set_name(name)
-            .into_function()?;
-        let thread = self.lua.create_thread(function)?;
-        self.resume(&thread, mlua::MultiValue::new())?;
-        if thread.status() == mlua::ThreadStatus::Resumable {
-            return Err(mlua::Error::runtime("top-level code cannot yield"));
-        }
-        Ok(())
-    }
-}
+    pub fn resume(&self, thread: &Thread, args: mlua::MultiValue) -> mlua::Result<mlua::MultiValue> { todo!("B-g §2.5 resume") }
+    pub fn exec(&self, bytes: &[u8], name: &str) -> mlua::Result<()> { todo!("B-g §2.6 exec") }
+} // B-g stub
 
 #[cfg(test)]
 mod tests {
