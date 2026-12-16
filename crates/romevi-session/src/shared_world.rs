@@ -19,6 +19,8 @@ const DAY: u32 = 86_400;
 
 /// The most a population setting may scale the game's own density.
 pub const MAX_POPULATION: f32 = 1.5;
+/// The length of a shared world's id: 16 bytes as hex.
+const WORLD_ID_TEXT_LEN: usize = 32;
 
 /// The server's world as the event `romevi:world` (schema 2) carries it. Its JSON form is the
 /// wire format; a key it does not know is refused.
@@ -57,7 +59,8 @@ impl Environment {
     /// ([`Environment::population`] clamps them); everything else out of range is refused.
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
         let world = Self::deserialize(value).map_err(|_| Error::BadFrame)?;
-        let id_ok = world.id.len() == 32 && world.id.bytes().all(|b| b.is_ascii_hexdigit());
+        let id_ok =
+            world.id.len() == WORLD_ID_TEXT_LEN && world.id.bytes().all(|b| b.is_ascii_hexdigit());
         if world.schema != 2
             || !id_ok
             || world.seconds >= DAY

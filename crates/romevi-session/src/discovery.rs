@@ -46,12 +46,30 @@ pub struct Info {
     pub id: Option<String>,
 }
 
+/// The length of a UUID's text.
+const UUID_TEXT_LEN: usize = 36;
+/// Where a UUID's text has its dashes.
+const UUID_DASHES: [usize; 4] = [8, 13, 18, 23];
+/// The most characters a server's name may have.
+const MAX_NAME_CHARS: usize = 64;
+/// The most digits a protocol version may have.
+const MAX_PROTOCOL_DIGITS: usize = 8;
+/// The length of a sign-in public key's text: 32 bytes as hex.
+const PUBLIC_KEY_TEXT_LEN: usize = 64;
+/// Room left in a frame for the words before an encoded value (`SERVER 1 `).
+const FRAME_HEAD_ROOM: usize = 32;
+/// The bytes one read of an answer takes.
+const READ_BUFFER: usize = 2048;
+
 /// A portal server id as the portal writes it: a UUID, lowercase.
 pub fn portal_id(text: &str) -> bool {
-    text.len() == 36
-        && text.bytes().enumerate().all(|(i, b)| match i {
-            8 | 13 | 18 | 23 => b == b'-',
-            _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
+    text.len() == UUID_TEXT_LEN
+        && text.bytes().enumerate().all(|(i, b)| {
+            if UUID_DASHES.contains(&i) {
+                b == b'-'
+            } else {
+                b.is_ascii_digit() || (b'a'..=b'f').contains(&b)
+            }
         })
 }
 
@@ -59,16 +77,15 @@ impl Info {
     /// Whether everything in it is within bounds and agrees with itself.
     pub fn valid(&self) -> bool {
         let name = !self.name.is_empty()
-            && self.name.chars().count() <= 64
+            && self.name.chars().count() <= MAX_NAME_CHARS
             && !self.name.chars().any(char::is_control);
-        let protocol = (1..=8).contains(&self.protocol.len())
+        let protocol = (1..=MAX_PROTOCOL_DIGITS).contains(&self.protocol.len())
             && self.protocol.bytes().all(|b| b.is_ascii_digit());
         let seats = (2..=PLAYER_CEILING).contains(&self.capacity) && self.players <= self.capacity;
         let key = !self.sign_in
-            || self
-                .public_key
-                .as_deref()
-                .is_some_and(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()));
+            || self.public_key.as_deref().is_some_and(|key| {
+                key.len() == PUBLIC_KEY_TEXT_LEN && key.bytes().all(|b| b.is_ascii_hexdigit())
+            });
         let id = self.id.as_deref().is_none_or(portal_id);
         name && protocol && self.mode == MODE && seats && key && id
     }
@@ -79,7 +96,7 @@ impl Info {
 pub fn encode<T: Serialize>(value: &T) -> Result<String, Error> {
     let json = serde_json::to_vec(value).map_err(|_| Error::BadFrame)?;
     let text = STANDARD_NO_PAD.encode(json);
-    if text.len() > FRAME_LIMIT - 32 {
+    if text.len() > FRAME_LIMIT - FRAME_HEAD_ROOM {
         return Err(Error::BadFrame);
     }
     Ok(text)
@@ -108,7 +125,7 @@ pub fn exchange(address: SocketAddr, trust: Trust, line: &str) -> Result<String,
     let stream = quic.open_bi(Some(deadline))?;
     stream.write_all(format!("{line}\n").as_bytes(), Some(deadline))?;
     let mut answer = Vec::new();
-    let mut buffer = [0u8; 2048];
+    let mut buffer = [0u8; READ_BUFFER];
     loop {
         let read = stream.read(&mut buffer, Some(deadline))?;
         if read == 0 {

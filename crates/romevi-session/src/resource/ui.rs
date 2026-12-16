@@ -27,6 +27,14 @@ pub const MAX_INDEX: usize = 1024 * 1024;
 pub const BLOB_CHUNK: usize = 256 * 1024;
 /// The most sites on the web one page may reach (`ui_sites`).
 pub const MAX_SITES: usize = 32;
+/// The longest label of a host name (RFC 1035).
+const MAX_LABEL: usize = 63;
+/// The longest host name (RFC 1035).
+const MAX_HOST: usize = 253;
+/// HTTPS's port, left out of a site's text.
+const HTTPS_PORT: u16 = 443;
+/// The longest path of a page's file.
+const MAX_PATH: usize = 192;
 
 /// One file of a page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,14 +84,14 @@ pub fn check_site(site: &str) -> Result<String, String> {
     let labels: Vec<&str> = name.split('.').collect();
     let label_ok = |label: &&str| {
         !label.is_empty()
-            && label.len() <= 63
+            && label.len() <= MAX_LABEL
             && !label.starts_with('-')
             && !label.ends_with('-')
             && label
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
     };
-    if name.len() > 253 || labels.len() < 2 || !labels.iter().all(label_ok) {
+    if name.len() > MAX_HOST || labels.len() < 2 || !labels.iter().all(label_ok) {
         return refuse("is not a host name on the web (like https://cdn.example.com)");
     }
     if labels
@@ -102,7 +110,7 @@ pub fn check_site(site: &str) -> Result<String, String> {
         return refuse("is a name of this machine or its network, which pages cannot reach");
     }
     Ok(match port {
-        Some(port) if port != 443 => format!("https://{host}:{port}"),
+        Some(port) if port != HTTPS_PORT => format!("https://{host}:{port}"),
         _ => format!("https://{host}"),
     })
 }
@@ -114,7 +122,7 @@ pub fn site_allows(site: &str, host: &str, port: u16) -> bool {
     };
     let (pattern, wanted) = match rest.rsplit_once(':') {
         Some((pattern, port)) => (pattern, port.parse().unwrap_or(0)),
-        None => (rest, 443),
+        None => (rest, HTTPS_PORT),
     };
     if port != wanted {
         return false;
@@ -137,7 +145,7 @@ pub struct UiEntry {
 /// tooling, whose file names have capitals, spaces and other punctuation.
 pub fn check_path(path: &str) -> Result<(), PathProblem> {
     let problem = |make: fn(String) -> PathProblem| Err(make(path.to_owned()));
-    if path.len() > 192 {
+    if path.len() > MAX_PATH {
         return problem(PathProblem::TooLong);
     }
     if path.starts_with('@') {

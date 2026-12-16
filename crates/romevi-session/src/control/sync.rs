@@ -12,6 +12,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// How soon a sync that went out is sent again while no view has come.
+const SYNC_AGAIN: Duration = Duration::from_millis(250);
+/// How soon a sync that could not go out is tried again.
+const SYNC_RETRY: Duration = Duration::from_millis(5);
+
 /// One view from the server, read: when it was made (the server's milliseconds), the roster's
 /// revision, the world, every player in range with their state, and every shared entity the
 /// game knows of now.
@@ -202,9 +207,9 @@ impl Connection {
             let now = Instant::now();
             if now >= again {
                 if self.send_sync(world_epoch, sequence, pose, simulated)? {
-                    again = now + Duration::from_millis(250);
+                    again = now + SYNC_AGAIN;
                 } else {
-                    again = now + Duration::from_millis(5);
+                    again = now + SYNC_RETRY;
                 }
             }
             if let Some(update) = self.views().pop() {

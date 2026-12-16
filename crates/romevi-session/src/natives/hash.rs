@@ -24,6 +24,14 @@ pub fn joaat(text: &str) -> u32 {
 pub fn model_key(name: &str) -> u64 {
     const C1: u64 = 0x87C3_7B91_1142_53D5;
     const C2: u64 = 0x4CF5_AD43_2745_937F;
+    /// MurmurHash3's finalizer's first multiplier.
+    const FMIX1: u64 = 0xFF51_AFD7_ED55_8CCD;
+    /// MurmurHash3's finalizer's second multiplier.
+    const FMIX2: u64 = 0xC4CE_B9FE_1A85_EC53;
+    /// What MurmurHash3_x64_128 adds to its first half after each block.
+    const H1_STEP: u64 = 0x52DC_E729;
+    /// What MurmurHash3_x64_128 adds to its second half after each block.
+    const H2_STEP: u64 = 0x3849_5AB5;
     fn mix1(k: u64) -> u64 {
         k.wrapping_mul(C1).rotate_left(31).wrapping_mul(C2)
     }
@@ -32,9 +40,9 @@ pub fn model_key(name: &str) -> u64 {
     }
     fn fmix(mut k: u64) -> u64 {
         k ^= k >> 33;
-        k = k.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+        k = k.wrapping_mul(FMIX1);
         k ^= k >> 33;
-        k = k.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+        k = k.wrapping_mul(FMIX2);
         k ^ (k >> 33)
     }
     /// Up to eight bytes, little-endian.
@@ -53,13 +61,13 @@ pub fn model_key(name: &str) -> u64 {
             .rotate_left(27)
             .wrapping_add(h2)
             .wrapping_mul(5)
-            .wrapping_add(0x52DC_E729);
+            .wrapping_add(H1_STEP);
         h2 ^= mix2(word(&block[8..]));
         h2 = h2
             .rotate_left(31)
             .wrapping_add(h1)
             .wrapping_mul(5)
-            .wrapping_add(0x3849_5AB5);
+            .wrapping_add(H2_STEP);
     }
     if tail.len() > 8 {
         h2 ^= mix2(word(&tail[8..]));
