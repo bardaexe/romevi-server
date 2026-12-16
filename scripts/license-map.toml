@@ -38,7 +38,7 @@ match = [
 [[paths]]
 license = "CC-BY-4.0"
 match = [
-    "crates/romevi-session/data/natives.tsv",
+    "crates/romevi-natives/data/natives.tsv",
     "docs/natives/**",
     "docs/api/lua/natives.lua",
     "tools/vscode/data/api/lua/natives.lua",
@@ -54,7 +54,7 @@ match = [
     "crates/**/*.api.toml",
     "crates/**/*.examples.toml",
     "crates/romevi-script/src/api/*.lua",
-    "crates/romevi-session/data/natives/examples/**",
+    "crates/romevi-natives/data/natives/examples/**",
     "docs/api/**",
 ]
 

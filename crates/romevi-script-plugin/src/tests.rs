@@ -41,7 +41,7 @@ unsafe extern "C" fn game(
     let input: serde_json::Value = serde_json::from_slice(input).unwrap();
     let resource = input["resource"].as_str().unwrap();
     assert_eq!(resource, "hud");
-    let table = romevi_session::natives::table();
+    let table = romevi_natives::table();
     let reply = match table.by_hash(hash).map(|native| native.name) {
         Some("PLAYER_PED_ID") => r#"["000000000000000000000000000000A1"]"#.to_owned(),
         // Coordinates of the entity it was asked about, so the test sees the argument arrive.

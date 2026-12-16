@@ -132,7 +132,7 @@ fn resources_create_and_command_peds_and_objects() {
         })
         .collect();
     assert_eq!(animations, [(1, 2000, 1)]);
-    let group = romevi_session::natives::joaat("GUARDS");
+    let group = romevi_natives::joaat("GUARDS");
     let relations = shared.world(|world| world.relations.clone());
     assert_eq!(
         relations.groups.get(&group).map(String::as_str),
@@ -179,7 +179,7 @@ fn the_compound_example_guards_its_door_and_pickups() {
     let shared = &server.shared;
     let guards = shared.entities_of(Kind::Ped);
     assert_eq!(guards.len(), 3);
-    let group = romevi_session::natives::joaat("COMPOUND_GUARDS");
+    let group = romevi_natives::joaat("COMPOUND_GUARDS");
     for guard in &guards {
         let detail = shared
             .with_entity(*guard, |e| e.ped().cloned())
@@ -188,7 +188,7 @@ fn the_compound_example_guards_its_door_and_pickups() {
         assert_eq!(detail.group, group);
         assert_eq!(
             detail.weapon,
-            romevi_session::natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT")
+            romevi_natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT")
         );
         assert!(matches!(detail.task, Task::GoTo { .. }));
     }

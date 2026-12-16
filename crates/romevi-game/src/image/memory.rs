@@ -4,7 +4,7 @@
 //! The game's memory, as ROME VI arranges it for the natives servers run.
 //!
 //! - **The low 4 GiB.** A number a script gives a native for a one-cell `int`, `Any` or handle
-//!   is cut to 32 bits (`romevi_session::natives`), so read as an address it can only point
+//!   is cut to 32 bits (`romevi_natives`), so read as an address it can only point
 //!   below 4 GiB. [`check`] asks Windows, at each call, whether the number points into memory
 //!   in use there, and refuses it if so. Anything else (free, or reserved with nothing
 //!   committed) faults when a native reads or writes through it, and the call's guard
@@ -15,7 +15,7 @@
 //!   framework attached. The check is made on the game's main thread just before the call;
 //!   memory another thread commits in between is the one thing it cannot see.
 //! - **A call's own memory.** [`Arena`] is the fixed region every native call is laid out in
-//!   (`romevi_session::natives::Scratch`): committed memory that ends at a page nothing may
+//!   (`romevi_natives::Scratch`): committed memory that ends at a page nothing may
 //!   read or write, so a native that writes past the end faults instead of reaching the
 //!   game's memory.
 

@@ -5499,6 +5499,7 @@ name = "romevi-api"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "romevi-natives",
  "romevi-script",
  "romevi-server",
  "romevi-session",
@@ -5517,6 +5518,7 @@ dependencies = [
  "hmac",
  "romevi-abi",
  "romevi-game",
+ "romevi-natives",
  "romevi-nui",
  "romevi-prompts",
  "romevi-script-loader",
@@ -5539,6 +5541,15 @@ dependencies = [
  "romevi-abi",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "romevi-natives"
+version = "0.1.0"
+dependencies = [
+ "romevi-session",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5582,6 +5593,7 @@ name = "romevi-script"
 version = "0.1.0"
 dependencies = [
  "mlua",
+ "romevi-natives",
  "romevi-session",
  "serde",
  "serde_json",
@@ -5604,6 +5616,7 @@ dependencies = [
 name = "romevi-script-plugin"
 version = "0.1.0"
 dependencies = [
+ "romevi-natives",
  "romevi-script",
  "romevi-session",
  "serde",
@@ -5628,6 +5641,7 @@ dependencies = [
  "nu-ansi-term",
  "redb",
  "reedline",
+ "romevi-natives",
  "romevi-quic",
  "romevi-script",
  "romevi-session",
@@ -5649,6 +5663,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
+ "romevi-natives",
  "romevi-quic",
  "serde",
  "serde_json",

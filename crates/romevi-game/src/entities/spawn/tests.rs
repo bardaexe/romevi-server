@@ -61,7 +61,7 @@ fn a_task_type_is_found_among_the_records() {
     assert_eq!(find_type(&records, VEHICLE_TASK), None);
 }
 
-/// The game's name hash, as `romevi_session::natives::joaat` has it.
+/// The game's name hash, as `romevi_natives::joaat` has it.
 fn joaat(text: &str) -> u32 {
     let mut hash = 0u32;
     for byte in text.bytes() {
@@ -226,7 +226,7 @@ fn a_resource_s_flags_are_the_game_s_own_animation_flags() {
 
 /// The hash, handler and cells the natives table has for `name`.
 fn romevi_session_cells(name: &str) -> (u64, u64, usize) {
-    let table = include_str!("../../../../romevi-session/data/natives.tsv");
+    let table = include_str!("../../../../romevi-natives/data/natives.tsv");
     let line = table
         .lines()
         .find(|line| line.split('\t').nth(3) == Some(name))

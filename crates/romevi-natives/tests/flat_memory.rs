@@ -12,7 +12,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use romevi_session::natives::{self, SCRATCH_BYTES, Scratch};
+use romevi_natives::{SCRATCH_BYTES, Scratch};
 use serde_json::{Value, json};
 
 /// Counts the bytes allocated and not yet freed.
@@ -64,11 +64,11 @@ const CALLS: usize = 1_000_000;
 
 #[test]
 fn a_million_calls_use_the_memory_of_the_first_thousand() {
-    let table = natives::table();
-    let long = "x".repeat(natives::MAX_TEXT);
+    let table = romevi_natives::table();
+    let long = "x".repeat(romevi_natives::MAX_TEXT);
     let entity = json!("00000000000000010000000000000002");
     // Calls of every shape, laid out as a server script's would be.
-    let shapes: Vec<(&natives::Native, Vec<Value>)> = [
+    let shapes: Vec<(&romevi_natives::Native, Vec<Value>)> = [
         (
             "SET_ENTITY_COORDS_NO_OFFSET",
             vec![entity.clone(), json!(1.5), json!(2), json!(3)],
@@ -90,7 +90,7 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
     .into_iter()
     .map(|(name, given)| {
         let native = table.find(name).unwrap_or_else(|| panic!("{name}"));
-        let wire = natives::prepare(native, &given).unwrap_or_else(|e| panic!("{e}"));
+        let wire = romevi_natives::prepare(native, &given).unwrap_or_else(|e| panic!("{e}"));
         (native, wire)
     })
     .collect();
@@ -106,20 +106,20 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
         .iter()
         .map(|p| match (p.written, p.kind) {
             ("Any" | "const char*", _) => json!(long),
-            (_, natives::Kind::Pointer(_)) => json!(long),
-            (_, natives::Kind::Guid | natives::Kind::Vector) => Value::Null,
+            (_, romevi_natives::Kind::Pointer(_)) => json!(long),
+            (_, romevi_natives::Kind::Guid | romevi_natives::Kind::Vector) => Value::Null,
             _ => json!(0),
         })
         .collect();
     let mut shapes = shapes;
-    shapes.push((largest, natives::prepare(largest, &given).unwrap()));
+    shapes.push((largest, romevi_natives::prepare(largest, &given).unwrap()));
 
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
     let run = |calls: usize, scratch: &mut Scratch| {
         let mut returned = 0usize;
         for index in 0..calls {
             let (native, wire) = &shapes[index % shapes.len()];
-            let mut call = natives::marshal(native, wire, scratch).unwrap();
+            let mut call = romevi_natives::marshal(native, wire, scratch).unwrap();
             // What a native does: fill its results (the buffers are read back with them).
             let (args, count, results) = call.buffers();
             results[0] = index as u64;

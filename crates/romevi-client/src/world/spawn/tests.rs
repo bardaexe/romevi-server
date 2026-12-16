@@ -68,10 +68,10 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
     );
     // Every step is a call the game's own check accepts.
     for (name, args) in &steps {
-        let native = romevi_session::natives::table().find(name).unwrap();
-        let wire = romevi_session::natives::prepare(native, args).unwrap();
-        let mut scratch = romevi_session::natives::Scratch::heap(1 << 16);
-        romevi_session::natives::marshal(native, &wire, &mut scratch).unwrap();
+        let native = romevi_natives::table().find(name).unwrap();
+        let wire = romevi_natives::prepare(native, args).unwrap();
+        let mut scratch = romevi_natives::Scratch::heap(1 << 16);
+        romevi_natives::marshal(native, &wire, &mut scratch).unwrap();
     }
     let teleport = Event::new(TELEPORT, vec![json!([4.0, 5.0, 6.0])]).unwrap();
     assert_eq!(
@@ -92,10 +92,10 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
     );
     for order in [&armour, &weapon] {
         for (name, args) in &super::tick::steps(order, &ped) {
-            let native = romevi_session::natives::table().find(name).unwrap();
-            let wire = romevi_session::natives::prepare(native, args).unwrap();
-            let mut scratch = romevi_session::natives::Scratch::heap(1 << 16);
-            romevi_session::natives::marshal(native, &wire, &mut scratch).unwrap();
+            let native = romevi_natives::table().find(name).unwrap();
+            let wire = romevi_natives::prepare(native, args).unwrap();
+            let mut scratch = romevi_natives::Scratch::heap(1 << 16);
+            romevi_natives::marshal(native, &wire, &mut scratch).unwrap();
         }
     }
     assert_eq!(guid(&ped), Some(0xA1));

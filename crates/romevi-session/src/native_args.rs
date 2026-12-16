@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 /// A shared entity named by the server's id: the number itself, or `{"entity": id}`.
-pub(crate) fn shared_entity(value: &Value) -> Option<crate::entity::EntityId> {
+pub fn shared_entity(value: &Value) -> Option<crate::entity::EntityId> {
     let number = match value {
         Value::Object(fields) if fields.len() == 1 => fields.get("entity")?.as_u64()?,
         Value::Number(number) => number.as_u64()?,
@@ -17,7 +17,7 @@ pub(crate) fn shared_entity(value: &Value) -> Option<crate::entity::EntityId> {
 }
 
 /// A player named by the server's id, standing for their ped (`{"player": id}`).
-pub(crate) fn player_of(value: &Value) -> Option<u64> {
+pub fn player_of(value: &Value) -> Option<u64> {
     match value {
         Value::Object(fields) if fields.len() == 1 => fields
             .get(PLAYER)?

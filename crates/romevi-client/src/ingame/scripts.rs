@@ -18,7 +18,6 @@ use std::sync::Mutex;
 
 use romevi_game::image::Image;
 use romevi_script_loader::functions::Functions;
-use romevi_session::natives;
 use serde_json::Value;
 
 /// The Lua runtime's host: one for the game, whichever thread ticks.
@@ -78,14 +77,15 @@ const SCRIPT: &str = "an in-game function";
 
 /// What a script's native call comes to: checked against the table, laid out, run.
 fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
-    let native = natives::table()
+    let native = romevi_natives::table()
         .by_hash(hash)
         .ok_or_else(|| "this game build has no such native".to_owned())?;
     let image = IMAGE.get();
     if image.is_null() {
         // Checked all the same, so the script sees its own mistake first.
-        let mut scratch = natives::Scratch::heap(native.scratch_bytes());
-        natives::marshal(native, args, &mut scratch).map_err(|failure| failure.to_string())?;
+        let mut scratch = romevi_natives::Scratch::heap(native.scratch_bytes());
+        romevi_natives::marshal(native, args, &mut scratch)
+            .map_err(|failure| failure.to_string())?;
         return Err("natives run only from the game's frame".into());
     }
     // SAFETY: `IMAGE` is set on this thread only inside `tick`, whose caller promises the
@@ -168,7 +168,10 @@ mod tests {
     #[test]
     fn a_script_s_native_is_checked_like_the_server_s_before_the_game_is_touched() {
         // Outside the frame there is no game to run in; the checks come first all the same.
-        let heading = natives::table().find("SET_ENTITY_HEADING").unwrap().hash;
+        let heading = romevi_natives::table()
+            .find("SET_ENTITY_HEADING")
+            .unwrap()
+            .hash;
         for (hash, args, why) in [
             (1, vec![], "no such native"),
             (

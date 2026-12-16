@@ -263,7 +263,7 @@ fn hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death() {
         assert_eq!(decisions.resources[0].1.args[0]["part"], "head");
     }
     // The killing blow, to the left calf: the death carries it.
-    let calf = romevi_session::natives::joaat("SKEL_L_Calf");
+    let calf = romevi_natives::joaat("SKEL_L_Calf");
     let decisions = shoot(calf);
     let named: Vec<&str> = decisions
         .resources

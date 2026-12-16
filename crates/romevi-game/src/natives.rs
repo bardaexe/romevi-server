@@ -171,8 +171,8 @@ pub fn fault_checked(
 /// left the game's native lock held.
 ///
 /// This is how the natives outside [`CATALOG`] are called: the whole table of the supported
-/// build (`romevi_session::natives`) names each by id and handler. The cells are the call's
-/// own memory (`romevi_session::natives::Call::buffers`), not this function's: the handler
+/// build (`romevi_natives`) names each by id and handler. The cells are the call's
+/// own memory (`romevi_natives::Call::buffers`), not this function's: the handler
 /// reads and writes nothing ROME VI did not set aside for this one call.
 ///
 /// # Safety
@@ -251,7 +251,7 @@ pub unsafe fn invoke_cells(
 }
 
 /// Argument cells a call by handler may fill: more than any native of this build takes
-/// (`romevi_session::natives::CALL_CELLS`, which a test holds equal).
+/// (`romevi_natives::CALL_CELLS`, which a test holds equal).
 pub const MAX_CALL_ARGS: usize = 64;
 
 /// An f32 argument.

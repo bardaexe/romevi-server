@@ -18,7 +18,7 @@
 //! | `float` | a number |
 //! | `Hash` | an integer (a server script may give a string: it is hashed there) |
 //! | `Hash64` (model keys, door handles, IPL keys) | an integer, all 64 bits (for a model key a script may give the model's name: it is turned into its key, [`model_key`]) |
-//! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none; or a shared entity's id (`{"entity": id}`, [`crate::entity::EntityId`]), or a player (`{"player": id}`): the game turns either into its own entity for it ([`resolve_handles`]) |
+//! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none; or a shared entity's id (`{"entity": id}`, [`romevi_session::entity::EntityId`]), or a player (`{"player": id}`): the game turns either into its own entity for it ([`romevi_session::native_args::resolve_handles`]) |
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
 //! | any other pointer | a string, or `{"out":"int"}`: room for the native to write into |
@@ -43,10 +43,6 @@ mod table;
 #[cfg(test)]
 mod table_tests;
 
-pub use crate::native_args::{
-    ARG_ENTITY, ARG_HANDLE, ARG_PLAYER, PLAYER, reserved, resolve_arguments, resolve_entities,
-    resolve_handles,
-};
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
 pub use hash::{joaat, model_key};
 pub use kinds::{Kind, Native, Parameter, Pointee};

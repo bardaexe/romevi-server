@@ -113,7 +113,7 @@ pub(crate) fn free(game: &Game, ped: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::natives::{self, Kind};
+    use romevi_natives::Kind;
 
     /// The game's one-at-a-time hash of a name, as its table of flag names keeps it: the case
     /// as written.
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn the_flag_natives_take_a_ped_an_int_and_a_bool() {
-        let table = natives::table();
+        let table = romevi_natives::table();
         let get = table.find("GET_PED_CONFIG_FLAG").unwrap();
         let written: Vec<_> = get.parameters.iter().map(|p| p.written).collect();
         assert_eq!(written, ["Ped", "int"]);

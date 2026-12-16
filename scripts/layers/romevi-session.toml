@@ -4,7 +4,7 @@
 # Layers of romevi-session for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Crates").
 
 [crate]
-uses = ["romevi-natives"]
+uses = []
 
 [known]
 crates = [

@@ -6,7 +6,7 @@ use romevi_script::Game;
 
 /// The host's callback for natives. Operation 1 runs a game native for a resource's script:
 /// `hash` is the native's hash, the input is `{"resource": <name>, "args": [...]}` (the
-/// arguments as JSON in the wire form of `romevi_session::natives`), and the output is its
+/// arguments as JSON in the wire form of `romevi_natives`), and the output is its
 /// results as a JSON array, or `{"error": <reason>}` when the game refused or the native
 /// failed. There is no other operation. It returns the length of the JSON it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and

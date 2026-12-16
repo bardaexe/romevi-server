@@ -3,6 +3,9 @@
 
 use super::call_tests::MODELS;
 use super::*;
+use romevi_session::native_args::{
+    ARG_ENTITY, ARG_HANDLE, ARG_PLAYER, resolve_arguments, resolve_entities, resolve_handles,
+};
 use serde_json::{Value, json};
 
 #[test]
@@ -60,13 +63,14 @@ fn a_player_is_their_ped_in_the_game_that_runs_the_call() {
 
 #[test]
 fn api_objects_among_in_game_arguments_arrive_as_handles_or_nil() {
-    let id = u64::from(crate::entity::ENTITY_BASE) + 7;
+    let id = u64::from(romevi_session::entity::ENTITY_BASE) + 7;
     let mut args = vec![
         json!({ ARG_PLAYER: 4 }),
         json!({ "list": [{ ARG_ENTITY: id }, { ARG_PLAYER: 9 }], "n": 1 }),
         json!({ ARG_HANDLE: "000000000000000000000000000000CD" }),
     ];
-    let local = |entity: crate::entity::EntityId| (u64::from(entity.get()) == id).then_some(0xEF);
+    let local =
+        |entity: romevi_session::entity::EntityId| (u64::from(entity.get()) == id).then_some(0xEF);
     let ped = |player: u64| (player == 4).then_some(0xAB_u128);
     resolve_arguments(&mut args, &local, &ped);
     assert_eq!(args[0], json!({ ARG_HANDLE: format!("{:032X}", 0xAB) }));
@@ -83,7 +87,7 @@ fn api_objects_among_in_game_arguments_arrive_as_handles_or_nil() {
 #[test]
 fn shared_entities_are_named_by_id_and_found_in_the_game() {
     let ghosted = table().find("_SET_ENTITY_GHOSTED").unwrap();
-    let id = u64::from(crate::entity::ENTITY_BASE) + 7;
+    let id = u64::from(romevi_session::entity::ENTITY_BASE) + 7;
     let wire = prepare(ghosted, &[json!(id), json!(true)]).unwrap();
     assert_eq!(wire[0], json!({ "entity": id }));
     // So is the form itself; a player's id is not an entity.

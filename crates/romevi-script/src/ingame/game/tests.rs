@@ -36,7 +36,7 @@ impl Game for FakeGame {
         hash: u64,
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String> {
-        let table = romevi_session::natives::table();
+        let table = romevi_natives::table();
         let name = table.by_hash(hash).map(|n| n.name).unwrap_or_default();
         if let Ok(mut calls) = self.calls.lock() {
             calls.push((name.to_owned(), args));
@@ -118,9 +118,11 @@ impl World {
                 } => {
                     // As the client does: API objects become this game's handles; player 1's
                     // ped is entity 7, and the game has no shared entity.
-                    romevi_session::natives::resolve_arguments(&mut args, &|_| None, &|player| {
-                        (player == 1).then_some(7)
-                    });
+                    romevi_session::native_args::resolve_arguments(
+                        &mut args,
+                        &|_| None,
+                        &|player| (player == 1).then_some(7),
+                    );
                     self.game.run(&resource, task, &function, args)
                 }
                 Outbound::Send {
@@ -854,16 +856,15 @@ fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function
         .filter(|(name, _)| name == "_INSERT_OUTFIT_COLLECTION_ITEM")
         .collect();
     assert_eq!(inserts.len(), 2, "{inserts:?}");
-    let native = romevi_session::natives::table()
+    let native = romevi_natives::table()
         .find("_INSERT_OUTFIT_COLLECTION_ITEM")
         .unwrap();
-    let mut scratch =
-        romevi_session::natives::Scratch::heap(romevi_session::natives::SCRATCH_BYTES);
+    let mut scratch = romevi_natives::Scratch::heap(romevi_natives::SCRATCH_BYTES);
     for (_, args) in inserts {
         // The way into the game is JSON (`romevi_script_plugin::native`).
         let args: Vec<serde_json::Value> =
             serde_json::from_slice(&serde_json::to_vec(&args).unwrap()).unwrap();
-        let call = romevi_session::natives::marshal(native, &args, &mut scratch).unwrap();
+        let call = romevi_natives::marshal(native, &args, &mut scratch).unwrap();
         assert_eq!(call.cells(), [3, item]);
     }
 }

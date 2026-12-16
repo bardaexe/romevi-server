@@ -423,14 +423,14 @@ fn an_outfit_item_reaches_the_game_with_all_64_bits() {
             );
             let wire = prepare_exact(native, &[json!(3), json!(item as i64)]).unwrap();
             // As the server sends it to the game, and the game reads it.
-            let sent = crate::packet::ToClient::Native {
+            let sent = romevi_session::packet::ToClient::Native {
                 id: 1,
                 name: format!("0x{:016X}", native.hash),
                 args: wire,
                 resource: Some("wardrobe".into()),
             };
-            let crate::packet::ToClient::Native { args, .. } =
-                crate::packet::ToClient::decode(&sent.encode().unwrap()).unwrap()
+            let romevi_session::packet::ToClient::Native { args, .. } =
+                romevi_session::packet::ToClient::decode(&sent.encode().unwrap()).unwrap()
             else {
                 panic!("not a native");
             };

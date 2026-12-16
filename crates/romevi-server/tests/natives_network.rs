@@ -150,7 +150,7 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
     let mut a = Connection::join(fixture.address, "alice", "").unwrap();
     let mut b = Connection::join(fixture.address, "bob", "").unwrap();
     let (heard_a, heard_b) = (a.listen().unwrap(), b.listen().unwrap());
-    let table = romevi_session::natives::table();
+    let table = romevi_natives::table();
     let hash = |name: &str| format!("0x{:016X}", table.find(name).unwrap().hash);
 
     writeln!(fixture.console, "face {}", a.player_id.get()).unwrap();
@@ -244,7 +244,7 @@ fn the_scripting_api_sends_natives_from_the_player_and_awaits_their_results() {
     let mut fixture = Fixture::start();
     let mut a = Connection::join(fixture.address, "alice", "").unwrap();
     let heard_a = a.listen().unwrap();
-    let table = romevi_session::natives::table();
+    let table = romevi_natives::table();
     let hash = |name: &str| format!("0x{:016X}", table.find(name).unwrap().hash);
     let me = a.player_id.get();
 

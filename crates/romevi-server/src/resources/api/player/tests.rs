@@ -376,7 +376,7 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
         [vec![json!("spawned"), json!(2), json!(true)]]
     );
     tick(&mut host, 10);
-    let pistol = romevi_session::natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT");
+    let pistol = romevi_natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT");
     assert_eq!(
         seen(&mut host),
         [vec![json!("armed"), json!(pistol), json!(100)]]
@@ -546,7 +546,7 @@ fn fight_rules_and_teams_reach_the_referee() {
         rules,
         [
             FightRule::WeaponDamage {
-                weapon: romevi_session::natives::joaat("WEAPONSPEC_TEST"),
+                weapon: romevi_natives::joaat("WEAPONSPEC_TEST"),
                 damage: Some(40.0)
             },
             FightRule::WeaponDamage {
@@ -677,7 +677,7 @@ fn world_rules_and_orders_reach_the_blast_referee_and_resources_hear_of_blasts()
                 radius: None
             },
             Blast::ProjectileAllowed {
-                weapon: Some(romevi_session::natives::joaat("WEAPONSPEC_TEST")),
+                weapon: Some(romevi_natives::joaat("WEAPONSPEC_TEST")),
                 allowed: false
             },
             Blast::ProjectileAllowed {

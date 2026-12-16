@@ -1,0 +1,20 @@
+[package]
+name = "romevi-natives"
+description = "The game's script natives: the table, name search, argument checks and call layout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# The code is ROME VI's; the native table (data/natives.tsv) is CC BY 4.0.
+license = "LicenseRef-ROMEVI-1.0 AND CC-BY-4.0"
+publish.workspace = true
+
+[dependencies]
+# A native's entity argument may name a shared entity or a player, in the session's wire form
+# (`romevi_session::native_args`). The page host depends on romevi-session alone, so the
+# session must not depend on this crate.
+romevi-session.workspace = true
+serde_json = "1"
+thiserror.workspace = true
+
+[lints]
+workspace = true

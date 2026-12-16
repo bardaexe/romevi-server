@@ -454,11 +454,10 @@ fn claims_go_out_in_order_with_the_time_of_what_the_game_showed() {
 
 #[test]
 fn the_natives_the_orders_call_take_these_arguments() {
-    let table = romevi_session::natives::table();
+    let table = romevi_natives::table();
     let check = |name: &str, args: &[Value]| {
         let native = table.find(name).unwrap_or_else(|| panic!("{name}"));
-        romevi_session::natives::prepare(native, args)
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        romevi_natives::prepare(native, args).unwrap_or_else(|error| panic!("{name}: {error}"));
     };
     let ped = crate::game::entity(0xA1);
     let (name, args) = explosion_args(Some(&ped), 4, [1.0, 2.0, 3.0], 1.0);

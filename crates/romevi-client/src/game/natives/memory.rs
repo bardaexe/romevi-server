@@ -5,7 +5,7 @@
 
 use std::sync::{Mutex, TryLockError};
 
-use romevi_session::natives::{self, SCRATCH_BYTES, Scratch};
+use romevi_natives::{SCRATCH_BYTES, Scratch};
 
 use super::execute::{Failed, ending};
 
@@ -28,7 +28,7 @@ pub(super) static MEMORY: Mutex<Option<Memory>> = Mutex::new(None);
 /// (on the thread that holds it) is refused rather than waited for.
 pub(super) fn with_memory<T>(
     memory: &Mutex<Option<Memory>>,
-    native: &natives::Native,
+    native: &romevi_natives::Native,
     resource: &str,
     body: impl FnOnce(&mut Memory) -> Result<T, Failed>,
 ) -> Result<T, Failed> {
