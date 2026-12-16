@@ -16,6 +16,7 @@ use std::{
 };
 
 mod commands;
+mod complete;
 mod editor;
 mod exec;
 #[cfg(test)]

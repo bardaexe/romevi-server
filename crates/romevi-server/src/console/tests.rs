@@ -92,8 +92,8 @@ fn commands_change_a_running_server() {
 
     // Completion: commands, a resource's options, levels, running resources.
     use reedline::{Completer, Hinter};
-    let mut complete = editor::Complete(Arc::downgrade(&shared));
-    let values = |c: &mut editor::Complete, line: &str| {
+    let mut complete = complete::Complete(Arc::downgrade(&shared));
+    let values = |c: &mut complete::Complete, line: &str| {
         c.complete(line, line.len())
             .suggestions()
             .iter()
