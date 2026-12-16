@@ -3,6 +3,14 @@
 
 //! The shared world in this game: the server's orders for the local player and its world
 //! settings ([`spawn`]), and the shared entities' copies by feature.
+//!
+//! The session thread calls the world through the functions here alone ([`orders`],
+//! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
+//! features it reaches, in the order they always ran.
+
+use romevi_session::entity::Report;
+use romevi_session::packet::ToServer;
+use romevi_session::resource::Event;
 
 pub(crate) mod indoors;
 pub(crate) mod objects;
@@ -16,3 +24,75 @@ pub(crate) mod vehicles;
 
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
 pub(crate) use spawn::{environment, tick};
+
+/// The server's orders in `events`, read by each feature that takes some, in this order (the
+/// fight's and the blasts' among them: `crate::combat`).
+pub(crate) fn orders(events: &[Event]) {
+    spawn::orders(events);
+    crate::combat::fight::orders(events);
+    vehicles::orders(events);
+    peds::orders(events);
+    objects::orders(events);
+    streets::orders(events);
+    crate::combat::blasts::orders(events);
+}
+
+/// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
+/// pickups, street population, and what the player did with the game's UI for resources
+/// (`crate::gameui`).
+pub(crate) fn requests() -> Vec<ToServer> {
+    let mut asked = vehicles::requests();
+    asked.extend(peds::requests());
+    asked.extend(objects::requests());
+    asked.extend(streets::requests());
+    asked.extend(crate::gameui::requests());
+    asked
+}
+
+/// The state of the shared vehicles, peds and objects this game simulates, for a sync.
+pub(crate) fn reports() -> Vec<Report> {
+    let mut reports = vehicles::reports();
+    reports.extend(peds::reports());
+    reports.extend(objects::reports());
+    reports
+}
+
+/// A seat taken back starts outside the world again: everything the server ordered before is
+/// forgotten, the fight's, the game's UI's and the blasts' among it, in this order.
+pub(crate) fn clear() {
+    spawn::clear();
+    crate::combat::fight::clear();
+    vehicles::clear();
+    peds::clear();
+    objects::clear();
+    streets::clear();
+    crate::gameui::clear();
+    crate::combat::blasts::clear();
+    romevi_session::shared_world::clear();
+    romevi_session::features::clear();
+    places::clear();
+}
+
+/// The player is in another routing bucket: what the game brought into the old one stays there.
+pub(crate) fn moved() {
+    vehicles::moved();
+    streets::moved();
+}
+
+/// What exists in this game (the map, the places), from `events`: kept for the main thread
+/// ([`places`]).
+pub(crate) fn features(events: &[Event]) {
+    let before = romevi_session::features::current();
+    if let Err(error) = romevi_session::features::receive(events) {
+        tracing::warn!("the server's features were not understood: {error}");
+    }
+    places::received(
+        before.as_ref(),
+        romevi_session::features::current().as_ref(),
+    );
+}
+
+/// The answers to the server's spawn orders this game carried out.
+pub(crate) fn answers() -> Vec<Event> {
+    spawn::answers()
+}

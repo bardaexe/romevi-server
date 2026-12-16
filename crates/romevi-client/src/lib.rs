@@ -5,26 +5,18 @@
 //! save scope (`romevi_storage_context_v1`) and calls `romevi_attach_host_v1` before the game starts.
 pub use romevi_abi as abi;
 pub mod attach;
-mod blasts;
-pub mod compose;
-mod fight;
+mod combat;
 mod frame;
 mod game;
-mod hits;
+mod gameui;
 mod ingame;
 mod natives;
-mod notice;
-pub mod nui;
+mod net;
 mod pages;
 pub mod platform;
-mod profile_prompt;
 mod prompts;
-mod reconnect;
-mod scripts;
-pub mod session;
-mod telemetry;
-mod ui;
 mod world;
 
 // The public paths of the modules that moved into `platform`.
-pub use platform::{launcher, settings, storage};
+pub use pages::{compose, host as nui};
+pub use platform::{launcher, session, settings, storage};

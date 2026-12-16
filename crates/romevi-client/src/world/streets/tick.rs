@@ -15,7 +15,7 @@ use romevi_session::packet::ToServer;
 use crate::game::Game;
 use crate::game::census::Population;
 use crate::game::local::Reading;
-use crate::telemetry::{self, Entity, Record, decision};
+use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
 use super::answers::{answered, dealt, drive};

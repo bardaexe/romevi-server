@@ -8,7 +8,7 @@ use romevi_session::entity::{Body as State, EntityId, status};
 use serde_json::{Value, json};
 
 use crate::game::{Game, motion};
-use crate::telemetry::{self, Entity, Record};
+use crate::platform::telemetry::{self, Entity, Record};
 
 /// A vehicle's state as the game has it. `known` is what the server has: a wreck stays one, and
 /// a parked car stays parked while nobody drives it, its engine is off and it is at rest.

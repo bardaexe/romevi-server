@@ -74,8 +74,8 @@ impl Trace {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fault::described;
     use super::*;
+    use crate::game::natives::described;
     use romevi_session::natives;
     use serde_json::json;
 

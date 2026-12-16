@@ -53,7 +53,7 @@ Findings that matter for this page:
 - **The game sends only a position and a heading.** The wire format can carry more
   (`romevi-session/src/motion.rs`: `Action` with velocity, gait and flags such as aiming and
   shooting; `Ride`, the vehicle; `Combat` with weapon, health and aim point), but
-  `romevi-client/src/session.rs` builds the motion with `Transform::new(position, heading)`
+  `romevi-client/src/net/session/` builds the motion with `Transform::new(position, heading)`
   only.
 - **The game draws no other players.** `romevi-client/src/features.rs` ends with the comment
   "Other players are drawn from `session.take_snapshot()` once guests are in."
@@ -306,7 +306,7 @@ binary views with deltas and interest (`romevi-session/src/state/`,
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
 creation natives (`romevi-game/src/entities/spawn/`, `romevi-client/src/game/making.rs`), clock, weather,
 population convars and police off (`romevi-client/src/world/spawn/environment.rs`), and telemetry to the portal
-(`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
+(`romevi-client/src/platform/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
 the game: see `docs/framework/README.md` and GAME.md.
 
 Phase 1, server side: position history by the server's clock (which every view carries, so a
@@ -315,8 +315,8 @@ with `hit_rewind_ms`, the weapon table (`romevi-server/src/world/fights/weapons.
 rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`),
 damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
 `romevi:playerDied` (`world/fights/`, `world/rules/fights.rs`). In the game: the orders are carried out and
-the respawn resurrects (`romevi-client/src/fight.rs`). The game's hit reports come from the
-engine hooks (`romevi-client/src/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
+the respawn resurrects (`romevi-client/src/combat/fight.rs`). The game's hit reports come from the
+engine hooks (`romevi-client/src/combat/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
 reports none.
 
 Phase 2, as protocol 15: the registry (`romevi-server/src/world/entities/`: ids from `1 << 20`,
@@ -348,7 +348,7 @@ explosion type (`romevi-server/src/world/blasts/kinds.rs`), judged at the claime
 rewind window. Fires are kept 20 s and burn a player who comes near for 6 s. Damage goes as
 phase 1's orders with a `cause`; resources hear `romevi:explosion`, `romevi:projectile`,
 `romevi:fire`, and can make their own (`AddExplosion`, `StartFire`, `SetPlayerOnFire`). In the
-game (`romevi-client/src/blasts.rs`): claims from the hooks, copies of projectiles from the
+game (`romevi-client/src/combat/blasts/`): claims from the hooks, copies of projectiles from the
 thrower's stand-in, the orders carried out, and the local player's explosion and fire damage
 withheld for the server's.
 
@@ -359,7 +359,7 @@ explosion or fire. The explosion makes it a wreck as that game has it, with no n
 that first shows it wrecked raises it too, and a wreck stays one. A vehicle's health is its
 simulating game's word: the server computes no damage to vehicles (`vehicles_near` and
 `damage_vehicle` in `world/rules/vehicles/` stay for the server's own word, unused). The game names the
-vehicles it simulates in its claims (its copies, resolved to addresses by `hits.rs`); copies
+vehicles it simulates in its claims (its copies, resolved to addresses by `combat/hits.rs`); copies
 of vehicles another game simulates are vehicle copies of the hooks' policy (no damage, no fire
 unless ordered, collisions kept), and a copy the server has as a wreck is wrecked by an
 ordered, invisible `EXPLODE_VEHICLE` (with the hooks only).

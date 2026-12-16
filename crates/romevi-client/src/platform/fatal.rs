@@ -7,7 +7,7 @@
 //! (`romevi_session::natives::Scratch`), sized for the largest call the table allows, so it
 //! does not run out. If it does anyway (a bug in ROME VI), or cannot be had at all, the game
 //! does not go on dropping natives the server asked for. Nor does it go on after a native
-//! faulted (`crate::natives::native_fault`): the native may hold the game's native lock, and
+//! faulted (`crate::game::natives::native_fault`): the native may hold the game's native lock, and
 //! the game would freeze. Either way it says why in `framework.log`, tells the server which
 //! resource and native it was running (if the connection allows), leaves the server and gives
 //! the launcher its lease back, tells the launcher why in words for the player, and closes.
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::packet::ToServer;
 
-use crate::session::Status;
+use crate::platform::session::Status;
 
 /// How long the session has to tell the server and leave before the game closes regardless.
 const GOODBYE: Duration = Duration::from_secs(5);
@@ -40,7 +40,7 @@ pub(crate) struct Ending {
 /// [`GOODBYE`] has passed.
 pub(crate) fn end(ending: Ending) -> ! {
     tracing::error!("ending the game: {}", ending.reason);
-    if let Some(session) = crate::frame::session() {
+    if let Some(session) = crate::platform::session::session() {
         session.end(ToServer::Ended {
             reason: ending.reason.clone(),
             resource: Some(ending.resource.clone()),

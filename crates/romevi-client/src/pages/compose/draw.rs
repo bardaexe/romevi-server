@@ -1,0 +1,332 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Each frame: the pages' picture and the notice drawn into the game's.
+
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use windows::Win32::Foundation::RECT;
+use windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+use windows::Win32::Graphics::Direct3D12::*;
+use windows::Win32::Graphics::Dxgi::Common::*;
+use windows::core::Interface;
+
+use super::device::{BROKEN, COMPOSE, Compose, VIEWS};
+use super::upload::{copy_rows, upload};
+use super::{Present, VERSION};
+
+/// When the pages were last drawn (a frame count, 0: never): input goes to the pages only while
+/// they are being drawn.
+static DRAWN: AtomicU64 = AtomicU64::new(0);
+
+static FRAMES: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the pages were drawn in one of the last few frames.
+pub fn drawn_lately() -> bool {
+    let drawn = DRAWN.load(Ordering::Acquire);
+    drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= 4
+}
+
+/// One frame: draw the pages over `present`'s back buffer, if there is anything to show.
+/// True when something was drawn.
+///
+/// # Safety
+/// `present` is valid for the call, as `romevi_present_v1` says.
+pub unsafe fn present(present: *const Present) -> bool {
+    let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
+    if present.is_null() || BROKEN.load(Ordering::Acquire) {
+        return false;
+    }
+    // SAFETY: the caller's contract.
+    let present = unsafe { &*present };
+    if (present.size as usize) < std::mem::size_of::<Present>()
+        || present.version != VERSION
+        || present.device.is_null()
+        || present.list.is_null()
+        || present.target.is_null()
+        || present.width == 0
+        || present.height == 0
+        || present.keep.is_none()
+    {
+        return false;
+    }
+    let Some(hand_over) = present.keep else {
+        return false;
+    };
+    let picture = crate::pages::host::picture();
+    let notice = crate::pages::notice::notice(std::time::Instant::now());
+    if picture.is_none() && notice.is_none() {
+        return false;
+    }
+    // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
+    let (device, list, target) = unsafe {
+        (
+            ID3D12Device::from_raw_borrowed(&present.device),
+            ID3D12GraphicsCommandList::from_raw_borrowed(&present.list),
+            ID3D12Resource::from_raw_borrowed(&present.target),
+        )
+    };
+    let (Some(device), Some(list), Some(target)) = (device, list, target) else {
+        return false;
+    };
+    let mut slot = COMPOSE.lock().unwrap_or_else(|e| e.into_inner());
+    if slot
+        .as_ref()
+        .is_some_and(|c| c.device != device.as_raw() as usize)
+    {
+        *slot = None;
+    }
+    if slot.is_none() {
+        match Compose::new(device) {
+            Ok(made) => *slot = Some(made),
+            Err(error) => {
+                tracing::warn!("pages (NUI) cannot be drawn: {error}");
+                BROKEN.store(true, Ordering::Release);
+                return false;
+            }
+        }
+    }
+    let Some(compose) = slot.as_mut() else {
+        return false;
+    };
+    let keep = |object: *mut c_void| {
+        // SAFETY: the runtime takes its own reference to a live object of ours.
+        unsafe { hand_over(present.keep_context, object) };
+    };
+    let mut drawn = false;
+    if let Some(picture) = picture {
+        let focused = crate::pages::host::focused();
+        // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
+        // state the contract promises; what the list reads is kept until it has run.
+        drawn = unsafe { compose.draw(device, list, target, present, (picture, focused), &keep) }
+            .inspect(|drawn| {
+                if *drawn {
+                    DRAWN.store(frame, Ordering::Release);
+                }
+            })
+            .unwrap_or_else(|error| {
+                tracing::warn!("pages (NUI): a frame was not drawn: {error}");
+                false
+            });
+    }
+    if let Some(lines) = notice {
+        // SAFETY: as above.
+        drawn |= unsafe { compose.draw_notice(device, list, target, present, lines, &keep) }
+            .unwrap_or_else(|error| {
+                tracing::warn!("the framework's notice was not drawn: {error}");
+                false
+            });
+    }
+    drawn
+}
+
+impl Compose {
+    /// Record the pages' draw into `list`: fill the texture again if the picture changed, then
+    /// blend it over all of `target`. `keep` is given what the list reads that this does not
+    /// hold on to itself.
+    ///
+    /// # Safety
+    /// `list` is open on `device`, and `target` is a render target of `present`'s size and
+    /// format in that state.
+    pub(super) unsafe fn draw(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        (picture, focused): (&romevi_nui::shm::Shared, bool),
+        keep: &dyn Fn(*mut c_void),
+    ) -> windows::core::Result<bool> {
+        let peek = picture.peek();
+        // While the host writes, what was decided last holds.
+        if let Some(peek) = peek {
+            self.showing = peek.visible || focused;
+        }
+        if !self.showing {
+            return Ok(false);
+        }
+        if let Some(peek) = peek
+            && self
+                .texture
+                .as_ref()
+                .is_none_or(|t| t.sequence != peek.sequence)
+        {
+            // Straight from the shared memory into the upload memory; nothing when the host
+            // wrote meanwhile (next frame tries again).
+            // SAFETY: the caller's contract.
+            unsafe {
+                upload(
+                    device,
+                    list,
+                    &mut self.texture,
+                    &mut self.uploads,
+                    &mut |memory, pitch| picture.read_rows(peek, memory, pitch).is_some(),
+                    (peek.width, peek.height, peek.sequence),
+                    keep,
+                )?
+            };
+        }
+        let Some(resource) = self.texture.as_ref().map(|t| t.resource.clone()) else {
+            return Ok(false);
+        };
+        let whole = crate::pages::notice::Panel {
+            x: 0,
+            y: 0,
+            width: present.width,
+            height: present.height,
+        };
+        // SAFETY: the caller's contract.
+        unsafe { self.blit(device, list, target, present, &resource, whole, keep) }
+    }
+
+    /// Record the notice's draw into `list`: its picture drawn again if its words or the frame's
+    /// size changed, then blended over its panel of `target`.
+    ///
+    /// # Safety
+    /// As [`Compose::draw`].
+    unsafe fn draw_notice(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        lines: [String; 2],
+        keep: &dyn Fn(*mut c_void),
+    ) -> windows::core::Result<bool> {
+        let panel = crate::pages::notice::panel(present.width, present.height);
+        if panel.width == 0 || panel.height == 0 {
+            return Ok(false);
+        }
+        let current = self
+            .notice
+            .as_ref()
+            .is_some_and(|(_, words, made)| *words == lines && *made == panel);
+        if !current {
+            let Some(pixels) = crate::pages::notice::paint(&lines, panel.width, panel.height)
+            else {
+                static TOLD: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                if !TOLD.swap(true, Ordering::AcqRel) {
+                    tracing::warn!("the framework's notice cannot be drawn: no text from GDI");
+                }
+                return Ok(false);
+            };
+            let mut texture = self.notice.take().map(|(texture, _, _)| texture);
+            // SAFETY: the caller's contract.
+            let uploaded = unsafe {
+                upload(
+                    device,
+                    list,
+                    &mut texture,
+                    &mut self.notice_uploads,
+                    &mut |memory, pitch| copy_rows(&pixels, panel.width, memory, pitch),
+                    (panel.width, panel.height, 0),
+                    keep,
+                )
+            };
+            if let Err(error) = uploaded {
+                // A list still running may read it.
+                if let Some(old) = texture {
+                    keep(old.resource.as_raw());
+                }
+                return Err(error);
+            }
+            let Some(texture) = texture else {
+                return Ok(false);
+            };
+            self.notice = Some((texture, lines, panel));
+        }
+        let Some(resource) = self.notice.as_ref().map(|(t, _, _)| t.resource.clone()) else {
+            return Ok(false);
+        };
+        // SAFETY: the caller's contract.
+        unsafe { self.blit(device, list, target, present, &resource, panel, keep) }
+    }
+
+    /// Blend `resource` (a picture in the pixel-shader-resource state) over `rect` of `target`.
+    ///
+    /// # Safety
+    /// As [`Compose::draw`]; `rect` lies within the frame.
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn blit(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        resource: &ID3D12Resource,
+        rect: crate::pages::notice::Panel,
+        keep: &dyn Fn(*mut c_void),
+    ) -> windows::core::Result<bool> {
+        let format = DXGI_FORMAT(present.format as i32);
+        let Some(pipeline) = self.pipelines.get(device, format) else {
+            return Ok(false);
+        };
+        let slot = self.next % VIEWS;
+        self.next = self.next.wrapping_add(1);
+        // SAFETY: slots of our own heaps; live objects; an open list; the back buffer is a
+        // render target in that state, as the contract says.
+        unsafe {
+            let view_cpu = D3D12_CPU_DESCRIPTOR_HANDLE {
+                ptr: self.views.GetCPUDescriptorHandleForHeapStart().ptr
+                    + (slot * self.view_step) as usize,
+            };
+            let view_gpu = D3D12_GPU_DESCRIPTOR_HANDLE {
+                ptr: self.views.GetGPUDescriptorHandleForHeapStart().ptr
+                    + u64::from(slot * self.view_step),
+            };
+            let target_cpu = D3D12_CPU_DESCRIPTOR_HANDLE {
+                ptr: self.targets.GetCPUDescriptorHandleForHeapStart().ptr
+                    + (slot * self.target_step) as usize,
+            };
+            device.CreateShaderResourceView(
+                resource,
+                Some(&D3D12_SHADER_RESOURCE_VIEW_DESC {
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
+                    Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+                    Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
+                        Texture2D: D3D12_TEX2D_SRV {
+                            MostDetailedMip: 0,
+                            MipLevels: 1,
+                            ..Default::default()
+                        },
+                    },
+                }),
+                view_cpu,
+            );
+            device.CreateRenderTargetView(target, None, target_cpu);
+            list.SetDescriptorHeaps(&[Some(self.views.clone())]);
+            list.SetGraphicsRootSignature(&self.pipelines.root);
+            list.SetPipelineState(&pipeline);
+            list.SetGraphicsRootDescriptorTable(0, view_gpu);
+            let constants = [present.paper_white.to_bits(), u32::from(present.color == 1)];
+            list.SetGraphicsRoot32BitConstants(
+                1,
+                constants.len() as u32,
+                constants.as_ptr().cast(),
+                0,
+            );
+            list.OMSetRenderTargets(1, Some(&target_cpu), false, None);
+            list.RSSetViewports(&[D3D12_VIEWPORT {
+                TopLeftX: rect.x as f32,
+                TopLeftY: rect.y as f32,
+                Width: rect.width as f32,
+                Height: rect.height as f32,
+                MinDepth: 0.0,
+                MaxDepth: 1.0,
+            }]);
+            list.RSSetScissorRects(&[RECT {
+                left: rect.x as i32,
+                top: rect.y as i32,
+                right: (rect.x + rect.width) as i32,
+                bottom: (rect.y + rect.height) as i32,
+            }]);
+            list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            list.DrawInstanced(3, 1, 0, 0);
+        }
+        keep(resource.as_raw());
+        Ok(true)
+    }
+}

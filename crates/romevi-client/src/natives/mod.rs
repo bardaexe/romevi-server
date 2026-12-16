@@ -20,18 +20,13 @@
 //! that may not point into memory in use (`romevi_game::memory`).
 //!
 //! Every call, the server's, the Lua scripts' and the framework's own, is laid out in one
-//! fixed arena for the game (`Scratch` over a `romevi_game::memory::Arena`, `memory::MEMORY`),
-//! emptied after each. If it ever runs out anyway, the game ends ([`crate::platform::fatal`]) rather
-//! than drop calls.
+//! fixed arena for the game (`Scratch` over a `romevi_game::memory::Arena`, the `MEMORY` of
+//! `crate::game::natives`), emptied after each. If it ever runs out anyway, the game ends
+//! ([`crate::platform::fatal`]) rather than drop calls. Running one native is
+//! [`crate::game::natives`]; the API objects among its arguments become handles in
+//! [`crate::world::registry`].
 
-mod execute;
-mod fault;
-mod handles;
-mod memory;
-mod requests;
+pub(crate) mod requests;
 mod trace;
 
-pub(crate) use execute::{check_lock, execute, run};
-pub(crate) use fault::{faulted, native_fault};
-pub(crate) use handles::{arrive, player_ped, shared_local};
 pub use requests::{answers, clear, request, tick, unsent};

@@ -1,0 +1,554 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The game's own UI for server resources (`docs/design/GAME-UI.md`): interactions, the list
+//! menu (a resource's menu or a dialog), notices and the objective line.
+//!
+//! The server decides; the game only shows and reports. Packets from the server are queued by
+//! [`deliver`] (on the session's thread) and acted on in [`tick`] (on the game's); the reports
+//! [`tick`] makes are sent by the session ([`requests`]). The game's parts behind [`Backend`]
+//! and [`Screen`] use the title's functions checked against their bytes
+//! (`romevi_game::ui`): one that does not match makes the feature unsupported, which the server
+//! hears once a session (`ui.support`) and tells the resources that ask.
+//!
+//! How the game backends make a button prompt, a world interaction and a list menu with the
+//! natives follows SixM (`mods/sixm/src/game_prompt.rs`, `game_interaction.rs`, `list_menu.rs`;
+//! GPL-3.0-or-later), whose recipes come from VISE and vise-skate (MIT): the root `NOTICE.md`.
+
+mod interactions;
+mod menu;
+mod runner;
+
+use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
+
+use romevi_game::image::Image;
+use romevi_game::ui::{interaction, list_menu, notice, prompt};
+use romevi_session::packet::{ToClient, ToServer};
+use romevi_session::ui::{Interaction, Support, Target};
+use serde_json::{Value, json};
+
+use crate::game::Game;
+use crate::world::registry;
+use interactions::{Backend, Handle, Interactions, Located, Near};
+use menu::{Menus, Owner, Screen};
+use runner::{Button, Shown};
+
+/// The developer switch that shows every interaction at a place as a button prompt.
+pub const POSITION_PROMPTS: &str = "ROMEVI_UI_POSITION_PROMPTS";
+
+/// The game's "use" button.
+const USE: u32 = 0x5181_713D;
+/// The menu's buttons.
+const MENU_UP: u32 = 0x911C_B09E;
+const MENU_DOWN: u32 = 0x4403_F97F;
+const MENU_ACCEPT: u32 = 0x43DB_F61F;
+const MENU_CANCEL: u32 = 0x3085_88E6;
+/// What the player's buttons do behind an open menu: attack, aim, enter a vehicle, melee, the
+/// phone, and the use button (an interaction).
+const HELD: [u32; 6] = [
+    0x07CE_1E61,
+    0xF84F_A74F,
+    0xCEFD_9220,
+    0xB2F3_77E8,
+    0x4CF8_71D0,
+    USE,
+];
+/// The runtime's `native_ui` bits for the game's own menu and its map.
+const GAME_SCREENS: u32 = 0b11;
+
+#[derive(Default)]
+struct State {
+    inbox: Vec<ToClient>,
+    outbox: Vec<ToServer>,
+    /// The session started again: what the game shows of the last one goes.
+    reset: bool,
+    support_sent: bool,
+    interactions: Interactions,
+    menus: Menus,
+    /// The notices posted: their kind's type and id, to take them down.
+    notices: Vec<(&'static str, u32, u32)>,
+    objective: bool,
+}
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
+    let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    f(guard.get_or_insert_with(State::default))
+}
+
+/// Whether a packet is this module's.
+fn ours(packet: &ToClient) -> bool {
+    matches!(
+        packet,
+        ToClient::UiInteractions { .. }
+            | ToClient::UiMenu(_)
+            | ToClient::UiMenuRows { .. }
+            | ToClient::UiMenuClose { .. }
+            | ToClient::UiDialog { .. }
+            | ToClient::UiDialogClose { .. }
+            | ToClient::UiNotice { .. }
+            | ToClient::UiNoticeClear { .. }
+            | ToClient::UiObjective { .. }
+    )
+}
+
+/// Take a packet from the server; given back when it is not this module's.
+pub(crate) fn deliver(packet: ToClient) -> Option<ToClient> {
+    if !ours(&packet) {
+        return Some(packet);
+    }
+    with(|state| state.inbox.push(packet));
+    None
+}
+
+/// The reports for the server.
+pub(crate) fn requests() -> Vec<ToServer> {
+    with(|state| std::mem::take(&mut state.outbox))
+}
+
+/// The session was taken back: everything shown goes, at the next tick.
+pub(crate) fn clear() {
+    with(|state| {
+        state.inbox.clear();
+        state.outbox.clear();
+        state.reset = true;
+        state.support_sent = false;
+    });
+}
+
+/// What this game can show.
+fn support(image: &Image) -> Support {
+    Support {
+        interactions: interaction::supported(image) && prompt::supported(image),
+        menu: list_menu::supported(image),
+        notices: notice::supported(image),
+        objective: list_menu::supported(image),
+    }
+}
+
+fn position_prompts() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| crate::platform::settings::switch(POSITION_PROMPTS))
+}
+
+/// Once a frame on the game's thread, after the shared entities and the other players.
+pub(crate) fn tick(
+    game: &Game,
+    online: bool,
+    in_world: bool,
+    reading: Option<&crate::game::local::Reading>,
+) {
+    let image = game.image();
+    let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    let state = guard.get_or_insert_with(State::default);
+    let mut backend = Live { game };
+    let mut screen = List::new(game);
+    if std::mem::take(&mut state.reset) {
+        state.interactions.clear(&mut backend);
+        state.menus.forget(Some(&mut screen as &mut dyn Screen));
+        take_notices_down(game, state, None);
+        if std::mem::take(&mut state.objective) {
+            objective(game, None);
+        }
+        // SAFETY: on the game's thread, in the features' tick.
+        unsafe { list_menu::give_all_back(image) };
+    }
+    if !online {
+        return;
+    }
+    if !state.support_sent {
+        state.support_sent = true;
+        let support = support(image);
+        if support != Support::ALL {
+            tracing::warn!("this game cannot show all of the game's UI for resources: {support:?}");
+        }
+        state.outbox.push(ToServer::UiSupport(support));
+    }
+    let mut out = Vec::new();
+    for packet in std::mem::take(&mut state.inbox) {
+        match packet {
+            ToClient::UiInteractions { set, remove } => state.interactions.receive(set, &remove),
+            ToClient::UiMenu(m) => {
+                let highlight = m.highlight as usize;
+                state
+                    .menus
+                    .open_menu(m.serial, &m.title, m.rows, highlight, m.at, &mut out);
+            }
+            ToClient::UiMenuRows {
+                serial,
+                before,
+                rows,
+            } => state.menus.rows(serial, before, rows),
+            ToClient::UiMenuClose { serial } => state.menus.close(Owner::Menu(serial), &mut screen),
+            ToClient::UiDialog {
+                id,
+                title,
+                text,
+                choices,
+            } => state
+                .menus
+                .open_dialog(id, &title, &text, &choices, &mut out),
+            ToClient::UiDialogClose { id } => state.menus.close(Owner::Dialog(id), &mut screen),
+            ToClient::UiNotice {
+                kind,
+                title,
+                text,
+                ms,
+            } => post_notice(game, state, &kind, &title, &text, ms),
+            ToClient::UiNoticeClear { kind } => take_notices_down(game, state, kind.as_deref()),
+            ToClient::UiObjective { text } => {
+                state.objective = objective(game, text.as_deref()) && text.is_some();
+            }
+            _ => {}
+        }
+    }
+    let now = Instant::now();
+    state.menus.step(&mut screen, now, &mut out);
+    let near = Near {
+        position: reading.filter(|_| in_world).map(|r| r.position),
+        in_vehicle: reading.is_some_and(|r| r.vehicle.is_some()),
+    };
+    let used = state
+        .interactions
+        .step(&mut backend, near, now, position_prompts());
+    // While a menu is open its accept is not a use.
+    if state.menus.owner().is_none() {
+        out.extend(used.into_iter().map(|id| ToServer::UiUsed { id }));
+    }
+    state.outbox.extend(out);
+}
+
+/// Post a notice the server sent.
+fn post_notice(
+    game: &Game,
+    state: &mut State,
+    kind: &str,
+    title: &str,
+    text: &str,
+    ms: Option<u32>,
+) {
+    let Some(kind) = notice::kind(kind) else {
+        return;
+    };
+    let seconds = ms.map(|ms| ms as f32 / 1000.0);
+    // SAFETY: on the game's thread, in the features' tick.
+    if let Some(id) = unsafe { notice::post(game.image(), kind, title, text, seconds) } {
+        state.notices.retain(|(_, _, old)| *old != id);
+        state.notices.push((kind.name, kind.ty, id));
+        // The newest are kept; the game drops the old ones itself.
+        if state.notices.len() > 32 {
+            state.notices.remove(0);
+        }
+    }
+}
+
+/// Take the notices posted down: of one kind, or all.
+fn take_notices_down(game: &Game, state: &mut State, kind: Option<&str>) {
+    let (down, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut state.notices)
+        .into_iter()
+        .partition(|(name, _, _)| kind.is_none_or(|kind| kind == *name));
+    state.notices = keep;
+    for (_, ty, id) in down {
+        game.run("_CLEAR_MESSAGE_REQUEST", &[json!(ty), json!(id)]);
+    }
+}
+
+/// A text object of lent label `slot`, as natives take it.
+fn text_of(game: &Game, slot: usize) -> Option<i64> {
+    let label = list_menu::label(slot)?;
+    game.int(
+        "_CREATE_LOCALIZED_TEXT",
+        &[json!(0), json!(label as i32), json!(0)],
+    )
+    .filter(|text| *text != 0)
+}
+
+/// Show the objective line, or take it down; whether the game took it.
+fn objective(game: &Game, text: Option<&str>) -> bool {
+    let image = game.image();
+    let Some(text) = text else {
+        game.run("_UILOG_CLEAR_CACHED_OBJECTIVE", &[]);
+        // SAFETY: on the game's thread, in the features' tick.
+        unsafe { list_menu::give_back(image, list_menu::OBJECTIVE_LABEL, 1) };
+        return true;
+    };
+    // SAFETY: as above.
+    if let Err(error) =
+        unsafe { list_menu::lend(image, list_menu::OBJECTIVE_LABEL, &[text.to_owned()]) }
+    {
+        tracing::warn!("the objective line: {error}");
+        return false;
+    }
+    let Some(handle) = text_of(game, list_menu::OBJECTIVE_LABEL) else {
+        tracing::warn!("the objective line: the game made no text");
+        return false;
+    };
+    game.run("UILOG_SET_CACHED_OBJECTIVE", &[json!(handle)])
+        && game.run("_UILOG_PRINT_CACHED_OBJECTIVE", &[json!(0)])
+}
+
+/// The interactions' game: natives and the title's text functions.
+struct Live<'g, 'a> {
+    game: &'g Game<'a>,
+}
+
+impl Backend for Live<'_, '_> {
+    fn locate(&mut self, target: &Target) -> Option<Located> {
+        let entity = match *target {
+            Target::Position(position) => {
+                return Some(Located {
+                    position,
+                    entity: None,
+                });
+            }
+            Target::Entity { id, .. } => {
+                registry::shared_local(romevi_session::entity::EntityId::new(u64::from(id))?)?
+            }
+            Target::Player { id, .. } => {
+                // SAFETY: on the game's thread, in the features' tick.
+                unsafe { registry::player_ped(self.game.image(), id) }?
+            }
+        };
+        if !self.game.valid(entity) {
+            return None;
+        }
+        let position = self.game.vector(
+            "GET_ENTITY_COORDS",
+            &[crate::game::entity(entity), json!(true)],
+        )?;
+        Some(Located {
+            position,
+            entity: Some(entity),
+        })
+    }
+
+    fn make(&mut self, item: &Interaction, at: &Located, as_prompt: bool) -> Option<Handle> {
+        let game = self.game;
+        let image = game.image();
+        if as_prompt {
+            let handle = game.int("_UI_PROMPT_REGISTER_BEGIN", &[])?;
+            let h = json!(handle);
+            let made = game.run("_UI_PROMPT_SET_TYPE", &[h.clone(), json!(7)])
+                && game.run("_UI_PROMPT_SET_TYPE", &[h.clone(), json!(17)])
+                && game.run("_UI_PROMPT_SET_CONTROL_ACTION", &[h.clone(), json!(USE)])
+                && game.run("_UI_PROMPT_SET_STANDARD_MODE", &[h.clone(), json!(0)])
+                // SAFETY: on the game's thread, in the features' tick.
+                && unsafe { prompt::set_words(image, handle as i32, &item.label) }
+                && game.run("_UI_PROMPT_REGISTER_END", std::slice::from_ref(&h));
+            if !made {
+                game.run("_UI_PROMPT_DELETE", &[h]);
+                return None;
+            }
+            return Some(Handle::Prompt(handle as i32));
+        }
+        let (position, entity, offset) = match (&item.target, at.entity) {
+            (Target::Position(position), _) => (*position, Value::Null, [0.0; 3]),
+            (Target::Entity { offset, .. } | Target::Player { offset, .. }, Some(entity)) => {
+                ([0.0; 3], crate::game::entity(entity), *offset)
+            }
+            _ => return None,
+        };
+        let id = game.int(
+            "_REGISTER_STANDALONE_INTERACTION",
+            &[
+                json!(interaction::PLAIN as i32),
+                crate::game::motion::vector(position),
+                entity,
+                crate::game::motion::vector(offset),
+                json!(false),
+                json!(false),
+                json!(0),
+                json!(false),
+            ],
+        )? as i32;
+        if id == 0 {
+            return None;
+        }
+        let i = json!(id);
+        // SAFETY: on the game's thread, in the features' tick.
+        let made = unsafe { interaction::set_words(image, id, &item.label) }
+            && (item.hold == 0
+                || game.run(
+                    "_SET_PLAYER_ACTION_PROMPT_HOLD_TIMING",
+                    &[i.clone(), json!(0), json!(item.hold)],
+                ))
+            && game.run(
+                "_SET_PLAYER_ACTION_PROMPT_INTERACT_DISTANCE",
+                &[i.clone(), json!(item.radius)],
+            )
+            && game.run("_GRANT_INTERACTION", std::slice::from_ref(&i));
+        if !made {
+            game.run("_UNREGISTER_STANDALONE_INTERACTION", &[i]);
+            return None;
+        }
+        Some(Handle::Interaction(id))
+    }
+
+    fn remove(&mut self, handle: Handle) {
+        match handle {
+            Handle::Interaction(id) => self
+                .game
+                .run("_UNREGISTER_STANDALONE_INTERACTION", &[json!(id)]),
+            Handle::Prompt(handle) => self.game.run("_UI_PROMPT_DELETE", &[json!(handle)]),
+        };
+    }
+
+    fn alive(&mut self, handle: Handle) -> bool {
+        match handle {
+            Handle::Interaction(id) => self.game.bool("IS_PLAYER_CONTROL_ON", &[json!(id)]),
+            Handle::Prompt(handle) => self.game.bool("_UI_PROMPT_IS_VALID", &[json!(handle)]),
+        }
+    }
+
+    fn down(&mut self, handle: Handle) -> bool {
+        match handle {
+            Handle::Interaction(id) => self
+                .game
+                .bool("_GET_HAS_INTERACTION_BEEN_COMPLETED", &[json!(id)]),
+            Handle::Prompt(handle) => self.game.bool("_UI_PROMPT_IS_PRESSED", &[json!(handle)]),
+        }
+    }
+}
+
+/// The game's list menu.
+struct List<'g, 'a> {
+    game: &'g Game<'a>,
+}
+
+impl<'g, 'a> List<'g, 'a> {
+    fn new(game: &'g Game<'a>) -> Self {
+        Self { game }
+    }
+
+    fn take_down(&self) {
+        self.game.run("_CLOSE_LIST_MENU", &[]);
+        self.game.run("_TASK_CLEAR_LIST_MENU_ITEMS", &[]);
+    }
+}
+
+impl Screen for List<'_, '_> {
+    fn show(
+        &mut self,
+        rows: &[Shown],
+        highlight: usize,
+        at: Option<[f32; 3]>,
+    ) -> Result<(), String> {
+        let (game, image) = (self.game, self.game.image());
+        self.take_down();
+        let mut words = Vec::new();
+        for row in rows {
+            words.push(row.text.clone());
+            words.extend(row.subtext.clone());
+        }
+        // SAFETY: on the game's thread, in the features' tick.
+        unsafe { list_menu::lend(image, 0, &words) }?;
+        let failed = |why: String| {
+            self.take_down();
+            // SAFETY: as above.
+            unsafe { list_menu::give_back(image, 0, list_menu::MENU_LABELS) };
+            Err(why)
+        };
+        let mut slot = 0;
+        for (index, row) in rows.iter().enumerate() {
+            let Some(text) = text_of(game, slot) else {
+                return failed(format!("row {index}: the game made no text"));
+            };
+            slot += 1;
+            let flags = [json!(true), json!(true), json!(true), json!(-1)];
+            let inserted = match &row.subtext {
+                Some(_) => {
+                    let Some(subtext) = text_of(game, slot) else {
+                        return failed(format!("row {index}: the game made no second line"));
+                    };
+                    slot += 1;
+                    let mut args = vec![json!(text), json!(subtext)];
+                    args.extend(flags);
+                    game.run("_INSERT_LIST_MENU_ITEM_WITH_SUBTEXT", &args)
+                }
+                None => {
+                    let mut args = vec![json!(text)];
+                    args.extend(flags);
+                    game.run("_INSERT_LIST_MENU_ITEM", &args)
+                }
+            };
+            if !inserted {
+                return failed(format!("row {index}: the game took no row"));
+            }
+            if !row.enabled {
+                game.run(
+                    "_UPDATE_LIST_MENU_ITEM_STATE",
+                    &[json!(false), json!(index)],
+                );
+            }
+        }
+        game.run("_SET_ENTITY_LIST_MENU_HIGHLIGHT", &[json!(highlight)]);
+        let at = crate::game::motion::vector(at.unwrap_or_default());
+        if !game.run("_OPEN_LIST_MENU_AT_COORDS", &[at, json!(0.0), json!(0)]) {
+            return failed("the menu did not open".into());
+        }
+        Ok(())
+    }
+
+    fn highlight(&mut self, row: usize) {
+        self.game
+            .run("_SET_ENTITY_LIST_MENU_HIGHLIGHT", &[json!(row)]);
+    }
+
+    fn close(&mut self) {
+        self.take_down();
+        // SAFETY: on the game's thread, in the features' tick.
+        unsafe { list_menu::give_back(self.game.image(), 0, list_menu::MENU_LABELS) };
+    }
+
+    fn pressed(&mut self) -> Option<Button> {
+        [
+            (MENU_UP, Button::Up),
+            (MENU_DOWN, Button::Down),
+            (MENU_ACCEPT, Button::Accept),
+            (MENU_CANCEL, Button::Back),
+        ]
+        .into_iter()
+        .find(|(action, _)| {
+            self.game
+                .bool("IS_CONTROL_JUST_PRESSED", &[json!(0), json!(action)])
+        })
+        .map(|(_, button)| button)
+    }
+
+    fn busy(&mut self) -> bool {
+        crate::prompts::native_ui() & GAME_SCREENS != 0
+    }
+
+    fn hold_controls(&mut self) {
+        for action in HELD {
+            self.game.run(
+                "DISABLE_CONTROL_ACTION",
+                &[json!(0), json!(action), json!(true)],
+            );
+        }
+    }
+
+    fn card(&mut self, title: &str, text: &str) {
+        if let Some(card) = notice::kind("card") {
+            // SAFETY: on the game's thread, in the features' tick.
+            unsafe { notice::post(self.game.image(), card, title, text, None) };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_ui_packets_are_taken() {
+        assert!(ours(&ToClient::UiObjective { text: None }));
+        assert!(ours(&ToClient::UiMenuClose { serial: 1 }));
+        assert!(!ours(&ToClient::Cancel {
+            resource: "a".into(),
+            task: 1
+        }));
+    }
+}

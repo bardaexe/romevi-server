@@ -53,7 +53,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     });
     frame::install(image, tick).map_err(|e| e.to_string())?;
     // A native that faults may hold the game's native lock: the game ends, naming it.
-    romevi_game::natives::on_fault(crate::natives::native_fault);
+    romevi_game::natives::on_fault(crate::game::natives::native_fault);
     // The game's own bug a resource's `GET_CLOSEST_VEHICLE` would reach is repaired, hooks or not.
     match romevi_game::repair::install(image) {
         0 => tracing::info!("GET_CLOSEST_VEHICLE is repaired for vehicles without seats"),
@@ -111,7 +111,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     crate::prompts::install(image);
     // The game hooks only when the switch says so; without them the game runs unpatched.
     if settings::switch(settings::GAME_HOOKS) {
-        crate::hits::install(image);
+        crate::combat::hits::install(image);
     }
     tracing::info!(
         "ROME VI attached: game {:#x} ({} bytes)",

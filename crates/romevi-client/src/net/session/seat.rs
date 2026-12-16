@@ -1,0 +1,99 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The seat on the server: what the game joined with, and how it joins again when the seat is gone.
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+use romevi_session::{Connection, PLAYER_ROLE};
+
+use crate::platform::launcher::{self, Joined, Link, Request};
+
+use super::thread::trust;
+
+/// Why joining failed: no key to trust the server by, or the server's answer.
+pub(super) enum Entry {
+    /// The words for the player.
+    Trust(String),
+    Session(romevi_session::Error),
+}
+
+/// What the game joined the server with, and how it joins again when its seat is gone.
+pub(super) struct Seat {
+    pub(super) link: Link,
+    /// Requests to the launcher are numbered, and the numbers only go up.
+    pub(super) counter: Arc<std::sync::atomic::AtomicU64>,
+    pub(super) server: String,
+    pub(super) address: SocketAddr,
+    /// The launcher's lease the game is on the server with, given back when it leaves.
+    pub(super) lease: Option<String>,
+}
+
+impl Seat {
+    fn next(&self) -> u64 {
+        self.counter.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    /// Ask the launcher to sign in to the server and open its lease.
+    pub(super) fn ask(&self) -> Result<Joined, launcher::Error> {
+        let reply = self.link.request(
+            self.next(),
+            &Request::Join {
+                address: self.server.clone(),
+                role: PLAYER_ROLE.into(),
+            },
+        )?;
+        serde_json::from_value(reply).map_err(|_| launcher::Error::Protocol)
+    }
+
+    /// Join with what the launcher gave, trusting the server by the key it gave; the lease is
+    /// kept while on the server, and given back when the join fails.
+    pub(super) fn enter(&mut self, joined: Joined) -> Result<Connection, Entry> {
+        let trust = match trust(self.address, joined.key.as_deref()) {
+            Ok(trust) => trust,
+            Err(message) => {
+                self.give_back(joined.lease);
+                return Err(Entry::Trust(message));
+            }
+        };
+        match Connection::join_with_launcher(
+            self.address,
+            trust,
+            &joined.name,
+            "",
+            joined.ticket.as_deref(),
+            joined.lease.as_deref(),
+        ) {
+            Ok(connection) => {
+                let before = std::mem::replace(&mut self.lease, joined.lease);
+                self.give_back(before);
+                Ok(connection)
+            }
+            Err(error) => {
+                self.give_back(joined.lease);
+                Err(Entry::Session(error))
+            }
+        }
+    }
+
+    /// The seat is gone: join again as a new player, with a new sign-in and lease (and the
+    /// server's key as the portal lists it now).
+    pub(super) fn join_again(&mut self) -> Result<Connection, Entry> {
+        let joined = self.ask().map_err(|error| {
+            tracing::warn!("the launcher could not join again: {error}");
+            Entry::Session(romevi_session::Error::Io(std::io::Error::other(
+                "the launcher could not join",
+            )))
+        })?;
+        self.enter(joined)
+    }
+
+    /// Give a lease back to the launcher.
+    pub(super) fn give_back(&self, lease: Option<String>) {
+        if let Some(lease) = lease {
+            let _ = self.link.request(self.next(), &Request::Leave { lease });
+        }
+    }
+}

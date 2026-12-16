@@ -6,7 +6,6 @@
 
 exempt = [
     "crates/romevi-client/src/prompts/**",
-    "crates/romevi-client/src/ui/mod.rs",
     "crates/romevi-client/src/gameui/mod.rs",
 ]
 
@@ -17,64 +16,10 @@ size = 105
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/blasts.rs"
-what = "file"
-size = 816
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/blasts.rs"
-what = "fn decide"
-size = 102
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/blasts.rs"
-what = "fn tick"
-size = 89
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "file"
-size = 706
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn blit"
-size = 80
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn new"
-size = 103
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn present"
-size = 87
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn upload"
-size = 119
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/fight.rs"
-what = "fn tick"
-size = 102
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/frame/schedule.rs"
 what = "fn tick"
 size = 83
-reason = "today"
+reason = "the per-frame order, in one place and pinned (docs/design/refactor/pins/frame.txt)"
 
 [[exception]]
 path = "crates/romevi-client/src/game/local.rs"
@@ -89,93 +34,39 @@ size = 95
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/hits.rs"
-what = "fn tick"
-size = 124
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/notice.rs"
-what = "fn paint"
-size = 83
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/nui.rs"
-what = "file"
-size = 1226
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/nui.rs"
-what = "fn listen"
-size = 76
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/nui.rs"
-what = "fn run"
-size = 244
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/pages.rs"
-what = "fn talk"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "file"
-size = 697
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "fn play"
-size = 145
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "fn run"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "fn turn"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "file"
-size = 779
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "fn frame"
-size = 85
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "fn run"
-size = 106
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "fn write"
-size = 100
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/ui/interactions.rs"
+path = "crates/romevi-client/src/gameui/interactions.rs"
 what = "fn step"
 size = 95
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/compose/device.rs"
+what = "fn new"
+size = 103
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/compose/draw.rs"
+what = "fn blit"
+size = 80
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/compose/draw.rs"
+what = "fn present"
+size = 87
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/compose/upload.rs"
+what = "fn upload"
+size = 119
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/notice.rs"
+what = "fn paint"
+size = 83
 reason = "today"
 
 [[exception]]
@@ -200,7 +91,7 @@ reason = "today"
 path = "crates/romevi-client/src/world/places/holds.rs"
 what = "fn holds"
 size = 156
-reason = "today"
+reason = "one pass over the holders, each held or let go in the same frame; its steps share the pass's state"
 
 [[exception]]
 path = "crates/romevi-client/src/world/spawn/environment.rs"

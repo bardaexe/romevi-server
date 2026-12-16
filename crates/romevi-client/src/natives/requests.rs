@@ -12,9 +12,9 @@ use romevi_session::natives;
 use romevi_session::packet::ToServer;
 use serde_json::Value;
 
-use super::execute::execute;
-use super::fault::described;
-use super::handles::{player_ped, shared_local};
+use crate::game::natives::{described, execute};
+use crate::world::registry::{player_ped, shared_local};
+
 use super::trace::TRACE;
 
 /// Calls kept for the next frames; more are refused.
@@ -25,13 +25,13 @@ const PER_FRAME: usize = 256;
 const ANSWERS: usize = 4096;
 
 /// Who asked, when a server does not say (one from before resources were named).
-pub(super) const SERVER: &str = "a resource of the server";
+pub(crate) const SERVER: &str = "a resource of the server";
 
-pub(super) struct Request {
-    pub(super) id: u64,
-    pub(super) name: String,
-    pub(super) args: Vec<Value>,
-    pub(super) resource: Option<String>,
+pub(crate) struct Request {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) args: Vec<Value>,
+    pub(crate) resource: Option<String>,
 }
 
 static QUEUE: Mutex<VecDeque<Request>> = Mutex::new(VecDeque::new());
@@ -100,7 +100,7 @@ pub fn clear() {
 }
 
 /// Find what a request names: everything that can be refused before the call is laid out.
-pub(super) fn find(request: &Request) -> Result<&'static natives::Native, String> {
+pub(crate) fn find(request: &Request) -> Result<&'static natives::Native, String> {
     natives::table()
         .find(&request.name)
         .ok_or_else(|| "this game build has no such native".to_owned())

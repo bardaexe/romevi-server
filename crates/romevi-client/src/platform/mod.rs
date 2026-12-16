@@ -7,5 +7,7 @@
 pub(crate) mod fatal;
 pub mod launcher;
 pub(crate) mod log;
+pub mod session;
 pub mod settings;
 pub mod storage;
+pub(crate) mod telemetry;

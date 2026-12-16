@@ -11,6 +11,8 @@ use romevi_game::holds::Holder;
 use romevi_game::image::Image;
 use romevi_game::script;
 use romevi_session::features::Features;
+
+use crate::platform::session::Session;
 use serde_json::json;
 
 /// How often the story's holds are read (and released again).
@@ -187,7 +189,7 @@ pub(crate) unsafe fn holds(image: &Image) {
     let Some(features) = romevi_session::features::current() else {
         return;
     };
-    if !crate::frame::session().is_some_and(crate::session::Session::in_world) {
+    if !crate::platform::session::session().is_some_and(Session::in_world) {
         return;
     }
     let Ok(mut state) = HOLDS.lock() else {
@@ -267,7 +269,7 @@ pub(crate) unsafe fn holds(image: &Image) {
         };
         let outcome = unsafe {
             script::within(image, &thread, || {
-                crate::natives::run(image, HOLD, &[json!(holder.category), json!(false)])
+                crate::game::natives::run(image, HOLD, &[json!(holder.category), json!(false)])
             })
         };
         match outcome {

@@ -30,8 +30,8 @@ pub const SWITCHES: [(&str, &str); 12] = [
     // runtime's prompts as they are.
     (KEY_PROMPTS, "1"),
     // Every interaction at a place is a button prompt rather than the game's interaction
-    // (`crate::ui`): for trying which looks right.
-    (crate::ui::POSITION_PROMPTS, "0"),
+    // (`crate::gameui`): for trying which looks right.
+    (crate::gameui::POSITION_PROMPTS, "0"),
 ];
 
 /// The switch that installs the game hooks. Off unless the launcher turns it on.

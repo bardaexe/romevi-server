@@ -246,7 +246,7 @@ carry a secret only that page is given, and to nothing in the game.
 
 The program reads nothing of the player's. There is no web server and no socket: the
 engine asks the program about every request before it makes it (`romevi-nui/src/web.rs`),
-and a file of a page is read by the game (`romevi-client/src/nui.rs`), only if the page
+and a file of a page is read by the game (`romevi-client/src/pages/host/`), only if the page
 shown lists it, checked against its hash, and handed over the program's pipe. Everything
 else is refused:
 

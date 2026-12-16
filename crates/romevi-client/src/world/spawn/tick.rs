@@ -90,7 +90,7 @@ pub(super) unsafe fn give(image: &Image, ped: &Value, weapon: u32) -> Result<(),
             );
             let (native, args) = select(ped, weapon);
             // SAFETY: the caller's promise.
-            unsafe { crate::natives::run(image, native, &args) }.map(|_| ())
+            unsafe { crate::game::natives::run(image, native, &args) }.map(|_| ())
         }
     }
 }
@@ -118,7 +118,7 @@ pub(super) unsafe fn giving(image: &Image) {
     }
     let (native, args) = select(ped, *weapon);
     // SAFETY: the caller's promise.
-    if let Err(error) = unsafe { crate::natives::run(image, native, &args) } {
+    if let Err(error) = unsafe { crate::game::natives::run(image, native, &args) } {
         tracing::info!("weapon {weapon:08X} not put in hand: {error}");
     }
     *giving = None;
@@ -173,7 +173,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     let mut batch = batch.into_iter();
     while let Some(order) = batch.next() {
         // SAFETY: the caller's promise, passed on.
-        let done = unsafe { crate::natives::run(image, "PLAYER_PED_ID", &[]) }
+        let done = unsafe { crate::game::natives::run(image, "PLAYER_PED_ID", &[]) }
             .and_then(|results| {
                 results
                     .into_iter()
@@ -187,7 +187,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
                 _ => {
                     for (native, args) in steps(&order, &ped) {
                         // SAFETY: as above.
-                        unsafe { crate::natives::run(image, native, &args) }?;
+                        unsafe { crate::game::natives::run(image, native, &args) }?;
                     }
                     Ok(())
                 }
@@ -195,12 +195,14 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
         match (done, order) {
             (Ok(()), Order::Spawn { token, .. }) => {
                 tracing::info!("placed at the spawn the server chose");
-                decided(crate::telemetry::decision::RESPAWN);
+                decided(crate::platform::telemetry::decision::RESPAWN);
                 if let Ok(mut done) = DONE.lock() {
                     done.push(token);
                 }
             }
-            (Ok(()), Order::Teleport { .. }) => decided(crate::telemetry::decision::POSITION_SET),
+            (Ok(()), Order::Teleport { .. }) => {
+                decided(crate::platform::telemetry::decision::POSITION_SET)
+            }
             (Ok(()), Order::Weapon { .. } | Order::Armour { .. }) => {}
             // Not in the world yet: this order and those after it are tried again next frame.
             (Err(error), order) => {
@@ -214,12 +216,14 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
 
 /// Telemetry: the server decided `decision` about this player.
 pub(super) fn decided(decision: u16) {
-    use crate::telemetry::{Entity, Record};
-    let player = crate::frame::session().and_then(|session| match session.status() {
-        crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
+    use crate::platform::telemetry::{Entity, Record};
+    let player = crate::platform::session::session().and_then(|session| match session.status() {
+        crate::platform::session::Status::Online { player } => {
+            Some(romevi_session::PlayerId::new(player))
+        }
         _ => None,
     });
-    crate::telemetry::record(Record::Decision {
+    crate::platform::telemetry::record(Record::Decision {
         decision,
         entity: player.map_or(Entity::None, Entity::Player),
         weapon: 0,

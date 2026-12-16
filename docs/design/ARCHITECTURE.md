@@ -139,16 +139,18 @@ world's: `hub.dispatch` runs after it is let go.
 src/
   lib.rs
   attach/       the four `extern "C"` entry points, setup, tick
-  platform/     settings.rs (every environment read), storage, log, fatal, launcher
-  frame/        schedule.rs (the per-frame order, in one place), snapshot, free_roam, probe
+  platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
+                (what the frame and the session thread share), telemetry (the records)
+  frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
-  natives/      natives the server runs in this game
+  natives/      natives the server runs in this game (their queue and trace; running one is
+                game/natives/)
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, others/,
                 vehicles/, peds/, objects/, streets/, places/, indoors
   combat/       fight, hits, blasts/
-  net/          session/, reconnect, telemetry/
+  net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt
   ingame/       mailbox, scripts
   gameui/       mod.rs (GPL), menu, runner, interactions
@@ -157,16 +159,21 @@ src/
 
 | Module | May use |
 |---|---|
-| `platform` | nothing of the crate |
+| `platform` | nothing of the crate (exception: `settings.rs` names the GPL game UI's setting `gameui::POSITION_PROMPTS`) |
 | `game` | `platform` |
 | `natives` | `platform`, `game`, `world::registry` |
-| `world` | `platform`, `game`; across its features only `registry` |
-| `combat` | `platform`, `game`, `world::registry` |
-| `ingame`, `gameui`, `prompts` | `platform`, `game`, `world::registry` |
-| `pages` | `platform`, `ingame`, `prompts` |
+| `world` | `platform`, `game`; across its features only `registry` (exception: `streets` adopts and reads `vehicles` and `peds`); `mod.rs` (the session's lists) also the steps of `combat` and `gameui` it calls in their old order |
+| `combat` | `platform`, `game`, `world::registry` (exception: the fight tells `world::others` a death and `world::peds` damage) |
+| `ingame` | `platform`, `game`, `world::registry` (exception: the mailbox answers pages through `pages::host`) |
+| `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
+| `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
 | `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui` |
 | `frame` | everything above |
 | `attach` | everything |
+
+Each exception is written in `scripts/layers/romevi-client.toml` with its reason; removing one
+means changing which side calls which, a change of behaviour, so they stay until such a change is
+made for its own sake.
 
 `std::env::var` is read only in `platform/settings.rs`, `platform/launcher.rs` and `attach/`. The
 order of the per-frame steps (streets before vehicles before peds before objects before others;
@@ -321,6 +328,53 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/world/spawn.rs` (`steps`, `select`, `guid`, `give`, `giving`, `waits`, `keep`, `tick`, `decided`) | `romevi-client/src/world/spawn/tick.rs` |
 | `romevi-client/src/world/spawn.rs` (`RECEIVED`, `Reading`, `reading`, `time_of_day`, `SET_AT`, `SET_EVERY`, `CLOCK_RATE`, `clock`, `environment`) | `romevi-client/src/world/spawn/environment.rs` |
 | `romevi-client/src/world/spawn.rs` (tests) | `romevi-client/src/world/spawn/tests.rs` |
+| `romevi-client/src/fight.rs` | `romevi-client/src/combat/fight.rs` |
+| `romevi-client/src/hits.rs` | `romevi-client/src/combat/hits.rs` |
+| `romevi-client/src/blasts.rs` (module doc) | `romevi-client/src/combat/blasts/mod.rs` (`crate::combat::blasts::{tick, observe, orders, claims, hooks_status, clear}`) |
+| `romevi-client/src/blasts.rs` (`EXPLOSION`, `PROJECTILE`, `FIRE`, `REFUSED`, `KEPT`, `Order`, `Claim`, `Pending`, `ORDERS`, `CLAIMS`, `HOOKS_TOLD`, `vec3`, `read`, `orders`, `claim`, `claims`, `hooks_status`, `clear`) | `romevi-client/src/combat/blasts/orders.rs` |
+| `romevi-client/src/blasts.rs` (`LAUNCHES`, `MEASURE_FRAMES`, `ASSUMED_SPEED`, `LAUNCH_LIFE`, `SPREAD_REACH`, `SPREAD_TIME`, `CHAIN_REACH`, `CHAIN_TIME`, `KNOWN`, `LOCAL`, `BURNING`, `distance`, `length`, `Followed`, `Flying`, `Local`) | `romevi-client/src/combat/blasts/local.rs` |
+| `romevi-client/src/blasts.rs` (`Sighting`, `sightings`, `decide`, `measure`, `observe`, `claimed_vehicle`, `record_claim`, `burning_code`) | `romevi-client/src/combat/blasts/claims.rs` |
+| `romevi-client/src/blasts.rs` (`COPY_RANGE`, `COPY_LIFE`, `vector`, `entity_of`, `tick`, `explosion_args`, `copy_args`, `explode`, `fly`, `ignite`) | `romevi-client/src/combat/blasts/tick.rs` |
+| `romevi-client/src/blasts.rs` (tests) | `romevi-client/src/combat/blasts/tests.rs` |
+| `romevi-client/src/session.rs` (module doc) | `romevi-client/src/net/session/mod.rs` (`romevi_client::session` is `platform::session`, with `Session` and `Status`) |
+| `romevi-client/src/session.rs` (`Status`, `State`, `Session`, `clock`, the `Session` methods the frame and the thread share: `publish`, `free_roam`, `free_roam_failed`, `others`, `entities`, `sample_age`, `shown_at`, `in_world`, `roster`, `status`, `leave`, `end`, `take_ending`, `set_status`, `pose`, `set_in_world`, `story`) | `romevi-client/src/platform/session.rs` (every layer reads the session's status here) |
+| `romevi-client/src/frame/schedule.rs` (`SESSION`, `session`) | `romevi-client/src/platform/session.rs` (`crate::platform::session::{SESSION, session}`) |
+| `romevi-client/src/session.rs` (`PING_EVERY`, `UPDATE_LAUNCHER`, `trust`, `unreachable`, `Session::{start, run, reconnect, get_back}`, `resolve`) | `romevi-client/src/net/session/thread.rs` |
+| `romevi-client/src/session.rs` (`SYNC_EVERY`, `LISTEN_AGAIN`, `Session::play`, `final_error`) | `romevi-client/src/net/session/play.rs` |
+| `romevi-client/src/session.rs` (`ROSTER_EVERY`, `Session::received`, `VIEWS_EVERY`, `UNREAD_IN_A_ROW`, `Line`, `ViewLog`, `turn`, `changed_bucket`) | `romevi-client/src/net/session/inbox.rs` |
+| `romevi-client/src/session.rs` (`Entry`, `Seat`) | `romevi-client/src/net/session/seat.rs` |
+| `romevi-client/src/session.rs` (tests) | `romevi-client/src/net/session/tests.rs` |
+| `romevi-client/src/reconnect.rs` | `romevi-client/src/net/reconnect.rs` |
+| `romevi-client/src/telemetry.rs` (module doc) | `romevi-client/src/net/telemetry/mod.rs` (`crate::net::telemetry::start`) |
+| `romevi-client/src/telemetry.rs` (`MAX_RECORDS`, `PLAYER`, `player_allows`, `consent_answer`, `off`, `Entity`, `act`, `decision`, `Record`, `LIMIT`, `within`, `Record::valid`, `Recorder`, `RECORDER`, `allowed`, `push`, `record`, `actions`) | `romevi-client/src/platform/telemetry.rs` (every layer records: `crate::platform::telemetry::{record, Record, Entity, decision}`) |
+| `romevi-client/src/telemetry.rs` (`POSITION_EVERY_MS`, `frame`) | `romevi-client/src/frame/telemetry.rs` |
+| `romevi-client/src/telemetry.rs` (`Record::{players, write}`, `Header`, `batch`, `uuid`, `clock_unix_ms`, `parse_uuid`) | `romevi-client/src/net/telemetry/write.rs` |
+| `romevi-client/src/telemetry.rs` (`BATCH_EVERY`, `BATCH_RECORDS`, `MAX_SPAN_MS`, `KEPT_BATCHES`, `BACKOFF`, `RENEW_BEFORE`, `CONTENT_TYPE`, `PLAYER_VARIABLE`, `CONSENT_EVERY`, `token_server`, `Token`, `Sender`, `Sent`, `start`, `Stop`, `take_records`, `run`, `split`) | `romevi-client/src/net/telemetry/send.rs` |
+| `romevi-client/src/telemetry.rs` (tests) | `romevi-client/src/net/telemetry/tests.rs` |
+| `romevi-client/src/nui.rs` (module doc, `HOST`, `HOST_FOLDER`) | `romevi-client/src/pages/host/mod.rs` (`crate::pages::host`, still `romevi_client::nui`; it names the public items of the files below) |
+| `romevi-client/src/nui.rs` (`Input`, `KEYBOARD`, `POINTER`, `Polled`, `ESCAPE`, `ESCAPE_HOLD`, `EscapeHold`, `kept_from_game`, `changes`, `keys_for_functions`, `input`) | `romevi-client/src/pages/host/input.rs` |
+| `romevi-client/src/nui.rs` (`Builtin`, `BUILTIN_SERVER`, `show_builtin`, `remove_builtin`) | `romevi-client/src/pages/host/builtin.rs` |
+| `romevi-client/src/nui.rs` (`RESTARTS` … `QUIT`, `Arrivals`, `restart_for_network`, `settle`, `Heard`, `Health`, `seconds`, `judge`, `Failure`, `exit_name`, `Backoff`, `is_input`, `rest`, `Ended`, `supervise`) | `romevi-client/src/pages/host/watchdog.rs` |
+| `romevi-client/src/nui.rs` (`Out`, `Shown`, `Nui`, `NUI`, `nui`, `start`, `follow_sound`, `host_path`, `launch`, `Nui::{wants_network, run, out, send, refocus}`, `listen`) | `romevi-client/src/pages/host/process.rs` |
+| `romevi-client/src/nui.rs` (`release_focus`, `Nui::let_go`, `released`, `focused`, `picture`) | `romevi-client/src/pages/host/focus.rs` |
+| `romevi-client/src/nui.rs` (`page`, `unload`, `pages`, `deliver`, `callbacks`, `fail`) | `romevi-client/src/pages/host/talk.rs` (one more file than the plan's: what the server and the pages say to each other) |
+| `romevi-client/src/nui.rs` (tests) | `romevi-client/src/pages/host/tests.rs` |
+| `romevi-client/src/compose.rs` (module doc, `Present`, `VERSION`) | `romevi-client/src/pages/compose/mod.rs` (`crate::pages::compose`, still `romevi_client::compose`) |
+| `romevi-client/src/compose.rs` (`SHADER`, `VIEWS`, `Pipelines`, `Texture`, `Compose`, `COMPOSE`, `BROKEN`, `compile`, `Compose::new`, `Pipelines::get`, `transition`) | `romevi-client/src/pages/compose/device.rs` |
+| `romevi-client/src/compose.rs` (`UPLOADS`, `Uploads`, `copy_rows`, `upload`) | `romevi-client/src/pages/compose/upload.rs` |
+| `romevi-client/src/compose.rs` (`DRAWN`, `FRAMES`, `drawn_lately`, `present`, `Compose::{draw, draw_notice, blit}`) | `romevi-client/src/pages/compose/draw.rs` |
+| `romevi-client/src/compose.rs` (tests) | `romevi-client/src/pages/compose/tests.rs` |
+| `romevi-client/src/pages.rs` | `romevi-client/src/pages/files.rs` (`crate::pages::files::{Pages, deliver}`) |
+| `romevi-client/src/notice.rs` | `romevi-client/src/pages/notice.rs` |
+| `romevi-client/src/profile_prompt.rs` | `romevi-client/src/pages/profile_prompt.rs` |
+| `romevi-client/src/ui/mod.rs` (GPL) | `romevi-client/src/gameui/mod.rs` (whole, unchanged; GPL paths in `LICENSE`, `NOTICE.md`, `CONTRIBUTING.md`, `scripts/license-map.toml`) |
+| `romevi-client/src/ui/menu.rs`, `runner.rs`, `interactions.rs` | `romevi-client/src/gameui/menu.rs`, `runner.rs`, `interactions.rs` |
+| `romevi-client/src/ingame.rs` | `romevi-client/src/ingame/mailbox.rs` (`crate::ingame::mailbox`) |
+| `romevi-client/src/scripts.rs` | `romevi-client/src/ingame/scripts.rs` (`crate::ingame::scripts`) |
+| `romevi-client/src/natives/execute.rs`, `fault.rs`, `memory.rs` | `romevi-client/src/game/natives/execute.rs`, `fault.rs`, `memory.rs` (`crate::game::natives::{run, execute, check_lock, faulted, native_fault, described}`: running a native is the game's side, which every layer may reach) |
+| `romevi-client/src/natives/handles.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/world/registry.rs` (server id to game handle; the game UI and in-game functions reach it there) |
+| `romevi-client/src/net/reconnect.rs` (`seconds`, `lines`, `UNTIL`, `until`, `show`, `hide`, `notice`) | `romevi-client/src/pages/notice.rs` (the notice's state beside its drawing; `overdue` stays in `net/reconnect.rs`) |
+| `romevi-client/src/ingame/scripts.rs` (`register_logger`) | `romevi-client/src/platform/log.rs` (where in-game functions' `print` goes) |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

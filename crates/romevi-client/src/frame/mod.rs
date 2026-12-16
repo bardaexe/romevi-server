@@ -6,5 +6,6 @@
 mod free_roam;
 mod probe;
 mod schedule;
+pub(crate) mod telemetry;
 
-pub(crate) use schedule::{session, tick};
+pub(crate) use schedule::tick;

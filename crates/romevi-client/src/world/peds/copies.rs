@@ -14,7 +14,7 @@ use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
 use crate::game::{Game, entity as handle, making};
-use crate::telemetry::{self, Entity, Record};
+use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
 
 use super::orders::Relations;
@@ -121,7 +121,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
 }
 
 /// A server damage order for ped `id`: its health here, and at 0 its death (run inside
-/// `hooks::ordered`, by `crate::fight`).
+/// `hooks::ordered`, by `crate::combat::fight`).
 pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer: &Value) {
     let Ok(mut peds) = PEDS.lock() else { return };
     let Some(copy) = peds.copies.get_mut(&id) else {

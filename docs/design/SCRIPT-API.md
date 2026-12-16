@@ -1823,8 +1823,8 @@ goes: the scripts, their events, their download, their host.
 | `crates/romevi-script/src/surface.rs` | `legacy_client`. | The server and in-game probes, rewritten for classes. |
 | `crates/romevi-script/src/natives.rs` | `install_client`: a global per native in two spellings. | The signature model and the `Native` tables. |
 | `crates/romevi-script/src/manifest.rs` | `client_scripts`, `legacy_client_scripts`, the lists of ignored keys. | The eight keys of section 6. |
-| `crates/romevi-client/src/scripts.rs` | The client-script half: `Scripts`, `Network`, `Host`. | `Functions`: running in-game functions. |
-| `crates/romevi-client/src/ingame.rs` | `Taker::Legacy`, `Frame.legacy`. | The rest. |
+| `crates/romevi-client/src/ingame/scripts.rs` | The client-script half: `Scripts`, `Network`, `Host`. | `Functions`: running in-game functions. |
+| `crates/romevi-client/src/ingame/mailbox.rs` | `Taker::Legacy`, `Frame.legacy`. | The rest. |
 | `crates/romevi-client/src/settings.rs` | `ROMEVI_SCRIPTS`. | `ROMEVI_SCRIPT_PLUGIN`. |
 | `crates/romevi-script-loader` | `host.rs`, `host/network.rs`, `host/runtime.rs`, `bin/romevi-script-player.rs`. | `lib.rs` (`Plugin`) and `functions.rs`. |
 | `crates/romevi-script-plugin` | The client-script operations (start, stop, event, tick) and `Runtime::new(Side::Client)`. | The in-game operations (define, forget, run, send, cancel, frame, callback). The C ABI goes from 2 to 3; `include/romevi_script.h` follows. |
@@ -2298,8 +2298,9 @@ Stream 3f (in-game functions) took these:
 - The in-game `Nui` is described in `ingame/nui.api.toml` as a class of the `ingame` side. When
   stream 3d's `Nui` arrives, that file becomes an `[[extend]]` of it, and 3d's class gains the
   `ingame` side.
-- Outside their own files, streams 3e and 3f touched `romevi-client/src/scripts.rs` (an in-game
-  run's API objects are found before the run starts), `classes.rs`, `class.lua`, `failure.rs`,
+- Outside their own files, streams 3e and 3f touched `romevi-client/src/ingame/scripts.rs` (an
+  in-game run's API objects are found before the run starts), `classes.rs`, `class.lua`,
+  `failure.rs`,
   `runtime.rs`, `surface.rs`, the phase-2 class files' tomls (their in-game members),
   `manifest.api.toml` (a link), and `romevi-api`'s `facts.rs`, `model.rs`, `classes.rs` and
   `luals.rs`.
