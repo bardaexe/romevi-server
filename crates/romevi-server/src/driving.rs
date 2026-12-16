@@ -733,7 +733,7 @@ impl Hub {
     }
 
     // Vehicles hurt and wrecked by the server. An explosion's damage to a shared vehicle is
-    // its simulating game's (its reports, and the explosion it claims: `blasts/orders.rs`);
+    // its simulating game's (its reports, and the explosion it claims: `app/ops/blasts/`);
     // these are for the server's own word.
 
     /// The vehicles within `radius` of `at`, with their distance.

@@ -25,7 +25,6 @@ mod resources;
 pub use resources::Assets;
 pub mod accounts;
 pub mod auth;
-mod blasts;
 mod buckets;
 pub mod config;
 mod datagrams;

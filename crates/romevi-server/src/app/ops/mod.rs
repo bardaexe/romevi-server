@@ -2,5 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The hub's operations on the world, until they are the world's own rules.
+pub(crate) mod blasts;
 pub(crate) mod fights;
 pub(crate) mod sync;

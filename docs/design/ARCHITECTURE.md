@@ -102,9 +102,9 @@ that list.
 | `reference`, `bin` | everything |
 
 Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
-`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the features (`vehicles`,
-`peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use those and never each
-other; `sync` and `mod.rs` use all of them. No file under `world/` names `Mutex`, `RwLock`,
+`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
+features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
+those and never each other; `sync` and `mod.rs` use all of them. No file under `world/` names `Mutex`, `RwLock`,
 `thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app` or
 `crate::resources`: time is an argument, which also keeps the tests free of real time.
 
@@ -288,3 +288,13 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/referee.rs`: `DAMAGE`, `REFUSED`, `PLAYER_DAMAGED`, `PLAYER_DIED`, `part`, `died` (and their two tests) | `src/world/fights/orders.rs` |
 | `romevi-server/src/referee.rs`: `Hub::{rewind_window, shot, judge_shot, set_player_health, reported_death}`, `watchers` | `src/app/ops/fights.rs`; its server tests `src/app/ops/fights/tests.rs` |
 | `romevi-server/src/referee.rs`: `Hub::send` | `src/app/dispatch.rs` |
+| `romevi-server/src/blasts.rs`: module documentation, the constants, `distance`, `finite`, `path_distance` | `src/world/blasts/mod.rs` |
+| `romevi-server/src/blasts.rs`: `Zone`, `Owned`, `Rules` | `src/world/blasts/rules.rs` |
+| `romevi-server/src/blasts.rs`: `Flight`, `Fire`, `Burn`, `Exposure`, `Book` and its book-keeping | `src/world/blasts/book.rs` |
+| `romevi-server/src/blasts.rs`: `Book::{claim, judge_explosion, judge_launch, expire_flights, judge_fire}` | `src/world/blasts/claims.rs` |
+| `romevi-server/src/blasts/kinds.rs` | `src/world/blasts/kinds.rs` |
+| `romevi-server/src/blasts/orders.rs`: `EXPLOSION`, `PROJECTILE`, `FIRE`, `REFUSED`, `id_or_zero`, `id_or_null`, `event`, `refuse` | `src/world/blasts/orders.rs` |
+| `romevi-server/src/blasts/orders.rs`: `Boom`, `Moment`, `vehicle_claim`, the hub's checks of a claimer | `src/app/ops/blasts/mod.rs` |
+| `romevi-server/src/blasts/orders.rs`: `Hub::{blast_claim, explosion_claim, launch_claim, fire_claim, burning_claim, hooks_said}` | `src/app/ops/blasts/claims.rs` |
+| `romevi-server/src/blasts/orders.rs`: `Hub::{fire_orders, explode, blast_harm, blast_order, exposure}` | `src/app/ops/blasts/effects.rs` |
+| `romevi-server/src/blasts/tests.rs` | the book's tests `src/world/blasts/tests.rs`; the server tests `src/app/ops/blasts/tests.rs` |

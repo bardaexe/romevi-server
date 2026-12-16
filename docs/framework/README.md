@@ -444,8 +444,9 @@ deaths, and the server's decisions (damage, death, refused hits).
 
 ## Explosions, projectiles and fire
 
-The server decides them (`romevi-server/src/blasts.rs`, `blasts/orders.rs`); the DLL's side is
-`romevi-client/src/blasts.rs`, fed by the game hooks (so only with `ROMEVI_GAME_HOOKS=1`):
+The server decides them (`romevi-server/src/world/blasts/`, with the hub's side in
+`app/ops/blasts/`); the DLL's side is `romevi-client/src/blasts.rs`, fed by the game hooks (so
+only with `ROMEVI_GAME_HOOKS=1`):
 
 - **Claims.** An explosion the hooks see that was not a server order and not a stand-in's is
   claimed (`PUSH`, `blast.explosion`, with the server's time of what the game was showing),

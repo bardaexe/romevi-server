@@ -45,7 +45,6 @@ reference = ["log", "config", "store", "world", "identity", "portal", "resources
 lib = "app"
 accounts = "store/accounts"
 auth = "identity/auth"
-blasts = "world/blasts"
 buckets = "world/buckets"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
@@ -95,8 +94,6 @@ edges = [
     "resources -> console",
     "resources -> reference",
     "store -> identity",
-    "world/blasts -> app",
-    "world/blasts -> world/vehicles",
     "world/buckets -> app",
     "world/buckets -> world",
     "world/buckets -> world/vehicles",

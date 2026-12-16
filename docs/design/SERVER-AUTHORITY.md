@@ -343,7 +343,7 @@ server checks basic sanity and the resources' rules (`SetExplosionAllowed`,
 `SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`), orders
 the other games in range to show it (`romevi:explosion` within 400 m, `romevi:projectile` near
 the path, `romevi:fire` within 250 m), and computes the damage from distance with its table by
-explosion type (`romevi-server/src/blasts/kinds.rs`), judged at the claimer's time within the
+explosion type (`romevi-server/src/world/blasts/kinds.rs`), judged at the claimer's time within the
 rewind window. Fires are kept 20 s and burn a player who comes near for 6 s. Damage goes as
 phase 1's orders with a `cause`; resources hear `romevi:explosion`, `romevi:projectile`,
 `romevi:fire`, and can make their own (`AddExplosion`, `StartFire`, `SetPlayerOnFire`). In the
@@ -352,7 +352,7 @@ thrower's stand-in, the orders carried out, and the local player's explosion and
 withheld for the server's.
 
 Phase 3 with vehicles: a claim may name a shared vehicle by id, and the registry decides it
-(`vehicle_claim` in `blasts/orders.rs`): only the game that simulates it may claim its
+(`vehicle_claim` in `app/ops/blasts/`): only the game that simulates it may claim its
 explosion or fire. The explosion makes it a wreck as that game has it, with no new generation
 (`Registry::wreck_reported`), and raises `romevi:vehicleDestroyed`; a simulating game's report
 that first shows it wrecked raises it too, and a wreck stays one. A vehicle's health is its
