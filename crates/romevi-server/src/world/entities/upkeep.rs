@@ -43,9 +43,45 @@ impl Registry {
         self.maintained = Some(now);
         // Who populates which cell of the streets: games whose cells changed are told.
         let mut happenings = self.streets.assign(players, &self.routing, streets);
+        self.unseat_gone(players, &mut happenings);
+        let nearby = Nearby::new(players, &self.routing);
+        let chosen = self.choose(&nearby, streets);
+        let round = Round {
+            now,
+            players,
+            nearby: &nearby,
+            abandon,
+            dead,
+        };
+        let mut removed = Vec::new();
+        // Hand-overs of the streets' own are not told to the resources: there are many.
+        let mut hushed = Vec::new();
+        let handed = happenings.len();
+        for entity in self.entities.values_mut() {
+            let at = entity.position();
+            if let Some(handover) = entity.hand_to(chosen.get(&entity.id).copied().flatten()) {
+                if entity.ambient() {
+                    hushed.push(handover);
+                } else {
+                    happenings.push(handover);
+                }
+            }
+            if let Some(reason) = round.age(entity, at, &mut happenings) {
+                removed.push((entity.id, reason));
+            }
+        }
+        hushed.extend(happenings[handed..].iter().cloned());
+        self.index(&hushed);
+        for (id, reason) in removed {
+            happenings.extend(self.take_out(id, reason));
+        }
+        happenings
+    }
+
+    /// Give up the seats of players who are not in the world, or not in the vehicle's routing
+    /// bucket (peds keep theirs while they exist).
+    fn unseat_gone(&mut self, players: &[Presence], happenings: &mut Vec<Happening>) {
         let active = |id: PlayerId| players.iter().any(|p| p.id == id && p.active);
-        // Seats of players who are not in the world, or not in the vehicle's routing bucket
-        // (peds keep theirs while they exist).
         let gone: Vec<PlayerId> = self
             .occupants
             .iter()
@@ -67,94 +103,6 @@ impl Registry {
                 });
             }
         }
-        let nearby = Nearby::new(players, &self.routing);
-        let chosen = self.choose(&nearby, streets);
-        let mut removed = Vec::new();
-        // Hand-overs of the streets' own are not told to the resources: there are many.
-        let mut hushed = Vec::new();
-        let handed = happenings.len();
-        for entity in self.entities.values_mut() {
-            let at = entity.position();
-            if let Some(handover) = entity.hand_to(chosen.get(&entity.id).copied().flatten()) {
-                if entity.ambient() {
-                    hushed.push(handover);
-                } else {
-                    happenings.push(handover);
-                }
-            }
-            // A taken pickup comes back when its time is up; one that does not come back goes.
-            if let Some(taken) = entity.pickup.taken {
-                match entity.pickup.respawn {
-                    None => {
-                        removed.push((entity.id, Removal::Collected));
-                        continue;
-                    }
-                    Some(after) if now.saturating_duration_since(taken) >= after => {
-                        entity.pickup.taken = None;
-                        if let Detail::Object(object) = &mut entity.detail {
-                            object.flags &= !object_flag::HIDDEN;
-                        }
-                        happenings.push(Happening::Respawned { entity: entity.id });
-                    }
-                    Some(_) => {}
-                }
-            }
-            // A dead ped lies there for the owner's time, unless a resource keeps it; so does a
-            // wreck of the streets.
-            if entity.dead() && (entity.kind == Kind::Ped || entity.ambient()) {
-                let since = *entity.dead_since.get_or_insert(now);
-                if !entity.kept()
-                    && dead.is_some_and(|after| now.saturating_duration_since(since) >= after)
-                {
-                    removed.push((entity.id, Removal::Dead));
-                    continue;
-                }
-            } else {
-                entity.dead_since = None;
-            }
-            if entity.orphan == Orphan::WithOwner
-                && entity
-                    .owner()
-                    .is_some_and(|owner| !players.iter().any(|p| p.id == owner))
-            {
-                removed.push((entity.id, Removal::OwnerLeft));
-                continue;
-            }
-            // The streets' own leave soon after nobody is near: each game's population would
-            // have let them go.
-            if entity.ambient() {
-                let relevant = crate::streets::relevant(entity.kind);
-                let near = entity.kept()
-                    || entity.seats.values().any(|holder| !is_ped(*holder))
-                    || nearby.any_within(entity.bucket, at, relevant);
-                if near {
-                    entity.idle_since = None;
-                } else if now.saturating_duration_since(*entity.idle_since.get_or_insert(now))
-                    >= crate::streets::GRACE
-                {
-                    removed.push((entity.id, Removal::Unseen));
-                }
-                continue;
-            }
-            let used =
-                !entity.seats.is_empty() || nearby.any_within(entity.bucket, at, RELEVANT_RADIUS);
-            if used {
-                entity.idle_since = None;
-                continue;
-            }
-            let idle = *entity.idle_since.get_or_insert(now);
-            if entity.orphan != Orphan::Keep
-                && abandon.is_some_and(|after| now.saturating_duration_since(idle) >= after)
-            {
-                removed.push((entity.id, Removal::Abandoned));
-            }
-        }
-        hushed.extend(happenings[handed..].iter().cloned());
-        self.index(&hushed);
-        for (id, reason) in removed {
-            happenings.extend(self.take_out(id, reason));
-        }
-        happenings
     }
 
     /// Take an entity out of the world for `reason`: what that makes happen (who left their
@@ -190,5 +138,121 @@ impl Registry {
             happenings.clear();
         }
         happenings
+    }
+}
+
+/// What one round of [`Registry::maintain`] ages the entities by.
+struct Round<'a> {
+    now: Instant,
+    /// Everyone on the server.
+    players: &'a [Presence],
+    nearby: &'a Nearby,
+    /// The owner's lifetimes: of an abandoned entity, and of a dead ped or a wreck of the streets.
+    abandon: Option<Duration>,
+    dead: Option<Duration>,
+}
+
+impl Round<'_> {
+    /// What becomes of `entity` (at `at`) this round, after its hand-over: why it leaves the
+    /// world, if it does.
+    fn age(
+        &self,
+        entity: &mut Entity,
+        at: [f32; 3],
+        happenings: &mut Vec<Happening>,
+    ) -> Option<Removal> {
+        if let Some(reason) = self.pickup(entity, happenings) {
+            return Some(reason);
+        }
+        if let Some(reason) = self.dead_lies(entity) {
+            return Some(reason);
+        }
+        if entity.orphan == Orphan::WithOwner
+            && entity
+                .owner()
+                .is_some_and(|owner| !self.players.iter().any(|p| p.id == owner))
+        {
+            return Some(Removal::OwnerLeft);
+        }
+        // The streets' own leave soon after nobody is near: each game's population would
+        // have let them go.
+        if entity.ambient() {
+            return self.unseen(entity, at);
+        }
+        self.abandoned(entity, at)
+    }
+
+    /// A taken pickup comes back when its time is up; one that does not come back goes.
+    fn pickup(&self, entity: &mut Entity, happenings: &mut Vec<Happening>) -> Option<Removal> {
+        if let Some(taken) = entity.pickup.taken {
+            match entity.pickup.respawn {
+                None => return Some(Removal::Collected),
+                Some(after) if self.now.saturating_duration_since(taken) >= after => {
+                    entity.pickup.taken = None;
+                    if let Detail::Object(object) = &mut entity.detail {
+                        object.flags &= !object_flag::HIDDEN;
+                    }
+                    happenings.push(Happening::Respawned { entity: entity.id });
+                }
+                Some(_) => {}
+            }
+        }
+        None
+    }
+
+    /// A dead ped lies there for the owner's time, unless a resource keeps it; so does a wreck
+    /// of the streets.
+    fn dead_lies(&self, entity: &mut Entity) -> Option<Removal> {
+        if entity.dead() && (entity.kind == Kind::Ped || entity.ambient()) {
+            let since = *entity.dead_since.get_or_insert(self.now);
+            if !entity.kept()
+                && self
+                    .dead
+                    .is_some_and(|after| self.now.saturating_duration_since(since) >= after)
+            {
+                return Some(Removal::Dead);
+            }
+        } else {
+            entity.dead_since = None;
+        }
+        None
+    }
+
+    /// One of the streets' own nobody has been near for the streets' grace leaves the world.
+    fn unseen(&self, entity: &mut Entity, at: [f32; 3]) -> Option<Removal> {
+        let relevant = crate::streets::relevant(entity.kind);
+        let near = entity.kept()
+            || entity.seats.values().any(|holder| !is_ped(*holder))
+            || self.nearby.any_within(entity.bucket, at, relevant);
+        if near {
+            entity.idle_since = None;
+        } else if self
+            .now
+            .saturating_duration_since(*entity.idle_since.get_or_insert(self.now))
+            >= crate::streets::GRACE
+        {
+            return Some(Removal::Unseen);
+        }
+        None
+    }
+
+    /// An entity nobody sits in or is near is abandoned; after the owner's time it goes, unless
+    /// a resource keeps it.
+    fn abandoned(&self, entity: &mut Entity, at: [f32; 3]) -> Option<Removal> {
+        let used =
+            !entity.seats.is_empty() || self.nearby.any_within(entity.bucket, at, RELEVANT_RADIUS);
+        if used {
+            entity.idle_since = None;
+            return None;
+        }
+        let idle = *entity.idle_since.get_or_insert(self.now);
+        if entity.orphan != Orphan::Keep
+            && self
+                .abandon
+                .is_some_and(|after| self.now.saturating_duration_since(idle) >= after)
+        {
+            return Some(Removal::Abandoned);
+        }
+        None
     }
 }

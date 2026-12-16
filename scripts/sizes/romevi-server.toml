@@ -368,18 +368,6 @@ size = 75
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/world/entities/simulate.rs"
-what = "fn choose"
-size = 154
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/world/entities/upkeep.rs"
-what = "fn maintain"
-size = 127
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/world/views/viewer.rs"
 what = "fn entities"
 size = 98

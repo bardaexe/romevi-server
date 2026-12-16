@@ -38,8 +38,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped, ped_flag};
-use romevi_session::resource::Event;
-use romevi_session::{Error, PlayerId};
+use romevi_session::{Error, PlayerId, resource::Event};
 use serde_json::{Value, json};
 
 use crate::app::{Hub, Lobby, Requester};
@@ -413,7 +412,8 @@ impl Hub {
             match &task {
                 Task::EnterVehicle { vehicle, seat } => {
                     let before = lobby.entities.seat_of(holder(id));
-                    lobby.entities.sit_ped(id, *vehicle, *seat)?;
+                    let now = Instant::now();
+                    lobby.entities.sit_ped(id, *vehicle, *seat, now)?;
                     if let Some((from, from_seat)) =
                         before.filter(|before| *before != (*vehicle, *seat))
                     {
@@ -478,7 +478,7 @@ impl Hub {
     ) -> Result<(), Refusal> {
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby.entities.sit_ped(id, vehicle, seat)?;
+            lobby.entities.sit_ped(id, vehicle, seat, Instant::now())?;
         }
         self.give_task(id, Task::Stand)
     }

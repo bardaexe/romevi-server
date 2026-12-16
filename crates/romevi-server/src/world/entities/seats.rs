@@ -27,7 +27,14 @@ pub(super) struct Occupant {
 impl Registry {
     /// Seat ped `ped` in `seat` of vehicle `id` (a resource's order). The seat must be free or
     /// the ped's; a ped in another seat leaves it. A locked vehicle is no matter to a resource.
-    pub(crate) fn sit_ped(&mut self, ped: EntityId, id: EntityId, seat: i8) -> Result<(), Refusal> {
+    /// `now` is when it sits.
+    pub(crate) fn sit_ped(
+        &mut self,
+        ped: EntityId,
+        id: EntityId,
+        seat: i8,
+        now: Instant,
+    ) -> Result<(), Refusal> {
         if !(DRIVER..=MAX_SEAT).contains(&seat) {
             return Err(Refusal::Seat);
         }
@@ -61,7 +68,7 @@ impl Registry {
             Occupant {
                 entity: id,
                 seat,
-                since: Instant::now(),
+                since: now,
                 away: None,
             },
         );

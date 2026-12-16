@@ -48,7 +48,7 @@
 //!   none: its games are told it is empty, with no cells ([`Limits::CLOSED`]), so each removes
 //!   its own population. A bucket in `strict` lockdown takes no proposal.
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, status};
 use romevi_session::packet::{Ambient, Appearance, MAX_APPEARANCES, MAX_STREET_PROPOSALS};
@@ -376,7 +376,7 @@ fn settle_one(
     }
     registry.hand(id, Some(player));
     if let Some((vehicle, seat)) = seat
-        && let Err(code) = registry.sit_ped(id, vehicle, seat)
+        && let Err(code) = registry.sit_ped(id, vehicle, seat, Instant::now())
     {
         registry.remove(id);
         return Err(code);
