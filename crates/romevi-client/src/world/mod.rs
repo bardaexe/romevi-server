@@ -4,6 +4,7 @@
 //! The shared world in this game: the server's orders for the local player and its world
 //! settings ([`spawn`]), and the shared entities' copies by feature.
 
+pub(crate) mod registry;
 pub(crate) mod spawn;
 
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).

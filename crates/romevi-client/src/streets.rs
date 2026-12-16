@@ -80,6 +80,7 @@ fn handle_value(guid: u128) -> Value {
     handle(guid)
 }
 use crate::telemetry::{self, Entity, Record, act, decision};
+use crate::world::registry;
 
 const STREETS: &str = "romevi:streets";
 const ANSWER: &str = "romevi:street";
@@ -527,14 +528,10 @@ fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
             .as_ref()
             .and_then(guid),
     );
-    values.extend(crate::vehicles::kept());
-    values.extend(
-        crate::vehicles::copies()
-            .into_iter()
-            .map(|(_, guid, _)| guid),
-    );
-    values.extend(crate::peds::copies().into_iter().map(|(_, guid, _)| guid));
-    values.extend(crate::others::live().into_iter().map(|(_, guid)| guid));
+    values.extend(registry::kept_cars());
+    values.extend(registry::vehicles().into_iter().map(|(_, guid, _)| guid));
+    values.extend(registry::peds().into_iter().map(|(_, guid, _)| guid));
+    values.extend(registry::stand_ins().into_iter().map(|(_, guid)| guid));
     values
         .into_iter()
         // SAFETY: from the features' tick, inside the framework's script scope on the game's
@@ -545,9 +542,9 @@ fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
 
 /// The places of the stand-ins and copies being made (`Body::making`).
 fn making() -> Vec<[f32; 3]> {
-    let mut places = crate::others::making();
-    places.extend(crate::peds::making());
-    places.extend(crate::vehicles::making());
+    let mut places = registry::stand_ins_making();
+    places.extend(registry::peds_making());
+    places.extend(registry::vehicles_making());
     places
 }
 
@@ -718,11 +715,11 @@ fn dress(
     dressing.known.retain(|id, _| street(id));
     dressing.asked.retain(|id, _| street(id));
     dressing.dressed.retain(|id, _| street(id));
-    let copies = crate::vehicles::copies()
+    let copies = registry::vehicles()
         .into_iter()
         .map(|(id, guid, _)| (id, guid, Kind::Vehicle))
         .chain(
-            crate::peds::copies()
+            registry::peds()
                 .into_iter()
                 .map(|(id, guid, _)| (id, guid, Kind::Ped)),
         );
@@ -1195,8 +1192,7 @@ fn drive(game: &Game, streets: &mut Streets, me: Option<PlayerId>, entities: &[e
             continue;
         };
         if streets.driving.get(&driver) != Some(&car.generation)
-            && let (Some(ped), Some(vehicle)) =
-                (crate::peds::local(driver), crate::vehicles::local(car.id))
+            && let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
         {
             game.run(
                 "TASK_VEHICLE_DRIVE_WANDER",
@@ -1242,12 +1238,12 @@ fn dealt(
         .vehicle
         .as_ref()
         .and_then(guid)
-        .and_then(crate::vehicles::shared)
+        .and_then(registry::vehicle_of)
         .filter(|id| listed.get(id).is_some_and(|shared| shared.street))
     {
         deal(car, Kind::Vehicle, 1);
     }
-    for (id, ped, _) in crate::peds::copies() {
+    for (id, ped, _) in registry::peds() {
         if listed.get(&id).is_some_and(|shared| shared.street)
             && game.bool(
                 "HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY",

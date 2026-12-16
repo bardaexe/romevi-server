@@ -858,7 +858,7 @@ fn explode(
     now: Instant,
 ) {
     let stand_in = owner
-        .and_then(crate::others::stand_in)
+        .and_then(crate::world::registry::stand_in)
         .map(crate::game::entity);
     // Without the hooks the local player's share of it could not be withheld: it is only shown,
     // and the server's damage orders are all the harm it does.
@@ -879,7 +879,7 @@ fn explode(
     let copy = local.copies.remove(i);
     let others = local.copies.iter().any(|c| c.owner == copy.owner);
     drop(local);
-    if !others && let Some(stand_in) = crate::others::stand_in(copy.owner) {
+    if !others && let Some(stand_in) = crate::world::registry::stand_in(copy.owner) {
         game.run(
             "_REMOVE_ALL_PROJECTILES_OWNED_BY_PED",
             &[crate::game::entity(stand_in)],
@@ -898,7 +898,7 @@ fn fly(
 ) {
     // Only from the thrower's stand-in: a copy with no owner here could not be told from a
     // projectile of this game's own, and its blast would be claimed.
-    let Some(stand_in) = crate::others::stand_in(owner) else {
+    let Some(stand_in) = crate::world::registry::stand_in(owner) else {
         return;
     };
     game.run(
@@ -929,8 +929,8 @@ fn ignite(
 ) {
     let entity = match (player, vehicle) {
         (Some(player), _) if Some(player) == me => game.ped(),
-        (Some(player), _) => crate::others::stand_in(player).map(crate::game::entity),
-        (None, Some(vehicle)) => crate::vehicles::local(vehicle).map(crate::game::entity),
+        (Some(player), _) => crate::world::registry::stand_in(player).map(crate::game::entity),
+        (None, Some(vehicle)) => crate::world::registry::vehicle(vehicle).map(crate::game::entity),
         (None, None) => None,
     };
     match entity {

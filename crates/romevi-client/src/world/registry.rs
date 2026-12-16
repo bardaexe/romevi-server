@@ -1,0 +1,280 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Server id to game handle, for every kind: what this game has for the shared vehicles, peds
+//! and objects, and for the other players' stand-ins. Each feature writes its own entries; every
+//! other module reads them here instead of reaching into the feature.
+//!
+//! A feature writes when its handles may have changed: at the end of its frame step, and when it
+//! adopts an entity of this game's own for the shared streets. Nothing else changes them, so a
+//! reader sees what the feature has.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+use romevi_session::PlayerId;
+use romevi_session::entity::EntityId;
+
+/// One copy in this game: a shared entity's, or a player's stand-in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Entry {
+    /// This game's entity, once it is made.
+    pub(crate) live: Option<u128>,
+    /// This game simulates it.
+    pub(crate) simulating: bool,
+    /// Where it is while it is being made: the streets sweep nothing near.
+    pub(crate) making: Option<[f32; 3]>,
+}
+
+/// What the features wrote.
+struct Registry {
+    vehicles: BTreeMap<EntityId, Entry>,
+    peds: BTreeMap<EntityId, Entry>,
+    objects: BTreeMap<EntityId, u128>,
+    stand_ins: BTreeMap<PlayerId, Entry>,
+    /// Where each player's stand-in sits, when it sits in a copy of a shared vehicle.
+    riders: BTreeMap<PlayerId, (u128, i8)>,
+    /// The cars of the player's own this game keeps: never proposed, never removed.
+    kept: Vec<u128>,
+}
+
+static REGISTRY: Mutex<Registry> = Mutex::new(Registry::new());
+
+impl Registry {
+    const fn new() -> Self {
+        Self {
+            vehicles: BTreeMap::new(),
+            peds: BTreeMap::new(),
+            objects: BTreeMap::new(),
+            stand_ins: BTreeMap::new(),
+            riders: BTreeMap::new(),
+            kept: Vec::new(),
+        }
+    }
+}
+
+/// The live entity of `key`'s copy.
+fn live<K: Ord>(entries: &BTreeMap<K, Entry>, key: &K) -> Option<u128> {
+    entries.get(key)?.live
+}
+
+/// Every copy that is made: its key, this game's entity, and whether this game simulates it.
+fn made<K: Ord + Clone>(entries: &BTreeMap<K, Entry>) -> Vec<(K, u128, bool)> {
+    entries
+        .iter()
+        .filter_map(|(key, entry)| Some((key.clone(), entry.live?, entry.simulating)))
+        .collect()
+}
+
+/// The places of the copies being made.
+fn making<K>(entries: &BTreeMap<K, Entry>) -> Vec<[f32; 3]> {
+    entries.values().filter_map(|entry| entry.making).collect()
+}
+
+/// Read the registry; `none` when it cannot be read.
+fn read<T>(none: T, read: impl FnOnce(&Registry) -> T) -> T {
+    REGISTRY.lock().map_or(none, |registry| read(&registry))
+}
+
+fn write(write: impl FnOnce(&mut Registry)) {
+    if let Ok(mut registry) = REGISTRY.lock() {
+        write(&mut registry);
+    }
+}
+
+/// The vehicles feature's entries: its copies, the stand-ins seated in them, the cars it keeps.
+pub(crate) fn write_vehicles(
+    copies: BTreeMap<EntityId, Entry>,
+    riders: BTreeMap<PlayerId, (u128, i8)>,
+    kept: Vec<u128>,
+) {
+    write(|registry| {
+        registry.vehicles = copies;
+        registry.riders = riders;
+        registry.kept = kept;
+    });
+}
+
+/// The peds feature's entries.
+pub(crate) fn write_peds(copies: BTreeMap<EntityId, Entry>) {
+    write(|registry| registry.peds = copies);
+}
+
+/// The objects feature's entries: the copies that are made.
+pub(crate) fn write_objects(copies: BTreeMap<EntityId, u128>) {
+    write(|registry| registry.objects = copies);
+}
+
+/// The other players' stand-ins.
+pub(crate) fn write_stand_ins(stand_ins: BTreeMap<PlayerId, Entry>) {
+    write(|registry| registry.stand_ins = stand_ins);
+}
+
+/// This game's entity for a shared vehicle, if it has its copy.
+pub(crate) fn vehicle(id: EntityId) -> Option<u128> {
+    read(None, |registry| live(&registry.vehicles, &id))
+}
+
+/// The shared vehicle a game entity is the copy of.
+pub(crate) fn vehicle_of(guid: u128) -> Option<EntityId> {
+    read(None, |registry| {
+        registry
+            .vehicles
+            .iter()
+            .find(|(_, entry)| entry.live == Some(guid))
+            .map(|(id, _)| *id)
+    })
+}
+
+/// Every vehicle copy this game has: the shared vehicle, this game's entity, and whether this
+/// game simulates it.
+pub(crate) fn vehicles() -> Vec<(EntityId, u128, bool)> {
+    read(Vec::new(), |registry| made(&registry.vehicles))
+}
+
+/// The places of the vehicle copies being made.
+pub(crate) fn vehicles_making() -> Vec<[f32; 3]> {
+    read(Vec::new(), |registry| making(&registry.vehicles))
+}
+
+/// The cars of the player's own this game keeps: never proposed, never removed.
+pub(crate) fn kept_cars() -> Vec<u128> {
+    read(Vec::new(), |registry| registry.kept.clone())
+}
+
+/// Where `player`'s stand-in sits, when it sits in a copy of a shared vehicle.
+pub(crate) fn rider(player: PlayerId) -> Option<(u128, i8)> {
+    read(None, |registry| registry.riders.get(&player).copied())
+}
+
+/// This game's ped for a shared one, if it has its copy.
+pub(crate) fn ped(id: EntityId) -> Option<u128> {
+    read(None, |registry| live(&registry.peds, &id))
+}
+
+/// Every ped copy: the shared ped, this game's ped, and whether this game simulates it.
+pub(crate) fn peds() -> Vec<(EntityId, u128, bool)> {
+    read(Vec::new(), |registry| made(&registry.peds))
+}
+
+/// The places of the ped copies being made.
+pub(crate) fn peds_making() -> Vec<[f32; 3]> {
+    read(Vec::new(), |registry| making(&registry.peds))
+}
+
+/// This game's object for a shared one, if it has its copy.
+pub(crate) fn object(id: EntityId) -> Option<u128> {
+    read(None, |registry| registry.objects.get(&id).copied())
+}
+
+/// A player's stand-in, if it is made.
+pub(crate) fn stand_in(player: PlayerId) -> Option<u128> {
+    read(None, |registry| live(&registry.stand_ins, &player))
+}
+
+/// Every stand-in that is made, with its player.
+pub(crate) fn stand_ins() -> Vec<(PlayerId, u128)> {
+    read(Vec::new(), |registry| {
+        made(&registry.stand_ins)
+            .into_iter()
+            .map(|(player, guid, _)| (player, guid))
+            .collect()
+    })
+}
+
+/// The places of the stand-ins whose ped or car is being made.
+pub(crate) fn stand_ins_making() -> Vec<[f32; 3]> {
+    read(Vec::new(), |registry| making(&registry.stand_ins))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use romevi_session::entity::ENTITY_BASE;
+
+    /// The `n`th shared entity's id (ids start at the session's entity base).
+    fn id(n: u32) -> EntityId {
+        EntityId::new(u64::from(ENTITY_BASE + n)).unwrap()
+    }
+
+    fn entry(live: Option<u128>, simulating: bool, making: Option<[f32; 3]>) -> Entry {
+        Entry {
+            live,
+            simulating,
+            making,
+        }
+    }
+
+    fn sample() -> BTreeMap<EntityId, Entry> {
+        BTreeMap::from([
+            (id(3), entry(Some(0x30), true, None)),
+            (id(1), entry(Some(0x10), false, None)),
+            (id(2), entry(None, false, Some([1.0, 2.0, 3.0]))),
+            (id(4), entry(None, false, None)),
+        ])
+    }
+
+    #[test]
+    fn a_copy_s_entity_is_found_by_its_server_id_once_it_is_made() {
+        let entries = sample();
+        assert_eq!(live(&entries, &id(1)), Some(0x10));
+        assert_eq!(live(&entries, &id(2)), None);
+        assert_eq!(live(&entries, &id(9)), None);
+    }
+
+    #[test]
+    fn the_made_copies_are_listed_in_server_id_order_with_who_simulates_them() {
+        assert_eq!(
+            made(&sample()),
+            vec![(id(1), 0x10, false), (id(3), 0x30, true)]
+        );
+    }
+
+    #[test]
+    fn only_the_copies_being_made_give_their_places() {
+        assert_eq!(making(&sample()), vec![[1.0, 2.0, 3.0]]);
+    }
+
+    #[test]
+    fn a_new_registry_has_no_copies() {
+        let registry = Registry::new();
+        assert!(registry.vehicles.is_empty() && registry.peds.is_empty());
+        assert!(registry.objects.is_empty() && registry.stand_ins.is_empty());
+        assert!(registry.riders.is_empty() && registry.kept.is_empty());
+    }
+
+    /// The one test that goes through the shared registry: each feature's write replaces its own
+    /// entries only, and the readers give them back.
+    #[test]
+    fn each_feature_writes_its_own_entries_and_the_others_read_them() {
+        let player = PlayerId::new(7);
+        write_vehicles(sample(), BTreeMap::from([(player, (0x10, -1))]), vec![0x50]);
+        write_peds(BTreeMap::from([(id(5), entry(Some(0x55), true, None))]));
+        write_objects(BTreeMap::from([(id(6), 0x66)]));
+        write_stand_ins(BTreeMap::from([(
+            player,
+            entry(Some(0x77), false, Some([4.0, 5.0, 6.0])),
+        )]));
+
+        assert_eq!(vehicle(id(3)), Some(0x30));
+        assert_eq!(vehicle_of(0x30), Some(id(3)));
+        assert_eq!(vehicle_of(0x55), None);
+        assert_eq!(vehicles(), vec![(id(1), 0x10, false), (id(3), 0x30, true)]);
+        assert_eq!(vehicles_making(), vec![[1.0, 2.0, 3.0]]);
+        assert_eq!(kept_cars(), vec![0x50]);
+        assert_eq!(rider(player), Some((0x10, -1)));
+        assert_eq!(ped(id(5)), Some(0x55));
+        assert_eq!(ped(id(3)), None);
+        assert_eq!(peds(), vec![(id(5), 0x55, true)]);
+        assert!(peds_making().is_empty());
+        assert_eq!(object(id(6)), Some(0x66));
+        assert_eq!(stand_in(player), Some(0x77));
+        assert_eq!(stand_ins(), vec![(player, 0x77)]);
+        assert_eq!(stand_ins_making(), vec![[4.0, 5.0, 6.0]]);
+
+        // The peds' next write leaves the vehicles' entries alone.
+        write_peds(BTreeMap::new());
+        assert_eq!(ped(id(5)), None);
+        assert_eq!(vehicle(id(3)), Some(0x30));
+    }
+}

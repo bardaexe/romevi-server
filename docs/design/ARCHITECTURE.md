@@ -241,6 +241,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/natives.rs` (`Trace`, `TRACE`) | `romevi-client/src/natives/trace.rs` |
 | `romevi-client/src/natives.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/natives/handles.rs` |
 | `romevi-client/src/world.rs` | `romevi-client/src/world/spawn.rs` (`crate::world::{tick, environment}` re-exported) |
+| `romevi-client/src/vehicles.rs` (`local`, `copies`, `making`, `kept`, `rider`), `peds.rs` (`local`, `copies`, `making`), `objects.rs` (`local`), `others.rs` (`stand_in`, `live`, `making`) | `romevi-client/src/world/registry.rs` (`vehicle`, `vehicles`, `vehicles_making`, `kept_cars`, `rider`, `ped`, `peds`, `peds_making`, `object`, `stand_in`, `stand_ins`, `stand_ins_making`, and `vehicle_of` for `vehicles::shared`), written by each feature's `publish`; the features' `tick` bodies are `advance` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

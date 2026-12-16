@@ -33,6 +33,7 @@ use serde_json::{Value, json};
 
 use crate::game::census::Population;
 use crate::game::{Game, entity};
+use crate::world::registry;
 
 /// The story player's model: the stand-in of a player whose model did not load.
 pub(crate) const FALLBACK_MODEL: u64 = 0x6B13_B6B4_3F95_9856;
@@ -231,42 +232,25 @@ static STAND_INS: Mutex<StandIns> = Mutex::new(StandIns {
     made: BTreeMap::new(),
 });
 
-/// A player's stand-in, if it is made.
-pub(crate) fn stand_in(player: PlayerId) -> Option<u128> {
-    STAND_INS.lock().ok()?.list.get(&player)?.ped.live()
-}
-
-/// Every stand-in that is made, with its player.
-pub(crate) fn live() -> Vec<(PlayerId, u128)> {
-    STAND_INS.lock().map_or_else(
-        |_| Vec::new(),
-        |stand_ins| {
-            stand_ins
-                .list
-                .iter()
-                .filter_map(|(player, stand_in)| Some((*player, stand_in.ped.live()?)))
-                .collect()
-        },
-    )
-}
-
-/// The places of the stand-ins whose ped or car is being made: the game may have an entity
-/// there that is not the framework's yet, and the streets leave what is near them alone.
-pub(crate) fn making() -> Vec<[f32; 3]> {
-    STAND_INS.lock().map_or_else(
-        |_| Vec::new(),
-        |stand_ins| {
-            stand_ins
-                .list
-                .values()
-                .filter(|stand_in| {
-                    stand_in.ped.making()
-                        || stand_in.car.as_ref().is_some_and(|(_, car)| car.making())
-                })
-                .map(|stand_in| stand_in.place)
-                .collect()
-        },
-    )
+/// This feature's entries in the registry: each stand-in's ped, and its place while its ped or
+/// car is being made (the game may have an entity there that is not the framework's yet, and the
+/// streets leave what is near it alone).
+fn publish(stand_ins: &StandIns) {
+    let entries = stand_ins
+        .list
+        .iter()
+        .map(|(player, stand_in)| {
+            let making =
+                stand_in.ped.making() || stand_in.car.as_ref().is_some_and(|(_, car)| car.making());
+            let entry = registry::Entry {
+                live: stand_in.ped.live(),
+                simulating: false,
+                making: making.then_some(stand_in.place),
+            };
+            (*player, entry)
+        })
+        .collect();
+    registry::write_stand_ins(entries);
 }
 
 /// The server says `player` died: their stand-in dies in this game (`killer`: the killer's
@@ -704,8 +688,17 @@ fn check(
 }
 
 /// Once a frame: the stand-ins of `players` (interpolated), and none for anyone else. With
-/// `shown` false (not in the server's world) there are none.
+/// `shown` false (not in the server's world) there are none. The registry has the stand-ins
+/// afterwards.
 pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)], seen: &Seen) {
+    advance(game, shown, players, seen);
+    if let Ok(stand_ins) = STAND_INS.lock() {
+        publish(&stand_ins);
+    }
+}
+
+/// The frame's work of [`tick`].
+fn advance(game: &Game, shown: bool, players: &[(PlayerId, Transform)], seen: &Seen) {
     let Ok(mut guard) = STAND_INS.lock() else {
         return;
     };
@@ -852,7 +845,7 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)], 
             check(game, *id, stand_in, guid, pose, seen);
         }
         // In a shared vehicle: this game's copy of it seats the stand-in.
-        if let Some(seated) = crate::vehicles::rider(*id) {
+        if let Some(seated) = registry::rider(*id) {
             leave_car(game, stand_in);
             stand_in.seated = Some(seated);
             stand_in.tasked = None;
