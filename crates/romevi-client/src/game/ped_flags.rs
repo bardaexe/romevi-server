@@ -45,8 +45,11 @@ pub(crate) const SHOP_SPEED_RESTRICTIONS: Flag = Flag {
     id: 507,
 };
 
+/// A flag's record in the game: its name's hash, its id, then zero, four bytes each.
+const RECORD_BYTES: usize = 12;
+
 /// Whether a flag's 12-byte record is the one expected: its name's hash, its id, then zero.
-fn record_matches(record: &[u8; 12], flag: &Flag) -> bool {
+fn record_matches(record: &[u8; RECORD_BYTES], flag: &Flag) -> bool {
     let word = |at: usize| {
         u32::from_le_bytes([record[at], record[at + 1], record[at + 2], record[at + 3]])
     };
@@ -55,7 +58,7 @@ fn record_matches(record: &[u8; 12], flag: &Flag) -> bool {
 
 fn known(image: &Image, flag: &Flag) -> bool {
     image
-        .read::<12>(image.at(flag.offset))
+        .read::<RECORD_BYTES>(image.at(flag.offset))
         .is_some_and(|record| record_matches(&record, flag))
 }
 

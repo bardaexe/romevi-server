@@ -19,6 +19,20 @@ pub(crate) const TASK_EVERY: Duration = Duration::from_millis(250);
 
 /// How far ahead (along their velocity) a walking stand-in is sent.
 const LEAD: f32 = 0.25;
+/// A still ped this near its place, in metres, only turns.
+const NEAR_ENOUGH: f32 = 0.5;
+/// The walking tasks' move speeds (`moveBlendSpeedY`) for a walk, a run and a sprint.
+const WALK_SPEED: f32 = 1.0;
+const RUN_SPEED: f32 = 2.0;
+const SPRINT_SPEED: f32 = 3.0;
+/// The walking tasks' `targetRadius`, in metres.
+const TARGET_RADIUS: f32 = 0.25;
+/// `TASK_GO_STRAIGHT_TO_COORD`'s `timeBeforeTeleport`: never.
+const NEVER_TELEPORT: i32 = -1;
+/// The ground speeds, in m/s, below which a ped stands, walks and runs; it sprints above.
+const STILL_BELOW: f32 = 0.3;
+const WALK_BELOW: f32 = 2.5;
+const RUN_BELOW: f32 = 5.0;
 
 /// What a stand-in is told this frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,10 +81,10 @@ pub(crate) fn plan(current: [f32; 3], target: &Transform, since: Option<Duration
         return Move::Aim { to, at: aim };
     }
     let speed = match motion.gait {
-        Gait::Still if distance(current, at) < 0.5 => return Move::Face { heading },
-        Gait::Still | Gait::Walk => 1.0,
-        Gait::Run => 2.0,
-        Gait::Sprint => 3.0,
+        Gait::Still if distance(current, at) < NEAR_ENOUGH => return Move::Face { heading },
+        Gait::Still | Gait::Walk => WALK_SPEED,
+        Gait::Run => RUN_SPEED,
+        Gait::Sprint => SPRINT_SPEED,
     };
     Move::Walk { to, speed, heading }
 }
@@ -130,10 +144,10 @@ pub(crate) fn walk(
                     json!(to[2]),
                     json!(speed),
                     Value::Null,
-                    json!(-1),
+                    json!(NEVER_TELEPORT),
                     Value::Null,
                     json!(heading),
-                    json!(0.25),
+                    json!(TARGET_RADIUS),
                     json!(0),
                 ],
             );
@@ -146,7 +160,7 @@ pub(crate) fn walk(
                     ped.clone(),
                     vector(*to),
                     vector(*at),
-                    json!(0.25),
+                    json!(TARGET_RADIUS),
                     json!(0.0),
                     json!(0),
                     json!(1),
@@ -176,11 +190,11 @@ impl Move {
 /// The gait a ped moving at `velocity` (metres a second) has, by its speed over the ground.
 pub(crate) fn gait_of(velocity: [f32; 3]) -> Gait {
     let speed = (velocity[0].powi(2) + velocity[1].powi(2)).sqrt();
-    if speed < 0.3 {
+    if speed < STILL_BELOW {
         Gait::Still
-    } else if speed < 2.5 {
+    } else if speed < WALK_BELOW {
         Gait::Walk
-    } else if speed < 5.0 {
+    } else if speed < RUN_BELOW {
         Gait::Run
     } else {
         Gait::Sprint

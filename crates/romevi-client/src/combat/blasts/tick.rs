@@ -32,6 +32,8 @@ const BURNING_NEAR_FRAMES: u64 = 10;
 const FIRE_ON_PLAYER: u32 = 1;
 const FIRE_ON_VEHICLE: u32 = 2;
 const FIRE_ON_GROUND: u32 = 0;
+/// A speed below this, in m/s, has no direction worth following.
+const STILL_SPEED: f32 = 1e-3;
 
 pub(super) fn vector(v: [f32; 3]) -> Value {
     json!({"x": v[0], "y": v[1], "z": v[2]})
@@ -179,7 +181,7 @@ pub(crate) fn copy_args(
     velocity: [f32; 3],
 ) -> Vec<Value> {
     let speed = length(velocity);
-    let unit = if speed > 1e-3 {
+    let unit = if speed > STILL_SPEED {
         velocity.map(|c| c / speed)
     } else {
         [0.0, 0.0, 1.0]

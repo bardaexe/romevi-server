@@ -110,6 +110,13 @@ pub fn start() -> bool {
     .is_some()
 }
 
+/// How often the pages' sound level is looked at.
+const SOUND_EVERY: Duration = Duration::from_millis(200);
+/// A volume change smaller than this is not told.
+const VOLUME_STEP: f32 = 0.01;
+/// The level is told after this many looks anyway (five seconds), for a host that missed it.
+const TELL_ANYWAY: u32 = 25;
+
 /// Every 200 ms, the level the pages' sound should have, to the host when it changed (and
 /// every few seconds anyway, for a host that missed it).
 fn follow_sound() {
@@ -122,7 +129,7 @@ fn follow_sound() {
             let mut told: Option<romevi_nui::audio::Level> = None;
             let mut since_told = 0u32;
             loop {
-                std::thread::sleep(Duration::from_millis(200));
+                std::thread::sleep(SOUND_EVERY);
                 #[cfg(windows)]
                 let (session, in_front) =
                     (romevi_nui::audio::game(), romevi_nui::audio::in_front());
@@ -131,9 +138,9 @@ fn follow_sound() {
                 let level = follow.level(session, in_front, std::time::Instant::now());
                 since_told += 1;
                 let changed = told.is_none_or(|told| {
-                    told.muted != level.muted || (told.volume - level.volume).abs() > 0.01
+                    told.muted != level.muted || (told.volume - level.volume).abs() > VOLUME_STEP
                 });
-                if changed || since_told >= 25 {
+                if changed || since_told >= TELL_ANYWAY {
                     let Some(nui) = nui() else { return };
                     nui.send(ToHost::Audio {
                         volume: level.volume,

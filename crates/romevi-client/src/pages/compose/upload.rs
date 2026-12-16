@@ -15,6 +15,9 @@ use super::device::{Texture, transition};
 /// later. A picture is uploaded at most once a frame, so by then the list that read it has run.
 pub(super) const UPLOADS: usize = 4;
 
+/// A picture's pixel: BGRA, a byte each.
+const PIXEL_BYTES: usize = 4;
+
 /// The upload buffers of pictures of one size, used in turn instead of one made for each
 /// picture (8 MB at 1080p, about 30 times a second while a page moves).
 #[derive(Default)]
@@ -90,7 +93,7 @@ impl Uploads {
 
 /// `pixels` (premultiplied BGRA rows, `width` wide) into `memory`, a row every `pitch` bytes.
 pub(super) fn copy_rows(pixels: &[u8], width: u32, memory: &mut [u8], pitch: usize) -> bool {
-    let row = width as usize * 4;
+    let row = width as usize * PIXEL_BYTES;
     for (line, to) in pixels.chunks_exact(row).zip(memory.chunks_mut(pitch)) {
         to[..row].copy_from_slice(line);
     }
@@ -113,7 +116,7 @@ pub(super) unsafe fn upload(
     (width, height, sequence): (u32, u32, u64),
     keep: &dyn Fn(*mut c_void),
 ) -> windows::core::Result<()> {
-    let row = width as usize * 4;
+    let row = width as usize * PIXEL_BYTES;
     let pitch = row.next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT as usize);
     // SAFETY: the caller's contract.
     let buffer = unsafe { uploads.next(device, (pitch * height as usize) as u64, keep) }?;

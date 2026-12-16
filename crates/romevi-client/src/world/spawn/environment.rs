@@ -49,12 +49,17 @@ pub(super) const SET_EVERY: std::time::Duration = std::time::Duration::from_secs
 /// The server's clock runs this many times faster than real time.
 pub(super) const CLOCK_RATE: u64 = 30;
 
+/// Seconds in a day, an hour and a minute.
+const SECONDS_PER_DAY: u64 = 86_400;
+const SECONDS_PER_HOUR: u32 = 3600;
+const SECONDS_PER_MINUTE: u32 = 60;
+
 /// The time of day (seconds after midnight) `elapsed` after a reading of `seconds`.
 pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration) -> u32 {
     let advanced = u64::from(seconds)
         + elapsed.as_secs() * CLOCK_RATE
         + u64::from(elapsed.subsec_millis()) * CLOCK_RATE / 1000;
-    (advanced % 86_400) as u32
+    (advanced % SECONDS_PER_DAY) as u32
 }
 
 /// Carry the server's world settings out; once a frame. Nothing before the server sent them.
@@ -110,9 +115,9 @@ pub(crate) fn environment(game: &crate::game::Game) {
     game.run(
         "SET_CLOCK_TIME",
         &[
-            json!(seconds / 3600),
-            json!(seconds / 60 % 60),
-            json!(seconds % 60),
+            json!(seconds / SECONDS_PER_HOUR),
+            json!(seconds / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE),
+            json!(seconds % SECONDS_PER_MINUTE),
             json!(false),
         ],
     );

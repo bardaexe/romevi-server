@@ -126,7 +126,7 @@ pub(crate) fn report(report: Report) {
             entity: target_entity(hit.target),
             weapon: report.weapon,
             bone: hit.bone,
-            distance: distance.min(10_000.0),
+            distance: distance.min(telemetry::MAX_DISTANCE),
         });
     }
     if let Ok(mut reports) = REPORTS.lock() {

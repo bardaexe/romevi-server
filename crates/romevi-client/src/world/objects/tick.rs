@@ -13,7 +13,7 @@ use romevi_session::entity::{self, EntityId, ObjectDetail, PackedBody, Report, R
 use romevi_session::packet::ToServer;
 use serde_json::json;
 
-use crate::game::local::Reading;
+use crate::game::local::{ROTATION_ORDER, Reading};
 use crate::game::motion;
 use crate::game::{Game, entity as handle};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
@@ -258,7 +258,7 @@ fn simulate_or_follow(
             &[
                 object,
                 motion::vector(shared.body.rotation),
-                json!(2),
+                json!(ROTATION_ORDER),
                 json!(true),
             ],
         );

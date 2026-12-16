@@ -13,6 +13,7 @@ use romevi_session::entity::{Body as State, EntityId, ObjectDetail, Report, obje
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
+use crate::game::local::ROTATION_ORDER;
 use crate::game::motion;
 use crate::game::{Game, entity as handle};
 use crate::platform::telemetry::{self, Entity, Record, decision};
@@ -88,7 +89,10 @@ pub(super) fn state(game: &Game, object: &Value) -> Option<State> {
     let state = State {
         position: game.vector("GET_ENTITY_COORDS", &[object.clone(), json!(true)])?,
         rotation: game
-            .vector("GET_ENTITY_ROTATION", &[object.clone(), json!(2)])
+            .vector(
+                "GET_ENTITY_ROTATION",
+                &[object.clone(), json!(ROTATION_ORDER)],
+            )
             .unwrap_or_default(),
         velocity: game
             .vector("GET_ENTITY_SPEED_VECTOR", &[object.clone(), json!(false)])

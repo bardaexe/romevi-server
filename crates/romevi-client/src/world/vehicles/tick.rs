@@ -27,6 +27,9 @@ use super::seat::seat;
 /// left their view because of the change: it goes.
 pub(super) const RELEASED_WITHIN: Duration = Duration::from_secs(2);
 
+/// `TASK_LEAVE_VEHICLE`'s `flags` for a player a resource takes out of a vehicle.
+const LEAVE_AT_ONCE: i32 = 16;
+
 /// Once a frame: the copies of `entities` (the server's vehicles near this player,
 /// interpolated), what this game simulates read back, and the local player's seat. `me` is
 /// this player's server id; with `shown` false (not in the server's world) there are none.
@@ -378,7 +381,7 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                             &[
                                 ped.clone(),
                                 handle(copy),
-                                json!(16),
+                                json!(LEAVE_AT_ONCE),
                                 json!(0),
                                 json!(0),
                                 json!(0),
@@ -422,7 +425,7 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                                 json!(0),
                             ],
                         );
-                        record(decision::SEAT_ORDERED, entity, -2.0, 0);
+                        record(decision::SEAT_ORDERED, entity, decision::SEAT_LEFT, 0);
                     }
                 }
             }

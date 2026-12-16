@@ -58,6 +58,9 @@ float4 texel(Corner c) : SV_Target {
 /// frames later, long after the list that used it has run (two a frame: the pages, the notice).
 pub(super) const VIEWS: u32 = 32;
 
+/// A pipeline's render target formats (`D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT`).
+const RENDER_TARGETS: usize = 8;
+
 pub(super) struct Pipelines {
     pub(super) root: ID3D12RootSignature,
     made: Vec<(i32, Option<ID3D12PipelineState>)>,
@@ -255,7 +258,7 @@ impl Pipelines {
             RenderTargetWriteMask: D3D12_COLOR_WRITE_ENABLE_ALL.0 as u8,
             ..Default::default()
         };
-        let mut formats = [DXGI_FORMAT_UNKNOWN; 8];
+        let mut formats = [DXGI_FORMAT_UNKNOWN; RENDER_TARGETS];
         formats[0] = format;
         let code = |bytes: &[u8]| D3D12_SHADER_BYTECODE {
             pShaderBytecode: bytes.as_ptr().cast(),

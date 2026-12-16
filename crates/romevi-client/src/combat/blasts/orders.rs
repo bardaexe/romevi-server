@@ -27,6 +27,8 @@ pub(super) const REFUSED: &str = "romevi:blastRefused";
 
 /// Orders and claims kept between frames.
 const KEPT: usize = 64;
+/// The largest scale an ordered explosion may have.
+const MAX_SCALE: f32 = 4.0;
 
 /// An order of the server's.
 #[derive(Clone, Debug, PartialEq)]
@@ -122,7 +124,7 @@ pub(crate) fn read(event: &Pushed) -> Option<Order> {
                 .map(|s| s as f32)
                 .filter(|s| s.is_finite())
                 .unwrap_or(1.0)
-                .clamp(0.0, 4.0),
+                .clamp(0.0, MAX_SCALE),
             owner: id("owner"),
             weapon: key("weapon"),
             projectile: whole("projectile"),

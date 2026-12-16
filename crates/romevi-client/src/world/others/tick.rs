@@ -52,10 +52,13 @@ pub(super) fn presence(seen_valid: bool, valid: bool) -> Presence {
     }
 }
 
+/// The makings of a stand-in told every time; after these, each time the count doubles.
+const TOLD_FIRST: u32 = 4;
+
 /// Whether the `made`th making of a stand-in that keeps leaving the game is told: the first
 /// few, then each time the count doubles.
 pub(super) fn worth_telling(made: u32) -> bool {
-    made <= 4 || made.is_power_of_two()
+    made <= TOLD_FIRST || made.is_power_of_two()
 }
 
 /// Once a frame: the stand-ins of `players` (interpolated), and none for anyone else. With

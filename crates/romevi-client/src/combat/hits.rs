@@ -48,6 +48,10 @@ const PASS_FRAMES: u64 = 30;
 const PASS_DAMAGES: u32 = 4;
 /// Shots or hits kept from one frame; more are dropped.
 const PER_FRAME: usize = 32;
+/// How far above a ped's position its weapon is, about its chest, in metres.
+const CHEST_HEIGHT: f32 = 0.5;
+/// A distance below this, in metres, has no direction.
+const NO_LENGTH: f32 = 1e-3;
 /// Names the game may give the weapon of explosion and fire damage (the previous game's, and
 /// this build's naming of them). Which it uses is to be confirmed in the game; until then the
 /// policy also withholds by timing (`Policy::blast_near`).
@@ -290,7 +294,7 @@ pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -
             continue;
         };
         // From about the ped's chest, where its weapon is.
-        let origin = [from[0], from[1], from[2] + 0.5];
+        let origin = [from[0], from[1], from[2] + CHEST_HEIGHT];
         let Some(direction) = unit(origin, hit.point) else {
             continue;
         };
@@ -347,9 +351,18 @@ fn to_hit(struck: &Struck) -> Hit {
 }
 
 fn unit(from: [f32; 3], to: [f32; 3]) -> Option<[f32; 3]> {
-    let d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
-    let length = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-    (length.is_finite() && length > 1e-3).then(|| [d[0] / length, d[1] / length, d[2] / length])
+    let difference = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    let length = (difference[0] * difference[0]
+        + difference[1] * difference[1]
+        + difference[2] * difference[2])
+        .sqrt();
+    (length.is_finite() && length > NO_LENGTH).then(|| {
+        [
+            difference[0] / length,
+            difference[1] / length,
+            difference[2] / length,
+        ]
+    })
 }
 
 /// A server damage order for `target` (a player, or a shared ped by its id) is about to be

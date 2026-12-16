@@ -22,10 +22,16 @@ static DRAWN: AtomicU64 = AtomicU64::new(0);
 
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 
+/// The frames that count as lately for [`drawn_lately`].
+const LATELY: u64 = 4;
+
+/// The pages are drawn as one triangle that covers the frame.
+const TRIANGLE_VERTICES: u32 = 3;
+
 /// Whether the pages were drawn in one of the last few frames.
 pub fn drawn_lately() -> bool {
     let drawn = DRAWN.load(Ordering::Acquire);
-    drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= 4
+    drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
 }
 
 /// One frame: draw the pages over `present`'s back buffer, if there is anything to show.
@@ -324,7 +330,7 @@ impl Compose {
                 bottom: (rect.y + rect.height) as i32,
             }]);
             list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            list.DrawInstanced(3, 1, 0, 0);
+            list.DrawInstanced(TRIANGLE_VERTICES, 1, 0, 0);
         }
         keep(resource.as_raw());
         Ok(true)

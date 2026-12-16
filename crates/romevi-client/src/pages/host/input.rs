@@ -57,6 +57,22 @@ pub(super) struct Polled {
 /// Escape (its virtual key).
 pub(super) const ESCAPE: u32 = 0x1B;
 
+/// A key the runtime passes: its virtual key in the low byte, the character it types above.
+pub const KEY_CODE: u32 = 0xff;
+const TYPED_SHIFT: u32 = 8;
+
+/// The mouse buttons' virtual keys: left, right and middle.
+const LEFT_BUTTON: u32 = 1;
+const RIGHT_BUTTON: u32 = 2;
+const MIDDLE_BUTTON: u32 = 4;
+
+/// The most keys read from one poll.
+const MAX_KEYS: usize = 512;
+
+/// A wheel notch, in the runtime's units, and the pixels it scrolls a page.
+const WHEEL_NOTCH: f32 = 120.0;
+const NOTCH_PIXELS: f32 = 100.0;
+
 /// Escape held this long takes the keyboard and mouse back from the server's pages.
 pub const ESCAPE_HOLD: Duration = Duration::from_secs(5);
 
@@ -91,8 +107,8 @@ impl EscapeHold {
 pub(super) fn kept_from_game(polled: &mut Polled, keyboard: bool, keys: &[u32]) -> bool {
     let held: BTreeSet<u32> = keys
         .iter()
-        .map(|key| key & 0xff)
-        .filter(|code| !matches!(code, 0 | 1 | 2 | 4))
+        .map(|key| key & KEY_CODE)
+        .filter(|code| !matches!(*code, 0 | LEFT_BUTTON | RIGHT_BUTTON | MIDDLE_BUTTON))
         .collect();
     if keyboard {
         polled.kept = held;
@@ -131,23 +147,26 @@ pub(super) fn changes(
     if cursor && !blocked && input.wheel != 0 {
         // A notch (120) scrolls a page about a hundred pixels.
         out.push(ToHost::Wheel {
-            delta: input.wheel as f32 * (100.0 / 120.0),
+            delta: input.wheel as f32 * (NOTCH_PIXELS / WHEEL_NOTCH),
         });
     }
     let mut held = BTreeMap::new();
     if !blocked {
         for key in keys {
-            let (code, text) = (key & 0xff, char::from_u32(key >> 8).filter(|c| *c != '\0'));
-            let button = matches!(code, 1 | 2 | 4);
+            let (code, text) = (
+                key & KEY_CODE,
+                char::from_u32(key >> TYPED_SHIFT).filter(|c| *c != '\0'),
+            );
+            let button = matches!(code, LEFT_BUTTON | RIGHT_BUTTON | MIDDLE_BUTTON);
             if (button && cursor) || (!button && keyboard && code != 0) {
                 held.insert(code, text.filter(|c| !c.is_control()));
             }
         }
     }
     let word = |code: u32, down: bool, text: Option<char>| match code {
-        1 => ToHost::MouseButton { button: 0, down },
-        4 => ToHost::MouseButton { button: 1, down },
-        2 => ToHost::MouseButton { button: 2, down },
+        LEFT_BUTTON => ToHost::MouseButton { button: 0, down },
+        MIDDLE_BUTTON => ToHost::MouseButton { button: 1, down },
+        RIGHT_BUTTON => ToHost::MouseButton { button: 2, down },
         _ => ToHost::Key {
             key: code,
             down,
@@ -187,7 +206,7 @@ pub unsafe fn keys_for_functions(input: *const Input, taken: u32) {
         &[]
     } else {
         // SAFETY: the caller's contract; at most 512 are read.
-        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
+        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(MAX_KEYS)) }
     };
     crate::ingame::mailbox::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
     crate::prompts::keys_used(keys, input.x, input.y, input.wheel);
@@ -211,7 +230,7 @@ pub unsafe fn input(input: *const Input) -> u32 {
         &[]
     } else {
         // SAFETY: the caller's contract; at most 512 are read.
-        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
+        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(MAX_KEYS)) }
     };
     let Ok(mut polled) = nui.polled.lock() else {
         return 0;
@@ -219,7 +238,7 @@ pub unsafe fn input(input: *const Input) -> u32 {
     // Escape held for a while takes the keyboard and mouse back from the pages, whatever they
     // show (a page that took the focus and shows nothing cannot hold the player). A short
     // press reaches the page as any key does.
-    let escape = input.flags == 0 && keys.iter().any(|key| key & 0xff == ESCAPE);
+    let escape = input.flags == 0 && keys.iter().any(|key| key & KEY_CODE == ESCAPE);
     if polled.escape.poll(escape, focused(), Instant::now()) {
         nui.let_go();
     }

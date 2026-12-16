@@ -28,6 +28,29 @@ use sha2::Sha256;
 pub const REQUIRED: &str = "Keep the ROME VI launcher open to play online.";
 /// The launcher's own frame limit (8 KiB), and room for the line's other fields.
 const LINE_LIMIT: usize = 8192 + 256;
+/// The launcher's secret: 32 bytes, given as hex.
+const SECRET_BYTES: usize = 32;
+/// The longest pipe name taken from the environment.
+const MAX_ENDPOINT: usize = 200;
+/// The longest request sent, encoded.
+const MAX_PAYLOAD: usize = 1024;
+/// The characters of a launcher's refusal kept for the log.
+const MAX_REFUSAL: usize = 200;
+/// The loading music's loudest volume.
+const MAX_MUSIC_VOLUME: u8 = 100;
+/// A nonce's random bytes, before they are written as hex.
+const NONCE_BYTES: usize = 16;
+/// Tries at opening the launcher's pipe while every instance is busy, and the wait between.
+#[cfg(windows)]
+const CONNECT_TRIES: usize = 20;
+#[cfg(windows)]
+const BUSY_WAIT: Duration = Duration::from_millis(50);
+/// `ERROR_PIPE_BUSY`: every instance of the pipe is taken.
+#[cfg(windows)]
+const ERROR_PIPE_BUSY: i32 = 231;
+/// How long a reply may take on a Unix socket: past the launcher's own minute.
+#[cfg(not(windows))]
+const READ_TIMEOUT: Duration = Duration::from_secs(65);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -49,7 +72,7 @@ pub enum Error {
 #[derive(Clone)]
 pub struct Link {
     endpoint: String,
-    secret: [u8; 32],
+    secret: [u8; SECRET_BYTES],
 }
 
 impl std::fmt::Debug for Link {
@@ -70,11 +93,11 @@ impl Link {
     }
 
     pub fn new(endpoint: String, secret_hex: &str) -> Result<Self, Error> {
-        let mut secret = [0u8; 32];
+        let mut secret = [0u8; SECRET_BYTES];
         hex::decode_to_slice(secret_hex, &mut secret).map_err(|_| Error::Missing)?;
         let ours =
             endpoint.starts_with(r"\\.\pipe\romevi-") || endpoint.starts_with("/tmp/romevi-");
-        if !ours || endpoint.len() > 200 {
+        if !ours || endpoint.len() > MAX_ENDPOINT {
             return Err(Error::Missing);
         }
         Ok(Self { endpoint, secret })
@@ -110,7 +133,7 @@ impl Link {
     pub fn request(&self, counter: u64, request: &Request) -> Result<serde_json::Value, Error> {
         let payload =
             URL_SAFE_NO_PAD.encode(serde_json::to_vec(request).map_err(|_| Error::Protocol)?);
-        if payload.len() > 1024 {
+        if payload.len() > MAX_PAYLOAD {
             return Err(Error::Protocol);
         }
         let nonce = nonce()?;
@@ -149,7 +172,11 @@ impl Link {
                 code: Some(code), ..
             } if code == "telemetry_disabled" => Err(Error::Disabled),
             Reply { error, .. } => Err(Error::Refused(
-                error.unwrap_or_default().chars().take(200).collect(),
+                error
+                    .unwrap_or_default()
+                    .chars()
+                    .take(MAX_REFUSAL)
+                    .collect(),
             )),
         }
     }
@@ -226,8 +253,8 @@ impl Presence {
         let nonce = nonce()?;
         let (suffix, field) = match music {
             Some(volume) => (
-                format!(":music:{}", volume.min(100)),
-                format!(" {}", volume.min(100)),
+                format!(":music:{}", volume.min(MAX_MUSIC_VOLUME)),
+                format!(" {}", volume.min(MAX_MUSIC_VOLUME)),
             ),
             None => (String::new(), String::new()),
         };
@@ -245,7 +272,7 @@ impl Presence {
 }
 
 fn nonce() -> Result<String, Error> {
-    let mut bytes = [0u8; 16];
+    let mut bytes = [0u8; NONCE_BYTES];
     getrandom::fill(&mut bytes).map_err(|_| Error::Protocol)?;
     Ok(hex::encode(bytes))
 }
@@ -271,7 +298,7 @@ type Stream = std::os::unix::net::UnixStream;
 #[cfg(windows)]
 fn connect(endpoint: &str) -> Result<Stream, Error> {
     // A named pipe opens like a file; the launcher answers each line within its 5 s timeout.
-    for _ in 0..20 {
+    for _ in 0..CONNECT_TRIES {
         match std::fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -279,8 +306,8 @@ fn connect(endpoint: &str) -> Result<Stream, Error> {
         {
             Ok(file) => return Ok(file),
             // All instances busy: wait a moment, as WaitNamedPipe would.
-            Err(error) if error.raw_os_error() == Some(231) => {
-                std::thread::sleep(Duration::from_millis(50))
+            Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY) => {
+                std::thread::sleep(BUSY_WAIT)
             }
             Err(error) => return Err(error.into()),
         }
@@ -291,7 +318,7 @@ fn connect(endpoint: &str) -> Result<Stream, Error> {
 #[cfg(not(windows))]
 fn connect(endpoint: &str) -> Result<Stream, Error> {
     let stream = Stream::connect(endpoint)?;
-    stream.set_read_timeout(Some(Duration::from_secs(65)))?;
+    stream.set_read_timeout(Some(READ_TIMEOUT))?;
     Ok(stream)
 }
 
