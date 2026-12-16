@@ -533,8 +533,8 @@ fn synchronize_connections(server: &Shared, host: &mut host::Host) {
     }
 }
 
-/// Carry out what the resources asked of the world, then hand the push streams what the
-/// resources sent.
+/// Carry out what the resources asked of the world, hand the push streams what the resources
+/// sent, and log what failed in the scripts.
 fn apply(server: &Shared, host: &mut host::Host) {
     use host::WorldAction;
     let mut moderation = Vec::new();
@@ -614,6 +614,8 @@ fn apply(server: &Shared, host: &mut host::Host) {
         host.entered(player, &prepared);
     }
     host.flush();
+    // Everything of this step ran: what failed in it is logged, once.
+    host.log_errors();
 }
 
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A

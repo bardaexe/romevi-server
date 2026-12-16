@@ -971,9 +971,8 @@ impl Host {
                 self.carry(item);
             }
         }
-        for error in self.runtime.errors.drain(..) {
-            error!("script", "{error}");
-        }
+        // The runtime's errors stay for whoever consumes them: the service logs them once its
+        // turn is done (`log_errors`), `try_resources` reports them.
         for hook in self.runtime.hooks() {
             match hook.kind {
                 romevi_script::HookKind::Command => {
@@ -984,6 +983,13 @@ impl Host {
         self.publish_presence();
         self.publish_pages();
         std::mem::take(&mut self.actions)
+    }
+
+    /// Logs the runtime's errors and clears them: the resource service's turn consumed them.
+    pub(super) fn log_errors(&mut self) {
+        for error in self.runtime.errors.drain(..) {
+            error!("script", "{error}");
+        }
     }
 
     /// Carry out one thing a resource asked for.
