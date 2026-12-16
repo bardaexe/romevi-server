@@ -306,39 +306,7 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                 entity,
                 code,
             } => {
-                let Some((_, car, model, _)) =
-                    vehicles.proposal.filter(|(asked, ..)| *asked == reference)
-                else {
-                    continue;
-                };
-                vehicles.proposal = None;
-                match entity.filter(|_| code == 0) {
-                    Some(id) => {
-                        vehicles.copies.insert(
-                            id,
-                            Copy {
-                                model,
-                                body: making::Body::Live(car),
-                                place: [0.0; 3],
-                                adopted: true,
-                                simulating: None,
-                                generation: 0,
-                                wrecked: false,
-                            },
-                        );
-                        record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);
-                    }
-                    None => {
-                        vehicles.kept.insert(car);
-                        telemetry::record(Record::Decision {
-                            decision: decision::VEHICLE_REFUSED,
-                            entity: Entity::Vehicle(0),
-                            weapon: 0,
-                            value: 0.0,
-                            code,
-                        });
-                    }
-                }
+                proposal_answered(vehicles, reference, entity, code);
             }
             Order::Seat {
                 entity,
@@ -346,89 +314,153 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                 granted,
                 code,
             } => {
-                if vehicles
-                    .asked
-                    .is_some_and(|(asked, at, _)| (asked, at) == (entity, seat))
-                {
-                    vehicles.asked = None;
-                }
-                record(
-                    if granted {
-                        decision::SEAT_GRANTED
-                    } else {
-                        decision::SEAT_REFUSED
-                    },
-                    entity,
-                    f32::from(seat),
-                    code,
+                seat_answered(
+                    game,
+                    vehicles,
+                    (ped, reading),
+                    (entity, seat, granted, code),
                 );
-                if granted {
-                    continue;
-                }
-                // Refused: stop getting in, or get out.
-                let Some(ped) = ped else { continue };
-                let copy = vehicles
-                    .copies
-                    .get(&entity)
-                    .and_then(|copy| copy.body.live());
-                let inside = reading
-                    .and_then(|reading| reading.vehicle.as_ref())
-                    .and_then(guid);
-                match copy.filter(|copy| inside == Some(*copy)) {
-                    Some(copy) => {
-                        game.run(
-                            "TASK_LEAVE_VEHICLE",
-                            &[
-                                ped.clone(),
-                                handle(copy),
-                                json!(LEAVE_AT_ONCE),
-                                json!(0),
-                                json!(0),
-                                json!(0),
-                            ],
-                        );
-                    }
-                    None => {
-                        game.run(
-                            "CLEAR_PED_TASKS",
-                            &[ped.clone(), json!(false), json!(false)],
-                        );
-                    }
-                }
             }
             Order::Put { entity, seat } => {
-                let Some(ped) = ped else { continue };
-                let Some(copy) = vehicles
-                    .copies
-                    .get(&entity)
-                    .and_then(|copy| copy.body.live())
-                else {
-                    continue;
-                };
-                match seat {
-                    Some(seat) => {
-                        game.run(
-                            "SET_PED_INTO_VEHICLE",
-                            &[ped.clone(), handle(copy), json!(seat)],
-                        );
-                        record(decision::SEAT_ORDERED, entity, f32::from(seat), 0);
-                    }
-                    None => {
-                        game.run(
-                            "TASK_LEAVE_VEHICLE",
-                            &[
-                                ped.clone(),
-                                handle(copy),
-                                json!(0),
-                                json!(0),
-                                json!(0),
-                                json!(0),
-                            ],
-                        );
-                        record(decision::SEAT_ORDERED, entity, decision::SEAT_LEFT, 0);
-                    }
-                }
+                put_in_seat(game, vehicles, ped, entity, seat);
             }
+        }
+    }
+}
+
+/// The server's answer to this game's proposal `reference`: its copy kept as shared `entity`, or
+/// the car kept as this game's own (`code`: why).
+fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<EntityId>, code: u32) {
+    let Some((_, car, model, _)) = vehicles.proposal.filter(|(asked, ..)| *asked == reference)
+    else {
+        return;
+    };
+    vehicles.proposal = None;
+    match entity.filter(|_| code == 0) {
+        Some(id) => {
+            vehicles.copies.insert(
+                id,
+                Copy {
+                    model,
+                    body: making::Body::Live(car),
+                    place: [0.0; 3],
+                    adopted: true,
+                    simulating: None,
+                    generation: 0,
+                    wrecked: false,
+                },
+            );
+            record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);
+        }
+        None => {
+            vehicles.kept.insert(car);
+            telemetry::record(Record::Decision {
+                decision: decision::VEHICLE_REFUSED,
+                entity: Entity::Vehicle(0),
+                weapon: 0,
+                value: 0.0,
+                code,
+            });
+        }
+    }
+}
+
+/// The server's answer to a seat asked for: told, and when refused the player stops getting in,
+/// or gets out.
+fn seat_answered(
+    game: &Game,
+    vehicles: &mut Vehicles,
+    (ped, reading): (Option<&Value>, Option<&Reading>),
+    (entity, seat, granted, code): (EntityId, i8, bool, u32),
+) {
+    if vehicles
+        .asked
+        .is_some_and(|(asked, at, _)| (asked, at) == (entity, seat))
+    {
+        vehicles.asked = None;
+    }
+    record(
+        if granted {
+            decision::SEAT_GRANTED
+        } else {
+            decision::SEAT_REFUSED
+        },
+        entity,
+        f32::from(seat),
+        code,
+    );
+    if granted {
+        return;
+    }
+    // Refused: stop getting in, or get out.
+    let Some(ped) = ped else { return };
+    let copy = vehicles
+        .copies
+        .get(&entity)
+        .and_then(|copy| copy.body.live());
+    let inside = reading
+        .and_then(|reading| reading.vehicle.as_ref())
+        .and_then(guid);
+    match copy.filter(|copy| inside == Some(*copy)) {
+        Some(copy) => {
+            game.run(
+                "TASK_LEAVE_VEHICLE",
+                &[
+                    ped.clone(),
+                    handle(copy),
+                    json!(LEAVE_AT_ONCE),
+                    json!(0),
+                    json!(0),
+                    json!(0),
+                ],
+            );
+        }
+        None => {
+            game.run(
+                "CLEAR_PED_TASKS",
+                &[ped.clone(), json!(false), json!(false)],
+            );
+        }
+    }
+}
+
+/// A resource puts the player in `seat` of `entity` (none: out).
+fn put_in_seat(
+    game: &Game,
+    vehicles: &Vehicles,
+    ped: Option<&Value>,
+    entity: EntityId,
+    seat: Option<i8>,
+) {
+    let Some(ped) = ped else { return };
+    let Some(copy) = vehicles
+        .copies
+        .get(&entity)
+        .and_then(|copy| copy.body.live())
+    else {
+        return;
+    };
+    match seat {
+        Some(seat) => {
+            game.run(
+                "SET_PED_INTO_VEHICLE",
+                &[ped.clone(), handle(copy), json!(seat)],
+            );
+            record(decision::SEAT_ORDERED, entity, f32::from(seat), 0);
+        }
+        None => {
+            game.run(
+                "TASK_LEAVE_VEHICLE",
+                &[
+                    ped.clone(),
+                    handle(copy),
+                    json!(0),
+                    json!(0),
+                    json!(0),
+                    json!(0),
+                ],
+            );
+            record(decision::SEAT_ORDERED, entity, decision::SEAT_LEFT, 0);
         }
     }
 }

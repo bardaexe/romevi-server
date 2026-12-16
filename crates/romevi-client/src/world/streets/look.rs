@@ -8,13 +8,13 @@ use std::collections::BTreeSet;
 use std::time::Instant;
 
 use romevi_game::pools;
-use romevi_session::entity::{Kind, status};
+use romevi_session::entity::{Body, Kind, status};
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
 use romevi_session::{DRIVER, MAX_SEAT};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::game::Game;
-use crate::game::local::Reading;
+use crate::game::local::{ROTATION_ORDER, Reading};
 
 use super::appearance::appearance;
 use super::deletions::delete;
@@ -23,6 +23,9 @@ use super::tick::{Census, near_making};
 
 /// What is proposed is this near the player (the server takes up to 150 m).
 pub(super) const REACH: f32 = 140.0;
+
+/// The health read for a ped the game says nothing of.
+const DEFAULT_HEALTH: i64 = 200;
 
 /// One census's dealing with the game's population.
 pub(super) struct Look<'a> {
@@ -148,9 +151,17 @@ impl Look<'_> {
     /// Propose what is in this game's cells and near; delete what is in another's.
     pub(super) fn discover(&mut self) -> Vec<Ambient> {
         let mut proposals = Vec::new();
+        self.discover_vehicles(&mut proposals);
+        self.discover_peds(&mut proposals);
+        proposals
+    }
+
+    /// The cars nearest first, each with its people: proposed when in this game's cells and
+    /// near, deleted when in another's.
+    fn discover_vehicles(&mut self, proposals: &mut Vec<Ambient>) {
         for car in self.nearest(self.census.vehicles) {
             if proposals.len() >= MAX_STREET_PROPOSALS {
-                break;
+                return;
             }
             let mine = self
                 .streets
@@ -184,14 +195,13 @@ impl Look<'_> {
             if proposals.len() + 1 + occupants.len() > MAX_STREET_PROPOSALS {
                 continue;
             }
-            let Some(reference) = self.propose(&mut proposals, Kind::Vehicle, &car, value, None)
-            else {
+            let Some(reference) = self.propose(proposals, Kind::Vehicle, &car, value, None) else {
                 self.keep(car.handle);
                 continue;
             };
             for occupant in &occupants {
                 self.propose(
-                    &mut proposals,
+                    proposals,
                     Kind::Ped,
                     &occupant.found,
                     occupant.guid,
@@ -199,9 +209,14 @@ impl Look<'_> {
                 );
             }
         }
+    }
+
+    /// The pedestrians nearest first: proposed when in this game's cells and near, deleted
+    /// when in another's; one in a car comes with the car.
+    fn discover_peds(&mut self, proposals: &mut Vec<Ambient>) {
         for ped in self.nearest(self.census.peds) {
             if proposals.len() >= MAX_STREET_PROPOSALS {
-                break;
+                return;
             }
             let mine = self
                 .streets
@@ -232,13 +247,12 @@ impl Look<'_> {
                 continue;
             }
             if self
-                .propose(&mut proposals, Kind::Ped, &ped, value, None)
+                .propose(proposals, Kind::Ped, &ped, value, None)
                 .is_none()
             {
                 self.keep(ped.handle);
             }
         }
-        proposals
     }
 
     /// Propose one: its reference, or none when its state cannot be read.
@@ -257,33 +271,14 @@ impl Look<'_> {
         if model == 0 {
             return None;
         }
-        let (position, rotation, velocity, engine, body, flags) = match kind {
-            Kind::Vehicle => {
-                let state = crate::world::vehicles::state(game, &entity, 0)?;
-                let mut flags = state.flags;
-                if crate::world::vehicles::parked(game, &entity, flags, state.velocity) {
-                    flags |= status::PARKED;
-                }
-                (
-                    state.position,
-                    state.rotation,
-                    state.velocity,
-                    state.engine,
-                    state.body,
-                    flags,
-                )
-            }
-            _ => (
-                game.vector("GET_ENTITY_COORDS", &[entity.clone(), json!(true)])?,
-                game.vector("GET_ENTITY_ROTATION", &[entity.clone(), json!(2)])
-                    .unwrap_or_default(),
-                game.vector("GET_ENTITY_SPEED_VECTOR", &[entity.clone(), json!(false)])
-                    .unwrap_or_default(),
-                game.int("GET_ENTITY_HEALTH", one).unwrap_or(200) as f32,
-                0.0,
-                0,
-            ),
-        };
+        let Body {
+            position,
+            rotation,
+            velocity,
+            engine,
+            body,
+            flags,
+        } = proposed_state(game, kind, &entity)?;
         let appearance = appearance(game, kind, &entity);
         let streets = &mut *self.streets;
         streets.references = streets.references.wrapping_add(1).max(1);
@@ -361,5 +356,34 @@ impl Look<'_> {
             }
             delete(self.game, self.streets, ped.handle, value, self.now);
         }
+    }
+}
+
+/// The state a proposal carries: a vehicle's own (parked when it is), a ped's place and health.
+fn proposed_state(game: &Game, kind: Kind, entity: &Value) -> Option<Body> {
+    let one = std::slice::from_ref(entity);
+    match kind {
+        Kind::Vehicle => {
+            let mut state = crate::world::vehicles::state(game, entity, 0)?;
+            if crate::world::vehicles::parked(game, entity, state.flags, state.velocity) {
+                state.flags |= status::PARKED;
+            }
+            Some(state)
+        }
+        _ => Some(Body {
+            position: game.vector("GET_ENTITY_COORDS", &[entity.clone(), json!(true)])?,
+            rotation: game
+                .vector(
+                    "GET_ENTITY_ROTATION",
+                    &[entity.clone(), json!(ROTATION_ORDER)],
+                )
+                .unwrap_or_default(),
+            velocity: game
+                .vector("GET_ENTITY_SPEED_VECTOR", &[entity.clone(), json!(false)])
+                .unwrap_or_default(),
+            engine: game.int("GET_ENTITY_HEALTH", one).unwrap_or(DEFAULT_HEALTH) as f32,
+            body: 0.0,
+            flags: 0,
+        }),
     }
 }

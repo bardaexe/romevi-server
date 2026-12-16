@@ -143,68 +143,12 @@ pub(super) unsafe fn upload(
     }
     let fresh = slot.is_none();
     if fresh {
-        let mut made: Option<ID3D12Resource> = None;
-        // SAFETY: plain creation of a texture.
-        unsafe {
-            device.CreateCommittedResource(
-                &D3D12_HEAP_PROPERTIES {
-                    Type: D3D12_HEAP_TYPE_DEFAULT,
-                    ..Default::default()
-                },
-                D3D12_HEAP_FLAG_NONE,
-                &D3D12_RESOURCE_DESC {
-                    Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
-                    Width: u64::from(width),
-                    Height: height,
-                    DepthOrArraySize: 1,
-                    MipLevels: 1,
-                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                    SampleDesc: DXGI_SAMPLE_DESC {
-                        Count: 1,
-                        Quality: 0,
-                    },
-                    ..Default::default()
-                },
-                D3D12_RESOURCE_STATE_COPY_DEST,
-                None,
-                &mut made,
-            )?
-        };
-        *slot = Some(Texture {
-            resource: made.ok_or_else(windows::core::Error::empty)?,
-            width,
-            height,
-            sequence: 0,
-        });
+        *slot = Some(texture(device, width, height)?);
     }
     let Some(texture) = slot.as_mut() else {
         return Ok(());
     };
-    let from = D3D12_TEXTURE_COPY_LOCATION {
-        // SAFETY: a borrowed pointer the location never releases.
-        pResource: unsafe { std::mem::transmute_copy(&buffer) },
-        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
-        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-            PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
-                Offset: 0,
-                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
-                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                    Width: width,
-                    Height: height,
-                    Depth: 1,
-                    RowPitch: pitch as u32,
-                },
-            },
-        },
-    };
-    let to = D3D12_TEXTURE_COPY_LOCATION {
-        // SAFETY: as above.
-        pResource: unsafe { std::mem::transmute_copy(&texture.resource) },
-        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-            SubresourceIndex: 0,
-        },
-    };
+    let (from, to) = locations(&buffer, texture, pitch);
     // SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a
     // copy destination) and holds the footprint; the buffer is kept until the list ran.
     unsafe {
@@ -225,4 +169,75 @@ pub(super) unsafe fn upload(
     keep(buffer.as_raw());
     texture.sequence = sequence;
     Ok(())
+}
+
+/// A texture for pictures of `width` x `height`, a copy destination.
+fn texture(device: &ID3D12Device, width: u32, height: u32) -> windows::core::Result<Texture> {
+    let mut made: Option<ID3D12Resource> = None;
+    // SAFETY: plain creation of a texture.
+    unsafe {
+        device.CreateCommittedResource(
+            &D3D12_HEAP_PROPERTIES {
+                Type: D3D12_HEAP_TYPE_DEFAULT,
+                ..Default::default()
+            },
+            D3D12_HEAP_FLAG_NONE,
+            &D3D12_RESOURCE_DESC {
+                Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                Width: u64::from(width),
+                Height: height,
+                DepthOrArraySize: 1,
+                MipLevels: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                ..Default::default()
+            },
+            D3D12_RESOURCE_STATE_COPY_DEST,
+            None,
+            &mut made,
+        )?
+    };
+    Ok(Texture {
+        resource: made.ok_or_else(windows::core::Error::empty)?,
+        width,
+        height,
+        sequence: 0,
+    })
+}
+
+/// Where a copy reads (`buffer`, rows `pitch` bytes apart) and writes (`texture`).
+fn locations(
+    buffer: &ID3D12Resource,
+    texture: &Texture,
+    pitch: usize,
+) -> (D3D12_TEXTURE_COPY_LOCATION, D3D12_TEXTURE_COPY_LOCATION) {
+    let from = D3D12_TEXTURE_COPY_LOCATION {
+        // SAFETY: a borrowed pointer the location never releases.
+        pResource: unsafe { std::mem::transmute_copy(buffer) },
+        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+            PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
+                Offset: 0,
+                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    Width: texture.width,
+                    Height: texture.height,
+                    Depth: 1,
+                    RowPitch: pitch as u32,
+                },
+            },
+        },
+    };
+    let to = D3D12_TEXTURE_COPY_LOCATION {
+        // SAFETY: as above.
+        pResource: unsafe { std::mem::transmute_copy(&texture.resource) },
+        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+            SubresourceIndex: 0,
+        },
+    };
+    (from, to)
 }

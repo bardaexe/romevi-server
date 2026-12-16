@@ -169,44 +169,13 @@ pub(super) fn fog_of_war(game: &Game, done: &mut Done, revealed: bool) {
     match reveal_step(done.reveal, done.opened, revealed) {
         Step::Nothing => return,
         Step::Reset => {
-            done.reveal = Reveal::Due;
-            done.opened = false;
-            tracing::info!("map: resetting the fog of war {FOG_ID:08X} (map_revealed off)");
-            if game.run(RESET, &[json!(FOG_ID)]) {
-                tracing::info!(
-                    "map: fog of war reset (map_revealed off): the map is fogged again, places \
-                     already visited included"
-                );
-            } else {
-                tracing::warn!(
-                    "map: {RESET} was not run: the map stays uncovered until the game restarts"
-                );
-            }
+            reset_fog(game, done);
             return;
         }
         Step::Start => {
-            done.passes += 1;
-            done.opened = true;
-            tracing::info!(
-                "map: revealing the fog of war {FOG_ID:08X} (map_revealed on): {} points, x {} to \
-                 {}, y {} to {}, every {} m, {} a frame",
-                grid::points(),
-                grid::X_FROM,
-                grid::X_TO,
-                grid::Y_FROM,
-                grid::Y_TO,
-                grid::STEP,
-                grid::PER_FRAME
-            );
-            // A script ended half-way may have left the fog's updates off.
-            if !game.run(SHOULD_UPDATE, &[json!(true), json!(FOG_ID)]) {
-                tracing::warn!(
-                    "map: {SHOULD_UPDATE} was not run: the fog of war is not revealed this session"
-                );
-                done.reveal = Reveal::Stopped;
+            if !start_fog(game, done) {
                 return;
             }
-            done.reveal = Reveal::Walking(Walk::default());
         }
         Step::Continue => {}
     }
@@ -247,4 +216,46 @@ pub(super) fn fog_of_war(game: &Game, done: &mut Done, revealed: bool) {
             );
         }
     }
+}
+
+/// The fog of war reset: the map fogged again, places already visited included.
+fn reset_fog(game: &Game, done: &mut Done) {
+    done.reveal = Reveal::Due;
+    done.opened = false;
+    tracing::info!("map: resetting the fog of war {FOG_ID:08X} (map_revealed off)");
+    if game.run(RESET, &[json!(FOG_ID)]) {
+        tracing::info!(
+            "map: fog of war reset (map_revealed off): the map is fogged again, places \
+             already visited included"
+        );
+    } else {
+        tracing::warn!("map: {RESET} was not run: the map stays uncovered until the game restarts");
+    }
+}
+
+/// A pass over the fog of war started; false when the fog's updates could not be turned on.
+fn start_fog(game: &Game, done: &mut Done) -> bool {
+    done.passes += 1;
+    done.opened = true;
+    tracing::info!(
+        "map: revealing the fog of war {FOG_ID:08X} (map_revealed on): {} points, x {} to \
+         {}, y {} to {}, every {} m, {} a frame",
+        grid::points(),
+        grid::X_FROM,
+        grid::X_TO,
+        grid::Y_FROM,
+        grid::Y_TO,
+        grid::STEP,
+        grid::PER_FRAME
+    );
+    // A script ended half-way may have left the fog's updates off.
+    if !game.run(SHOULD_UPDATE, &[json!(true), json!(FOG_ID)]) {
+        tracing::warn!(
+            "map: {SHOULD_UPDATE} was not run: the fog of war is not revealed this session"
+        );
+        done.reveal = Reveal::Stopped;
+        return false;
+    }
+    done.reveal = Reveal::Walking(Walk::default());
+    true
 }

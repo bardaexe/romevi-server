@@ -74,19 +74,7 @@ pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<
         return None;
     }
     let (w, h) = (i32::try_from(width).ok()?, i32::try_from(height).ok()?);
-    let info = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: w,
-            // Top-down rows.
-            biHeight: -h,
-            biPlanes: 1,
-            biBitCount: PIXEL_BITS,
-            biCompression: BI_RGB.0,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let info = bitmap_info(w, h);
     let length = width as usize * height as usize * PIXEL_BYTES;
     // SAFETY: plain GDI on objects made here and deleted before returning; the DIB's bits hold
     // `length` bytes (32-bit rows need no padding) and are read only after `GdiFlush`.
@@ -146,6 +134,23 @@ pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(dc);
         Some(pixels)
+    }
+}
+
+/// The picture's bitmap: `w` x `h`, top-down rows of 32-bit pixels.
+fn bitmap_info(w: i32, h: i32) -> BITMAPINFO {
+    BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            // Top-down rows.
+            biHeight: -h,
+            biPlanes: 1,
+            biBitCount: PIXEL_BITS,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
     }
 }
 
