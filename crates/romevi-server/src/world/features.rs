@@ -50,10 +50,14 @@ pub(crate) const MAP_IDLE_ENTRY: (&str, bool) = ("map_idle_entry", false);
 pub(crate) const ACTIVITIES: (&str, bool) = ("activities", false);
 pub(crate) const WORLD_EVENTS: (&str, bool) = ("world_events", false);
 
+/// The switches besides the place types': the map revealed, the map's idle entry, the
+/// activities and the street events.
+const OTHER_SWITCHES: usize = 4;
+
 /// The switches of the map, of each place type, of the activities and of the street events, as
 /// settings.
-pub(crate) const SETTINGS: [Setting; PLACES.len() + 4] = {
-    let mut list = [switch(MAP_REVEALED); PLACES.len() + 4];
+pub(crate) const SETTINGS: [Setting; PLACES.len() + OTHER_SWITCHES] = {
+    let mut list = [switch(MAP_REVEALED); PLACES.len() + OTHER_SWITCHES];
     list[1] = switch(MAP_IDLE_ENTRY);
     let mut place = 0;
     while place < PLACES.len() {

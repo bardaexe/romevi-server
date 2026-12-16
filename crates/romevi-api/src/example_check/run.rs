@@ -11,6 +11,21 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The non-blank lines an example has (rule 3 of the brief's 10.1): at least, at most, and at
+/// most with an in-game function.
+const MIN_LINES: usize = 3;
+const MAX_LINES: usize = 12;
+const MAX_LINES_IN_GAME: usize = 16;
+
+/// The most lines an example has, with an in-game function or without.
+const fn most_lines(in_game: bool) -> usize {
+    if in_game {
+        MAX_LINES_IN_GAME
+    } else {
+        MAX_LINES
+    }
+}
+
 /// The problems of one example, without starting it.
 pub(super) fn check_one(index: &Index, given: BTreeSet<String>, example: &Example) -> Vec<String> {
     let mut problems = Vec::new();
@@ -71,8 +86,8 @@ pub(super) fn check_one(index: &Index, given: BTreeSet<String>, example: &Exampl
         }
     }
     let lines = example.lua.lines().filter(|l| !l.trim().is_empty()).count();
-    let most = if ingame.contains(&true) { 16 } else { 12 };
-    if !(3..=most).contains(&lines) {
+    let most = most_lines(ingame.contains(&true));
+    if !(MIN_LINES..=most).contains(&lines) {
         problems.push(format!(
             "it has {lines} lines; an example has 3 to 12 (16 with an in-game function) \
              (10.1, rule 3)"
@@ -86,8 +101,8 @@ pub(super) fn check_one(index: &Index, given: BTreeSet<String>, example: &Exampl
         .iter()
         .enumerate()
         .filter(|(at, token)| match token.kind {
-            Tk::Str => identifier(&token.text),
-            Tk::Name => tokens.get(at + 1).is_some_and(|next| next.sym("=")),
+            TokenKind::Str => identifier(&token.text),
+            TokenKind::Name => tokens.get(at + 1).is_some_and(|next| next.sym("=")),
             _ => false,
         })
         .map(|(_, token)| token.text.clone())

@@ -5,7 +5,8 @@
 //! a menu of completions on Tab (commands, players, resources, settings, a command's options),
 //! a grey hint of what the command takes next (→ accepts the rest of a command's name), the
 //! command word green when known and red when not, and the lines typed before (↑, Ctrl+R).
-use super::complete::{Complete, param_index, typing};
+use super::complete::{Complete, Typing, param_index, typing};
+use super::paint::{DIM, paint};
 use super::{Flow, Quit, builtin, command_names, execute, spec_of};
 use crate::{app::Hub, log};
 use nu_ansi_term::{Color as Ansi, Style};
@@ -24,8 +25,74 @@ use std::{
 
 const MENU: &str = "completion_menu";
 
+/// Log lines the printer holds before a line is written straight out instead.
+const PRINTER_CAPACITY: usize = 4096;
+/// The most completions the menu shows at once.
+const MENU_HEIGHT: u16 = 12;
+/// The widest a completion's description is drawn, in characters.
+const MENU_DESCRIPTION_WIDTH: u16 = 60;
+/// How often the editor looks for log lines to print above the prompt.
+const POLL_EVERY: Duration = Duration::from_millis(50);
+/// The lines of history kept in the history file.
+const HISTORY_LINES: usize = 1000;
+/// A second Ctrl+C within this stops the server.
+const CONFIRM_QUIT_WITHIN: Duration = Duration::from_secs(3);
+
+/// Colours of the terminal's 256-colour palette.
+mod colour {
+    /// A completion's text.
+    pub(super) const TEXT: u8 = 252;
+    /// The text of the selected completion.
+    pub(super) const SELECTED: u8 = 255;
+    /// Behind the selected completion.
+    pub(super) const SELECTED_BACKGROUND: u8 = 161;
+    /// A completion's description.
+    pub(super) const DESCRIPTION: u8 = 245;
+    /// The part of a completion that matches what was typed; also the prompt.
+    pub(super) const MATCH: u8 = 213;
+    /// The prompt's `›` (notes are `paint::DIM`, the same colour).
+    pub(super) const DIM: u8 = 244;
+    /// The rest of a command's name in the hint.
+    pub(super) const HINT_NAME: u8 = 250;
+    /// What the command takes, in the hint.
+    pub(super) const HINT_USAGE: u8 = 240;
+    /// A command the console knows.
+    pub(super) const KNOWN: u8 = 78;
+    /// A command the console does not know.
+    pub(super) const UNKNOWN: u8 = 203;
+    /// A command's `--option`.
+    pub(super) const OPTION: u8 = 117;
+    /// The players and slots right of the prompt.
+    pub(super) const PROMPT_RIGHT: u8 = 242;
+}
+
 pub(super) fn run(shared: Weak<Hub>, history: Option<PathBuf>, quit: Quit) {
-    let printer = ExternalPrinter::<String>::new(4096);
+    let printer = ExternalPrinter::<String>::new(PRINTER_CAPACITY);
+    capture_log(&printer);
+    let mut editor = Reedline::create()
+        .with_completer(Box::new(Complete(shared.clone())))
+        .with_hinter(Box::new(Hint {
+            shared: shared.clone(),
+            accept: String::new(),
+        }))
+        .with_highlighter(Box::new(Highlight(shared.clone())))
+        .with_menu(ReedlineMenu::EngineCompleter(Box::new(menu())))
+        .with_edit_mode(Box::new(Emacs::new(keybindings())))
+        .with_quick_completions(false)
+        .with_partial_completions(true)
+        .with_external_printer(printer)
+        .with_poll_interval(POLL_EVERY);
+    if let Some(path) = history {
+        match FileBackedHistory::with_file(HISTORY_LINES, path) {
+            Ok(history) => editor = editor.with_history(Box::new(history)),
+            Err(error) => warn!("server", "the console keeps no history: {error}"),
+        }
+    }
+    read_lines(&mut editor, shared, &quit);
+}
+
+/// The log prints above the prompt from now on.
+fn capture_log(printer: &ExternalPrinter<String>) {
     let lines = printer.sender();
     log::capture(move |line| {
         if let Err(TrySendError::Full(line) | TrySendError::Disconnected(line)) =
@@ -35,6 +102,10 @@ pub(super) fn run(shared: Weak<Hub>, history: Option<PathBuf>, quit: Quit) {
             eprintln!("{line}");
         }
     });
+}
+
+/// Emacs keys, with Tab and Shift+Tab going through the completions.
+fn keybindings() -> reedline::Keybindings {
     let mut keys = default_emacs_keybindings();
     keys.add_binding(
         KeyModifiers::NONE,
@@ -49,46 +120,30 @@ pub(super) fn run(shared: Weak<Hub>, history: Option<PathBuf>, quit: Quit) {
         KeyCode::BackTab,
         ReedlineEvent::MenuPrevious,
     );
-    let menu = IdeMenu::default()
+    keys
+}
+
+/// The menu of completions, descriptions on the right.
+fn menu() -> IdeMenu {
+    let selected = Style::new()
+        .fg(Ansi::Fixed(colour::SELECTED))
+        .on(Ansi::Fixed(colour::SELECTED_BACKGROUND))
+        .bold();
+    IdeMenu::default()
         .with_name(MENU)
         .with_default_border()
         .with_description_mode(DescriptionMode::PreferRight)
-        .with_max_completion_height(12)
-        .with_max_description_width(60)
-        .with_text_style(Style::new().fg(Ansi::Fixed(252)))
-        .with_selected_text_style(
-            Style::new()
-                .fg(Ansi::Fixed(255))
-                .on(Ansi::Fixed(161))
-                .bold(),
-        )
-        .with_description_text_style(Style::new().fg(Ansi::Fixed(245)))
-        .with_match_text_style(Style::new().fg(Ansi::Fixed(213)).bold())
-        .with_selected_match_text_style(
-            Style::new()
-                .fg(Ansi::Fixed(255))
-                .on(Ansi::Fixed(161))
-                .bold(),
-        );
-    let mut editor = Reedline::create()
-        .with_completer(Box::new(Complete(shared.clone())))
-        .with_hinter(Box::new(Hint {
-            shared: shared.clone(),
-            accept: String::new(),
-        }))
-        .with_highlighter(Box::new(Highlight(shared.clone())))
-        .with_menu(ReedlineMenu::EngineCompleter(Box::new(menu)))
-        .with_edit_mode(Box::new(Emacs::new(keys)))
-        .with_quick_completions(false)
-        .with_partial_completions(true)
-        .with_external_printer(printer)
-        .with_poll_interval(Duration::from_millis(50));
-    if let Some(path) = history {
-        match FileBackedHistory::with_file(1000, path) {
-            Ok(history) => editor = editor.with_history(Box::new(history)),
-            Err(error) => warn!("server", "the console keeps no history: {error}"),
-        }
-    }
+        .with_max_completion_height(MENU_HEIGHT)
+        .with_max_description_width(MENU_DESCRIPTION_WIDTH)
+        .with_text_style(Style::new().fg(Ansi::Fixed(colour::TEXT)))
+        .with_selected_text_style(selected)
+        .with_description_text_style(Style::new().fg(Ansi::Fixed(colour::DESCRIPTION)))
+        .with_match_text_style(Style::new().fg(Ansi::Fixed(colour::MATCH)).bold())
+        .with_selected_match_text_style(selected)
+}
+
+/// Reads and runs lines until the console is told to quit or the server is gone.
+fn read_lines(editor: &mut Reedline, shared: Weak<Hub>, quit: &Quit) {
     let prompt = ConsolePrompt(shared.clone());
     let mut interrupted: Option<Instant> = None;
     loop {
@@ -96,36 +151,25 @@ pub(super) fn run(shared: Weak<Hub>, history: Option<PathBuf>, quit: Quit) {
         let Some(server) = shared.upgrade() else {
             break;
         };
-        match read {
+        let stop = match read {
             Ok(Signal::Success(line)) => {
                 interrupted = None;
-                if let Flow::Quit = execute(&server, &line) {
-                    drop(server);
-                    log::release_sink();
-                    quit("quit");
-                    return;
-                }
+                matches!(execute(&server, &line), Flow::Quit).then_some("quit")
             }
             Ok(Signal::CtrlC(_)) => {
-                if interrupted.is_some_and(|at| at.elapsed() < Duration::from_secs(3)) {
-                    drop(server);
-                    log::release_sink();
-                    quit("Ctrl+C");
-                    return;
+                if interrupted.is_some_and(|at| at.elapsed() < CONFIRM_QUIT_WITHIN) {
+                    Some("Ctrl+C")
+                } else {
+                    interrupted = Some(Instant::now());
+                    println!(
+                        "{}",
+                        paint(DIM, "Press Ctrl+C again (or type quit) to stop the server.")
+                    );
+                    None
                 }
-                interrupted = Some(Instant::now());
-                println!(
-                    "{}",
-                    paint_dim("Press Ctrl+C again (or type quit) to stop the server.")
-                );
             }
-            Ok(Signal::CtrlD) => {
-                drop(server);
-                log::release_sink();
-                quit("Ctrl+D");
-                return;
-            }
-            Ok(_) => {}
+            Ok(Signal::CtrlD) => Some("Ctrl+D"),
+            Ok(_) => None,
             Err(error) => {
                 log::release_sink();
                 error!(
@@ -133,20 +177,18 @@ pub(super) fn run(shared: Weak<Hub>, history: Option<PathBuf>, quit: Quit) {
                     "the console stopped: {error}; reading plain lines instead"
                 );
                 drop(server);
-                super::plain(shared, quit);
+                super::plain(shared, quit.clone());
                 return;
             }
+        };
+        if let Some(why) = stop {
+            drop(server);
+            log::release_sink();
+            quit(why);
+            return;
         }
     }
     log::release_sink();
-}
-
-fn paint_dim(text: &str) -> String {
-    if log::color() {
-        format!("\x1b[38;5;244m{text}\x1b[0m")
-    } else {
-        text.to_owned()
-    }
 }
 
 /// The grey text after the cursor: the rest of a command's name (→ takes it), then what the
@@ -172,47 +214,25 @@ impl Hinter for Hint {
         if pos != line.len() || line.trim().is_empty() {
             return String::new();
         }
-        let t = typing(line, pos);
-        let (rest, usage) = if t.before.is_empty() {
-            let word = t.word.trim_start_matches('/');
-            let Some((name, _, _)) = command_names(&shared)
-                .into_iter()
-                .filter(|(name, _, _)| name.starts_with(word) && name.len() > word.len())
-                .min_by_key(|(name, _, _)| name.len())
-            else {
+        let typed = typing(line, pos);
+        let (rest, usage) = if typed.before.is_empty() {
+            let Some(hint) = name_hint(&shared, typed.word) else {
                 return String::new();
             };
-            self.accept = name[word.len()..].to_owned();
-            let usage = spec_of(&shared, &name)
-                .map(|(n, spec)| spec.usage(&n)[n.len()..].to_owned())
-                .unwrap_or_default();
-            (self.accept.clone(), usage)
+            self.accept = hint.0.clone();
+            hint
         } else {
-            let Some((name, spec)) = spec_of(&shared, t.before[0]) else {
+            let Some(usage) = params_hint(&shared, &typed) else {
                 return String::new();
             };
-            let args = &t.before[1..];
-            let Some(mut index) = param_index(&spec, args) else {
-                return String::new();
-            };
-            if !t.word.is_empty() {
-                index += 1;
-            }
-            let left: Vec<_> = spec.params.iter().skip(index).collect();
-            if left.is_empty() {
-                return String::new();
-            }
-            let usage = romevi_script::CommandSpec {
-                params: left.into_iter().cloned().collect(),
-                ..Default::default()
-            }
-            .usage("");
-            let _ = name;
-            let lead = if t.word.is_empty() { "" } else { " " };
-            (String::new(), format!("{lead}{}", usage.trim_start()))
+            (String::new(), usage)
         };
         if color {
-            format!("\x1b[38;5;250m{rest}\x1b[38;5;240m{usage}\x1b[0m")
+            format!(
+                "\x1b[38;5;{}m{rest}\x1b[38;5;{}m{usage}\x1b[0m",
+                colour::HINT_NAME,
+                colour::HINT_USAGE
+            )
         } else {
             format!("{rest}{usage}")
         }
@@ -225,6 +245,39 @@ impl Hinter for Hint {
     fn next_hint_token(&self) -> String {
         self.accept.clone()
     }
+}
+
+/// The rest of the shortest command name that starts with `word`, and what it takes.
+fn name_hint(shared: &Hub, word: &str) -> Option<(String, String)> {
+    let word = word.trim_start_matches('/');
+    let (name, _, _) = command_names(shared)
+        .into_iter()
+        .filter(|(name, _, _)| name.starts_with(word) && name.len() > word.len())
+        .min_by_key(|(name, _, _)| name.len())?;
+    let usage = spec_of(shared, &name)
+        .map(|(found, spec)| spec.usage(&found)[found.len()..].to_owned())
+        .unwrap_or_default();
+    Some((name[word.len()..].to_owned(), usage))
+}
+
+/// The params a command still takes after what was typed.
+fn params_hint(shared: &Hub, typed: &Typing<'_>) -> Option<String> {
+    let (_, spec) = spec_of(shared, typed.before[0])?;
+    let mut index = param_index(&spec, &typed.before[1..])?;
+    if !typed.word.is_empty() {
+        index += 1;
+    }
+    let left: Vec<_> = spec.params.iter().skip(index).cloned().collect();
+    if left.is_empty() {
+        return None;
+    }
+    let usage = romevi_script::CommandSpec {
+        params: left,
+        ..Default::default()
+    }
+    .usage("");
+    let lead = if typed.word.is_empty() { "" } else { " " };
+    Some(format!("{lead}{}", usage.trim_start()))
 }
 
 /// The command word green when the console knows it, red when not; options in cyan.
@@ -247,13 +300,13 @@ impl reedline::Highlighter for Highlight {
             || shared
                 .console
                 .read()
-                .is_ok_and(|c| c.commands.iter().any(|c| c.name == name));
+                .is_ok_and(|catalog| catalog.commands.iter().any(|command| command.name == name));
         let style = if known {
-            Style::new().fg(Ansi::Fixed(78)).bold()
+            Style::new().fg(Ansi::Fixed(colour::KNOWN)).bold()
         } else if rest.is_empty() {
             Style::new()
         } else {
-            Style::new().fg(Ansi::Fixed(203))
+            Style::new().fg(Ansi::Fixed(colour::UNKNOWN))
         };
         text.push((style, command.to_owned()));
         let mut word = String::new();
@@ -262,18 +315,18 @@ impl reedline::Highlighter for Highlight {
                 return;
             }
             let style = if word.starts_with("--") {
-                Style::new().fg(Ansi::Fixed(117))
+                Style::new().fg(Ansi::Fixed(colour::OPTION))
             } else {
                 Style::new()
             };
             text.push((style, std::mem::take(word)));
         };
-        for c in rest.chars() {
-            if c.is_whitespace() {
+        for character in rest.chars() {
+            if character.is_whitespace() {
                 flush(&mut word, &mut text);
-                text.push((Style::new(), c.to_string()));
+                text.push((Style::new(), character.to_string()));
             } else {
-                word.push(c);
+                word.push(character);
             }
         }
         flush(&mut word, &mut text);
@@ -296,7 +349,13 @@ impl Prompt for ConsolePrompt {
         let players = shared
             .lobby
             .lock()
-            .map(|l| l.seats.values().filter(|s| s.left.is_none()).count())
+            .map(|lobby| {
+                lobby
+                    .seats
+                    .values()
+                    .filter(|seat| seat.left.is_none())
+                    .count()
+            })
             .unwrap_or(0);
         Cow::Owned(format!(
             "{players}/{} players",
@@ -321,14 +380,14 @@ impl Prompt for ConsolePrompt {
     }
 
     fn get_prompt_color(&self) -> Ansi {
-        Ansi::Fixed(213)
+        Ansi::Fixed(colour::MATCH)
     }
 
     fn get_indicator_color(&self) -> Ansi {
-        Ansi::Fixed(244)
+        Ansi::Fixed(colour::DIM)
     }
 
     fn get_prompt_right_color(&self) -> Ansi {
-        Ansi::Fixed(242)
+        Ansi::Fixed(colour::PROMPT_RIGHT)
     }
 }

@@ -16,8 +16,7 @@ use std::path::Path;
 use anyhow::{Context, anyhow, bail};
 use redb::{Database, ReadableTable, TableDefinition, WriteTransaction};
 
-use crate::identity::names::{NameError, Rules, key, numbered};
-use crate::identity::ticket::Key;
+use crate::store::names::{NameError, Rules, key, numbered};
 
 use super::bans;
 
@@ -33,6 +32,13 @@ const TICKET_KEY: &str = "ticket_key";
 const AUTH_SECRET: &str = "auth_secret";
 const TRANSPORT_SECRET: &str = "transport_secret";
 const PORTAL_KEYS: &str = "portal_keys";
+/// The tab-separated fields of a stored profile line.
+const RECORD_FIELDS: usize = 5;
+/// The bit every profile id made from a portal account has.
+const PROFILE_BIT: u64 = 1 << 63;
+
+/// The length of each of the server's own secrets, in bytes (256 bits).
+pub const SECRET_LEN: usize = 32;
 
 /// The longest portal account id taken, in bytes.
 const MAX_ACCOUNT: usize = 64;
@@ -68,7 +74,7 @@ impl Profile {
 
     /// A stored line read back. The second field once held a Story character; it is ignored.
     fn parse(id: u64, record: &str) -> anyhow::Result<Self> {
-        let fields: Vec<&str> = record.splitn(5, '\t').collect();
+        let fields: Vec<&str> = record.splitn(RECORD_FIELDS, '\t').collect();
         let [name, _legacy, first_seen, last_seen, account] = fields[..] else {
             bail!("profile {id}: damaged record");
         };
@@ -126,7 +132,7 @@ impl Store {
             let mut meta = txn.open_table(META)?;
             for name in [TICKET_KEY, AUTH_SECRET, TRANSPORT_SECRET] {
                 if meta.get(name)?.is_none() {
-                    meta.insert(name, Key::random()?.bytes().as_slice())?;
+                    meta.insert(name, random_secret()?.as_slice())?;
                 }
             }
         }
@@ -140,22 +146,21 @@ impl Store {
         &self.rules
     }
 
-    /// The key server tickets are made and checked with.
-    pub fn ticket_key(&self) -> anyhow::Result<Key> {
+    /// The secret server tickets are made and checked with (`identity::ticket::Key`).
+    pub fn ticket_secret(&self) -> anyhow::Result<[u8; SECRET_LEN]> {
         let bytes = self.meta(TICKET_KEY)?.context("no ticket key")?;
-        let bytes: [u8; 32] = bytes.try_into().map_err(|_| anyhow!("ticket key length"))?;
-        Ok(Key::from_bytes(bytes))
+        bytes.try_into().map_err(|_| anyhow!("ticket key length"))
     }
 
     /// The X25519 secret of the sign-in key (`AUTH`).
-    pub fn auth_secret(&self) -> anyhow::Result<[u8; 32]> {
+    pub fn auth_secret(&self) -> anyhow::Result<[u8; SECRET_LEN]> {
         let bytes = self.meta(AUTH_SECRET)?.context("no sign-in key")?;
         bytes.try_into().map_err(|_| anyhow!("sign-in key length"))
     }
 
     /// The seed of the server's QUIC identity: its fingerprint is the server key, the same at
     /// every start.
-    pub fn transport_secret(&self) -> anyhow::Result<[u8; 32]> {
+    pub fn transport_secret(&self) -> anyhow::Result<[u8; SECRET_LEN]> {
         let bytes = self.meta(TRANSPORT_SECRET)?.context("no server key")?;
         bytes.try_into().map_err(|_| anyhow!("server key length"))
     }
@@ -295,7 +300,7 @@ impl Store {
 pub fn profile_id(account: &str) -> u64 {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(format!("romevi-account:{account}").as_bytes());
-    u64::from_be_bytes(digest[..8].try_into().expect("8 bytes")) | (1 << 63)
+    u64::from_be_bytes(digest[..size_of::<u64>()].try_into().expect("8 bytes")) | PROFILE_BIT
 }
 
 /// Text safe inside a record: no control character (tabs and line breaks become spaces), at
@@ -305,6 +310,13 @@ fn plain(text: &str) -> String {
         .take(MAX_FIELD)
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect()
+}
+
+/// A new secret from the operating system's random source.
+pub fn random_secret() -> anyhow::Result<[u8; SECRET_LEN]> {
+    let mut bytes = [0; SECRET_LEN];
+    getrandom::fill(&mut bytes).map_err(|error| anyhow!("no random bytes for a key: {error}"))?;
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -405,13 +417,13 @@ pub(super) mod tests {
         let (ticket, transport, auth) = {
             let store = Store::open(&file.0, Rules::default()).unwrap();
             (
-                *store.ticket_key().unwrap().bytes(),
+                store.ticket_secret().unwrap(),
                 store.transport_secret().unwrap(),
                 store.auth_secret().unwrap(),
             )
         };
         let store = Store::open(&file.0, Rules::default()).unwrap();
-        assert_eq!(*store.ticket_key().unwrap().bytes(), ticket);
+        assert_eq!(store.ticket_secret().unwrap(), ticket);
         assert_eq!(store.transport_secret().unwrap(), transport);
         assert_ne!(transport, auth);
     }
@@ -446,7 +458,7 @@ pub(super) mod tests {
             txn.commit().unwrap();
         }
         let store = Store::open(&file.0, Rules::default()).unwrap();
-        assert_eq!(*store.ticket_key().unwrap().bytes(), [5; 32]);
+        assert_eq!(store.ticket_secret().unwrap(), [5; 32]);
         let txn = store.db.begin_read().unwrap();
         assert!(txn.open_table(CREWS).is_err());
     }
@@ -459,8 +471,8 @@ pub(super) mod tests {
         store.save_portal_keys(b"{}").unwrap();
         assert_eq!(store.portal_keys().unwrap(), Some(b"{}".to_vec()));
         assert_ne!(
-            *Store::in_memory().ticket_key().unwrap().bytes(),
-            *store.ticket_key().unwrap().bytes()
+            Store::in_memory().ticket_secret().unwrap(),
+            store.ticket_secret().unwrap()
         );
     }
 }

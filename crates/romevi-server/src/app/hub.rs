@@ -13,6 +13,9 @@ use crate::{
 };
 use romevi_quic::{Close, Endpoint, Fingerprint};
 use romevi_session::{FREE_ROAM_WITHIN, PlayerId};
+
+/// Seconds in a minute.
+const SECONDS_PER_MINUTE: u64 = 60;
 use std::{
     collections::BTreeMap,
     net::SocketAddr,
@@ -213,7 +216,7 @@ impl Hub {
                 "player",
                 "{} did not reach free roam within {} minutes: removed (player {})",
                 lobby.name(id),
-                FREE_ROAM_WITHIN.as_secs() / 60,
+                FREE_ROAM_WITHIN.as_secs() / SECONDS_PER_MINUTE,
                 id.get()
             );
             self.removals.remove(connection, moderation::Removal::Story);

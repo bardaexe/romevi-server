@@ -146,7 +146,9 @@ fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
         .unwrap()
         .as_secs()
         + 60;
-    let ticket = store.ticket_key().unwrap().issue(profile.id, expiry);
+    let ticket = crate::identity::ticket::Key::stored_in(&store)
+        .unwrap()
+        .issue(profile.id, expiry);
     let server = account_server(store);
     let key = server.shared.accounts.get().unwrap().public_key();
     server.serve_in_background();
@@ -227,7 +229,7 @@ impl LeaseClient {
 /// An account server with one signed-in profile for each name: its id and a ticket.
 fn players_server(names: &[&str]) -> (crate::Server, Vec<(u64, String)>) {
     let store = crate::store::accounts::Store::in_memory();
-    let key = store.ticket_key().unwrap();
+    let key = crate::identity::ticket::Key::stored_in(&store).unwrap();
     let players = names
         .iter()
         .map(|name| {

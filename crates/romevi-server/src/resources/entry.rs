@@ -22,6 +22,8 @@ pub(super) const PREPARE_TIME: Duration = Duration::from_secs(120);
 
 /// The farthest a spawn may be from the middle of the map, on each axis.
 const MAX_COORDINATE: f32 = 30_000.0;
+/// The random bytes of a spawn's token.
+const TOKEN_BYTES: usize = 16;
 
 /// A spawn a game answered correctly: its token, and where it puts the player.
 #[derive(Clone, Debug)]
@@ -73,7 +75,7 @@ impl Entries {
     /// A new spawn at `spawn` for player `id`, replacing (and voiding) any earlier one. It
     /// waits for [`Entries::send`].
     pub fn prepare(&mut self, id: u64, spawn: Transform) -> Result<(), Error> {
-        let mut random = [0u8; 16];
+        let mut random = [0u8; TOKEN_BYTES];
         getrandom::fill(&mut random).map_err(|_| Error::Resource)?;
         let token: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
         let [x, y, z] = spawn.position();

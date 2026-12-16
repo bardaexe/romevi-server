@@ -104,15 +104,7 @@ fn handle(
 ) -> bool {
     match request {
         Request::Frame(id, connection, frame, reply) => {
-            let answer = if seated(server, id, connection) {
-                host.connection(id, connection);
-                host.frame(id, &frame)
-            } else {
-                Err(Error::Key)
-            };
-            if reply.send(answer).is_err() {
-                debug!("resource", "a player's request timed out before its answer");
-            }
+            answer_frame(server, host, (id, connection), &frame, &reply);
         }
         Request::Listen(id, connection, sender) => {
             // Otherwise the sender is dropped, which ends the stream at once.
@@ -122,23 +114,9 @@ fn handle(
             }
         }
         Request::Push(id, connection, bytes, reply) => {
-            let answer = if seated(server, id, connection) {
-                host.connection(id, connection);
-                host.push(id, &bytes).map(|()| Vec::new())
-            } else {
-                Err(Error::Key)
-            };
-            if reply.send(answer).is_err() {
-                debug!("nui", "a player's packet timed out before its answer");
-            }
+            answer_push(server, host, (id, connection), &bytes, &reply);
         }
-        Request::Events(events) => {
-            for (source, event) in events {
-                host.lifecycle(&event, source);
-                bucket::hooks(&mut host.runtime, &event);
-                entity_hooks.told(&mut host.runtime, Some(server), &event, source);
-            }
-        }
+        Request::Events(events) => tell_events(server, host, entity_hooks, events),
         Request::Decide(pending) => {
             let allowed = entity_hooks.asked(
                 &mut host.runtime,
@@ -148,31 +126,13 @@ fn handle(
             );
             server.settle(pending, !allowed);
         }
-        Request::Street(asked) => {
-            let mut refused = std::collections::BTreeSet::new();
-            if host.street_heard() {
-                for (reference, event) in server.world(|world| world.street_events(&asked)) {
-                    if host.street(&event, asked.player.get()) {
-                        refused.insert(reference);
-                    }
-                }
-            }
-            server.settle_street(asked, &refused);
-        }
+        Request::Street(asked) => ask_street(server, host, asked),
         Request::Money(proposal) => {
             let allowed = host.money_asked(&proposal);
             let _ = server.settle_money(proposal, !allowed);
         }
         Request::Console(line) => {
-            if let Err(error) = host.console(&line) {
-                match error
-                    .downcast_ref::<romevi_script::mlua::Error>()
-                    .and_then(romevi_script::refusal)
-                {
-                    Some(usage) => warn!("command", "{usage}"),
-                    None => error!("command", "{line}: {error:#}"),
-                }
-            }
+            run_console(host, &line);
             return true;
         }
         Request::Shutdown(done) => {
@@ -182,6 +142,84 @@ fn handle(
         }
     }
     false
+}
+
+/// A player's text request, answered when their seat holds on that connection.
+fn answer_frame(
+    server: &Hub,
+    host: &mut host::Host,
+    (id, connection): (u64, u64),
+    frame: &str,
+    reply: &mpsc::SyncSender<Result<String, Error>>,
+) {
+    let answer = if seated(server, id, connection) {
+        host.connection(id, connection);
+        host.frame(id, frame)
+    } else {
+        Err(Error::Key)
+    };
+    if reply.send(answer).is_err() {
+        debug!("resource", "a player's request timed out before its answer");
+    }
+}
+
+/// A packet from a player's page, taken when their seat holds on that connection.
+fn answer_push(
+    server: &Hub,
+    host: &mut host::Host,
+    (id, connection): (u64, u64),
+    bytes: &[u8],
+    reply: &mpsc::SyncSender<Result<Vec<u8>, Error>>,
+) {
+    let answer = if seated(server, id, connection) {
+        host.connection(id, connection);
+        host.push(id, bytes).map(|()| Vec::new())
+    } else {
+        Err(Error::Key)
+    };
+    if reply.send(answer).is_err() {
+        debug!("nui", "a player's packet timed out before its answer");
+    }
+}
+
+/// What happened in the world, told to the resources' hooks.
+fn tell_events(
+    server: &Hub,
+    host: &mut host::Host,
+    entity_hooks: &mut hooks::EntityHooks,
+    events: Vec<(u64, romevi_session::resource::Event)>,
+) {
+    for (source, event) in events {
+        host.lifecycle(&event, source);
+        bucket::hooks(&mut host.runtime, &event);
+        entity_hooks.told(&mut host.runtime, Some(server), &event, source);
+    }
+}
+
+/// The street proposals of a player, each refused when a resource answers false.
+fn ask_street(server: &Hub, host: &mut host::Host, asked: crate::world::streets::Asked) {
+    let mut refused = std::collections::BTreeSet::new();
+    if host.street_heard() {
+        for (reference, event) in server.world(|world| world.street_events(&asked)) {
+            if host.street(&event, asked.player.get()) {
+                refused.insert(reference);
+            }
+        }
+    }
+    server.settle_street(asked, &refused);
+}
+
+/// A console line for the resources; a refusal is logged with the command's usage.
+fn run_console(host: &mut host::Host, line: &str) {
+    if let Err(error) = host.console(line) {
+        match error
+            .downcast_ref::<romevi_script::mlua::Error>()
+            .and_then(romevi_script::refusal)
+        {
+            Some(usage) => warn!("command", "{usage}"),
+            None => error!("command", "{line}: {error:#}"),
+        }
+    }
 }
 
 /// Whether `connection` holds player `id`'s seat, and the seat has not left.

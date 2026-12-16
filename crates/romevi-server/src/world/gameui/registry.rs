@@ -14,6 +14,9 @@ use super::interactions::Entry;
 use super::menus::OpenMenu;
 use super::view::View;
 
+/// The most packets waiting to go out to games; beyond it the oldest is dropped.
+const MAX_WAITING: usize = 8192;
+
 #[derive(Default)]
 pub(super) struct PlayerUi {
     /// The interactions this player's game has, and the version it was sent.
@@ -136,7 +139,7 @@ impl Registry {
 
     pub(super) fn send(&mut self, player: u64, packet: ToClient) {
         // A game that takes nothing does not grow the server's memory.
-        if self.out.len() >= 8192 {
+        if self.out.len() >= MAX_WAITING {
             self.out.remove(0);
         }
         self.out.push((player, packet));

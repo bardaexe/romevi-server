@@ -25,8 +25,7 @@ impl Hub {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
-        let profile = store
-            .ticket_key()
+        let profile = crate::identity::ticket::Key::stored_in(store)
             .ok()
             .and_then(|key| key.check(ticket, now).ok())
             .and_then(|id| store.profile(id).ok().flatten())

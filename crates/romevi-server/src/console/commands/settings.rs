@@ -18,6 +18,8 @@ use std::sync::{Arc, atomic::Ordering};
 
 /// Where `help` lists these.
 const GROUP: &str = "Settings";
+/// The width of the name column when `set` lists the settings.
+const NAME_COLUMN: usize = 16;
 
 /// The commands of this group.
 pub(super) const TABLE: Table = Table {
@@ -177,14 +179,18 @@ pub(super) fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
 /// `set` alone: the server's settings, then the variables.
 fn list(shared: &Hub) {
     heading("Settings");
-    say(&format!("  {:<16} {}", "sv_hostname", shared.name()));
     say(&format!(
-        "  {:<16} {}",
+        "  {:<NAME_COLUMN$} {}",
+        "sv_hostname",
+        shared.name()
+    ));
+    say(&format!(
+        "  {:<NAME_COLUMN$} {}",
         "sv_maxclients",
         shared.capacity.load(Ordering::Acquire)
     ));
     say(&format!(
-        "  {:<16} {}",
+        "  {:<NAME_COLUMN$} {}",
         "voice_radius",
         shared
             .voice_radius()
@@ -199,7 +205,7 @@ fn list(shared: &Hub) {
         ));
     }
     for (key, value) in variables {
-        say(&format!("  {key:<16} {}", shown(&key, &value)));
+        say(&format!("  {key:<NAME_COLUMN$} {}", shown(&key, &value)));
     }
 }
 

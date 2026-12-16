@@ -13,7 +13,8 @@ use serde_json::json;
 
 use crate::world::decisions::Decisions;
 use crate::world::fights::{
-    self, Claim, DAMAGE, Death, Fighter, PLAYER_DAMAGED, REFUSED, Refusal, Shot, died, part,
+    self, Claim, DAMAGE, Death, FULL_HEALTH_POINTS, Fighter, PLAYER_DAMAGED, REFUSED, Refusal,
+    Shot, died, part,
 };
 use crate::world::roster::{Requester, Sight};
 use crate::world::{Moment, World};
@@ -281,7 +282,7 @@ impl<L: Sight> World<L> {
         let target = PlayerId::new(hit.target);
         let seat = self.seats.get_mut(&target).ok_or(Error::Key)?;
         let (_, max) = seat.standing.health();
-        let amount = points / 100.0 * max;
+        let amount = points / FULL_HEALTH_POINTS * max;
         let (health, killed) =
             seat.standing
                 .harm(amount, Some(PlayerId::new(attacker)), weapon, now);

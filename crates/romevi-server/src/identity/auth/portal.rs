@@ -39,8 +39,14 @@ const MAX_LIFETIME: u64 = 600;
 const MAX_ID: usize = 64;
 /// The longest display name, in characters.
 const MAX_NAME: usize = 100;
+/// An Ed25519 public key, in bytes.
+const PUBLIC_KEY_LEN: usize = 32;
+/// How long fetching the portal's key set may take.
+const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
+/// The largest key set read, in bytes.
+const MAX_KEY_SET: u64 = 64 * 1024;
 
-type Fetch = Box<dyn Fn() -> anyhow::Result<Vec<(String, [u8; 32])>> + Send + Sync>;
+type Fetch = Box<dyn Fn() -> anyhow::Result<Vec<(String, [u8; PUBLIC_KEY_LEN])>> + Send + Sync>;
 
 /// A portal account a ticket vouched for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,7 +59,7 @@ pub struct Account {
 
 pub struct PortalKeys {
     issuer: String,
-    keys: Mutex<BTreeMap<String, [u8; 32]>>,
+    keys: Mutex<BTreeMap<String, [u8; PUBLIC_KEY_LEN]>>,
     fetch: Option<Fetch>,
     fetched: Mutex<Option<Instant>>,
     /// Ticket ids taken, with when they run out.
@@ -82,7 +88,7 @@ impl PortalKeys {
                 }
             }
             Err(error) => {
-                let kept: Vec<(String, [u8; 32])> = store
+                let kept: Vec<(String, [u8; PUBLIC_KEY_LEN])> = store
                     .portal_keys()
                     .ok()
                     .flatten()
@@ -108,7 +114,7 @@ impl PortalKeys {
     }
 
     /// A fixed key set (tests, or a portal reached some other way).
-    pub fn fixed(issuer: &str, keys: Vec<(String, [u8; 32])>) -> Self {
+    pub fn fixed(issuer: &str, keys: Vec<(String, [u8; PUBLIC_KEY_LEN])>) -> Self {
         let this = Self::new(issuer.trim().trim_end_matches('/').to_owned(), None);
         this.keys
             .lock()
@@ -132,7 +138,7 @@ impl PortalKeys {
         &self.issuer
     }
 
-    fn refetch(&self) -> anyhow::Result<Vec<(String, [u8; 32])>> {
+    fn refetch(&self) -> anyhow::Result<Vec<(String, [u8; PUBLIC_KEY_LEN])>> {
         let fetch = self
             .fetch
             .as_ref()
@@ -152,7 +158,7 @@ impl PortalKeys {
         Ok(keys)
     }
 
-    fn key(&self, kid: &str) -> Option<[u8; 32]> {
+    fn key(&self, kid: &str) -> Option<[u8; PUBLIC_KEY_LEN]> {
         if let Some(key) = self.keys.lock().unwrap_or_else(|e| e.into_inner()).get(kid) {
             return Some(*key);
         }
@@ -301,9 +307,9 @@ fn decode(part: &str) -> Option<Value> {
     serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).ok()?).ok()
 }
 
-fn fetch_keys(url: &str) -> anyhow::Result<Vec<(String, [u8; 32])>> {
+fn fetch_keys(url: &str) -> anyhow::Result<Vec<(String, [u8; PUBLIC_KEY_LEN])>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(10)))
+        .timeout_global(Some(FETCH_TIMEOUT))
         .user_agent(concat!("romevi-server/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
@@ -311,18 +317,18 @@ fn fetch_keys(url: &str) -> anyhow::Result<Vec<(String, [u8; 32])>> {
     let body = response
         .body_mut()
         .with_config()
-        .limit(64 * 1024)
+        .limit(MAX_KEY_SET)
         .read_to_vec()
         .context("reading the portal's key set")?;
     let set: Value = serde_json::from_slice(&body).context("reading the portal's key set")?;
-    let keys: Vec<(String, [u8; 32])> = set["keys"]
+    let keys: Vec<(String, [u8; PUBLIC_KEY_LEN])> = set["keys"]
         .as_array()
         .context("no keys in the portal's key set")?
         .iter()
         .filter(|k| k["kty"] == "OKP" && k["crv"] == "Ed25519")
         .filter_map(|k| {
             let kid = k["kid"].as_str()?.to_owned();
-            let x: [u8; 32] = URL_SAFE_NO_PAD
+            let x: [u8; PUBLIC_KEY_LEN] = URL_SAFE_NO_PAD
                 .decode(k["x"].as_str()?)
                 .ok()?
                 .try_into()
@@ -340,11 +346,11 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn unhex32(text: &str) -> Option<[u8; 32]> {
-    if text.len() != 64 {
+fn unhex32(text: &str) -> Option<[u8; PUBLIC_KEY_LEN]> {
+    if text.len() != PUBLIC_KEY_LEN * 2 {
         return None;
     }
-    let bytes: Option<Vec<u8>> = (0..64)
+    let bytes: Option<Vec<u8>> = (0..PUBLIC_KEY_LEN * 2)
         .step_by(2)
         .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
         .collect();

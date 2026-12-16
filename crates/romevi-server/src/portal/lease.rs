@@ -37,17 +37,32 @@ pub struct Lease {
     pub server_id: Option<String>,
 }
 
+/// The shortest and longest lease or heartbeat taken from the portal, in seconds.
+const MIN_PERIOD_SECONDS: u64 = 5;
+const MAX_PERIOD_SECONDS: u64 = 3600;
+/// The heartbeat and the lease when the portal names none, in seconds.
+const DEFAULT_HEARTBEAT_SECONDS: u64 = 30;
+const DEFAULT_LEASE_SECONDS: u64 = 90;
+/// The longest owner id taken, in bytes.
+const MAX_OWNER_ID: usize = 64;
+/// How long a key in use is waited for at start: a little past one default lease.
+const IN_USE_WAIT: Duration = Duration::from_secs(100);
+/// How many times an unreachable portal is tried again at start.
+const UNAVAILABLE_ATTEMPTS: u32 = 5;
+/// The wait between those tries.
+const RETRY_EVERY: Duration = Duration::from_secs(5);
+
 pub(super) fn lease(reply: &Value) -> Result<Lease, PortalError> {
     let seconds = |key: &str, default: u64| {
         reply
             .get(key)
             .and_then(Value::as_u64)
             .unwrap_or(default)
-            .clamp(5, 3600)
+            .clamp(MIN_PERIOD_SECONDS, MAX_PERIOD_SECONDS)
     };
-    let heartbeat = seconds("heartbeat_seconds", 30);
+    let heartbeat = seconds("heartbeat_seconds", DEFAULT_HEARTBEAT_SECONDS);
     Ok(Lease {
-        lease: Duration::from_secs(seconds("lease_seconds", 90)),
+        lease: Duration::from_secs(seconds("lease_seconds", DEFAULT_LEASE_SECONDS)),
         heartbeat: Duration::from_secs(heartbeat),
         max_players: reply
             .get("max_players")
@@ -59,7 +74,7 @@ pub(super) fn lease(reply: &Value) -> Result<Lease, PortalError> {
             .and_then(Value::as_str)
             .filter(|id| {
                 !id.is_empty()
-                    && id.len() <= 64
+                    && id.len() <= MAX_OWNER_ID
                     && id
                         .bytes()
                         .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
@@ -81,7 +96,7 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
     loop {
         match portal.start(report, 0) {
             Ok(lease) => return Ok(lease),
-            Err(PortalError::InUse) if started.elapsed() < Duration::from_secs(100) => {
+            Err(PortalError::InUse) if started.elapsed() < IN_USE_WAIT => {
                 if attempts == 0 {
                     warn!(
                         "portal",
@@ -89,12 +104,12 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
                     );
                 }
             }
-            Err(PortalError::Unavailable(why)) if attempts < 5 => {
+            Err(PortalError::Unavailable(why)) if attempts < UNAVAILABLE_ATTEMPTS => {
                 warn!("portal", "the portal is unreachable ({why}); retrying")
             }
             Err(error) => return Err(error.into()),
         }
         attempts += 1;
-        thread::sleep(Duration::from_secs(5));
+        thread::sleep(RETRY_EVERY);
     }
 }

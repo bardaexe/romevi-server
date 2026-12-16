@@ -13,7 +13,7 @@ pub(crate) const MAX_HEX: usize = 6144;
 /// `reply` sealed under a fresh nonce: the `LEASE` line.
 pub(crate) fn seal(cipher: &ChaCha20Poly1305, reply: &Value) -> Result<String, Error> {
     let text = serde_json::to_vec(reply).map_err(|_| Error::Launcher)?;
-    let nonce = random::<12>()?;
+    let nonce = random::<{ crate::identity::auth::NONCE_LEN }>()?;
     cipher
         .encrypt(&Nonce::from(nonce), text.as_slice())
         .map(|sealed| format!("LEASE {} {}", hex(&nonce), hex(&sealed)))

@@ -22,7 +22,7 @@ use crate::world::roster::{Requester, Sight};
 use crate::world::rules::told;
 
 /// The most a relation between two groups is (hate); 255 is the game's "none".
-const MAX_RELATION: u8 = 5;
+pub(crate) const MAX_RELATION: u8 = 5;
 /// The relation the game reads as none.
 const NO_RELATION: u8 = 255;
 
@@ -63,7 +63,7 @@ impl<L: Sight> World<L> {
             return;
         };
         let (health, max) = entity.health();
-        let amount = blow.points / 100.0 * max;
+        let amount = blow.points / crate::world::fights::FULL_HEALTH_POINTS * max;
         let left = (health - amount).max(0.0);
         let killed = left <= 0.0 && !entity.dead();
         entity.life.last_hurt = Some((blow.attacker, blow.weapon, now));

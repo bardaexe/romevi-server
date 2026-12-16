@@ -208,6 +208,11 @@ pub(super) fn load_ui(
     })
 }
 
+/// How deep `walk` goes into folders.
+const MAX_DEPTH: usize = 16;
+/// The most paths `walk` lists.
+const MAX_PATHS: usize = 65_536;
+
 /// Every file under `folder`, as paths with `/`, links and dot-folders left out.
 pub(super) fn walk(folder: &Path, relative: &str, depth: usize, output: &mut Vec<String>) {
     let Ok(entries) = fs::read_dir(folder) else {
@@ -229,10 +234,10 @@ pub(super) fn walk(folder: &Path, relative: &str, depth: usize, output: &mut Vec
             format!("{relative}/{name}")
         };
         if kind.is_dir() {
-            if depth < 16 {
+            if depth < MAX_DEPTH {
                 walk(&entry.path(), &path, depth + 1, output);
             }
-        } else if output.len() < 65_536 {
+        } else if output.len() < MAX_PATHS {
             output.push(path);
         }
     }

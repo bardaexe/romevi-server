@@ -8,6 +8,11 @@ use romevi_script::Blast;
 
 use super::{Kind, finite, kinds};
 
+/// The most damage a resource may give a blast type.
+const MAX_DAMAGE: f32 = 1000.0;
+/// The widest radius a resource may give a blast type, in metres.
+const MAX_RADIUS: f32 = 100.0;
+
 /// A zone where no explosion, launch or fire is taken.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Zone {
@@ -88,7 +93,10 @@ impl Rules {
                     let radius = radius.filter(|r| r.is_finite() && *r > 0.0);
                     self.damage.insert(
                         *kind,
-                        (damage.clamp(0.0, 1000.0), radius.map(|r| r.min(100.0))),
+                        (
+                            damage.clamp(0.0, MAX_DAMAGE),
+                            radius.map(|radius| radius.min(MAX_RADIUS)),
+                        ),
                     );
                     self.owners.mark(Owned::Damage(*kind), owner, true);
                 }

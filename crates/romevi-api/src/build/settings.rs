@@ -9,7 +9,7 @@ use crate::{
     facts::Facts,
     model::{self},
 };
-use romevi_server::reference::{self as server};
+use romevi_server::reference;
 
 pub(super) fn settings(
     facts: &Facts,
@@ -38,7 +38,7 @@ pub(super) fn settings(
                 ));
             }
             let line = format!("set {} \"{}\"", doc.name, doc.example);
-            match (doc.status.as_str(), server::check_config_line(&line)) {
+            match (doc.status.as_str(), reference::check_config_line(&line)) {
                 ("refused", Ok(())) => problems.add(format!(
                     "{}: `{}` is said to be refused, but server.cfg takes `{line}`",
                     file.path, doc.name
@@ -63,7 +63,7 @@ pub(super) fn settings(
                         kind,
                         text,
                         range,
-                        server::world_setting_default(name),
+                        reference::world_setting_default(name),
                         true,
                         Some("set".to_owned()),
                     )

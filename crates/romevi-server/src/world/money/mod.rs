@@ -31,11 +31,16 @@ pub(crate) use settings::{SETTINGS, Settings};
 /// The most either balance holds: the game's own counter (a signed 32-bit number).
 pub(crate) const MAX: i64 = i32::MAX as i64;
 
+/// The longest portal account id, in bytes.
+const MAX_ACCOUNT: usize = 64;
+/// The digits between the commas of an amount.
+const GROUP_DIGITS: usize = 3;
+
 /// A portal account as the store keys it: without `account:`; none when it is not one (1 to 64
 /// letters, digits, `-` and `_`).
 pub(crate) fn account_key(account: &str) -> Option<&str> {
     let key = account.strip_prefix("account:").unwrap_or(account);
-    let valid = (1..=64).contains(&key.len())
+    let valid = (1..=MAX_ACCOUNT).contains(&key.len())
         && key
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
@@ -56,9 +61,9 @@ pub(crate) struct Proposal {
 /// `$1,234,567`.
 pub(crate) fn dollars(amount: i64) -> String {
     let digits = amount.unsigned_abs().to_string();
-    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / GROUP_DIGITS);
     for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+        if at > 0 && (digits.len() - at).is_multiple_of(GROUP_DIGITS) {
             grouped.push(',');
         }
         grouped.push(digit);

@@ -46,6 +46,8 @@ pub(crate) const SETTINGS: &[Setting] = &[
 ];
 /// The seconds of a day.
 const DAY: u64 = 86_400;
+/// A world's identifier, in hex characters.
+const ID_LEN: usize = 32;
 /// How much faster than real time the world's clock runs.
 const SPEED: u64 = 30;
 /// A new world starts at noon.
@@ -67,7 +69,7 @@ impl Service {
     /// characters), the Unix second its clock was set (`anchor`), the seconds into the day then
     /// (`start`) and its weather. Refused when they are not a world's.
     pub fn new(id: String, anchor: u64, start: u32, weather: u32) -> anyhow::Result<Self> {
-        if id.len() != 32
+        if id.len() != ID_LEN
             || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
             || u64::from(start) >= DAY
         {

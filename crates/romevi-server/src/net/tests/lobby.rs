@@ -174,7 +174,7 @@ fn the_owner_and_listed_accounts_are_admins_and_no_one_else() {
             .expect("accounts"),
     );
     let store = server.shared.accounts.get().expect("accounts on").store();
-    let key = store.ticket_key().expect("key");
+    let key = crate::identity::ticket::Key::stored_in(store).expect("key");
     let join_as = |account: &str| {
         let profile = store.sign_in(account, account, 0).expect("profile");
         join(
@@ -334,8 +334,7 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
     );
     let store = server.shared.accounts.get().expect("accounts on").store();
     let profile = store.sign_in("account-9", "Root", 0).expect("profile");
-    let ticket = store
-        .ticket_key()
+    let ticket = crate::identity::ticket::Key::stored_in(store)
         .expect("key")
         .issue(profile.id, u64::MAX / 2);
     server
@@ -647,7 +646,7 @@ fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
     let profile = store
         .sign_in("account-autumn", "Autumn Leaf", 0)
         .expect("profile");
-    let key = store.ticket_key().expect("key");
+    let key = crate::identity::ticket::Key::stored_in(store).expect("key");
     let member = join(
         shared,
         &format!(
@@ -781,8 +780,7 @@ fn a_join_needs_the_key_a_profile_of_its_own_and_room() {
     );
     let store = shared.accounts.get().expect("accounts on").store();
     let profile = store.sign_in("account-twice", "Twice", 0).expect("profile");
-    let ticket = store
-        .ticket_key()
+    let ticket = crate::identity::ticket::Key::stored_in(store)
         .expect("key")
         .issue(profile.id, u64::MAX / 2);
     let first = join(shared, &format!("JOIN {VERSION} guest a {key} {ticket}")).expect("the key");

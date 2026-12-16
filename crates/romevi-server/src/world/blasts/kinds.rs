@@ -28,6 +28,9 @@ pub(crate) struct Kind {
     pub burns: bool,
 }
 
+/// The narrowest a blast's radius or fall-off is taken as, in metres: never a division by zero.
+const MIN_SPAN: f32 = 0.01;
+
 const fn kind(damage: f32, inner: f32, radius: f32, burns: bool) -> Kind {
     Kind {
         damage,
@@ -95,7 +98,7 @@ impl Kind {
         let share = if distance <= self.inner {
             1.0
         } else {
-            (self.radius - distance) / (self.radius - self.inner).max(0.01)
+            (self.radius - distance) / (self.radius - self.inner).max(MIN_SPAN)
         };
         (self.damage * share.clamp(0.0, 1.0) * scale.max(0.0)).max(0.0)
     }
@@ -103,7 +106,7 @@ impl Kind {
     /// This type with a resource's damage and radius in place of the table's; the inner part
     /// keeps its share of the radius.
     pub(crate) fn with(self, damage: f32, radius: Option<f32>) -> Kind {
-        let radius_now = radius.unwrap_or(self.radius).max(0.01);
+        let radius_now = radius.unwrap_or(self.radius).max(MIN_SPAN);
         let share = if self.radius > 0.0 {
             self.inner / self.radius
         } else {

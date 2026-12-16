@@ -107,13 +107,11 @@ pub(super) fn check_classes(
             if member.summary.is_empty() {
                 problems.add(format!("{}: `{shown}` has no summary", member.defined_in));
             }
-            let asks = member.name.starts_with("Is") || member.name.starts_with("Has");
-            let second = member
-                .name
-                .chars()
-                .nth(if member.name.starts_with("Is") { 2 } else { 3 });
-            if asks
-                && second.is_some_and(|c| c.is_ascii_uppercase())
+            let asks = ["Is", "Has"]
+                .into_iter()
+                .find(|ask| member.name.starts_with(ask));
+            let second = asks.and_then(|ask| member.name.chars().nth(ask.len()));
+            if second.is_some_and(|c| c.is_ascii_uppercase())
                 && !(member.returns.len() == 1 && member.returns[0].kind == "boolean")
             {
                 problems.add(format!(

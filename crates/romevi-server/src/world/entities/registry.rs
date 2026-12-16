@@ -30,10 +30,13 @@ pub(crate) struct Registry {
     pub(super) maintained: Option<Instant>,
 }
 
+/// Half the range of a wrapping counter: one at most this far ahead of another is newer.
+const HALF_RANGE: u32 = 1 << 31;
+
 /// Whether wrapping counter `a` is ahead of `b`.
 pub(super) fn newer(a: u32, b: u32) -> bool {
     let distance = a.wrapping_sub(b);
-    distance > 0 && distance < (1 << 31)
+    distance > 0 && distance < HALF_RANGE
 }
 
 impl Registry {
@@ -79,33 +82,10 @@ impl Registry {
         if model == 0 || !detail.fits(kind) {
             return Err(Refusal::State);
         }
-        let mut body = *body;
-        if let Detail::Ped(ped) = &detail {
-            body.engine = body.engine.clamp(0.0, f32::from(ped.max_health));
-            body.body = body.body.clamp(0.0, ped::MAX_HEALTH);
-        }
-        let body = PackedBody::pack(&body).map_err(|_| Refusal::State)?;
-        if self.entities.len() >= MAX_ENTITIES {
-            return Err(Refusal::Limit);
-        }
-        if let Origin::Player(player) = origin
-            && self.brought_by(player) >= MAX_PROPOSED
-        {
-            return Err(Refusal::Limit);
-        }
-        // A door of the door system has a hash of its own, which no other door has.
-        let door = detail
-            .object()
-            .filter(|object| object.role == Role::Door)
-            .map(|object| object.door);
-        match door {
-            Some(0) => return Err(Refusal::State),
-            Some(hash) if self.doors.contains_key(&hash) => return Err(Refusal::Taken),
-            _ => {}
-        }
-        let number = ENTITY_BASE.checked_add(self.issued).ok_or(Refusal::Limit)?;
-        let id = EntityId::new(u64::from(number)).ok_or(Refusal::Limit)?;
-        self.issued += 1;
+        let body = packed_body(body, &detail)?;
+        self.check_room(&origin)?;
+        let door = self.free_door(&detail)?;
+        let id = self.next_id()?;
         // A player's game brings it into their bucket; a resource makes it in bucket 0.
         let bucket = match &origin {
             Origin::Player(player) | Origin::Street(player) => self.routing.bucket_of(*player),
@@ -147,6 +127,41 @@ impl Registry {
                 appearance: Default::default(),
             },
         );
+        Ok(id)
+    }
+
+    /// Room for one more entity, and for one more that `origin`'s player brought.
+    fn check_room(&self, origin: &Origin) -> Result<(), Refusal> {
+        if self.entities.len() >= MAX_ENTITIES {
+            return Err(Refusal::Limit);
+        }
+        if let Origin::Player(player) = origin
+            && self.brought_by(*player) >= MAX_PROPOSED
+        {
+            return Err(Refusal::Limit);
+        }
+        Ok(())
+    }
+
+    /// The door system's hash of a door being made, refused when no other door may have it. A
+    /// door of the door system has a hash of its own, which no other door has.
+    fn free_door(&self, detail: &Detail) -> Result<Option<u32>, Refusal> {
+        let door = detail
+            .object()
+            .filter(|object| object.role == Role::Door)
+            .map(|object| object.door);
+        match door {
+            Some(0) => Err(Refusal::State),
+            Some(hash) if self.doors.contains_key(&hash) => Err(Refusal::Taken),
+            _ => Ok(door),
+        }
+    }
+
+    /// The id the next entity gets.
+    fn next_id(&mut self) -> Result<EntityId, Refusal> {
+        let number = ENTITY_BASE.checked_add(self.issued).ok_or(Refusal::Limit)?;
+        let id = EntityId::new(u64::from(number)).ok_or(Refusal::Limit)?;
+        self.issued += 1;
         Ok(id)
     }
 
@@ -388,4 +403,14 @@ impl Registry {
             }
         }
     }
+}
+
+/// `body` packed, a ped's health and armour kept within what it may have.
+fn packed_body(body: &Body, detail: &Detail) -> Result<PackedBody, Refusal> {
+    let mut body = *body;
+    if let Detail::Ped(ped) = detail {
+        body.engine = body.engine.clamp(0.0, f32::from(ped.max_health));
+        body.body = body.body.clamp(0.0, ped::MAX_HEALTH);
+    }
+    PackedBody::pack(&body).map_err(|_| Refusal::State)
 }

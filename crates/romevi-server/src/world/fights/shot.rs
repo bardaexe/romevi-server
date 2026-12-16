@@ -9,6 +9,9 @@ use super::{
 use romevi_session::PlayerId;
 use romevi_session::packet::Hit;
 
+/// A shot's direction shorter than this is no direction.
+const MIN_DIRECTION: f32 = 0.5;
+
 /// Why a hit was not taken. The code goes to the shooter's game (`romevi:refused`) and its
 /// telemetry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,7 +134,7 @@ pub(crate) fn judge(
             return Err(Refusal::Origin);
         }
         let length = shot.direction.iter().map(|c| c * c).sum::<f32>().sqrt();
-        if !length.is_finite() || length < 0.5 {
+        if !length.is_finite() || length < MIN_DIRECTION {
             return Err(Refusal::Ray);
         }
         let unit = shot.direction.map(|c| c / length);

@@ -10,31 +10,37 @@
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
+use crate::store::accounts::{SECRET_LEN, Store, random_secret};
+
 type Signer = Hmac<Sha256>;
 
 /// The longest ticket looked at.
 const MAX_TICKET: usize = 128;
 /// The ticket form this module makes and reads.
 const FORM: &str = "t1";
+/// An HMAC-SHA256, in bytes; two hex digits each in a ticket.
+const MAC_LEN: usize = 32;
 
 /// The server's ticket key: 32 bytes.
 #[derive(Clone)]
-pub struct Key([u8; 32]);
+pub struct Key([u8; SECRET_LEN]);
 
 impl Key {
     /// A new key from the operating system's random source.
     pub fn random() -> anyhow::Result<Self> {
-        let mut bytes = [0; 32];
-        getrandom::fill(&mut bytes)
-            .map_err(|error| anyhow::anyhow!("no random bytes for a key: {error}"))?;
-        Ok(Self(bytes))
+        Ok(Self(random_secret()?))
     }
 
-    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
+    /// The key `store` keeps.
+    pub fn stored_in(store: &Store) -> anyhow::Result<Self> {
+        Ok(Self(store.ticket_secret()?))
+    }
+
+    pub const fn from_bytes(bytes: [u8; SECRET_LEN]) -> Self {
         Self(bytes)
     }
 
-    pub const fn bytes(&self) -> &[u8; 32] {
+    pub const fn bytes(&self) -> &[u8; SECRET_LEN] {
         &self.0
     }
 
@@ -68,7 +74,7 @@ struct Parts<'t> {
     signed: &'t str,
     profile: u64,
     expiry: u64,
-    mac: [u8; 32],
+    mac: [u8; MAC_LEN],
 }
 
 impl<'t> Parts<'t> {
@@ -106,12 +112,12 @@ fn number(text: &str) -> Option<u64> {
     u64::from_str_radix(text, 16).ok()
 }
 
-fn unhex32(text: &str) -> Option<[u8; 32]> {
-    if text.len() != 64 {
+fn unhex32(text: &str) -> Option<[u8; MAC_LEN]> {
+    if text.len() != MAC_LEN * 2 {
         return None;
     }
     let (pairs, _) = text.as_bytes().as_chunks::<2>();
-    let mut bytes = [0; 32];
+    let mut bytes = [0; MAC_LEN];
     for (byte, &[high, low]) in bytes.iter_mut().zip(pairs) {
         *byte = (digit(high)? << 4) | digit(low)?;
     }

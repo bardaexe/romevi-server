@@ -136,7 +136,7 @@ fn enter(
 /// Resources and their commands, for the console.
 pub(super) fn publish(server: &Hub, host: &host::Host) {
     let (resources, categories) = host.states();
-    let catalog = crate::console::Catalog {
+    let catalog = super::listing::Catalog {
         resources,
         categories,
         commands: host.runtime.commands(),

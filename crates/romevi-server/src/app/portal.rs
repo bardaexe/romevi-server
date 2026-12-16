@@ -12,6 +12,15 @@ use std::{
 use crate::Server;
 use crate::portal::{Lease, Portal, PortalError, Report};
 
+/// How often the lease's worker wakes to see whether a heartbeat is due or the server is gone.
+const LEASE_WAKE_EVERY: Duration = Duration::from_millis(250);
+/// After a failed heartbeat, the next is tried this soon (or at the heartbeat, if sooner).
+const HEARTBEAT_RETRY: Duration = Duration::from_secs(10);
+/// The exit code when another server runs on this license key.
+const EXIT_KEY_IN_USE: i32 = 3;
+/// How often the profiles' worker takes a step.
+const PROFILES_STEP_EVERY: Duration = Duration::from_millis(200);
+
 impl Server {
     /// Renews the lease until this server is dropped. A lease lost to an outage is reopened;
     /// one taken by another server ends this process, since a key runs one server at a time.
@@ -28,7 +37,7 @@ impl Server {
             let mut renewed = Instant::now();
             let mut next = Instant::now() + lease.heartbeat;
             loop {
-                thread::sleep(Duration::from_millis(250));
+                thread::sleep(LEASE_WAKE_EVERY);
                 let Some(shared) = weak.upgrade() else { break };
                 if Instant::now() < next {
                     continue;
@@ -63,14 +72,14 @@ impl Server {
                     Err(PortalError::InUse) => {
                         error!("portal", "another server is running on this license key; stopping");
                         crate::log::restore_terminal();
-                        std::process::exit(3);
+                        std::process::exit(EXIT_KEY_IN_USE);
                     }
                     Err(error) => {
                         warn!("portal", "heartbeat failed: {error}");
                         if renewed.elapsed() > lease.lease {
                             warn!("portal", "the lease has expired; this server is not listed until the portal answers");
                         }
-                        next = Instant::now() + Duration::from_secs(10).min(lease.heartbeat);
+                        next = Instant::now() + HEARTBEAT_RETRY.min(lease.heartbeat);
                     }
                 }
             }
@@ -89,7 +98,7 @@ impl Server {
             .name("romevi-profiles".into())
             .spawn(move || {
                 loop {
-                    thread::sleep(Duration::from_millis(200));
+                    thread::sleep(PROFILES_STEP_EVERY);
                     let Some(shared) = weak.upgrade() else { break };
                     shared.profiles.step(&*portal, Instant::now());
                 }

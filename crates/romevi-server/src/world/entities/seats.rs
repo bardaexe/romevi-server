@@ -95,13 +95,7 @@ impl Registry {
         now: Instant,
     ) -> Result<Sat, Refusal> {
         if forced {
-            if !(DRIVER..=MAX_SEAT).contains(&seat) {
-                return Err(Refusal::Seat);
-            }
-            let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
-            if entity.bucket != self.bucket_of(player) {
-                return Err(Refusal::Bucket);
-            }
+            self.may_force(player, id, seat)?;
         } else {
             self.may_sit(player, id, seat, at)?;
         }
@@ -115,21 +109,7 @@ impl Registry {
                 happenings: Vec::new(),
             });
         }
-        let mut happenings = Vec::new();
-        // A forced seat puts whoever had it out.
-        if let Some(holder) = self
-            .entities
-            .get(&id)
-            .and_then(|entity| entity.seats.get(&seat).copied())
-            && holder != player
-        {
-            self.leave(holder);
-            happenings.push(Happening::Left {
-                player: holder,
-                entity: id,
-                seat,
-            });
-        }
+        let mut happenings = self.put_out_holder(player, id, seat);
         let from = self.leave(player);
         // A car from the streets is the player's once they take its wheel, as one they
         // brought in themselves (within their limit).
@@ -159,6 +139,38 @@ impl Registry {
             },
         );
         Ok(Sat { from, happenings })
+    }
+
+    /// Whether a forced seat may be taken: a seat there is, of an entity in the player's
+    /// bucket.
+    fn may_force(&self, player: PlayerId, id: EntityId, seat: i8) -> Result<(), Refusal> {
+        if !(DRIVER..=MAX_SEAT).contains(&seat) {
+            return Err(Refusal::Seat);
+        }
+        let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+        if entity.bucket != self.bucket_of(player) {
+            return Err(Refusal::Bucket);
+        }
+        Ok(())
+    }
+
+    /// A forced seat puts whoever had it out: what that makes happen.
+    fn put_out_holder(&mut self, player: PlayerId, id: EntityId, seat: i8) -> Vec<Happening> {
+        let mut happenings = Vec::new();
+        if let Some(holder) = self
+            .entities
+            .get(&id)
+            .and_then(|entity| entity.seats.get(&seat).copied())
+            && holder != player
+        {
+            self.leave(holder);
+            happenings.push(Happening::Left {
+                player: holder,
+                entity: id,
+                seat,
+            });
+        }
+        happenings
     }
 
     /// Whether `player`, at `at`, may have `seat` of `id`: the seat exists and is free (or
