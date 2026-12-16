@@ -32,12 +32,6 @@ size = 116
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/api/bucket.rs"
-what = "fn primitives"
-size = 130
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/api/player.rs"
 what = "fn money"
 size = 87
@@ -53,12 +47,6 @@ reason = "today"
 path = "crates/romevi-server/src/resources/api/player/tests.rs"
 what = "file"
 size = 998
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/api/vehicle.rs"
-what = "fn vehicles"
-size = 126
 reason = "today"
 
 [[exception]]
