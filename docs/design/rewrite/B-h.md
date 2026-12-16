@@ -39,7 +39,7 @@ work and say so):
 |---|---|---|
 | `romevi_voice::VoiceError` | public enum, `Debug` + `Display` + `std::error::Error`; variants at least `Authentication` and `Position` (unit variants, matched by name) | `stream_tests.rs`, server relay |
 | `romevi_voice::client::Client<S>` | public struct with public field `player: u64` | `stream_tests.rs`, `quic_tests.rs` |
-| `Client::attach_over` | `pub fn attach_over(stream: S, version: &str) -> Result<Client<S>, VoiceError>` for any `S: Read + Write` (must accept `romevi_session::memory::Pipe` and `romevi_quic::Stream`) | both tests |
+| `Client::attach_over` | `pub fn attach_over(stream: S, version: &str) -> Result<Client<S>, VoiceError>` for any `S: Read + Write` (must accept `romevi_link::memory::Pipe` and `romevi_quic::Stream`) | both tests |
 | `Client::exchange` | `pub fn exchange(&mut self, packet: Option<&Packet>) -> Result<Vec<Received>, VoiceError>` (called with `None`) | both tests |
 | `romevi_voice::packet::{Packet, Received, parse_reply}` | §3.3 | the rewritten relay tests (and the relay, if the writer has it reuse the crate's packet rules, which is recommended) |
 | `Server::set_voice` | `pub fn set_voice(&self, radius: f32) -> anyhow::Result<()>` | `bin/romevi-server.rs:219`, `stream_tests.rs:198`, `quic_tests.rs:57` |

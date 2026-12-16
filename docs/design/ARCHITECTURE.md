@@ -42,7 +42,8 @@ The release workflows of this repo and of the runtime repo build by crate name a
 DLLs' exported functions and the `repr(C)` layouts that cross a DLL or process boundary do not
 change; tests pin them. The page host depends on `romevi-session` alone, so a build cache keyed on
 `crates/romevi-nui/**` and `crates/romevi-session/**` is complete. That is why `romevi-session`
-uses no other crate of ours: `romevi-natives` uses it, not the other way round.
+uses no other crate of ours: `romevi-natives` and `romevi-link` use it, not the other way round,
+and the page host has no QUIC, rustls or aws-lc in its build.
 
 ## romevi-server
 
@@ -604,6 +605,26 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-session/src/native_args.rs` (`shared_entity`, `player_of`, crate-private) | the same file, public: `romevi_natives::prepare` reads an entity argument with them |
 | `romevi-session/data/natives.tsv`, `data/natives/examples/**` | `romevi-natives/data/natives.tsv`, `data/natives/examples/**` (CC BY 4.0 and MIT, as before) |
 | `romevi-session/tests/flat_memory.rs` | `romevi-natives/tests/flat_memory.rs` |
+| `romevi-session/src/shared_world.rs` (`HELD`, `clear`, `current`, `receive`) | `romevi-client/src/platform/shared_world.rs` (`crate::platform::shared_world::*`); the session keeps the `Environment` types and `WORLD`, now public |
+| `romevi-session/src/features.rs` (`FEATURES`, `held`, `clear`, `current`, `receive`) | `romevi-client/src/platform/features.rs` (`crate::platform::features::*`); the session keeps the types |
+| `impl Duplex for romevi_quic::Stream` (`romevi-session/src/wire.rs`) | `romevi_link::Stream`, a newtype over the QUIC stream (`romevi-link/src/stream.rs`); `Wire` and `Files` have no default stream type any more |
+| `From<io::Error> for Error` reading a QUIC `Reason`, `From<Reason> for Error` (`romevi-session/src/error.rs`) | `romevi-link/src/error.rs` (`transport`, `closed`): the kind travels inside the `io::Error`; the session's `From<io::Error>` reads it with `downcast` |
+| `romevi-session/src/control/join.rs` (`Connection`, joining and resuming) | `romevi-link/src/connection/mod.rs` (`romevi_link::Connection`) |
+| `romevi-session/src/control/join.rs` (`connect`, `control`) | `romevi-link/src/connect.rs` (`romevi_link::connect`) |
+| `romevi-session/src/control/join.rs` (`parse_joined`) | the same file, public (`romevi_session::parse_joined`) |
+| `romevi-session/src/control/requests.rs`, `control/roster.rs` (`Connection::snapshot`) | `romevi-link/src/connection/requests.rs` |
+| `romevi-session/src/control/sync.rs` (`Connection::synchronize*`, `SYNC_AGAIN`, `SYNC_RETRY`) | `romevi-link/src/connection/sync.rs`; `Deltas` stays, public (`romevi_session::Deltas`) |
+| `romevi-session/src/resource/requests.rs` (`Connection::{resources, send_event}`) | `romevi-link/src/connection/resources.rs`; `running` stays, public |
+| `romevi-session/src/push.rs` (`Listener`, `Shared`, their tests) | `romevi-link/src/push.rs` (`romevi_link::Listener`); `Pushed` and `read` (now public) stay |
+| `romevi-session/src/files.rs` (`FilesLink`, the tests) | `romevi-link/src/files.rs` (`romevi_link::FilesLink`); `Files` stays |
+| `romevi-session/src/discovery.rs` (`exchange`, `READ_BUFFER`) | `romevi-link/src/discovery.rs` (`romevi_link::discovery::exchange`); the line check of the test there is `a_line_that_is_not_one_line_is_refused_before_connecting` |
+| `romevi-session/src/inspect.rs` | `romevi-link/src/inspect.rs` (`romevi_link::inspect`) |
+| `romevi-session/src/memory.rs` | `romevi-link/src/memory.rs` (`romevi_link::memory`) |
+| `romevi-session/src/resource/ui_cache.rs` | `romevi-link/src/nui_cache.rs` (`romevi_link::nui_cache`) |
+| `romevi-session/src/wire.rs` (tests) | `romevi-link/src/wire_tests.rs` |
+| `romevi-session/src/datagram.rs` (`a_nine_part_view_over_a_lossy_link_is_whole_or_skipped_and_never_older`) | `romevi-link/src/datagram_tests.rs`; `Lane` and its methods are public |
+| `romevi_session::{quic, Connection, connect, inspect, Listener, FilesLink, memory, Stream}` | `romevi_link::*` with the same names |
+| `romevi_session::{CONNECT_TIMEOUT, FRAME_TIMEOUT, key_word, check_lease, check_token}` (crate-private) | the same paths, public |
 | `romevi-quic/src/endpoint.rs` (module doc, the constants, `Endpoint`, `Owner`, `lock`, `deadline_passed`) | `romevi-quic/src/endpoint/mod.rs` |
 | `romevi-quic/src/endpoint.rs` (`Shared`, `Command`, `Slot`, `Entry`, `PerIp`, `Blocked`, `State`, `State::{entry, touch, mark, close, remove}`) | `romevi-quic/src/endpoint/state.rs` |
 | `romevi-quic/src/endpoint.rs` (`Endpoint::{server, server_on, client, client_for, client_on, start, shared}`, `run`) | `romevi-quic/src/endpoint/start.rs` |
