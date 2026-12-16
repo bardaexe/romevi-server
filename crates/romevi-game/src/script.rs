@@ -162,7 +162,9 @@ pub fn threads(image: &Image) -> Vec<Thread> {
         return Vec::new();
     }
     entries
-        .chunks_exact(16)
+        .as_chunks::<16>()
+        .0
+        .iter()
         .filter_map(|entry| {
             let id = u32::from_le_bytes(entry[..4].try_into().expect("4 bytes"));
             let address = u64::from_le_bytes(entry[8..16].try_into().expect("8 bytes"));
