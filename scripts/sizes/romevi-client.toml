@@ -227,12 +227,6 @@ size = 71
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/world/streets/tick.rs"
-what = "fn tick"
-size = 135
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/world/vehicles/seat.rs"
 what = "fn seat"
 size = 96

@@ -90,7 +90,6 @@ edges = [
     "world/spawn -> frame",
     "world/spawn -> natives",
     "world/spawn -> net",
-    "world/spawn -> world/streets",
     "world/streets -> net",
     "world/streets -> world/peds",
     "world/streets -> world/vehicles",

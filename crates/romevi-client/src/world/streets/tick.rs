@@ -37,8 +37,24 @@ pub(super) const MAKING_REACH: f32 = 5.0;
 
 /// Once a frame, before the copies are made: answers taken up, this game's population dealt
 /// with when a census was taken (`population`), street drivers given their drive. `entities`
-/// are the shared ones near the player.
+/// are the shared ones near the player. The registry says afterwards whether the player's
+/// routing bucket has no population.
 pub(crate) fn tick(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    reading: Option<&Reading>,
+    population: Option<&Population>,
+) {
+    advance(game, me, shown, entities, reading, population);
+    if let Ok(streets) = STATE.lock() {
+        registry::write_streets_empty(streets.empty);
+    }
+}
+
+/// The frame's work of [`tick`], in its steps.
+fn advance(
     game: &Game,
     me: Option<PlayerId>,
     shown: bool,
@@ -51,20 +67,45 @@ pub(crate) fn tick(
     };
     let streets = &mut *guard;
     if !shown || streets.reset {
-        let orders = std::mem::take(&mut streets.orders);
-        *streets = Streets {
-            orders: if streets.reset {
-                VecDeque::new()
-            } else {
-                orders
-            },
-            ..Streets::default()
-        };
+        reset(streets);
         if !shown {
             return;
         }
     }
     let now = Instant::now();
+    take_orders(game, streets, now);
+    let listed: BTreeMap<EntityId, &entity::Shared> =
+        entities.iter().map(|shared| (shared.id, shared)).collect();
+    adopt_accepted(game, streets, &listed, now);
+    if let Some(ask) = dress(game, &mut streets.dressing, &listed, now) {
+        streets.outgoing.push(ask);
+    }
+    drive(game, streets, me, entities);
+    let (Some(reading), Some(population)) = (reading, population) else {
+        return;
+    };
+    if streets.on {
+        dealt(game, streets, reading, &listed);
+    }
+    deal_with_population(game, streets, reading, population, now);
+}
+
+/// The streets are this game's own again: everything kept goes, the orders not taken yet too
+/// when the session ended.
+fn reset(streets: &mut Streets) {
+    let orders = std::mem::take(&mut streets.orders);
+    *streets = Streets {
+        orders: if streets.reset {
+            VecDeque::new()
+        } else {
+            orders
+        },
+        ..Streets::default()
+    };
+}
+
+/// The server's word taken up: the cells given, the answers carried out, the appearances known.
+fn take_orders(game: &Game, streets: &mut Streets, now: Instant) {
     while let Some(order) = streets.orders.pop_front() {
         match order {
             Order::Cells {
@@ -93,9 +134,15 @@ pub(crate) fn tick(
             }
         }
     }
-    // Accepted ones become copies once listed; those never listed go.
-    let listed: BTreeMap<EntityId, &entity::Shared> =
-        entities.iter().map(|shared| (shared.id, shared)).collect();
+}
+
+/// Accepted ones become copies once listed; those never listed go.
+fn adopt_accepted(
+    game: &Game,
+    streets: &mut Streets,
+    listed: &BTreeMap<EntityId, &entity::Shared>,
+    now: Instant,
+) {
     let mut waiting = Vec::new();
     for (id, own) in std::mem::take(&mut streets.accepted) {
         if listed.contains_key(&id) {
@@ -112,16 +159,17 @@ pub(crate) fn tick(
         }
     }
     streets.accepted = waiting;
-    if let Some(ask) = dress(game, &mut streets.dressing, &listed, now) {
-        streets.outgoing.push(ask);
-    }
-    drive(game, streets, me, entities);
-    let (Some(reading), Some(population)) = (reading, population) else {
-        return;
-    };
-    if streets.on {
-        dealt(game, streets, reading, &listed);
-    }
+}
+
+/// This game's population dealt with at a census: what went forgotten, deletions checked, and
+/// what two censuses in a row agree on proposed, deleted, or swept away in an empty bucket.
+fn deal_with_population(
+    game: &Game,
+    streets: &mut Streets,
+    reading: &Reading,
+    population: &Population,
+    now: Instant,
+) {
     // Nothing is done with a census that is not trusted (`crate::game::census` says why).
     let (Ok(vehicles), Ok(peds)) = (&population.vehicles, &population.peds) else {
         streets.seen.clear();

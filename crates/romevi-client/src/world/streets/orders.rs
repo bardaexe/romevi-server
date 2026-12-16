@@ -124,12 +124,6 @@ pub(crate) fn orders(events: &[Event]) {
     }
 }
 
-/// Whether the server said the player's routing bucket has no population: the game spawns
-/// none (`crate::world::spawn` holds every density at 0).
-pub(crate) fn empty() -> bool {
-    STATE.lock().is_ok_and(|streets| streets.empty)
-}
-
 /// For the session thread: the proposals to send.
 pub(crate) fn requests() -> Vec<ToServer> {
     STATE

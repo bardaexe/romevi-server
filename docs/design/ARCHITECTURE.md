@@ -281,6 +281,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/streets.rs` (`REACH`, `Look`, `Occupant`) | `romevi-client/src/world/streets/look.rs` |
 | `romevi-client/src/streets.rs` (`WANDER_SPEED`, `WANDER_STYLE`, `answered`, `drive`, `dealt`) | `romevi-client/src/world/streets/answers.rs` |
 | `romevi-client/src/streets.rs` (tests) | `romevi-client/src/world/streets/tests.rs` |
+| `romevi-client/src/world/streets/orders.rs` (`empty`) | `romevi-client/src/world/registry.rs` (`streets_empty`, written by the streets' frame) |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |
