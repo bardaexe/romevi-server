@@ -316,3 +316,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/props.rs`: the pickups' events and limits, `answer`, `respawned` | `src/world/objects/pickups.rs` |
 | `romevi-server/src/props.rs`: `may_take`, `taken`, the `impl Hub` (objects, doors, pickups) | `src/app/ops/objects.rs` |
 | `romevi-server/src/props/tests.rs` | `src/app/ops/objects/tests.rs` |
+| `romevi-server/src/streets/tests.rs`: the tests over loopback | `src/streets/server_tests.rs` (then `src/app/ops/streets/tests.rs`) |

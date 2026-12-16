@@ -639,4 +639,7 @@ impl Hub {
 mod tests;
 
 #[cfg(test)]
+mod server_tests;
+
+#[cfg(test)]
 mod load;

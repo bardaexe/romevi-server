@@ -290,12 +290,6 @@ size = 108
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/streets/tests.rs"
-what = "file"
-size = 1198
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/ui.rs"
 what = "file"
 size = 938
