@@ -10,10 +10,10 @@ use romevi_session::resource::Event;
 use romevi_session::{DRIVER, Error};
 use serde_json::json;
 
-use crate::app::ops::happenings::told;
 use crate::app::{Hub, Lobby, Requester};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Origin, Refusal};
+use crate::world::rules::told;
 use crate::world::vehicles::{
     CREATED, ENTERING, PROPOSAL, Pending, SEAT, VEHICLE_PROPOSED, entered, event, model_value,
 };

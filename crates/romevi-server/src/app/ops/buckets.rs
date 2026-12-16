@@ -10,12 +10,12 @@ use romevi_session::entity::EntityId;
 use romevi_session::resource::Event;
 use serde_json::json;
 
-use crate::app::ops::happenings::told;
 use crate::app::{Hub, Lobby};
 use crate::world::buckets::{DEFAULT_IDLE, ZERO_FOLLOWS};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Refusal, Removal};
 use crate::world::routing::{Lockdown, Place, Sky};
+use crate::world::rules::told;
 use crate::world::vehicles::seat_order;
 
 impl Hub {

@@ -10,9 +10,9 @@ use romevi_session::entity::{Body, EntityId, Kind, status};
 use serde_json::{Value, json};
 
 use crate::app::Hub;
-use crate::app::ops::happenings::told;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Entity, Happening, Orphan, Refusal, Removal};
+use crate::world::rules::told;
 use crate::world::vehicles::{DESTROYED, SEAT_ORDER, entered, event};
 
 impl Hub {

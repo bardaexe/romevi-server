@@ -5,5 +5,8 @@
 //! game, a resource or the console asked and the time, changes the world, and returns what it
 //! decided (`crate::world::decisions::Decisions`) for the server to carry out.
 mod fights;
+mod happenings;
 mod peds;
 mod seats;
+
+pub(crate) use happenings::told;

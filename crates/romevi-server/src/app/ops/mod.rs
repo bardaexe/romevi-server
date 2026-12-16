@@ -5,7 +5,6 @@
 pub(crate) mod blasts;
 pub(crate) mod buckets;
 pub(crate) mod fights;
-pub(crate) mod happenings;
 pub(crate) mod money;
 pub(crate) mod objects;
 pub(crate) mod peds;

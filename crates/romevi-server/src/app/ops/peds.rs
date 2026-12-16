@@ -106,7 +106,7 @@ impl Hub {
         }
         if !happenings.is_empty() {
             let mut decisions = Decisions::default();
-            crate::app::ops::happenings::told(happenings, &mut decisions);
+            crate::world::rules::told(happenings, &mut decisions);
             self.dispatch(decisions);
         }
     }
@@ -205,7 +205,7 @@ impl Hub {
         }
         if !happenings.is_empty() {
             let mut decisions = Decisions::default();
-            crate::app::ops::happenings::told(happenings, &mut decisions);
+            crate::world::rules::told(happenings, &mut decisions);
             self.dispatch(decisions);
         }
         Ok(())
