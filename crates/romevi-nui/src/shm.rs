@@ -266,6 +266,9 @@ impl Drop for Shared {
 }
 
 #[cfg(test)]
+mod layout_pins;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

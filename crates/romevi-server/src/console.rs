@@ -20,6 +20,8 @@ use std::{
 };
 
 mod editor;
+#[cfg(test)]
+mod help_pins;
 
 /// Resources and their commands, as the resource worker last published them.
 #[derive(Clone, Default)]

@@ -261,4 +261,6 @@ struct Output {
 }
 
 #[cfg(test)]
+mod bridge_pins;
+#[cfg(test)]
 mod tests;
