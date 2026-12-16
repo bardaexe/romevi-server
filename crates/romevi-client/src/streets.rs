@@ -24,7 +24,9 @@
 //!   deleted, since the other game's copy stands for it there.
 //! - **Deleting.** A deletion is checked at the next census a second on: one still there is made
 //!   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after
-//!   that is left alone, and counted in the log.
+//!   that is left alone, and counted in the log. Nothing within [`MAKING_REACH`] of a stand-in
+//!   or copy being made is dealt with (the game may have its entity before it is the
+//!   framework's), and a deletion that is the framework's own by its check is dropped.
 //! - **Answers.** `romevi:street`: an accepted one becomes the copy of the shared entity once
 //!   the views list it (`vehicles::adopt`, `peds::adopt`), and from then on it is like any
 //!   copy. One refused as a double, as not this game's, over the limits or by a resource
@@ -92,6 +94,9 @@ const LISTED_WITHIN: Duration = Duration::from_secs(2);
 const KEEP_OWN: Duration = Duration::from_secs(30);
 /// A deletion is checked this long after.
 const CHECK_DELETION: Duration = Duration::from_secs(1);
+/// Nothing this near (over the ground) a stand-in or copy being made is swept or deleted: the
+/// game may already have its entity, and it is not the framework's yet.
+const MAKING_REACH: f32 = 5.0;
 /// Answers kept between frames.
 const KEPT: usize = 64;
 /// `TASK_VEHICLE_DRIVE_WANDER`'s speed (metres a second) and driving style (the game's
@@ -214,6 +219,9 @@ struct Deletions {
     first: u32,
     again: u32,
     stuck: u32,
+    /// Queued for deletion, then found to be the framework's own (a stand-in or copy that was
+    /// being made): left alone.
+    spared: u32,
 }
 
 #[derive(Default)]
@@ -428,19 +436,31 @@ pub(crate) fn tick(
     }
     let census = Census { vehicles, peds };
     forget_gone(streets, &census);
-    check_deletions(game, streets, &census, now);
+    // What is the framework's, or near what it is making, is never deleted.
+    let known = framework_known(game, reading);
+    let making = making();
+    check_deletions(
+        game,
+        streets,
+        &census,
+        &Framework {
+            known: &known,
+            making: &making,
+        },
+        now,
+    );
     streets
         .own
         .retain(|_, since| now.saturating_duration_since(*since) < KEEP_OWN);
     let seen: BTreeSet<u32> = census.ambient().map(|(_, found)| found.handle).collect();
     let agreed: BTreeSet<u32> = seen.intersection(&streets.seen).copied().collect();
     streets.seen = seen;
-    let known = framework_known(game, reading);
     let mut look = Look {
         game,
         streets,
         census: &census,
         known: &known,
+        making: &making,
         agreed: &agreed,
         reading,
         now,
@@ -466,7 +486,14 @@ struct Census<'a> {
 impl Census<'_> {
     /// Whether the census found the entity whose pool handle is `handle`.
     fn has(&self, handle: u32) -> bool {
-        self.vehicles.by_handle(handle).is_some() || self.peds.by_handle(handle).is_some()
+        self.find(handle).is_some()
+    }
+
+    /// The entity whose pool handle is `handle`, if the census found it.
+    fn find(&self, handle: u32) -> Option<&pools::Found> {
+        self.vehicles
+            .by_handle(handle)
+            .or_else(|| self.peds.by_handle(handle))
     }
 
     /// The game's ambient population it found, vehicles first.
@@ -516,6 +543,63 @@ fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
         .collect()
 }
 
+/// The places of the stand-ins and copies being made (`Body::making`).
+fn making() -> Vec<[f32; 3]> {
+    let mut places = crate::others::making();
+    places.extend(crate::peds::making());
+    places.extend(crate::vehicles::making());
+    places
+}
+
+/// Whether `position` is within [`MAKING_REACH`] of a place where the framework makes
+/// something.
+fn near_making(position: [f32; 3], making: &[[f32; 3]]) -> bool {
+    making
+        .iter()
+        .any(|place| distance(*place, position) <= MAKING_REACH)
+}
+
+/// What is the framework's: the addresses [`framework_known`] gives, and the places it makes
+/// something at.
+struct Framework<'a> {
+    known: &'a BTreeSet<u64>,
+    making: &'a [[f32; 3]],
+}
+
+impl Framework<'_> {
+    fn has(&self, found: &pools::Found) -> bool {
+        self.known.contains(&found.address) || near_making(found.position, self.making)
+    }
+}
+
+/// What becomes of a deletion at a census: it went, it is the framework's own now (left
+/// alone), it waits for its check, it is left alone after two tries, or it is made the
+/// framework's and deleted again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Next {
+    Gone,
+    Spared,
+    Wait,
+    Stuck,
+    Again,
+}
+
+/// A deletion at a census: `known`, the entity is the framework's own now; `gone`, the census
+/// no longer finds it; `again`, it was deleted twice already; `due`, its check is due.
+fn second_try(known: bool, gone: bool, again: bool, due: bool) -> Next {
+    if gone {
+        Next::Gone
+    } else if known {
+        Next::Spared
+    } else if !due {
+        Next::Wait
+    } else if again {
+        Next::Stuck
+    } else {
+        Next::Again
+    }
+}
+
 /// Delete one of the game's own, and check at a later census that it went.
 fn delete(game: &Game, streets: &mut Streets, handle: u32, guid: u128, now: Instant) {
     game.delete(guid);
@@ -530,48 +614,71 @@ fn delete(game: &Game, streets: &mut Streets, handle: u32, guid: u128, now: Inst
 }
 
 /// The deletions a second on: gone, or made the framework's and deleted again, or left alone.
-fn check_deletions(game: &Game, streets: &mut Streets, census: &Census, now: Instant) {
+/// One that is the framework's own by now (a stand-in or copy that was being made when it was
+/// queued) is left alone.
+fn check_deletions(
+    game: &Game,
+    streets: &mut Streets,
+    census: &Census,
+    framework: &Framework,
+    now: Instant,
+) {
     let before = streets.deletions;
     let mut deleting = std::mem::take(&mut streets.deleting);
     deleting.retain(|handle, one| {
-        if !census.has(*handle) {
-            if one.again {
-                streets.deletions.again += 1;
-            } else {
-                streets.deletions.first += 1;
+        let found = census.find(*handle);
+        let known = found.is_some_and(|found| framework.has(found));
+        let due = now.saturating_duration_since(one.since) >= CHECK_DELETION;
+        match second_try(known, found.is_none(), one.again, due) {
+            Next::Gone => {
+                if one.again {
+                    streets.deletions.again += 1;
+                } else {
+                    streets.deletions.first += 1;
+                }
+                false
             }
-            return false;
+            Next::Spared => {
+                streets.deletions.spared += 1;
+                tracing::info!(
+                    "streets: an entity queued for deletion is the framework's own now, or near a stand-in or copy being made; left alone"
+                );
+                false
+            }
+            Next::Wait => true,
+            Next::Stuck => {
+                streets.deletions.stuck += 1;
+                streets.stuck.insert(*handle);
+                false
+            }
+            Next::Again => {
+                let entity = handle_value(one.guid);
+                game.run(
+                    "SET_ENTITY_AS_MISSION_ENTITY",
+                    &[entity, json!(true), json!(true)],
+                );
+                game.delete(one.guid);
+                *one = Deleting {
+                    since: now,
+                    again: true,
+                    ..*one
+                };
+                true
+            }
         }
-        if now.saturating_duration_since(one.since) < CHECK_DELETION {
-            return true;
-        }
-        if one.again {
-            streets.deletions.stuck += 1;
-            streets.stuck.insert(*handle);
-            return false;
-        }
-        let entity = handle_value(one.guid);
-        game.run(
-            "SET_ENTITY_AS_MISSION_ENTITY",
-            &[entity, json!(true), json!(true)],
-        );
-        game.delete(one.guid);
-        *one = Deleting {
-            since: now,
-            again: true,
-            ..*one
-        };
-        true
     });
     streets.deleting = deleting;
     let after = streets.deletions;
-    if after.stuck != before.stuck || (after.again != before.again && after.again.is_power_of_two())
+    if after.stuck != before.stuck
+        || after.spared != before.spared
+        || (after.again != before.again && after.again.is_power_of_two())
     {
         tracing::info!(
-            "streets: deleted {} of the game's own at once, {} only once made the framework's, {} not at all (left alone)",
+            "streets: deleted {} of the game's own at once, {} only once made the framework's, {} not at all (left alone), {} spared as the framework's own",
             after.first,
             after.again,
-            after.stuck
+            after.stuck,
+            after.spared
         );
     }
 }
@@ -681,6 +788,8 @@ struct Look<'a> {
     streets: &'a mut Streets,
     census: &'a Census<'a>,
     known: &'a BTreeSet<u64>,
+    /// Where the framework is making a stand-in or copy: nothing near is dealt with.
+    making: &'a [[f32; 3]],
     /// The ambient population two censuses in a row found.
     agreed: &'a BTreeSet<u32>,
     reading: &'a Reading,
@@ -700,6 +809,7 @@ impl Look<'_> {
         pools::ambient(found.population)
             && self.agreed.contains(&found.handle)
             && !self.known.contains(&found.address)
+            && !near_making(found.position, self.making)
             && !self.streets.own.contains_key(&found.handle)
             && !self.streets.deleting.contains_key(&found.handle)
             && !self.streets.stuck.contains(&found.handle)
@@ -1340,6 +1450,42 @@ mod tests {
         streets.dressing.dressed.insert(id(0), 5);
         forget_bucket(&mut streets);
         assert!(streets.dressing.known.is_empty() && streets.dressing.dressed.is_empty());
+    }
+
+    #[test]
+    fn a_second_try_leaves_what_the_framework_owns_alone() {
+        // Gone is gone, whatever else holds.
+        assert_eq!(second_try(true, true, false, true), Next::Gone);
+        assert_eq!(second_try(false, true, true, false), Next::Gone);
+        // The framework's own by now: never deleted again, due or not, first try or second.
+        for (again, due) in [(false, false), (false, true), (true, false), (true, true)] {
+            assert_eq!(second_try(true, false, again, due), Next::Spared);
+        }
+        assert_eq!(second_try(false, false, false, false), Next::Wait);
+        assert_eq!(second_try(false, false, false, true), Next::Again);
+        assert_eq!(second_try(false, false, true, true), Next::Stuck);
+    }
+
+    #[test]
+    fn nothing_near_what_the_framework_makes_is_untouched() {
+        let making = [[100.0, 100.0, 10.0]];
+        // Within 5 m over the ground, whatever the height.
+        assert!(near_making([103.0, 104.0, 11.2], &making));
+        assert!(near_making([100.0, 100.0, -40.0], &making));
+        assert!(!near_making([106.0, 100.0, 10.0], &making));
+        assert!(!near_making([100.0, 100.0, 10.0], &[]));
+        let known = BTreeSet::from([0x10_0400]);
+        let framework = Framework {
+            known: &known,
+            making: &making,
+        };
+        let at = |handle: u32, position: [f32; 3]| pools::Found {
+            position,
+            ..found(handle, 2)
+        };
+        assert!(framework.has(&at(1, [0.0; 3])), "known by address");
+        assert!(framework.has(&at(9, [101.0, 99.0, 10.0])), "near a making");
+        assert!(!framework.has(&at(9, [0.0; 3])));
     }
 
     #[test]

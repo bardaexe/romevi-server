@@ -155,6 +155,39 @@ vehicle that is not shared (one the server refused, or while it decides) gets a 
 it that follows them, and their passengers sit in that. `ROMEVI_COOP_GUEST_ACTORS=0` turns
 stand-ins off.
 
+A stand-in looks after itself:
+
+- **Its model.** The first pose a game gets of a player who just spawned is the server's spawn
+  pose. It carries the model of that player's last sample (none before their first), so a
+  respawn does not change how the others see them. A new stand-in waits up to 60 frames for a
+  sample that names its player's model before it falls back to the story player's. When its
+  player's model changes, the new model is loaded first and the stand-in is then made again
+  with it; until then the old ped stays. A model that has not loaded after 300 frames is left
+  alone for 300 frames, and the log says so once.
+- **Put in place.** Once it is made and on foot, it is put at its player's place and heading
+  once before it is walked: a made ped lands on whatever ground it finds, sometimes below.
+  `own` also makes it visible and resets its alpha.
+- **Made again when gone.** A stand-in whose ped was in the game and no longer is (cleaned up,
+  swept, removed by anything) is noticed on the next frame, rests 30 frames and is made again.
+  The same goes for a car copy that a stand-in drives. A ped that never was a live entity of
+  the game is not made again: the log says so once, and its check line shows it.
+- **The log** (`framework.log`). Each making has its own number, so making lines come again for
+  a new making: `stand-in of player 3 (making 2): making it (model …) at [x, y, z]`, then `…: it
+  is in the game (…)`. A removal says why: `stand-in of player 3 (making 1): removed (no longer
+  in the server's view)` or `(not in the server's world)`. A stand-in that left the game says
+  `stand-in of player 3: it is gone from the game (made 1 times so far); making it again`.
+  A model change says `…: its player's model is … now (it was made as …); making it again with
+  it`. Ten seconds after a stand-in is made, and then once a minute, a check line says what the
+  game has of it:
+  `stand-in of player 3 check: wanted [x, y, z], is at [x, y, z] (d m), d m from this player;
+  valid yes; in the ped census yes, population type 7; mission entity yes; visible yes; on
+  screen yes; alpha 255; health 200; outfit XXXXXXXX; last told: walk; newest sample of its
+  player 120 ms old; making 1`. A `census check:` line for the stand-in comes with it.
+- **Views.** Once a minute the log counts the server's views:
+  `views: N taken in the last minute, M could not be read; K players and E entities listed`.
+  When more than 40 in a row cannot be read, it warns once: `the server's views cannot be read
+  (41 in a row): other players stand still`. It says when they can be read again.
+
 ## Vehicles
 
 Vehicles are shared (phase 2): the server keeps a registry of them and decides who sits where
@@ -315,6 +348,13 @@ players together see one crowd.
 - **Deleting.** Every deletion is checked at a census a second later: one still there is made
   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after that
   is left alone. The log counts each outcome.
+- **Nothing being made is swept.** While a stand-in, a car copy of a stand-in or a copy of a
+  shared ped or vehicle is being made (its model loading or its creation running), the game may
+  already have its entity, and it is not the framework's yet. Nothing within 5 m of such a
+  place (over the ground) is proposed, deleted or swept. A deletion found at its check to be
+  the framework's own by then (its address is a stand-in's or copy's, or it is near something
+  being made) is dropped and not deleted again. The log counts it as `spared as the framework's
+  own`.
 - **Spread.** Where players stand together, the server hands street entities from the game
   that proposed them to the others of the crowd, to even out what each simulates; a game takes
   one up as it takes any hand-over (a new generation naming it the simulator).

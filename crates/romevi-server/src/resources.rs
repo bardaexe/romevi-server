@@ -610,26 +610,13 @@ fn apply(server: &Shared, host: &mut host::Host) {
                         seat.spawned = true;
                         // Spawned (again): alive, with all their health.
                         seat.standing.respawn();
-                        if let Some(player) = lobby.players.get_mut(&id) {
-                            player.motion = Some(romevi_session::Motion {
-                                sequence: 0,
-                                transform: Some(prepared.spawn),
-                            });
-                        }
+                        // At the spawn, as the model they had.
+                        lobby.spawned_at(id, prepared.spawn);
                     }
                     confirmations.push((player, prepared));
                 }
             }
-            host::WorldAction::Despawn(id) => {
-                let id = PlayerId::new(id);
-                if let Some(seat) = lobby.seats.get_mut(&id) {
-                    seat.spawned = false;
-                    seat.motion.restart();
-                }
-                if let Some(player) = lobby.players.get_mut(&id) {
-                    player.motion = None;
-                }
-            }
+            host::WorldAction::Despawn(id) => lobby.despawned(PlayerId::new(id)),
             host::WorldAction::Fight(resource, rule) => {
                 if let Ok(mut rules) = server.rules.lock() {
                     rules.change(&resource, rule);

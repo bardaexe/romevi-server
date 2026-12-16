@@ -158,6 +158,11 @@ impl Session {
             .unwrap_or_default()
     }
 
+    /// How old the newest sample of `player` is, in milliseconds (the stand-ins' check line).
+    pub(crate) fn sample_age(&self, player: PlayerId) -> Option<f64> {
+        self.state.lock().ok()?.remotes.age(player, clock())
+    }
+
     /// The server's time (its milliseconds) of what is shown now: what a hit report names.
     pub fn shown_at(&self) -> Option<u32> {
         self.state.lock().ok()?.remotes.shown_at(clock())
@@ -210,13 +215,29 @@ impl Session {
         self.state.lock().ok().and_then(|s| s.pose)
     }
 
-    /// Take the server's views in; read the roster again when they say it changed.
+    /// Take the server's views in; read the roster again when they say it changed. `views`
+    /// counts them for the log.
     fn received(
         &self,
         connection: &mut Connection,
         updates: Vec<romevi_session::Update>,
         roster: &mut (u64, Option<Instant>),
+        views: &mut ViewLog,
     ) {
+        let listed = updates
+            .last()
+            .map(|update| (update.players.len(), update.entities.len()));
+        for line in views.turn(
+            Instant::now(),
+            updates.len(),
+            connection.skipped_views(),
+            listed,
+        ) {
+            match line {
+                Line::Info(line) => tracing::info!("{line}"),
+                Line::Warn(line) => tracing::warn!("{line}"),
+            }
+        }
         let Some(newest) = updates.last().map(|update| update.revision) else {
             return;
         };
@@ -353,6 +374,7 @@ impl Session {
         let mut listened: Option<Instant> = None;
         // The roster's revision as last read, and when.
         let mut roster: (u64, Option<Instant>) = (0, None);
+        let mut views = ViewLog::default();
         while !self.stop.load(Ordering::Relaxed) {
             if launcher_lost.load(Ordering::Relaxed) {
                 return Err(launcher::REQUIRED.to_string());
@@ -405,7 +427,7 @@ impl Session {
                         epoch = update.world_epoch;
                         self.set_in_world(false);
                     }
-                    self.received(connection, updates, &mut roster);
+                    self.received(connection, updates, &mut roster, &mut views);
                     // The resources' pages (NUI): their files, and their talk with the server.
                     match pages.turn(connection) {
                         Ok(()) => {}
@@ -479,6 +501,91 @@ impl Session {
             return Err(reason);
         }
         Ok(())
+    }
+}
+
+/// How often the views' line is written.
+const VIEWS_EVERY: Duration = Duration::from_secs(60);
+/// Views in a row that cannot be read before the game warns that other players stand still.
+const UNREAD_IN_A_ROW: u64 = 40;
+
+/// A line for the log.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Line {
+    Info(String),
+    Warn(String),
+}
+
+/// The views taken and those that could not be read, for the log: a line once a minute, and a
+/// warning when many in a row cannot be read (the game would then stop taking the server's
+/// views, and every other player would stand still). It changes nothing.
+#[derive(Default)]
+struct ViewLog {
+    /// Since when this minute's views are counted.
+    since: Option<Instant>,
+    taken: u64,
+    unread: u64,
+    /// The connection's count of views it could not read, as last seen.
+    skipped: u64,
+    /// Views in a row that could not be read, and whether that was warned of.
+    in_a_row: u64,
+    warned: bool,
+    /// Players and entities the newest view listed.
+    listed: (usize, usize),
+}
+
+impl ViewLog {
+    /// One synchronisation: `taken` views read, the connection's count of views it could not
+    /// read (`skipped`, since it was made: a new connection starts again from 0), and what the
+    /// newest view read listed. The lines to write.
+    fn turn(
+        &mut self,
+        now: Instant,
+        taken: usize,
+        skipped: u64,
+        listed: Option<(usize, usize)>,
+    ) -> Vec<Line> {
+        let mut lines = Vec::new();
+        let unread = if skipped >= self.skipped {
+            skipped - self.skipped
+        } else {
+            skipped
+        };
+        self.skipped = skipped;
+        self.taken = self.taken.saturating_add(taken as u64);
+        self.unread = self.unread.saturating_add(unread);
+        if let Some(listed) = listed {
+            self.listed = listed;
+        }
+        if taken > 0 {
+            self.in_a_row = 0;
+            if self.warned {
+                self.warned = false;
+                lines.push(Line::Info(
+                    "the server's views can be read again".to_owned(),
+                ));
+            }
+        } else {
+            self.in_a_row = self.in_a_row.saturating_add(unread);
+        }
+        if self.in_a_row > UNREAD_IN_A_ROW && !self.warned {
+            self.warned = true;
+            lines.push(Line::Warn(format!(
+                "the server's views cannot be read ({} in a row): other players stand still",
+                self.in_a_row
+            )));
+        }
+        let since = *self.since.get_or_insert(now);
+        if now.saturating_duration_since(since) >= VIEWS_EVERY {
+            lines.push(Line::Info(format!(
+                "views: {} taken in the last minute, {} could not be read; {} players and {} entities listed",
+                self.taken, self.unread, self.listed.0, self.listed.1
+            )));
+            self.since = Some(now);
+            self.taken = 0;
+            self.unread = 0;
+        }
+        lines
     }
 }
 
@@ -807,6 +914,50 @@ mod tests {
             ..world(4)
         };
         assert_eq!(changed_bucket(Some(&world(0)), Some(&other)), None);
+    }
+
+    #[test]
+    fn the_views_are_counted_once_a_minute_and_unreadable_ones_warned_of() {
+        let start = Instant::now();
+        let second = |n: u64| start + Duration::from_secs(n);
+        let mut views = ViewLog::default();
+        assert!(views.turn(start, 1, 0, Some((1, 3))).is_empty());
+        assert!(views.turn(second(30), 2, 1, Some((2, 4))).is_empty());
+        assert_eq!(
+            views.turn(second(60), 1, 1, None),
+            [Line::Info(
+                "views: 4 taken in the last minute, 1 could not be read; 2 players and 4 entities listed"
+                    .to_owned()
+            )]
+        );
+        // Counted again from there.
+        assert!(views.turn(second(61), 0, 1, None).is_empty());
+        // Many in a row unread: warned once, and told when they read again.
+        assert!(views.turn(second(62), 0, 21, None).is_empty());
+        let warned = views.turn(second(63), 0, 42, None);
+        assert_eq!(
+            warned,
+            [Line::Warn(
+                "the server's views cannot be read (41 in a row): other players stand still"
+                    .to_owned()
+            )]
+        );
+        assert!(views.turn(second(64), 0, 50, None).is_empty());
+        assert_eq!(
+            views.turn(second(65), 1, 50, Some((1, 0))),
+            [Line::Info(
+                "the server's views can be read again".to_owned()
+            )]
+        );
+        // A new connection counts from 0 again.
+        assert!(views.turn(second(66), 1, 2, None).is_empty());
+        assert_eq!(
+            views.turn(second(121), 0, 2, None),
+            [Line::Info(
+                "views: 2 taken in the last minute, 51 could not be read; 1 players and 0 entities listed"
+                    .to_owned()
+            )]
+        );
     }
 
     #[test]

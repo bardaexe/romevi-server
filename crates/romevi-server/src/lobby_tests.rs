@@ -372,6 +372,64 @@ fn the_server_keeps_health_and_shows_its_own() {
 }
 
 #[test]
+fn a_respawn_shows_the_model_the_player_s_last_sample_had() {
+    let server = bind(4);
+    let lobby = &server.shared;
+    let a = join(lobby, &format!("JOIN {VERSION} guest a -")).expect("a");
+    let b = join(lobby, &format!("JOIN {VERSION} guest b -")).expect("b");
+    let epoch = parse_snapshot(&lobby.state(None).expect("state"))
+        .expect("wire")
+        .world_epoch;
+    for member in [&a, &b] {
+        lobby
+            .request(member, &format!("LOADED {epoch} free-roam"))
+            .expect("loaded");
+    }
+    let model = 0x1234_5678_9ABC_DEF0;
+    let pose = romevi_session::Transform::new([0.0; 3], 0.0)
+        .expect("pose")
+        .with_model(model);
+    let sample = romevi_session::state::Sync {
+        epoch,
+        sequence: 1,
+        ack: 0,
+        base: 0,
+        sample: Some(romevi_session::state::Packed::pack(pose)),
+        reports: Vec::new(),
+    }
+    .encode(None);
+    send(lobby, &a, &sample);
+    send(lobby, &b, &sync(epoch, 1, 10.0));
+    let spawn = romevi_session::Transform::new([5.0, 0.0, 0.0], 0.0).expect("spawn");
+    let seen_a = |sequence: u32| {
+        let view = send(lobby, &b, &sync(epoch, sequence, 10.0));
+        let (_, sample) = *view
+            .players
+            .iter()
+            .find(|(id, _)| *id == a.id)
+            .expect("a listed");
+        sample.expect("a has a pose").unpack().expect("pose")
+    };
+
+    // A resource respawns a: it is despawned, then its game confirms the new spawn.
+    {
+        let mut state = lobby.lobby.lock().unwrap();
+        state.despawned(a.id);
+        state.spawned_at(a.id, spawn);
+    }
+    // b sees a at the spawn, as the model a's game last sent.
+    let shown = seen_a(2);
+    assert_eq!(shown.position(), [5.0, 0.0, 0.0]);
+    assert_eq!(shown.model(), model);
+
+    // A player whose game never named a model is spawned with none.
+    let c = join(lobby, &format!("JOIN {VERSION} guest c -")).expect("c");
+    let mut state = lobby.lobby.lock().unwrap();
+    state.spawned_at(c.id, spawn);
+    assert_eq!(state.pose(c.id).map(|pose| pose.model()), Some(0));
+}
+
+#[test]
 fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
     let server = bind(4);
     // Without player profiles a ticket proves nothing and is not checked.
