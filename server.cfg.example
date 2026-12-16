@@ -17,18 +17,18 @@ set license_key ""
 # Where players connect: one UDP port carries everything (games, launchers, the server list's
 # check). Use "0.0.0.0:46060" to accept players from other machines, and open UDP port 46060 in
 # your firewall and router.
-# B-d §5.1: to be rewritten
+endpoint_add_udp "127.0.0.1:46060"
 
 # --- Players ----------------------------------------------------------------------------
 
 # Player slots, 2 to 128. Your license's plan may allow fewer.
-# B-d §5.1: to be rewritten
+sv_maxclients 8
 
 # Words no player's name may contain, besides the server's short default list.
 # add_blocked_name admin
 
 # How far voices carry, in metres (1 to 100). Leave it out to turn voice off.
-# B-d §5.1: to be rewritten
+set voice_radius 30
 
 # How far back a shot is judged against where its target was, in milliseconds (0 to 1000),
 # so a player on a slow connection is not punished.

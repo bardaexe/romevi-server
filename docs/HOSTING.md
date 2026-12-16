@@ -1,18 +1,33 @@
 # Hosting a ROME VI server
-<!-- B-i §10.1: to be rewritten -->
+
+ROME VI is a multiplayer mod with a single mode, free roam: players join a server, up to its
+player limit, and roam the map using the resources its owner adds. Every server has its own
+world and its own player database. Resources' Lua runs on the host: a joining player downloads
+only the files of resources' pages, while the scripts, their data files and the databases stay
+on the server. The files a game keeps in its cache are checked against content hashes the
+server provides.
+
+## Start a host
+
 Download the server for your system (Windows or Linux) from the Downloads page of the
 ROME VI portal (https://portal.romevi.net/downloads) and unpack it. On Linux, run
 `chmod +x romevi-server`. New versions appear there; to update, stop the server, replace
 the `romevi-server` program with the new one and start it again (your `server.cfg`,
 resources and databases stay as they are).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
-<!-- B-i §10.2: to be rewritten -->
+If a `server.cfg` or `permissions.cfg` is already there, `init` leaves it as it is.
 Create a server on the portal (Servers > New server) and put its license key in
 `server.cfg` (`set license_key "romevi_sk_..."`): a server does not start without
 one. Then start `romevi-server` (Windows: open `romevi-server.exe`). It reads
 `server.cfg` from the folder it runs in, or else from next to the program;
 `romevi-server serve --config <file>` runs another.
-<!-- B-i §10.3: to be rewritten -->
+
+The example file listens on this PC only (loopback) until you change `endpoint_add_udp`. The
+server listens on that one UDP port and on nothing else, no TCP: open it in the host's firewall
+and in your provider's, and forward it on your router. An old `endpoint_add_tcp` line is taken
+as the UDP address when there is no `endpoint_add_udp` line, with a warning at start. Playing
+online always takes a ROME VI portal account and a live launcher session; there is no shared
+password to set.
 Players sign in on the portal (its own OAuth 2.0 server); the launcher then asks
 the portal for a one-minute join ticket for this server, signed by the portal and
 naming this server's sign-in key, and the server checks it against the portal's
@@ -20,8 +35,15 @@ published keys (`/api/v1/oauth/jwks`). The server never sees a password or a
 token that works on the portal, and a ticket for another server is refused. The
 keys are fetched on start and kept in the account database, so the server still
 signs players in if it restarts while the portal is down. Players come from
-`https://portal.romevi.net`.
-<!-- B-i §10.4: to be rewritten -->
+`https://portal.romevi.net`. `romevi-server auth-key` prints the server's sign-in key (the
+launcher can also get it from the server); run it only while the server is stopped.
+
+Registering an account never makes anyone an administrator.
+
+Only one process at a time can open an account database. To run several servers, give each its
+own folder (its own `server.cfg`, `resources` and `db`) and its own endpoint. Each signs
+players in through the portal, and a player's profile id is the same on all of them.
+
 `sv_maxclients` sets the player limit (2 to 128 in this build, 8 when not set; the
 license's plan may allow fewer). What more players cost is measured under
 [Shared streets](#shared-streets); every setting is listed under [Settings](#settings).
@@ -333,6 +355,7 @@ players' state and shared vehicles, peds and objects as binary views in datagram
 game's own interactions, menus and notices for resources; no script is sent to a game). A game
 of protocol 16 or older cannot reach it at all (it speaks TCP), and one of protocol 17 or newer
 than 18 is refused at the join with `ERROR version`.
+
 ### Peds and objects
 
 Resources create peds (NPCs) and objects (props, doors, pickups) on the server, and every player
@@ -661,7 +684,9 @@ just one, and running it again for the same commit publishes only what that buil
 repository secret `PORTAL_RELEASE_TOKEN`. The game client (the runtime, with this repository's
 in-game framework) is released from romevi-client-artifacts.
 
-<!-- B-i §10.5: to be rewritten -->
+## Resources and configuration
+
+Resources run when server.cfg names them in `ensure <name>` or `start <name>` lines.
 
 Resource folders can be grouped in **category folders**: a folder in `resources` whose name
 is in square brackets is not a resource but holds resources, and categories can hold
@@ -746,7 +771,10 @@ resource  error: shops did not start: it depends on `money`, which did not load:
 
 `resources` on the console lists each resource with the same reason.
 
-<!-- B-i §10.6: to be rewritten -->
+When the server starts, `exec file.cfg` reads another file from the configuration folder, as
+part of server.cfg. A cycle of includes, an include that leaves the folder or an unknown
+directive stops the start, naming the file and the line. On the console (and from a resource's
+`Command.Run`, when `command.exec` is
 allowed), `exec file.cfg` runs a file in server.cfg's folder line by line as console
 commands, while the server runs: `set`, `ensure`, `add_ace`, `exec` of further files and
 the rest take effect at once, and each line is shown as it runs. Lines only read at
@@ -801,9 +829,10 @@ owner. The `sv_description`, `sv_tags`, `sv_region`, `sv_icon`, `sv_banner` and
 
 Players count, the 24-hour peak and which server each player is on (for their
 friends) come from the license heartbeat; nothing else needs setting.
-<!-- B-i §10: to be rewritten -->
+
 Resources store data in `db/framework.sqlite` (SQLite), through `Storage` (a resource's own
 small values) and `Database` (SQL). Scripts are standard Lua 5.4.
+
 ## Settings
 
 Everything is set in server.cfg, a command a line, and nothing else: no environment variables,
@@ -1403,7 +1432,8 @@ seconds and sends a change to Discord at most once every 15 seconds, the latest 
 winning (Discord's own limit). A player's values go when they leave and a resource's
 when it stops, and whatever is left unset is ROME VI's again.
 
-<!-- B-i §10.7: to be rewritten -->
+## Persistence and shared world
+
 Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 
 | File | Belongs to | Holds |
@@ -1412,7 +1442,9 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 | `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)); every portal account's cash and bank (table `money`) |
 | `db/framework.sqlite` | your resources | what resources save with `Storage` and `Database` (characters, money) |
 
-<!-- B-i §10.7: to be rewritten -->
+Back the `db` folder up while the server is stopped, or with a backup method that understands
+SQLite. The world database also holds the world's own identity and its clock and weather
+configuration.
 
 The shared world's population (`set world_population`)
 and the fights between players' worlds (hostiles, hits, whose game runs the
@@ -1437,13 +1469,20 @@ ones from an address every 10 seconds (this PC is exempt).
 `ROMEVI_KEYLOGFILE=<path>` makes the server write its TLS secrets there for a packet capture
 tool, with a warning in the log. Never on a server players use: anyone with the file can read
 its traffic.
-<!-- B-i §10.8: to be rewritten -->
+
+A dedicated server that builds is no proof that play in the game works. A weather hash of 0
+means the weather is not configured: the game's own is left as it is. The native character
+appearance and spawn, and hiding the single-player missions online, are unfinished as well.
+
 What a character looks like is a ped model your resources choose; no ped (Jason,
 Lucia or any other) is special to the server. Native model switching is still
 being repaired.
+
 ## Discovery
 
-<!-- B-i §10.9: to be rewritten -->
+The portal runs the server list and hands out the launcher and the game. A licensed server is
+listed through its license heartbeat, and every server signs players in with their portal
+account. Characters and each server's economy stay separate, server by server.
 
 A server no longer runs a server list for others or hands out downloads. The central host's
 `set master_directory`, `set launcher_files` and `set game_files` lines are ignored with a

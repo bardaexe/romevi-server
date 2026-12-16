@@ -1,5 +1,5 @@
-[toolchain] # B-i stub
-channel = "1.98.1" # B-i stub
-targets = ["x86_64-pc-windows-msvc"] # B-i stub
-components = ["rustfmt", "clippy"] # B-i stub
-profile = "minimal" # B-i stub
+[toolchain]
+channel = "1.98.1"
+targets = ["x86_64-pc-windows-msvc"]
+components = ["rustfmt", "clippy"]
+profile = "minimal"

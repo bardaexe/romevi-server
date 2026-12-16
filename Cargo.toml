@@ -1,14 +1,17 @@
-[workspace] # B-i stub
-resolver = "3" # B-i stub
+[workspace]
+resolver = "3"
 members = ["crates/romevi-session", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts"]
-# B-i stub
-[workspace.package] # B-i stub
-version = "0.1.0" # B-i stub
-edition = "2024" # B-i stub
-rust-version = "1.89" # B-i stub
-publish = false # B-i stub
-# B-i stub
-[workspace.dependencies] # B-i stub
+
+# Shared by every member. Cargo.lock records this version for each of them.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Edition 2024 with let-chains, which are stable from 1.88.
+rust-version = "1.89"
+publish = false
+
+# Versions the members take with `<name>.workspace = true`.
+[workspace.dependencies]
 romevi-session = { path = "crates/romevi-session" }
 # The game's DLL links it without the server's certificate maker (`server` feature).
 romevi-quic = { path = "crates/romevi-quic", default-features = false }
@@ -25,16 +28,22 @@ getrandom = "0.3"
 base64 = "0.22"
 hex = "0.4"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
-anyhow = "1.0.104" # B-i stub
-clap = { version = "4.6.9", features = ["derive"] } # B-i stub
-thiserror = "2.0.21" # B-i stub
-opus-pure = "0.2.4" # B-i stub
-tracing = "0.1.44" # B-i stub
-windows = "0.62.2" # B-i stub
-# B-i stub
-[workspace.lints.rust] # B-i stub
-unsafe_op_in_unsafe_fn = "deny" # B-i stub
-unused_must_use = "deny" # B-i stub
-# B-i stub
-[workspace.lints.clippy] # B-i stub
-all = { level = "warn", priority = -1 } # B-i stub
+# Errors in the API tool and the server.
+anyhow = "1.0.104"
+# The server's command line.
+clap = { version = "4.6.9", features = ["derive"] }
+# Typed errors across the client, game, script, server, session and voice crates.
+thiserror = "2.0.21"
+# The voice codec.
+opus-pure = "0.2.4"
+# Diagnostics in the client, game and voice crates.
+tracing = "0.1.44"
+# Win32 bindings for the client, the page overlay and voice.
+windows = "0.62.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

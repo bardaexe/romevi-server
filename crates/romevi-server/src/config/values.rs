@@ -1,7 +1,110 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+//! The values a `set <name> <value>` line may give, and how each is checked.
+//!
+//! A few names are the server's own (voice, weather, the license key, the log's level); some
+//! are old names that are skipped with a note or refused with a pointer to the starter file;
+//! the shared world's settings are checked against [`WORLD_SETTINGS`]; every other name is a
+//! variable that resources read. Values are never written to the log: one may be a key or a
+//! password.
+use super::Settings;
 use anyhow::{Context, bail};
+
+/// The most variables (shared-world settings included) server.cfg may set.
+const MAX_VARIABLES: usize = 256;
+/// The longest variable name, in bytes.
+const MAX_VARIABLE_NAME: usize = 64;
+/// The longest variable value, in bytes.
+const MAX_VARIABLE_VALUE: usize = 1024;
+/// The longest license key, in bytes.
+const MAX_LICENSE_KEY: usize = 96;
+
+impl Settings {
+    /// One `set` line: `key` is matched exactly.
+    pub(super) fn setting(&mut self, key: &str, value: &str) -> anyhow::Result<()> {
+        match key {
+            "world_population" => warn!(
+                "setting",
+                "server.cfg: world_population is no longer used (the shared world's population was removed); remove the line"
+            ),
+            "world_weather" => {
+                let hash = value.parse::<u32>().context("invalid weather hash")?;
+                self.world_weather = Some(hash);
+            }
+            "voice_radius" => {
+                let metres = value.parse::<f32>().context("invalid voice radius")?;
+                if !metres.is_finite() || !(1.0..=100.0).contains(&metres) {
+                    bail!("voice radius must be 1 to 100 metres");
+                }
+                self.voice_radius = Some(metres);
+            }
+            "license_key" if value.is_empty() => self.license_key = None,
+            "license_key" => {
+                if !value.starts_with("romevi_sk_") || value.len() > MAX_LICENSE_KEY {
+                    bail!("license_key must be the key from the portal (romevi_sk_...)");
+                }
+                self.license_key = Some(value.to_owned());
+            }
+            "sv_description" | "sv_tags" | "sv_region" | "sv_icon" | "sv_banner" => {
+                super::moved_to_portal(key)
+            }
+            "verbosity" => {
+                let level = crate::log::Level::parse(value)
+                    .context("verbosity is error, warn, info, debug or trace")?;
+                crate::log::set_level(level);
+            }
+            "master_directory" | "launcher_files" | "game_files" | "directory_endpoint" => warn!(
+                "setting",
+                "server.cfg: {key} was removed (the portal runs the server list and the downloads now); remove the line"
+            ),
+            "portal_url"
+            | "public_game_port"
+            | "resources_path"
+            | "require_launcher"
+            | "accounts_database"
+            | "script_database"
+            | "world_database"
+            | "game_mode"
+            | "story_host_profiles" => {
+                bail!("{key} is no longer a server.cfg setting; see server.cfg.example")
+            }
+            _ if world_setting(key).is_some() => {
+                check_world_setting(key, value)?;
+                put_variable(&mut self.convars, key, value.trim());
+            }
+            _ => self.variable(key, value)?,
+        }
+        Ok(())
+    }
+
+    /// A variable for resources (`Server.GetSetting`): a plain name, a one-line value, and a
+    /// bounded number of them.
+    fn variable(&mut self, key: &str, value: &str) -> anyhow::Result<()> {
+        let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':');
+        if key.is_empty() || key.len() > MAX_VARIABLE_NAME || !key.bytes().all(plain) {
+            bail!("a variable's name is up to 64 letters, digits, _ - . or :");
+        }
+        if value.len() > MAX_VARIABLE_VALUE || value.chars().any(char::is_control) {
+            bail!("a variable's value is up to 1024 characters on one line");
+        }
+        if !self.convars.iter().any(|(name, _)| name == key) && self.convars.len() >= MAX_VARIABLES
+        {
+            bail!("at most 256 variables");
+        }
+        put_variable(&mut self.convars, key, value);
+        Ok(())
+    }
+}
+
+/// Sets `key` to `value`, in the place of an earlier value of that name if there is one.
+fn put_variable(convars: &mut Vec<(String, String)>, key: &str, value: &str) {
+    match convars.iter_mut().find(|(name, _)| name == key) {
+        Some((_, old)) => *old = value.to_owned(),
+        None => convars.push((key.to_owned(), value.to_owned())),
+    }
+}
+
 /// What a shared-world setting takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Takes {

@@ -1,4 +1,23 @@
-# B-i §5: to be rewritten
+# Cargo's build output.
+target/
+
+# Logs.
+*.log
+
+# The owner's own configuration; the starters in git are the .example files.
+/server.cfg
+/permissions.cfg
+
+# Old local files nothing reads any more, still ignored so an old checkout stays clean.
+server.env
+population.json
+
+# Databases: SQLite with its journal files, and redb.
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.redb
+*.redb.*
 
 # Server owners put their own resources here; server.cfg `ensure` lines start them.
 /resources/*
