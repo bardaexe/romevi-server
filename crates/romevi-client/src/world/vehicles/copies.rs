@@ -103,8 +103,8 @@ pub(crate) fn telemetry_entity(entity: &Value) -> Entity {
 }
 
 /// A car of this game's own traffic the server took for the shared streets (phase 5,
-/// `crate::world::streets`): it becomes the copy of shared vehicle `id`. When a copy was already being
-/// made for it, the game's own car goes instead. False: it went.
+/// `crate::world::streets`): it becomes the copy of shared vehicle `id`. When a copy was
+/// already being made for it, the game's own car goes instead. False: it went.
 pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     let Ok(mut vehicles) = VEHICLES.lock() else {
         return false;

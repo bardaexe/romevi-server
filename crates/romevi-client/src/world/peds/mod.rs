@@ -7,10 +7,10 @@
 //!
 //! - **Copies.** Every shared ped the server's views list gets a copy here, made with the
 //!   game's own ped creation. A copy this game does not simulate moves like a player's stand-in
-//!   (`crate::game::motion::walk`): it walks, runs or sprints toward where the views have it (interpolated),
-//!   with the gait its speed gives, and is put there only when far from it, dead or frozen. It
-//!   cannot be hurt here (invincible, and with the hooks a stand-in of the policy); it dies when
-//!   the server says so.
+//!   (`crate::game::motion::walk`): it walks, runs or sprints toward where the views have it
+//!   (interpolated), with the gait its speed gives, and is put there only when far from it, dead
+//!   or frozen. It cannot be hurt here (invincible, and with the hooks a stand-in of the policy);
+//!   it dies when the server says so.
 //! - **Simulation.** A ped this game simulates is the game's to move: it takes up the server's
 //!   state on each new generation (place, health, armour), runs the task the server's detail
 //!   names (each new task number once), says when a task that ends has ended (`ped.task`),

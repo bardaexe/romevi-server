@@ -23,8 +23,8 @@
 //!   shops, property, ...) until its missions release them, which never happens in free roam
 //!   ([`romevi_game::holds`]). Every few seconds the holds are read and logged when they change,
 //!   and each is released in the holding script's own scope (a release only removes the caller's
-//!   hold), unless its category's switch is off ([`holds::decide`]). This runs from the frame driver,
-//!   outside the framework's own scope ([`holds`]).
+//!   hold), unless its category's switch is off ([`holds::decide`]). This runs from the frame
+//!   driver, outside the framework's own scope ([`holds`]).
 //! - **The places, activities and street events** are logged as they arrive; each place type
 //!   takes effect when it is released.
 //!
