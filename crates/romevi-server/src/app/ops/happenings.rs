@@ -60,7 +60,7 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 cells,
                 limits,
             } => {
-                if let Some(event) = crate::streets::populate_event(&cells, limits) {
+                if let Some(event) = crate::world::streets::populate_event(&cells, limits) {
                     decisions.order([player], &event);
                 }
                 None

@@ -317,3 +317,10 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/props.rs`: `may_take`, `taken`, the `impl Hub` (objects, doors, pickups) | `src/app/ops/objects.rs` |
 | `romevi-server/src/props/tests.rs` | `src/app/ops/objects/tests.rs` |
 | `romevi-server/src/streets/tests.rs`: the tests over loopback | `src/streets/server_tests.rs` (then `src/app/ops/streets/tests.rs`) |
+| `romevi-server/src/streets.rs`: module documentation, the constants, `relevant`, `populate_event` | `src/world/streets/mod.rs` |
+| `romevi-server/src/streets.rs`: `Cells`, `reach`, `cells_within` | `src/world/streets/cells.rs` |
+| `romevi-server/src/streets.rs`: `Answer`, `settle`, `settle_one` and its steps, `appearance_of`, `appearances`, `Asked`, `with_their_cars` | `src/world/streets/settle.rs` |
+| `romevi-server/src/streets.rs`: the `impl Hub` (models kept out, limits, proposals, appearances) | `src/app/ops/streets.rs` |
+| `romevi-server/src/streets/tests.rs`: the registry's tests | `src/world/streets/tests.rs` |
+| `romevi-server/src/streets/server_tests.rs` | `src/app/ops/streets/tests.rs` |
+| `romevi-server/src/streets/load.rs` | `src/app/ops/streets/load.rs` |

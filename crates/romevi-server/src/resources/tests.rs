@@ -1688,7 +1688,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
         seat: None,
         appearance: Default::default(),
     };
-    let asked = crate::streets::Asked {
+    let asked = crate::world::streets::Asked {
         player: romevi_session::PlayerId::new(1),
         connection: 1,
         proposals: vec![

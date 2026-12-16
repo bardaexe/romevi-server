@@ -8,6 +8,12 @@ exempt = [
 ]
 
 [[exception]]
+path = "crates/romevi-server/src/app/ops/streets/load.rs"
+what = "fn run"
+size = 108
+reason = "today"
+
+[[exception]]
 path = "crates/romevi-server/src/app/ops/sync.rs"
 what = "fn answer_sync"
 size = 134
@@ -272,24 +278,6 @@ size = 155
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/streets.rs"
-what = "fn assign"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/streets.rs"
-what = "fn settle_one"
-size = 103
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/streets/load.rs"
-what = "fn run"
-size = 108
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/ui.rs"
 what = "file"
 size = 938
@@ -305,6 +293,18 @@ reason = "today"
 path = "crates/romevi-server/src/world/entities/seats.rs"
 what = "fn sit"
 size = 75
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/streets/cells.rs"
+what = "fn assign"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/streets/settle.rs"
+what = "fn settle_one"
+size = 103
 reason = "today"
 
 [[exception]]

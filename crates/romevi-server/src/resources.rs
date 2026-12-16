@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::{Server, app::Hub, world::vehicles::Pending};
+use crate::{Server, app::Hub, world::streets::Asked, world::vehicles::Pending};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
 use std::{
@@ -126,7 +126,7 @@ enum Request {
     /// A decision resources may refuse.
     Decide(Pending),
     /// A game's street proposals.
-    Street(crate::streets::Asked),
+    Street(Asked),
     /// A change a game made to its own money.
     Money(crate::money::Proposal),
     /// A console line.
@@ -195,7 +195,7 @@ impl Service {
 
     /// Ask the resources about a game's street proposals; they are settled once the resources
     /// answered. The proposals are handed back when the resources' queue is full.
-    pub(crate) fn street(&self, asked: crate::streets::Asked) -> Result<(), crate::streets::Asked> {
+    pub(crate) fn street(&self, asked: Asked) -> Result<(), Asked> {
         self.0
             .try_send(Request::Street(asked))
             .map_err(|error| match error {

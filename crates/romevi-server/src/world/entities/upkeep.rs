@@ -220,7 +220,7 @@ impl Round<'_> {
 
     /// One of the streets' own nobody has been near for the streets' grace leaves the world.
     fn unseen(&self, entity: &mut Entity, at: [f32; 3]) -> Option<Removal> {
-        let relevant = crate::streets::relevant(entity.kind);
+        let relevant = crate::world::streets::relevant(entity.kind);
         let near = entity.kept()
             || entity.seats.values().any(|holder| !is_ped(*holder))
             || self.nearby.any_within(entity.bucket, at, relevant);
@@ -229,7 +229,7 @@ impl Round<'_> {
         } else if self
             .now
             .saturating_duration_since(*entity.idle_since.get_or_insert(self.now))
-            >= crate::streets::GRACE
+            >= crate::world::streets::GRACE
         {
             return Some(Removal::Unseen);
         }

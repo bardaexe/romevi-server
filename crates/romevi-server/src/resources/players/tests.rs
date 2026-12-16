@@ -927,7 +927,7 @@ fn the_shared_world_s_settings_read_as_the_server_uses_them() {
             json!(0.5),
             json!(rewind),
             json!(crate::world::Settings::from_convars(&Default::default()).telemetry),
-            json!(crate::streets::DEFAULT_CELL_PEDS.to_string()),
+            json!(crate::world::streets::DEFAULT_CELL_PEDS.to_string()),
             json!("none"),
         ]]
     );

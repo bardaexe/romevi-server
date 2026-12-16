@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::*;
+use std::collections::BTreeMap;
 use std::time::Instant;
+
+use romevi_session::entity::{Body, Detail, EntityId};
+use romevi_session::packet::Ambient;
+use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
+
+use crate::world::entities::{Happening, Origin, Presence, Refusal, Registry};
 
 use crate::world::entities::{Lifetimes, Removal};
 

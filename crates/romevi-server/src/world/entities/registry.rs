@@ -23,7 +23,7 @@ pub(crate) struct Registry {
     /// What each player's game simulates.
     pub(super) simulating: BTreeMap<PlayerId, BTreeSet<EntityId>>,
     /// Who populates which cell of the streets, and what each game was told.
-    pub(crate) streets: crate::streets::Cells,
+    pub(crate) streets: crate::world::streets::Cells,
     /// Which routing bucket each player is in, and the open buckets' settings.
     pub(crate) routing: crate::world::routing::Routing,
     pub(super) issued: u32,

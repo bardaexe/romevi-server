@@ -13,6 +13,7 @@ pub(crate) mod objects;
 pub(crate) mod peds;
 pub(crate) mod routing;
 pub(crate) mod service;
+pub(crate) mod streets;
 pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) use service::{Service, Settings, now};

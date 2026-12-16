@@ -9,8 +9,8 @@ use romevi_session::entity::{EntityId, Kind};
 use romevi_session::packet::Ambient;
 use romevi_session::{DRIVER, PlayerId};
 
-use super::{DEFAULT_CELL_PEDS, DUPLICATE};
 use crate::world::entities::{self, CELL, Refusal};
+use crate::world::streets::{DEFAULT_CELL_PEDS, DUPLICATE};
 
 fn ped(reference: u32, x: f32, y: f32) -> Ambient {
     Ambient {

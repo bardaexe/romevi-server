@@ -405,7 +405,7 @@ hash (`DoorSystemSetDoorState`, `RemoveDoorFromSystem`); views carry the hash in
 detail. Copies of peds another game simulates walk after the views as stand-ins do
 (`others::walk`), instead of being put there each frame.
 
-Phase 5, still protocol 15 (nothing of it had shipped). **Shared streets** (`streets.rs`, in the
+Phase 5, still protocol 15 (nothing of it had shipped). **Shared streets** (`world/streets/`, in the
 server and the game): no game network layer was usable (section 4), so the streets are registry
 entities like the rest, and the population is the games' own, at the owner's density. The server
 gives out the map's 128 m cells: each cell within 160 m of a player in the world has one
@@ -425,7 +425,7 @@ registry indexes who simulates what (a view no longer walks every entity for it)
 reuse the registry's grid; `sv_maxclients` goes up to `PLAYER_CEILING` (128) with
 `MAX_PLAYERS` (8) the default, the license's plan still the limit; every server setting is a
 server.cfg command checked at start and on the console (`config::WORLD_SETTINGS`). Measured
-(`streets/load.rs`, headless games over loopback TCP, release build):
+(`app/ops/streets/load.rs`, headless games over loopback TCP, release build):
 
 | Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

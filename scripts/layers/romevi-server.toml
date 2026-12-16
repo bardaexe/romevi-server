@@ -54,7 +54,6 @@ moderation = "identity/moderation"
 money = "world/money"
 names = "identity/names"
 profiles = "portal/profiles"
-streets = "world/streets"
 surface = "reference"
 ticket = "identity/ticket"
 token = "identity/token"
@@ -96,7 +95,6 @@ edges = [
     "world/buckets -> world/vehicles",
     "world/entities -> world/streets",
     "world/money -> app",
-    "world/streets -> app",
 ]
 forbidden = [
     "src/world/service.rs: SystemTime::now",

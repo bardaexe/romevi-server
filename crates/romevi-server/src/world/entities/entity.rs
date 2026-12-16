@@ -163,7 +163,7 @@ pub(crate) struct Entity {
     /// Since when a ped is dead, as maintenance saw it.
     pub(super) dead_since: Option<Instant>,
     pub(super) cell: (i32, i32),
-    /// How one of the streets' own looks, as its game proposed it (`crate::streets`).
+    /// How one of the streets' own looks, as its game proposed it (`crate::world::streets`).
     pub appearance: romevi_session::packet::Appearance,
 }
 

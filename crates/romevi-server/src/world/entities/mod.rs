@@ -31,13 +31,13 @@
 //! - **Leaving the world.** An entity nobody sits in, with no player within [`RELEVANT_RADIUS`],
 //!   is abandoned; after the owner's `vehicle_abandon_seconds` it leaves the world, unless a
 //!   resource keeps it ([`Orphan::Keep`]). Saving across restarts is the resources' business.
-//! - **Streets** (phase 5, `crate::streets`): pedestrians and traffic a game's own population
+//! - **Streets** (phase 5, `crate::world::streets`): pedestrians and traffic a game's own population
 //!   made, in a cell the server gave that game to populate ([`Origin::Street`]). Their
 //!   simulator is kept as any entity's, but one is handed to a game near it that simulates
 //!   [`SPREAD_MARGIN`] fewer (under its limits, [`SPREAD_PER_ROUND`] a round), so a crowd's
 //!   streets are spread over its games; one whose simulator is gone goes to the least-loaded
 //!   game near it, the cell's populator when as loaded. Nobody near them for
-//!   [`crate::streets::GRACE`]: they leave the world. A
+//!   [`crate::world::streets::GRACE`]: they leave the world. A
 //!   player who takes the wheel of one makes it theirs, as a car they brought in.
 //!
 //! - **Routing buckets** (`crate::buckets`): every entity is in one, as every player is. Only the

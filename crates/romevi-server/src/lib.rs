@@ -36,7 +36,6 @@ mod money;
 pub mod names;
 pub mod portal;
 mod profiles;
-mod streets;
 #[doc(hidden)]
 pub mod surface;
 pub mod ticket;
