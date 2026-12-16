@@ -1,0 +1,117 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What the server and the pages say to each other: pages shown and unloaded, the server's words,
+//! the pages' callbacks.
+
+use std::collections::BTreeMap;
+
+use romevi_nui::ipc::ToHost;
+use romevi_session::{
+    packet::{ToClient, ToServer},
+    resource::{hash, ui_cache::Page},
+};
+
+use super::process::{Out, Shown, nui};
+
+/// Show a page, downloaded. Its server is named by where its files are kept (each server
+/// has a cache folder of its own), so that its address, and its storage, are the server's.
+pub fn page(page: &Page) {
+    let Some(nui) = nui() else { return };
+    let server = format!("s{}", &hash(page.root().to_string_lossy().as_bytes())[..16]);
+    let shown = Shown {
+        page: page.clone(),
+        server,
+        held: false,
+    };
+    if let Ok(mut pages) = nui.pages.lock() {
+        pages.insert(page.resource.clone(), shown);
+    }
+    // The supervisor shows it, or starts the host again with the network it lists sites for:
+    // once for all the pages that arrive in a row.
+    nui.out(Out::Page(page.resource.clone()));
+}
+
+/// The resource stopped, or the game left the server: its page goes, with its focus.
+pub fn unload(resource: &str) {
+    let Some(nui) = nui() else { return };
+    if let Ok(mut pages) = nui.pages.lock() {
+        pages.remove(resource);
+    }
+    if let Ok(mut focus) = nui.focus.lock() {
+        focus.remove(resource);
+    }
+    nui.refocus();
+    nui.send(ToHost::Unload {
+        resource: resource.to_owned(),
+    });
+}
+
+/// The pages shown now (or left out), and their versions.
+pub fn pages() -> BTreeMap<String, String> {
+    nui()
+        .and_then(|nui| {
+            nui.pages.lock().ok().map(|pages| {
+                pages
+                    .iter()
+                    .map(|(resource, shown)| (resource.clone(), shown.page.version.clone()))
+                    .collect()
+            })
+        })
+        .unwrap_or_default()
+}
+
+/// What the server said to a page. `false`: not for pages.
+pub fn deliver(packet: ToClient) -> bool {
+    let Some(nui) = nui() else {
+        return matches!(
+            packet,
+            ToClient::NuiMessage { .. } | ToClient::NuiFocus { .. } | ToClient::NuiReply { .. }
+        );
+    };
+    match packet {
+        ToClient::NuiMessage { resource, data } => nui.send(ToHost::Message { resource, data }),
+        ToClient::NuiFocus {
+            resource,
+            focus,
+            cursor,
+        } => {
+            if let Ok(mut focused) = nui.focus.lock() {
+                if focus {
+                    focused.insert(resource.clone(), cursor);
+                } else {
+                    focused.remove(&resource);
+                }
+            }
+            nui.refocus();
+            nui.send(ToHost::Focus {
+                resource,
+                focus,
+                cursor,
+            });
+        }
+        ToClient::NuiReply { id, status, body } => {
+            nui.send(ToHost::Reply { id, status, body });
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// The callbacks the pages made since the last call, for the server.
+pub fn callbacks() -> Vec<ToServer> {
+    let Some(nui) = nui() else { return Vec::new() };
+    nui.callbacks
+        .lock()
+        .map(|callbacks| callbacks.try_iter().take(16).collect())
+        .unwrap_or_default()
+}
+
+/// The server could not be asked: answer the page so it does not hang.
+pub fn fail(id: u64, status: u16, reason: &str) {
+    let _ = deliver(ToClient::NuiReply {
+        id,
+        status,
+        body: serde_json::json!({ "error": reason }),
+    });
+}

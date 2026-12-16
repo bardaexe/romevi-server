@@ -17,36 +17,6 @@ size = 105
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "file"
-size = 706
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn blit"
-size = 80
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn new"
-size = 103
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn present"
-size = 87
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/compose.rs"
-what = "fn upload"
-size = 119
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/frame/schedule.rs"
 what = "fn tick"
 size = 83
@@ -65,33 +35,51 @@ size = 95
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/notice.rs"
-what = "fn paint"
-size = 83
+path = "crates/romevi-client/src/pages/compose/device.rs"
+what = "fn new"
+size = 103
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/nui.rs"
-what = "file"
-size = 1226
+path = "crates/romevi-client/src/pages/compose/draw.rs"
+what = "fn blit"
+size = 80
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/nui.rs"
+path = "crates/romevi-client/src/pages/compose/draw.rs"
+what = "fn present"
+size = 87
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/compose/upload.rs"
+what = "fn upload"
+size = 119
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/files.rs"
+what = "fn talk"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages/host/process.rs"
 what = "fn listen"
 size = 76
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/nui.rs"
+path = "crates/romevi-client/src/pages/host/process.rs"
 what = "fn run"
 size = 244
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/pages.rs"
-what = "fn talk"
-size = 74
+path = "crates/romevi-client/src/pages/notice.rs"
+what = "fn paint"
+size = 83
 reason = "today"
 
 [[exception]]

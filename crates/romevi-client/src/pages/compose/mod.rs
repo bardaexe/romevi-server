@@ -1,0 +1,56 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The pages over the game: the framework draws the pages' picture into each frame the game
+//! runtime presents.
+//!
+//! The runtime calls `romevi_present_v1` once a frame, after the game's own picture is in the
+//! back buffer and before the runtime's own panels and the present, with the device, its open
+//! command list, the back buffer (a render target) and how to keep something alive until that
+//! list has run. Everything page-specific is here: the texture the picture goes in, the
+//! pipeline that blends it over the frame (premultiplied alpha; SDR or HDR10), and when to draw.
+//! The picture comes from `romevi-nui.exe` through shared memory (`crate::pages::host`).
+//!
+//! The framework's own notice (`crate::pages::notice`, such as the reconnect countdown) is drawn
+//! here too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
+//! host: it shows when no page exists and when the host is down.
+
+use std::ffi::c_void;
+
+/// What the runtime hands over each frame (`romevi_present_v1`).
+#[repr(C)]
+pub struct Present {
+    pub size: u32,
+    pub version: u32,
+    /// `ID3D12Device`.
+    pub device: *mut c_void,
+    /// `ID3D12GraphicsCommandList`, open; it runs before the frame is presented.
+    pub list: *mut c_void,
+    /// `ID3D12Resource`: the back buffer, in `D3D12_RESOURCE_STATE_RENDER_TARGET`; leave it so.
+    pub target: *mut c_void,
+    /// The back buffer's `DXGI_FORMAT`.
+    pub format: u32,
+    pub width: u32,
+    pub height: u32,
+    /// 0: SDR; 1: HDR10 (PQ, BT.2020).
+    pub color: u32,
+    /// SDR white on an HDR10 output, in nits.
+    pub paper_white: f32,
+    /// Hands `object` (a D3D12 object) to the runtime, which keeps a reference until `list`
+    /// has run.
+    pub keep: Option<unsafe extern "C" fn(context: *mut c_void, object: *mut c_void)>,
+    pub keep_context: *mut c_void,
+}
+
+pub(super) const VERSION: u32 = 1;
+
+// The runtime's ABI: 72 bytes.
+const _: () = assert!(std::mem::size_of::<Present>() == 72);
+
+mod device;
+mod draw;
+#[cfg(test)]
+mod tests;
+mod upload;
+
+pub use draw::{drawn_lately, present};

@@ -61,7 +61,7 @@ impl Pages {
     /// The connection was lost and taken back: the server starts over with this game, and the
     /// files stream (the old connection's) is gone.
     pub fn reconnected(&mut self) {
-        crate::nui::release_focus();
+        crate::pages::host::release_focus();
         crate::natives::clear();
         crate::ingame::reconnected();
         self.restart();
@@ -73,8 +73,8 @@ impl Pages {
         self.files = None;
         crate::natives::clear();
         crate::ingame::reconnected();
-        for resource in crate::nui::pages().into_keys() {
-            crate::nui::unload(&resource);
+        for resource in crate::pages::host::pages().into_keys() {
+            crate::pages::host::unload(&resource);
         }
     }
 
@@ -119,15 +119,17 @@ impl Pages {
                 .into_iter()
                 .map(|info| (info.name, info.version_hash))
                 .collect();
-            let shown = crate::nui::pages();
+            let shown = crate::pages::host::pages();
             for resource in shown.keys() {
                 if !running.contains_key(resource) {
-                    crate::nui::unload(resource);
+                    crate::pages::host::unload(resource);
                 }
             }
             for (name, version) in &running {
                 // The framework's own page's name is not a resource's to take.
-                if self.seen.get(name) != Some(version) && name != crate::profile_prompt::RESOURCE {
+                if self.seen.get(name) != Some(version)
+                    && name != crate::pages::profile_prompt::RESOURCE
+                {
                     files.ask(name, shown.get(name).cloned());
                 }
             }
@@ -145,18 +147,18 @@ impl Pages {
         while let Some(fetched) = files.take() {
             match fetched {
                 Fetched::Page(page) => {
-                    if crate::nui::start() {
+                    if crate::pages::host::start() {
                         tracing::info!(
                             "page of {}: {} files ready",
                             page.resource,
                             page.index.files.len()
                         );
-                        crate::nui::page(&page);
+                        crate::pages::host::page(&page);
                     }
                 }
                 Fetched::NoPage(resource) => {
-                    if crate::nui::pages().contains_key(&resource) {
-                        crate::nui::unload(&resource);
+                    if crate::pages::host::pages().contains_key(&resource) {
+                        crate::pages::host::unload(&resource);
                     }
                 }
                 // The resource stopped or its page changed under the download: the next
@@ -177,12 +179,12 @@ impl Pages {
 
     /// What the pages and the natives the server ran have to say to the server.
     pub fn talk(&mut self, connection: &mut Connection) -> Result<(), Error> {
-        for callback in crate::nui::callbacks() {
+        for callback in crate::pages::host::callbacks() {
             let ToServer::NuiCallback { id, .. } = &callback else {
                 continue;
             };
             // One that code in this game took is answered here, as is the profile prompt's.
-            if crate::profile_prompt::take_callback(&callback)
+            if crate::pages::profile_prompt::take_callback(&callback)
                 || crate::ingame::take_callback(&callback)
             {
                 continue;
@@ -190,12 +192,12 @@ impl Pages {
             let id = *id;
             match connection.push(&callback) {
                 Ok(()) => {}
-                Err(Error::Rate) => crate::nui::fail(id, 429, "too many callbacks at once"),
+                Err(Error::Rate) => crate::pages::host::fail(id, 429, "too many callbacks at once"),
                 Err(Error::Resource | Error::BadFrame) => {
-                    crate::nui::fail(id, 404, "the resource is not running")
+                    crate::pages::host::fail(id, 404, "the resource is not running")
                 }
                 Err(error) => {
-                    crate::nui::fail(id, 503, "the connection to the server was lost");
+                    crate::pages::host::fail(id, 503, "the connection to the server was lost");
                     return Err(error);
                 }
             }
@@ -203,7 +205,7 @@ impl Pages {
         // The pages the player took the keyboard and mouse back from (Escape held): their
         // resources hear it. A server that does not know the word, or a resource that stopped,
         // has nobody to tell.
-        for resource in crate::nui::released() {
+        for resource in crate::pages::host::released() {
             match connection.push(&ToServer::NuiReleased { resource }) {
                 Ok(()) | Err(Error::Rate | Error::Resource | Error::BadFrame) => {}
                 Err(error) => return Err(error),
@@ -418,7 +420,7 @@ pub fn deliver(packets: Vec<ToClient>) {
                 let Some(packet) = crate::ui::deliver(packet) else {
                     continue;
                 };
-                if !crate::nui::deliver(packet) {
+                if !crate::pages::host::deliver(packet) {
                     tracing::debug!("a packet this game does not handle was dropped");
                 }
             }

@@ -107,8 +107,9 @@ impl Session {
         // Telemetry, straight to the portal, while the server and the player allow it.
         let telemetry = crate::net::telemetry::start(link.clone(), counter.clone());
         // A server's profile prompts, shown here as the launcher shows them.
-        let prompts = crate::profile_prompt::start(link.clone(), counter.clone());
-        let mut pages = crate::pages::Pages::new(settings::home().as_deref(), &address.to_string());
+        let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
+        let mut pages =
+            crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::scripts::register_logger();
         let result = self.play(&mut connection, &mut seat, &launcher_lost, &mut pages);
         reconnect::hide();

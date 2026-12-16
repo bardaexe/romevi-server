@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The framework's own notice over the game: a dimmed panel with two lines of text, drawn into
-//! the frame by `crate::compose` without the pages' host, so it shows when no server page exists
+//! The framework's own notice over the game: a dimmed panel with two lines of text, drawn into the
+//! frame by `crate::pages::compose` without the pages' host, so it shows when no server page exists
 //! and when the host is down. Today it is the reconnect countdown (`crate::net::reconnect`).
 //!
 //! The text is drawn on the CPU with the system's UI font (GDI, grayscale antialiasing) into a

@@ -18,7 +18,7 @@
 //! profile value passes here: only the server's name, the fields' names and the words.
 
 use crate::{
-    nui::Builtin,
+    pages::host::Builtin,
     platform::launcher::{self, Link, Request},
 };
 use romevi_session::packet::{ToClient, ToServer};
@@ -46,7 +46,7 @@ static PAGE: Builtin = Builtin {
     resource: RESOURCE,
     files: &[(
         "index.html",
-        include_bytes!("../assets/profile-prompt.html"),
+        include_bytes!("../../assets/profile-prompt.html"),
     )],
 };
 
@@ -162,14 +162,14 @@ fn next(state: &State, heard: Result<Value, launcher::Error>) -> Next {
 }
 
 fn say(data: Value) {
-    crate::nui::deliver(ToClient::NuiMessage {
+    crate::pages::host::deliver(ToClient::NuiMessage {
         resource: RESOURCE.into(),
         data,
     });
 }
 
 fn focus(on: bool) {
-    crate::nui::deliver(ToClient::NuiFocus {
+    crate::pages::host::deliver(ToClient::NuiFocus {
         resource: RESOURCE.into(),
         focus: on,
         cursor: on,
@@ -177,7 +177,7 @@ fn focus(on: bool) {
 }
 
 fn show(prompt: Prompt) {
-    if !crate::nui::show_builtin(&PAGE) {
+    if !crate::pages::host::show_builtin(&PAGE) {
         tracing::info!("profile prompt: pages cannot be shown here; the launcher asks the player");
         with(|state| state.shown = Some(prompt));
         return;
@@ -240,7 +240,7 @@ pub(crate) fn take_callback(callback: &ToServer) -> bool {
         },
         _ => (404, json!({ "error": "not a callback of this page" })),
     };
-    crate::nui::deliver(ToClient::NuiReply {
+    crate::pages::host::deliver(ToClient::NuiReply {
         id: *id,
         status,
         body: reply,
@@ -299,7 +299,7 @@ fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
         state.shown = None;
         state.answers.clear();
     });
-    crate::nui::remove_builtin(RESOURCE);
+    crate::pages::host::remove_builtin(RESOURCE);
 }
 
 /// Ends the asking when finished or dropped; the page goes.

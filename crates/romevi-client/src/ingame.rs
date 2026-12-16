@@ -159,7 +159,7 @@ pub fn take_callback(callback: &ToServer) -> bool {
             return false;
         }
         if mailbox.callbacks.len() >= CALLBACKS {
-            crate::nui::fail(*id, 429, "too many callbacks at once");
+            crate::pages::host::fail(*id, 429, "too many callbacks at once");
             return true;
         }
         mailbox.callbacks.push_back(Callback {
@@ -257,7 +257,7 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
             Page::Reply { id, status, body } => ToClient::NuiReply { id, status, body },
             Page::Callback { .. } | Page::Release { .. } => continue,
         };
-        let _ = crate::nui::deliver(packet);
+        let _ = crate::pages::host::deliver(packet);
     }
 }
 

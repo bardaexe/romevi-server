@@ -42,29 +42,29 @@ pub unsafe extern "C" fn romevi_storage_context_v1(
 }
 
 /// The runtime's input poll: the pages (NUI) of the server's resources get the mouse and
-/// keyboard while one has the focus, and the answer says so (`crate::nui`).
+/// keyboard while one has the focus, and the answer says so (`crate::pages::host`).
 ///
 /// # Safety
 /// `input` is valid for the call, and its keys for their count.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn romevi_input_v1(input: *const crate::nui::Input) -> u32 {
+pub unsafe extern "C" fn romevi_input_v1(input: *const crate::pages::host::Input) -> u32 {
     std::panic::catch_unwind(|| {
         // SAFETY: the caller's contract, passed on.
-        let taken = unsafe { crate::nui::input(input) };
+        let taken = unsafe { crate::pages::host::input(input) };
         // SAFETY: as above.
-        unsafe { crate::nui::keys_for_functions(input, taken) };
+        unsafe { crate::pages::host::keys_for_functions(input, taken) };
         taken
     })
     .unwrap_or(0)
 }
 
-/// A frame is about to be presented: the pages are drawn over it (`crate::compose`).
+/// A frame is about to be presented: the pages are drawn over it (`crate::pages::compose`).
 ///
 /// # Safety
-/// `present` is valid for the call, as `crate::compose::Present` says.
+/// `present` is valid for the call, as `crate::pages::compose::Present` says.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn romevi_present_v1(present: *const crate::compose::Present) {
-    let _ = std::panic::catch_unwind(|| unsafe { crate::compose::present(present) });
+pub unsafe extern "C" fn romevi_present_v1(present: *const crate::pages::compose::Present) {
+    let _ = std::panic::catch_unwind(|| unsafe { crate::pages::compose::present(present) });
 }
 
 /// The runtime hands over its table: check the game, fill in the environment, install the frame

@@ -45,7 +45,7 @@ impl Session {
         connection: &mut Connection,
         seat: &mut Seat,
         launcher_lost: &AtomicBool,
-        pages: &mut crate::pages::Pages,
+        pages: &mut crate::pages::files::Pages,
     ) -> Result<(), String> {
         let mut playing = Playing::default();
         while !self.stop.load(Ordering::Relaxed) {
@@ -101,7 +101,7 @@ impl Session {
         &self,
         connection: &mut Connection,
         updates: Vec<romevi_session::Update>,
-        pages: &mut crate::pages::Pages,
+        pages: &mut crate::pages::files::Pages,
         playing: &mut Playing,
     ) -> Result<(), String> {
         if let Some(update) = updates.last()
@@ -128,7 +128,7 @@ impl Session {
         connection: &mut Connection,
         seat: &mut Seat,
         launcher_lost: &AtomicBool,
-        pages: &mut crate::pages::Pages,
+        pages: &mut crate::pages::files::Pages,
         playing: &mut Playing,
         error: &romevi_session::Error,
     ) -> Result<(), String> {
@@ -168,7 +168,7 @@ impl Session {
             match stream.wait(left) {
                 None => return Ok(()),
                 Some(Pushed::Events(events)) => turn(connection, &events, self.shown_at())?,
-                Some(Pushed::Packets(packets)) => crate::pages::deliver(packets),
+                Some(Pushed::Packets(packets)) => crate::pages::files::deliver(packets),
                 // The server removed the player: the connection closed with why.
                 Some(Pushed::Closed(error)) if final_error(&error) => {
                     return Err(error.to_string());

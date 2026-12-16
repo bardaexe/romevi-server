@@ -81,9 +81,10 @@ playing for real: anyone with that file can read the traffic.
 When the session's connection drops, the game does not close at once. For 60 seconds
 (`romevi_session::RECONNECT_WINDOW`) the session thread tries to get back on, once a second, and a
 notice over the game says "Connection to the server lost" and "Reconnecting… 42 s", counting the
-seconds left (`romevi-client/src/net/reconnect.rs`). The framework draws that notice itself, a dimmed
-panel in the middle of the frame with its text drawn by the system's font (`notice.rs`,
-`compose.rs`): it shows when the server has no pages and when the pages' host is down.
+seconds left (`romevi-client/src/net/reconnect.rs`). The framework draws that notice itself, a
+dimmed panel in the middle of the frame with its text drawn by the system's font
+(`pages/notice.rs`, `pages/compose/`): it shows when the server has no pages and when the pages'
+host is down.
 
 1. It first takes its seat back with the session's token (`RESUME`): the same player id, and
    resources hear `Player.OnLeft(…, 'reconnected')` then `Player.OnJoining`. The server keeps a
@@ -729,7 +730,7 @@ runs in the game's process:
 server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ── page, messages, input ─▶ romevi-nui.exe
        ── push stream: DATA (messages, focus, replies) ▶   (session and files threads)              (Servo, one view,
        ◀─ PUSH (callbacks) ────────────────────────────                    ◀─ callbacks ──────────   a frame a resource)
-                                                    compose.rs ◀── picture (shared memory, BGRA premultiplied)
+                                                    compose/   ◀── picture (shared memory, BGRA premultiplied)
                                                          │ romevi_present_v1: draws it into the frame
                                                     game runtime ── romevi_input_v1: keys and mouse ─▶ DLL
 ```
@@ -770,8 +771,8 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    is logged as a failed start, with its code named) or has a page that stopped answering
    (left out until its resource sends it again). Failures never turn the pages off for the
    game: after five in ten minutes the next start waits 60 s, each failure after that twice as
-   long, up to 5 minutes, and a host that runs 5 minutes clears the count (`nui.rs`,
-   `Backoff`). Only a host that cannot be started at all turns them off.
+   long, up to 5 minutes, and a host that runs 5 minutes clears the count
+   (`pages/host/watchdog.rs`, `Backoff`). Only a host that cannot be started at all turns them off.
    Pages arrive one after another as they download, so a start waits until none has come for
    300 ms (3 s at most) and shows them all at once. The host has the network only when a page
    lists sites, and that is fixed when it starts: a page that lists sites, arriving while the
@@ -789,7 +790,7 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    (its seam table: `docs/UPDATING-BASE.md` in romevi-client-artifacts). `romevi_present_v1`,
    once a frame on both of its present paths (with frame generation too), hands over the
    Direct3D 12 device, its open command list and the back buffer (a render target), after the
-   game's picture and before the runtime's own panels: `compose.rs` copies the newest picture
+   game's picture and before the runtime's own panels: `pages/compose/` copies the newest picture
    into a texture when it changed (through a ring of four upload buffers of the picture's size,
    each written again only four pictures later, instead of a new one per picture) and blends it
    over the whole frame (premultiplied alpha; on
@@ -883,7 +884,7 @@ ended element again by loading it afresh.
 The picture is read back from the engine and copied twice on the CPU (engine to shared memory,
 shared memory to an upload buffer for the frame's texture) only when it changed. That is simple, works the same
 under Proton, and costs nothing while pages are still; sharing a GPU texture with the runtime
-is the next step if animated full-screen pages prove too slow. `compose.rs`'s test draws on
+is the next step if animated full-screen pages prove too slow. `pages/compose/`'s test draws on
 Direct3D 12's software device (WARP) and reads the frame back.
 
 ## Build and test

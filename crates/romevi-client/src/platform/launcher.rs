@@ -10,8 +10,9 @@
 //!   answered `OK <n> <mac("launcher:n:nonce")>`. When it closes the launcher treats the game as
 //!   gone, and when the launcher stops answering the game leaves its server.
 //! - Requests, one per new connection: `REQUEST <n> <nonce> <mac("request:n:nonce:payload")>
-//!   <payload>` (base64url JSON), answered `RESPONSE <n> <encoded> <mac("response:n:nonce:encoded")>`.
-//!   A request an older launcher does not know is answered `{"ok": false, ...}` (refused).
+//!   <payload>` (base64url JSON), answered `RESPONSE <n> <encoded>
+//!   <mac("response:n:nonce:encoded")>`. A request an older launcher does not know is answered
+//!   `{"ok": false, ...}` (refused).
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -170,14 +171,14 @@ pub enum Request {
     /// Whether the player allows telemetry now (the launcher's Settings › Privacy): answered
     /// `{telemetry: bool}`. An older launcher does not know it and refuses.
     TelemetryConsent,
-    /// The game is not on the server, and closes (it could not join or lost the server, or it
-    /// ended itself: `crate::platform::fatal`): why, in words for the player, for the launcher to show.
-    /// The game's last request. An older launcher does not know it and refuses; the game
-    /// closes all the same.
+    /// The game is not on the server, and closes (it could not join or lost the server, or it ended
+    /// itself: `crate::platform::fatal`): why, in words for the player, for the launcher to show.
+    /// The game's last request. An older launcher does not know it and refuses; the game closes all
+    /// the same.
     Offline { reason: String },
     /// The profile prompt the player is being asked now (`GetPlayerProfile`, the server's
     /// `romevi-server` `profiles.rs`), with the words to show it in, in the launcher's language:
-    /// answered `{prompt: null}` or `{prompt: {...}}` ([`crate::profile_prompt`]). An older
+    /// answered `{prompt: null}` or `{prompt: {...}}` ([`crate::pages::profile_prompt`]). An older
     /// launcher does not know it and refuses.
     ProfilePrompt,
     /// The player's answer to prompt `id`, given in the game: the fields shared, "Don't ask

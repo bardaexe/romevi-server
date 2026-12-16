@@ -336,6 +336,22 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/telemetry.rs` (`Record::{players, write}`, `Header`, `batch`, `uuid`, `clock_unix_ms`, `parse_uuid`) | `romevi-client/src/net/telemetry/write.rs` |
 | `romevi-client/src/telemetry.rs` (`BATCH_EVERY`, `BATCH_RECORDS`, `MAX_SPAN_MS`, `KEPT_BATCHES`, `BACKOFF`, `RENEW_BEFORE`, `CONTENT_TYPE`, `PLAYER_VARIABLE`, `CONSENT_EVERY`, `token_server`, `Token`, `Sender`, `Sent`, `start`, `Stop`, `take_records`, `run`, `split`) | `romevi-client/src/net/telemetry/send.rs` |
 | `romevi-client/src/telemetry.rs` (tests) | `romevi-client/src/net/telemetry/tests.rs` |
+| `romevi-client/src/nui.rs` (module doc, `HOST`, `HOST_FOLDER`) | `romevi-client/src/pages/host/mod.rs` (`crate::pages::host`, still `romevi_client::nui`; it names the public items of the files below) |
+| `romevi-client/src/nui.rs` (`Input`, `KEYBOARD`, `POINTER`, `Polled`, `ESCAPE`, `ESCAPE_HOLD`, `EscapeHold`, `kept_from_game`, `changes`, `keys_for_functions`, `input`) | `romevi-client/src/pages/host/input.rs` |
+| `romevi-client/src/nui.rs` (`Builtin`, `BUILTIN_SERVER`, `show_builtin`, `remove_builtin`) | `romevi-client/src/pages/host/builtin.rs` |
+| `romevi-client/src/nui.rs` (`RESTARTS` … `QUIT`, `Arrivals`, `restart_for_network`, `settle`, `Heard`, `Health`, `seconds`, `judge`, `Failure`, `exit_name`, `Backoff`, `is_input`, `rest`, `Ended`, `supervise`) | `romevi-client/src/pages/host/watchdog.rs` |
+| `romevi-client/src/nui.rs` (`Out`, `Shown`, `Nui`, `NUI`, `nui`, `start`, `follow_sound`, `host_path`, `launch`, `Nui::{wants_network, run, out, send, refocus}`, `listen`) | `romevi-client/src/pages/host/process.rs` |
+| `romevi-client/src/nui.rs` (`release_focus`, `Nui::let_go`, `released`, `focused`, `picture`) | `romevi-client/src/pages/host/focus.rs` |
+| `romevi-client/src/nui.rs` (`page`, `unload`, `pages`, `deliver`, `callbacks`, `fail`) | `romevi-client/src/pages/host/talk.rs` (one more file than the plan's: what the server and the pages say to each other) |
+| `romevi-client/src/nui.rs` (tests) | `romevi-client/src/pages/host/tests.rs` |
+| `romevi-client/src/compose.rs` (module doc, `Present`, `VERSION`) | `romevi-client/src/pages/compose/mod.rs` (`crate::pages::compose`, still `romevi_client::compose`) |
+| `romevi-client/src/compose.rs` (`SHADER`, `VIEWS`, `Pipelines`, `Texture`, `Compose`, `COMPOSE`, `BROKEN`, `compile`, `Compose::new`, `Pipelines::get`, `transition`) | `romevi-client/src/pages/compose/device.rs` |
+| `romevi-client/src/compose.rs` (`UPLOADS`, `Uploads`, `copy_rows`, `upload`) | `romevi-client/src/pages/compose/upload.rs` |
+| `romevi-client/src/compose.rs` (`DRAWN`, `FRAMES`, `drawn_lately`, `present`, `Compose::{draw, draw_notice, blit}`) | `romevi-client/src/pages/compose/draw.rs` |
+| `romevi-client/src/compose.rs` (tests) | `romevi-client/src/pages/compose/tests.rs` |
+| `romevi-client/src/pages.rs` | `romevi-client/src/pages/files.rs` (`crate::pages::files::{Pages, deliver}`) |
+| `romevi-client/src/notice.rs` | `romevi-client/src/pages/notice.rs` |
+| `romevi-client/src/profile_prompt.rs` | `romevi-client/src/pages/profile_prompt.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

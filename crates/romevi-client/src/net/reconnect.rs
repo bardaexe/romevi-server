@@ -3,10 +3,10 @@
 
 //! Getting back on the server after the connection to it is lost.
 //!
-//! When the session's connection drops, the game does not close at once: for [`WINDOW`] (60 s)
-//! the session thread keeps trying to get back on, a second apart, while a notice over the game
-//! tells the player and counts the seconds left ([`notice`], drawn by `crate::compose` whether
-//! or not the pages' host runs).
+//! When the session's connection drops, the game does not close at once: for [`WINDOW`] (60 s) the
+//! session thread keeps trying to get back on, a second apart, while a notice over the game tells
+//! the player and counts the seconds left ([`notice`], drawn by `crate::pages::compose` whether or
+//! not the pages' host runs).
 //!
 //! - First it takes its seat back (`Connection::resume`, the same player id). The server keeps a
 //!   dropped seat for the same window (romevi-server `GRACE` is
@@ -19,8 +19,9 @@
 //!   freed at once). The game then asks the launcher to join again, which signs in again and
 //!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]).
 //!
-//! Back on, the notice goes. When the window is over, or the server removed the player (a kick,
-//! a ban), the game closes as it does whenever it is not on the server (`crate::platform::fatal::offline`).
+//! Back on, the notice goes. When the window is over, or the server removed the player (a kick, a
+//! ban), the game closes as it does whenever it is not on the server
+//! (`crate::platform::fatal::offline`).
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

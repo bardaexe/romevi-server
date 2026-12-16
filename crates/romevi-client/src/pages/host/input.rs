@@ -1,0 +1,254 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The game runtime's input poll (`romevi_input_v1`): the mouse and keyboard to the pages, Escape
+//! held to take them back, and the keys in-game functions read.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::atomic::Ordering,
+    time::{Duration, Instant},
+};
+
+use romevi_nui::ipc::ToHost;
+
+use super::focus::focused;
+use super::process::nui;
+
+/// What the runtime gives each poll (`romevi_input_v1`).
+#[repr(C)]
+pub struct Input {
+    pub size: u32,
+    pub version: u32,
+    pub keys: *const u32,
+    pub count: usize,
+    pub flags: u32,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub wheel: i32,
+    pub dpi: u32,
+}
+
+// The runtime's ABI: 56 bytes.
+const _: () = assert!(std::mem::size_of::<Input>() == 56);
+
+/// The answer to `romevi_input_v1`: a page has the keyboard (the game gets no keys) ...
+pub const KEYBOARD: u32 = 1;
+
+/// ... a page has the mouse (the game's camera rests and the cursor shows).
+pub const POINTER: u32 = 2;
+
+/// What the runtime's last poll said, to tell what changed.
+#[derive(Default)]
+pub(super) struct Polled {
+    pub(super) size: (u32, u32),
+    pointer: (i32, i32),
+    /// The keys and mouse buttons held, with what each key types.
+    pub(super) held: BTreeMap<u32, Option<char>>,
+    /// Keys held while a page had the keyboard ([`kept_from_game`]).
+    kept: BTreeSet<u32>,
+    /// The keys log said they are kept from the game.
+    told_kept: bool,
+    escape: EscapeHold,
+}
+
+/// Escape (its virtual key).
+pub(super) const ESCAPE: u32 = 0x1B;
+
+/// Escape held this long takes the keyboard and mouse back from the server's pages.
+pub const ESCAPE_HOLD: Duration = Duration::from_secs(5);
+
+/// Escape held while a page has the focus, counted from when it went down: held for
+/// [`ESCAPE_HOLD`], the player takes the keyboard and mouse back. Let go sooner, it starts over.
+#[derive(Default)]
+pub(super) struct EscapeHold {
+    since: Option<Instant>,
+}
+
+impl EscapeHold {
+    /// One poll: whether Escape is `held` (and reaches the pages), whether a page has the focus.
+    /// True once a hold reaches [`ESCAPE_HOLD`]; then the hold starts over.
+    pub(super) fn poll(&mut self, held: bool, focused: bool, now: Instant) -> bool {
+        if !held || !focused {
+            self.since = None;
+            return false;
+        }
+        let since = *self.since.get_or_insert(now);
+        if now.saturating_duration_since(since) >= ESCAPE_HOLD {
+            self.since = None;
+            return true;
+        }
+        false
+    }
+}
+
+/// The keys a page had stay away from the game until they are let go: a page that closes on
+/// Escape or Enter loses the keyboard while the key is still down, and the game would take it
+/// as a fresh press (its pause menu, its jump). While a page has the keyboard the keys held are
+/// noted; after, true while any of those is still held. Mouse buttons are the mouse's.
+pub(super) fn kept_from_game(polled: &mut Polled, keyboard: bool, keys: &[u32]) -> bool {
+    let held: BTreeSet<u32> = keys
+        .iter()
+        .map(|key| key & 0xff)
+        .filter(|code| !matches!(code, 0 | 1 | 2 | 4))
+        .collect();
+    if keyboard {
+        polled.kept = held;
+        return false;
+    }
+    polled.kept.retain(|code| held.contains(code));
+    !polled.kept.is_empty()
+}
+
+/// What changed between two polls, as words for the host. Keys are Windows virtual keys with
+/// the character they type above bit 8; 1, 2 and 4 are the mouse buttons.
+pub(super) fn changes(
+    polled: &mut Polled,
+    input: &Input,
+    keys: &[u32],
+    focus: (bool, bool),
+) -> Vec<ToHost> {
+    let mut out = Vec::new();
+    let (keyboard, cursor) = focus;
+    if input.width != 0 && input.height != 0 && polled.size != (input.width, input.height) {
+        polled.size = (input.width, input.height);
+        out.push(ToHost::Resize {
+            width: input.width,
+            height: input.height,
+        });
+    }
+    // Not in front, or the runtime's own menu is open: the pages get nothing, and let go.
+    let blocked = input.flags != 0;
+    if cursor && !blocked && input.x >= 0 && input.y >= 0 && polled.pointer != (input.x, input.y) {
+        polled.pointer = (input.x, input.y);
+        out.push(ToHost::MouseMove {
+            x: input.x as f32,
+            y: input.y as f32,
+        });
+    }
+    if cursor && !blocked && input.wheel != 0 {
+        // A notch (120) scrolls a page about a hundred pixels.
+        out.push(ToHost::Wheel {
+            delta: input.wheel as f32 * (100.0 / 120.0),
+        });
+    }
+    let mut held = BTreeMap::new();
+    if !blocked {
+        for key in keys {
+            let (code, text) = (key & 0xff, char::from_u32(key >> 8).filter(|c| *c != '\0'));
+            let button = matches!(code, 1 | 2 | 4);
+            if (button && cursor) || (!button && keyboard && code != 0) {
+                held.insert(code, text.filter(|c| !c.is_control()));
+            }
+        }
+    }
+    let word = |code: u32, down: bool, text: Option<char>| match code {
+        1 => ToHost::MouseButton { button: 0, down },
+        4 => ToHost::MouseButton { button: 1, down },
+        2 => ToHost::MouseButton { button: 2, down },
+        _ => ToHost::Key {
+            key: code,
+            down,
+            text: text.map(String::from),
+        },
+    };
+    for (code, text) in &polled.held {
+        if !held.contains_key(code) {
+            out.push(word(*code, false, *text));
+        }
+    }
+    for (code, text) in &held {
+        if !polled.held.contains_key(code) {
+            out.push(word(*code, true, *text));
+        }
+    }
+    polled.held = held;
+    out
+}
+
+/// The keys of the runtime's poll, for in-game functions (`crate::ingame`): none while the
+/// game is not in front or its menu is open, or a page has the keyboard (`taken`, what
+/// [`input`] answered).
+///
+/// # Safety
+/// As [`input`].
+pub unsafe fn keys_for_functions(input: *const Input, taken: u32) {
+    if input.is_null() {
+        return;
+    }
+    // SAFETY: the caller's contract.
+    let input = unsafe { &*input };
+    if (input.size as usize) < std::mem::size_of::<Input>() || input.version != 1 {
+        return;
+    }
+    let keys: &[u32] = if input.keys.is_null() || input.count == 0 {
+        &[]
+    } else {
+        // SAFETY: the caller's contract; at most 512 are read.
+        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
+    };
+    crate::ingame::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
+    crate::prompts::keys_used(keys, input.x, input.y, input.wheel);
+}
+
+/// The runtime's poll: take the input, and say who has it ([`KEYBOARD`], [`POINTER`]).
+///
+/// # Safety
+/// `input` is valid for the call and `input.keys` points to `input.count` values.
+pub unsafe fn input(input: *const Input) -> u32 {
+    let Some(nui) = nui() else { return 0 };
+    if input.is_null() {
+        return 0;
+    }
+    // SAFETY: the caller's contract.
+    let input = unsafe { &*input };
+    if (input.size as usize) < std::mem::size_of::<Input>() || input.version != 1 {
+        return 0;
+    }
+    let keys: &[u32] = if input.keys.is_null() || input.count == 0 {
+        &[]
+    } else {
+        // SAFETY: the caller's contract; at most 512 are read.
+        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
+    };
+    let Ok(mut polled) = nui.polled.lock() else {
+        return 0;
+    };
+    // Escape held for a while takes the keyboard and mouse back from the pages, whatever they
+    // show (a page that took the focus and shows nothing cannot hold the player). A short
+    // press reaches the page as any key does.
+    let escape = input.flags == 0 && keys.iter().any(|key| key & 0xff == ESCAPE);
+    if polled.escape.poll(escape, focused(), Instant::now()) {
+        nui.let_go();
+    }
+    // Pages that are not being drawn over the game (none to show, or the runtime cannot draw
+    // them) hold nothing, whatever their focus.
+    let focus = if crate::pages::compose::drawn_lately() {
+        (
+            nui.keys.load(Ordering::Acquire),
+            nui.cursor.load(Ordering::Acquire),
+        )
+    } else {
+        (false, false)
+    };
+    for message in changes(&mut polled, input, keys, focus) {
+        nui.send(message);
+    }
+    let kept = kept_from_game(&mut polled, focus.0, keys) && input.flags == 0;
+    if kept && !polled.told_kept && crate::platform::settings::keys_log() {
+        tracing::info!(
+            "keys: the page let go of the keyboard; the game gets it once {} {} let go",
+            polled
+                .kept
+                .iter()
+                .map(|code| format!("0x{code:02X}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if polled.kept.len() == 1 { "is" } else { "are" }
+        );
+    }
+    polled.told_kept = kept;
+    (if focus.0 || kept { KEYBOARD } else { 0 }) | (if focus.1 { POINTER } else { 0 })
+}

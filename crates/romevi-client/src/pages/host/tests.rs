@@ -1,0 +1,507 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use std::{
+    collections::VecDeque,
+    sync::mpsc,
+    time::{Duration, Instant},
+};
+
+use romevi_nui::ipc::ToHost;
+use romevi_session::resource::{hash, ui::UiIndex};
+
+use super::builtin::{Builtin, remove_builtin};
+use super::focus::{focused, picture, release_focus, released};
+use super::input::{ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
+use super::process::Out;
+use super::talk::{callbacks, pages, unload};
+use super::watchdog::{
+    Arrivals, Backoff, Failure, Health, Heard, SETTLE, SETTLE_MOST, STARTING, judge, rest,
+    restart_for_network, settle,
+};
+
+fn input(keys: &[u32], x: i32, y: i32, wheel: i32, flags: u32) -> Input {
+    Input {
+        size: std::mem::size_of::<Input>() as u32,
+        version: 1,
+        keys: keys.as_ptr(),
+        count: keys.len(),
+        flags,
+        x,
+        y,
+        width: 1280,
+        height: 720,
+        wheel,
+        dpi: 96,
+    }
+}
+
+#[test]
+fn pages_get_the_input_only_while_they_have_the_focus() {
+    let mut polled = Polled::default();
+    let keys = [u32::from(b'A') | (u32::from('a') << 8), 1];
+    // No focus: the size only.
+    assert_eq!(
+        changes(
+            &mut polled,
+            &input(&keys, 10, 20, 120, 0),
+            &keys,
+            (false, false)
+        ),
+        [ToHost::Resize {
+            width: 1280,
+            height: 720
+        }]
+    );
+    // The keyboard without the mouse: keys, no pointer and no buttons.
+    assert_eq!(
+        changes(
+            &mut polled,
+            &input(&keys, 10, 20, 0, 0),
+            &keys,
+            (true, false)
+        ),
+        [ToHost::Key {
+            key: 65,
+            down: true,
+            text: Some("a".into())
+        }]
+    );
+    // With the mouse: the pointer, the wheel and the button; the key is still held.
+    assert_eq!(
+        changes(
+            &mut polled,
+            &input(&keys, 10, 20, -120, 0),
+            &keys,
+            (true, true)
+        ),
+        [
+            ToHost::MouseMove { x: 10.0, y: 20.0 },
+            ToHost::Wheel { delta: -100.0 },
+            ToHost::MouseButton {
+                button: 0,
+                down: true
+            },
+        ]
+    );
+    // Unchanged: nothing to say.
+    assert!(
+        changes(
+            &mut polled,
+            &input(&keys, 10, 20, 0, 0),
+            &keys,
+            (true, true)
+        )
+        .is_empty()
+    );
+    // The window is no longer in front: everything held is let go.
+    assert_eq!(
+        changes(
+            &mut polled,
+            &input(&keys, 11, 20, 0, 2),
+            &keys,
+            (true, true)
+        ),
+        [
+            ToHost::MouseButton {
+                button: 0,
+                down: false
+            },
+            ToHost::Key {
+                key: 65,
+                down: false,
+                text: Some("a".into())
+            },
+        ]
+    );
+    // Focus lost: a key still down on the keyboard is not the page's.
+    let mut polled = Polled::default();
+    changes(&mut polled, &input(&keys, 1, 1, 0, 0), &keys, (true, true));
+    let released = changes(
+        &mut polled,
+        &input(&keys, 1, 1, 0, 0),
+        &keys,
+        (false, false),
+    );
+    assert_eq!(released.len(), 2);
+    assert!(polled.held.is_empty());
+}
+
+#[test]
+fn escape_held_five_seconds_lets_go_and_a_shorter_hold_starts_over() {
+    let start = Instant::now();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    let mut hold = EscapeHold::default();
+    // Held from 0 with a page focused, polled every 8 ms: nothing at 4.9 s ...
+    let mut ms = 0;
+    while ms <= 4_900 {
+        assert!(!hold.poll(true, true, at(ms)), "{ms} ms");
+        ms += 8;
+    }
+    assert!(!hold.poll(true, true, at(4_999)));
+    // ... at 5 s it lets go, once.
+    assert!(hold.poll(true, true, at(5_000)));
+    assert!(!hold.poll(true, true, at(5_008)));
+    // Let go at 4.9 s: the next hold counts from its own start.
+    let mut hold = EscapeHold::default();
+    assert!(!hold.poll(true, true, at(0)));
+    assert!(!hold.poll(true, true, at(4_900)));
+    assert!(!hold.poll(false, true, at(4_908)));
+    assert!(!hold.poll(true, true, at(5_000)));
+    assert!(!hold.poll(true, true, at(9_999)));
+    assert!(hold.poll(true, true, at(10_000)));
+    // Without a page that has the focus, Escape is the game's: nothing is counted.
+    let mut hold = EscapeHold::default();
+    assert!(!hold.poll(true, false, at(0)));
+    assert!(!hold.poll(true, false, at(6_000)));
+    assert!(!hold.poll(true, true, at(6_008)));
+    assert!(hold.poll(true, true, at(11_008)));
+}
+
+#[test]
+fn a_key_a_page_had_stays_away_from_the_game_until_it_is_let_go() {
+    let mut polled = Polled::default();
+    let escape = [ESCAPE];
+    // The page has the keyboard: nothing is kept (the page's focus takes it anyway).
+    assert!(!kept_from_game(&mut polled, true, &[]));
+    assert!(!kept_from_game(&mut polled, true, &escape));
+    // Escape closed the page; the server let go of the focus while it is still down: the
+    // game does not get it as a fresh press (its pause menu), nor does W pressed meanwhile.
+    assert!(kept_from_game(&mut polled, false, &escape));
+    assert!(kept_from_game(
+        &mut polled,
+        false,
+        &[ESCAPE, u32::from(b'W')]
+    ));
+    // Escape let go: the game has the keyboard again, W included.
+    assert!(!kept_from_game(&mut polled, false, &[u32::from(b'W')]));
+    assert!(!kept_from_game(&mut polled, false, &escape));
+    // Mouse buttons are the mouse's, never kept.
+    assert!(!kept_from_game(&mut polled, true, &[1, 2]));
+    assert!(!kept_from_game(&mut polled, false, &[1, 2]));
+    // Nothing was held when the page let go: the game has it at once.
+    assert!(!kept_from_game(&mut polled, true, &[]));
+    assert!(!kept_from_game(&mut polled, false, &escape));
+}
+
+#[test]
+fn without_a_host_nothing_is_shown_and_nothing_breaks() {
+    // The host was never started in the test environment.
+    let keys = [];
+    let poll_input = input(&keys, 0, 0, 0, 0);
+    // SAFETY: valid pointers for the call.
+    assert_eq!(unsafe { super::input(&poll_input) }, 0);
+    assert!(picture().is_none() && !focused());
+    assert!(callbacks().is_empty() && pages().is_empty() && released().is_empty());
+    release_focus();
+    unload("hud");
+    remove_builtin("__romevi-profile");
+}
+
+#[test]
+fn pages_arriving_in_a_row_settle_once_they_stop_or_after_a_while() {
+    let start = Instant::now();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    // Nothing arrived: nothing to wait for.
+    let mut arrivals = Arrivals::default();
+    assert!(!arrivals.waiting() && arrivals.settled(start));
+    // Five pages, one a turn of the session, as a server's pages come after a join.
+    for ms in [0, 40, 80, 120, 160] {
+        arrivals.arrived(at(ms));
+        assert!(arrivals.waiting() && !arrivals.settled(at(ms)));
+    }
+    assert!(!arrivals.settled(at(160) + SETTLE - Duration::from_millis(1)));
+    assert!(arrivals.settled(at(160) + SETTLE));
+    // Pages that never stop coming hold a start back only so long.
+    let mut arrivals = Arrivals::default();
+    let mut ms = 0;
+    while at(ms) < start + SETTLE_MOST {
+        arrivals.arrived(at(ms));
+        assert!(!arrivals.settled(at(ms)));
+        ms += 100;
+    }
+    arrivals.arrived(start + SETTLE_MOST);
+    assert!(arrivals.settled(start + SETTLE_MOST));
+}
+
+#[test]
+fn the_host_is_started_again_for_the_network_once_and_only_when_it_lacks_it() {
+    let start = Instant::now();
+    let mut arrivals = Arrivals::default();
+    arrivals.arrived(start);
+    let later = start + SETTLE;
+    let up = Duration::from_secs(1);
+    // A page lists sites, the host has no network, the pages stopped, the host runs.
+    assert!(restart_for_network(true, false, &arrivals, true, up, later));
+    // The host already has the network (it was started after the pages came): no
+    // restart, however many pages that list sites arrive.
+    assert!(!restart_for_network(true, true, &arrivals, true, up, later));
+    // No page shown lists sites any more (they went).
+    assert!(!restart_for_network(
+        false, false, &arrivals, true, up, later
+    ));
+    // Nothing arrived that asks for it.
+    assert!(!restart_for_network(
+        true,
+        false,
+        &Arrivals::default(),
+        true,
+        up,
+        later
+    ));
+    // Pages are still arriving: wait for the last of them.
+    assert!(!restart_for_network(
+        true, false, &arrivals, true, up, start
+    ));
+    // The host is still starting: not ended under way ...
+    assert!(!restart_for_network(
+        true,
+        false,
+        &arrivals,
+        false,
+        Duration::from_secs(2),
+        later
+    ));
+    // ... unless it takes too long to.
+    assert!(restart_for_network(
+        true, false, &arrivals, false, STARTING, later
+    ));
+}
+
+#[test]
+fn a_start_waits_for_the_pages_and_keeps_the_other_words() {
+    let (out, outbox) = mpsc::channel();
+    let page = |name: &str| Out::Page(name.to_owned());
+    // Queued before the start: two pages and a word for them.
+    out.send(page("chat")).unwrap();
+    out.send(Out::Say(ToHost::Focus {
+        resource: "chat".into(),
+        focus: true,
+        cursor: false,
+    }))
+    .unwrap();
+    out.send(page("hud")).unwrap();
+    // Three more, one a turn. The thread says the longest gap it really left between
+    // pages: on a machine too busy to keep gaps well under SETTLE, a quiet came in
+    // between and settling early was right, so only the backlog is checked then.
+    let sender = out.clone();
+    let more = std::thread::spawn(move || {
+        let mut last = Instant::now();
+        let mut longest = Duration::ZERO;
+        for name in ["map", "phone", "bank"] {
+            std::thread::sleep(Duration::from_millis(60));
+            sender.send(Out::Page(name.to_owned())).unwrap();
+            longest = longest.max(last.elapsed());
+            last = Instant::now();
+        }
+        longest
+    });
+    let began = Instant::now();
+    let mut backlog = VecDeque::new();
+    assert!(settle(&outbox, &mut backlog, Arrivals::default()));
+    let longest = more.join().unwrap();
+    if longest < SETTLE / 2 {
+        // It waited for the last page (sent 180 ms in) and the quiet after it.
+        assert!(began.elapsed() >= Duration::from_millis(180) + SETTLE);
+        assert!(outbox.try_recv().is_err());
+    }
+    while outbox.try_recv().is_ok() {}
+    // The pages are shown by the start itself; the word is kept for the host.
+    assert_eq!(backlog.len(), 1);
+    assert!(matches!(
+        backlog.front(),
+        Some(Out::Say(ToHost::Focus { resource, .. })) if resource == "chat"
+    ));
+    // Nothing arriving: no wait.
+    let began = Instant::now();
+    assert!(settle(&outbox, &mut backlog, Arrivals::default()));
+    assert!(began.elapsed() < SETTLE);
+    // The game closed the pages.
+    drop(out);
+    assert!(!settle(&outbox, &mut backlog, Arrivals::default()));
+}
+
+fn secs(seconds: u64) -> Duration {
+    Duration::from_secs(seconds)
+}
+
+/// What a host said: its last word `at` seconds after its start, its loop's last turn
+/// `turned` seconds before that word, in `step`.
+fn heard(words: &[(u64, u64, &str)]) -> Heard {
+    let mut heard = Heard::default();
+    for (at, turned, step) in words {
+        heard.alive(secs(*at), turned * 1000, (*step).to_owned());
+    }
+    heard
+}
+
+#[test]
+fn a_silent_host_and_a_stuck_loop_are_told_apart() {
+    // Nothing yet: it has a minute.
+    let quiet = Heard::default();
+    assert_eq!(judge(&quiet, secs(59)), Health::Starting);
+    assert!(
+        matches!(judge(&quiet, secs(61)), Health::Stopped(why) if why.contains("said nothing"))
+    );
+    // It speaks, but its loop has not turned yet: a minute for that too.
+    let starting = heard(&[(30, 30, "start")]);
+    assert_eq!(judge(&starting, secs(30)), Health::Starting);
+    let never = heard(&[(62, 62, "start")]);
+    assert!(
+        matches!(judge(&never, secs(62)), Health::Stopped(why) if why.contains("did not finish starting"))
+    );
+    // Up and turning.
+    let running = heard(&[(1, 1, "start"), (2, 0, "rest")]);
+    assert_eq!(running.up, Some(secs(2)));
+    assert_eq!(
+        judge(&running, secs(3)),
+        Health::Running {
+            age: Duration::ZERO
+        }
+    );
+    // Words come, the loop is slow: still running, its age said (the log tells it).
+    let slow = heard(&[(1, 1, "start"), (2, 0, "rest"), (10, 8, "paint")]);
+    assert_eq!(judge(&slow, secs(10)), Health::Running { age: secs(8) });
+    // Words come, the loop has not turned for over 20 s: stuck, in that step.
+    let stuck = heard(&[(1, 1, "start"), (2, 0, "rest"), (23, 21, "read")]);
+    assert_eq!(
+        judge(&stuck, secs(23)),
+        Health::Stopped("the host's main loop stopped for 21.0 s while read".into())
+    );
+    // No word at all for over 45 s: no processor time, or frozen whole; 44 s is not yet.
+    let silent = heard(&[(1, 1, "start"), (2, 0, "spin")]);
+    assert_eq!(
+        judge(&silent, secs(46)),
+        Health::Running {
+            age: Duration::ZERO
+        }
+    );
+    assert!(
+        matches!(judge(&silent, secs(48)), Health::Stopped(why) if why.contains("no processor time") && why.contains("spin"))
+    );
+    // An older host says no step: its word is a turn, and only silence ends it.
+    let older = heard(&[(1, 0, "")]);
+    assert!(older.up.is_some());
+    assert_eq!(
+        judge(&older, secs(40)),
+        Health::Running {
+            age: Duration::ZERO
+        }
+    );
+    // Words that cannot be read end it at once.
+    let mut broken = running.clone();
+    broken.broken = Some("line too long".into());
+    assert!(
+        matches!(judge(&broken, secs(3)), Health::Stopped(why) if why.contains("cannot be read"))
+    );
+}
+
+#[test]
+fn an_exit_before_the_first_turn_is_a_failed_start() {
+    let early = Failure::exited(0xc000_0008, false, Duration::from_millis(1400));
+    assert_eq!(
+        early,
+        Failure::EarlyExit {
+            code: 0xc000_0008,
+            after: Duration::from_millis(1400)
+        }
+    );
+    let said = early.describe();
+    assert!(said.starts_with("the host failed to start: it ended (code 0xc0000008: "));
+    assert!(said.ends_with("1.4 s after its start, before its first turn"));
+    assert_eq!(
+        Failure::exited(0xc000_0005, true, secs(600)),
+        Failure::Exit { code: 0xc000_0005 }
+    );
+    assert_eq!(
+        Failure::Exit { code: 3 }.describe(),
+        "the host ended (code 0x3)"
+    );
+}
+
+#[test]
+fn failures_make_the_next_start_wait_longer_and_a_long_run_clears_them() {
+    let start = Instant::now();
+    let at = |seconds: u64| start + secs(seconds);
+    let mut backoff = Backoff::default();
+    // Four failures: started again at once.
+    for second in [0, 10, 20, 30] {
+        assert_eq!(backoff.failed(at(second)), None);
+    }
+    // The fifth in ten minutes: a minute, then twice as long each time, up to five.
+    assert_eq!(backoff.failed(at(40)), Some(secs(60)));
+    assert_eq!(backoff.failed(at(110)), Some(secs(120)));
+    assert_eq!(backoff.failed(at(240)), Some(secs(240)));
+    assert_eq!(backoff.failed(at(490)), Some(secs(300)));
+    // After the long waits the early failures are out of the window: started again at
+    // once, until there are five in ten minutes again, which wait the longest.
+    assert_eq!(backoff.failed(at(800)), None);
+    assert_eq!(backoff.failed(at(810)), None);
+    assert_eq!(backoff.failed(at(820)), Some(secs(300)));
+    // A host that ran less than five minutes changes nothing ...
+    backoff.ended(secs(299));
+    assert_eq!(backoff.failed(at(1000)), Some(secs(300)));
+    // ... one that ran five clears it all.
+    backoff.ended(secs(300));
+    assert_eq!(backoff.count(), 0);
+    assert_eq!(backoff.failed(at(1400)), None);
+    // Failures far apart never add up to a wait.
+    let mut backoff = Backoff::default();
+    for second in (0..20).map(|n| n * 200) {
+        assert_eq!(backoff.failed(at(second)), None);
+    }
+}
+
+#[test]
+fn a_wait_keeps_the_words_for_the_pages_but_not_input() {
+    let (out, outbox) = mpsc::channel();
+    let mut backlog = VecDeque::from([Out::Say(ToHost::MouseMove { x: 1.0, y: 1.0 })]);
+    out.send(Out::Say(ToHost::Key {
+        key: 65,
+        down: true,
+        text: None,
+    }))
+    .unwrap();
+    out.send(Out::Say(ToHost::Message {
+        resource: "hud".into(),
+        data: serde_json::json!({"health": 100}),
+    }))
+    .unwrap();
+    out.send(Out::Page("hud".into())).unwrap();
+    assert!(rest(&outbox, &mut backlog, Duration::ZERO));
+    assert_eq!(backlog.len(), 1);
+    assert!(matches!(
+        backlog.front(),
+        Some(Out::Say(ToHost::Message { resource, .. })) if resource == "hud"
+    ));
+    drop(out);
+    assert!(!rest(&outbox, &mut backlog, secs(60)));
+}
+
+#[test]
+fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
+    static PAGE: Builtin = Builtin {
+        resource: "__romevi-test",
+        files: &[("index.html", b"<p>hi</p>"), ("style.css", b"p{}")],
+    };
+    let ToHost::Page {
+        resource,
+        version,
+        server,
+        index,
+    } = PAGE.message()
+    else {
+        panic!("not a page");
+    };
+    assert_eq!(
+        (resource.as_str(), server.as_str()),
+        ("__romevi-test", "romevi")
+    );
+    assert_eq!(version, hash(index.to_string().as_bytes()));
+    // The host reads the index as it reads a resource's.
+    let index = UiIndex::parse(index.to_string().as_bytes()).unwrap();
+    assert_eq!(index.page, "index.html");
+    assert_eq!(index.file("style.css").unwrap().hash, hash(b"p{}"));
+    assert_eq!(PAGE.read("index.html").unwrap(), b"<p>hi</p>");
+    assert!(PAGE.read("other.js").is_none());
+}

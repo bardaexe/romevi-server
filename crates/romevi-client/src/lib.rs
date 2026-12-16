@@ -6,21 +6,18 @@
 pub use romevi_abi as abi;
 pub mod attach;
 mod combat;
-pub mod compose;
 mod frame;
 mod game;
 mod ingame;
 mod natives;
 mod net;
-mod notice;
-pub mod nui;
 mod pages;
 pub mod platform;
-mod profile_prompt;
 mod prompts;
 mod scripts;
 mod ui;
 mod world;
 
 // The public paths of the modules that moved into `platform`.
+pub use pages::{compose, host as nui};
 pub use platform::{launcher, session, settings, storage};
