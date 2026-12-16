@@ -11,5 +11,6 @@ pub(crate) mod fights;
 pub(crate) mod motion;
 pub(crate) mod routing;
 pub(crate) mod service;
+pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) use service::{Service, Settings, now};

@@ -48,7 +48,6 @@ auth = "identity/auth"
 buckets = "world/buckets"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
-driving = "world/vehicles"
 features = "world/features"
 launcher = "identity/launcher"
 moderation = "identity/moderation"
@@ -102,12 +101,7 @@ edges = [
     "world/objects -> app",
     "world/objects -> world/vehicles",
     "world/peds -> app",
-    "world/peds -> world/vehicles",
     "world/streets -> app",
-    "world/vehicles -> app",
-    "world/vehicles -> world/objects",
-    "world/vehicles -> world/peds",
-    "world/vehicles -> world/streets",
 ]
 forbidden = [
     "src/world/service.rs: SystemTime::now",

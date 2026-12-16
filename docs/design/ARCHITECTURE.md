@@ -298,3 +298,11 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/blasts/orders.rs`: `Hub::{blast_claim, explosion_claim, launch_claim, fire_claim, burning_claim, hooks_said}` | `src/app/ops/blasts/claims.rs` |
 | `romevi-server/src/blasts/orders.rs`: `Hub::{fire_orders, explode, blast_harm, blast_order, exposure}` | `src/app/ops/blasts/effects.rs` |
 | `romevi-server/src/blasts/tests.rs` | the book's tests `src/world/blasts/tests.rs`; the server tests `src/app/ops/blasts/tests.rs` |
+| `romevi-server/src/driving.rs`: module documentation, the event names | `src/world/vehicles/mod.rs` |
+| `romevi-server/src/driving.rs`: `model_value`, `event`, `seat_order`, `entered` | `src/world/vehicles/events.rs` |
+| `romevi-server/src/driving.rs`: `Pending`, `Pending::{player, connection}` | `src/world/vehicles/pending.rs` |
+| `romevi-server/src/driving.rs`: `told` | `src/app/ops/happenings.rs` |
+| `romevi-server/src/driving.rs`: `Hub::{in_world, seconds, lifetimes, presences, maintain_entities, member_at}` | `src/app/ops/vehicles/mod.rs` |
+| `romevi-server/src/driving.rs`: `Pending::{event, refused}`, `Hub::{check, propose, ask_seat, ask, settle, apply, left_vehicle}` | `src/app/ops/vehicles/proposals.rs` |
+| `romevi-server/src/driving.rs`: what resources do with entities (`Hub::{create_vehicle, delete_entity, ...}`) | `src/app/ops/vehicles/resources.rs` |
+| `romevi-server/src/driving/tests.rs` | `src/app/ops/vehicles/tests.rs` |

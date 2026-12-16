@@ -12,7 +12,7 @@ use romevi_session::packet::ToServer;
 use romevi_session::{Connection, DRIVER, Pushed, Transform, Update};
 use serde_json::Value;
 
-use super::Pending;
+use crate::world::vehicles::Pending;
 use crate::{Server, ServerOptions};
 
 const MODEL: u64 = 0x0123_4567_89AB_CDEF;

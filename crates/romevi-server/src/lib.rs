@@ -29,7 +29,6 @@ mod buckets;
 pub mod config;
 mod datagrams;
 pub mod discovery;
-mod driving;
 mod features;
 mod launcher;
 mod moderation;

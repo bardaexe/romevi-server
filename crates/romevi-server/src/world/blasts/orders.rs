@@ -24,7 +24,7 @@
 //! Events for resources, with the claimer as `source` (0 for the server's own):
 //! `romevi:explosion`, `romevi:projectile`, `romevi:fire`; the damage is `romevi:playerDamaged`
 //! with `cause`, and deaths `romevi:playerDied`. A shared vehicle's explosion also raises
-//! `romevi:vehicleDestroyed` (`crate::driving`).
+//! `romevi:vehicleDestroyed` (`crate::world::vehicles`).
 use romevi_session::PlayerId;
 use romevi_session::blast::Refusal;
 use romevi_session::resource::Event;

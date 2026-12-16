@@ -87,7 +87,7 @@ impl Hub {
             }
         }
         if let Some(id) = wrecked {
-            crate::driving::told(
+            crate::app::ops::happenings::told(
                 vec![crate::world::entities::Happening::Destroyed { entity: id }],
                 &mut decisions,
             );

@@ -4,4 +4,6 @@
 //! The hub's operations on the world, until they are the world's own rules.
 pub(crate) mod blasts;
 pub(crate) mod fights;
+pub(crate) mod happenings;
 pub(crate) mod sync;
+pub(crate) mod vehicles;

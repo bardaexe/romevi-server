@@ -631,7 +631,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         )
         .unwrap();
     let pickup = EntityId::new(pickup).unwrap();
-    let seat = |seat| super::super::driving::Pending::Seat {
+    let seat = |seat| crate::world::vehicles::Pending::Seat {
         player: PlayerId::new(1),
         connection: 1,
         entity: car,
@@ -643,7 +643,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
             allowed
         );
     }
-    let proposal = |model| super::super::driving::Pending::Propose {
+    let proposal = |model| crate::world::vehicles::Pending::Propose {
         player: PlayerId::new(1),
         connection: 1,
         reference: 1,
@@ -658,7 +658,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         &proposal(0x99).event(),
         1
     ));
-    let take = |player| super::super::driving::Pending::Pickup {
+    let take = |player| crate::world::vehicles::Pending::Pickup {
         player: PlayerId::new(player),
         connection: 1,
         entity: pickup,

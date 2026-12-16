@@ -86,12 +86,6 @@ size = 153
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/driving.rs"
-what = "file"
-size = 677
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/money.rs"
 what = "fn command"
 size = 85

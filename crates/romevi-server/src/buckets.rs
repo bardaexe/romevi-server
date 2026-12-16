@@ -129,7 +129,7 @@ impl Hub {
         }
         let mut happenings = Vec::new();
         if let Some((entity, seat)) = lobby.entities.leave(player) {
-            if let Some(order) = crate::driving::seat_order(entity, None) {
+            if let Some(order) = crate::world::vehicles::seat_order(entity, None) {
                 decisions.order([player], &order);
             }
             happenings.push(Happening::Left {
@@ -151,7 +151,7 @@ impl Hub {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .moved(player);
-        crate::driving::told(happenings, decisions);
+        crate::app::ops::happenings::told(happenings, decisions);
         debug!(
             "player",
             "{} is in routing bucket {bucket} now (was {from}) · #{}",
@@ -182,12 +182,12 @@ impl Hub {
             for happening in &happenings {
                 if let Happening::Left { player, entity, .. } = happening
                     && !crate::world::entities::is_ped(*player)
-                    && let Some(order) = crate::driving::seat_order(*entity, None)
+                    && let Some(order) = crate::world::vehicles::seat_order(*entity, None)
                 {
                     decisions.order([*player], &order);
                 }
             }
-            crate::driving::told(happenings, &mut decisions);
+            crate::app::ops::happenings::told(happenings, &mut decisions);
         }
         self.send(decisions);
         Ok(())
@@ -255,7 +255,7 @@ impl Hub {
         });
         if !happenings.is_empty() {
             let mut decisions = Decisions::default();
-            crate::driving::told(happenings, &mut decisions);
+            crate::app::ops::happenings::told(happenings, &mut decisions);
             self.send(decisions);
         }
     }
@@ -373,7 +373,7 @@ impl Hub {
         for id in inside {
             happenings.extend(lobby.entities.take_out(id, Removal::BucketClosed));
         }
-        crate::driving::told(happenings, decisions);
+        crate::app::ops::happenings::told(happenings, decisions);
         if lobby.entities.routing.close(bucket)
             && let Ok(event) = Event::new("routingBucketClosed", vec![json!(bucket)])
         {

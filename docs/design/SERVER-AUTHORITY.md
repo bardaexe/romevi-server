@@ -322,9 +322,10 @@ reports none.
 Phase 2, as protocol 15: the registry (`romevi-server/src/world/entities/`: ids from `1 << 20`,
 never reused while the server runs; generations; the simulating player; seats; a grid of
 128 m cells for interest; abandonment with `vehicle_abandon_seconds` and FiveM's orphan
-modes), the decisions (`driving.rs`: proposals and seats checked, put to the resources as
-cancellable events, checked again and settled; hand-overs and given-up seats every 100 ms;
-the answers and orders on the push streams), entities in views (`romevi-session/src/state.rs`
+modes), the decisions (`world/vehicles/`, with the hub's side in `app/ops/vehicles/`:
+proposals and seats checked, put to the resources as cancellable events, checked again and
+settled; hand-overs and given-up seats every 100 ms; the answers and orders on the push
+streams), entities in views (`romevi-session/src/state.rs`
 and `entity.rs`, `romevi-server/src/world/views/`: an entity at rest costs nothing, a change only
 its changed parts; a view keeps to one datagram, the viewer's own vehicles first, then the
 nearest weighted by how long each waited; the simulator is not sent its own motion), the
@@ -357,7 +358,7 @@ explosion or fire. The explosion makes it a wreck as that game has it, with no n
 (`Registry::wreck_reported`), and raises `romevi:vehicleDestroyed`; a simulating game's report
 that first shows it wrecked raises it too, and a wreck stays one. A vehicle's health is its
 simulating game's word: the server computes no damage to vehicles (`vehicles_near` and
-`damage_vehicle` in `driving.rs` stay for the server's own word, unused). The game names the
+`damage_vehicle` in `app/ops/vehicles/` stay for the server's own word, unused). The game names the
 vehicles it simulates in its claims (its copies, resolved to addresses by `hits.rs`); copies
 of vehicles another game simulates are vehicle copies of the hooks' policy (no damage, no fire
 unless ordered, collisions kept), and a copy the server has as a wreck is wrecked by an

@@ -1,0 +1,48 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Shared vehicles, the server's side (phase 2): what the games ask (proposals, seats) is decided
+//! here, what the registry did on its own is told, and resources act on vehicles through the
+//! calls of `app/ops/vehicles/resources.rs` (`resources/entities.rs` makes them Lua).
+//!
+//! A game asks on its connection (`PUSH`): `vehicle.propose`, `vehicle.seat`, `vehicle.leave`.
+//! A proposal or a seat is checked, then put to the resources (`romevi:vehicleProposed`,
+//! `romevi:enteringVehicle`, which a handler refuses with `CancelEvent()`), then checked again
+//! and settled. Answers and orders go to games as events on their push streams:
+//!
+//! - `romevi:proposal` `{reference, entity, code}`: the vehicle is shared as `entity` (0 and a
+//!   [`Refusal`] code when it is not), with the proposing player at the wheel.
+//! - `romevi:seat` `{entity, seat, granted, code}`: the answer to a seat asked for.
+//! - `romevi:seatOrder` `{entity, seat}`: a resource puts the player in that seat; `seat` null
+//!   takes them out.
+//!
+//! Everything else a game learns of entities (that they exist, where they are, who simulates
+//! them, who sits where, that they are gone) is in its views, which repeat a change until the
+//! game confirmed a view that has it.
+//!
+//! Resources hear, with `source` the player concerned (0 when none):
+//! `romevi:entityCreated` `{entity, kind, model, creator}`, `romevi:entityRemoved`
+//! `{entity, reason}`, `romevi:enteredVehicle` `{vehicle, seat, from}`, `romevi:leftVehicle`
+//! `{vehicle, seat}`, `romevi:entitySimulatorChanged` `{entity, simulator, previous,
+//! generation}` and `romevi:vehicleDestroyed` `{vehicle}`.
+//!
+//! Here: what a game asks that the resources are asked about first ([`Pending`]) and the events
+//! named above (`events`); the hub's side is `app/ops/vehicles/`, and what the registry did is
+//! told by `app/ops/happenings.rs`.
+mod events;
+mod pending;
+
+pub(crate) use events::{entered, event, model_value, seat_order};
+pub(crate) use pending::Pending;
+
+pub(crate) const PROPOSAL: &str = "romevi:proposal";
+pub(crate) const SEAT: &str = "romevi:seat";
+pub(crate) const SEAT_ORDER: &str = "romevi:seatOrder";
+pub(crate) const VEHICLE_PROPOSED: &str = "romevi:vehicleProposed";
+pub(crate) const ENTERING: &str = "romevi:enteringVehicle";
+pub(crate) const ENTERED: &str = "romevi:enteredVehicle";
+pub(crate) const LEFT: &str = "romevi:leftVehicle";
+pub(crate) const CREATED: &str = "romevi:entityCreated";
+pub(crate) const REMOVED: &str = "romevi:entityRemoved";
+pub(crate) const SIMULATOR: &str = "romevi:entitySimulatorChanged";
+pub(crate) const DESTROYED: &str = "romevi:vehicleDestroyed";

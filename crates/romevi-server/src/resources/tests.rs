@@ -1541,7 +1541,7 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     let runtime = &mut host.runtime;
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     let car = server.shared.vehicles()[0];
-    let pending = |seat| super::super::driving::Pending::Seat {
+    let pending = |seat| crate::world::vehicles::Pending::Seat {
         player: romevi_session::PlayerId::new(1),
         connection: 1,
         entity: car,
@@ -2113,7 +2113,7 @@ fn the_compound_example_guards_its_door_and_pickups() {
                 .unwrap_or(false)
         })
         .unwrap();
-    let picking = super::super::driving::Pending::Pickup {
+    let picking = crate::world::vehicles::Pending::Pickup {
         player: romevi_session::PlayerId::new(1),
         connection: 1,
         entity: pickup,

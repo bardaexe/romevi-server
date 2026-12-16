@@ -32,9 +32,9 @@ use romevi_session::{Error, PlayerId};
 use serde_json::json;
 
 use crate::app::{Hub, Lobby, Requester};
-use crate::driving::Pending;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Refusal};
+use crate::world::vehicles::Pending;
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
 const PICKUP: &str = "romevi:pickup";
