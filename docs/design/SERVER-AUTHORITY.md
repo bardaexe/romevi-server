@@ -40,7 +40,7 @@ movement is gone. Where the text below says TCP, read a QUIC stream.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Request/answer connection | `romevi-session/src/lib.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/lib.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
+| Request/answer connection | `romevi-session/src/control/sync.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/lib.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
 | UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
 | Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
 | Orders | `romevi-client/src/world.rs`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
@@ -259,7 +259,7 @@ That is arithmetic on a few hundred numbers: a small machine does it.
 
 ## 6. The wire: built to be optimised
 
-A server holds **8 players for now** (`MAX_PLAYERS` in `romevi-session/src/lib.rs` stays).
+A server holds **8 players for now** (`MAX_PLAYERS` in `romevi-session/src/limits.rs` stays).
 Every part is still designed so that raising it later is tuning, not a rewrite:
 
 | Principle | What it means here |
@@ -301,7 +301,7 @@ Scope and order only. Each phase is playable by itself.
 | 5. Shared streets and scaling | See the same pedestrians and traffic; play with more players | Ambient population as registry entities; a grid for interest; raising `MAX_PLAYERS` (built: `sv_maxclients` up to 128) | Yes, most of all |
 
 **Built.** Phase 0, as protocol 14: the game's full state (`romevi-client/src/game/local.rs`),
-binary views with deltas and interest (`romevi-session/src/state.rs`,
+binary views with deltas and interest (`romevi-session/src/state/`,
 `romevi-server/src/views.rs`; players enter at 250 m and leave at 275 m, pair by pair),
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
 creation natives (`romevi-game/src/spawn.rs`, `romevi-client/src/others.rs`), clock, weather,
@@ -324,7 +324,7 @@ never reused while the server runs; generations; the simulating player; seats; a
 128 m cells for interest; abandonment with `vehicle_abandon_seconds` and FiveM's orphan
 modes), the decisions (`driving.rs`: proposals and seats checked, put to the resources as
 cancellable events, checked again and settled; hand-overs and given-up seats every 100 ms;
-the answers and orders on the push streams), entities in views (`romevi-session/src/state.rs`
+the answers and orders on the push streams), entities in views (`romevi-session/src/state/`
 and `entity.rs`, `romevi-server/src/views.rs`: an entity at rest costs nothing, a change only
 its changed parts; a view keeps to one datagram, the viewer's own vehicles first, then the
 nearest weighted by how long each waited; the simulator is not sent its own motion), the

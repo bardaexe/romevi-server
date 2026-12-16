@@ -1,0 +1,182 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The table of the supported build's natives (`data/natives.tsv`) and its domains.
+
+use super::call::RESULT_CELLS;
+use super::kinds::{Kind, Native, Parameter};
+use super::search::squash;
+use std::{collections::HashMap, sync::LazyLock};
+
+pub struct Table {
+    pub(super) natives: Vec<Native>,
+    pub(super) by_hash: HashMap<u64, usize>,
+    pub(super) by_name: HashMap<String, usize>,
+    /// The callable natives by their one name, exactly as the table writes it.
+    pub(super) by_exact: HashMap<&'static str, usize>,
+    /// The domains: the namespace's Lua name (`Ped`), the namespace (`PED`), and its callable
+    /// natives, in the table's order.
+    pub(super) domains: Vec<Domain>,
+}
+
+/// One of the game's namespaces as scripts name it: `Native.Ped`.
+pub struct Domain {
+    /// `Ped`: the namespace with its first letter in upper case and the rest in lower case.
+    pub name: String,
+    /// `PED`, as the table writes it.
+    pub namespace: &'static str,
+    pub(super) natives: Vec<usize>,
+}
+
+/// The Lua name of a namespace: `PED` is `Ped`, `SHAPETEST` is `Shapetest`.
+pub fn domain_name(namespace: &str) -> String {
+    let lower = namespace.to_ascii_lowercase();
+    let mut chars = lower.chars();
+    match chars.next() {
+        Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+impl Domain {
+    /// Its callable natives.
+    pub fn natives<'a>(&'a self, table: &'a Table) -> impl Iterator<Item = &'a Native> + 'a {
+        self.natives.iter().map(|index| &table.natives[*index])
+    }
+}
+
+static SOURCE: &str = include_str!("../../data/natives.tsv");
+static TABLE: LazyLock<Table> =
+    LazyLock::new(|| Table::parse(SOURCE).expect("the built-in native table"));
+
+/// The supported build's natives.
+pub fn table() -> &'static Table {
+    &TABLE
+}
+
+impl Table {
+    fn parse(source: &'static str) -> Result<Self, String> {
+        let mut table = Self {
+            natives: Vec::new(),
+            by_hash: HashMap::new(),
+            by_name: HashMap::new(),
+            by_exact: HashMap::new(),
+            domains: Vec::new(),
+        };
+        for (number, line) in source.lines().enumerate() {
+            if line.starts_with('#') || line.is_empty() {
+                continue;
+            }
+            let bad = |what: &str| format!("natives.tsv line {}: {what}", number + 1);
+            let fields: Vec<&'static str> = line.split('\t').collect();
+            let [
+                hash,
+                offset,
+                namespace,
+                name,
+                confidence,
+                returns,
+                parameters,
+                aliases,
+                flags,
+            ] = fields[..]
+            else {
+                return Err(bad("nine columns are expected"));
+            };
+            let hash = u64::from_str_radix(hash, 16).map_err(|_| bad("the hash"))?;
+            let offset = u64::from_str_radix(offset, 16).map_err(|_| bad("the handler"))?;
+            let parameters = parameters
+                .split(',')
+                .filter(|p| !p.is_empty())
+                .map(|parameter| {
+                    let (name, written) = parameter.split_once(':')?;
+                    Some(Parameter {
+                        name,
+                        written,
+                        kind: Kind::of(written),
+                    })
+                })
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| bad("a parameter"))?;
+            let (kind, cells) = match returns.split_once('/') {
+                Some((kind, cells)) => (kind, Some(cells.parse().map_err(|_| bad("the result"))?)),
+                None => (returns, None),
+            };
+            let result = (kind != "void").then(|| Kind::of(kind));
+            let result_cells = cells.unwrap_or(result.map_or(0, Kind::cells));
+            if result_cells > RESULT_CELLS {
+                return Err(bad("more result cells than a call has"));
+            }
+            let index = table.natives.len();
+            if table.by_hash.insert(hash, index).is_some() {
+                return Err(bad("the hash is there twice"));
+            }
+            let aliases: Vec<&str> = aliases.split(',').filter(|a| !a.is_empty()).collect();
+            for known in std::iter::once(name).chain(aliases.iter().copied()) {
+                if table.by_name.insert(squash(known), index).is_some() {
+                    return Err(bad("two natives answer to one name"));
+                }
+            }
+            table.natives.push(Native {
+                hash,
+                offset,
+                namespace,
+                name,
+                confidence,
+                parameters,
+                returns,
+                result,
+                result_cells,
+                aliases,
+                denied: flags == "deny",
+            });
+        }
+        for (index, native) in table.natives.iter().enumerate() {
+            if native.refusal().is_some() {
+                continue;
+            }
+            if table.by_exact.insert(native.name, index).is_some() {
+                return Err(format!(
+                    "natives.tsv: two natives are named {}",
+                    native.name
+                ));
+            }
+            let name = domain_name(native.namespace);
+            if let Some(domain) = table
+                .domains
+                .iter_mut()
+                .find(|d| d.namespace == native.namespace)
+            {
+                domain.natives.push(index);
+            } else if table.domains.iter().any(|d| d.name == name) {
+                return Err(format!("natives.tsv: two namespaces are called {name}"));
+            } else {
+                table.domains.push(Domain {
+                    name,
+                    namespace: native.namespace,
+                    natives: vec![index],
+                });
+            }
+        }
+        table.domains.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(table)
+    }
+
+    /// The domains, by name.
+    pub fn domains(&self) -> &[Domain] {
+        &self.domains
+    }
+
+    /// The domain scripts call `Native.<name>`.
+    pub fn domain(&self, name: &str) -> Option<&Domain> {
+        self.domains.iter().find(|d| d.name == name)
+    }
+
+    pub fn all(&self) -> &[Native] {
+        &self.natives
+    }
+
+    pub fn by_hash(&self, hash: u64) -> Option<&Native> {
+        self.by_hash.get(&hash).map(|index| &self.natives[*index])
+    }
+}

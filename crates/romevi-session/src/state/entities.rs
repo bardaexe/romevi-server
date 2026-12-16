@@ -1,0 +1,391 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Shared entities' entries in a view and their reports in a sync: bodies, the parts that
+//! changed, and the detail.
+
+use super::entity_part;
+use super::packed::{Reader, Writer};
+use crate::Error;
+use crate::entity::{EntityId, PackedBody, PackedEntity};
+
+pub(super) fn write_body(out: &mut Writer, body: &PackedBody) {
+    out.three_u32(body.position);
+    out.three_i16(body.rotation);
+    out.three_i16(body.velocity);
+    out.i16(body.engine);
+    out.u16(body.body);
+    out.u16(body.flags);
+}
+
+pub(super) fn read_body(input: &mut Reader<'_>) -> Result<PackedBody, Error> {
+    let body = PackedBody {
+        position: input.three_u32()?,
+        rotation: input.three_i16()?,
+        velocity: input.three_i16()?,
+        engine: input.i16()?,
+        body: input.u16()?,
+        flags: input.u16()?,
+    };
+    // Every body must stand for a real state.
+    body.unpack()?;
+    Ok(body)
+}
+
+/// The parts of `entity` that differ from `base`; all of them without one.
+pub fn entity_changed(entity: &PackedEntity, base: Option<&PackedEntity>) -> u8 {
+    let Some(base) = base else {
+        return entity_part::ALL;
+    };
+    let mut mask = 0;
+    for (bit, differs) in [
+        (
+            entity_part::SPAWN,
+            entity.kind != base.kind || entity.model != base.model,
+        ),
+        (
+            entity_part::POSITION,
+            entity.body.position != base.body.position,
+        ),
+        (
+            entity_part::ROTATION,
+            entity.body.rotation != base.body.rotation,
+        ),
+        (
+            entity_part::VELOCITY,
+            entity.body.velocity != base.body.velocity,
+        ),
+        (
+            entity_part::STATUS,
+            entity.body.engine != base.body.engine
+                || entity.body.body != base.body.body
+                || entity.body.flags != base.body.flags,
+        ),
+        (
+            entity_part::CONTROL,
+            entity.simulator != base.simulator || entity.generation != base.generation,
+        ),
+        (
+            entity_part::DETAIL,
+            entity.seats != base.seats || entity.detail != base.detail,
+        ),
+    ] {
+        if differs {
+            mask |= bit;
+        }
+    }
+    mask
+}
+
+/// Write an entity's entry: removed, or the parts that differ from `base`. Nothing is written
+/// for an entity that did not change.
+pub(super) fn write_entity(
+    out: &mut Writer,
+    id: EntityId,
+    entity: Option<&PackedEntity>,
+    base: Option<&PackedEntity>,
+) {
+    let Some(entity) = entity else {
+        out.varint(u64::from(id.get()));
+        out.u8(entity_part::REMOVED);
+        return;
+    };
+    let mask = entity_changed(entity, base);
+    if mask == 0 {
+        return;
+    }
+    out.varint(u64::from(id.get()));
+    out.u8(mask);
+    if mask & entity_part::SPAWN != 0 {
+        out.u8(entity.kind);
+        out.u64(entity.model);
+    }
+    if mask & entity_part::POSITION != 0 {
+        out.three_u32(entity.body.position);
+    }
+    if mask & entity_part::ROTATION != 0 {
+        out.three_i16(entity.body.rotation);
+    }
+    if mask & entity_part::VELOCITY != 0 {
+        out.three_i16(entity.body.velocity);
+    }
+    if mask & entity_part::STATUS != 0 {
+        out.i16(entity.body.engine);
+        out.u16(entity.body.body);
+        out.u16(entity.body.flags);
+    }
+    if mask & entity_part::CONTROL != 0 {
+        out.varint(entity.simulator);
+        out.varint(u64::from(entity.generation));
+    }
+    if mask & entity_part::DETAIL != 0 {
+        write_detail(out, entity);
+    }
+}
+
+/// A vehicle's seats, or a ped's or an object's detail.
+fn write_detail(out: &mut Writer, entity: &PackedEntity) {
+    use crate::entity::{Detail, Task};
+    match &entity.detail {
+        Detail::None => {
+            out.u8(entity.seats.len().min(usize::from(u8::MAX)) as u8);
+            for (seat, player) in entity.seats.iter().take(usize::from(u8::MAX)) {
+                out.u8(*seat as u8);
+                out.varint(*player);
+            }
+        }
+        Detail::Ped(ped) => {
+            out.u32(ped.weapon);
+            out.u32(ped.group);
+            out.u16(ped.max_health);
+            out.u8(ped.flags);
+            out.u16(ped.task_number);
+            out.u8(ped.task.code());
+            match &ped.task {
+                Task::Stand | Task::Wander => {}
+                Task::GoTo { to, speed } => {
+                    out.three_u32(*to);
+                    out.u16(*speed);
+                }
+                Task::Follow {
+                    target,
+                    offset,
+                    speed,
+                } => {
+                    out.varint(*target);
+                    out.three_i16(*offset);
+                    out.u16(*speed);
+                }
+                Task::EnterVehicle { vehicle, seat } => {
+                    out.varint(u64::from(vehicle.get()));
+                    out.u8(*seat as u8);
+                }
+                Task::LeaveVehicle { vehicle } => out.varint(u64::from(vehicle.get())),
+                Task::Animation {
+                    dictionary,
+                    name,
+                    flags,
+                    duration,
+                    ai_flags,
+                } => {
+                    for text in [dictionary, name] {
+                        let bytes = &text.as_bytes()[..text.len().min(usize::from(u8::MAX))];
+                        out.u8(bytes.len() as u8);
+                        out.0.extend_from_slice(bytes);
+                    }
+                    out.u32(*flags as u32);
+                    out.u32(*duration as u32);
+                    out.u32(*ai_flags as u32);
+                }
+                Task::Combat { target } => out.varint(*target),
+            }
+        }
+        Detail::Object(object) => {
+            out.u8(object.role.code());
+            out.u8(object.flags);
+            if object.role == crate::entity::Role::Door {
+                out.u32(object.door);
+            }
+        }
+    }
+}
+
+/// Read a detail for an entity of kind `kind` into `entity`.
+fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), Error> {
+    use crate::entity::{Detail, Kind, ObjectDetail, PedDetail, Role, Task};
+    let entity_id = |value: u64| crate::entity::EntityId::new(value).ok_or(Error::BadFrame);
+    match Kind::from_code(entity.kind & !crate::entity::STREET).ok_or(Error::BadFrame)? {
+        Kind::Vehicle => {
+            let count = input.u8()?;
+            let mut seats: crate::entity::Seats = Vec::with_capacity(usize::from(count));
+            for _ in 0..count {
+                let seat = input.u8()? as i8;
+                let player = input.varint()?;
+                if !(crate::DRIVER..=crate::MAX_SEAT).contains(&seat)
+                    || player == 0
+                    || seats.iter().any(|(s, p)| *s == seat || *p == player)
+                {
+                    return Err(Error::BadFrame);
+                }
+                seats.push((seat, player));
+            }
+            entity.seats = seats;
+            entity.detail = Detail::None;
+        }
+        Kind::Ped => {
+            let weapon = input.u32()?;
+            let group = input.u32()?;
+            let max_health = input.u16()?;
+            let flags = input.u8()?;
+            let task_number = input.u16()?;
+            let task = match input.u8()? {
+                0 => Task::Stand,
+                1 => Task::Wander,
+                2 => Task::GoTo {
+                    to: input.three_u32()?,
+                    speed: input.u16()?,
+                },
+                3 => Task::Follow {
+                    target: input.varint()?,
+                    offset: input.three_i16()?,
+                    speed: input.u16()?,
+                },
+                4 => Task::EnterVehicle {
+                    vehicle: entity_id(input.varint()?)?,
+                    seat: input.u8()? as i8,
+                },
+                5 => Task::LeaveVehicle {
+                    vehicle: entity_id(input.varint()?)?,
+                },
+                6 => {
+                    let mut text = || -> Result<String, Error> {
+                        let length = usize::from(input.u8()?);
+                        let (head, rest) =
+                            input.0.split_at_checked(length).ok_or(Error::BadFrame)?;
+                        input.0 = rest;
+                        String::from_utf8(head.to_vec()).map_err(|_| Error::BadFrame)
+                    };
+                    let dictionary = text()?;
+                    let name = text()?;
+                    Task::Animation {
+                        dictionary,
+                        name,
+                        flags: input.u32()? as i32,
+                        duration: input.u32()? as i32,
+                        ai_flags: input.u32()? as i32,
+                    }
+                }
+                7 => Task::Combat {
+                    target: input.varint()?,
+                },
+                _ => return Err(Error::BadFrame),
+            };
+            entity.seats.clear();
+            entity.detail = Detail::Ped(PedDetail {
+                weapon,
+                group,
+                max_health,
+                flags,
+                task,
+                task_number,
+            });
+        }
+        Kind::Object => {
+            let role = Role::from_code(input.u8()?).ok_or(Error::BadFrame)?;
+            let flags = input.u8()?;
+            let door = if role == Role::Door { input.u32()? } else { 0 };
+            entity.seats.clear();
+            entity.detail = Detail::Object(ObjectDetail { role, flags, door });
+        }
+    }
+    Ok(())
+}
+
+/// The bytes `entity`'s entry takes against `base`: 0 when it did not change. Counted without
+/// writing the entry (a server sizes every entity near each viewer at every sync); only a
+/// changed detail is written to be measured.
+pub fn entity_entry_size(
+    id: EntityId,
+    entity: Option<&PackedEntity>,
+    base: Option<&PackedEntity>,
+) -> usize {
+    let head = varint_len(u64::from(id.get())) + 1;
+    let Some(entity) = entity else {
+        return head;
+    };
+    let mask = entity_changed(entity, base);
+    if mask == 0 {
+        return 0;
+    }
+    let parts = [
+        (entity_part::SPAWN, 1 + 8),
+        (entity_part::POSITION, 12),
+        (entity_part::ROTATION, 6),
+        (entity_part::VELOCITY, 6),
+        (entity_part::STATUS, 6),
+        (
+            entity_part::CONTROL,
+            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)),
+        ),
+    ];
+    let mut size = head
+        + parts
+            .iter()
+            .filter(|(bit, _)| mask & bit != 0)
+            .map(|(_, bytes)| bytes)
+            .sum::<usize>();
+    if mask & entity_part::DETAIL != 0 {
+        let mut out = Writer::default();
+        write_detail(&mut out, entity);
+        size += out.0.len();
+    }
+    size
+}
+
+/// The bytes [`Writer::varint`] writes for `v`.
+pub(super) fn varint_len(v: u64) -> usize {
+    ((u64::BITS - v.leading_zeros()).max(1) as usize).div_ceil(7)
+}
+
+/// Read an entity's entry against what the game knew of it (`base`); `None` for removed.
+pub(super) fn read_entity(
+    input: &mut Reader<'_>,
+    base: Option<&PackedEntity>,
+) -> Result<(EntityId, Option<PackedEntity>), Error> {
+    let id = EntityId::new(input.varint()?).ok_or(Error::BadFrame)?;
+    let mask = input.u8()?;
+    if mask == entity_part::REMOVED {
+        return Ok((id, None));
+    }
+    if mask & entity_part::REMOVED != 0 || mask == 0 {
+        return Err(Error::BadFrame);
+    }
+    let mut entity = match base {
+        Some(base) => base.clone(),
+        None if mask == entity_part::ALL => PackedEntity {
+            kind: 0,
+            model: 0,
+            body: PackedBody {
+                position: [0; 3],
+                rotation: [0; 3],
+                velocity: [0; 3],
+                engine: 0,
+                body: 0,
+                flags: 0,
+            },
+            simulator: 0,
+            generation: 0,
+            seats: Vec::new(),
+            detail: crate::entity::Detail::None,
+        },
+        None => return Err(Error::BadFrame),
+    };
+    if mask & entity_part::SPAWN != 0 {
+        entity.kind = input.u8()?;
+        entity.model = input.u64()?;
+    }
+    if mask & entity_part::POSITION != 0 {
+        entity.body.position = input.three_u32()?;
+    }
+    if mask & entity_part::ROTATION != 0 {
+        entity.body.rotation = input.three_i16()?;
+    }
+    if mask & entity_part::VELOCITY != 0 {
+        entity.body.velocity = input.three_i16()?;
+    }
+    if mask & entity_part::STATUS != 0 {
+        entity.body.engine = input.i16()?;
+        entity.body.body = input.u16()?;
+        entity.body.flags = input.u16()?;
+    }
+    if mask & entity_part::CONTROL != 0 {
+        entity.simulator = input.varint()?;
+        entity.generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
+    }
+    if mask & entity_part::DETAIL != 0 {
+        read_detail(input, &mut entity)?;
+    }
+    // Every entity must stand for a real one.
+    crate::entity::Shared::read(id, &entity)?;
+    Ok((id, Some(entity)))
+}

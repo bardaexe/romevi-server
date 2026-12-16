@@ -240,3 +240,28 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/natives.rs` (`RUNNING_NAMES`, `RUNNING`, `CALLING`, `running_name`, `running`, `native_fault`, `described`, `fault_ending`, `faulted`) | `romevi-client/src/natives/fault.rs` |
 | `romevi-client/src/natives.rs` (`Trace`, `TRACE`) | `romevi-client/src/natives/trace.rs` |
 | `romevi-client/src/natives.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/natives/handles.rs` |
+| `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
+| `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
+| `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |
+| `romevi-session/src/lib.rs` (`validate_name`, `validate_ticket`, `validate_key`, `key_word`, `check_lease`, `check_token`, `parse_field`) | `romevi-session/src/validate.rs` |
+| `romevi-session/src/lib.rs` (`Connection`, `connect`, `control`, `parse_joined`, joining and resuming) | `romevi-session/src/control/join.rs` |
+| `romevi-session/src/lib.rs` (`ask`, `acknowledged`, the streams, `PUSH`, `LOADED`) | `romevi-session/src/control/requests.rs` |
+| `romevi-session/src/lib.rs` (`Snapshot`, `parse_snapshot`, `Connection::snapshot`) | `romevi-session/src/control/roster.rs` |
+| `romevi-session/src/lib.rs` (`Update`, `Deltas`, `Connection::synchronize*`) | `romevi-session/src/control/sync.rs` |
+| `romevi-session/src/state.rs` (`part`, `entity_part`, the limits) | `romevi-session/src/state/mod.rs` |
+| `romevi-session/src/state.rs` (`Packed*`, `Writer`, `Reader`) | `romevi-session/src/state/packed.rs` |
+| `romevi-session/src/state.rs` (bodies, entity entries, `entity_changed`, `entity_entry_size`) | `romevi-session/src/state/entities.rs` |
+| `romevi-session/src/state.rs` (`write_sample`, `read_sample`, `Baselines`) | `romevi-session/src/state/delta.rs` |
+| `romevi-session/src/state.rs` (`Sync`) | `romevi-session/src/state/sync.rs` |
+| `romevi-session/src/state.rs` (`View`, `Seen`, `MAX_VIEW`) | `romevi-session/src/state/view.rs` |
+| `romevi-session/src/packet.rs` (`Function`, `Keys`, `Page`) | `romevi-session/src/packet/page.rs` |
+| `romevi-session/src/packet.rs` (`lines`, `encode`, `decode`) | `romevi-session/src/packet/codec.rs` |
+| `romevi-session/src/packet.rs` (`ToClient`) | `romevi-session/src/packet/to_client.rs` |
+| `romevi-session/src/packet.rs` (`ToServer`, `Appearance`, `Ambient`, `Hit`) | `romevi-session/src/packet/to_server.rs` |
+| `romevi-session/src/natives.rs` (`Kind`, `Pointee`, `Parameter`, `Native`) | `romevi-session/src/natives/kinds.rs` |
+| `romevi-session/src/natives.rs` (`Table`, `Domain`, `domain_name`, `table`) | `romevi-session/src/natives/table.rs` |
+| `romevi-session/src/natives.rs` (`Table::{no_domain, callable, find}`, `squash`, `distance`) | `romevi-session/src/natives/search.rs` |
+| `romevi-session/src/natives.rs` (`joaat`, `model_key`) | `romevi-session/src/natives/hash.rs` |
+| `romevi-session/src/natives.rs` (`prepare`, `prepare_exact`, `model`, `MAX_TEXT`) | `romevi-session/src/natives/prepare.rs` |
+| `romevi-session/src/natives.rs` (`Call`, `marshal`, `Failure`, `CALL_CELLS`, `RESULT_CELLS`) | `romevi-session/src/natives/call.rs` |
+| `romevi-session/src/natives.rs` (`resolve_entities`, `resolve_handles`, `resolve_arguments`, `reserved`, `ARG_*`, `PLAYER`) | `romevi-session/src/native_args.rs` (`romevi_session::natives::*` kept) |

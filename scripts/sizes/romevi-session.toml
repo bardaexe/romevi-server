@@ -8,49 +8,31 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-session/src/lib.rs"
-what = "file"
-size = 644
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-session/src/natives.rs"
-what = "file"
-size = 990
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-session/src/natives.rs"
+path = "crates/romevi-session/src/natives/call.rs"
 what = "fn marshal"
 size = 101
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-session/src/natives.rs"
-what = "fn parse"
-size = 106
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-session/src/natives.rs"
+path = "crates/romevi-session/src/natives/prepare.rs"
 what = "fn prepare_with"
 size = 132
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-session/src/state.rs"
-what = "file"
-size = 956
+path = "crates/romevi-session/src/natives/table.rs"
+what = "fn parse"
+size = 106
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-session/src/state.rs"
+path = "crates/romevi-session/src/state/delta.rs"
+what = "fn read_sample"
+size = 74
+reason = "today; the signature wraps once it is pub(super) (SE1 move)"
+
+[[exception]]
+path = "crates/romevi-session/src/state/entities.rs"
 what = "fn read_detail"
 size = 89
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-session/src/state.rs"
-what = "fn read_sample"
-size = 71
 reason = "today"

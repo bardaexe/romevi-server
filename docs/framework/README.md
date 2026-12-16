@@ -42,7 +42,7 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 ## Push stream
 
 One QUIC connection to the server's UDP port carries a session (protocol 18,
-`romevi-session/src/lib.rs`, over `romevi-quic`). It is encrypted, and the game checks the
+`romevi-session/src/control/`, over `romevi-quic`). It is encrypted, and the game checks the
 server's certificate against the key the launcher gave before anything is sent. Its streams and
 datagrams:
 
@@ -135,7 +135,7 @@ gameplay camera). Armour is not sent: this build has no native that reads it.
 
 The session thread sends that state every 50 ms and gets back a view: the players within 250 m
 (they stay in it until 275 m), nearest first, each with their state as the server keeps it.
-Both are packed binary (`romevi-session/src/state.rs`): positions as floats, headings in
+Both are packed binary (`romevi-session/src/state/`): positions as floats, headings in
 65 536ths of a turn, velocities in centimetres a second, and everything else only when it
 changed since a sample the other side confirmed. A player standing still costs two bytes in a
 view. A view carries the server's clock; the game shows the others 100 ms behind it,

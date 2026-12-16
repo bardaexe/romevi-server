@@ -1,0 +1,269 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The packets from a player's game to the server.
+
+use super::codec::{decode, encode};
+use crate::{Error, blast};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// From a player's game to the server.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t")]
+pub enum ToServer {
+    /// A page called `fetch('https://<resource>/<name>', { body })`.
+    #[serde(rename = "nui.callback")]
+    NuiCallback {
+        resource: String,
+        name: String,
+        id: u64,
+        body: Value,
+    },
+    /// The player took the keyboard and mouse back from the resource's page (held Escape): the
+    /// page no longer has the focus in this game.
+    #[serde(rename = "nui.released")]
+    NuiReleased { resource: String },
+    /// What a native the server ran gave back, or why it could not run.
+    #[serde(rename = "native.result")]
+    NativeResult {
+        id: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+        #[serde(default)]
+        results: Vec<Value>,
+    },
+    /// A run of an in-game function ended with what it returned.
+    #[serde(rename = "fn.done")]
+    Done {
+        task: u64,
+        #[serde(default)]
+        results: Vec<Value>,
+    },
+    /// A run failed: its error (naming the server script's file and line), or the limit it
+    /// went past.
+    #[serde(rename = "fn.failed")]
+    Failed { task: u64, error: String },
+    /// `Report(data)` from a running function.
+    #[serde(rename = "fn.report")]
+    Report { task: u64, data: Value },
+    /// A shot or blow of this player's, as its game saw it: when (`seen`, the server's time of
+    /// what the game was showing, from the views), with what, along which ray, and what it hit
+    /// if anything. The server judges the hit and decides the damage; the game never names an
+    /// amount.
+    /// `shooter` names a shared ped this game simulates when the ped shot, not the player
+    /// (phase 4); absent, the shot is the player's.
+    #[serde(rename = "fight.shot")]
+    Shot {
+        seen: u32,
+        weapon: u32,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hit: Option<Hit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shooter: Option<u32>,
+    },
+    /// The game proposes the vehicle its player drives for the shared world (a car taken from
+    /// traffic, say): its model and state, and the seat its player has in it (the driver's).
+    /// `reference` is the game's own number for it, which the answer (`romevi:proposal`) names.
+    /// The server decides, and resources can refuse; until it is accepted the vehicle is this
+    /// game's alone.
+    #[serde(rename = "vehicle.propose")]
+    Propose {
+        reference: u32,
+        model: u64,
+        position: [f32; 3],
+        rotation: [f32; 3],
+        velocity: [f32; 3],
+        #[serde(default = "full_health")]
+        engine: f32,
+        #[serde(default = "full_health")]
+        body: f32,
+        #[serde(default)]
+        flags: u16,
+        seat: i8,
+    },
+    /// The game's player is getting into `seat` of shared entity `entity` (or moving to it
+    /// within it). The server answers `romevi:seat`.
+    #[serde(rename = "vehicle.seat")]
+    Seat { entity: u32, seat: i8 },
+    /// The game's player left shared entity `entity`.
+    #[serde(rename = "vehicle.leave")]
+    Leave { entity: u32 },
+    /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
+    /// (reached its point, finished its animation, lost its target).
+    #[serde(rename = "ped.task")]
+    TaskEnded { entity: u32, number: u16 },
+    /// The game's player takes shared pickup `entity`: the server answers `romevi:pickup`.
+    #[serde(rename = "pickup.take")]
+    Take { entity: u32 },
+    /// Pedestrians and traffic this game's own population made in the cells the server gave it
+    /// to populate (phase 5, `romevi:streets`), proposed for the shared streets: at most
+    /// [`MAX_STREET_PROPOSALS`]. The server answers `romevi:street`; until then, and when
+    /// refused, they are this game's alone.
+    #[serde(rename = "street.propose")]
+    Street { entities: Vec<Ambient> },
+    /// How shared street entities look, for the copies this game makes of them: at most
+    /// [`MAX_APPEARANCES`] ids. The server answers `romevi:appearance` with what it has.
+    #[serde(rename = "street.appearance")]
+    Appearance { entities: Vec<u32> },
+    /// An explosion that went off in this game, not by the server's order ([`blast`]).
+    #[serde(rename = "blast.explosion")]
+    Explosion(blast::Explosion),
+    /// A projectile this game's player launched.
+    #[serde(rename = "blast.projectile")]
+    Projectile(blast::Launch),
+    /// A fire that started in this game, not by the server's order.
+    #[serde(rename = "blast.fire")]
+    Fire(blast::Ignition),
+    /// This game's player started burning (`burning` true) or stopped: the game's own burn
+    /// damage to them is withheld (with its hooks on), and the server burns them while it lasts,
+    /// fire it never heard of included (fire that spread in this game).
+    #[serde(rename = "blast.burning")]
+    Burning { burning: bool },
+    /// Whether this game's hooks are on (`ROMEVI_GAME_HOOKS`): sent once a session. Without
+    /// them the game cannot withhold its own fire damage to its player, so the server does not
+    /// add its burn damage on top.
+    #[serde(rename = "game.hooks")]
+    Hooks { on: bool },
+    /// The game is ending itself, and why: its memory for natives ran out, or a native faulted
+    /// (it may hold the game's native lock, and the game would freeze), while `resource` ran
+    /// `native` (both when known). Sent once, if the connection allows, before the game leaves
+    /// the server and closes.
+    #[serde(rename = "game.ended")]
+    Ended {
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resource: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        native: Option<String>,
+    },
+    /// The player used interaction `id` (pressed it, or held it its time). The server decides
+    /// whether that counts ([`crate::ui`]).
+    #[serde(rename = "ui.used")]
+    UiUsed { id: u32 },
+    /// The player chose row `row` (from 0, of the rows sent) of the menu of opening `serial`.
+    #[serde(rename = "ui.menu.selected")]
+    UiMenuSelected { serial: u32, row: u32 },
+    /// The player moved the highlight to row `row` of the menu of opening `serial`.
+    #[serde(rename = "ui.menu.highlighted")]
+    UiMenuHighlighted { serial: u32, row: u32 },
+    /// The game closed the menu of opening `serial` by itself, and why.
+    #[serde(rename = "ui.menu.closed")]
+    UiMenuClosed {
+        serial: u32,
+        reason: crate::ui::Closed,
+    },
+    /// The player answered dialog `id`: the choice (1 the first), or none when they dismissed
+    /// it.
+    #[serde(rename = "ui.dialog.answer")]
+    UiDialogAnswer {
+        id: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        choice: Option<u32>,
+    },
+    /// What this game can show of the game's own UI ([`crate::ui::Support`]): sent once a
+    /// session.
+    #[serde(rename = "ui.support")]
+    UiSupport(crate::ui::Support),
+}
+
+/// The most ambient entities one `street.propose` carries.
+pub const MAX_STREET_PROPOSALS: usize = 32;
+/// The most entities one `street.appearance` asks about.
+pub const MAX_APPEARANCES: usize = 64;
+
+/// How one of the streets' own looks, as the game that proposed it read it, so that the other
+/// games' copies look the same. Each part is optional: what the game could not read is left to
+/// the copy's game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Appearance {
+    /// A pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`, put on with
+    /// `_SET_PRESET_OUTFIT_FOR_PED`); 0 unknown.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub outfit: u32,
+    /// A car's dirt, 0 (clean) to 15 (`GET_VEHICLE_DIRT_LEVEL`, `SET_VEHICLE_DIRT_LEVEL`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dirt: Option<f32>,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
+/// The most dirt a car has.
+pub const MAX_DIRT: f32 = 15.0;
+
+impl Appearance {
+    /// Nothing known.
+    pub fn is_empty(&self) -> bool {
+        self.outfit == 0 && self.dirt.is_none()
+    }
+
+    /// The appearance with what is not one dropped (dirt that is not a number from 0 to 15).
+    pub fn checked(self) -> Self {
+        Self {
+            dirt: self
+                .dirt
+                .filter(|dirt| dirt.is_finite() && (0.0..=MAX_DIRT).contains(dirt)),
+            ..self
+        }
+    }
+}
+
+/// A pedestrian or a vehicle of the game's own population, as it proposes it for the shared
+/// streets: the game's number for it (`reference`, which the answer names), what it is
+/// ([`crate::entity::Kind`]'s code: 1 a vehicle, 2 a ped), its model and state. A ped's `engine`
+/// is its health and `body` its armour. A ped in a vehicle of the same proposal names it by its
+/// reference, with its seat.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ambient {
+    pub reference: u32,
+    pub kind: u8,
+    pub model: u64,
+    pub position: [f32; 3],
+    #[serde(default)]
+    pub rotation: [f32; 3],
+    #[serde(default)]
+    pub velocity: [f32; 3],
+    #[serde(default = "full_health")]
+    pub engine: f32,
+    #[serde(default = "full_health")]
+    pub body: f32,
+    #[serde(default)]
+    pub flags: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat: Option<(u32, i8)>,
+    /// How it looks ([`Appearance`]).
+    #[serde(default, skip_serializing_if = "Appearance::is_empty")]
+    pub appearance: Appearance,
+}
+
+/// What a shot hit, as the shooter's game saw it: the player (the server's id) or the shared
+/// ped (its entity id), the point hit in world coordinates, and the bone (the game's bone tag,
+/// the `joaat` of the bone's name, [`crate::bones`]; 0 when unknown). No body part travels: the
+/// server names it from the tag.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hit {
+    pub target: u64,
+    pub point: [f32; 3],
+    #[serde(default)]
+    pub bone: u32,
+}
+
+fn full_health() -> f32 {
+    1000.0
+}
+
+impl ToServer {
+    pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        encode(self)
+    }
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        decode(bytes)
+    }
+}
