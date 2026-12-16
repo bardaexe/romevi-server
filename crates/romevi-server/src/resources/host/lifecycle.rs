@@ -1,0 +1,386 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Starting and stopping resources: the host built on the resources folder, the start list,
+//! a refresh, and the states the console shows.
+
+use super::Host;
+use crate::resources::api::{player, storage};
+use crate::resources::{
+    catalog::{self, Bundle},
+    entry,
+};
+use romevi_script::{Runtime, ScriptPlayer};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+
+impl Host {
+    #[cfg(test)]
+    pub fn with_starts(
+        root: PathBuf,
+        database: PathBuf,
+        starts: Vec<String>,
+    ) -> anyhow::Result<Self> {
+        Self::with_world(root, database, starts, None)
+    }
+
+    #[cfg(test)]
+    pub fn with_world(
+        root: PathBuf,
+        database: PathBuf,
+        starts: Vec<String>,
+        world: Option<std::sync::Weak<crate::app::Hub>>,
+    ) -> anyhow::Result<Self> {
+        Self::with_assets(root, database, starts, catalog::Assets::new(), world)
+    }
+
+    /// A host on the resources folder `root` and the database `database`, with the start
+    /// list's resources started. Only a database that cannot be opened is an error: a resource
+    /// that does not load or start is in [`Host::failed`].
+    pub fn with_assets(
+        root: PathBuf,
+        database: PathBuf,
+        starts: Vec<String>,
+        assets: catalog::Assets,
+        world: Option<std::sync::Weak<crate::app::Hub>>,
+    ) -> anyhow::Result<Self> {
+        warn_duplicates(&root);
+        let loaded = catalog::load_with_assets(&root, &starts, &assets);
+        let mut runtime = Runtime::new();
+        if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
+            runtime.use_convars(Arc::clone(&shared.convars));
+            runtime.use_permissions(Arc::clone(&shared.permissions));
+        }
+        let db = storage::open(&database)?;
+        storage::install(&mut runtime, db, world.clone());
+        // Everything is installed before a resource starts: scripts see it from their first
+        // line.
+        let book = player::Players::default();
+        player::install(&mut runtime, Arc::clone(&book), world.clone());
+        let ui = crate::resources::gameui::Ui::default();
+        crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
+        let mut host = Self {
+            world,
+            entries: entry::Entries::default(),
+            actions: Vec::new(),
+            runtime,
+            bundles: Vec::new(),
+            queues: BTreeMap::new(),
+            players: BTreeMap::new(),
+            root,
+            starts,
+            assets,
+            failed: Vec::new(),
+            presence: BTreeMap::new(),
+            packets: BTreeMap::new(),
+            pushes: BTreeMap::new(),
+            reports: BTreeMap::new(),
+            published: None,
+            listeners: BTreeMap::new(),
+            in_world: std::collections::BTreeSet::new(),
+            book,
+            ui,
+            ui_maintained: None,
+            connections: BTreeMap::new(),
+            events: BTreeMap::new(),
+            #[cfg(test)]
+            printed: Vec::new(),
+        };
+        host.start_loaded(loaded);
+        Ok(host)
+    }
+
+    /// Start what loaded, dependencies first. A resource that fails to start, or whose
+    /// dependency did, is flagged and left out; the others start regardless.
+    pub(super) fn start_loaded(&mut self, loaded: catalog::Loaded) {
+        self.failed = loaded.failed;
+        for bundle in loaded.bundles {
+            let name = bundle.info.name.clone();
+            let started = match bundle
+                .manifest
+                .dependencies
+                .iter()
+                .find(|d| !self.runtime.names().contains(*d))
+            {
+                Some(dependency) => {
+                    Err(format!("it depends on `{dependency}`, which did not start"))
+                }
+                None => self
+                    .runtime
+                    .start(&bundle.scripts)
+                    .map_err(|error| romevi_script::describe_failure(&name, &error)),
+            };
+            match started {
+                Ok(()) => {
+                    info!("resource", "{name} started{}", describe(&bundle));
+                    self.bundles.push(bundle);
+                }
+                Err(reason) => self.failed.push((name, reason)),
+            }
+        }
+        for (name, reason) in &self.failed {
+            error!("resource", "{name} did not start: {reason}");
+        }
+    }
+
+    /// Stop every running resource, dependants first: before the server closes.
+    pub fn stop_all(&mut self) {
+        for bundle in std::mem::take(&mut self.bundles).iter().rev() {
+            let name = &bundle.info.name;
+            match self.runtime.stop(name) {
+                Ok(()) => info!("resource", "{name} stopped"),
+                Err(error) => error!("resource", "{name} did not stop cleanly: {error}"),
+            }
+            self.stopped(name);
+        }
+    }
+
+    /// The resources the console knows: running, failed, and the rest it could start; and the
+    /// categories (`[core]`) in the resources folder.
+    pub fn states(&self) -> (Vec<crate::console::ResourceState>, Vec<String>) {
+        use crate::console::{ResourceState, State};
+        let running = self.runtime.names();
+        let index = catalog::Index::scan(&self.root);
+        let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
+        for (name, folders) in &index.resources {
+            if folders.iter().any(|folder| {
+                self.root
+                    .join(folder)
+                    .join(romevi_script::manifest::FILE)
+                    .is_file()
+            }) {
+                names.insert(name.clone());
+            }
+        }
+        names.extend(running.iter().cloned());
+        names.extend(self.failed.iter().map(|(name, _)| name.clone()));
+        let resources = names
+            .into_iter()
+            .map(|name| {
+                let state = if running.contains(&name) {
+                    State::Running
+                } else if let Some((_, why)) = self.failed.iter().find(|(n, _)| *n == name) {
+                    State::Failed(why.clone())
+                } else {
+                    State::Stopped
+                };
+                let category = index
+                    .resources
+                    .get(&name)
+                    .and_then(|folders| folders.first())
+                    .and_then(|folder| folder.parent())
+                    .filter(|parent| !parent.as_os_str().is_empty())
+                    .map(|parent| parent.to_string_lossy().replace('\\', "/"));
+                ResourceState {
+                    from_portal: self.assets.contains_key(&name),
+                    name,
+                    state,
+                    category,
+                }
+            })
+            .collect();
+        (resources, index.categories.into_keys().collect())
+    }
+
+    /// `refresh`: every resource restarts from its files; the players stay.
+    pub(super) fn refresh(&mut self) -> anyhow::Result<()> {
+        info!(
+            "resource",
+            "refreshing: every resource restarts from its files"
+        );
+        warn_duplicates(&self.root);
+        let loaded = catalog::load_with_assets(&self.root, &self.starts, &self.assets);
+        let running: Vec<String> = self
+            .bundles
+            .iter()
+            .rev()
+            .map(|bundle| bundle.info.name.clone())
+            .filter(|name| self.running(name))
+            .collect();
+        for name in running {
+            self.runtime.stop(&name)?;
+            self.stopped(&name);
+            debug!("resource", "{name} stopped");
+        }
+        self.bundles.clear();
+        self.start_loaded(loaded);
+        let players: Vec<ScriptPlayer> = self.players.values().cloned().collect();
+        self.runtime.set_players(&players);
+        for id in self.players.keys() {
+            self.runtime.player_joined(*id);
+        }
+        Ok(())
+    }
+
+    /// Loads `names` and starts those that are not running, dependencies first (a dependency
+    /// among them starts before what needs it). Returns why each that did not start did not.
+    pub(super) fn start_many(&mut self, names: &[String]) -> Vec<String> {
+        let loaded = catalog::load_with_assets(&self.root, names, &self.assets);
+        let mut failures: Vec<String> = Vec::new();
+        for (name, why) in loaded.failed {
+            if names.contains(&name) {
+                failures.push(format!("{name} did not load: {why}"));
+                self.failed.retain(|(n, _)| *n != name);
+                self.failed.push((name, why));
+            }
+        }
+        for bundle in loaded.bundles {
+            let name = bundle.info.name.clone();
+            if self.running(&name) || !names.contains(&name) {
+                continue;
+            }
+            let started = match bundle
+                .manifest
+                .dependencies
+                .iter()
+                .find(|d| !self.running(d))
+            {
+                Some(missing) => Err(format!(
+                    "it depends on `{missing}`, which is not running; start it first"
+                )),
+                None => self
+                    .runtime
+                    .start(&bundle.scripts)
+                    .map_err(|error| romevi_script::describe_failure(&name, &error)),
+            };
+            self.failed.retain(|(n, _)| *n != name);
+            match started {
+                Ok(()) => {
+                    info!("resource", "{name} started{}", describe(&bundle));
+                    self.bundles.retain(|b| b.info.name != name);
+                    self.bundles.push(bundle);
+                }
+                Err(why) => {
+                    failures.push(format!("{name} did not start: {why}"));
+                    self.failed.push((name, why));
+                }
+            }
+        }
+        self.runtime
+            .set_players(&self.players.values().cloned().collect::<Vec<_>>());
+        failures
+    }
+
+    #[cfg(test)]
+    pub fn running_names(&self) -> Vec<String> {
+        self.runtime.names()
+    }
+
+    /// Whether the runtime runs a resource called `name`.
+    pub(super) fn running(&self, name: &str) -> bool {
+        self.runtime.names().iter().any(|running| running == name)
+    }
+
+    /// Stops one resource; refused while a running resource depends on it.
+    pub(super) fn stop_one(&mut self, name: &str) -> anyhow::Result<()> {
+        if !self.running(name) {
+            anyhow::bail!("{name} is not running (`resources` lists what runs)");
+        }
+        let running = self.runtime.names();
+        if let Some(dependant) = self.bundles.iter().find(|bundle| {
+            running.contains(&bundle.info.name)
+                && bundle.manifest.dependencies.iter().any(|d| d == name)
+        }) {
+            anyhow::bail!("{} depends on {name}; stop it first", dependant.info.name);
+        }
+        self.runtime.stop(name)?;
+        self.stopped(name);
+        self.starts.retain(|start| start != name);
+        info!("resource", "{name} stopped");
+        Ok(())
+    }
+
+    /// Loads one resource again from its files (or the portal's copy) and starts it.
+    pub(super) fn start_one(&mut self, name: &str) -> anyhow::Result<()> {
+        if self.running(name) {
+            anyhow::bail!("{name} is already running");
+        }
+        let loaded = catalog::load_with_assets(&self.root, &[name.to_owned()], &self.assets);
+        if let Some((_, why)) = loaded.failed.iter().find(|(failed, _)| failed == name) {
+            let why = why.clone();
+            self.flag(name, &why);
+            anyhow::bail!("{name} did not load: {why}");
+        }
+        let Some(bundle) = loaded
+            .bundles
+            .into_iter()
+            .find(|bundle| bundle.info.name == name)
+        else {
+            anyhow::bail!("{name} did not load");
+        };
+        if let Some(missing) = bundle
+            .manifest
+            .dependencies
+            .iter()
+            .find(|dependency| !self.running(dependency))
+        {
+            anyhow::bail!("{name} depends on `{missing}`, which is not running; start it first");
+        }
+        if let Err(error) = self.runtime.start(&bundle.scripts) {
+            let reason = romevi_script::describe_failure(name, &error);
+            self.flag(name, &reason);
+            anyhow::bail!("{name} did not start: {reason}");
+        }
+        let players: Vec<ScriptPlayer> = self.players.values().cloned().collect();
+        self.runtime.set_players(&players);
+        info!("resource", "{name} started{}", describe(&bundle));
+        self.failed.retain(|(failed, _)| failed != name);
+        self.bundles.retain(|kept| kept.info.name != name);
+        self.bundles.push(bundle);
+        if !self.starts.iter().any(|start| start == name) {
+            self.starts.push(name.to_owned());
+        }
+        Ok(())
+    }
+
+    /// Resource `name` did not load or start, for `why`.
+    pub(super) fn flag(&mut self, name: &str, why: &str) {
+        self.failed.retain(|(failed, _)| failed != name);
+        self.failed.push((name.to_owned(), why.to_owned()));
+    }
+
+    /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
+    pub(super) fn stopped(&self, name: &str) {
+        player::stopped(&self.book, name);
+        crate::resources::gameui::lock(&self.ui)
+            .registry
+            .stopped(name);
+        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+            shared.dispatch(shared.world(|world| world.resource_stopped(name)));
+        }
+    }
+}
+
+/// Two resource folders of one name: neither loads until one is renamed. Said once per scan.
+pub(super) fn warn_duplicates(root: &std::path::Path) {
+    let index = catalog::Index::scan(root);
+    for (name, folders) in index.duplicates() {
+        warn!(
+            "resource",
+            "{} folders are called {name}: {}; rename all but one",
+            folders.len(),
+            folders
+                .iter()
+                .map(|f| root.join(f).display().to_string())
+                .collect::<Vec<_>>()
+                .join(" and ")
+        );
+    }
+}
+
+/// " · 2 scripts": what a started resource runs, for the log.
+pub(super) fn describe(bundle: &Bundle) -> String {
+    let scripts = match bundle.manifest.scripts.len() {
+        0 => String::new(),
+        1 => " · 1 script".to_owned(),
+        n => format!(" · {n} scripts"),
+    };
+    match &bundle.ui {
+        Some(ui) => format!(
+            "{scripts} · page {} ({} files, {:.1} MiB)",
+            ui.index.page,
+            ui.index.files.len(),
+            ui.index.size() as f64 / (1024.0 * 1024.0)
+        ),
+        None => scripts,
+    }
+}

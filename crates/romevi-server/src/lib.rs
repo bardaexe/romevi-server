@@ -15,7 +15,7 @@
 //!
 //! It listens on one UDP port: every game, launcher and look at the server is a QUIC connection
 //! (`romevi_quic`), each of its conversations a stream whose first line says what it is
-//! ([`Hub::serve_stream`]), and players' state comes as datagrams (`datagrams`).
+//! ([`Hub::serve_stream`]), and players' state comes as datagrams (`net::datagrams`).
 #[macro_use]
 pub mod log;
 mod app;
@@ -24,13 +24,10 @@ mod net;
 mod resources;
 pub use resources::Assets;
 pub mod config;
-mod datagrams;
-pub mod discovery;
 pub mod identity;
 pub mod portal;
-pub mod store;
 #[doc(hidden)]
-pub mod surface;
-mod voice;
+pub mod reference;
+pub mod store;
 mod world;
 pub use app::server::{Closer, Server, ServerOptions};

@@ -1,0 +1,175 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The resource service's handle: the requests the rest of the server sends the thread that owns
+//! the resource host (a player's frames and packets, what the server tells resources, the
+//! decisions they may refuse, console lines).
+
+use super::Outgoing;
+use crate::{world::streets::Asked, world::vehicles::Pending};
+use romevi_session::{Error, PlayerId};
+use std::{
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
+};
+
+/// How many requests wait for the resource service at most.
+pub(super) const QUEUE: usize = 128;
+
+/// How long a caller waits for the service's answer.
+const ANSWER_WITHIN: Duration = Duration::from_secs(2);
+
+/// How long `send_within` waits between two tries.
+const RETRY: Duration = Duration::from_millis(5);
+
+/// What the resource service is asked.
+pub(super) enum Request {
+    /// `RESOURCES`, `EVENT` or `UI` from a player: the seat, its connection, the frame.
+    Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
+    /// A player's push stream opened, on that connection.
+    Listen(u64, u64, mpsc::Sender<Outgoing>),
+    /// `PUSH`: packets from a player's game.
+    Push(u64, u64, Vec<u8>, mpsc::SyncSender<Result<Vec<u8>, Error>>),
+    /// What the server tells resources on its own: each with the player it concerns.
+    Events(Vec<(u64, romevi_session::resource::Event)>),
+    /// A decision resources may refuse.
+    Decide(Pending),
+    /// A game's street proposals.
+    Street(Asked),
+    /// A change a game made to its own money.
+    Money(crate::world::money::Proposal),
+    /// A console line.
+    Console(String),
+    /// Stop every resource, then answer.
+    Shutdown(mpsc::SyncSender<()>),
+}
+
+/// The handle to the resource service: the sending side of its queue.
+pub(crate) struct Service(pub(super) mpsc::SyncSender<Request>);
+
+impl Service {
+    /// Answer a player's text request (`RESOURCES`, `EVENT`, `UI`) for the seat `id` that
+    /// `connection` holds.
+    pub fn frame(&self, id: PlayerId, connection: u64, frame: &str) -> Result<String, Error> {
+        self.call(|reply| Request::Frame(id.get(), connection, frame.to_owned(), reply))
+    }
+
+    /// Queue a request without waiting, then wait a while for its answer.
+    fn call<T>(
+        &self,
+        build: impl FnOnce(mpsc::SyncSender<Result<T, Error>>) -> Request,
+    ) -> Result<T, Error> {
+        let (reply, answer) = mpsc::sync_channel(1);
+        self.0.try_send(build(reply)).map_err(|_| Error::Resource)?;
+        answer
+            .recv_timeout(ANSWER_WITHIN)
+            .map_err(|_| Error::Resource)?
+    }
+
+    fn call_bytes(
+        &self,
+        build: impl FnOnce(mpsc::SyncSender<Result<Vec<u8>, Error>>) -> Request,
+    ) -> Result<Vec<u8>, Error> {
+        self.call(build)
+    }
+
+    /// Player `id`'s push stream opened on `connection`: it reads from `send`.
+    pub fn listen(
+        &self,
+        id: PlayerId,
+        connection: u64,
+        send: mpsc::Sender<Outgoing>,
+    ) -> Result<(), Error> {
+        self.0
+            .try_send(Request::Listen(id.get(), connection, send))
+            .map_err(|_| Error::Resource)
+    }
+
+    /// Tell the resources what the server did or saw. False when their queue is full.
+    pub fn events(&self, events: Vec<(u64, romevi_session::resource::Event)>) -> bool {
+        events.is_empty() || self.0.try_send(Request::Events(events)).is_ok()
+    }
+
+    /// Ask the resources about a decision; it is settled once they answered. False (the
+    /// decision is handed back) when their queue is full.
+    pub fn decide(&self, pending: Pending) -> Result<(), Pending> {
+        self.0
+            .try_send(Request::Decide(pending))
+            .map_err(|error| match error {
+                mpsc::TrySendError::Full(Request::Decide(pending))
+                | mpsc::TrySendError::Disconnected(Request::Decide(pending)) => pending,
+                _ => unreachable!("the request sent is handed back"),
+            })
+    }
+
+    /// Ask the resources about a game's street proposals; they are settled once the resources
+    /// answered. The proposals are handed back when the resources' queue is full.
+    pub(crate) fn street(&self, asked: Asked) -> Result<(), Asked> {
+        self.0
+            .try_send(Request::Street(asked))
+            .map_err(|error| match error {
+                mpsc::TrySendError::Full(Request::Street(asked))
+                | mpsc::TrySendError::Disconnected(Request::Street(asked)) => asked,
+                _ => unreachable!("the request sent is handed back"),
+            })
+    }
+
+    /// Ask the resources about a change a player's game made to its own money; it is settled
+    /// once they answered. It is handed back when the resources' queue is full.
+    #[allow(
+        dead_code,
+        reason = "the players' games report their own changes later"
+    )]
+    pub(crate) fn money(
+        &self,
+        proposal: crate::world::money::Proposal,
+    ) -> Result<(), crate::world::money::Proposal> {
+        self.0
+            .try_send(Request::Money(proposal))
+            .map_err(|error| match error {
+                mpsc::TrySendError::Full(Request::Money(proposal))
+                | mpsc::TrySendError::Disconnected(Request::Money(proposal)) => proposal,
+                _ => unreachable!("the request sent is handed back"),
+            })
+    }
+
+    /// A packet from the player's game.
+    pub fn push(&self, id: PlayerId, connection: u64, packet: Vec<u8>) -> Result<(), Error> {
+        self.call_bytes(|reply| Request::Push(id.get(), connection, packet, reply))
+            .map(|_| ())
+    }
+
+    /// A console line for the resources (start, stop, kick, a resource's command...).
+    pub fn console(&self, line: String) -> bool {
+        self.0.try_send(Request::Console(line)).is_ok()
+    }
+
+    /// Stops every resource, waiting at most `timeout`. False when they did not all stop in time.
+    pub fn shutdown(&self, timeout: Duration) -> bool {
+        let (send, receive) = mpsc::sync_channel(1);
+        send_within(&self.0, Request::Shutdown(send), timeout)
+            && receive.recv_timeout(timeout).is_ok()
+    }
+}
+
+/// Queue `request`, trying again until `timeout` passed: false when the service is gone or its
+/// queue stayed full.
+fn send_within(send: &mpsc::SyncSender<Request>, request: Request, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    let mut request = request;
+    loop {
+        match send.try_send(request) {
+            Ok(()) => return true,
+            Err(mpsc::TrySendError::Disconnected(_)) => return false,
+            Err(mpsc::TrySendError::Full(back)) => {
+                if Instant::now() >= deadline {
+                    return false;
+                }
+                request = back;
+                // The service empties its queue every few milliseconds.
+                thread::sleep(RETRY);
+            }
+        }
+    }
+}

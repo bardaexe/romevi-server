@@ -6,7 +6,7 @@
 //! (3d), natives (3e) and in-game functions (3f) at once, in the test host on a real server with
 //! a game joined over loopback (QUIC). The test answers for the game's scripts: its natives' results
 //! and its function's report and end.
-use super::buckets::tests::{Folder, join, listed, serve, tick};
+use super::api::bucket::tests::{Folder, join, listed, serve, tick};
 use super::host::{Host, Outgoing};
 use romevi_session::{
     entity::Kind,

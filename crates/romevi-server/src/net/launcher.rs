@@ -1,0 +1,252 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! One launcher's lease stream: its requests, opened and answered.
+use std::sync::atomic::Ordering;
+
+use chacha20poly1305::aead::Aead;
+use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+use romevi_quic::Close;
+use romevi_session::{Duplex, Error, VERSION, Wire};
+use serde_json::{Value, json};
+
+use crate::app::Hub;
+use crate::identity::launcher::PROFILE_ASK;
+use crate::identity::launcher::leases::{LIFE, Owner};
+use crate::identity::launcher::seal::{decode, seal};
+
+/// The longest request taken, in bytes, once opened.
+pub(crate) const MAX_REQUEST: usize = 2048;
+
+/// Where one lease stream is.
+pub(crate) struct Stream<'a> {
+    /// The launcher's key, from its first request: every later one must carry the same.
+    peer: Option<[u8; 32]>,
+    lease: Option<Owner<'a>>,
+    /// The last ping sequence taken.
+    sequence: u64,
+}
+
+impl Hub {
+    /// Whether `profile` (or a player without one) may play here.
+    pub(crate) fn authorize_profile(&self, profile: Option<u64>) -> Result<(), Error> {
+        if let Some(profile) = profile
+            && let Some(accounts) = self.accounts.get()
+        {
+            match accounts.store().is_banned(profile) {
+                Err(_) => return Err(Error::Ticket),
+                Ok(true) => return Err(Error::Banned),
+                Ok(false) => {}
+            }
+        }
+        if self.account_only.load(Ordering::Acquire) && profile.is_none() {
+            return Err(Error::Ticket);
+        }
+        Ok(())
+    }
+
+    /// A launcher's lease stream, from its first line to its end. When the lease ends (closed,
+    /// expired, or its stream lost), the game on it is closed with [`Close::Launcher`]: it asks
+    /// its launcher to join again.
+    pub(crate) fn serve_launcher<S: Duplex>(
+        &self,
+        wire: Wire<S>,
+        first: &str,
+    ) -> Result<(), Error> {
+        let mut opened = None;
+        let result = self.lease_stream(wire, first, &mut opened);
+        if let Some(token) = opened {
+            self.lease_ended(&token);
+        }
+        result
+    }
+
+    /// The game whose seat was taken on the lease `token` is closed with
+    /// [`Close::Launcher`].
+    pub(crate) fn lease_ended(&self, token: &str) {
+        let connections: Vec<u64> = {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby
+                .seats
+                .values()
+                .filter(|seat| seat.link.launcher.as_deref() == Some(token) && seat.connection != 0)
+                .map(|seat| seat.connection)
+                .collect()
+        };
+        for connection in connections {
+            self.hang_up(connection, Close::Launcher);
+        }
+    }
+    /// One launcher stream, from its first line (`first`) to its end. Each answer is written
+    /// before the next request is read. A refusal is the plain `ERROR launcher` and ends the
+    /// stream; so does the end of the stream's lease. `opened` is the lease once it opened.
+    pub(crate) fn lease_stream<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        first: &str,
+        opened: &mut Option<String>,
+    ) -> Result<(), Error> {
+        let mut stream = Stream {
+            peer: None,
+            lease: None,
+            sequence: 0,
+        };
+        let mut line = first.to_owned();
+        loop {
+            let Ok(answer) = self.lease_answer(&line, &mut stream, opened) else {
+                return wire.write("ERROR launcher");
+            };
+            wire.write(&answer)?;
+            if stream.lease.is_none() {
+                return Ok(());
+            }
+            line = wire.read()?;
+        }
+    }
+
+    /// The sealed answer to one request line; `Err` is a refusal.
+    pub(crate) fn lease_answer<'a>(
+        &'a self,
+        line: &str,
+        stream: &mut Stream<'a>,
+        opened: &mut Option<String>,
+    ) -> Result<String, Error> {
+        let (theirs, cipher, request) = self.open_launcher(line)?;
+        if *stream.peer.get_or_insert(theirs) != theirs {
+            return Err(Error::Launcher);
+        }
+        let reply = match request["op"].as_str() {
+            Some("open") if stream.lease.is_none() => self.open_lease(&request, stream, opened)?,
+            Some("ping") => {
+                let sequence = request["sequence"]
+                    .as_u64()
+                    .filter(|sequence| *sequence > stream.sequence)
+                    .ok_or(Error::Launcher)?;
+                let token = &stream.lease.as_ref().ok_or(Error::Launcher)?.token;
+                match self.launchers.ping(token) {
+                    Ok(()) => {
+                        stream.sequence = sequence;
+                        let mut reply = json!({ "sequence": sequence, "ttl_ms": ttl_ms() });
+                        self.lease_news(token, &mut reply);
+                        reply
+                    }
+                    // The stream stays open: every later ping hears the same.
+                    Err(Error::Banned) => banned(),
+                    Err(error) => return Err(error),
+                }
+            }
+            Some("close") if stream.lease.is_some() => {
+                stream.lease = None;
+                json!({ "closed": true })
+            }
+            _ => return Err(Error::Launcher),
+        };
+        seal(&cipher, &reply)
+    }
+
+    /// `open`: a lease for the ticket's profile, or for a launcher that knows the join key.
+    pub(crate) fn open_lease<'a>(
+        &'a self,
+        request: &Value,
+        stream: &mut Stream<'a>,
+        opened: &mut Option<String>,
+    ) -> Result<Value, Error> {
+        let ticket = request["ticket"]
+            .as_str()
+            .filter(|ticket| !ticket.is_empty());
+        let allowed = self.signed_in(ticket).and_then(|signed| {
+            let profile = signed.map(|(profile, ..)| profile);
+            self.authorize_profile(profile).map(|()| profile)
+        });
+        let profile = match allowed {
+            Ok(profile) => profile,
+            // Told as such (the launcher says so), and the stream ends with no lease open.
+            Err(Error::Banned) => return Ok(banned()),
+            Err(error) => return Err(error),
+        };
+        if profile.is_none() {
+            let key = request["key"].as_str().unwrap_or_default();
+            if self.key.is_empty() || !crate::identity::token::key_matches(&self.key, key) {
+                return Err(Error::Launcher);
+            }
+        }
+        let token = self.launchers.issue(profile)?;
+        stream.lease = Some(Owner {
+            registry: &self.launchers,
+            token: token.clone(),
+        });
+        let features = request["features"].as_array();
+        if features.is_some_and(|list| list.iter().any(|f| f.as_str() == Some(PROFILE_ASK))) {
+            self.launchers.allow_prompts(&token);
+        }
+        *opened = Some(token.clone());
+        Ok(json!({
+            "lease": token,
+            "ttl_ms": ttl_ms(),
+            "protocol": VERSION.parse::<u64>().unwrap_or(0),
+        }))
+    }
+
+    /// A request line opened: the launcher's key, the stream's cipher, and the request.
+    pub(crate) fn open_launcher(
+        &self,
+        line: &str,
+    ) -> Result<([u8; 32], ChaCha20Poly1305, Value), Error> {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let ["LAUNCHER", "1", theirs, nonce, sealed] = fields[..] else {
+            return Err(Error::Launcher);
+        };
+        let theirs: [u8; 32] = decode(theirs)?.try_into().map_err(|_| Error::Launcher)?;
+        let nonce: [u8; 12] = decode(nonce)?.try_into().map_err(|_| Error::Launcher)?;
+        let sealed = decode(sealed)?;
+        let cipher = self
+            .accounts
+            .get()
+            .ok_or(Error::Launcher)?
+            .launcher_cipher(theirs)?;
+        let clear = cipher
+            .decrypt(Nonce::from_slice(&nonce), sealed.as_slice())
+            .map_err(|_| Error::Launcher)?;
+        if clear.len() > MAX_REQUEST {
+            return Err(Error::Launcher);
+        }
+        let request = serde_json::from_slice(&clear).map_err(|_| Error::Launcher)?;
+        Ok((theirs, cipher, request))
+    }
+
+    /// What the launcher shows on the player's Discord (its discord.rs): the player count, the
+    /// slots, and the presence the resources set for the lease's player. For a launcher that
+    /// shows profile prompts, the portal's requests its player is being asked about now
+    /// (`profile_asks`, ids it reads from the portal); none listed: none open.
+    pub(crate) fn lease_news(&self, token: &str, reply: &mut Value) {
+        if let Some(player) = self.launchers.bound(token)
+            && self.launchers.prompts(token)
+        {
+            let asks = self.profiles.asks_for(player.get());
+            if !asks.is_empty() {
+                reply["profile_asks"] = asks.into();
+            }
+        }
+        if let Ok(info) = self.public_info() {
+            reply["players"] = info.players.into();
+            reply["capacity"] = info.capacity.into();
+        }
+        if let Some(presence) = self
+            .launchers
+            .bound(token)
+            .and_then(|id| self.presence.lock().ok()?.get(&id.get()).cloned())
+        {
+            reply["presence"] = presence;
+        }
+    }
+}
+
+/// The lease's life as the launcher is told it.
+pub(crate) fn ttl_ms() -> u64 {
+    LIFE.as_millis() as u64
+}
+
+/// The reply that tells a launcher its account is banned here.
+pub(crate) fn banned() -> Value {
+    json!({ "error": "banned" })
+}

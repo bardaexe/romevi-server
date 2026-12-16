@@ -3,7 +3,6 @@
 
 //! The license lease: the key that lets one server run at a time.
 use std::{
-    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -11,7 +10,6 @@ use std::{
 use serde_json::Value;
 
 use super::client::{Portal, PortalError, Report, unexpected};
-use crate::Server;
 use crate::config::{self, Setting, Takes, When};
 
 /// The license key's setting: the portal's key for this server, read from server.cfg at start
@@ -98,72 +96,5 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
         }
         attempts += 1;
         thread::sleep(Duration::from_secs(5));
-    }
-}
-
-impl Server {
-    /// Renews the lease until this server is dropped. A lease lost to an outage is reopened;
-    /// one taken by another server ends this process, since a key runs one server at a time.
-    pub fn keep_lease(
-        &self,
-        portal: Arc<Portal>,
-        report: Report,
-        lease: Lease,
-    ) -> std::io::Result<()> {
-        let weak = Arc::downgrade(&self.shared);
-        self.ask_profiles_of(Arc::clone(&portal))?;
-        thread::Builder::new().name("romevi-portal-lease".into()).spawn(move || {
-            let mut lease = lease;
-            let mut renewed = Instant::now();
-            let mut next = Instant::now() + lease.heartbeat;
-            loop {
-                thread::sleep(Duration::from_millis(250));
-                let Some(shared) = weak.upgrade() else { break };
-                if Instant::now() < next {
-                    continue;
-                }
-                let (players, capacity) = match shared.public_info() {
-                    Ok(info) => (info.players, info.capacity),
-                    Err(_) => (0, report.max_players),
-                };
-                let accounts = shared.playing_accounts();
-                drop(shared);
-                let result = match portal.heartbeat(players, capacity, &accounts) {
-                    Err(PortalError::LeaseLost) => {
-                        warn!("portal", "the license lease was lost; reopening it");
-                        portal.start(&report, players)
-                    }
-                    other => other,
-                };
-                match result {
-                    Ok(fresh) => {
-                        if let Some(shared) = weak.upgrade() {
-                            shared.set_portal_id(fresh.server_id.clone());
-                        }
-                        debug!(
-                            "portal",
-                            "heartbeat · {players}/{capacity} players · {} signed in",
-                            accounts.len()
-                        );
-                        lease = fresh;
-                        renewed = Instant::now();
-                        next = renewed + lease.heartbeat;
-                    }
-                    Err(PortalError::InUse) => {
-                        error!("portal", "another server is running on this license key; stopping");
-                        crate::console::restore_terminal();
-                        std::process::exit(3);
-                    }
-                    Err(error) => {
-                        warn!("portal", "heartbeat failed: {error}");
-                        if renewed.elapsed() > lease.lease {
-                            warn!("portal", "the lease has expired; this server is not listed until the portal answers");
-                        }
-                        next = Instant::now() + Duration::from_secs(10).min(lease.heartbeat);
-                    }
-                }
-            }
-        })?;
-        Ok(())
     }
 }

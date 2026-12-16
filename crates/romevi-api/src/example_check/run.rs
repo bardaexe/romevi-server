@@ -189,7 +189,7 @@ pub fn check(
     }
     if start && !scripts.is_empty() {
         let lua: Vec<String> = scripts.iter().map(|(_, lua)| lua.clone()).collect();
-        let results = romevi_server::surface::start_scripts(&lua)?;
+        let results = romevi_server::reference::start_scripts(&lua)?;
         for ((what, _), result) in scripts.iter().zip(results) {
             if let Some(why) = result {
                 report.problems.push(format!(

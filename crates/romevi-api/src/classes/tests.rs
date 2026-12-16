@@ -6,7 +6,7 @@ use crate::{
     build::Problems,
     docs::{DocFile, Loaded},
 };
-use romevi_script::surface::ClassRecord;
+use romevi_script::reference::ClassRecord;
 use std::collections::BTreeMap;
 
 const DOC: &str = r#"

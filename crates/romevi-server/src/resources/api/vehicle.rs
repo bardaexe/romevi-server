@@ -1,0 +1,165 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
+//! occupants.
+
+use crate::app::Hub;
+use crate::world::entities::Entity;
+use romevi_script::mlua::{self, Lua, Table};
+use romevi_session::entity::{Body, Kind};
+use std::sync::Weak;
+
+use super::entity::{GONE, answer, id_of, read, server, set};
+
+/// A vehicle's own state.
+pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    health(lua, table, world)?;
+    engine_and_locks(lua, table, world)?;
+    wreck_and_occupant(lua, table, world)?;
+    Ok(())
+}
+
+/// A vehicle's engine and body health.
+fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    type Read = fn(&Body) -> f32;
+    let reads: [(&str, Read); 2] = [
+        ("engineHealth", |body| body.engine),
+        ("bodyHealth", |body| body.body),
+    ];
+    for (name, get) in reads {
+        let hub = world.clone();
+        set(
+            lua,
+            table,
+            name,
+            lua.create_function(move |_, id: i64| {
+                Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                    entity.body.unpack().ok().map(|body| get(&body))
+                })
+                .flatten())
+            })?,
+        )?;
+    }
+    type Write = fn(&mut Body, f32);
+    let writes: [(&str, Write); 2] = [
+        ("setEngineHealth", |body, value| body.engine = value),
+        ("setBodyHealth", |body, value| body.body = value),
+    ];
+    for (name, put) in writes {
+        let hub = world.clone();
+        set(
+            lua,
+            table,
+            name,
+            lua.create_function(move |_, (id, value): (i64, f32)| {
+                let Some(id) = id_of(id) else { return Ok(GONE) };
+                if read(&hub, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
+                    return Ok(GONE);
+                }
+                Ok(answer(
+                    server(&hub)?.change_entity(id, |body| put(body, value)),
+                ))
+            })?,
+        )?;
+    }
+    Ok(())
+}
+
+/// A vehicle's engine, on or off, and its locks.
+fn engine_and_locks(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "engineOn",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.body.flags & romevi_session::entity::status::ENGINE != 0
+            })
+            .unwrap_or(false))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setEngineOn",
+        lua.create_function(move |_, (id, on): (i64, bool)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            if read(&hub, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
+                return Ok(GONE);
+            }
+            Ok(answer(server(&hub)?.change_entity(id, |body| {
+                if on {
+                    body.flags |= romevi_session::entity::status::ENGINE;
+                } else {
+                    body.flags &= !romevi_session::entity::status::ENGINE;
+                }
+            })))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "locked",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| entity.locked).unwrap_or(false))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setLocked",
+        lua.create_function(move |_, (id, locked): (i64, bool)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.lock_vehicle(id, locked)))
+        })?,
+    )?;
+    Ok(())
+}
+
+/// A vehicle destroyed, and who sits in a seat.
+fn wreck_and_occupant(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "destroy",
+        lua.create_function(move |_, id: i64| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            if read(&hub, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
+                return Ok(GONE);
+            }
+            Ok(answer(server(&hub)?.wreck_vehicle(id)))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "destroyed",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], Entity::dead).unwrap_or(false))
+        })?,
+    )?;
+    // occupant(vehicle, seat): a player's id, or a ped's (an entity id).
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "occupant",
+        lua.create_function(move |_, (id, seat): (i64, i8)| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.seats.get(&seat).map(|player| player.get())
+            })
+            .flatten())
+        })?,
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

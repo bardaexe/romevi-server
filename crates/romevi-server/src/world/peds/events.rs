@@ -31,7 +31,7 @@ pub(crate) fn created(
 /// Resources hear a ped's seat given up as `romevi:pedLeftVehicle` `{ped, vehicle, seat}`.
 pub(crate) fn left_vehicle(ped: EntityId, vehicle: EntityId, seat: i8) -> Option<(u64, Event)> {
     Event::new(
-        "romevi:pedLeftVehicle",
+        super::PED_LEFT_VEHICLE,
         vec![json!({"ped": ped.get(), "vehicle": vehicle.get(), "seat": seat})],
     )
     .ok()

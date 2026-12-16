@@ -41,7 +41,7 @@ movement is gone. Where the text below says TCP, read a QUIC stream.
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Request/answer connection | `romevi-session/src/control/sync.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/net/control/requests.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
-| UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
+| UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/net/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
 | Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
 | Orders | `romevi-client/src/world/spawn/`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |

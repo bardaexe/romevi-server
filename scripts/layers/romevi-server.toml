@@ -43,10 +43,6 @@ reference = ["log", "config", "store", "world", "identity", "portal", "resources
 # Where today's modules go (plan section 2.3). An entry leaves when its module has moved.
 [plan]
 lib = "app"
-datagrams = "net/datagrams"
-discovery = "net/discovery"
-surface = "reference"
-voice = "net/voice"
 
 # The world's rules are pure: no locks, threads, clocks or sockets; time is an argument.
 [[forbidden]]
@@ -63,15 +59,10 @@ except = ["mod"]
 crates = [
 ]
 edges = [
-    "identity -> app",
     "net -> app",
-    "portal -> app",
-    "portal -> console",
-    "portal -> resources",
     "resources -> app",
     "resources -> console",
     "store -> identity",
-    "world/entities -> world/streets",
 ]
 forbidden = [
 ]

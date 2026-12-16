@@ -6,6 +6,9 @@ use romevi_session::{Error, resource::Event};
 use crate::config::{Setting, Takes, Value, When};
 use romevi_session::shared_world::MAX_POPULATION;
 
+/// To a game: the world's clock, weather and population as its bucket has them.
+pub(crate) const WORLD: &str = "romevi:world";
+
 /// The population when the owner sets none: the game's own density.
 const DEFAULT_POPULATION: f32 = 1.0;
 /// What a population setting takes.
@@ -136,7 +139,7 @@ impl Service {
         if place.sky.frozen {
             world["frozen"] = true.into();
         }
-        Event::new("romevi:world", vec![world])
+        Event::new(WORLD, vec![world])
     }
 }
 

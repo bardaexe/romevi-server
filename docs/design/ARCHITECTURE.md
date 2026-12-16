@@ -393,7 +393,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/lib.rs`: `serve_listen`, `serve_pushes`, `push_world`, `WorldSent`, `CLOCK_EVERY` | `src/net/push.rs` |
 | `romevi-server/src/lib.rs`: `serve_files`, `files_request`, `blob`, `FilesAnswer`, `FilesOpen` | `src/net/files.rs` |
 | `romevi-server/src/lib.rs`: `Load` | `src/net/load.rs` |
-| `romevi-server/src/lib.rs`: `MAX_SYNC` | `src/datagrams.rs` |
+| `romevi-server/src/lib.rs`: `MAX_SYNC` | `src/datagrams.rs`, then `src/net/datagrams.rs` |
 | `romevi-server/src/lib.rs`: `key_matches` | `src/token.rs` |
 | `romevi-server/src/lobby_tests.rs`, `quic_tests.rs`, `stream_tests.rs` | `src/net/tests/lobby.rs`, `quic.rs`, `stream.rs` |
 | `romevi-server/src/console.rs`: `Catalog`, `ResourceState`, `State` | `src/app/catalog.rs` (still `romevi_server::console::{Catalog, ResourceState, State}`) |
@@ -505,11 +505,11 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/console/commands/{server,settings}.rs`: `START_ONLY`, `RESTART_SETTINGS` | `When::Start` on the commands and settings of `console::REGISTRY` |
 | `romevi-server/src/resources/catalog.rs`: `is_category` | `src/config/values.rs` (still `crate::resources::catalog::is_category`) |
 | `romevi-server/src/surface.rs`: `world_setting_default` (a match) | `world::default_of`, from each setting's `default` |
-| `romevi-api/src/facts.rs`: `match_arms` (read `fn directive(` and `fn setting(` from the source) | `romevi_server::surface::{directives, server_settings}` |
+| `romevi-api/src/facts.rs`: `match_arms` (read `fn directive(` and `fn setting(` from the source) | `romevi_server::reference::{directives, server_settings}` |
 | `romevi-server/src/auth.rs`, `auth/portal.rs` | `src/identity/auth/mod.rs`, `src/identity/auth/portal.rs` (`romevi_server::identity::auth`) |
 | `romevi-server/src/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` | `src/identity/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` (`romevi_server::identity::{ticket, names}`) |
 | `romevi-server/src/launcher.rs` (`Lease`, `Registry`, `Owner`, `LIFE`, `MAX_LEASES`, `TOKEN_FORM`) | `src/identity/launcher/leases.rs` |
-| `romevi-server/src/launcher.rs` (`Stream`, `impl Hub`, `MAX_REQUEST`, `ttl_ms`, `banned`) | `src/identity/launcher/stream.rs` |
+| `romevi-server/src/launcher.rs` (`Stream`, `impl Hub`, `MAX_REQUEST`, `ttl_ms`, `banned`) | `src/identity/launcher/stream.rs`, then `src/net/launcher.rs` |
 | `romevi-server/src/launcher.rs` (`seal`, `random`, `hex`, `decode`, `digit`, `MAX_HEX`) | `src/identity/launcher/seal.rs` |
 | `romevi-server/src/launcher.rs` (tests) | `src/identity/launcher/tests.rs` |
 | `romevi-server/src/portal.rs` (`PortalError`, `Report`, `AssignedAsset`, `Portal`, `reply`, `refusal`, `unexpected`, `instance_id`, `hex`, `loopback`, `MAX_REPLY`, `MAX_PACKAGE`) | `src/portal/client.rs` |
@@ -527,6 +527,52 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/bin/romevi-server.rs` (`inspect`) | `src/bin/romevi-server/inspect.rs` |
 | `romevi-server/src/world/service.rs`: `Service::open` (the world file) | `src/store/world.rs` (`store::world::open`, `Stored`); `world::Service::new` checks what it read |
 | `romevi-server/src/resources/storage.rs` (`open`, `run`, `statement`, `query`, `deadline`, the database's limits) | `src/store/scripts.rs`; the Lua side (`install`, `primitives`, `parameter`, `values`, `to_lua`, `locked`) stays |
+| `romevi-server/src/resources.rs` (`Request`, `Service`, `send_within`, `QUEUE`, `ANSWER_WITHIN`, `RETRY`) | `src/resources/service.rs` (`crate::resources::Service`) |
+| `romevi-server/src/resources.rs` (`run`, `handle`, `seated`, `PUBLISH_EVERY`, `TICK_BUDGET`, `WAIT`, `MAX_REQUESTS`) | `src/resources/thread.rs` |
+| `romevi-server/src/resources.rs` (`Server::{set_resource_list, set_resources_with_assets, resource_console_from}`) | `src/resources/start.rs` |
+| `romevi-server/src/resources.rs` (`synchronize_connections`, `apply`, `enter`, `publish`, `script_players`) | `src/resources/exchange.rs` |
+| `romevi-server/src/resources.rs` (`try_resources`, `surface`) | `src/resources/probe.rs` |
+| `romevi-server/src/resources/host.rs` (`Host`, `WorldAction`, the constants) | `src/resources/host/mod.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{with_starts, with_world, with_assets, start_loaded, stop_all, states, refresh, start_many, running_names, running, stop_one, start_one, flag, stopped}`, `warn_duplicates`, `describe`) | `src/resources/host/lifecycle.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{players, connection, in_world, name, enqueue, entered, street_heard, street, lifecycle, drop_player, spawn, money_changes, money_asked, reply}`) | `src/resources/host/players.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{frame, pull}`) | `src/resources/host/frames.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{push, send}`) | `src/resources/host/packets.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{has_page, publish_pages, bundle}`) | `src/resources/host/pages.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{ui_refresh, ui_report, ui_outgoing, ui_maintain}`) | `src/resources/host/gameui.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{listen, flush, flush_to}`) | `src/resources/host/flush.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{outgoing, log_errors, carry}`) | `src/resources/host/outbound.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{console, category, decision, player_command, money_command, resource_command, moderate}`, `command_object`) | `src/resources/host/commands.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{publish_presence, presence}`) | `src/resources/host/presence.rs` |
+| `romevi-server/src/resources/buckets.rs`, `buckets/tests.rs` | `src/resources/api/bucket.rs`, `api/bucket/tests.rs` |
+| `romevi-server/src/resources/storage.rs`, `storage/tests.rs` | `src/resources/api/storage.rs` (`sql` and `sqlTransaction` then `api/database.rs`), `api/storage/tests.rs` |
+| `romevi-server/src/resources/players.rs`, `players/{tests,money_tests,seat_tests,start_tests}.rs` | `src/resources/api/player.rs`, `api/player/*` |
+| `romevi-server/src/resources/entity_api.rs` (`server`, `entity`, `flag`, `word`, `Answer`, `answer`, `GONE`, `id_of`, `kind_word`, `read`, `living_ped`, `set`, `install`, `common`) | `src/resources/api/entity.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`vehicles`) | `src/resources/api/vehicle.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`peds`, `tasks`) | `src/resources/api/ped.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`objects`) | `src/resources/api/object.rs` (pickups `api/pickup.rs`, doors `api/door.rs`) |
+| `romevi-server/src/resources/entity_api.rs` (`groups`) | `src/resources/api/relationshipgroup.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`EntityHooks`, `static_kind`) | `src/resources/hooks.rs` |
+| `romevi-server/src/resources/entity_tests.rs` | `src/resources/api/entity/tests.rs` |
+| `romevi-server/src/resources/ui_api.rs` (`UiState`, `Ui`, `lock`, `Live`, `refresh`, `limits`, `answer`, `done`, `install`, `with`) | `src/resources/gameui.rs` |
+| `romevi-server/src/resources/ui_api.rs` (`SpecIn`, `AtIn`, `list`, `spec`, `primitives`) | `src/resources/api/interaction.rs` (menus, dialogs, notices then `api/{menu,dialog,notice}.rs`) |
+| `romevi-server/src/resources/ui_tests.rs` | `src/resources/gameui/tests.rs` |
+| `romevi-server/src/resources/hooks.rs` (`EntityHooks::translate`, a 139-line match on event names) | `Notice::read` (the event read once, by the world's constants) and `EntityHooks::{translate, lifetime, vehicle, ped}` in the same file |
+| `romevi-server/src/resources/tests.rs` (`Fixture`, `grant`, `SEEN`, `seen`, `seen_named`, `player`, `game_frame`) | stays: what the resources' tests share |
+| `romevi-server/src/resources/tests.rs` (the tests) | by subject: `src/resources/host/{lifecycle,commands,presence,players,frames,outbound}_tests.rs`, `src/resources/api/{vehicle,streets,ped,database}/tests.rs`, `api/player/health_tests.rs`, `api/bucket/calls_tests.rs`, `src/resources/thread_tests.rs` |
+| `romevi-server/src/surface.rs` (the typed tables and probes the reference reads) | `src/reference.rs` (`romevi_server::reference`) |
+| `romevi-server/src/world/streets/cells.rs` (`Cells`), `world/streets/mod.rs` (`POPULATE_RADIUS`, `KEEP_RADIUS`, `GRACE`, `relevant`) | `src/world/entities/cells.rs`: the registry keeps who populates each cell and its upkeep reads the grace, so they sit below the streets |
+| `romevi-server/src/portal/lease.rs` (`Server::keep_lease`), `portal/profiles.rs` (`Server::ask_profiles_of`) | `src/app/portal.rs`: the workers a running server keeps; `portal` holds the calls and no longer names `Server` |
+| `romevi-server/src/console/mod.rs` (`restore_terminal`) | `src/log.rs` (`console::restore_terminal` stays, re-exported), so the lease's worker needs no console |
+| `romevi-server/src/identity/moderation.rs` (`Hub::{moderate, ban_seat, lift_ban}`, `held`, `now`) | `src/app/moderation.rs`; parsing a command stays in `identity/moderation.rs` |
+| `romevi-server/src/identity/launcher/stream.rs` (a launcher's lease stream, served by the hub) | `src/net/launcher.rs`; the leases and the seal stay in `identity/launcher/` |
+| `romevi-server/src/console/editor.rs` (`Typing`, `typing`, `param_index`, `matches`, `Complete`, `values`, and the test of the typed word) | `src/console/complete.rs` |
+| `romevi-server/src/resources/catalog.rs` (`CATEGORY_DEPTH`, `Index`) | `src/resources/catalog/index.rs` |
+| `romevi-server/src/resources/catalog.rs` (`Folders`, `Source`, `load_ui`, `walk`, `read`, `read_limited`, and their test) | `src/resources/catalog/files.rs` |
+| `romevi-server/src/datagrams.rs`, `src/datagrams/tests.rs` | `src/net/datagrams.rs`, `src/net/datagrams/tests.rs` |
+| `romevi-server/src/discovery.rs` (`romevi_server::discovery`, which named no item: the `Server` and `Hub` methods stay as they are) | `src/net/discovery.rs` |
+| `romevi-server/src/voice.rs`, `src/voice/relay.rs`, `src/voice/relay/tests.rs`, `src/voice/stream_tests.rs` | `src/net/voice.rs`, `src/net/voice/...` |
+| `romevi-api/src/facts.rs`: `event_names`, `literals`, `without_tests`, `source` (event names scanned out of every `.rs` of the server and the runtime) | `romevi_server::reference::events` (the world's `world::EVENTS` and the script host's `resources::EVENTS`, lists of the constants) and `romevi_script::reference::EVENTS`; a test in `src/reference.rs` scans the server's source so a name written by hand cannot be left out |
+| `romevi-api`: `romevi_script::surface::{ClassRecord, Global, in_game, in_game_records, baseline_server, baseline_game}`, `romevi_script::manifest::KEYS` | `romevi_script::reference` (`MANIFEST_KEYS`, `EVENTS`, and the probes re-exported) |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

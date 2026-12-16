@@ -5,7 +5,7 @@
 //! ([`SeatLink`]), which the world's rules do not look into but through
 //! [`crate::world::roster::Sight`].
 use crate::{
-    datagrams,
+    net::datagrams,
     world::{self, roster::Sight, views},
 };
 use romevi_session::{PlayerId, entity::EntityId};

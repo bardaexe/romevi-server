@@ -1829,7 +1829,7 @@ goes: the scripts, their events, their download, their host.
 | `crates/romevi-script-loader` | `host.rs`, `host/network.rs`, `host/runtime.rs`, `bin/romevi-script-player.rs`. | `lib.rs` (`Plugin`) and `functions.rs`. |
 | `crates/romevi-script-plugin` | The client-script operations (start, stop, event, tick) and `Runtime::new(Side::Client)`. | The in-game operations (define, forget, run, send, cancel, frame, callback). The C ABI goes from 2 to 3; `include/romevi_script.h` follows. |
 | `crates/romevi-session/src/resource` | `client.rs`, and `Cache`'s download of script bundles in `cache.rs`. | `CachedResource` and `version_hash`; the download of page files. |
-| `crates/romevi-server/src/resources/host.rs` | Client events reaching resources through the `EVENT` frame; `romevi:command`; `warn_legacy`; the search for other manifest names. | The `EVENT` frame for the framework's own 13 internal names only; `RESOURCES`, `UI` and `FETCH` for pages. |
+| `crates/romevi-server/src/resources/host/` | Client events reaching resources through the `EVENT` frame; `romevi:command`; `warn_legacy`; the search for other manifest names. | The `EVENT` frame for the framework's own 13 internal names only; `RESOURCES`, `UI` and `FETCH` for pages. |
 | `crates/romevi-server/src/resources/catalog.rs` | Building script bundles for players; the "convert it" advice. | Page bundles. |
 | `crates/romevi-nui/assets/bridge.js`, `src/web.rs`, `assets/jquery.js` | `GetParentResourceName`, `invokeNative`, the second callback address, the `nui://` addresses, the built-in jQuery. | The page's `Nui` object (3.26.1) and the callback transport. |
 
@@ -2181,9 +2181,9 @@ Stream 3d (web, pages, presence, profiles) took these:
 Stream 3b (entities) took these:
 
 - The entity classes are built over `P.entities`, which the server adds
-  (`romevi-server/src/resources/entity_api.rs`); their hooks are fired from the events the server
-  already hands the resources (`romevi:entityCreated`, `romevi:pedDamaged`...), translated by the
-  same file, so the old named events and the new hooks always agree. Each entity in a hook's
+  (`romevi-server/src/resources/api/entity.rs` and the class's own file beside it); their hooks are
+  fired from the events the server already hands the resources (`romevi:entityCreated`,
+  `romevi:pedDamaged`...), read into a notice by `resources/hooks.rs`, so the old named events and the new hooks always agree. Each entity in a hook's
   arguments is a reference `{ id, kind, model }`, so `Entity.OnRemoved` (and any hook about an
   entity already gone) still gives an object whose properties read.
 - A door is not an entity of the API: `Entity.Get`, `Entity.All`, `Object.All` and the entity
@@ -2329,7 +2329,7 @@ Phase 5, part B took these:
 - `player:GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle` are declared in `player.lua`
   (no stream had built them). They read the server's own seats and give the orders the old
   `SetPedIntoVehicle` and `TaskLeaveVehicle` give, through `P.playerSeat`, `P.putPlayerIn` and
-  `P.takePlayerOut` (`romevi-server`'s `resources/players.rs`, only with the server's world).
+  `P.takePlayerOut` (`romevi-server`'s `resources/api/player.rs`, only with the server's world).
   Without them a player sits in nothing and seating one raises.
 - `player:PutInVehicle` is the server's forced seat: no lock and no distance stop it, so it never
   answers `too-far` (3.1 listed it). Its reasons are `gone` (the player left, or the vehicle is
@@ -2366,7 +2366,8 @@ Phase 5, part B took these:
   native to every player's game through each `player.Native`, there being no "all games" target.
   `examples_tests.rs` starts all five at once with a server's world, runs a player through them
   and stops them without an error, and checks that no old name or manifest key is left in them.
-- The example tests in `resources/tests.rs` that drove the old events by
+- The example tests beside the host and the classes (`resources/host/*_tests.rs`,
+  `resources/api/*/tests.rs`) that drove the old events by
   `runtime.lifecycle` now hand them over as the server does (`Host::lifecycle` for players,
   `EntityHooks` for entities), so the new hooks hear them. Phase 5, part A moves that file; the
   change is those three tests' event lines only.
@@ -2390,7 +2391,8 @@ Phase 6 took these:
 - A command param may be `'integer'` (`ParamKind::Integer`) beside `'number'`.
 - A bare `coroutine.yield` at a script's top level is an error, not a wait.
 - The old server globals are gone from `romevi-server` too: KVP, MySQL and `GetGameMode`
-  (`resources/storage.rs`), and the vehicle, ped, object and bucket globals. `entity_api.rs` keeps
+  (`resources/api/storage.rs`, `api/database.rs`), and the vehicle, ped, object and bucket globals.
+  `api/entity.rs` keeps
   the helpers the classes share.
 - The reference: `[[function]]` and `[[old_class]]` are gone. `print` and `require` are
   `[[global]]`s (`crates/romevi-script/src/globals.api.toml`). Rule 1 is exact for each side:
@@ -2442,7 +2444,7 @@ Phase 7's tooling (before the examples were written) took these:
   in-game function: the brief's own model of one (10.2) has 13.
 - Each example starts in the server's resource host, as a resource of its own whose manifest is
   `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
-  `surface::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
+  `reference::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
   `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
   missing; `-- --examples <file>...` checks those files alone, for one writer's batch.
@@ -2745,14 +2747,14 @@ it. Work is on the branch `script-api-v2`.
 | --- | --- | --- | --- |
 | **1. The reference learns classes** | The tables of 8.1 and their ids beside today's `[[function]]`; `schema_version` 2 with both kinds of entry; the editor definitions for classes. No runtime change. | `crates/romevi-api/src/{model,build,docs,facts,luals,lib,main}.rs`, `crates/romevi-api/tests/reference.rs` | No: everything after depends on it. |
 | **2. The runtime core** | The class helper and its record (8.3); objects with identity, closed objects, errors of 1.3 and 1.4; handlers as threads and hooks that ask; `Thread`, `Timer` (`Every`), `Promise`, `Json`, `Hash`, the vectors, `Event`, `Resource` with exports, `Command`, `Permission`, `Server` (`GetSetting`, `OnTick`), `Handler`. The surface probe reads the record. Old names untouched. | `crates/romevi-script/src/{runtime,scheduler,surface,exports,sandbox}.rs`, new `crates/romevi-script/src/api/*.lua`, `crates/romevi-script/src/{runtime,api,ace}.api.toml`, `crates/romevi-script/tests/runtime.rs` | No: the streams of phase 3 build on it. |
-| **3a. Players and fights** | `Player`, `Fight`, `World`, `Streets`, and their hooks. | `crates/romevi-server/src/resources/host.rs`, `crates/romevi-server/src/events.api.toml`, `crates/romevi-script/src/{api,blasts}.api.toml`, `crates/romevi-server/src/resources/tests.rs` | Yes, with the other 3 streams. |
+| **3a. Players and fights** | `Player`, `Fight`, `World`, `Streets`, and their hooks. | `crates/romevi-server/src/resources/host/`, `crates/romevi-server/src/events.api.toml`, `crates/romevi-script/src/{api,blasts}.api.toml`, `crates/romevi-server/src/resources/host/*_tests.rs` | Yes, with the other 3 streams. |
 | **3b. Entities** | `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Door`, `RelationshipGroup`, and their hooks. | `crates/romevi-server/src/resources/{vehicles,peds,objects}.rs` and their `.api.toml` | Yes. |
 | **3c. Buckets and data** | `Bucket`, `Storage`, `Database`. | `crates/romevi-server/src/resources/{buckets,storage}.rs` and their `.api.toml` | Yes. |
 | **3d. Web, pages, presence, profiles** | `Http`, `Nui` with the page's object, `Discord`, `player:GetProfile`. | `crates/romevi-script/src/{http,nui,presence,profiles}*`, `crates/romevi-nui/assets/bridge.js`, `crates/romevi-server/tests/nui_network.rs` | Yes. |
 | **3e. Natives** | `Native` in a game, `player.Native` and `Await`, `Native.Out`, players and API objects as arguments, the generated `natives.lua`. | `crates/romevi-script/src/natives.rs`, `crates/romevi-session/src/natives.rs`, `crates/romevi-client/src/natives.rs`, `crates/romevi-api/src/{natives,luals}.rs`, `crates/romevi-server/tests/natives_network.rs` | Yes. |
 | **3f. In-game functions** | The in-game globals of 5.2, `fn:Run` and `RunForAll`, `Task` as a promise, object arguments, `Key.OnPressed`, `player:Preload`, `player:DisableControls`. | `crates/romevi-script/src/ingame/*`, `crates/romevi-script-plugin/src/{lib,tests}.rs`, `crates/romevi-server/tests/functions_network.rs` | Yes; shares the argument rules with 3e, so agree on them first. |
-| **4. What the server could not do** | A player's weapon and armour kept by the server and applied by their game; `player:IsSpawned`, `GetTeam`, and the other small **New** entries of section 3. | `crates/romevi-server/src/resources/host.rs` and the player state, `crates/romevi-client/src/world/peds/`, `crates/romevi-session/src/packet.rs` | Yes, with phase 3, after phase 2. |
-| **5. Move everything over** | Every test fixture, example resource and bundled resource rewritten in the new API; manifests use `scripts`. | `crates/romevi-server/src/resources/tests.rs`, `crates/romevi-server/tests/*_network.rs`, `crates/romevi-script/tests/*`, `crates/romevi-script/src/http/tests.rs`, `examples/resources/**` | Yes: one agent per test file or example folder. |
+| **4. What the server could not do** | A player's weapon and armour kept by the server and applied by their game; `player:IsSpawned`, `GetTeam`, and the other small **New** entries of section 3. | `crates/romevi-server/src/resources/host/` and the player state, `crates/romevi-client/src/world/peds/`, `crates/romevi-session/src/packet.rs` | Yes, with phase 3, after phase 2. |
+| **5. Move everything over** | Every test fixture, example resource and bundled resource rewritten in the new API; manifests use `scripts`. | `crates/romevi-server/src/resources/{host,api}/**/*tests.rs`, `crates/romevi-server/tests/*_network.rs`, `crates/romevi-script/tests/*`, `crates/romevi-script/src/http/tests.rs`, `examples/resources/**` | Yes: one agent per test file or example folder. |
 | **6. Delete the old** | Sections 7.1 to 7.3: old globals and named events, client scripts, the loader's and plugin's client half (C ABI 3), the manifest's old keys, page compatibility, the converter and its skill, `legacy.lua`. `[[function]]` leaves the reference; the surface check becomes exact (8.5, rule 1). The session protocol number goes up once here, for everything phases 3 to 6 changed on the wire. | The files of 7.1 and 7.3, `crates/romevi-session/src/lib.rs`, `crates/romevi-api/*`, `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | Partly: client scripts (client, loader, plugin, session) and the old script globals (script, server) are two streams. |
 | **7. Examples** | One example per id, written from section 10 by a cheaper model, in batches by class; rule 4 of 8.5 turned on. | `crates/**/*.examples.toml` | Yes: one batch per class. |
 | **8. Documentation and tools** | The pages of section 9, the skill, the VS Code extension (definitions, snippets, manifest check, in-game environment), the wording everywhere; rule 5 of 8.5 turned on. | `docs/site/**`, `docs/HOSTING.md`, `README.md`, `tools/**`, `permissions.cfg.example`, `docs/framework/*`, `docs/design/*` | Yes: pages, extension and wording are three streams. |
@@ -2761,7 +2763,7 @@ it. Work is on the branch `script-api-v2`.
 Notes:
 
 - Phases 1 and 2 are the only ones that cannot be split. From phase 3 on, each stream owns its
-  files; `host.rs` is touched by 3a and 4, which therefore go one after the other.
+  files; `resources/host/` is touched by 3a and 4, which therefore go one after the other.
 - While both APIs exist (phases 2 to 5) the reference holds both, and the exact surface check of
   rule 1 runs per kind: the new record against `[[class]]`, the old globals against `[[function]]`.
 - A server and a client of this version do not talk to older ones: the protocol number changes in

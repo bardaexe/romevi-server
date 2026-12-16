@@ -9,7 +9,7 @@ use crate::{
     facts::Facts,
     model::{self},
 };
-use romevi_server::surface::{self as server};
+use romevi_server::reference::{self as server};
 
 pub(super) fn settings(
     facts: &Facts,

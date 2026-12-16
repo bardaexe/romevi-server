@@ -11,7 +11,7 @@ use crate::{
     model::{self, Api},
 };
 use romevi_script::CommandSpec;
-use romevi_server::surface::{self as server, Takes};
+use romevi_server::reference::{self as server, Takes};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn assemble(

@@ -7,7 +7,7 @@
 //!   other bucket (a `u32`) is open as soon as a player or an entity is put in it, or a resource
 //!   sets one of its settings.
 //! - **Everything is per bucket.** A player is sent only the players of their bucket (`views`)
-//!   and hears only their voices (`voice`); a vehicle, ped or object is in one bucket, seen,
+//!   and hears only their voices (`net::voice`); a vehicle, ped or object is in one bucket, seen,
 //!   simulated, sat in and taken only by players in it (`entities`, `props`); each bucket has its
 //!   own street cells (`streets`); hits, explosions and fire reach only within a bucket
 //!   (`referee`, `blasts`).
@@ -51,6 +51,9 @@ pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
 /// How long a bucket nobody is in stays open, unless the owner sets
 /// `routing_bucket_idle_seconds`.
 pub(crate) const DEFAULT_IDLE: Duration = Duration::from_secs(300);
+
+/// To the resources: a routing bucket closed (`Bucket.OnClosed`), with its number.
+pub(crate) const CLOSED: &str = "routingBucketClosed";
 
 /// Why a time or weather is refused for bucket 0.
 pub(crate) const ZERO_FOLLOWS: &str =

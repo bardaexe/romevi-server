@@ -37,7 +37,7 @@
 //!   [`SPREAD_MARGIN`] fewer (under its limits, [`SPREAD_PER_ROUND`] a round), so a crowd's
 //!   streets are spread over its games; one whose simulator is gone goes to the least-loaded
 //!   game near it, the cell's populator when as loaded. Nobody near them for
-//!   [`crate::world::streets::GRACE`]: they leave the world. A
+//!   [`cells::GRACE`]: they leave the world. A
 //!   player who takes the wheel of one makes it theirs, as a car they brought in.
 //!
 //! - **Routing buckets** (`world::buckets`): every entity is in one, as every player is. Only the
@@ -84,6 +84,7 @@ pub(crate) const LIMIT_SETTINGS: &[Setting] = &[
     ),
 ];
 
+pub(crate) mod cells;
 mod entity;
 mod grid;
 pub(crate) mod limits;

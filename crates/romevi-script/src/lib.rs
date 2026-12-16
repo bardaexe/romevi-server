@@ -9,6 +9,8 @@ pub mod ace;
 mod classes;
 pub mod ingame;
 pub mod manifest;
+#[doc(hidden)]
+pub mod reference;
 mod runtime;
 mod sandbox;
 mod scheduler;

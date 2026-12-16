@@ -7,13 +7,16 @@ use std::{collections::BTreeMap, io::Read};
 use anyhow::{Context, bail};
 
 use super::client::{MAX_PACKAGE, Portal};
-use crate::resources::Assets;
+
+/// A resource's files, by path inside it.
+pub type Files = BTreeMap<String, Vec<u8>>;
 
 const MAX_ASSET_FILES: usize = 2000;
 
-/// Fetches every asset assigned to this server, by resource name.
-pub fn load_assets(portal: &Portal) -> anyhow::Result<Assets> {
-    let mut assets = Assets::new();
+/// Fetches every asset assigned to this server: each resource's files, by resource name (what
+/// the resources take as `resources::Assets`).
+pub fn load_assets(portal: &Portal) -> anyhow::Result<BTreeMap<String, Files>> {
+    let mut assets = BTreeMap::new();
     for asset in portal.assets()? {
         romevi_session::resource::validate_name(&asset.name)
             .with_context(|| format!("asset name {}", asset.name))?;
@@ -33,7 +36,7 @@ pub fn load_assets(portal: &Portal) -> anyhow::Result<Assets> {
 }
 
 /// The resource's files from the package zip, with the same limits the resource loader applies.
-pub(super) fn unpack(zip: &[u8]) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
+pub(super) fn unpack(zip: &[u8]) -> anyhow::Result<Files> {
     let mut archive =
         zip::ZipArchive::new(std::io::Cursor::new(zip)).context("reading the asset package")?;
     if archive.len() > MAX_ASSET_FILES {
