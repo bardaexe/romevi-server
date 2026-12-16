@@ -1,4 +1,4 @@
-# manifest.lua: every key manifest.rs reads. crates/romevi-api lists the keys from the code
+# manifest.lua: every key manifest/ reads. crates/romevi-api lists the keys from the code
 # (`manifest::KEYS`): a key it reads and this file does not describe, or one described here it
 # no longer reads, fails the check. Any other key in a manifest is an error.
 

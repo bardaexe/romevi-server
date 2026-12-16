@@ -3,7 +3,7 @@
 
 -- Nui (3.26): a resource's page in a player's game (`ui_page`), from the server. Messages go to
 -- the page's `Nui.onMessage`; the page's `Nui.call(name, data)` is answered by the handler of
--- `Nui.OnCallback(name, fn)`, which runs as a thread and answers with what it returns. nui.rs
+-- `Nui.OnCallback(name, fn)`, which runs as a thread and answers with what it returns. classes/nui.rs
 -- has the primitives and the way in (Runtime::nui_hook); the page's own object is in the
 -- bridge every page is given.
 local api, P = ...

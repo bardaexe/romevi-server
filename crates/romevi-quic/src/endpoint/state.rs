@@ -1,0 +1,222 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What the I/O thread and the handles share: the endpoint's state behind its mutex, each
+//! connection's entry and slot, and the commands handles leave for the thread.
+
+use std::{
+    collections::{BTreeSet, HashMap, HashSet, VecDeque},
+    io,
+    net::{IpAddr, SocketAddr},
+    sync::{
+        Arc, Condvar, Mutex, OnceLock, Weak,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+use bytes::Bytes;
+use mio::{Registry, Waker};
+use quinn_proto::{StreamId, VarInt};
+
+use crate::{
+    config::Config,
+    connection::{Handle, Reason},
+    link::{Link, Received},
+    trust::{Fingerprint, Seen},
+};
+
+use super::lock;
+
+pub(crate) struct Shared {
+    pub(super) state: Mutex<State>,
+    pub(super) waker: Arc<Waker>,
+    pub(super) wake_pending: AtomicBool,
+    pub(super) commands: Mutex<Vec<Command>>,
+    pub(super) accept_ready: Condvar,
+    pub(super) datagram_ready: Condvar,
+}
+
+pub(super) enum Command {
+    /// The last handle of a connection was dropped: close it with code 0.
+    Release(Arc<Slot>),
+    Stop,
+}
+
+/// What handles share with the I/O thread about one connection.
+pub(crate) struct Slot {
+    pub(crate) handle: usize,
+    /// A number no other connection of this process has: what [`Connection::id`] gives.
+    pub(crate) id: u64,
+    pub(crate) ready: Condvar,
+    pub(crate) closed: OnceLock<Reason>,
+    pub(crate) key: OnceLock<Fingerprint>,
+}
+
+impl Slot {
+    pub(super) fn new(handle: usize) -> Arc<Self> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Arc::new(Self {
+            handle,
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            ready: Condvar::new(),
+            closed: OnceLock::new(),
+            key: OnceLock::new(),
+        })
+    }
+}
+
+pub(crate) struct Entry {
+    pub(crate) conn: quinn_proto::Connection,
+    pub(crate) incoming: VecDeque<StreamId>,
+    pub(crate) acknowledged: HashSet<StreamId>,
+    pub(super) slot: Arc<Slot>,
+    pub(super) handle: Weak<Handle>,
+    pub(super) connected: bool,
+    pub(super) seen: Option<Arc<Mutex<Seen>>>,
+    pub(super) counted_ip: Option<IpAddr>,
+    pub(super) timer: Option<Instant>,
+    pub(super) dirty: bool,
+    pub(super) queued_datagrams: bool,
+}
+
+#[derive(Default)]
+pub(super) struct PerIp {
+    pub(super) connections: usize,
+    pub(super) handshakes: VecDeque<Instant>,
+}
+
+pub(super) struct Blocked {
+    pub(super) data: Vec<u8>,
+    pub(super) destination: SocketAddr,
+    pub(super) source: Option<IpAddr>,
+    pub(super) ecn: Option<u8>,
+    pub(super) segment_size: Option<usize>,
+}
+
+pub(crate) struct State {
+    pub(super) endpoint: quinn_proto::Endpoint,
+    pub(super) link: Box<dyn Link>,
+    pub(super) registry: Registry,
+    pub(super) config: Config,
+    pub(super) server: bool,
+    pub(super) entries: HashMap<usize, Entry>,
+    pub(super) timers: BTreeSet<(Instant, usize)>,
+    pub(super) dirty: Vec<usize>,
+    pub(super) starved: Vec<usize>,
+    pub(super) accepted: VecDeque<usize>,
+    pub(super) datagrams: VecDeque<usize>,
+    pub(super) per_ip: HashMap<IpAddr, PerIp>,
+    pub(super) blocked: Option<Blocked>,
+    /// The last pass stopped reading before the socket was empty (or failed): read again after
+    /// this long.
+    pub(super) unread: Option<Duration>,
+
+    pub(super) closing: bool,
+    pub(super) stopped: bool,
+    pub(super) rebind_due: bool,
+    pub(super) last_rebind: Option<Instant>,
+    /// An application thread changed a connection: the I/O thread must run.
+    pub(super) wake: bool,
+    pub(super) notify_accept: bool,
+    pub(super) notify_datagrams: bool,
+    pub(super) transmit: Vec<u8>,
+    pub(super) received: Vec<Received>,
+}
+
+impl Shared {
+    pub(super) fn wake(&self) {
+        if !self.wake_pending.swap(true, Ordering::AcqRel) {
+            let _ = self.waker.wake();
+        }
+    }
+
+    pub(super) fn command(&self, command: Command) {
+        lock(&self.commands).push(command);
+        // A stop must always reach the thread, even with a wake already pending.
+        let _ = self.waker.wake();
+    }
+}
+
+impl Entry {
+    pub(super) fn new(
+        conn: quinn_proto::Connection,
+        slot: Arc<Slot>,
+        seen: Option<Arc<Mutex<Seen>>>,
+        counted_ip: Option<IpAddr>,
+    ) -> Self {
+        Self {
+            conn,
+            incoming: VecDeque::new(),
+            acknowledged: HashSet::new(),
+            slot,
+            handle: Weak::new(),
+            connected: false,
+            seen,
+            counted_ip,
+            timer: None,
+            dirty: false,
+            queued_datagrams: false,
+        }
+    }
+}
+
+impl State {
+    /// The live entry of a handle's slot, or the connection's reason as an error.
+    pub(crate) fn entry(&mut self, slot: &Slot) -> io::Result<&mut Entry> {
+        match self.entries.get_mut(&slot.handle) {
+            Some(entry) if std::ptr::eq(Arc::as_ptr(&entry.slot), slot) => Ok(entry),
+            _ => Err(slot.closed.get().cloned().unwrap_or(Reason::Stopped).into()),
+        }
+    }
+
+    /// An application thread changed this connection: drive it soon.
+    pub(crate) fn touch(&mut self, handle: usize) {
+        self.mark(handle);
+        self.wake = true;
+    }
+
+    pub(super) fn mark(&mut self, handle: usize) {
+        if let Some(entry) = self.entries.get_mut(&handle)
+            && !entry.dirty
+        {
+            entry.dirty = true;
+            self.dirty.push(handle);
+        }
+    }
+
+    pub(super) fn close(&mut self, handle: usize, code: VarInt, reason: &str, why: Reason) {
+        let Some(entry) = self.entries.get_mut(&handle) else {
+            return;
+        };
+        let _ = entry.slot.closed.set(why);
+        if !entry.conn.is_closed() {
+            entry.conn.close(
+                Instant::now(),
+                code,
+                Bytes::copy_from_slice(reason.as_bytes()),
+            );
+        }
+        entry.slot.ready.notify_all();
+        self.mark(handle);
+    }
+
+    pub(super) fn remove(&mut self, handle: usize) {
+        let Some(entry) = self.entries.remove(&handle) else {
+            return;
+        };
+        if let Some(at) = entry.timer {
+            self.timers.remove(&(at, handle));
+        }
+        if let Some(ip) = entry.counted_ip {
+            self.forget_ip(ip);
+        }
+        let _ = entry
+            .slot
+            .closed
+            .set(Reason::Transport("the connection ended".into()));
+        entry.slot.ready.notify_all();
+        // `wait_idle` sleeps on the accept condition variable.
+        self.notify_accept = true;
+    }
+}

@@ -6,30 +6,23 @@
 //! player's game drive it and act on what it hands back.
 #![forbid(unsafe_code)]
 pub mod ace;
-mod blasts;
 mod classes;
-mod commands;
-mod exports;
-mod failure;
-mod http;
 pub mod ingame;
-mod lex;
 pub mod manifest;
-mod natives;
-mod nui;
-mod output;
-mod pattern;
-mod players;
-pub mod presence;
-pub mod profiles;
 mod runtime;
 mod sandbox;
 mod scheduler;
-mod spec;
 #[doc(hidden)]
 pub mod surface;
+// The modules' paths from before they moved into `classes/` and `sandbox/`.
 pub use blasts::Blast;
+use classes::command::{self as commands, spec};
+pub use classes::discord as presence;
+use classes::player as players;
 pub use classes::primitives;
+pub use classes::profile as profiles;
+use classes::world as blasts;
+use classes::{exports, http, natives, nui};
 pub use commands::refusal;
 pub use failure::describe as describe_failure;
 pub use mlua;
@@ -37,6 +30,7 @@ pub use presence::Presence;
 pub use runtime::{
     CommandInfo, Convars, FightRule, Game, Hook, HookKind, Outbound, Runtime, ScriptPlayer,
 };
+use sandbox::{failure, lex, output, pattern};
 pub use spec::{CommandOption, CommandParam, CommandSpec, ParamKind, Parsed};
 
 /// A value as a script sees it: JSON's `null` (and Rust's `None`) is `nil`, at any depth, never

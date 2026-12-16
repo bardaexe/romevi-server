@@ -3,7 +3,7 @@
 
 -- Discord (3.27): what a player's Discord profile shows while they play here. A presence is one
 -- table; a resource sets one for everyone and one per player, and the server merges them
--- (presence.rs): everyone's first, then the player's own, across resources in name order.
+-- (classes/discord.rs): everyone's first, then the player's own, across resources in name order.
 local api, P = ...
 local type, pairs, ipairs, tostring = type, pairs, ipairs, tostring
 local mathtype, floor, tointeger = math.type, math.floor, math.tointeger

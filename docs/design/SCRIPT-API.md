@@ -1982,7 +1982,7 @@ and hooks. That record is the runtime's own list of the API, and the surface pro
 #### 8.3.1 Adding a class (for the streams of phase 3)
 
 Built in phase 2. The code comments of `crates/romevi-script/src/api/class.lua` and
-`crates/romevi-script/src/classes.rs` say the same at more length.
+`crates/romevi-script/src/classes/` say the same at more length.
 
 **Files.** A class is a Lua file in `crates/romevi-script/src/api/` with its reference beside it:
 `player.lua` and `player.api.toml`. `build.rs` picks up every `*.lua` there (`class.lua` first,
@@ -1991,7 +1991,7 @@ go in that file's own pair with `api.Extend` and `[[extend]]`. Each file is a ch
 `(api, P)`: `api` is the helper, `P` the primitives. Scripts can reach neither.
 
 **Primitives.** What a class needs from Rust is a function in `P`. The core ones are registered in
-`classes.rs` and `exports.rs`; the server adds its own in the initializer it gives
+`classes/install.rs` and `classes/exports.rs`; the server adds its own in the initializer it gives
 `Runtime::configure`, through `romevi_script::primitives(lua)`, which runs before the class files.
 A class file that needs a primitive only the server has checks for it at call time, so the
 runtime's own tests (no server) still start.
@@ -2433,7 +2433,7 @@ Phase 7's tooling (before the examples were written) took these:
 - An example still to be written is `todo = true` with its title only: it is neither shown nor
   checked, and counts as missing. The old natives' examples became such entries, their titles
   kept; their old code is gone.
-- Rule 4 lives in `crates/romevi-api/src/examples.rs`. Besides 8.5's words it checks what 10.1
+- Rule 4 lives in `crates/romevi-api/src/example_check/`. Besides 8.5's words it checks what 10.1
   says a machine can: no `...`, no weapon, model, weather, key, animation or web address but rule
   5's (or one the entry's own reference text quotes), no world position farther than 30 m from
   rule 5's, none of the deleted API's names (even as a local), no other platform named, and the
@@ -2443,7 +2443,7 @@ Phase 7's tooling (before the examples were written) took these:
   `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
   `surface::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
-  `COVERAGE` in `examples.rs`, on since the examples were written. `-- --missing` lists what is
+  `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
   missing; `-- --examples <file>...` checks those files alone, for one writer's batch.
 
 Writing the documentation (phase 8) showed gaps, closed with these:

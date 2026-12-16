@@ -1,0 +1,156 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Connections coming in: admitting them, refusing them, and the limits per address.
+
+use std::{
+    net::IpAddr,
+    sync::{Arc, Mutex},
+    time::Instant,
+};
+
+use quinn_proto::{ConnectionHandle, Incoming};
+
+use crate::{
+    connection::{Connection, Handle},
+    trust::Seen,
+};
+
+use super::Endpoint;
+use super::state::{Entry, Slot, State};
+
+impl Endpoint {
+    pub(super) fn insert(
+        &self,
+        state: &mut State,
+        handle: ConnectionHandle,
+        conn: quinn_proto::Connection,
+        seen: Option<Arc<Mutex<Seen>>>,
+        counted_ip: Option<IpAddr>,
+    ) -> Connection {
+        let slot = Slot::new(handle.0);
+        let owner = Arc::new(Handle {
+            endpoint: self.clone(),
+            slot: slot.clone(),
+        });
+        state
+            .entries
+            .insert(handle.0, Entry::new(conn, slot, seen, counted_ip));
+        state.entries.get_mut(&handle.0).expect("inserted").handle = Arc::downgrade(&owner);
+        Connection(owner)
+    }
+
+    /// Gives an accepted connection its first handle.
+    pub(super) fn adopt(&self, state: &mut State, handle: usize) -> Option<Connection> {
+        let entry = state.entries.get_mut(&handle)?;
+        if let Some(owner) = entry.handle.upgrade() {
+            return Some(Connection(owner));
+        }
+        let owner = Arc::new(Handle {
+            endpoint: self.clone(),
+            slot: entry.slot.clone(),
+        });
+        entry.handle = Arc::downgrade(&owner);
+        Some(Connection(owner))
+    }
+}
+
+impl State {
+    pub(super) fn incoming(&mut self, now: Instant, incoming: Incoming) {
+        let limits = self.config.limits.clone();
+        let ip = incoming.remote_address().ip().to_canonical();
+        let loopback = ip.is_loopback();
+        if !self.server || self.closing || self.entries.len() >= limits.max_connections {
+            return self.refuse(incoming);
+        }
+        if !incoming.remote_address_validated()
+            && incoming.may_retry()
+            && (!loopback || limits.retry_loopback)
+        {
+            let mut buf = std::mem::take(&mut self.transmit);
+            buf.clear();
+            match self.endpoint.retry(incoming, &mut buf) {
+                Ok(transmit) => {
+                    self.transmit = buf;
+                    self.send_transmit(&transmit);
+                }
+                Err(error) => {
+                    self.transmit = buf;
+                    self.endpoint.ignore(error.into_incoming());
+                }
+            }
+            return;
+        }
+        let counted_ip = if loopback && limits.exempt_loopback {
+            None
+        } else {
+            let per_ip = self.per_ip.entry(ip).or_default();
+            while per_ip
+                .handshakes
+                .front()
+                .is_some_and(|at| now.saturating_duration_since(*at) >= limits.handshake_window)
+            {
+                per_ip.handshakes.pop_front();
+            }
+            if per_ip.connections >= limits.connections_per_ip
+                || per_ip.handshakes.len() >= limits.handshakes_per_ip
+            {
+                return self.refuse(incoming);
+            }
+            per_ip.connections += 1;
+            per_ip.handshakes.push_back(now);
+            Some(ip)
+        };
+        let mut buf = std::mem::take(&mut self.transmit);
+        buf.clear();
+        match self.endpoint.accept(incoming, now, &mut buf, None) {
+            Ok((handle, conn)) => {
+                self.transmit = buf;
+                let slot = Slot::new(handle.0);
+                self.entries
+                    .insert(handle.0, Entry::new(conn, slot, None, counted_ip));
+                self.mark(handle.0);
+            }
+            Err(error) => {
+                self.transmit = buf;
+                if let Some(ip) = counted_ip {
+                    self.forget_ip(ip);
+                }
+                if let Some(transmit) = error.response {
+                    self.send_transmit(&transmit);
+                }
+            }
+        }
+    }
+
+    pub(super) fn refuse(&mut self, incoming: Incoming) {
+        let mut buf = std::mem::take(&mut self.transmit);
+        buf.clear();
+        let transmit = self.endpoint.refuse(incoming, &mut buf);
+        self.transmit = buf;
+        self.send_transmit(&transmit);
+    }
+
+    pub(super) fn forget_ip(&mut self, ip: IpAddr) {
+        if let Some(per_ip) = self.per_ip.get_mut(&ip) {
+            per_ip.connections = per_ip.connections.saturating_sub(1);
+            if per_ip.connections == 0 && per_ip.handshakes.is_empty() {
+                self.per_ip.remove(&ip);
+            }
+        }
+    }
+
+    pub(super) fn expire(&mut self, now: Instant) {
+        while let Some(&(at, handle)) = self.timers.first() {
+            if at > now {
+                break;
+            }
+            self.timers.pop_first();
+            if let Some(entry) = self.entries.get_mut(&handle) {
+                entry.timer = None;
+                entry.conn.handle_timeout(now);
+                self.mark(handle);
+            }
+        }
+    }
+}

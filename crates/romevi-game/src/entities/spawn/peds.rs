@@ -1,0 +1,223 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Peds: the cells that create one, the request that gives one an item, and the block the
+//! game's animation native takes.
+
+use super::*;
+
+/// The cells `VI_CREATE_PED_ASYNC` takes, as the game's own calls give them: model, position,
+/// heading (degrees), true, false, true, (unread), a per-call number (0 works), -15793149,
+/// true, two cells (0, 0 work), the task type's token.
+pub fn ped_cells(model: u64, position: [f32; 3], heading: f32, token: u32) -> [u64; 14] {
+    let float = |value: f32| u64::from(value.to_bits());
+    [
+        model,
+        float(position[0]) | float(position[1]) << 32,
+        float(position[2]),
+        float(heading),
+        1,
+        0,
+        1,
+        0,
+        0,
+        u64::from(-15_793_149i32 as u32),
+        1,
+        0,
+        0,
+        u64::from(token),
+    ]
+}
+
+/// The 48-byte request `VI_GIVE_ITEM_TO_PED_ASYNC` takes in its cells 2 to 7, as dwords, for
+/// giving `item` (the 32-bit hash of an upper-case `WEAPONSPEC_` name for a weapon):
+/// `+0x00`-`+0x0F` not read; `+0x10` the item key; `+0x14` a preset key used instead (0);
+/// `+0x18` the mode (2, the usual quantity); `+0x1C` the amount (-1); `+0x20` an option (0);
+/// `+0x24` the reason ([`GIVE_REASON`]); `+0x28` 0, 1 or 2 (0); `+0x2C` an option (0). This is
+/// how the game's own weapon cheats fill it, and vicehook's `giveWeapon`, which gave weapons in
+/// the game.
+pub fn give_request(item: u32) -> [u32; 12] {
+    let mut request = [0u32; 12];
+    request[4] = item;
+    request[6] = GIVE_USUAL_QUANTITY;
+    request[7] = u32::MAX;
+    request[9] = GIVE_REASON;
+    request
+}
+
+/// The cells `VI_GIVE_ITEM_TO_PED_ASYNC` takes: the ped (two cells), [`give_request`] (six),
+/// the cancel token (0) and the give task type's token.
+pub fn give_cells(ped: u128, item: u32, token: u32) -> [u64; 10] {
+    let request = give_request(item);
+    let mut cells = [0u64; 10];
+    cells[0] = ped as u64;
+    cells[1] = (ped >> 64) as u64;
+    for (cell, pair) in cells[2..8].iter_mut().zip(request.as_chunks::<2>().0) {
+        *cell = u64::from(pair[0]) | u64::from(pair[1]) << 32;
+    }
+    cells[9] = u64::from(token);
+    cells
+}
+
+/// `PLAY_ENTITY_SCRIPTED_ANIM`'s script task id, as `GET_SCRIPT_TASK_STATUS` takes it; a
+/// secondary animation ([`ai_flags::SECONDARY`]) is [`SECONDARY_ANIM_TASK`].
+pub const SCRIPTED_ANIM_TASK: i32 = 0x97;
+pub const SECONDARY_ANIM_TASK: i32 = 0x98;
+
+/// Bits of an animation's flags (the game's `eAnimFlags`, bit numbers from its reflection
+/// data). Bit 0 is copied to the task's looping flag.
+pub mod anim_flags {
+    pub const LOOPING: u64 = 1 << 0;
+    pub const HOLD_LAST_FRAME: u64 = 1 << 1;
+    pub const NOT_INTERRUPTABLE: u64 = 1 << 2;
+    pub const ADDITIVE: u64 = 1 << 3;
+    pub const EXTRACT_INITIAL_OFFSET: u64 = 1 << 4;
+    pub const TAG_SYNC_IN: u64 = 1 << 5;
+    pub const TAG_SYNC_OUT: u64 = 1 << 6;
+    pub const TAG_SYNC_CONTINUOUS: u64 = 1 << 7;
+    pub const USE_MOVER_EXTRACTION: u64 = 1 << 8;
+}
+
+/// Bits of an animation task's AI flags (`eTaskAnimationAiFlags`). With bit 0 the native gives
+/// the task as the ped's secondary one.
+pub mod ai_flags {
+    pub const SECONDARY: u64 = 1 << 0;
+    pub const ABORT_ON_PED_MOVEMENT: u64 = 1 << 1;
+    pub const EXIT_AFTER_INTERRUPTED: u64 = 1 << 2;
+    pub const FORCE_START: u64 = 1 << 3;
+    pub const DONT_EXIT_ON_DEATH: u64 = 1 << 5;
+}
+
+/// Bits of an animation task's physics flags (`eTaskAnimationPhysicsControlFlags`).
+pub mod physics_flags {
+    pub const OVERRIDE_PHYSICS: u32 = 1 << 0;
+    pub const ACTIVATE_RAGDOLL_ON_COLLISION: u32 = 1 << 4;
+}
+
+/// The four flag sets an animation takes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AnimFlags {
+    pub anim: u64,
+    pub ai: u64,
+    pub ik: u64,
+    pub physics: u32,
+}
+
+impl AnimFlags {
+    /// An animation with the game's own `eAnimFlags` ([`anim_flags`]) and no other set.
+    pub const fn anim(flags: u64) -> Self {
+        Self {
+            anim: flags,
+            ai: 0,
+            ik: 0,
+            physics: 0,
+        }
+    }
+
+    /// An animation with the game's own `eAnimFlags` ([`anim_flags`]) and
+    /// `eTaskAnimationAiFlags` ([`ai_flags`]), the two sets `TaskPlayAnim` takes; no other set.
+    pub const fn anim_ai(flags: u64, ai: u64) -> Self {
+        Self {
+            anim: flags,
+            ai,
+            ik: 0,
+            physics: 0,
+        }
+    }
+}
+
+/// Where each field of [`ScriptedAnim`] is, from its start. The native reads the fields from
+/// `+0x08`; `+0x00` is not read (a script's struct header).
+pub mod anim_field {
+    /// The clip dictionary's 32-bit hash; nothing of the clip is taken when it is 0. The task
+    /// looks it up among the loaded dictionaries.
+    pub const DICTIONARY: usize = 0x08;
+    /// The clip's 32-bit hash, beside the dictionary as in the game's clip references.
+    pub const CLIP: usize = 0x0C;
+    /// Two floats and a third copied with the clip (engine defaults 0, 1 and 1; the third is
+    /// likely the rate).
+    pub const PHASE: usize = 0x10;
+    pub const WEIGHT: usize = 0x14;
+    pub const RATE: usize = 0x18;
+    /// A dword taken only when not 0.
+    pub const OPTION: usize = 0x1C;
+    /// Blend in and out (engine default 8 each).
+    pub const BLEND_IN: usize = 0x20;
+    pub const BLEND_OUT: usize = 0x24;
+    /// A dword kept with the second clip ([`SECOND_CLIP`]).
+    pub const SECOND_CLIP_OPTION: usize = 0x28;
+    /// Eight bytes, 0 by default.
+    pub const EXTRA: usize = 0x2C;
+    /// `eTaskAnimationPhysicsControlFlags` (32 bits); bit 0 makes the native act on the ped's
+    /// physics first.
+    pub const PHYSICS_FLAGS: usize = 0x34;
+    /// `eAnimFlags` (64 bits); bit 0 sets the task's looping flag.
+    pub const ANIM_FLAGS: usize = 0x38;
+    /// `eTaskAnimationAiFlags` (64 bits); bit 0 makes it the secondary task.
+    pub const AI_FLAGS: usize = 0x40;
+    /// `eIkControlFlags` (64 bits); bits 0, 15 and 16 go to the task's IK settings.
+    pub const IK_FLAGS: usize = 0x48;
+    /// A third blend (engine default 8).
+    pub const BLEND_THIRD: usize = 0x50;
+    /// A dword taken only when not 0.
+    pub const OPTION_2: usize = 0x54;
+    /// A place and a rotation (16 bytes each; the clip's copy reads the rotation as degrees);
+    /// a place of 0 is none.
+    pub const POSITION: usize = 0x58;
+    pub const ROTATION: usize = 0x68;
+    /// A second clip of the same dictionary (0: none) and eight bytes taken with it.
+    pub const SECOND_CLIP: usize = 0x78;
+    pub const SECOND_CLIP_EXTRA: usize = 0x7C;
+    /// A byte; the task keeps its opposite.
+    pub const LAST: usize = 0x88;
+}
+
+/// The block `PLAY_ENTITY_SCRIPTED_ANIM(entity, &block)` takes, laid out from the native's
+/// reads (`+0x44C15B0` → `+0x44F2930` → the task's constructor `+0x4A4E870`). Fields the
+/// framework does not set hold the values the engine would keep when not given; see
+/// `docs/design/NATIVES-TRACED.md` for what each field does and how sure that is.
+#[repr(C, align(16))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScriptedAnim(pub [u8; Self::SIZE]);
+
+impl ScriptedAnim {
+    pub const SIZE: usize = 0x90;
+    /// The engine's blend default.
+    pub const BLEND: f32 = 8.0;
+
+    /// Play `clip` of `dictionary` (their 32-bit hashes) with `flags`, from where the entity is.
+    pub fn new(dictionary: u32, clip: u32, flags: AnimFlags) -> Self {
+        let mut block = Self([0; Self::SIZE]);
+        block.put(anim_field::DICTIONARY, &dictionary.to_le_bytes());
+        block.put(anim_field::CLIP, &clip.to_le_bytes());
+        block.put(anim_field::PHASE, &0f32.to_le_bytes());
+        block.put(anim_field::WEIGHT, &1f32.to_le_bytes());
+        block.put(anim_field::RATE, &1f32.to_le_bytes());
+        block.put(anim_field::BLEND_IN, &Self::BLEND.to_le_bytes());
+        block.put(anim_field::BLEND_OUT, &Self::BLEND.to_le_bytes());
+        block.put(anim_field::BLEND_THIRD, &Self::BLEND.to_le_bytes());
+        block.put(anim_field::PHYSICS_FLAGS, &flags.physics.to_le_bytes());
+        block.put(anim_field::ANIM_FLAGS, &flags.anim.to_le_bytes());
+        block.put(anim_field::AI_FLAGS, &flags.ai.to_le_bytes());
+        block.put(anim_field::IK_FLAGS, &flags.ik.to_le_bytes());
+        block
+    }
+
+    pub(super) fn put(&mut self, at: usize, bytes: &[u8]) {
+        self.0[at..at + bytes.len()].copy_from_slice(bytes);
+    }
+
+    /// Whether it plays as the secondary task (`GET_SCRIPT_TASK_STATUS` id 0x98, not 0x97).
+    pub fn secondary(&self) -> bool {
+        self.0[anim_field::AI_FLAGS] & 1 != 0
+    }
+
+    /// The script task id its end shows under.
+    pub fn task_id(&self) -> i32 {
+        if self.secondary() {
+            SECONDARY_ANIM_TASK
+        } else {
+            SCRIPTED_ANIM_TASK
+        }
+    }
+}

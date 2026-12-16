@@ -8,121 +8,97 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-api/src/build.rs"
-what = "file"
-size = 819
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/build.rs"
+path = "crates/romevi-api/src/build/assemble.rs"
 what = "fn assemble"
 size = 173
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/build.rs"
+path = "crates/romevi-api/src/build/assemble.rs"
 what = "fn commands"
 size = 148
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/build.rs"
+path = "crates/romevi-api/src/build/settings.rs"
 what = "fn permissions"
 size = 73
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/build.rs"
+path = "crates/romevi-api/src/build/settings.rs"
 what = "fn settings"
 size = 114
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/classes.rs"
-what = "file"
-size = 895
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/classes.rs"
-what = "fn add_members"
-size = 114
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/classes.rs"
-what = "fn assemble"
-size = 253
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/classes.rs"
+path = "crates/romevi-api/src/classes/check.rs"
 what = "fn check_classes"
 size = 141
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/classes.rs"
+path = "crates/romevi-api/src/classes/check.rs"
 what = "fn check_record"
 size = 131
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/examples.rs"
-what = "file"
-size = 1693
+path = "crates/romevi-api/src/classes/members.rs"
+what = "fn add_members"
+size = 114
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/examples.rs"
-what = "fn check"
-size = 79
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/examples.rs"
-what = "fn check_one"
-size = 101
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/examples.rs"
-what = "fn entries"
-size = 104
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/examples.rs"
+path = "crates/romevi-api/src/example_check/check.rs"
 what = "fn field"
 size = 108
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/examples.rs"
-what = "fn lex"
-size = 88
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/examples.rs"
+path = "crates/romevi-api/src/example_check/check.rs"
 what = "fn name"
 size = 76
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/examples.rs"
+path = "crates/romevi-api/src/example_check/lex.rs"
+what = "fn lex"
+size = 88
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/example_check/load.rs"
+what = "fn entries"
+size = 104
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/example_check/load.rs"
 what = "fn new"
 size = 79
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/luals.rs"
-what = "fn domains"
-size = 92
+path = "crates/romevi-api/src/example_check/run.rs"
+what = "fn check"
+size = 79
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/luals.rs"
+path = "crates/romevi-api/src/example_check/run.rs"
+what = "fn check_one"
+size = 101
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/luals/class.rs"
 what = "fn new_class"
 size = 149
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/luals/natives.rs"
+what = "fn domains"
+size = 92
 reason = "today"

@@ -1,0 +1,134 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The packets from the server to a player's game.
+
+use super::codec::{decode, encode};
+use super::page::Function;
+use crate::Error;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// From the server to a player's game.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t")]
+pub enum ToClient {
+    /// `SendNUIMessage`: hand `data` to the resource's page as a `message` event.
+    #[serde(rename = "nui.message")]
+    NuiMessage { resource: String, data: Value },
+    /// `SetNuiFocus`: whether the resource's page has the keyboard (and the game does not),
+    /// and whether it has the mouse, with a cursor.
+    #[serde(rename = "nui.focus")]
+    NuiFocus {
+        resource: String,
+        focus: bool,
+        cursor: bool,
+    },
+    /// The answer to a page's callback (`fetch('https://<resource>/<name>')`).
+    #[serde(rename = "nui.reply")]
+    NuiReply { id: u64, status: u16, body: Value },
+    /// Run a game native in this player's game. `id` 0: no result is wanted. `resource` is
+    /// the resource whose script asked, for the game's errors and log.
+    #[serde(rename = "native")]
+    Native {
+        id: u64,
+        name: String,
+        args: Vec<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resource: Option<String>,
+    },
+    /// An in-game function of the resource (sent at join, and when the resource starts).
+    #[serde(rename = "fn.define")]
+    Define {
+        resource: String,
+        function: Function,
+    },
+    /// The resource stopped: its in-game functions, and their runs, are gone.
+    #[serde(rename = "fn.forget")]
+    Forget { resource: String },
+    /// Run an in-game function: one of the resource's by its hash, or one of the framework's
+    /// (`romevi:preload`, `romevi:keys`, `romevi:controls`). `task` names the run.
+    #[serde(rename = "fn.run")]
+    Run {
+        resource: String,
+        task: u64,
+        function: String,
+        args: Vec<Value>,
+    },
+    /// New data for a running function (`task:send(data)`).
+    #[serde(rename = "fn.send")]
+    Send {
+        resource: String,
+        task: u64,
+        data: Value,
+    },
+    /// Stop a run (`task:cancel()`); nothing is answered.
+    #[serde(rename = "fn.cancel")]
+    Cancel { resource: String, task: u64 },
+    /// The interactions this player's game shows (`Interaction`, [`crate::ui`]): those to add
+    /// or change, and the ids to take away. At most [`crate::ui::MAX_SENT_INTERACTIONS`] at once.
+    #[serde(rename = "ui.interactions")]
+    UiInteractions {
+        #[serde(default)]
+        set: Vec<crate::ui::Interaction>,
+        #[serde(default)]
+        remove: Vec<u32>,
+    },
+    /// Open a menu (`menu:Open`); one open before is replaced.
+    #[serde(rename = "ui.menu")]
+    UiMenu(crate::ui::Menu),
+    /// The open menu's rows changed: all of them, for a new serial (the old one's reports are
+    /// void). The game keeps the highlighted row where it can.
+    #[serde(rename = "ui.menu.rows")]
+    UiMenuRows {
+        serial: u32,
+        before: u32,
+        rows: Vec<crate::ui::Row>,
+    },
+    /// Close the menu of this opening.
+    #[serde(rename = "ui.menu.close")]
+    UiMenuClose { serial: u32 },
+    /// Ask the player (`Dialog.Ask`): one dialog at a time; a new one replaces it.
+    #[serde(rename = "ui.dialog")]
+    UiDialog {
+        id: u32,
+        title: String,
+        text: String,
+        choices: Vec<String>,
+    },
+    /// Take this dialog down.
+    #[serde(rename = "ui.dialog.close")]
+    UiDialogClose { id: u32 },
+    /// Show a notice (`player:Notify`): its kind (one of [`crate::ui::NOTICE_KINDS`]), title,
+    /// text and how long, in ms (the kind's own when none).
+    #[serde(rename = "ui.notice")]
+    UiNotice {
+        kind: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        title: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ms: Option<u32>,
+    },
+    /// Take down the notices showing, of one kind or all.
+    #[serde(rename = "ui.notice.clear")]
+    UiNoticeClear {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<String>,
+    },
+    /// The objective line (`player:SetObjective`); none clears it.
+    #[serde(rename = "ui.objective")]
+    UiObjective {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
+}
+
+impl ToClient {
+    pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        encode(self)
+    }
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        decode(bytes)
+    }
+}

@@ -21,9 +21,3 @@ path = "crates/romevi-game/src/natives.rs"
 what = "file"
 size = 576
 reason = "today"
-
-[[exception]]
-path = "crates/romevi-game/src/spawn.rs"
-what = "file"
-size = 516
-reason = "today"

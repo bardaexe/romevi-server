@@ -10,7 +10,7 @@ uses = ["romevi-session", "romevi-natives"]
 [[stems]]
 each = "crates/romevi-script/src/classes/*.rs"
 needs = ["crates/romevi-script/src/api/{}.lua"]
-except = ["mod", "install", "threads", "timers"]
+except = ["mod", "install", "threads", "timers", "tests", "exports"]
 
 [known]
 crates = [
