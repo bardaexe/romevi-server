@@ -22,7 +22,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
 what = "file"
-size = 236
+size = 226
 reason = "today"
 
 [[exception]]
