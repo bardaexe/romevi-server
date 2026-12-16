@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the blast referee orders games and tells resources; the claims are judged by the hub
-//! (`app/ops/blasts/`).
+//! (`world::rules::blasts`).
 //!
 //! Orders to games, as events on the push stream:
 //!

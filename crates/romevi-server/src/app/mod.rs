@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The composition root: the server, what every thread shares and the lobby. `ops` holds the
-//! hub's operations that become the world's rules later.
+//! The composition root: the server, what every thread shares and the lobby; the hub's calls of
+//! the world's rules (given the time and the owner's settings) and the I/O they need.
 mod buckets;
 pub(crate) mod catalog;
 mod dispatch;

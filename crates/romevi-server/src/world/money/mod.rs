@@ -16,12 +16,12 @@
 //! - **Hooks**: each change is kept for the resources, which hear it as `Player.OnMoneyChanged`
 //!   (`resources::host`). A change a player's game made by itself (a [`Proposal`]: an ATM, a fee,
 //!   loot) is first put to `Player.OnMoneyChanging`, which may refuse it.
-//! - **The console's `money`** (`app::ops::money::command`) shows and changes a connected player's balances;
+//! - **The console's `money`** (`app::money::command`) shows and changes a connected player's balances;
 //!   players allowed `command.money` may run it too.
 //!
 //! Here: the balances and their changes (`balances`), the owner's settings (`settings`), and
 //! how accounts and amounts are written; the store in the server's database and the console's
-//! `money` are the hub's side, `app/ops/money/`.
+//! `money` are the hub's side, `app/money/`.
 mod balances;
 mod settings;
 

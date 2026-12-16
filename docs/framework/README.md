@@ -192,7 +192,7 @@ A stand-in looks after itself:
 
 Vehicles are shared (phase 2): the server keeps a registry of them and decides who sits where
 and which game simulates each; the games simulate and show (`romevi-server/src/world/entities/`,
-`world/vehicles/`, `app/ops/vehicles/`). The DLL's side is `romevi-client/src/vehicles.rs`:
+`world/vehicles/`, `world/rules/vehicles/`). The DLL's side is `romevi-client/src/vehicles.rs`:
 
 - **Copies.** The views list the shared vehicles near the player (250 m in, 275 m out, as for
   players), as entities with a server id (from 1 048 576), a model, a body (position,
@@ -391,7 +391,7 @@ getter and the setter go through different ped components).
 
 ## Fights
 
-The server is the referee (`romevi-server/src/world/fights/`, with the hub's side in `app/ops/fights.rs`). The DLL's side is
+The server is the referee (`romevi-server/src/world/fights/`, with its `World` methods in `world/rules/fights.rs`). The DLL's side is
 `romevi-client/src/fight.rs`:
 
 - **Hits.** `fight::report` queues a shot of the local player's (weapon, ray, and the player and
@@ -445,7 +445,7 @@ deaths, and the server's decisions (damage, death, refused hits).
 ## Explosions, projectiles and fire
 
 The server decides them (`romevi-server/src/world/blasts/`, with the hub's side in
-`app/ops/blasts/`); the DLL's side is `romevi-client/src/blasts.rs`, fed by the game hooks (so
+`world/rules/blasts/`); the DLL's side is `romevi-client/src/blasts.rs`, fed by the game hooks (so
 only with `ROMEVI_GAME_HOOKS=1`):
 
 - **Claims.** An explosion the hooks see that was not a server order and not a stand-in's is
