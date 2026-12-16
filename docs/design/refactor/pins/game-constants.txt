@@ -329,12 +329,12 @@ src/entities/spawn/vehicles.rs: const MINUS_ONE_AT_1C: u64 = 0xFFFF_FFFF_0000_00
 src/entities/spawn/vehicles.rs: const CREATE_FLAGS: u64 = 0x10100
 src/entities/spawn/vehicles.rs: const MINUS_ONE_FLOAT_AT_54: u64 = 0xBF80_0000_0000_0000
 src/hooks/decode.rs: const NONE: Entity = Entity { address: 0, kind: None, }
-src/hooks/mod.rs: 0x28
+src/hooks/handlers.rs: 0x28
+src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }
+src/hooks/handlers.rs: const BLAST_NEAR: f32 = 30.0
+src/hooks/handlers.rs: const FIRE_NEAR: f32 = 8.0
+src/hooks/handlers.rs: const BLAST_FRAMES: u64 = 90
 src/hooks/mod.rs: const EVENTS: usize = 1024
-src/hooks/mod.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }
-src/hooks/mod.rs: const BLAST_NEAR: f32 = 30.0
-src/hooks/mod.rs: const FIRE_NEAR: f32 = 8.0
-src/hooks/mod.rs: const BLAST_FRAMES: u64 = 90
 src/hooks/policy.rs: const ALL: Observe = Observe { damage: true, explosion: true, fire: true, projectile: true, shot: true, }
 src/hooks/policy.rs: const PASSES: usize = 256
 src/hooks/sites.rs: 0x172B5C0
