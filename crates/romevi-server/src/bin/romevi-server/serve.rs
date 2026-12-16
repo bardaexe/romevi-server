@@ -11,7 +11,7 @@ use std::{env, path::PathBuf, sync::Arc};
 
 use crate::cli::ServeOptions;
 use crate::keys::{open_accounts, server_identity};
-use romevi_server::identity::auth::portal::DEFAULT_PORTAL;
+use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
 /// The server's name when server.cfg gives none.
 const DEFAULT_NAME: &str = "ROME VI dedicated server";
@@ -25,16 +25,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     };
     info!("server", "reading {}", path.display());
     let mut settings = Settings::load(&path, &romevi_server::console::REGISTRY)?;
-
-    // Sign-in and the license use the same portal.
-    let portal_url = DEFAULT_PORTAL;
-    let Some(key) = settings.license_key.take().map(zeroize::Zeroizing::new) else {
-        bail!(
-            "server.cfg has no license_key: create a server on the ROME VI portal (Servers > New server) and set its key with `set license_key \"romevi_sk_...\"`"
-        );
-    };
-    let license = Arc::new(portal::Portal::new(portal_url, &key)?);
-    drop(key);
+    let license = Arc::new(license(&mut settings)?);
 
     let (listen, warning) = settings.listen();
     if let Some(warning) = warning {
@@ -46,49 +37,24 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_default();
-    std::fs::create_dir_all(&db).with_context(|| format!("making {}", db.display()))?;
-    let profiles = open_accounts(
-        &settings.accounts,
-        &settings.blocked_names,
-        Some(portal_url),
-    )?;
-    let identity = server_identity(profiles.store())?;
+    let (profiles, identity) = profiles_and_identity(&settings, &db)?;
     let server_key = identity.fingerprint();
-    info!("server", "server key {server_key}");
-    if let Some(path) = romevi_quic::keylog::path() {
-        warn!("server", "{}", romevi_quic::keylog::warning(&path));
-    }
 
-    let mut capacity = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
     let hostname = settings
         .hostname
         .clone()
         .unwrap_or_else(|| DEFAULT_NAME.to_owned());
     // The lease comes first: a key runs one server at a time.
-    let mut report = portal::Report {
+    let report = portal::Report {
         hostname: hostname.clone(),
         game_mode: MODE.to_owned(),
         version: romevi_session::VERSION.to_owned(),
         port: listen.port(),
-        max_players: capacity,
+        max_players: settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS),
         key: server_key.to_string(),
     };
-    let lease = portal::open_lease(&license, &report).context("opening the license lease")?;
-    if lease.max_players < capacity {
-        if lease.max_players < 2 {
-            bail!(
-                "the license's plan allows {} players; a server needs 2",
-                lease.max_players
-            );
-        }
-        warn!(
-            "portal",
-            "the license's plan allows {} player slots; server.cfg asked for {capacity}",
-            lease.max_players
-        );
-        capacity = lease.max_players;
-        report.max_players = capacity;
-    }
+    let (lease, report) = lease_within_plan(&license, report)?;
+    let capacity = report.max_players;
     let assets = portal::load_assets(&license).context("loading portal assets")?;
 
     let server = Server::bind_accounts_as(
@@ -100,7 +66,89 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         &identity,
     )
     .with_context(|| format!("starting the dedicated server on UDP {listen}"))?;
-    server.set_name(&hostname)?;
+    configure(&server, &mut settings, &hostname, &lease, assets)?;
+
+    info!(
+        "server",
+        "{hostname} on UDP {} · {capacity} slots",
+        server.local_addr()?
+    );
+    debug!(
+        "player",
+        "profiles in {} · sign-in key {} · accounts from {}",
+        settings.accounts.display(),
+        profiles.public_key(),
+        profiles.portal()
+    );
+    server.set_accounts(profiles);
+    server.keep_lease(Arc::clone(&license), report, lease)?;
+    run_until_stopped(server, license, &db)
+}
+
+/// The portal client with server.cfg's license key, which leaves `settings`. Sign-in and the
+/// license use the same portal.
+fn license(settings: &mut Settings) -> Result<portal::Portal> {
+    let Some(key) = settings.license_key.take().map(zeroize::Zeroizing::new) else {
+        bail!(
+            "server.cfg has no license_key: create a server on the ROME VI portal (Servers > New server) and set its key with `set license_key \"romevi_sk_...\"`"
+        );
+    };
+    portal::Portal::new(DEFAULT_PORTAL, &key)
+}
+
+/// The profile store (with sign-in at the portal) in the folder `db`, made if it is not there,
+/// and the server's identity kept in it (its key is logged).
+fn profiles_and_identity(settings: &Settings, db: &Path) -> Result<(Auth, romevi_quic::Identity)> {
+    std::fs::create_dir_all(db).with_context(|| format!("making {}", db.display()))?;
+    let profiles = open_accounts(
+        &settings.accounts,
+        &settings.blocked_names,
+        Some(DEFAULT_PORTAL),
+    )?;
+    let identity = server_identity(profiles.store())?;
+    info!("server", "server key {}", identity.fingerprint());
+    if let Some(path) = romevi_quic::keylog::path() {
+        warn!("server", "{}", romevi_quic::keylog::warning(&path));
+    }
+    Ok((profiles, identity))
+}
+
+/// The license lease, opened for `report`; the slots `report` asks for are lowered to what the
+/// license's plan allows, which must be a server's 2 at least.
+fn lease_within_plan(
+    license: &portal::Portal,
+    mut report: portal::Report,
+) -> Result<(portal::Lease, portal::Report)> {
+    let lease = portal::open_lease(license, &report).context("opening the license lease")?;
+    if lease.max_players < report.max_players {
+        if lease.max_players < 2 {
+            bail!(
+                "the license's plan allows {} players; a server needs 2",
+                lease.max_players
+            );
+        }
+        warn!(
+            "portal",
+            "the license's plan allows {} player slots; server.cfg asked for {}",
+            lease.max_players,
+            report.max_players
+        );
+        report.max_players = lease.max_players;
+    }
+    Ok((lease, report))
+}
+
+/// Gives the bound server what server.cfg and the lease say: its name, world, slots,
+/// permissions, owner (a warning when the portal names none), variables and resources, and
+/// voice.
+fn configure(
+    server: &Server,
+    settings: &mut Settings,
+    hostname: &str,
+    lease: &portal::Lease,
+    assets: romevi_server::Assets,
+) -> Result<()> {
+    server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
     server.set_slot_limit(lease.max_players);
     // Before any resource can ask who may do what.
@@ -124,28 +172,18 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     if let Some(radius) = settings.voice_radius {
         server.set_voice(radius)?;
     }
-
-    info!(
-        "server",
-        "{hostname} on UDP {} · {capacity} slots",
-        server.local_addr()?
-    );
-    debug!(
-        "player",
-        "profiles in {} · sign-in key {} · accounts from {}",
-        settings.accounts.display(),
-        profiles.public_key(),
-        profiles.portal()
-    );
-    server.set_accounts(profiles);
     if lease.owner.is_none() {
         warn!(
             "admin",
             "the portal did not name this server's owner; only permissions.cfg's admins can run admin commands"
         );
     }
-    server.keep_lease(Arc::clone(&license), report, lease)?;
+    Ok(())
+}
 
+/// Runs `server` with its console (its history in `db`) until the console, Ctrl+C or the window
+/// closing stops it, then closes it once (`Shutdown`); never returns.
+fn run_until_stopped(server: Server, license: Arc<portal::Portal>, db: &Path) -> Result<()> {
     let shutdown = Arc::new(Shutdown {
         resources: server.handle(),
         connections: server.closer(),
