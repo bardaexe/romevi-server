@@ -5,7 +5,6 @@ use romevi_script::{Outbound, Runtime, manifest::Manifest};
 use romevi_session::resource::{self, cache::CachedResource};
 use std::collections::BTreeMap;
 fn bundle(name: &str, script: &str) -> CachedResource { todo!("B-g §10.1 bundle") }
-
 /// A resource is standard Lua 5.4: other dialects' additions are syntax errors.
 #[test]
 fn a_resource_is_standard_lua() {
