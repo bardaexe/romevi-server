@@ -15,3 +15,6 @@ pub(crate) mod streets;
 mod vehicles;
 
 pub(crate) use happenings::told;
+
+#[cfg(test)]
+mod tests;

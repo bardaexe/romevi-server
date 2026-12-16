@@ -1,0 +1,348 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The world's rules alone: no server, no sockets, a fixed moment. Each test calls a
+//! [`World`] method and checks what it decided.
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
+use romevi_script::Blast;
+use romevi_session::entity::{Body, EntityId, Kind};
+use romevi_session::packet::Ambient;
+use romevi_session::resource::Event;
+use romevi_session::state::Sync;
+use romevi_session::{Error, Motion, Player, PlayerId, Transform};
+
+use crate::world::decisions::Decisions;
+use crate::world::entities::limits::Limits;
+use crate::world::entities::{Happening, Lifetimes, Refusal, Removal};
+use crate::world::roster::{GRACE, Requester, Seat};
+use crate::world::routing::Sky;
+use crate::world::rules::blasts::Timing;
+use crate::world::rules::peds::ResourceLimits;
+use crate::world::rules::told;
+use crate::world::streets::Asked;
+use crate::world::vehicles::Pending;
+use crate::world::{Moment, World};
+
+/// A model no game would make, for the tests' entities.
+const MODEL: u64 = 0x0123_4567_89AB_CDEF;
+/// What resources may make, as the owner sets it by default.
+const LIMITS: ResourceLimits = ResourceLimits {
+    entities: 100,
+    peds: 10,
+};
+
+/// A world of the given players, each at their place, connected on connection `id + 100`,
+/// with the current world loaded.
+fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
+    let mut world = World::new();
+    for (id, at) in players {
+        let id = PlayerId::new(*id);
+        world.players.insert(
+            id,
+            Player {
+                id,
+                name: format!("player {}", id.get()),
+                motion: Some(Motion {
+                    sequence: 1,
+                    transform: Some(Transform::new(*at, 0.0).unwrap()),
+                }),
+            },
+        );
+        let mut seat = Seat::new((), connection(id), now);
+        seat.loaded = Some(world.world_epoch);
+        world.seats.insert(id, seat);
+    }
+    world
+}
+
+fn connection(id: PlayerId) -> u64 {
+    id.get() + 100
+}
+
+fn member(id: u64) -> Requester {
+    let id = PlayerId::new(id);
+    Requester {
+        id,
+        connection: connection(id),
+    }
+}
+
+fn moment(now: Instant) -> Moment {
+    Moment {
+        now,
+        clock: 10_000,
+        requires_spawn: false,
+    }
+}
+
+fn names(events: &[(u64, Event)]) -> Vec<&str> {
+    events
+        .iter()
+        .map(|(_, event)| event.name.as_str())
+        .collect()
+}
+
+/// The orders `to` got, by name.
+fn orders_to(decisions: &Decisions, to: u64) -> Vec<&str> {
+    decisions
+        .orders
+        .iter()
+        .filter(|(id, _)| id.get() == to)
+        .map(|(_, event)| event.name.as_str())
+        .collect()
+}
+
+#[test]
+fn fights_a_resource_s_health_of_zero_kills_and_is_ordered_and_told() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let decisions = world.set_player_health(PlayerId::new(1), 0.0, now).unwrap();
+    assert_eq!(orders_to(&decisions, 1), ["romevi:damage"]);
+    assert_eq!(names(&decisions.resources), ["romevi:playerDied"]);
+    assert!(world.seats[&PlayerId::new(1)].standing.dead());
+    // Dead, they are not set again; nobody else is here.
+    assert!(
+        world
+            .set_player_health(PlayerId::new(1), 50.0, now)
+            .is_err()
+    );
+    assert!(
+        world
+            .set_player_health(PlayerId::new(2), 50.0, now)
+            .is_err()
+    );
+}
+
+#[test]
+fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let claim = || crate::world::fights::Claim {
+        seen: 0,
+        weapon: 0,
+        origin: [0.0; 3],
+        direction: [1.0, 0.0, 0.0],
+        hit: None,
+        shooter: None,
+    };
+    let stranger = Requester {
+        id: PlayerId::new(1),
+        connection: 7,
+    };
+    assert!(matches!(
+        world.shot(&stranger, claim(), moment(now), 200),
+        Err(Error::Key)
+    ));
+    let decisions = world.shot(&member(1), claim(), moment(now), 200).unwrap();
+    assert!(decisions.orders.is_empty() && decisions.resources.is_empty());
+}
+
+#[test]
+fn blasts_a_resource_s_explosion_is_shown_near_it_and_told() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [5000.0, 0.0, 0.0])], now);
+    let timing = Timing {
+        moment: moment(now),
+        window: 200,
+    };
+    let blast = Blast::Explode {
+        at: [1.0, 0.0, 0.0],
+        kind: 0,
+        scale: 1.0,
+        owner: None,
+    };
+    let decisions = world.blast_order("arena", blast, timing);
+    assert!(orders_to(&decisions, 1).contains(&"romevi:explosion"));
+    assert!(orders_to(&decisions, 2).is_empty());
+    assert!(names(&decisions.resources).contains(&"romevi:explosion"));
+}
+
+#[test]
+fn vehicles_a_proposal_from_outside_the_world_is_refused_and_one_inside_brings_a_car() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let propose = |player: u64| Pending::Propose {
+        player: PlayerId::new(player),
+        connection: connection(PlayerId::new(player)),
+        reference: 9,
+        model: MODEL,
+        body: Body::at([2.0, 0.0, 0.0], 0.0),
+        seat: romevi_session::DRIVER,
+    };
+    let (asked, refused) = world.ask(propose(2), moment(now));
+    assert!(asked.is_none());
+    assert_eq!(orders_to(&refused, 2), ["romevi:proposal"]);
+    let (asked, decisions) = world.ask(propose(1), moment(now));
+    assert!(decisions.orders.is_empty());
+    let decisions = world.settle(asked.unwrap(), false, moment(now));
+    assert_eq!(orders_to(&decisions, 1), ["romevi:proposal"]);
+    assert!(names(&decisions.resources).contains(&"romevi:entityCreated"));
+    assert_eq!(world.entities_of(Kind::Vehicle).len(), 1);
+}
+
+#[test]
+fn peds_made_within_the_resource_s_limits_and_groups_go_to_every_game() {
+    let now = Instant::now();
+    let mut world = world(&[], now);
+    let (_, decisions) = world
+        .create_ped("gang", MODEL, ([0.0; 3], 0.0), LIMITS)
+        .unwrap();
+    assert_eq!(names(&decisions.resources), ["romevi:entityCreated"]);
+    let none = ResourceLimits {
+        entities: 100,
+        peds: 1,
+    };
+    assert!(matches!(
+        world.create_ped("gang", MODEL, ([0.0; 3], 0.0), none),
+        Err(Refusal::Limit)
+    ));
+    let (_, decisions) = world.add_group("ballas").unwrap();
+    assert_eq!(decisions.everyone.len(), 1);
+    // The same group again changes nothing.
+    let (_, decisions) = world.add_group("ballas").unwrap();
+    assert!(decisions.everyone.is_empty());
+}
+
+#[test]
+fn objects_a_door_is_its_resource_s_and_removed_once() {
+    let now = Instant::now();
+    let mut world = world(&[], now);
+    let door = (77, MODEL, [0.0; 3]);
+    let (id, _) = world.add_door("doors", door, LIMITS).unwrap();
+    assert!(matches!(
+        world.add_door("other", door, LIMITS),
+        Err(Refusal::Taken)
+    ));
+    assert_eq!(world.door_locked(77), Some(false));
+    world.lock_door(77, true).unwrap();
+    assert_eq!(world.door_locked(77), Some(true));
+    let removed = world.remove_door(77).unwrap();
+    assert!(names(&removed.resources).contains(&"romevi:entityRemoved"));
+    assert!(world.remove_door(77).is_none());
+    assert!(world.entities.get(id).is_none());
+}
+
+#[test]
+fn streets_a_model_kept_out_is_refused_as_the_resources_refusal() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    world.set_street_model_allowed("traffic", Some(MODEL), false);
+    let asked = Asked {
+        player: PlayerId::new(1),
+        connection: connection(PlayerId::new(1)),
+        proposals: vec![Ambient {
+            reference: 4,
+            kind: Kind::Ped.code(),
+            model: MODEL,
+            position: [3.0, 0.0, 0.0],
+            rotation: [0.0; 3],
+            velocity: [0.0; 3],
+            engine: 200.0,
+            body: 0.0,
+            flags: 0,
+            seat: None,
+            appearance: Default::default(),
+        }],
+    };
+    assert!(world.street_events(&asked).is_empty());
+    let decisions = world.settle_street(asked, &BTreeSet::new(), Limits::default(), moment(now));
+    assert_eq!(orders_to(&decisions, 1), ["romevi:street"]);
+    let answer = &decisions.orders[0].1.args[0];
+    assert_eq!(answer["refused"][0][0], 4);
+    assert_eq!(answer["refused"][0][1], Refusal::Resource as u32);
+    // Let back, it is no longer refused by model.
+    world.set_street_model_allowed("traffic", None, true);
+    assert!(!world.street_model_refused(MODEL));
+}
+
+#[test]
+fn buckets_a_player_moved_is_sent_their_world_and_a_closed_bucket_is_told() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let sky = (Sky::NOON, now);
+    let moved = world.set_player_bucket(PlayerId::new(1), 5, sky).unwrap();
+    assert_eq!(moved.worlds, [PlayerId::new(1)]);
+    assert_eq!(world.player_bucket(PlayerId::new(1)), Some(5));
+    assert!(world.set_player_bucket(PlayerId::new(9), 5, sky).is_none());
+    let (open, closed) = world.delete_bucket(5, sky).unwrap();
+    assert!(open);
+    assert_eq!(closed.worlds, [PlayerId::new(1)]);
+    assert_eq!(names(&closed.resources), ["routingBucketClosed"]);
+    assert_eq!(world.player_bucket(PlayerId::new(1)), Some(0));
+    assert!(world.delete_bucket(0, sky).is_err());
+}
+
+#[test]
+fn buckets_an_idle_bucket_closes_after_its_time() {
+    let now = Instant::now();
+    let mut world = world(&[], now);
+    world.set_bucket_lockdown(3, crate::world::routing::Lockdown::Strict, (Sky::NOON, now));
+    let idle = Some(Duration::from_secs(60));
+    // Its time counts from when it was first seen empty.
+    let first = world.close_idle_buckets(idle, (Sky::NOON, now));
+    assert!(first.resources.is_empty());
+    let early = world.close_idle_buckets(idle, (Sky::NOON, now + Duration::from_secs(30)));
+    assert!(early.resources.is_empty());
+    let late = world.close_idle_buckets(idle, (Sky::NOON, now + Duration::from_secs(61)));
+    assert_eq!(names(&late.resources), ["routingBucketClosed"]);
+}
+
+#[test]
+fn seats_a_seat_left_is_kept_for_the_grace_and_then_freed() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let one = PlayerId::new(1);
+    world.seats.get_mut(&one).unwrap().left = Some(now);
+    world.expire(now + GRACE - Duration::from_secs(1));
+    assert!(world.seats.contains_key(&one) && world.players.contains_key(&one));
+    world.expire(now + GRACE);
+    assert!(!world.seats.contains_key(&one) && !world.players.contains_key(&one));
+    assert_eq!(world.name(one), "player 1");
+}
+
+#[test]
+fn sync_of_an_old_world_keeps_nothing_and_a_stranger_s_is_refused() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let sync = |epoch| Sync {
+        epoch,
+        sequence: 2,
+        ack: 0,
+        base: 0,
+        sample: None,
+        reports: Vec::new(),
+    };
+    let old = sync(world.world_epoch.wrapping_add(1));
+    let synced = world
+        .take_sync(PlayerId::new(1), &old, moment(now), Lifetimes::default)
+        .unwrap();
+    assert!(synced.death.is_none() && synced.view.candidates.is_empty());
+    assert!(synced.decisions.resources.is_empty());
+    assert_eq!(world.players[&PlayerId::new(1)].motion.unwrap().sequence, 1);
+    let current = sync(world.world_epoch);
+    world
+        .take_sync(PlayerId::new(1), &current, moment(now), Lifetimes::default)
+        .unwrap();
+    assert_eq!(world.players[&PlayerId::new(1)].motion.unwrap().sequence, 2);
+    assert!(matches!(
+        world.take_sync(PlayerId::new(2), &current, moment(now), Lifetimes::default),
+        Err(Error::Key)
+    ));
+}
+
+#[test]
+fn happenings_a_removal_is_told_to_the_resources() {
+    let mut decisions = Decisions::default();
+    let number = u64::from(romevi_session::entity::ENTITY_BASE);
+    let entity = EntityId::new(number).unwrap();
+    let removed = Happening::Removed {
+        entity,
+        reason: Removal::Deleted,
+    };
+    told(vec![removed], &mut decisions);
+    assert_eq!(names(&decisions.resources), ["romevi:entityRemoved"]);
+    assert_eq!(decisions.resources[0].1.args[0]["entity"], number);
+    assert!(decisions.orders.is_empty());
+}
