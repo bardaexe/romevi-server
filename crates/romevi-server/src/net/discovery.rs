@@ -21,7 +21,7 @@ impl Hub {
 
     /// The public facts: what `PUBLIC 1` answers, and what the launcher and the portal lease
     /// read.
-    pub(super) fn public_info(&self) -> Result<Info, Error> {
+    pub(crate) fn public_info(&self) -> Result<Info, Error> {
         let players = {
             let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
             lobby

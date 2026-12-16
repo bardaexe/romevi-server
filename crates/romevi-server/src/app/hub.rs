@@ -6,9 +6,9 @@
 use crate::{
     app::{Lobby, Seat, catalog},
     identity::{auth, launcher, moderation},
-    net::{connection::Links, load::Load},
+    net::{connection::Links, load::Load, voice},
     portal::profiles,
-    resources, voice,
+    resources,
     world::{self, Moment},
 };
 use romevi_quic::{Close, Endpoint, Fingerprint};

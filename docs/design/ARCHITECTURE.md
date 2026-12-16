@@ -339,7 +339,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/lib.rs`: `serve_listen`, `serve_pushes`, `push_world`, `WorldSent`, `CLOCK_EVERY` | `src/net/push.rs` |
 | `romevi-server/src/lib.rs`: `serve_files`, `files_request`, `blob`, `FilesAnswer`, `FilesOpen` | `src/net/files.rs` |
 | `romevi-server/src/lib.rs`: `Load` | `src/net/load.rs` |
-| `romevi-server/src/lib.rs`: `MAX_SYNC` | `src/datagrams.rs` |
+| `romevi-server/src/lib.rs`: `MAX_SYNC` | `src/datagrams.rs`, then `src/net/datagrams.rs` |
 | `romevi-server/src/lib.rs`: `key_matches` | `src/token.rs` |
 | `romevi-server/src/lobby_tests.rs`, `quic_tests.rs`, `stream_tests.rs` | `src/net/tests/lobby.rs`, `quic.rs`, `stream.rs` |
 | `romevi-server/src/console.rs`: `Catalog`, `ResourceState`, `State` | `src/app/catalog.rs` (still `romevi_server::console::{Catalog, ResourceState, State}`) |
@@ -506,6 +506,9 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/resources/tests.rs` (`Fixture`, `grant`, `SEEN`, `seen`, `seen_named`, `player`, `game_frame`) | stays: what the resources' tests share |
 | `romevi-server/src/resources/tests.rs` (the tests) | by subject: `src/resources/host/{lifecycle,commands,presence,players,frames,outbound}_tests.rs`, `src/resources/api/{vehicle,streets,ped,database}/tests.rs`, `api/player/health_tests.rs`, `api/bucket/calls_tests.rs`, `src/resources/thread_tests.rs` |
 | `romevi-server/src/surface.rs` (the typed tables and probes the reference reads) | `src/reference.rs` (`romevi_server::reference`) |
+| `romevi-server/src/datagrams.rs`, `src/datagrams/tests.rs` | `src/net/datagrams.rs`, `src/net/datagrams/tests.rs` |
+| `romevi-server/src/discovery.rs` (`romevi_server::discovery`, which named no item: the `Server` and `Hub` methods stay as they are) | `src/net/discovery.rs` |
+| `romevi-server/src/voice.rs`, `src/voice/relay.rs`, `src/voice/relay/tests.rs`, `src/voice/stream_tests.rs` | `src/net/voice.rs`, `src/net/voice/...` |
 | `romevi-api/src/facts.rs`: `event_names`, `literals`, `without_tests`, `source` (event names scanned out of every `.rs` of the server and the runtime) | `romevi_server::reference::events` (the world's `world::EVENTS` and the script host's `resources::EVENTS`, lists of the constants) and `romevi_script::reference::EVENTS`; a test in `src/reference.rs` scans the server's source so a name written by hand cannot be left out |
 | `romevi-api`: `romevi_script::surface::{ClassRecord, Global, in_game, in_game_records, baseline_server, baseline_game}`, `romevi_script::manifest::KEYS` | `romevi_script::reference` (`MANIFEST_KEYS`, `EVENTS`, and the probes re-exported) |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |

@@ -25,7 +25,7 @@ const GAP: Duration = Duration::from_millis(50);
 const POLL: Duration = Duration::from_secs(1);
 
 /// A seat's syncs: the newest sequence taken, and when the next may be taken.
-pub(super) struct Peer {
+pub(crate) struct Peer {
     last: Option<u32>,
     next: Instant,
 }

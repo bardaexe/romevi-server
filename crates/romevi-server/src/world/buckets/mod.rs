@@ -7,7 +7,7 @@
 //!   other bucket (a `u32`) is open as soon as a player or an entity is put in it, or a resource
 //!   sets one of its settings.
 //! - **Everything is per bucket.** A player is sent only the players of their bucket (`views`)
-//!   and hears only their voices (`voice`); a vehicle, ped or object is in one bucket, seen,
+//!   and hears only their voices (`net::voice`); a vehicle, ped or object is in one bucket, seen,
 //!   simulated, sat in and taken only by players in it (`entities`, `props`); each bucket has its
 //!   own street cells (`streets`); hits, explosions and fire reach only within a bucket
 //!   (`referee`, `blasts`).

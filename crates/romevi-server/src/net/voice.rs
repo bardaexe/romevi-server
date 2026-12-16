@@ -20,7 +20,7 @@ use romevi_voice::VoiceError;
 
 mod relay;
 use relay::Presence;
-pub(super) use relay::Relay;
+pub(crate) use relay::Relay;
 
 /// The setting of voice: how far voices carry (kept by the reader as server.cfg gives it, and
 /// by the relay).
@@ -87,7 +87,7 @@ impl Hub {
     /// One voice stream for the seat `link` holds: `VOICEJOINED <id>`, then one answer to each
     /// request until the game ends the stream (whose error is returned as it is) or its seat
     /// is no longer this connection's.
-    pub(super) fn serve_voice<S: Duplex>(
+    pub(crate) fn serve_voice<S: Duplex>(
         &self,
         mut wire: Wire<S>,
         hello: &str,

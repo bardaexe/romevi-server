@@ -4,9 +4,8 @@
 //! The server: how it is started ([`ServerOptions`]), bound, run and closed ([`Closer`]).
 use crate::{
     app::{Hub, Lobby},
-    datagrams,
     identity::auth,
-    net::{accept::accept, connection::word, load::Load},
+    net::{accept::accept, connection::word, datagrams, load::Load},
     world,
 };
 use romevi_quic::{Close, Endpoint, Fingerprint, Identity};
