@@ -8,7 +8,7 @@
 use crate::app::{Arrival, Hub, Requester};
 use romevi_session::{
     Error,
-    datagram::{self, Packet},
+    datagram::{self, Answer},
 };
 use std::{
     sync::Arc,
@@ -63,6 +63,8 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
     thread::Builder::new()
         .name("romevi-state".into())
         .spawn(move || {
+            // Every answer's datagrams are written into this one buffer.
+            let mut answer = Answer::default();
             loop {
                 let (connection, bytes) = match endpoint.recv_datagram(Some(Instant::now() + POLL))
                 {
@@ -88,11 +90,14 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                     id,
                     connection: number,
                 };
-                let Ok(parts) = shared.datagram_answer(&member, &bytes, Instant::now()) else {
+                if shared
+                    .answer_datagram(&member, &bytes, Instant::now(), &mut answer)
+                    .is_err()
+                {
                     continue;
-                };
-                for part in parts {
-                    if connection.send_datagram(&part).is_err() {
+                }
+                for part in answer.parts() {
+                    if connection.send_datagram(part).is_err() {
                         break;
                     }
                 }
@@ -102,13 +107,15 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
 }
 
 impl Hub {
-    /// A datagram of `member`'s connection: a sync, answered with the member's view in parts.
-    pub(crate) fn datagram_answer(
+    /// A datagram of `member`'s connection: a sync, answered with the member's view in parts,
+    /// written into `answer` in place of the last answer's.
+    pub(crate) fn answer_datagram(
         &self,
         member: &Requester,
         bytes: &[u8],
         now: Instant,
-    ) -> Result<Vec<Vec<u8>>, Error> {
+        answer: &mut Answer,
+    ) -> Result<(), Error> {
         let packet = datagram::decode(bytes)?;
         if packet.lane != datagram::MOTION
             || packet.response
@@ -128,25 +135,20 @@ impl Hub {
         if view.len() > romevi_session::FRAME_LIMIT {
             return Err(Error::BadFrame);
         }
-        let chunks: Vec<&[u8]> = if view.is_empty() {
-            vec![&[]]
-        } else {
-            view.chunks(datagram::CHUNK).collect()
-        };
-        let count = u8::try_from(chunks.len()).unwrap_or(u8::MAX);
-        chunks
-            .into_iter()
-            .enumerate()
-            .map(|(part, payload)| {
-                datagram::encode(&Packet {
-                    lane: packet.lane,
-                    response: true,
-                    sequence: packet.sequence,
-                    part: u8::try_from(part).unwrap_or(u8::MAX),
-                    count,
-                    payload,
-                })
-            })
-            .collect()
+        answer.write(packet.lane, packet.sequence, &view)
+    }
+
+    /// [`Hub::answer_datagram`] into an answer of its own, each datagram its own bytes: for the
+    /// tests.
+    #[cfg(test)]
+    pub(crate) fn datagram_answer(
+        &self,
+        member: &Requester,
+        bytes: &[u8],
+        now: Instant,
+    ) -> Result<Vec<Vec<u8>>, Error> {
+        let mut answer = Answer::default();
+        self.answer_datagram(member, bytes, now, &mut answer)?;
+        Ok(answer.parts().map(<[u8]>::to_vec).collect())
     }
 }

@@ -482,7 +482,12 @@ romevi-script-plugin: SAFETY: the runtime passes live, disjoint buffers of these
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-server: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-session: blocks 0, unsafe fn 0, unsafe impl 0
+romevi-session: blocks 4, unsafe fn 4, unsafe impl 1
+romevi-session: SAFETY: every call goes to `System` with the caller's arguments unchanged.
+romevi-session: SAFETY: the caller's contract is `System`'s.
+romevi-session: SAFETY: the caller's contract is `System`'s.
+romevi-session: SAFETY: the caller's contract is `System`'s.
+romevi-session: SAFETY: the caller's contract is `System`'s.
 romevi-voice: blocks 25, unsafe fn 0, unsafe impl 0
 romevi-voice: SAFETY: `device` and `format` outlive the call; the event outlives the device.
 romevi-voice: SAFETY: `header` points into a live, 8-aligned header array; the flag sits at an aligned offset within it.
