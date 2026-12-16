@@ -120,7 +120,7 @@ impl Hub {
                 });
             }
         }
-        happenings.extend(self.maintain_entities(lobby, now));
+        happenings.extend(lobby.maintain_entities(now, requires_spawn, || self.lifetimes()));
 
         let at = if seeing { lobby.pose(id) } else { None };
         let bucket = lobby.entities.routing.bucket_of(id);

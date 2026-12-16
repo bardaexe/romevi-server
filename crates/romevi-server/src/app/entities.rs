@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What resources read and change of an entity directly, under the world's lock: nothing to
-//! decide or tell, so no `World` rule.
+//! What resources read and change of an entity directly, under the world's lock (nothing to
+//! decide or tell, so no `World` rule), and an entity deleted.
 use romevi_session::PlayerId;
 #[cfg(test)]
 use romevi_session::entity::Kind;
@@ -56,5 +56,17 @@ impl Hub {
     /// The vehicle and seat `player` has.
     pub(crate) fn vehicle_of(&self, player: PlayerId) -> Option<(EntityId, i8)> {
         self.world(|world| world.entities.seat_of(player))
+    }
+
+    /// `DeleteEntity`: whether it was there.
+    pub(crate) fn delete_entity(&self, id: EntityId) -> bool {
+        self.decide(|world| world.delete_entity(id).ok_or(()))
+            .is_ok()
+    }
+
+    /// Every entity of `kind`, by id.
+    #[cfg(test)]
+    pub(crate) fn entities_of(&self, kind: Kind) -> Vec<EntityId> {
+        self.world(|world| world.entities_of(kind))
     }
 }

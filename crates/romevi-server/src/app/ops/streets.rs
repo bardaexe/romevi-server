@@ -162,8 +162,8 @@ impl Hub {
         let mut answers = Vec::new();
         if !kept.is_empty() {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            let at = self
-                .member_at(&lobby, asked.player, asked.connection)
+            let at = lobby
+                .member_at(asked.player, asked.connection, self.requires_spawn())
                 .ok()
                 .flatten()
                 .filter(|_| limits.on());

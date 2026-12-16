@@ -475,7 +475,7 @@ fn vehicles(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
             if read(&w, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
                 return Ok(GONE);
             }
-            Ok(answer(server(&w)?.wreck_vehicle(id)))
+            Ok(answer(server(&w)?.decide(|world| world.wreck_vehicle(id))))
         })?,
     )?;
     let w = world.clone();

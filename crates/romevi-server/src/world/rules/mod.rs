@@ -7,7 +7,9 @@
 pub(crate) mod blasts;
 mod fights;
 mod happenings;
+mod objects;
 mod peds;
 mod seats;
+mod vehicles;
 
 pub(crate) use happenings::told;

@@ -502,9 +502,10 @@ fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
         .shared
         .create_vehicle("test", 0x0123_4567, &Body::at([5.0, 0.0, 0.0], 0.0))
         .unwrap();
+    let (now, spawn) = (Instant::now(), server.shared.requires_spawn());
     server
         .shared
-        .put_in_vehicle(thrower.player_id, car, DRIVER)
+        .decide(|world| world.put_in_vehicle(thrower.player_id, (car, DRIVER), now, spawn))
         .unwrap();
     let generation = server.shared.with_entity(car, |e| e.generation).unwrap();
     let blown = |vehicle: u64| {

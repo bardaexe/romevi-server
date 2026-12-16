@@ -7,7 +7,9 @@ use romevi_session::PlayerId;
 use romevi_session::entity::{ObjectDetail, Role, object_flag};
 
 use super::*;
+use crate::world::decisions::Decisions;
 use crate::world::entities::Happening;
+use crate::world::objects::answer;
 use crate::{Server, ServerOptions};
 
 fn server() -> Server {
@@ -42,7 +44,7 @@ fn a_taken_pickup_is_hidden_then_comes_back_after_its_time() {
     let now = Instant::now();
     let mut lobby = shared.lobby.lock().unwrap();
     let mut decisions = Decisions::default();
-    taken(&mut lobby, PlayerId::new(1), pickup, now, &mut decisions);
+    lobby.taken(PlayerId::new(1), pickup, now, &mut decisions);
     assert_eq!(decisions.resources.len(), 1, "resources hear who took it");
     let hidden = |lobby: &crate::app::Lobby| {
         lobby
@@ -54,7 +56,7 @@ fn a_taken_pickup_is_hidden_then_comes_back_after_its_time() {
     assert!(hidden(&lobby));
     // Hidden, it cannot be taken again.
     assert_eq!(
-        may_take(&lobby, PlayerId::new(2), pickup, Some([0.0; 3])),
+        lobby.may_take(PlayerId::new(2), pickup, Some([0.0; 3])),
         Err(Refusal::Taken)
     );
     let early = lobby

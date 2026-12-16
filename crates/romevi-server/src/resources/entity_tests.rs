@@ -531,7 +531,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         crate::world::peds::left_vehicle(guard, car, 1).unwrap().1,
         0,
     );
-    shared.wreck_vehicle(car).unwrap();
+    shared.decide(|world| world.wreck_vehicle(car)).unwrap();
     told(
         &mut world,
         event("romevi:vehicleDestroyed", json!({"vehicle": n(car)})),

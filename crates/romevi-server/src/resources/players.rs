@@ -350,9 +350,10 @@ fn seats(
             ) else {
                 return Ok(gone);
             };
-            Ok(super::entity_api::answer(
-                shared.put_in_vehicle(id, vehicle, seat),
-            ))
+            let (now, requires_spawn) = (std::time::Instant::now(), shared.requires_spawn());
+            Ok(super::entity_api::answer(shared.decide(|world| {
+                world.put_in_vehicle(id, (vehicle, seat), now, requires_spawn)
+            })))
         })?,
     )?;
     let w = world.clone();
@@ -362,9 +363,11 @@ fn seats(
             let Some((id, shared)) = player(id).zip(w.upgrade()) else {
                 return Ok(false);
             };
-            Ok(shared
-                .vehicle_of(id)
-                .is_some_and(|(vehicle, _)| shared.take_out_of_vehicle(id, vehicle)))
+            Ok(shared.vehicle_of(id).is_some_and(|(vehicle, _)| {
+                shared
+                    .decide(|world| world.take_out_of_vehicle(id, vehicle).ok_or(()))
+                    .is_ok()
+            }))
         })?,
     )?;
     Ok(())

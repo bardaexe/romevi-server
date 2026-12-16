@@ -107,18 +107,6 @@ impl Hub {
         }
     }
 
-    /// Every entity of `kind`, by id.
-    #[cfg(test)]
-    pub(crate) fn entities_of(&self, kind: Kind) -> Vec<EntityId> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby
-            .entities
-            .all()
-            .filter(|entity| entity.kind == kind)
-            .map(|entity| entity.id)
-            .collect()
-    }
-
     /// Change what the server decided of ped `id`.
     pub(crate) fn set_ped(
         &self,

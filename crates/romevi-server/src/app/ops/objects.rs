@@ -3,85 +3,13 @@
 
 //! Objects that resources create, the hub's side (`world::objects` names the pickups' events):
 //! props, doors and pickups made, locked and taken.
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, ObjectDetail, Role, object_flag};
-use romevi_session::resource::Event;
-use romevi_session::{Error, PlayerId};
-use serde_json::json;
 
-use crate::app::{Hub, Lobby, Requester};
-use crate::world::decisions::Decisions;
-use crate::world::entities::{self, Refusal};
-use crate::world::objects::{COLLECTED, MAX_RESPAWN, PICKUP_REACH, answer};
-use crate::world::vehicles::Pending;
-
-/// Whether `player`, at `at`, may take pickup `entity` now.
-pub(crate) fn may_take(
-    lobby: &Lobby,
-    player: PlayerId,
-    entity: EntityId,
-    at: Option<[f32; 3]>,
-) -> Result<(), Refusal> {
-    let pickup = lobby
-        .entities
-        .get(entity)
-        .filter(|e| e.object().is_some_and(|o| o.role == Role::Pickup))
-        // A pickup of another routing bucket is not in this player's world.
-        .filter(|e| e.bucket == lobby.entities.routing.bucket_of(player))
-        .ok_or(Refusal::Unknown)?;
-    if pickup
-        .object()
-        .is_some_and(|o| o.flags & object_flag::HIDDEN != 0)
-    {
-        return Err(Refusal::Taken);
-    }
-    if lobby
-        .seats
-        .get(&player)
-        .is_none_or(|seat| seat.standing.dead())
-    {
-        return Err(Refusal::Absent);
-    }
-    let at = at.ok_or(Refusal::Absent)?;
-    if entities::distance(at, pickup.position()) > PICKUP_REACH {
-        return Err(Refusal::TooFar);
-    }
-    Ok(())
-}
-
-/// `player` has pickup `entity`: hidden for everyone until it comes back.
-pub(crate) fn taken(
-    lobby: &mut Lobby,
-    player: PlayerId,
-    entity: EntityId,
-    now: Instant,
-    decisions: &mut Decisions,
-) {
-    let Some(pickup) = lobby.entities.get_mut(entity) else {
-        return;
-    };
-    let model = pickup.model;
-    pickup.pickup.taken = Some(now);
-    if let Detail::Object(object) = &mut pickup.detail {
-        object.flags |= object_flag::HIDDEN;
-    }
-    info!(
-        "pickup",
-        "{} took pickup {entity} · #{}",
-        lobby.name(player),
-        player.get()
-    );
-    if let Some(answer) = answer(entity, None) {
-        decisions.order([player], &answer);
-    }
-    if let Ok(event) = Event::new(
-        COLLECTED,
-        vec![json!({"pickup": entity.get(), "model": model as i64})],
-    ) {
-        decisions.resources.push((player.get(), event));
-    }
-}
+use crate::app::Hub;
+use crate::world::entities::Refusal;
+use crate::world::objects::MAX_RESPAWN;
 
 impl Hub {
     /// `CreateObject` and the like: an object for `role` at `at`, made by `resource`. A
@@ -155,7 +83,10 @@ impl Hub {
             let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             lobby.entities.door(hash)
         };
-        id.is_some_and(|id| self.delete_entity(id))
+        id.is_some_and(|id| {
+            self.decide(|world| world.delete_entity(id).ok_or(()))
+                .is_ok()
+        })
     }
 
     /// Whether door `hash` is locked; none when the door system has no such door.
@@ -201,22 +132,6 @@ impl Hub {
                 }
             }
         })
-    }
-
-    /// `pickup.take` from `member`'s game: checked, put to the resources, settled.
-    pub(crate) fn take_pickup(&self, member: &Requester, entity: u32) -> Result<(), Error> {
-        let id = EntityId::new(u64::from(entity)).ok_or(Error::BadFrame)?;
-        let model = {
-            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby.entities.get(id).map_or(0, |entity| entity.model)
-        };
-        self.ask(Pending::Pickup {
-            player: member.id,
-            connection: member.connection,
-            entity: id,
-            model,
-        });
-        Ok(())
     }
 }
 
