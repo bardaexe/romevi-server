@@ -12,6 +12,8 @@ on:
     paths:
       - crates/romevi-server/**
       - crates/romevi-session/**
+      - crates/romevi-natives/**
+      - crates/romevi-link/**
       - crates/romevi-quic/**
       - crates/romevi-script/**
       - crates/romevi-script-loader/**

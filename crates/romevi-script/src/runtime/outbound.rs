@@ -138,7 +138,7 @@ pub enum Outbound {
 /// The game an in-game function runs in.
 pub trait Game: Send + Sync {
     /// Run the native registered as `hash`, with arguments in the wire form of
-    /// `romevi_session::natives`, for a script of `resource`: its results, or why not.
+    /// `romevi_natives`, for a script of `resource`: its results, or why not.
     fn invoke(
         &self,
         resource: &str,

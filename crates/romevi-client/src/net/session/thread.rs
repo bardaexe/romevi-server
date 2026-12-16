@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use romevi_session::Connection;
-use romevi_session::quic::{Fingerprint, Trust};
+use romevi_link::Connection;
+use romevi_link::quic::{Fingerprint, Trust};
 
 use crate::net::reconnect::{self, Next, Way, Window};
 use crate::platform::launcher::{self, Link};
@@ -90,8 +90,8 @@ impl Session {
             launcher::Error::Refused(reason) if !reason.is_empty() => reason,
             _ => launcher::REQUIRED.to_string(),
         })?;
-        if let Some(path) = romevi_session::quic::keylog::path() {
-            tracing::warn!("{}", romevi_session::quic::keylog::warning(&path));
+        if let Some(path) = romevi_link::quic::keylog::path() {
+            tracing::warn!("{}", romevi_link::quic::keylog::warning(&path));
         }
         let mut connection = seat.enter(joined).map_err(|error| match error {
             Entry::Trust(message) => message,

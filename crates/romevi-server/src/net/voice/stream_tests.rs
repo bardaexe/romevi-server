@@ -5,10 +5,8 @@
 use std::{sync::Arc, thread};
 
 use crate::{Server, ServerOptions, net::Link};
-use romevi_session::{
-    Error, PLAYER_ROLE, VERSION, Wire,
-    memory::{self, Pipe},
-};
+use romevi_link::memory::{self, Pipe};
+use romevi_session::{Error, PLAYER_ROLE, VERSION, Wire};
 
 fn server() -> Server {
     Server::bind(ServerOptions {

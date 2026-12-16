@@ -144,7 +144,7 @@ fn fight_rules_and_teams_reach_the_referee() {
         rules,
         [
             FightRule::WeaponDamage {
-                weapon: romevi_session::natives::joaat("WEAPONSPEC_TEST"),
+                weapon: romevi_natives::joaat("WEAPONSPEC_TEST"),
                 damage: Some(40.0)
             },
             FightRule::WeaponDamage {
@@ -275,7 +275,7 @@ fn world_rules_and_orders_reach_the_blast_referee_and_resources_hear_of_blasts()
                 radius: None
             },
             Blast::ProjectileAllowed {
-                weapon: Some(romevi_session::natives::joaat("WEAPONSPEC_TEST")),
+                weapon: Some(romevi_natives::joaat("WEAPONSPEC_TEST")),
                 allowed: false
             },
             Blast::ProjectileAllowed {

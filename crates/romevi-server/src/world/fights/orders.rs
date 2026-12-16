@@ -92,10 +92,7 @@ mod tests {
     #[test]
     fn the_server_names_the_part_from_the_tag_alone() {
         assert_eq!(super::part(SKEL_HEAD), "head");
-        assert_eq!(
-            super::part(romevi_session::natives::joaat("SKEL_L_Calf")),
-            "leftLeg"
-        );
+        assert_eq!(super::part(romevi_natives::joaat("SKEL_L_Calf")), "leftLeg");
         // None, the root, and a tag that is no bone of this game's ped skeleton: no part.
         for unknown in [0, 0x6686_685C, 31086, u32::MAX] {
             assert_eq!(super::part(unknown), serde_json::Value::Null, "{unknown}");

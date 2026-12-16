@@ -235,14 +235,12 @@ pub(super) fn pure(lua: &Lua, primitives: &Table) -> mlua::Result<()> {
     )?;
     primitives.set(
         "hashOf",
-        lua.create_function(|_, name: mlua::String| {
-            Ok(romevi_session::natives::joaat(&name.to_str()?))
-        })?,
+        lua.create_function(|_, name: mlua::String| Ok(romevi_natives::joaat(&name.to_str()?)))?,
     )?;
     primitives.set(
         "modelKey",
         lua.create_function(|_, name: mlua::String| {
-            Ok(romevi_session::natives::model_key(&name.to_str()?) as i64)
+            Ok(romevi_natives::model_key(&name.to_str()?) as i64)
         })?,
     )
 }

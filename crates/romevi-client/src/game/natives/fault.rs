@@ -3,11 +3,9 @@
 
 //! A native that faults ends the game, naming whose call it was and what it was given.
 
+use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::sync::Mutex;
-
-use romevi_session::natives;
-use serde_json::Value;
 
 use super::execute::FRAMEWORK;
 
@@ -20,7 +18,7 @@ thread_local! {
     pub(super) static RUNNING: RefCell<&'static str> = const { RefCell::new(FRAMEWORK) };
     /// The call in the game now on this thread, for [`native_fault`]: the native and its wire
     /// arguments, set by [`execute`] around the call only (both live on its frame for that long).
-    pub(super) static CALLING: Cell<Option<(*const natives::Native, *const [Value])>> = const { Cell::new(None) };
+    pub(super) static CALLING: Cell<Option<(*const romevi_natives::Native, *const [Value])>> = const { Cell::new(None) };
 }
 
 /// The leaked name of `resource`, the same each time.
@@ -69,7 +67,7 @@ const SHOWN_IN_HEX: u64 = 0xFFFF;
 
 /// `NAME(name = value, …)`: a native and its wire arguments, for the log. Big numbers are shown
 /// in hex too (a 64-bit item, a key).
-pub(crate) fn described(native: &natives::Native, args: &[Value]) -> String {
+pub(crate) fn described(native: &romevi_natives::Native, args: &[Value]) -> String {
     let value = |value: &Value| match value {
         Value::Number(number) => match number.as_i64() {
             Some(whole) if whole.unsigned_abs() > SHOWN_IN_HEX => {
@@ -106,7 +104,7 @@ fn fault_ending(
     held: romevi_game::lock::Held,
 ) -> crate::platform::fatal::Ending {
     let native = match id {
-        Some(id) => natives::table()
+        Some(id) => romevi_natives::table()
             .by_hash(id)
             .map_or_else(|| format!("{id:#018X}"), |native| native.name.to_owned()),
         None => "the game's lookup of an entity's script value".to_owned(),
@@ -144,7 +142,10 @@ fn fault_ending(
 
 /// Why the game did not run `native`, for the server; a fault is logged here too (one reaches
 /// here only when no fault handler is set: the handler ends the game first).
-pub(crate) fn faulted(native: &natives::Native, refused: romevi_game::natives::Refused) -> String {
+pub(crate) fn faulted(
+    native: &romevi_natives::Native,
+    refused: romevi_game::natives::Refused,
+) -> String {
     if let romevi_game::natives::Refused::Faulted(fault, held) = refused {
         tracing::error!(
             "native {} failed with {fault} (lock: {held:?})",
@@ -166,7 +167,7 @@ mod tests {
             code: 0xC000_0005,
             at: 0x1_44AA_D563,
         };
-        let native = natives::table()
+        let native = romevi_natives::table()
             .find("_INSERT_OUTFIT_COLLECTION_ITEM")
             .unwrap();
         let item = (0x44E2_1C90u64 << 32) | 0x1234_ABCD;
@@ -211,7 +212,7 @@ mod tests {
         assert_eq!(running(), FRAMEWORK);
         assert!(CALLING.with(Cell::get).is_none());
         // Small numbers, negative ones too, are shown as they are.
-        let health = natives::table().find("SET_ENTITY_HEALTH").unwrap();
+        let health = romevi_natives::table().find("SET_ENTITY_HEALTH").unwrap();
         let call = described(health, &[Value::Null, json!(-1), json!(0x1_0000)]);
         assert!(
             call.starts_with("SET_ENTITY_HEALTH(entity = null, healthAmount = -1, ")
@@ -219,7 +220,7 @@ mod tests {
             "{call}"
         );
         // Long arguments are cut.
-        let print = natives::table().find("PRINTSTRING").unwrap();
+        let print = romevi_natives::table().find("PRINTSTRING").unwrap();
         let long = described(print, &[json!("x".repeat(5000))]);
         assert!(long.chars().count() < 80, "{long}");
     }

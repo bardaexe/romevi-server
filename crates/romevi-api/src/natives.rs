@@ -1,9 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's natives, from `crates/romevi-session/data/natives.tsv` as the runtime reads it.
+//! The game's natives, from `crates/romevi-natives/data/natives.tsv` as the runtime reads it.
 use crate::model::{Native, NativeParam, Natives, RefusedName};
-use romevi_session::natives;
 use std::path::Path;
 
 pub const FULLY_DOCUMENTED_RULE: &str = "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs \
@@ -44,7 +43,7 @@ fn unknown(kind: &str) -> bool {
     kind.trim_end_matches('*') == "Any"
 }
 
-pub fn fully_documented(native: &natives::Native) -> bool {
+pub fn fully_documented(native: &romevi_natives::Native) -> bool {
     matches!(
         native.confidence,
         "traced" | "corroborated" | "verified-high" | "verified-medium"
@@ -57,7 +56,7 @@ pub fn fully_documented(native: &natives::Native) -> bool {
 }
 
 pub fn read(root: &Path) -> anyhow::Result<Natives> {
-    let table = natives::table();
+    let table = romevi_natives::table();
     let entries: Vec<Native> = table
         .all()
         .iter()
@@ -73,7 +72,7 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
                 id: format!("ref:native/{}", native.name),
                 name: native.name.to_owned(),
                 namespace: native.namespace.to_owned(),
-                domain: natives::domain_name(native.namespace),
+                domain: romevi_natives::domain_name(native.namespace),
                 hash: format!("0x{:016X}", native.hash),
                 params: native
                     .parameters
@@ -94,7 +93,7 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
         })
         .collect();
     Ok(Natives {
-        source: "crates/romevi-session/data/natives.tsv",
+        source: "crates/romevi-natives/data/natives.tsv",
         count: entries.len(),
         callable: entries.iter().filter(|n| n.refused.is_none()).count(),
         fully_documented_rule: FULLY_DOCUMENTED_RULE,

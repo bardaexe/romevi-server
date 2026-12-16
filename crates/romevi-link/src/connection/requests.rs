@@ -4,11 +4,18 @@
 //! Requests on the control stream and the streams a connection opens.
 
 use super::Connection;
-use crate::{CONNECT_TIMEOUT, Error, FREE_ROAM, Files, FilesLink, Listener, Wire, packet, quic};
+use crate::{
+    FilesLink, Listener, Stream,
+    error::{closed, transport},
+    quic,
+};
+use romevi_session::{
+    CONNECT_TIMEOUT, Error, FREE_ROAM, Files, Snapshot, Wire, packet, parse_snapshot,
+};
 use std::time::Instant;
 
 /// Write a request on a control stream and read the server's answer to it.
-pub(super) fn ask(wire: &mut Wire, request: &str) -> Result<String, Error> {
+pub(crate) fn ask(wire: &mut Wire<Stream>, request: &str) -> Result<String, Error> {
     wire.write(request)?;
     wire.read()
 }
@@ -17,7 +24,7 @@ impl Connection {
     /// Move the connection to a new local port (a new network, a router that forgot it): the
     /// server checks the new path and the seat stays the connection's.
     pub fn rebind(&self) -> Result<(), Error> {
-        Ok(self.quic.endpoint().rebind()?)
+        Ok(self.quic.endpoint().rebind().map_err(transport)?)
     }
 
     /// The server's key, as its connection proved it.
@@ -27,13 +34,13 @@ impl Connection {
 
     /// Why the connection ended, once it has.
     pub fn closed(&self) -> Option<Error> {
-        self.quic.closed().map(Error::from)
+        self.quic.closed().map(closed)
     }
 
     /// Open the files stream: the files of the resources' pages (`UI`, `BLOB`), sent after
     /// everything else on the connection. Open it again after [`Connection::resume`]: a stream
     /// belongs to the connection it was opened on.
-    pub fn files(&self) -> Result<Files, Error> {
+    pub fn files(&self) -> Result<Files<Stream>, Error> {
         self.files_link().open()
     }
 
@@ -45,7 +52,10 @@ impl Connection {
     /// A new stream on this connection for a companion channel (voice): its first line says
     /// what it is, and the seat is the connection's.
     pub fn open_stream(&self) -> Result<quic::Stream, Error> {
-        Ok(self.quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)
+        Ok(self
+            .quic
+            .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
+            .map_err(transport)?)
     }
 
     /// Tell the server the game is in the world of `world_epoch` in free roam, its story ended
@@ -102,5 +112,12 @@ impl Connection {
         Err(frame
             .strip_prefix("ERROR ")
             .map_or(Error::BadFrame, Error::from_code))
+    }
+}
+
+impl Connection {
+    /// The roster as the server has it now (`POLL`, answered `STATE`).
+    pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
+        parse_snapshot(&ask(&mut self.wire, "POLL")?)
     }
 }

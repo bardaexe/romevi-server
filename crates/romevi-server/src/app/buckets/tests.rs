@@ -6,9 +6,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use romevi_link::Connection;
 use romevi_session::entity::{Body, EntityId};
 use romevi_session::packet::ToServer;
-use romevi_session::{Connection, DRIVER, PlayerId, Pushed, Transform, Update};
+use romevi_session::{DRIVER, PlayerId, Pushed, Transform, Update};
 use serde_json::{Value, json};
 
 use super::*;
@@ -214,7 +215,7 @@ impl Game {
 }
 
 /// The next event named `name` on a push stream for which `wanted` holds: its first argument.
-fn next(stream: &romevi_session::Listener, name: &str, wanted: impl Fn(&Value) -> bool) -> Value {
+fn next(stream: &romevi_link::Listener, name: &str, wanted: impl Fn(&Value) -> bool) -> Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))

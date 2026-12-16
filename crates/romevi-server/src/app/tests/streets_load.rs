@@ -11,9 +11,10 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use romevi_link::{Connection, Listener};
 use romevi_session::entity::{Kind, PackedBody, Report, status};
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS, ToServer};
-use romevi_session::{Connection, DRIVER, Listener, PlayerId, Transform};
+use romevi_session::{DRIVER, PlayerId, Transform};
 
 use crate::world::entities;
 

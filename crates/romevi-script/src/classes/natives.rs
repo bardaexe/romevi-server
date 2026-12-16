@@ -7,7 +7,6 @@
 //! see the mistake.
 use crate::runtime::{Outbound, Resource, Runtime};
 use mlua::{Function, LuaSerdeExt, MultiValue, Value};
-use romevi_session::natives;
 use std::{
     sync::{
         Arc,
@@ -47,7 +46,7 @@ pub(crate) fn common(lua: &mlua::Lua, primitives: &mlua::Table) -> mlua::Result<
     primitives.set(
         "nativeFind",
         lua.create_function(|_, (domain, name): (String, String)| {
-            Ok(match natives::table().callable(&domain, &name) {
+            Ok(match romevi_natives::table().callable(&domain, &name) {
                 Ok(native) => (Some(native.hash as i64), Some(native.name.to_owned())),
                 Err(why) => (None, Some(why)),
             })
@@ -55,11 +54,11 @@ pub(crate) fn common(lua: &mlua::Lua, primitives: &mlua::Table) -> mlua::Result<
     )?;
     primitives.set(
         "nativeDomain",
-        lua.create_function(|_, name: String| Ok(natives::table().domain(&name).is_some()))?,
+        lua.create_function(|_, name: String| Ok(romevi_natives::table().domain(&name).is_some()))?,
     )?;
     primitives.set(
         "noDomain",
-        lua.create_function(|_, name: String| Ok(natives::table().no_domain(&name)))?,
+        lua.create_function(|_, name: String| Ok(romevi_natives::table().no_domain(&name)))?,
     )
 }
 
@@ -69,8 +68,8 @@ pub(crate) fn wire(
     lua: &mlua::Lua,
     hash: i64,
     args: MultiValue,
-) -> Result<(&'static natives::Native, Vec<serde_json::Value>), String> {
-    let native = natives::table()
+) -> Result<(&'static romevi_natives::Native, Vec<serde_json::Value>), String> {
+    let native = romevi_natives::table()
         .by_hash(hash as u64)
         .ok_or_else(|| "not a native of this game build".to_owned())?;
     let given = args
@@ -78,7 +77,7 @@ pub(crate) fn wire(
         .map(|value| lua.from_value(value))
         .collect::<mlua::Result<Vec<serde_json::Value>>>()
         .map_err(|error| format!("{}: {}", native.name, crate::failure::message(&error)))?;
-    Ok((native, natives::prepare_exact(native, &given)?))
+    Ok((native, romevi_natives::prepare_exact(native, &given)?))
 }
 
 /// The server's half: `nativeCall(player, hash, handler, ...)` sends a call to the player's
@@ -433,8 +432,7 @@ mod tests {
             vec![3, item, 7, 0, 0],
             vec![3, (0xC4E2_1C90u64 << 32) | 1],
         ];
-        let mut scratch =
-            romevi_session::natives::Scratch::heap(romevi_session::natives::SCRATCH_BYTES);
+        let mut scratch = romevi_natives::Scratch::heap(romevi_natives::SCRATCH_BYTES);
         for ((_, hash, args), expected) in sent.into_iter().zip(expected) {
             let packet = romevi_session::packet::ToClient::Native {
                 id: 0,
@@ -448,9 +446,9 @@ mod tests {
                 panic!("not a native");
             };
             // As the game does: player 3 is its ped, entity 7.
-            romevi_session::natives::resolve_handles(&mut args, |_| None, |_| Some(7)).unwrap();
-            let native = romevi_session::natives::table().find(&name).unwrap();
-            let call = romevi_session::natives::marshal(native, &args, &mut scratch).unwrap();
+            romevi_session::native_args::resolve_handles(&mut args, |_| None, |_| Some(7)).unwrap();
+            let native = romevi_natives::table().find(&name).unwrap();
+            let call = romevi_natives::marshal(native, &args, &mut scratch).unwrap();
             assert_eq!(call.cells(), expected, "{}", native.name);
         }
     }

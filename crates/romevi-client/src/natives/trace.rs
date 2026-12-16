@@ -78,7 +78,6 @@ impl Trace {
 mod tests {
     use super::*;
     use crate::game::natives::described;
-    use romevi_session::natives;
     use serde_json::json;
 
     #[test]
@@ -87,7 +86,7 @@ mod tests {
             window: Mutex::new((None, 0)),
         };
         let start = Instant::now();
-        let native = natives::table().find("GET_ENTITY_MODEL").unwrap();
+        let native = romevi_natives::table().find("GET_ENTITY_MODEL").unwrap();
         let call = described(native, &[json!("000200036B21763C863DA74A99E65474")]);
         let line = trace
             .note(

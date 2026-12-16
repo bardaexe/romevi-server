@@ -174,7 +174,7 @@ pub fn part_name(tag: u32) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::natives::joaat;
+    use romevi_natives::joaat;
 
     #[test]
     fn every_tag_is_the_hash_of_its_name_and_appears_once() {

@@ -16,6 +16,8 @@ anyhow.workspace = true
 romevi-script = { path = "../romevi-script" }
 romevi-server = { path = "../romevi-server" }
 romevi-session.workspace = true
+# The natives table, for their reference.
+romevi-natives.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml = "1.2.3"

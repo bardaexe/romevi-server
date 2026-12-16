@@ -168,8 +168,8 @@ fn enter(game: &Game, ped: Value, car: u128, seat: i8) -> bool {
 /// nothing translates another game's.
 pub(super) fn animation(dictionary: &str, name: &str, flags: i32, ai_flags: i32) -> ScriptedAnim {
     ScriptedAnim::new(
-        romevi_session::natives::joaat(dictionary),
-        romevi_session::natives::joaat(name),
+        romevi_natives::joaat(dictionary),
+        romevi_natives::joaat(name),
         AnimFlags::anim_ai(u64::from(flags as u32), u64::from(ai_flags as u32)),
     )
 }
@@ -187,7 +187,7 @@ pub(super) fn animate(
     ai_flags: i32,
 ) -> bool {
     let block = animation(dictionary, name, flags, ai_flags);
-    let hash = json!(romevi_session::natives::joaat(dictionary));
+    let hash = json!(romevi_natives::joaat(dictionary));
     if !game.bool("DOES_ANIM_DICT_EXIST", std::slice::from_ref(&hash)) {
         tracing::debug!("no animation dictionary {dictionary}");
         return true;

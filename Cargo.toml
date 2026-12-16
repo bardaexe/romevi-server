@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/romevi-session", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts"]
+members = ["crates/romevi-session", "crates/romevi-natives", "crates/romevi-link", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts"]
 
 # Shared by every member. Cargo.lock records this version for each of them.
 [workspace.package]
@@ -13,6 +13,8 @@ publish = false
 # Versions the members take with `<name>.workspace = true`.
 [workspace.dependencies]
 romevi-session = { path = "crates/romevi-session" }
+romevi-natives = { path = "crates/romevi-natives" }
+romevi-link = { path = "crates/romevi-link" }
 # The game's DLL links it without the server's certificate maker (`server` feature).
 romevi-quic = { path = "crates/romevi-quic", default-features = false }
 romevi-abi = { path = "crates/romevi-abi" }

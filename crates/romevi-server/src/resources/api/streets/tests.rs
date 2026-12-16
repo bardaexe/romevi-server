@@ -56,7 +56,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
     assert!(host.street_heard());
     assert!(server.shared.street_model_refused(0x1111));
     assert!(!server.shared.street_model_refused(0x2222));
-    let key = romevi_session::natives::model_key;
+    let key = romevi_natives::model_key;
     assert!(server.shared.street_model_refused(key("airbus")));
     assert!(!server.shared.street_model_refused(key("bogan")));
     let ambient = |reference: u32, model: u64, x: f32| romevi_session::packet::Ambient {

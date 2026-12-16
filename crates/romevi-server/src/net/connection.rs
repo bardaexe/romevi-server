@@ -4,6 +4,7 @@
 //! One QUIC connection and its streams: the [`Link`] they share, the seats' connections
 //! ([`Links`]), and the first line of a stream that names its conversation.
 use crate::{app::Hub, identity::token::key_matches, net::control::unspelled};
+use romevi_link::Stream;
 use romevi_quic::Close;
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use std::{
@@ -110,7 +111,7 @@ pub(crate) fn serve_connection(shared: &Arc<Hub>, quic: romevi_quic::Connection)
         let started = thread::Builder::new()
             .name("romevi-stream".into())
             .spawn(move || {
-                let served = Wire::over(stream)
+                let served = Wire::over(Stream::from(stream))
                     .map_err(Error::from)
                     .and_then(|wire| slot.0.serve_wire(wire, &link));
                 if let Err(error) = served

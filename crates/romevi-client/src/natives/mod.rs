@@ -13,7 +13,7 @@
 //! frame is the process's, not a thread's; the ticks never overlap (`attach::TICK`).
 //!
 //! Nothing the server sends is taken on trust: the native must be in this build's table
-//! (`romevi_session::natives`), not refused there, its handler must identify itself in the
+//! (`romevi_natives`), not refused there, its handler must identify itself in the
 //! running game, and every argument must be of the kind its parameter takes. No argument is
 //! ever an address the server chose: a pointer parameter gets a string or a buffer made here,
 //! in the call's own memory, and a number for a one-cell `int`, `Any` or handle is 32 bits

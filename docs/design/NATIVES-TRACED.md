@@ -2,7 +2,7 @@
 
 The natives the shared world's peds, objects and doors use, traced in the game executable:
 each handler's address, what it calls, and how it reads its argument cells. The table
-(`crates/romevi-session/data/natives.tsv`) marks these rows `traced`; the call sites are
+(`crates/romevi-natives/data/natives.tsv`) marks these rows `traced`; the call sites are
 `crates/romevi-client/src/world/peds/` and `world/objects/`.
 
 Build: `game_scarlett_master.exe`, Xbox Series build 1.0.2.1. Offsets are from the image base

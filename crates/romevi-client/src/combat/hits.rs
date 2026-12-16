@@ -78,7 +78,7 @@ pub(crate) fn install(image: &Image) {
                 policy.withhold_blasts = true;
                 policy.blast_weapons = BLAST_WEAPONS
                     .iter()
-                    .map(|name| romevi_session::natives::joaat(name))
+                    .map(|name| romevi_natives::joaat(name))
                     .collect();
             });
             hooks::enable(true);

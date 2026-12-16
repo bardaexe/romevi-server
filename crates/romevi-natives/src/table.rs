@@ -102,7 +102,7 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
     })
 }
 
-static SOURCE: &str = include_str!("../../data/natives.tsv");
+static SOURCE: &str = include_str!("../data/natives.tsv");
 static TABLE: LazyLock<Table> =
     LazyLock::new(|| Table::parse(SOURCE).expect("the built-in native table"));
 

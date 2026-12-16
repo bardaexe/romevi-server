@@ -376,7 +376,7 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
         [vec![json!("spawned"), json!(2), json!(true)]]
     );
     tick(&mut host, 10);
-    let pistol = romevi_session::natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT");
+    let pistol = romevi_natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT");
     assert_eq!(
         seen(&mut host),
         [vec![json!("armed"), json!(pistol), json!(100)]]

@@ -388,7 +388,7 @@ server without taking a seat.
 
 - Trust: with `--server-key`, `romevi_quic::Trust::Key(key)`; without, `Trust::Loopback` (a
   server on this PC is taken as it is).
-- `romevi_session::inspect(server, trust, "")`. Error context: without a key and with a
+- `romevi_link::inspect(server, trust, "")`. Error context: without a key and with a
   non-loopback address, `requesting the player list (a server on another PC needs
   --server-key)`; otherwise `requesting the player list`.
 - Prints `<players>/<capacity> connected`, then one line per player: `<id>  <name>` and, when

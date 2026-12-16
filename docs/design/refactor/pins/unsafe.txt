@@ -331,6 +331,29 @@ romevi-game: SAFETY: the title's own string assignment on the answer string, as 
 romevi-game: SAFETY: what the pointer held, with the UI runtime's own arguments.
 romevi-game: SAFETY: writable now, aligned (the caller's promise).
 romevi-game: SAFETY: writable now; see the caller's promise.
+romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
+romevi-natives: blocks 20, unsafe fn 5, unsafe impl 1
+romevi-natives: SAFETY: 32 bytes of the arena, just handed out.
+romevi-natives: SAFETY: `args` is `CALL_CELLS` cells of the scratch, and `count` is below that.
+romevi-natives: SAFETY: `b` is 16 bytes of the arena.
+romevi-natives: SAFETY: `used + size <= capacity`, inside the region the arena was given.
+romevi-natives: SAFETY: as above.
+romevi-natives: SAFETY: as above.
+romevi-natives: SAFETY: as above.
+romevi-natives: SAFETY: as above.
+romevi-natives: SAFETY: every call is passed to the system allocator unchanged; only the count is added.
+romevi-natives: SAFETY: the block holds `CALL_CELLS + RESULT_CELLS` cells.
+romevi-natives: SAFETY: the block is `len + 1` zeroed bytes of the scratch; the NUL is already there.
+romevi-natives: SAFETY: the buffer is `OUT_CELLS` cells of the scratch, held by the call.
+romevi-natives: SAFETY: the call's result cells, aligned and live.
+romevi-natives: SAFETY: the caller's promise for the region.
+romevi-natives: SAFETY: the caller's promise, passed on.
+romevi-natives: SAFETY: the cell is the address of the call's own 64-cell buffer.
+romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated copy.
+romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated copy.
+romevi-natives: SAFETY: the first `count` of the call's argument cells are written.
+romevi-natives: SAFETY: the first `used` bytes are the arena's.
+romevi-natives: SAFETY: two disjoint, aligned runs of the scratch the call holds for its life.
 romevi-nui: blocks 89, unsafe fn 7, unsafe impl 2
 romevi-nui: SAFETY: COM is initialised on this thread (`Com`); plain object creation.
 romevi-nui: SAFETY: COM is initialised on this thread; every object is used within the block.
@@ -459,28 +482,7 @@ romevi-script-plugin: SAFETY: the runtime passes live, disjoint buffers of these
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-server: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-session: blocks 20, unsafe fn 5, unsafe impl 1
-romevi-session: SAFETY: 32 bytes of the arena, just handed out.
-romevi-session: SAFETY: `args` is `CALL_CELLS` cells of the scratch, and `count` is below that.
-romevi-session: SAFETY: `b` is 16 bytes of the arena.
-romevi-session: SAFETY: `used + size <= capacity`, inside the region the arena was given.
-romevi-session: SAFETY: as above.
-romevi-session: SAFETY: as above.
-romevi-session: SAFETY: as above.
-romevi-session: SAFETY: as above.
-romevi-session: SAFETY: every call is passed to the system allocator unchanged; only the count is added.
-romevi-session: SAFETY: the block holds `CALL_CELLS + RESULT_CELLS` cells.
-romevi-session: SAFETY: the block is `len + 1` zeroed bytes of the scratch; the NUL is already there.
-romevi-session: SAFETY: the buffer is `OUT_CELLS` cells of the scratch, held by the call.
-romevi-session: SAFETY: the call's result cells, aligned and live.
-romevi-session: SAFETY: the caller's promise for the region.
-romevi-session: SAFETY: the caller's promise, passed on.
-romevi-session: SAFETY: the cell is the address of the call's own 64-cell buffer.
-romevi-session: SAFETY: the cell is the address of the call's own NUL-terminated copy.
-romevi-session: SAFETY: the cell is the address of the call's own NUL-terminated copy.
-romevi-session: SAFETY: the first `count` of the call's argument cells are written.
-romevi-session: SAFETY: the first `used` bytes are the arena's.
-romevi-session: SAFETY: two disjoint, aligned runs of the scratch the call holds for its life.
+romevi-session: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-voice: blocks 25, unsafe fn 0, unsafe impl 0
 romevi-voice: SAFETY: `device` and `format` outlive the call; the event outlives the device.
 romevi-voice: SAFETY: `header` points into a live, 8-aligned header array; the flag sits at an aligned offset within it.

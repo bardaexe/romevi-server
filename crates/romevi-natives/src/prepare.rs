@@ -5,7 +5,7 @@
 
 use super::hash::{joaat, model_key};
 use super::kinds::{Kind, Native, Parameter, Pointee};
-use crate::native_args::{player_of, shared_entity};
+use romevi_session::native_args::{player_of, shared_entity};
 use serde_json::{Value, json};
 
 /// What a script gave for a model: a key (a whole number, all 64 bits) or a name, turned into

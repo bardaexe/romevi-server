@@ -4,7 +4,7 @@
 //! Running one native in the game: checked, laid out in the call memory, called.
 
 use romevi_game::image::Image;
-use romevi_session::natives::{self, Call, Failure, Scratch};
+use romevi_natives::{Call, Failure, Scratch};
 use serde_json::Value;
 
 use super::fault::{CALLING, RUNNING, faulted, running_name};
@@ -24,7 +24,7 @@ pub(crate) enum Failed {
 
 pub(super) fn ending(
     resource: &str,
-    native: &natives::Native,
+    native: &romevi_natives::Native,
     why: impl std::fmt::Display,
 ) -> Failed {
     Failed::Fatal(crate::platform::fatal::Ending {
@@ -48,11 +48,11 @@ pub(super) fn ending(
 pub(crate) fn execute_in(
     scratch: &mut Scratch,
     resource: &str,
-    native: &natives::Native,
+    native: &romevi_natives::Native,
     args: &[Value],
     run: impl FnOnce(&mut Call) -> Result<(), String>,
 ) -> Result<Vec<Value>, Failed> {
-    let mut call = match natives::marshal(native, args, scratch) {
+    let mut call = match romevi_natives::marshal(native, args, scratch) {
         Ok(call) => call,
         Err(Failure::Refused(why)) => return Err(Failed::Refused(why)),
         Err(Failure::Exhausted(exhausted)) => return Err(ending(resource, native, exhausted)),
@@ -85,7 +85,7 @@ pub(crate) fn execute_in(
 pub(crate) unsafe fn execute(
     image: &Image,
     resource: &str,
-    native: &natives::Native,
+    native: &romevi_natives::Native,
     args: &[Value],
 ) -> Result<Vec<Value>, String> {
     // Leaked once per resource name: few, and kept for the game's life.
@@ -128,12 +128,12 @@ pub(crate) unsafe fn execute(
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Vec<Value>, String> {
-    let native = natives::table()
+    let native = romevi_natives::table()
         .find(name)
         .ok_or_else(|| "this game build has no such native".to_owned())?;
     // The framework's own calls are written as a script writes them: arguments left off
     // the end are zero.
-    let wire = natives::prepare(native, args)?;
+    let wire = romevi_natives::prepare(native, args)?;
     // SAFETY: the caller's promise.
     unsafe { execute(image, FRAMEWORK, native, &wire) }
 }
@@ -157,7 +157,7 @@ mod tests {
     use super::super::memory::{Memory, with_memory};
     use super::*;
     use crate::natives::requests::{Request, SERVER, find};
-    use romevi_session::natives::SCRATCH_BYTES;
+    use romevi_natives::SCRATCH_BYTES;
     use serde_json::json;
     use std::sync::Mutex;
 
@@ -166,7 +166,7 @@ mod tests {
     fn laid_out(
         scratch: &mut Scratch,
         request: &Request,
-    ) -> Result<(&'static natives::Native, Vec<u64>), Failed> {
+    ) -> Result<(&'static romevi_natives::Native, Vec<u64>), Failed> {
         let native = find(request).map_err(Failed::Refused)?;
         let mut cells = Vec::new();
         let resource = request.resource.as_deref().unwrap_or(SERVER);
@@ -262,7 +262,7 @@ mod tests {
             }
         }
         // `Any` too; a string there is ROME VI's own pointer and goes through.
-        let any = natives::table()
+        let any = romevi_natives::table()
             .find("_CREATE_BLACKBOARD_FLOAT_LISTENER")
             .unwrap();
         let asked = request(any.name, vec![json!("a key"), json!(shared)]);
@@ -306,7 +306,7 @@ mod tests {
         // SAFETY: the arena is page-aligned, writable for its size and used by nothing else;
         // the scratch is dropped first.
         let mut scratch = unsafe { Scratch::over(arena.base(), arena.size()) };
-        let text = "x".repeat(natives::MAX_TEXT);
+        let text = "x".repeat(romevi_natives::MAX_TEXT);
         let calls = [
             request("PRINTSTRING", vec![json!(text)]),
             request(
@@ -343,7 +343,7 @@ mod tests {
         // The game ticks the framework on whichever worker thread is free: the calls of two
         // frames on two threads share the memory made for the first.
         let memory: Mutex<Option<Memory>> = Mutex::new(None);
-        let native = natives::table().find("PRINTSTRING").unwrap();
+        let native = romevi_natives::table().find("PRINTSTRING").unwrap();
         let base = |memory: &Mutex<Option<Memory>>| {
             with_memory(memory, native, "hud", |memory| {
                 let asked = request("PRINTSTRING", vec![json!("hello")]);
@@ -378,7 +378,7 @@ mod tests {
         // The 105 the framework calls by index were recovered from the previous client; the
         // table was built from other people's study of the same build. They agree.
         for (index, native) in romevi_game::natives::CATALOG.iter().enumerate() {
-            let listed = natives::table()
+            let listed = romevi_natives::table()
                 .by_hash(native.id)
                 .unwrap_or_else(|| panic!("native {index} is not in the table"));
             assert_eq!(

@@ -5,8 +5,9 @@
 //! real game on loopback (QUIC) is in the server's world, and a resource seats it in shared
 //! vehicles and takes it out again.
 use crate::resources::api::{player, storage};
+use romevi_link::Connection;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
-use romevi_session::{Connection, Pushed};
+use romevi_session::Pushed;
 use std::{
     path::PathBuf,
     sync::{
@@ -112,7 +113,7 @@ fn listed(id: u64) -> ScriptPlayer {
 }
 
 /// The next `romevi:seatOrder` a game's push stream brings: its first argument.
-fn seat_order(stream: &romevi_session::Listener) -> serde_json::Value {
+fn seat_order(stream: &romevi_link::Listener) -> serde_json::Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))

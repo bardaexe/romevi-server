@@ -5,9 +5,11 @@
 //! ending the game on purpose, and the link to the launcher. Uses nothing else of the crate.
 
 pub(crate) mod fatal;
+pub(crate) mod features;
 pub mod launcher;
 pub(crate) mod log;
 pub mod session;
 pub mod settings;
+pub(crate) mod shared_world;
 pub mod storage;
 pub(crate) mod telemetry;

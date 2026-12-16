@@ -9,15 +9,10 @@
 //! vouches for servers' keys.
 use crate::{Error, FRAME_LIMIT, MODE, PLAYER_CEILING};
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
-use romevi_quic::Trust;
 use serde::{Deserialize, Serialize};
-use std::{
-    io,
-    net::SocketAddr,
-    time::{Duration, Instant},
-};
+use std::time::Duration;
 
-/// The longest one [`exchange`] may take, connecting included.
+/// The longest one `romevi_link::discovery::exchange` may take, connecting included.
 pub const TIMEOUT: Duration = Duration::from_secs(2);
 
 /// What a server says about itself. A key this side does not know is refused.
@@ -58,8 +53,6 @@ const MAX_PROTOCOL_DIGITS: usize = 8;
 const PUBLIC_KEY_TEXT_LEN: usize = 64;
 /// Room left in a frame for the words before an encoded value (`SERVER 1 `).
 const FRAME_HEAD_ROOM: usize = 32;
-/// The bytes one read of an answer takes.
-const READ_BUFFER: usize = 2048;
 
 /// A portal server id as the portal writes it: a UUID, lowercase.
 pub fn portal_id(text: &str) -> bool {
@@ -109,39 +102,6 @@ pub fn decode<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, Error> {
     }
     let json = STANDARD_NO_PAD.decode(value).map_err(|_| Error::BadFrame)?;
     serde_json::from_slice(&json).map_err(|_| Error::BadFrame)
-}
-
-/// Ask a server one question on a new connection and read its one-line answer, all within
-/// [`TIMEOUT`]. The answer comes without its newline.
-pub fn exchange(address: SocketAddr, trust: Trust, line: &str) -> Result<String, Error> {
-    if line.len() > FRAME_LIMIT || !line.is_ascii() || line.contains(['\n', '\r']) {
-        return Err(Error::BadFrame);
-    }
-    let deadline = Instant::now() + TIMEOUT;
-    let mut config = romevi_quic::Config::game();
-    config.connect_timeout = TIMEOUT;
-    let endpoint = romevi_quic::Endpoint::client_for(address, config)?;
-    let quic = endpoint.connect(address, trust)?;
-    let stream = quic.open_bi(Some(deadline))?;
-    stream.write_all(format!("{line}\n").as_bytes(), Some(deadline))?;
-    let mut answer = Vec::new();
-    let mut buffer = [0u8; READ_BUFFER];
-    loop {
-        let read = stream.read(&mut buffer, Some(deadline))?;
-        if read == 0 {
-            return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
-        }
-        let chunk = &buffer[..read];
-        let end = chunk.iter().position(|&byte| byte == b'\n');
-        answer.extend_from_slice(&chunk[..end.unwrap_or(read)]);
-        if answer.len() > FRAME_LIMIT || !answer.is_ascii() {
-            return Err(Error::BadFrame);
-        }
-        if end.is_some() {
-            break;
-        }
-    }
-    String::from_utf8(answer).map_err(|_| Error::BadFrame)
 }
 
 #[cfg(test)]
@@ -288,17 +248,5 @@ mod tests {
         assert!(padded.ends_with('='));
         assert!(decode::<serde_json::Value>(&padded).is_err());
         assert!(encode(&"x".repeat(FRAME_LIMIT)).is_err());
-
-        // A line that is not one line is refused before anything is connected.
-        let nowhere: SocketAddr = "127.0.0.1:9".parse().unwrap();
-        for line in ["PUBLIC 1\r", "PUBLIC\n1", "PUBLIC ü"] {
-            assert!(
-                matches!(
-                    exchange(nowhere, Trust::Loopback, line),
-                    Err(Error::BadFrame)
-                ),
-                "{line:?}"
-            );
-        }
     }
 }

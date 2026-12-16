@@ -7,7 +7,7 @@
 use super::{BUILT_IN, LOST, MAX_FUNCTIONS, next_id, source};
 use crate::runtime::{Outbound, Resource};
 use mlua::{Function, MultiValue, Value};
-use romevi_session::{natives, packet};
+use romevi_session::packet;
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -358,7 +358,7 @@ pub(crate) fn finish(resource: &Resource, name: &str) -> mlua::Result<Vec<String
     for (place, globals) in &functions.globals {
         for read in globals.reads.keys() {
             if known.contains(read.as_str())
-                || natives::table().find(read).is_some()
+                || romevi_natives::table().find(read).is_some()
                 || !warned.insert(read.clone())
             {
                 continue;

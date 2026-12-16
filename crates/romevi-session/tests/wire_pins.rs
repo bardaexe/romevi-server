@@ -14,7 +14,7 @@
 //! ```
 //!
 //! Only the crate's public API is used, so the pins hold when the crate is split. The control
-//! lines a [`romevi_session::Connection`] writes (`JOIN`, `RESUME`, `POLL`, `LOADED`, `PUSH`,
+//! lines a `romevi_link::Connection` writes (`JOIN`, `RESUME`, `POLL`, `LOADED`, `PUSH`,
 //! `INSPECT`, `FILES`, `UI`, `BLOB`, `LISTEN`) need a connection or a stream and are not here.
 
 use std::collections::BTreeMap;

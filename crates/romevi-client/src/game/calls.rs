@@ -6,7 +6,6 @@
 use std::sync::Mutex;
 
 use romevi_game::image::Image;
-use romevi_session::natives;
 use serde_json::Value;
 
 use crate::game::natives::{faulted, run};
@@ -108,7 +107,7 @@ impl<'a> Game<'a> {
         name: &'static str,
         cells: &[u64],
     ) -> Option<[u64; romevi_game::natives::RESULT_CELLS]> {
-        let native = natives::table().find(name)?;
+        let native = romevi_natives::table().find(name)?;
         // SAFETY: `new`'s promise for the thread and scope; the caller's for the cells.
         match unsafe {
             romevi_game::natives::invoke_cells(self.image, native.hash, native.offset, cells)

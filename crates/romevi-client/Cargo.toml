@@ -16,6 +16,10 @@ romevi-abi.workspace = true
 romevi-game.workspace = true
 romevi-prompts.workspace = true
 romevi-session.workspace = true
+# The game's connection to a server: QUIC, its streams and the page cache.
+romevi-link.workspace = true
+# The natives table, their argument checks and their call layout.
+romevi-natives.workspace = true
 romevi-nui.workspace = true
 romevi-script-loader.workspace = true
 serde.workspace = true

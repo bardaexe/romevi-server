@@ -5,7 +5,7 @@
 //! (`RESOURCES`) and the framework's own events (`EVENT`). Their pages' files come on the files
 //! stream ([`crate::files`]).
 use super::*;
-use crate::{Connection, parse_field};
+use crate::parse_field;
 
 /// The words of a counted answer, `<expected> <count> <word>...`, or the `ERROR` sent instead.
 fn counted<'a>(frame: &'a str, expected: &str) -> Result<Vec<&'a str>, Error> {
@@ -27,7 +27,7 @@ fn counted<'a>(frame: &'a str, expected: &str) -> Result<Vec<&'a str>, Error> {
 }
 
 /// The running resources a `RESOURCES` answer lists, in its order.
-fn running(frame: &str) -> Result<Vec<ResourceInfo>, Error> {
+pub fn running(frame: &str) -> Result<Vec<ResourceInfo>, Error> {
     let mut resources: Vec<ResourceInfo> = Vec::new();
     for word in counted(frame, "RESOURCES")? {
         let (name, version) = word.split_once(':').ok_or(Error::BadFrame)?;
@@ -42,22 +42,6 @@ fn running(frame: &str) -> Result<Vec<ResourceInfo>, Error> {
         });
     }
     Ok(resources)
-}
-
-impl Connection {
-    /// The resources running on the server, each with the version of its page.
-    pub fn resources(&mut self) -> Result<Vec<ResourceInfo>, Error> {
-        self.wire.write("RESOURCES")?;
-        running(&self.wire.read()?)
-    }
-
-    /// Send the server one of the framework's events and wait until it is taken (`OK`) or
-    /// refused (`ERROR rate`, `ERROR resource`, ...). Which events a server takes is its rule.
-    pub fn send_event(&mut self, event: &Event) -> Result<(), Error> {
-        let request = event.request()?;
-        self.wire.write(&request)?;
-        self.acknowledged()
-    }
 }
 
 #[cfg(test)]

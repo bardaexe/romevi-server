@@ -396,7 +396,7 @@ impl<L> World<L> {
         {
             return Err(Refusal::State);
         }
-        let hash = romevi_session::natives::joaat(name);
+        let hash = romevi_natives::joaat(name);
         let relations = &mut self.relations;
         let changed = if relations.groups.contains_key(&hash) {
             false

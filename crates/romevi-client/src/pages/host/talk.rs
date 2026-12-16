@@ -6,10 +6,11 @@
 
 use std::collections::BTreeMap;
 
+use romevi_link::nui_cache::Page;
 use romevi_nui::ipc::ToHost;
 use romevi_session::{
     packet::{ToClient, ToServer},
-    resource::{hash, ui_cache::Page},
+    resource::hash,
 };
 
 use super::process::{Out, Shown, nui};

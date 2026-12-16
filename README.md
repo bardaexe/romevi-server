@@ -27,7 +27,11 @@ frame there, and an HTML page (`ui_page`). The developer guides and the referenc
 ROME VI portal; the reference is generated from the code into `docs/api`.
 
 - `crates/romevi-server`: the dedicated server, with sign-in and resources.
-- `crates/romevi-session`: the wire format both sides share, and the client's connection.
+- `crates/romevi-session`: the wire format both sides share, with no sockets or threads.
+- `crates/romevi-link`: the game's connection to a server over QUIC: its control, push and files
+  streams and the datagram lane.
+- `crates/romevi-natives`: the game's natives table (`data/natives.tsv`), the checks of a native's
+  arguments and the layout of a call, the same on the server and in the game.
 - `crates/romevi-client`, `romevi-game`, `romevi-abi`: the in-game client DLL the game runtime
   loads (`romevi-client.dll`), built from the same crates as the server. See
   [the framework](docs/framework/README.md).

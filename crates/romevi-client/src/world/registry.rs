@@ -19,7 +19,6 @@ use std::sync::Mutex;
 use romevi_game::image::Image;
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
-use romevi_session::natives;
 use serde_json::Value;
 
 use crate::game::natives::run;
@@ -246,13 +245,13 @@ pub(crate) unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
 }
 
 /// The API objects among an in-game function's arguments become this game's handles for them,
-/// or nothing when it does not have them (`romevi_session::natives::resolve_arguments`).
+/// or nothing when it does not have them (`romevi_session::native_args::resolve_arguments`).
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub(crate) unsafe fn arrive(image: &Image, args: &mut [Value]) {
     // SAFETY: the caller's promise.
-    natives::resolve_arguments(args, &shared_local, &|player| unsafe {
+    romevi_session::native_args::resolve_arguments(args, &shared_local, &|player| unsafe {
         player_ped(image, player)
     });
 }

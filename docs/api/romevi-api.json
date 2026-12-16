@@ -19507,7 +19507,7 @@
     }
   ],
   "natives": {
-    "source": "crates/romevi-session/data/natives.tsv",
+    "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
     "callable": 6815,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",

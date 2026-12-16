@@ -57,12 +57,12 @@ pub fn validate_key(value: &str) -> Result<(), Error> {
 }
 
 /// A key as a request carries it: `-` stands for none.
-pub(crate) fn key_word(key: &str) -> &str {
+pub fn key_word(key: &str) -> &str {
     if key.is_empty() { "-" } else { key }
 }
 
 /// A launcher lease: `l1.` and 64 hex digits.
-pub(crate) fn check_lease(value: &str) -> Result<(), Error> {
+pub fn check_lease(value: &str) -> Result<(), Error> {
     match value.strip_prefix("l1.") {
         Some(digits)
             if digits.len() == LEASE_DIGITS && digits.bytes().all(|b| b.is_ascii_hexdigit()) =>
@@ -75,7 +75,7 @@ pub(crate) fn check_lease(value: &str) -> Result<(), Error> {
 
 /// A session token as the game keeps it: opaque, one word of 1 to 64 ASCII letters, digits,
 /// `-` or `_`, sent back exactly as it came.
-pub(crate) fn check_token(value: &str) -> Result<(), Error> {
+pub fn check_token(value: &str) -> Result<(), Error> {
     if word(value, 1, MAX_TOKEN, b"-_") {
         Ok(())
     } else {

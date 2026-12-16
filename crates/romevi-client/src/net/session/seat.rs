@@ -7,7 +7,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use romevi_session::{Connection, PLAYER_ROLE};
+use romevi_link::Connection;
+use romevi_session::PLAYER_ROLE;
 
 use crate::platform::launcher::{self, Joined, Link, Request};
 

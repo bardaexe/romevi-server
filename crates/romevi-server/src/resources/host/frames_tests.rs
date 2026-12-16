@@ -153,9 +153,7 @@ fn the_hud_demo_example_runs_in_a_game() {
             hash: u64,
             _: Vec<serde_json::Value>,
         ) -> Result<Vec<serde_json::Value>, String> {
-            let name = romevi_session::natives::table()
-                .by_hash(hash)
-                .map(|n| n.name);
+            let name = romevi_natives::table().by_hash(hash).map(|n| n.name);
             Ok(match name {
                 Some("PLAYER_PED_ID") => {
                     vec![serde_json::json!("0000000000000000000000000000000A")]

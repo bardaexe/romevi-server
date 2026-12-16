@@ -3,7 +3,6 @@
 
 //! What can go wrong in a session, and its word on the wire.
 
-use romevi_quic::{Close, Reason};
 use std::io;
 
 /// What can go wrong in a session. Each kind but [`Error::Io`] has a fixed message that players
@@ -45,30 +44,14 @@ pub enum Error {
     Identity,
 }
 
-/// An I/O error; one that ended a QUIC connection reads as what ended it: the server's close
-/// code (a kick, a ban, the story, the launcher, too many connections), the server's key not
-/// being the pinned one, or no common protocol. Anything else stays [`Error::Io`].
+/// An I/O error. One a transport raised as a session error ([`transport`] puts it there) reads
+/// as that error; anything else stays [`Error::Io`].
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {
-        let known = Reason::of(&error).and_then(|reason| match reason {
-            Reason::Identity => Some(Self::Identity),
-            Reason::Version => Some(Self::Version),
-            reason => match reason.close()? {
-                Close::Kicked => Some(Self::Kicked),
-                Close::Banned => Some(Self::Banned),
-                Close::Story => Some(Self::Story),
-                Close::Launcher => Some(Self::Launcher),
-                Close::Full => Some(Self::Full),
-                Close::Left | Close::Replaced | Close::Stopping => None,
-            },
-        });
-        known.unwrap_or(Self::Io(error))
-    }
-}
-
-impl From<Reason> for Error {
-    fn from(reason: Reason) -> Self {
-        io::Error::from(reason).into()
+        match error.downcast::<Self>() {
+            Ok(known) => known,
+            Err(error) => Self::Io(error),
+        }
     }
 }
 
@@ -117,34 +100,6 @@ impl Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_closed_connection_reads_as_what_closed_it() {
-        let closed = |code: Close| {
-            Error::from(Reason::Closed {
-                code: code.code().into(),
-                reason: String::new(),
-            })
-        };
-        assert!(matches!(closed(Close::Kicked), Error::Kicked));
-        assert!(matches!(closed(Close::Banned), Error::Banned));
-        assert!(matches!(closed(Close::Story), Error::Story));
-        assert!(matches!(closed(Close::Launcher), Error::Launcher));
-        assert!(matches!(closed(Close::Full), Error::Full));
-        assert!(matches!(Error::from(Reason::Refused), Error::Full));
-        assert!(matches!(Error::from(Reason::Identity), Error::Identity));
-        assert!(matches!(Error::from(Reason::Version), Error::Version));
-        // Left, taken back elsewhere, the server stopping, silence: the connection was lost.
-        for code in [Close::Left, Close::Replaced, Close::Stopping] {
-            assert!(matches!(closed(code), Error::Io(_)), "{code:?}");
-        }
-        assert!(matches!(
-            Error::from(Reason::TimedOut),
-            Error::Io(error) if error.kind() == io::ErrorKind::TimedOut
-        ));
-        assert_eq!(Error::Identity.code(), "identity");
-        assert!(matches!(Error::from_code("identity"), Error::Identity));
-    }
 
     #[test]
     fn error_words_go_both_ways() {

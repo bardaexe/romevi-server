@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::Connection;
+use romevi_link::Connection;
 
 use crate::platform::session::{Session, clock};
 
@@ -156,14 +156,14 @@ pub(super) fn turn(
     // The server's clock, weather, population and telemetry settings: those of the player's
     // routing bucket, which a resource may change.
     let world = events.iter().any(|event| event.name == "romevi:world");
-    let before = world.then(romevi_session::shared_world::current).flatten();
-    if let Err(error) = romevi_session::shared_world::receive(events) {
+    let before = world.then(crate::platform::shared_world::current).flatten();
+    if let Err(error) = crate::platform::shared_world::receive(events) {
         tracing::warn!("the server's world settings were not understood: {error}");
     }
     if world
         && let Some(to) = changed_bucket(
             before.as_ref(),
-            romevi_session::shared_world::current().as_ref(),
+            crate::platform::shared_world::current().as_ref(),
         )
     {
         // Another world: what the game brought into the old bucket's stays there.

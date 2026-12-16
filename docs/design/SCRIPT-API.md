@@ -1579,7 +1579,7 @@ different things; `Native.` in front always tells them apart.
 
 ### 4.3 Names
 
-- The name is the one name the natives table (`crates/romevi-session/data/natives.tsv`) gives the
+- The name is the one name the natives table (`crates/romevi-natives/data/natives.tsv`) gives the
   native, exactly: upper case, underscores. `Native.Ped.SET_PED_ARMOUR`.
 - A name that starts with `_` is one ROME VI proposes for a native whose real name is not proven
   yet (4,926 of them today). The underscore is part of the name. When a name is proven, the table
@@ -1873,7 +1873,8 @@ After this, a check fails the build when a tracked file contains the name of ano
 | `romevi-script-loader` | Loads the Lua runtime DLL into the client, for in-game functions only. |
 | `romevi-script-plugin` | The Lua runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
 | `romevi-server` | The dedicated server and every rule it decides; the world side of the classes (`Player`, `Vehicle`, `Bucket`...). |
-| `romevi-session` | The session protocol, the natives table and its signature model. |
+| `romevi-natives` | The natives table and its signature model: the checks of a native's arguments and the layout of a call. |
+| `romevi-session` | The session protocol. |
 | `romevi-voice` | Voice. Unchanged. |
 
 ---
@@ -2419,7 +2420,7 @@ Phase 6 took these:
 - `TriggerClientEvent` needs no replacement: `Nui.Send`/`Nui.SendAll` reach a page,
   `task:Send`/`group:Send` an in-game run, `fn:RunForAll` every game, and `player.Native` a game's
   natives.
-- Left for later phases: `crates/romevi-session/data/natives.examples.toml` (the natives'
+- Left for later phases: `crates/romevi-natives/data/natives.examples.toml` (the natives'
   examples, which `natives.lua` and the JSON now show) is still written in the old API and needs
   rewriting in phase 7; events keep their `source` field and the `routingBucketClosed` name; 8.1
   wants `[[event]]` for internal events only; the docs (HOSTING.md, the site, READMEs, the
@@ -2430,7 +2431,7 @@ Phase 7's tooling (before the examples were written) took these:
 - Every `*.api.toml` has its `*.examples.toml` beside it, and an entry's example goes in the one
   beside the file that describes it (`defined_in`): `ref:method/Player:GetProfile` in
   `profile.examples.toml`. The natives' examples are one file per domain in
-  `crates/romevi-session/data/natives/examples/` (`ped.toml`; a big domain is split, `ped-1.toml`
+  `crates/romevi-natives/data/natives/examples/` (`ped.toml`; a big domain is split, `ped-1.toml`
   to `ped-3.toml`), and a native's example is in a file of its own domain. The format stays
   `[["<id>"]]` with `title`, `lua` and, for a page, `page`.
 - An example still to be written is `todo = true` with its title only: it is neither shown nor
@@ -2751,7 +2752,7 @@ it. Work is on the branch `script-api-v2`.
 | **3b. Entities** | `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Door`, `RelationshipGroup`, and their hooks. | `crates/romevi-server/src/resources/{vehicles,peds,objects}.rs` and their `.api.toml` | Yes. |
 | **3c. Buckets and data** | `Bucket`, `Storage`, `Database`. | `crates/romevi-server/src/resources/{buckets,storage}.rs` and their `.api.toml` | Yes. |
 | **3d. Web, pages, presence, profiles** | `Http`, `Nui` with the page's object, `Discord`, `player:GetProfile`. | `crates/romevi-script/src/{http,nui,presence,profiles}*`, `crates/romevi-nui/assets/bridge.js`, `crates/romevi-server/tests/nui_network.rs` | Yes. |
-| **3e. Natives** | `Native` in a game, `player.Native` and `Await`, `Native.Out`, players and API objects as arguments, the generated `natives.lua`. | `crates/romevi-script/src/natives.rs`, `crates/romevi-session/src/natives.rs`, `crates/romevi-client/src/natives.rs`, `crates/romevi-api/src/{natives,luals}.rs`, `crates/romevi-server/tests/natives_network.rs` | Yes. |
+| **3e. Natives** | `Native` in a game, `player.Native` and `Await`, `Native.Out`, players and API objects as arguments, the generated `natives.lua`. | `crates/romevi-script/src/natives.rs`, `crates/romevi-natives/src/`, `crates/romevi-client/src/natives.rs`, `crates/romevi-api/src/{natives,luals}.rs`, `crates/romevi-server/tests/natives_network.rs` | Yes. |
 | **3f. In-game functions** | The in-game globals of 5.2, `fn:Run` and `RunForAll`, `Task` as a promise, object arguments, `Key.OnPressed`, `player:Preload`, `player:DisableControls`. | `crates/romevi-script/src/ingame/*`, `crates/romevi-script-plugin/src/{lib,tests}.rs`, `crates/romevi-server/tests/functions_network.rs` | Yes; shares the argument rules with 3e, so agree on them first. |
 | **4. What the server could not do** | A player's weapon and armour kept by the server and applied by their game; `player:IsSpawned`, `GetTeam`, and the other small **New** entries of section 3. | `crates/romevi-server/src/resources/host/` and the player state, `crates/romevi-client/src/world/peds/`, `crates/romevi-session/src/packet.rs` | Yes, with phase 3, after phase 2. |
 | **5. Move everything over** | Every test fixture, example resource and bundled resource rewritten in the new API; manifests use `scripts`. | `crates/romevi-server/src/resources/{host,api}/**/*tests.rs`, `crates/romevi-server/tests/*_network.rs`, `crates/romevi-script/tests/*`, `crates/romevi-script/src/http/tests.rs`, `examples/resources/**` | Yes: one agent per test file or example folder. |

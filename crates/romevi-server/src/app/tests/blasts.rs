@@ -4,11 +4,12 @@
 use std::thread;
 use std::time::{Duration, Instant};
 
+use romevi_link::Connection;
 use romevi_script::Blast;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch, Refusal};
 use romevi_session::entity::{Body, status};
 use romevi_session::packet::ToServer;
-use romevi_session::{Action, Combat, Connection, DRIVER, Pushed, Transform};
+use romevi_session::{Action, Combat, DRIVER, Pushed, Transform};
 
 use crate::world::blasts::MAX_CLAIMS_PER_SECOND;
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE, REFUSED};
@@ -107,7 +108,7 @@ const ORDERS: [&str; 5] = [EXPLOSION, PROJECTILE, FIRE, REFUSED, DAMAGE];
 
 /// The next blast or damage order on a push stream, if one comes within `wait`.
 fn next_order(
-    stream: &romevi_session::Listener,
+    stream: &romevi_link::Listener,
     wait: Duration,
 ) -> Option<(String, serde_json::Value)> {
     let until = Instant::now() + wait;
@@ -123,7 +124,7 @@ fn next_order(
     None
 }
 
-fn order(stream: &romevi_session::Listener) -> (String, serde_json::Value) {
+fn order(stream: &romevi_link::Listener) -> (String, serde_json::Value) {
     next_order(stream, Duration::from_secs(5)).expect("no order came")
 }
 
@@ -365,7 +366,7 @@ fn claims_past_the_rate_are_refused() {
 
 /// The orders on a stream within `wait`.
 fn orders_within(
-    stream: &romevi_session::Listener,
+    stream: &romevi_link::Listener,
     wait: Duration,
 ) -> Vec<(String, serde_json::Value)> {
     let mut out = Vec::new();
@@ -515,7 +516,7 @@ fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
         claim.vehicle = Some(vehicle);
         ToServer::Explosion(claim)
     };
-    let refused = |stream: &romevi_session::Listener| {
+    let refused = |stream: &romevi_link::Listener| {
         orders_within(stream, Duration::from_millis(300))
             .into_iter()
             .find(|(name, _)| name == REFUSED)

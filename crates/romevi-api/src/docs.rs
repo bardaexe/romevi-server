@@ -454,7 +454,7 @@ pub struct Loaded {
 
 /// Where the natives' examples are, from the root: one file per domain (`ped.toml`), or several
 /// for a big one (`ped-1.toml`, `ped-2.toml`), each named for the domain of its natives.
-pub const NATIVE_EXAMPLES: &str = "crates/romevi-session/data/natives/examples";
+pub const NATIVE_EXAMPLES: &str = "crates/romevi-natives/data/natives/examples";
 
 /// Examples by id: `[["ref:native/SET_ENTITY_HEALTH"]]` tables of `title` and `lua`.
 pub struct LoadedExamples {

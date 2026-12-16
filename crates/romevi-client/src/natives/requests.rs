@@ -8,7 +8,6 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use romevi_game::image::Image;
-use romevi_session::natives;
 use romevi_session::packet::ToServer;
 use serde_json::Value;
 
@@ -100,8 +99,8 @@ pub fn clear() {
 }
 
 /// Find what a request names: everything that can be refused before the call is laid out.
-pub(crate) fn find(request: &Request) -> Result<&'static natives::Native, String> {
-    natives::table()
+pub(crate) fn find(request: &Request) -> Result<&'static romevi_natives::Native, String> {
+    romevi_natives::table()
         .find(&request.name)
         .ok_or_else(|| "this game build has no such native".to_owned())
 }
@@ -125,7 +124,7 @@ pub unsafe fn tick(image: &Image) {
         // A shared vehicle the call names is this game's copy of it; a player, their ped here.
         let mut args = request.args.clone();
         let found = find(&request);
-        let outcome = natives::resolve_handles(&mut args, shared_local, ped)
+        let outcome = romevi_session::native_args::resolve_handles(&mut args, shared_local, ped)
             .and_then(|()| found.clone())
             .and_then(|native| {
                 // SAFETY: the caller's promise for the thread and scope.

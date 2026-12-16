@@ -98,7 +98,7 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
         rules,
         [
             FightRule::WeaponDamage {
-                weapon: romevi_session::natives::joaat("WEAPONSPEC_TEST"),
+                weapon: romevi_natives::joaat("WEAPONSPEC_TEST"),
                 damage: Some(40.0)
             },
             FightRule::WeaponDamage {
@@ -236,7 +236,7 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
                 radius: None
             },
             Blast::ProjectileAllowed {
-                weapon: Some(romevi_session::natives::joaat("WEAPONSPEC_TEST")),
+                weapon: Some(romevi_natives::joaat("WEAPONSPEC_TEST")),
                 allowed: false
             },
             Blast::ProjectileAllowed {

@@ -44,7 +44,7 @@ impl Facts {
         let lua = |result: romevi_script::mlua::Result<Vec<Global>>| {
             result.map_err(|e| anyhow::anyhow!("{e}"))
         };
-        let natives = std::fs::read_to_string(root.join("crates/romevi-session/data/natives.tsv"))?;
+        let natives = std::fs::read_to_string(root.join("crates/romevi-natives/data/natives.tsv"))?;
         let game_build = natives
             .lines()
             .find_map(|line| line.strip_prefix("# Game build "))

@@ -10,7 +10,8 @@ use romevi_session::resource::Event;
 /// with its token, and is shown; another game cannot answer with that token.
 #[test]
 fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
-    use romevi_session::{Connection, Pushed};
+    use romevi_link::Connection;
+    use romevi_session::Pushed;
     use std::time::{Duration, Instant};
     let fixture = Fixture::new();
     fixture.resource(
@@ -57,7 +58,7 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
         .unwrap();
     server.serve_in_background();
     let address = server.local_addr().unwrap();
-    let heard = |listener: &romevi_session::Listener, name: &str| {
+    let heard = |listener: &romevi_link::Listener, name: &str| {
         let until = Instant::now() + Duration::from_secs(5);
         loop {
             let left = until

@@ -10,7 +10,7 @@
 import { fileURLToPath } from 'node:url';
 const DUMPS = process.env.ROMEVI_DUMPS ?? 'D:/romevi-dumps';
 const RESEARCH = process.env.ROMEVI_NATIVE_RESEARCH ?? 'C:/Project Americas/native-research';
-const NATIVES = fileURLToPath(new URL('../../../crates/romevi-session/data/natives.tsv', import.meta.url));
+const NATIVES = fileURLToPath(new URL('../../../crates/romevi-natives/data/natives.tsv', import.meta.url));
 const FINDINGS = DUMPS + '/findings';
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 const here=DUMPS+'/scriptwork';
