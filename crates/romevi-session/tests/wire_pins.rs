@@ -37,69 +37,14 @@ use romevi_session::{
 };
 use serde_json::json;
 
+mod common;
+use common::{Pins, golden};
+
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../docs/design/refactor/pins/wire.txt"
 );
 const WRITE: &str = "ROMEVI_PIN_WRITE=1 cargo test -p romevi-session --test wire_pins";
-
-/// The pinned entries, in the order they are written.
-#[derive(Default)]
-struct Pins(Vec<(String, String)>);
-
-impl Pins {
-    fn text(&mut self, name: impl Into<String>, value: impl Into<String>) {
-        let (name, value) = (name.into(), value.into());
-        assert!(
-            !name.contains(['\t', '\n']) && !value.contains(['\t', '\n', '\r']),
-            "{name}: a pin is one line"
-        );
-        assert!(
-            self.0.iter().all(|(seen, _)| *seen != name),
-            "{name} pinned twice"
-        );
-        self.0.push((name, value));
-    }
-
-    fn bytes(&mut self, name: impl Into<String>, value: &[u8]) {
-        self.text(name, hex(value));
-    }
-
-    fn render(&self) -> String {
-        self.0
-            .iter()
-            .map(|(name, value)| format!("{name}\t{value}\n"))
-            .collect()
-    }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-/// Compare with the golden file, or write it when `ROMEVI_PIN_WRITE=1`.
-fn golden(path: &str, write: &str, actual: &str) {
-    if std::env::var("ROMEVI_PIN_WRITE").as_deref() == Ok("1") {
-        std::fs::write(path, actual).unwrap_or_else(|e| panic!("writing {path}: {e}"));
-        return;
-    }
-    let expected = std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("reading {path}: {e}; write it with `{write}`"))
-        .replace("\r\n", "\n");
-    if expected == actual {
-        return;
-    }
-    let (mut want, mut got) = (expected.lines(), actual.lines());
-    for number in 1.. {
-        let (a, b) = (want.next(), got.next());
-        if a != b {
-            panic!(
-                "{path} differs at line {number}:\n  pinned: {a:?}\n  now:    {b:?}\n\
-                 If the change is meant, run `{write}` and commit the file with the change."
-            );
-        }
-    }
-}
 
 // ---- Packets ----
 
