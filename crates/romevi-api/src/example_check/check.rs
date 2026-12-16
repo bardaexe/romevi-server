@@ -121,23 +121,7 @@ impl<'a, 'r> Check<'a, 'r> {
         }
         let side = self.side(at);
         if !side.globals.contains(name) {
-            let hint = if self.ingame[at] && self.server_locals.contains(name) {
-                " (a local of the server script cannot be used inside an in-game function: \
-                 pass it as an argument of `Run`)"
-                    .to_owned()
-            } else if self.ingame[at] && self.index.server.globals.contains(name) {
-                " (it is the server's: inside an in-game function only the names of section \
-                 5.2 are there)"
-                    .to_owned()
-            } else if self.index.natives.all.contains_key(name)
-                || self.index.natives.aliases.contains_key(name)
-            {
-                " (a native is called as `Native.<Domain>.NAME(...)` in an in-game function, or \
-                 `player.Native.<Domain>.NAME(...)` on the server)"
-                    .to_owned()
-            } else {
-                did_you_mean(closest(name, side.globals.iter().map(String::as_str)))
-            };
+            let hint = self.unknown_name_hint(at, name);
             self.problem(
                 at,
                 format!(
@@ -150,6 +134,29 @@ impl<'a, 'r> Check<'a, 'r> {
         }
         if name == "Vector3" || name == "Vector4" {
             self.position(at);
+        }
+    }
+
+    /// What to tell about the name at `at` that is no global of its side: where it is a name, or
+    /// the closest global.
+    fn unknown_name_hint(&self, at: usize, name: &str) -> String {
+        if self.ingame[at] && self.server_locals.contains(name) {
+            " (a local of the server script cannot be used inside an in-game function: \
+             pass it as an argument of `Run`)"
+                .to_owned()
+        } else if self.ingame[at] && self.index.server.globals.contains(name) {
+            " (it is the server's: inside an in-game function only the names of section \
+             5.2 are there)"
+                .to_owned()
+        } else if self.index.natives.all.contains_key(name)
+            || self.index.natives.aliases.contains_key(name)
+        {
+            " (a native is called as `Native.<Domain>.NAME(...)` in an in-game function, or \
+             `player.Native.<Domain>.NAME(...)` on the server)"
+                .to_owned()
+        } else {
+            let side = self.side(at);
+            did_you_mean(closest(name, side.globals.iter().map(String::as_str)))
         }
     }
 
@@ -181,38 +188,7 @@ impl<'a, 'r> Check<'a, 'r> {
             .map(|left| self.tokens[left].text.clone())
             .filter(|left| side.classes.contains_key(left));
         if method {
-            if let Some(class) = &class {
-                if side.member(class, &name).is_some() {
-                    self.problem(
-                        at,
-                        format!("`{class}:{name}` is called with a dot: `{class}.{name}(...)`"),
-                    );
-                }
-                return;
-            }
-            if name.starts_with(|c: char| c.is_ascii_lowercase()) {
-                if !STRING_METHODS.contains(&name.as_str()) {
-                    self.problem(
-                        at,
-                        format!("`:{name}` is no method of the API or of Lua's strings"),
-                    );
-                }
-                return;
-            }
-            match side.methods.get(&name).cloned() {
-                Some(candidates) => self.strings_of_call(at + 1, &name, &candidates),
-                None => {
-                    let hint = if side.members.contains(&name) {
-                        format!(" (`{name}` is not a method: read it with a dot)")
-                    } else {
-                        did_you_mean(closest(&name, side.methods.keys().map(String::as_str)))
-                    };
-                    self.problem(
-                        at,
-                        format!("no class has a method `{name}` {}{hint}", side.where_()),
-                    );
-                }
-            }
+            self.method_field(at, &name, class.as_deref());
             return;
         }
         if let Some(class) = class {
@@ -220,30 +196,7 @@ impl<'a, 'r> Check<'a, 'r> {
                 self.native_global(at);
                 return;
             }
-            match side.member(&class, &name) {
-                Some(Some(params)) => {
-                    let params = params.clone();
-                    self.strings_of_call(at + 1, &format!("{class}.{name}"), &[params]);
-                }
-                Some(None) => {}
-                None => {
-                    let view = &side.classes[&class];
-                    let names = view
-                        .functions
-                        .keys()
-                        .chain(&view.properties)
-                        .map(String::as_str);
-                    let hint = if side.methods.contains_key(&name) {
-                        format!(" (`{name}` is a method of its objects: `object:{name}(...)`)")
-                    } else {
-                        did_you_mean(closest(&name, names))
-                    };
-                    self.problem(
-                        at,
-                        format!("`{class}` has no `{name}` {}{hint}", side.where_()),
-                    );
-                }
-            }
+            self.class_field(at, &class, &name);
             return;
         }
         if name == "Native" {
@@ -252,18 +205,7 @@ impl<'a, 'r> Check<'a, 'r> {
         }
         // A library table's field: `string.format`, `math.floor`.
         if let Some(left) = at.checked_sub(2).filter(|left| self.free(*left)) {
-            let root = self.tokens[left].text.clone();
-            if let Some(fields) = side.library.get(&root)
-                && !fields.contains(&name)
-            {
-                self.problem(
-                    at,
-                    format!(
-                        "`{root}.{name}` is not in Lua's library here{}",
-                        did_you_mean(closest(&name, fields.iter().map(String::as_str)))
-                    ),
-                );
-            }
+            self.library_field(at, left, &name);
             return;
         }
         if name.starts_with(|c: char| c.is_ascii_uppercase())
@@ -276,6 +218,89 @@ impl<'a, 'r> Check<'a, 'r> {
                     "no class has a property or function `{name}` {}{}",
                     side.where_(),
                     did_you_mean(closest(&name, side.members.iter().map(String::as_str)))
+                ),
+            );
+        }
+    }
+
+    /// `:name` at `at`, after the global class `class` if it is one.
+    fn method_field(&mut self, at: usize, name: &str, class: Option<&str>) {
+        let side = self.side(at);
+        if let Some(class) = class {
+            if side.member(class, name).is_some() {
+                self.problem(
+                    at,
+                    format!("`{class}:{name}` is called with a dot: `{class}.{name}(...)`"),
+                );
+            }
+            return;
+        }
+        if name.starts_with(|c: char| c.is_ascii_lowercase()) {
+            if !STRING_METHODS.contains(&name) {
+                self.problem(
+                    at,
+                    format!("`:{name}` is no method of the API or of Lua's strings"),
+                );
+            }
+            return;
+        }
+        match side.methods.get(name).cloned() {
+            Some(candidates) => self.strings_of_call(at + 1, name, &candidates),
+            None => {
+                let hint = if side.members.contains(name) {
+                    format!(" (`{name}` is not a method: read it with a dot)")
+                } else {
+                    did_you_mean(closest(name, side.methods.keys().map(String::as_str)))
+                };
+                self.problem(
+                    at,
+                    format!("no class has a method `{name}` {}{hint}", side.where_()),
+                );
+            }
+        }
+    }
+
+    /// `.name` at `at`, after the global class `class`.
+    fn class_field(&mut self, at: usize, class: &str, name: &str) {
+        let side = self.side(at);
+        match side.member(class, name) {
+            Some(Some(params)) => {
+                let params = params.clone();
+                self.strings_of_call(at + 1, &format!("{class}.{name}"), &[params]);
+            }
+            Some(None) => {}
+            None => {
+                let view = &side.classes[class];
+                let names = view
+                    .functions
+                    .keys()
+                    .chain(&view.properties)
+                    .map(String::as_str);
+                let hint = if side.methods.contains_key(name) {
+                    format!(" (`{name}` is a method of its objects: `object:{name}(...)`)")
+                } else {
+                    did_you_mean(closest(name, names))
+                };
+                self.problem(
+                    at,
+                    format!("`{class}` has no `{name}` {}{hint}", side.where_()),
+                );
+            }
+        }
+    }
+
+    /// `.name` at `at`, after the free name at `left`: a field of a table of Lua's library.
+    fn library_field(&mut self, at: usize, left: usize, name: &str) {
+        let side = self.side(at);
+        let root = self.tokens[left].text.clone();
+        if let Some(fields) = side.library.get(&root)
+            && !fields.contains(name)
+        {
+            self.problem(
+                at,
+                format!(
+                    "`{root}.{name}` is not in Lua's library here{}",
+                    did_you_mean(closest(name, fields.iter().map(String::as_str)))
                 ),
             );
         }

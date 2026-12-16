@@ -65,9 +65,15 @@ pub(super) fn long_body(c: &[char], from: usize, level: usize) -> (String, usize
     (text, c.len(), lines)
 }
 
+/// Lua's symbols of two characters; every other symbol is one character, or `...`.
+const TWO_CHARACTER_SYMBOLS: [&str; 9] = ["..", "==", "~=", "<=", ">=", "//", "::", "<<", ">>"];
+/// The one symbol of three characters.
+const ELLIPSIS: &str = "...";
+/// How many characters `TWO_CHARACTER_SYMBOLS` have.
+const TWO_CHARACTERS: usize = 2;
+
 /// The tokens of `code`, and its comments with their lines.
 pub(super) fn lex(code: &str) -> (Vec<Token>, Vec<(usize, String)>) {
-    const LONG: [&str; 9] = ["..", "==", "~=", "<=", ">=", "//", "::", "<<", ">>"];
     let chars: Vec<char> = code.chars().collect();
     let (mut tokens, mut comments) = (Vec::new(), Vec::new());
     let (mut i, mut line) = (0, 1);
@@ -82,40 +88,20 @@ pub(super) fn lex(code: &str) -> (Vec<Token>, Vec<(usize, String)>) {
         } else if character.is_whitespace() {
             i += 1;
         } else if character == '-' && chars.get(i + 1) == Some(&'-') {
-            i += 2;
-            if let Some((level, from)) = long_open(&chars, i) {
-                let (text, end, lines) = long_body(&chars, from, level);
-                comments.push((line, text));
-                line += lines;
-                i = end;
-            } else {
-                let start = i;
-                while i < chars.len() && chars[i] != '\n' {
-                    i += 1;
-                }
-                comments.push((line, chars[start..i].iter().collect()));
-            }
+            let (text, end, lines) = comment(&chars, i + 2);
+            comments.push((line, text));
+            line += lines;
+            i = end;
         } else if let Some((level, from)) = long_open(&chars, i) {
             let (text, end, lines) = long_body(&chars, from, level);
             push(&mut tokens, TokenKind::Str, text, line);
             line += lines;
             i = end;
         } else if character == '\'' || character == '"' {
-            let start = line;
-            let mut text = String::new();
-            i += 1;
-            while i < chars.len() && chars[i] != character {
-                if chars[i] == '\\' && i + 1 < chars.len() {
-                    i += 1;
-                }
-                if chars[i] == '\n' {
-                    line += 1;
-                }
-                text.push(chars[i]);
-                i += 1;
-            }
-            i += 1;
-            push(&mut tokens, TokenKind::Str, text, start);
+            let (text, end, lines) = quoted(&chars, i);
+            push(&mut tokens, TokenKind::Str, text, line);
+            line += lines;
+            i = end;
         } else if character.is_ascii_digit()
             || (character == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit))
         {
@@ -135,20 +121,62 @@ pub(super) fn lex(code: &str) -> (Vec<Token>, Vec<(usize, String)>) {
                 line,
             );
         } else {
-            let three: String = chars[i..(i + 3).min(chars.len())].iter().collect();
-            let two: String = chars[i..(i + 2).min(chars.len())].iter().collect();
-            let text = if three == "..." {
-                three
-            } else if LONG.contains(&two.as_str()) {
-                two
-            } else {
-                character.to_string()
-            };
+            let text = symbol(&chars, i);
             i += text.chars().count();
             push(&mut tokens, TokenKind::Sym, text, line);
         }
     }
     (tokens, comments)
+}
+
+/// The comment whose text starts at `from` (after its `--`): the text, where it ends, its line
+/// breaks. A short comment runs to the end of its line, and its line break is not its own.
+fn comment(chars: &[char], from: usize) -> (String, usize, usize) {
+    if let Some((level, start)) = long_open(chars, from) {
+        return long_body(chars, start, level);
+    }
+    let mut end = from;
+    while end < chars.len() && chars[end] != '\n' {
+        end += 1;
+    }
+    (chars[from..end].iter().collect(), end, 0)
+}
+
+/// The quoted string whose quote is at `start`: its text (escapes taken as the character they
+/// escape), where it ends, its line breaks.
+fn quoted(chars: &[char], start: usize) -> (String, usize, usize) {
+    let quote = chars[start];
+    let mut text = String::new();
+    let mut lines = 0;
+    let mut i = start + 1;
+    while i < chars.len() && chars[i] != quote {
+        if chars[i] == '\\' && i + 1 < chars.len() {
+            i += 1;
+        }
+        if chars[i] == '\n' {
+            lines += 1;
+        }
+        text.push(chars[i]);
+        i += 1;
+    }
+    (text, i + 1, lines)
+}
+
+/// The symbol at `at`: `...`, one of two characters, or the one character.
+fn symbol(chars: &[char], at: usize) -> String {
+    let three: String = chars[at..(at + ELLIPSIS.len()).min(chars.len())]
+        .iter()
+        .collect();
+    let two: String = chars[at..(at + TWO_CHARACTERS).min(chars.len())]
+        .iter()
+        .collect();
+    if three == ELLIPSIS {
+        three
+    } else if TWO_CHARACTER_SYMBOLS.contains(&two.as_str()) {
+        two
+    } else {
+        chars[at].to_string()
+    }
 }
 
 /// Where the number starting at `start` of `chars` ends: digits, letters, `.`, `_`, and a sign
