@@ -53,7 +53,6 @@ launcher = "identity/launcher"
 moderation = "identity/moderation"
 money = "world/money"
 names = "identity/names"
-npcs = "world/peds"
 profiles = "portal/profiles"
 props = "world/objects"
 streets = "world/streets"
@@ -100,7 +99,6 @@ edges = [
     "world/money -> app",
     "world/objects -> app",
     "world/objects -> world/vehicles",
-    "world/peds -> app",
     "world/streets -> app",
 ]
 forbidden = [

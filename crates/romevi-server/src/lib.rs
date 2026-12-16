@@ -34,7 +34,6 @@ mod launcher;
 mod moderation;
 mod money;
 pub mod names;
-mod npcs;
 pub mod portal;
 mod profiles;
 mod props;

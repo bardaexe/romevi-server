@@ -386,7 +386,7 @@ view). A ped's health is the server's: reports only lower it (`Registry::report`
 own word (`SetEntityHealth`) raises a generation. Hits on peds and by peds (a game claims for the
 peds it simulates, `fight.shot` with `shooter`) go through phase 1's `judge`, generalised to
 `Fighter { id, dead, history, position }`, the ped's history kept at the server's clock from its
-reports (`npcs.rs`). Tasks are the resource's; the simulating game runs each number once and
+reports (`world/peds/`). Tasks are the resource's; the simulating game runs each number once and
 says when it ended (`ped.task`). Relationship groups are a server table pushed to every game
 (`romevi:relationships`). Pickups go through the cancellable decision flow (`Pending::Pickup`,
 `props.rs`): checked, put to resources, checked again, first taker wins, respawned or removed.

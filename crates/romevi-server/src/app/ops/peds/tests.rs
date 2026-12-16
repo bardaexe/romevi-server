@@ -310,7 +310,10 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
 fn a_ped_s_death_carries_the_killing_blow_s_bone_and_the_part_the_server_names() {
     let ped = EntityId::new(1_048_577).unwrap();
     let (source, event) = super::died_event(ped, Some(2), PISTOL, SKEL_HEAD).unwrap();
-    assert_eq!((source, event.name.as_str()), (2, super::PED_DIED));
+    assert_eq!(
+        (source, event.name.as_str()),
+        (2, crate::world::peds::PED_DIED)
+    );
     let died = &event.args[0];
     assert_eq!(died["ped"], 1_048_577);
     assert_eq!(died["bone"], SKEL_HEAD);

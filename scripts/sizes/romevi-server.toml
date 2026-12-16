@@ -98,12 +98,6 @@ size = 114
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/npcs.rs"
-what = "file"
-size = 553
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/portal.rs"
 what = "file"
 size = 536

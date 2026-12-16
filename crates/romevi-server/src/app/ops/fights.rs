@@ -31,7 +31,7 @@ impl Hub {
 
     /// A shot from `member`'s game (`fight.shot`): its player's, or (`shooter`) a shared ped's
     /// that game simulates. Judged, and what it decided sent. The target is a player, or a
-    /// shared ped by its entity id (`crate::npcs`).
+    /// shared ped by its entity id (`crate::world::peds`).
     pub(crate) fn shot(
         &self,
         member: &Requester,
@@ -199,7 +199,7 @@ fn rate_shot(
         None => seat.standing.shoot(now),
         Some(ped) => entities
             .get_mut(ped)
-            .is_none_or(|entity| crate::npcs::shoot(&mut entity.life, now)),
+            .is_none_or(|entity| crate::world::peds::shoot(&mut entity.life, now)),
     };
     if !rated {
         return Err(Error::Rate);
@@ -223,7 +223,7 @@ fn fighter(lobby: &Lobby, bucket: u32, id: u64, requires_spawn: bool) -> Option<
         return None;
     }
     match EntityId::new(id) {
-        Some(ped) => crate::npcs::fighter(&lobby.entities, ped),
+        Some(ped) => crate::world::peds::fighter(&lobby.entities, ped),
         None => {
             let player = PlayerId::new(id);
             let pose = lobby
@@ -258,7 +258,7 @@ fn verdict<'a>(
     match (by, fighter(lobby, bucket, shot.hit.target, requires_spawn)) {
         (None, _) => Err(Refusal::Shooter),
         (_, None) => Err(Refusal::Target),
-        (Some(_), Some(_)) if crate::npcs::invincible(&lobby.entities, shot.hit.target) => {
+        (Some(_), Some(_)) if crate::world::peds::invincible(&lobby.entities, shot.hit.target) => {
             Err(Refusal::Invincible)
         }
         (Some(by), Some(on)) => Ok((by, on)),
@@ -286,10 +286,10 @@ fn take_verdict(
             }
         }
         Ok(points) => match EntityId::new(hit.target) {
-            Some(ped) => crate::npcs::hurt(
+            Some(ped) => crate::app::ops::peds::hurt(
                 lobby,
                 ped,
-                crate::npcs::Blow {
+                crate::world::peds::Blow {
                     attacker,
                     claimant,
                     weapon,

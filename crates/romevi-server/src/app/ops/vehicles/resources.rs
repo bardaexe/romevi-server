@@ -19,7 +19,7 @@ impl Hub {
     // What resources do with entities.
 
     /// `CreateVehicle`: a vehicle at rest at `body`, brought in by `resource` (within its
-    /// limits, `crate::npcs`).
+    /// limits, `crate::app::ops::peds`).
     pub(crate) fn create_vehicle(
         &self,
         resource: &str,

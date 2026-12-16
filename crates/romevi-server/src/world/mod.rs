@@ -9,6 +9,7 @@ pub(crate) mod decisions;
 pub(crate) mod entities;
 pub(crate) mod fights;
 pub(crate) mod motion;
+pub(crate) mod peds;
 pub(crate) mod routing;
 pub(crate) mod service;
 pub(crate) mod vehicles;

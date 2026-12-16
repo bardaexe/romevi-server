@@ -1746,7 +1746,7 @@ impl Host {
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world (`crate::npcs`).
+    /// Resource `name` stopped: the peds and objects it made leave the world (`crate::app::ops::peds`).
     fn stopped(&self, name: &str) {
         players::stopped(&self.book, name);
         super::ui_api::lock(&self.ui).registry.stopped(name);

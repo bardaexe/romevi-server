@@ -4,7 +4,6 @@
 //! A game's sync, answered with its view (the hub's side; the pure part goes to `world::sync`).
 use crate::{
     app::{Hub, Requester},
-    npcs,
     world::{decisions::Decisions, entities, motion, views},
 };
 use romevi_session::{Error, Motion, PlayerId};
@@ -110,7 +109,7 @@ impl Hub {
                     continue;
                 };
                 happenings.push(if entity.kind == Kind::Ped {
-                    let (killer, weapon) = npcs::credited(&entity.life, now);
+                    let (killer, weapon) = crate::world::peds::credited(&entity.life, now);
                     entities::Happening::Died {
                         entity: report.id,
                         killer,

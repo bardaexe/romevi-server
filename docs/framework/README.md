@@ -249,7 +249,7 @@ heading only (pitch and roll come from the game's physics).
 
 ## Peds and objects
 
-Phase 4 (`romevi-client/src/peds.rs`, `objects.rs`; the server's `npcs.rs`, `props.rs`).
+Phase 4 (`romevi-client/src/peds.rs`, `objects.rs`; the server's `world/peds/`, `props.rs`).
 Resources create shared peds and objects on the server; views carry them like vehicles, with a
 detail part each (a ped's weapon, relationship group, maximum health, flags and task with its
 number; an object's role, prop, door or pickup, flags: frozen, locked, hidden, and a door's hash

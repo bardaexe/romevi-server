@@ -35,7 +35,7 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 entity,
                 seat,
             } => match EntityId::new(player.get()) {
-                Some(ped) => crate::npcs::left_vehicle(ped, entity, seat),
+                Some(ped) => crate::world::peds::left_vehicle(ped, entity, seat),
                 None => event(LEFT, json!({"vehicle": entity.get(), "seat": seat}))
                     .map(|event| (player.get(), event)),
             },
@@ -52,7 +52,7 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 killer,
                 weapon,
                 // A death in the ped's own game: no blow the server took, so no bone.
-            } => crate::npcs::died_event(entity, killer, weapon, 0),
+            } => crate::world::peds::died_event(entity, killer, weapon, 0),
             Happening::Respawned { entity } => crate::props::respawned(entity),
             // The game's own business: only it is told.
             Happening::Populate {

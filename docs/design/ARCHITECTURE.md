@@ -306,3 +306,9 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/driving.rs`: `Pending::{event, refused}`, `Hub::{check, propose, ask_seat, ask, settle, apply, left_vehicle}` | `src/app/ops/vehicles/proposals.rs` |
 | `romevi-server/src/driving.rs`: what resources do with entities (`Hub::{create_vehicle, delete_entity, ...}`) | `src/app/ops/vehicles/resources.rs` |
 | `romevi-server/src/driving/tests.rs` | `src/app/ops/vehicles/tests.rs` |
+| `romevi-server/src/npcs.rs`: module documentation, the event names and limits | `src/world/peds/mod.rs` |
+| `romevi-server/src/npcs.rs`: `Relations` | `src/world/peds/relations.rs` |
+| `romevi-server/src/npcs.rs`: `shoot`, `fighter`, `invincible`, `Blow`, `source`, `died_event`, `credited` | `src/world/peds/damage.rs` |
+| `romevi-server/src/npcs.rs`: `created`, `left_vehicle` | `src/world/peds/events.rs` |
+| `romevi-server/src/npcs.rs`: `watchers`, `hurt`, the `impl Hub` (creation, tasks, health, relationship groups) | `src/app/ops/peds.rs` |
+| `romevi-server/src/npcs/tests.rs` | `src/app/ops/peds/tests.rs` |

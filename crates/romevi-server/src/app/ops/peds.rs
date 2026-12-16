@@ -1,139 +1,23 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Peds that resources create (phase 4 of `docs/design/SERVER-AUTHORITY.md`), the server's side.
-//! They are registry entities (`crate::world::entities`), simulated by a nearby player's game; what the
-//! server decides of them travels in the views ([`PedDetail`]): weapon, relationship group,
-//! invincibility, and the task a resource gave, which the simulating game runs.
-//!
-//! - **Creation and limits.** A resource has at most `resource_entity_limit` entities (1024)
-//!   and `resource_ped_limit` peds (128) in the world at once; the server at most
-//!   `entities::MAX_ENTITIES`. What a resource made (vehicles, peds and objects) leaves with it
-//!   when it stops, unless it keeps it by its orphan mode (2, set with `SetEntityOrphanMode`).
-//! - **The dead.** A dead ped lies there for the owner's `ped_dead_remove_seconds` (60; 0 for
-//!   ever), then leaves the world (`entityRemoved` with reason `dead`), unless a resource keeps
-//!   it by its orphan mode.
-//! - **Tasks.** Each task a resource gives raises the ped's task number; the simulating game
-//!   starts it, and says when it ended (`ped.task`), which resources hear as
-//!   `romevi:pedTaskEnded` `{ped, task, number}`. A new simulator starts the current task
-//!   unless it ended. Getting into a vehicle takes the seat at once (the server's decision);
-//!   getting out gives it up.
-//! - **Hits.** A player's hit on a ped, and a ped's hit (claimed by the game that simulates it)
-//!   on a player or a ped, are judged by phase 1's rule (`crate::world::fights`), the ped's own
-//!   positions kept by the server's clock. The damage is the weapon table's share of the ped's
-//!   maximum health. The server lowers the health it keeps and orders the simulating game, the
-//!   claimant's and every game that has the ped in view (`romevi:damage` with the ped's id as
-//!   `target`). Resources hear `romevi:pedDamaged` `{ped, attacker, weapon, damage, health,
-//!   bone, part}` and, at zero, `romevi:pedDied` `{ped, killer, weapon, bone, part}` (the
-//!   killing blow's bone, and the part the server names from it); a death in the ped's own
-//!   game (a fall, a fight between its peds, an explosion) is told the same way, the killer
-//!   being the last to hurt it within the kill credit. An invincible ped refuses every hit
-//!   (code 10).
-//! - **Relationship groups.** Resources add groups and set how each feels about another
-//!   (0 companion to 5 hate). The whole table goes to every game when it
-//!   changes and when a push stream opens (`romevi:relationships` `{groups: {hash: name},
-//!   relations: [[relation, group, other], ...]}`). Players are in the game's `PLAYER` group.
-
-use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
+//! Peds that resources create, the hub's side (`world::peds` holds the relationship groups,
+//! the damage rules and the events): hits taken on peds, creation within the resources'
+//! limits, tasks, health and relationship groups.
+use std::time::Instant;
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped, ped_flag};
 use romevi_session::{Error, PlayerId, resource::Event};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::app::{Hub, Lobby, Requester};
 use crate::world::decisions::Decisions;
-use crate::world::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
-use crate::world::fights::{self, Fighter};
-
-pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";
-pub(crate) const PED_DIED: &str = "romevi:pedDied";
-const TASK_ENDED: &str = "romevi:pedTaskEnded";
-pub(crate) const RELATIONSHIPS: &str = "romevi:relationships";
-const CREATED: &str = "romevi:entityCreated";
-/// The most relationship groups resources add, and the most relations they set.
-pub(crate) const MAX_GROUPS: usize = 256;
-pub(crate) const MAX_RELATIONS: usize = 4096;
-/// The longest group name.
-pub(crate) const MAX_GROUP_NAME: usize = 64;
-
-/// The relationship groups resources added, and how one feels about another.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Relations {
-    /// Groups by hash, with the name the game adds them by.
-    pub groups: BTreeMap<u32, String>,
-    /// (group, other) → relation, 0 companion to 5 hate.
-    pub pairs: BTreeMap<(u32, u32), u8>,
-}
-
-impl Relations {
-    /// The event every game gets: none while nothing is set.
-    pub(crate) fn event(&self) -> Option<Event> {
-        if self.groups.is_empty() && self.pairs.is_empty() {
-            return None;
-        }
-        let groups: serde_json::Map<String, Value> = self
-            .groups
-            .iter()
-            .map(|(hash, name)| (hash.to_string(), json!(name)))
-            .collect();
-        let relations: Vec<Value> = self
-            .pairs
-            .iter()
-            .map(|((group, other), relation)| json!([relation, group, other]))
-            .collect();
-        Event::new(
-            RELATIONSHIPS,
-            vec![json!({"groups": groups, "relations": relations})],
-        )
-        .ok()
-    }
-}
-
-/// A shot from a ped, within the rate any weapon allows.
-pub(crate) fn shoot(life: &mut Life, now: Instant) -> bool {
-    match &mut life.shots {
-        Some((since, count)) if now.saturating_duration_since(*since) < Duration::from_secs(1) => {
-            *count += 1;
-            *count <= fights::MAX_SHOTS_PER_SECOND
-        }
-        shots => {
-            *shots = Some((now, 1));
-            true
-        }
-    }
-}
-
-/// A shared ped as the referee sees it; none for another entity.
-pub(crate) fn fighter(registry: &Registry, id: EntityId) -> Option<Fighter<'_>> {
-    let entity = registry.get(id).filter(|entity| entity.kind == Kind::Ped)?;
-    Some(Fighter {
-        id: u64::from(id.get()),
-        dead: entity.dead(),
-        history: &entity.life.history,
-        position: Some(entity.position()),
-    })
-}
-
-/// Whether `target` is a ped a resource made invincible.
-pub(crate) fn invincible(registry: &Registry, target: u64) -> bool {
-    EntityId::new(target)
-        .and_then(|id| registry.get(id))
-        .and_then(|entity| entity.ped())
-        .is_some_and(|ped| ped.flags & ped_flag::INVINCIBLE != 0)
-}
-
-/// A hit the referee took.
-pub(crate) struct Blow {
-    /// Who hit: a player's id or a ped's.
-    pub attacker: u64,
-    /// The game that claimed it.
-    pub claimant: PlayerId,
-    pub weapon: u32,
-    /// Points of a 100-point bar.
-    pub points: f32,
-    pub bone: u32,
-}
+use crate::world::entities::{self, Happening, Origin, Refusal, Removal, holder};
+use crate::world::fights;
+use crate::world::peds::{
+    Blow, MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, PED_DAMAGED, TASK_ENDED, created, died_event,
+    source,
+};
 
 /// Whom an order about ped `id` goes to: its simulating game, `other`'s, and every game that has
 /// it in view.
@@ -154,36 +38,6 @@ pub(crate) fn watchers(lobby: &Lobby, id: EntityId, other: PlayerId) -> Vec<Play
     watchers.sort();
     watchers.dedup();
     watchers
-}
-
-/// The source resources hear an event with: the player, or 0 for a ped.
-fn source(attacker: u64) -> u64 {
-    if EntityId::new(attacker).is_some() {
-        0
-    } else {
-        attacker
-    }
-}
-
-/// What a ped's death makes the resources hear: `bone`, the killing blow's (0: none or unknown).
-pub(crate) fn died_event(
-    ped: EntityId,
-    killer: Option<u64>,
-    weapon: u32,
-    bone: u32,
-) -> Option<(u64, Event)> {
-    Event::new(
-        PED_DIED,
-        vec![json!({
-            "ped": ped.get(),
-            "killer": killer,
-            "weapon": weapon,
-            "bone": bone,
-            "part": fights::part(bone),
-        })],
-    )
-    .ok()
-    .map(|event| (killer.map_or(0, source), event))
 }
 
 /// Lower ped `id`'s health by a hit the referee took, and order and tell it.
@@ -242,33 +96,6 @@ pub(crate) fn hurt(
             .resources
             .extend(died_event(id, Some(blow.attacker), blow.weapon, blow.bone));
     }
-}
-
-/// The killer a death in a ped's own game is credited to.
-pub(crate) fn credited(life: &Life, now: Instant) -> (Option<u64>, u32) {
-    life.last_hurt
-        .filter(|(_, _, when)| now.saturating_duration_since(*when) <= fights::KILL_CREDIT)
-        .map_or((None, 0), |(killer, weapon, _)| (Some(killer), weapon))
-}
-
-/// A resource-made entity's creation event.
-pub(crate) fn created(
-    id: EntityId,
-    kind: Kind,
-    model: u64,
-    resource: &str,
-) -> Option<(u64, Event)> {
-    Event::new(
-        CREATED,
-        vec![json!({
-            "entity": id.get(),
-            "kind": kind.name(),
-            "model": model as i64,
-            "creator": resource,
-        })],
-    )
-    .ok()
-    .map(|event| (0, event))
 }
 
 impl Hub {
@@ -668,16 +495,6 @@ impl Hub {
         decisions.order(players, &event);
         self.send(decisions);
     }
-}
-
-/// Resources hear a ped's seat given up as `romevi:pedLeftVehicle` `{ped, vehicle, seat}`.
-pub(crate) fn left_vehicle(ped: EntityId, vehicle: EntityId, seat: i8) -> Option<(u64, Event)> {
-    Event::new(
-        "romevi:pedLeftVehicle",
-        vec![json!({"ped": ped.get(), "vehicle": vehicle.get(), "seat": seat})],
-    )
-    .ok()
-    .map(|event| (0, event))
 }
 
 #[cfg(test)]

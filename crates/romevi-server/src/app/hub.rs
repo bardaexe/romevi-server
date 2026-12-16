@@ -6,7 +6,7 @@ use crate::{
     app::{Lobby, Seat, catalog},
     auth, features, launcher, moderation, money,
     net::{connection::Links, load::Load},
-    npcs, profiles, resources, voice,
+    profiles, resources, voice,
     world::{self, blasts, fights},
 };
 use romevi_quic::{Close, Endpoint, Fingerprint};
@@ -83,7 +83,7 @@ pub(crate) struct Hub {
     /// Explosions, projectiles and fires.
     pub(crate) blasts: Mutex<blasts::Book>,
     /// The relationship groups.
-    pub(crate) relations: Mutex<npcs::Relations>,
+    pub(crate) relations: Mutex<world::peds::Relations>,
     /// Models kept out of the streets, by resource.
     pub(crate) street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
     /// Each player's push stream channel, with the number of the connection it belongs to.
