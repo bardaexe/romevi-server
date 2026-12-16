@@ -33,6 +33,7 @@ struct Change {
 
 /// One viewer's side of the deltas.
 #[derive(Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Viewer {
     /// The number of the last view made for this viewer.
     pub(super) number: u32,
@@ -61,7 +62,9 @@ impl Viewer {
 
     /// The view to send to `me`: `others` and the `registry`'s entities near `at` (the
     /// viewer's pose; none sees nothing), as a delta against the view the game last confirmed
-    /// (`ack`).
+    /// (`ack`). Every view the tests make is also made by the old encoder
+    /// (`super::reference`) on a copy of this viewer: the bytes and what the viewer keeps must
+    /// be the same.
     #[cfg(test)]
     pub(crate) fn view(
         &mut self,
@@ -72,7 +75,18 @@ impl Viewer {
         ack: u32,
     ) -> Vec<u8> {
         let candidates = candidates(me, at, registry);
-        self.view_of(at, (others, &candidates), header, ack)
+        let mut copy = self.clone();
+        let expected = super::reference::view_of(&mut copy, at, (others, &candidates), header, ack);
+        let bytes = self.view_of(at, (others, &candidates), header, ack);
+        assert_eq!(
+            bytes, expected,
+            "the view is encoded as the old encoder did"
+        );
+        assert!(
+            super::reference::same(self, &copy),
+            "the viewer keeps the same"
+        );
+        bytes
     }
 
     /// [`Viewer::view`] from what [`candidates`] took of the registry: made after the world's
@@ -117,12 +131,16 @@ impl Viewer {
                 .collect(),
             entities: Vec::new(),
         };
+        // The players' part is encoded once: its length is the room it leaves the entities,
+        // which are then written after it.
+        let mut bytes = view.encode_players(base.as_ref());
         let room = datagram::CHUNK
-            .saturating_sub(view.encode(base.as_ref()).len())
+            .saturating_sub(bytes.len())
             .max(MIN_ENTITY_ROOM);
         view.entities = self.entities(at, candidates, base.as_ref(), room);
         self.sent.keep(view.number, view.seen(base.as_ref()));
-        view.encode(base.as_ref())
+        view.append_entities(&mut bytes, base.as_ref());
+        bytes
     }
 
     /// The entity entries of the next view: the ones to forget, then as many changed ones as

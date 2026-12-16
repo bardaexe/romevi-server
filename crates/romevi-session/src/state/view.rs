@@ -35,6 +35,8 @@ pub struct View {
 
 /// The most players one view lists.
 pub const MAX_VIEW: usize = 64;
+/// The entity count's size: a `u16` after the players.
+const ENTITY_COUNT_BYTES: usize = 2;
 
 /// What a game knows after a view: the players it listed, and every entity it was told of
 /// and not told to forget. The baseline of the next deltas.
@@ -66,6 +68,15 @@ impl View {
     }
 
     pub fn encode(&self, base: Option<&Seen>) -> Vec<u8> {
+        let mut bytes = self.encode_players(base);
+        self.append_entities(&mut bytes, base);
+        bytes
+    }
+
+    /// The view's bytes before its entities: the header, the players, and an entity count of
+    /// 0. Its length is the room the players take; [`View::append_entities`] completes it, so a
+    /// server measures and sends one encoding.
+    pub fn encode_players(&self, base: Option<&Seen>) -> Vec<u8> {
         let mut out = Writer::default();
         out.u8(VIEW_TAG);
         out.u32(self.number);
@@ -83,8 +94,15 @@ impl View {
             write_sample(&mut out, sample.as_ref(), before);
         }
         // The count is written once the entries that changed are known.
-        let count_at = out.0.len();
         out.u16(0);
+        out.0
+    }
+
+    /// Complete `bytes`, which [`View::encode_players`] gave for this view and `base`: the
+    /// entities, and their count in its place.
+    pub fn append_entities(&self, bytes: &mut Vec<u8>, base: Option<&Seen>) {
+        let count_at = bytes.len().saturating_sub(ENTITY_COUNT_BYTES);
+        let mut out = Writer(std::mem::take(bytes));
         let mut count = 0u16;
         for (id, entity) in self.entities.iter().take(MAX_VIEW_ENTITIES) {
             let before = base.and_then(|base| base.entities.get(id));
@@ -94,8 +112,8 @@ impl View {
                 count += 1;
             }
         }
-        out.0[count_at..count_at + 2].copy_from_slice(&count.to_le_bytes());
-        out.0
+        out.0[count_at..count_at + ENTITY_COUNT_BYTES].copy_from_slice(&count.to_le_bytes());
+        *bytes = out.0;
     }
 
     /// Read a view; `baseline` finds what the game knew after an earlier view, by number.

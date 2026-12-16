@@ -335,3 +335,119 @@ fn the_simulator_is_not_sent_its_own_motion_unless_the_server_overrides_it() {
     assert_eq!(entry.body.position()[0], 50.0);
     assert_eq!(entry.generation, generation + 1);
 }
+
+/// SplitMix64's step and mixing constants (Steele, Lea and Flood, "Fast splittable
+/// pseudorandom number generators", 2014).
+const SPLITMIX_GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
+const SPLITMIX_MIX_FIRST: u64 = 0xBF58_476D_1CE4_E5B9;
+const SPLITMIX_MIX_SECOND: u64 = 0x94D0_49BB_1331_11EB;
+
+/// A seeded generator of test values (SplitMix64): the same worlds on every run, no clock.
+struct Seeded(u64);
+
+impl Seeded {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(SPLITMIX_GAMMA);
+        let mut mixed = self.0;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(SPLITMIX_MIX_FIRST);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(SPLITMIX_MIX_SECOND);
+        mixed ^ (mixed >> 31)
+    }
+
+    /// A number in `0..below`.
+    fn below(&mut self, below: u64) -> u64 {
+        self.next() % below
+    }
+
+    /// One time in `one_in`.
+    fn one_in(&mut self, one_in: u64) -> bool {
+        self.below(one_in) == 0
+    }
+
+    /// A coordinate within `reach` whole metres of the origin, either way.
+    fn coordinate(&mut self, reach: u64) -> f32 {
+        self.below(2 * reach + 1) as f32 - reach as f32
+    }
+}
+
+#[test]
+fn views_encoded_once_are_the_old_encodings_in_random_worlds() {
+    use romevi_session::entity::{Detail, ObjectDetail, PedDetail, Role};
+    /// The seed of the worlds: any fixed number.
+    const SEED: u64 = 0x0003_51E3_0115;
+    /// Worlds, and the views made in each.
+    const WORLDS: u64 = 24;
+    const VIEWS_PER_WORLD: u64 = 30;
+    /// Players and entities lie within this many metres of the origin: some in range, some
+    /// between the radii, some beyond.
+    const REACH: u64 = 320;
+    /// The most other players and entities a world has.
+    const MOST_OTHERS: u64 = 90;
+    const MOST_ENTITIES: u64 = 120;
+    /// One in this many others has no pose; one in this many views moves every entity, sits
+    /// the viewer down or is confirmed with a number the server no longer has.
+    const ONE_IN_WITHOUT_POSE: u64 = 5;
+    const ONE_IN_MOVING: u64 = 3;
+    const ONE_IN_SEATED: u64 = 6;
+    const ONE_IN_LOST: u64 = 8;
+    /// A confirmation the server no longer has.
+    const LOST_ACK: u32 = 999_999;
+    let mut random = Seeded(SEED);
+    let kinds = [Kind::Vehicle, Kind::Ped, Kind::Object];
+    for _ in 0..WORLDS {
+        let mut registry = Registry::default();
+        let mut made = Vec::new();
+        for _ in 0..random.below(MOST_ENTITIES) {
+            let kind = kinds[random.below(kinds.len() as u64) as usize];
+            let detail = match kind {
+                Kind::Vehicle => Detail::None,
+                Kind::Ped => Detail::Ped(PedDetail::default()),
+                Kind::Object => Detail::Object(ObjectDetail::new(Role::Prop, 0)),
+            };
+            let place = [random.coordinate(REACH), random.coordinate(REACH), 0.0];
+            let body = Body::at(place, 0.0);
+            let origin = Origin::Resource("test".into());
+            made.push(
+                registry
+                    .create_with(kind, 7, &body, origin, detail)
+                    .unwrap(),
+            );
+        }
+        let mut viewer = Viewer::default();
+        let mut game = Game::default();
+        let mut ack = 0;
+        for _ in 0..VIEWS_PER_WORLD {
+            let others: Vec<(PlayerId, Option<Transform>)> = (0..random.below(MOST_OTHERS))
+                .map(|n| {
+                    let pose = (!random.one_in(ONE_IN_WITHOUT_POSE)).then(|| {
+                        let place = [random.coordinate(REACH), random.coordinate(REACH), 0.0];
+                        Transform::new(place, 0.0).unwrap()
+                    });
+                    (PlayerId::new(n + 2), pose)
+                })
+                .collect();
+            if random.one_in(ONE_IN_MOVING) {
+                for id in &made {
+                    let shift = random.coordinate(REACH) / REACH as f32;
+                    let _ = registry.change(*id, |body| body.position[0] += shift);
+                }
+            }
+            if let Some(id) = made.first().filter(|_| random.one_in(ONE_IN_SEATED)) {
+                let now = std::time::Instant::now();
+                let _ = registry.sit(ME, *id, -1, None, true, now);
+            }
+            let at = (!random.one_in(ONE_IN_WITHOUT_POSE)).then(|| {
+                let place = [random.coordinate(REACH), random.coordinate(REACH), 0.0];
+                Transform::new(place, 0.0).unwrap()
+            });
+            let confirmed = if random.one_in(ONE_IN_LOST) {
+                LOST_ACK
+            } else {
+                ack
+            };
+            // `view` makes it with the old encoder too, and compares.
+            let bytes = viewer.view(ME, at, (&others, &registry), HEADER, confirmed);
+            ack = game.read(&bytes).number;
+        }
+    }
+}

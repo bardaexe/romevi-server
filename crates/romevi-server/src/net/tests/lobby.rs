@@ -252,9 +252,7 @@ fn only_games_in_free_roam_enter_the_world_and_stuck_ones_are_removed() {
 
     // Past the deadline, the one still in its story gives its slot back and is told why.
     let mut lobby = shared.lobby.lock().unwrap();
-    for seat in lobby.seats.values_mut() {
-        seat.waiting -= FREE_ROAM_WITHIN + Duration::from_secs(1);
-    }
+    lobby.rewind_waits(FREE_ROAM_WITHIN + Duration::from_secs(1));
     shared.expire_lobby(&mut lobby);
     assert!(lobby.seats.contains_key(&roaming.id));
     assert!(!lobby.seats.contains_key(&story.id));
