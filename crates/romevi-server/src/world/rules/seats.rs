@@ -4,7 +4,7 @@
 //! The roster: seats taken, placed in the world, taken back and freed.
 use crate::world::World;
 use crate::world::roster::{GRACE, Handover};
-use romevi_session::{Motion, PlayerId};
+use romevi_session::{FREE_ROAM_WITHIN, Motion, PlayerId};
 use std::time::Instant;
 
 impl<L> World<L> {
@@ -94,6 +94,33 @@ impl<L> World<L> {
         }
     }
 
+    /// Whether the seats are to be walked for expiry at `now`: a seat may be due to be freed.
+    pub(crate) fn expiry_due(&self, now: Instant) -> bool {
+        self.next_expiry.is_none_or(|next| now >= next)
+    }
+
+    /// After every seat was walked for expiry at `now`: the earliest time one can be due next.
+    /// A seat left is freed [`GRACE`] after it was left; a game not yet in free roam is let go
+    /// [`FREE_ROAM_WITHIN`] after the seat began to wait. Both count from a time set under the
+    /// world's lock, so one set after this walk counts from `now` or later: no walk is needed
+    /// before the earliest of the seats' times and `now` plus the shorter of the two.
+    pub(crate) fn plan_expiry(&mut self, now: Instant) {
+        let latest = now + GRACE.min(FREE_ROAM_WITHIN);
+        let due = self.seats.values().flat_map(|seat| {
+            let grace = seat.left.map(|left| left + GRACE);
+            let free_roam = seat
+                .loaded
+                .is_none()
+                .then(|| seat.waiting + FREE_ROAM_WITHIN);
+            [grace, free_roam]
+        });
+        self.next_expiry = Some(due.flatten().fold(latest, Instant::min));
+        #[cfg(test)]
+        {
+            self.expiry_walks += 1;
+        }
+    }
+
     /// The roster side of a `RESUME`: the player's old motion no longer counts, and who holds
     /// the seat changed.
     pub(crate) fn retake(&mut self, handover: &Handover) {
@@ -120,12 +147,23 @@ impl<L> World<L> {
 
 #[cfg(test)]
 impl<L> World<L> {
-    /// Move every departure `by` into the past, so tests need not wait out the grace time.
+    /// Move every departure `by` into the past, so tests need not wait out the grace time. The
+    /// next expiry is walked for at once.
     pub(crate) fn rewind_departures(&mut self, by: std::time::Duration) {
         for seat in self.seats.values_mut() {
             if let Some(earlier) = seat.left.and_then(|left| left.checked_sub(by)) {
                 seat.left = Some(earlier);
             }
         }
+        self.next_expiry = None;
+    }
+
+    /// Move every seat's wait for free roam `by` into the past, so tests need not wait it out.
+    /// The next expiry is walked for at once.
+    pub(crate) fn rewind_waits(&mut self, by: std::time::Duration) {
+        for seat in self.seats.values_mut() {
+            seat.waiting -= by;
+        }
+        self.next_expiry = None;
     }
 }

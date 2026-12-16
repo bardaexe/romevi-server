@@ -104,6 +104,13 @@ pub(crate) struct World<L> {
     pub(crate) relations: peds::Relations,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
+    /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
+    /// roam): the seats are walked for expiry only from then (`rules::seats`). None until the
+    /// first walk.
+    pub(crate) next_expiry: Option<Instant>,
+    /// The walks of every seat for expiry so far: what the tests count.
+    #[cfg(test)]
+    pub(crate) expiry_walks: usize,
 }
 
 impl<L> World<L> {
@@ -120,6 +127,9 @@ impl<L> World<L> {
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
             street_models: BTreeMap::new(),
+            next_expiry: None,
+            #[cfg(test)]
+            expiry_walks: 0,
         }
     }
 }
