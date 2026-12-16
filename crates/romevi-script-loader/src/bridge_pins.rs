@@ -13,6 +13,7 @@
 //! ```
 
 use super::*;
+use crate::entries::{AbiVersion, Create};
 use romevi_session::packet::{Function, Keys};
 
 const GOLDEN: &str = concat!(

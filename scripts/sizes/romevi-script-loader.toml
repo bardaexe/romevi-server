@@ -6,9 +6,3 @@
 
 exempt = [
 ]
-
-[[exception]]
-path = "crates/romevi-script-loader/src/lib.rs"
-what = "file"
-size = 236
-reason = "today"
