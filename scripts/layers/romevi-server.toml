@@ -56,7 +56,6 @@ profiles = "portal/profiles"
 surface = "reference"
 ticket = "identity/ticket"
 token = "identity/token"
-ui = "world/gameui"
 voice = "net/voice"
 
 # The world's rules are pure: no locks, threads, clocks or sockets; time is an argument.

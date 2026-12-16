@@ -9,6 +9,7 @@ pub(crate) mod buckets;
 pub(crate) mod decisions;
 pub(crate) mod entities;
 pub(crate) mod fights;
+pub(crate) mod gameui;
 pub(crate) mod motion;
 pub(crate) mod objects;
 pub(crate) mod peds;

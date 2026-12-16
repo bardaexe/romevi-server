@@ -587,9 +587,9 @@ as the runtime serves it (`prompts: the icon movie not built ...`).
 
 ## The game's own UI for resources
 
-`crate::ui` shows what resources ask of the game's own UI (`Interaction`, `Menu`, `Dialog`,
+`crate::world::gameui` shows what resources ask of the game's own UI (`Interaction`, `Menu`, `Dialog`,
 `player:Notify`, `player:SetObjective`; `docs/design/GAME-UI.md`). The server keeps everything
-(`romevi-server/src/ui.rs`) and sends a game `ui.*` packets: the interactions near its player,
+(`romevi-server/src/world/gameui/`) and sends a game `ui.*` packets: the interactions near its player,
 the menu to show, notices. The game reports only what the player did (`ui.used`,
 `ui.menu.selected` with the opening's serial and the row, `ui.menu.closed`, `ui.dialog.answer`),
 and the server checks each report before a resource hears it.

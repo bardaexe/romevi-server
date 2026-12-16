@@ -185,11 +185,11 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
     ("money_from_game", Takes::Switch),
     (
         "interaction_limit",
-        Takes::Whole(0, crate::ui::MAX_LIMIT as u64, ""),
+        Takes::Whole(0, crate::world::gameui::MAX_LIMIT as u64, ""),
     ),
     (
         "interaction_resource_limit",
-        Takes::Whole(0, crate::ui::MAX_LIMIT as u64, ""),
+        Takes::Whole(0, crate::world::gameui::MAX_LIMIT as u64, ""),
     ),
 ];
 

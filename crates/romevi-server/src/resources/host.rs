@@ -631,7 +631,7 @@ impl Host {
                     );
                 }
                 // The game's own UI: what the player used, chose, answered; the registry decides
-                // whether it counts (`crate::ui`).
+                // whether it counts (`crate::world::gameui`).
                 ToServer::UiUsed { id } => {
                     self.ui_report(|registry, live, now| {
                         registry.used(live, now, source, id);
@@ -881,7 +881,7 @@ impl Host {
 
     fn ui_report(
         &mut self,
-        report: impl FnOnce(&mut crate::ui::Registry, &super::ui_api::Live, Instant),
+        report: impl FnOnce(&mut crate::world::gameui::Registry, &super::ui_api::Live, Instant),
     ) {
         self.ui_refresh();
         let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
@@ -911,13 +911,12 @@ impl Host {
         }
     }
 
-    /// The UI registry's maintain step (`crate::ui::Registry::maintain`), at most every
-    /// [`crate::ui::MAINTAIN_EVERY`]: the players as it sees them are read again first.
+    /// The UI registry's maintain step (`crate::world::gameui::Registry::maintain`), at most every
+    /// [`crate::world::gameui::MAINTAIN_EVERY`]: the players as it sees them are read again first.
     pub fn ui_maintain(&mut self, now: Instant) {
-        if self
-            .ui_maintained
-            .is_some_and(|at| now.saturating_duration_since(at) < crate::ui::MAINTAIN_EVERY)
-        {
+        if self.ui_maintained.is_some_and(|at| {
+            now.saturating_duration_since(at) < crate::world::gameui::MAINTAIN_EVERY
+        }) {
             return;
         }
         self.ui_maintained = Some(now);

@@ -3,8 +3,12 @@
 
 //! The registry against a world of its own: no server, no game, no clock but the one passed in.
 
+use super::registry::Fired;
 use super::*;
+use romevi_session::packet::ToClient;
+use romevi_session::ui::{self as wire, Closed, Row, Support, Target};
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 #[derive(Default)]
 struct World {

@@ -327,3 +327,11 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/buckets.rs`: module documentation, `DEFAULT_IDLE`, `ZERO_FOLLOWS` | `src/world/buckets/mod.rs` |
 | `romevi-server/src/buckets.rs`: the `impl Hub` (players and entities moved, a bucket's settings, a bucket closed) | `src/app/ops/buckets.rs` |
 | `romevi-server/src/buckets/tests.rs` | `src/app/ops/buckets/tests.rs` |
+| `romevi-server/src/ui.rs`: module documentation, the constants | `src/world/gameui/mod.rs` |
+| `romevi-server/src/ui.rs`: `PlayerView`, `EntityView`, `View`, `distance`, `plus`, `target_position` | `src/world/gameui/view.rs` |
+| `romevi-server/src/ui.rs`: `PlayerUi`, `Fired`, `DIALOG_ANSWERED`, `Refused`, `Registry` and its book-keeping, the players and resources coming and going, `maintain` | `src/world/gameui/registry.rs` |
+| `romevi-server/src/ui.rs`: `Spec`, `Entry`, `Registry::{create, exists, update, enable_for, delete, position_of, shown_to, used, stream}` | `src/world/gameui/interactions.rs` |
+| `romevi-server/src/ui.rs`: `Anchor`, `OpenMenu`, the menus' `Registry` methods, `maintain_menu`, `clean_rows` | `src/world/gameui/menus.rs` |
+| `romevi-server/src/ui.rs`: `OpenDialog`, `Registry::{ask, answered, close_dialog}` | `src/world/gameui/dialogs.rs` |
+| `romevi-server/src/ui.rs`: `Registry::{notify, clear_notices, objective}` | `src/world/gameui/notices.rs` |
+| `romevi-server/src/ui/tests.rs` | `src/world/gameui/tests.rs` |

@@ -202,7 +202,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/host.rs"
 what = "file"
-size = 1621
+size = 1620
 reason = "today"
 
 [[exception]]
@@ -238,7 +238,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/host.rs"
 what = "fn with_assets"
-size = 1696
+size = 1695
 reason = "today"
 
 [[exception]]
@@ -275,12 +275,6 @@ reason = "today"
 path = "crates/romevi-server/src/resources/ui_api.rs"
 what = "fn primitives"
 size = 155
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/ui.rs"
-what = "file"
-size = 938
 reason = "today"
 
 [[exception]]

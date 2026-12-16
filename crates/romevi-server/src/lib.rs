@@ -39,7 +39,6 @@ mod profiles;
 pub mod surface;
 pub mod ticket;
 mod token;
-mod ui;
 mod voice;
 mod world;
 pub use app::server::{Closer, Server, ServerOptions};
