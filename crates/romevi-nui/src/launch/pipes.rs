@@ -11,6 +11,9 @@ use windows::Win32::{
 
 use super::*;
 
+/// The room in a pipe's buffer, in bytes: 1 MiB.
+const PIPE_BUFFER: u32 = 1 << 20;
+
 /// A pipe whose one end the host inherits: (the game's end, the host's end). The game's end is
 /// never inheritable, not even for a moment (another start in the game, one that hands down
 /// every inheritable handle, could take it); the host's is, until the host is started and it
@@ -18,7 +21,8 @@ use super::*;
 pub(super) fn pipe(host_reads: bool) -> Result<(OwnedHandle, OwnedHandle), String> {
     let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
     // SAFETY: out pointers to two handles, owned below; neither is inheritable.
-    unsafe { CreatePipe(&mut read, &mut write, None, 1 << 20) }.map_err(|e| error("a pipe", e))?;
+    unsafe { CreatePipe(&mut read, &mut write, None, PIPE_BUFFER) }
+        .map_err(|e| error("a pipe", e))?;
     let (read, write) = (owned(read), owned(write));
     let (game, host) = if host_reads {
         (write, read)

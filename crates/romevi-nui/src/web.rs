@@ -22,8 +22,28 @@ pub const ROOT: &str = include_str!("../assets/root.html");
 /// The frame holder's address.
 pub const ROOT_URL: &str = "https://frames.romevi/";
 const ROOT_HOST: &str = "frames.romevi";
+/// The room left in a packet for the callback's wrapping around its body.
+const CALLBACK_WRAPPING: usize = 1024;
 /// The largest callback body: what one packet to the server carries, less its wrapping.
-const MAX_BODY: usize = romevi_session::packet::MAX_PACKET - 1024;
+const MAX_BODY: usize = romevi_session::packet::MAX_PACKET - CALLBACK_WRAPPING;
+/// The port of an https address that names none.
+const HTTPS_PORT: u16 = 443;
+/// The longest label of an address (RFC 1035): a resource's name or a server's.
+const MAX_LABEL: usize = 63;
+/// The bytes of a page's secret, before it is written as hex.
+const SECRET_BYTES: usize = 16;
+/// HTTP's "OK".
+const STATUS_OK: u16 = 200;
+/// HTTP's "Bad Request".
+const STATUS_BAD_REQUEST: u16 = 400;
+/// HTTP's "Forbidden".
+const STATUS_FORBIDDEN: u16 = 403;
+/// HTTP's "Not Found".
+const STATUS_NOT_FOUND: u16 = 404;
+/// HTTP's "Method Not Allowed".
+const STATUS_METHOD_NOT_ALLOWED: u16 = 405;
+/// HTTP's "Content Too Large".
+const STATUS_TOO_LARGE: u16 = 413;
 
 /// What to do with a request.
 #[derive(Debug, PartialEq)]
@@ -125,7 +145,7 @@ fn parse(url: &str) -> Option<Address<'_>> {
 /// A resource's name or a server's, as an address label.
 fn label(name: &str) -> bool {
     !name.is_empty()
-        && name.len() <= 63
+        && name.len() <= MAX_LABEL
         && name
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
@@ -148,7 +168,7 @@ impl Pages {
             return None;
         }
         self.remove(resource);
-        let mut secret = [0u8; 16];
+        let mut secret = [0u8; SECRET_BYTES];
         getrandom::fill(&mut secret).ok()?;
         let token = hex::encode(secret);
         let host = format!("{resource}.{server}");
@@ -207,9 +227,9 @@ impl Pages {
         if !matches!(scheme.as_str(), "https" | "wss") {
             return Route::Blocked;
         }
-        let port = address.port.unwrap_or(443);
+        let port = address.port.unwrap_or(HTTPS_PORT);
         if top {
-            return if host == ROOT_HOST && port == 443 {
+            return if host == ROOT_HOST && port == HTTPS_PORT {
                 Route::Root
             } else {
                 Route::Blocked
@@ -223,12 +243,12 @@ impl Pages {
                 Route::Blocked
             };
         }
-        if scheme != "https" || port != 443 {
+        if scheme != "https" || port != HTTPS_PORT {
             return Route::Blocked;
         }
         let Some(path) = decode(address.path) else {
             return Route::Refused {
-                status: 400,
+                status: STATUS_BAD_REQUEST,
                 why: "bad path",
             };
         };
@@ -236,68 +256,84 @@ impl Pages {
         let Some(shown) = self.hosts.get(&host) else {
             // The holder serves nothing but itself.
             return Route::Refused {
-                status: 404,
+                status: STATUS_NOT_FOUND,
                 why: "not found",
             };
         };
-        match method {
-            "GET" | "HEAD" if path.starts_with("__nui/") => Route::Refused {
-                status: 404,
-                why: "not found",
-            },
-            "GET" | "HEAD" => Route::File {
-                resource: shown.resource.clone(),
-                path: path.to_owned(),
-            },
-            "POST" => {
-                let Some(name) = path.strip_prefix("__nui/callback/") else {
-                    return Route::Refused {
-                        status: 404,
-                        why: "not a callback",
-                    };
-                };
-                if header("x-nui-token").as_deref() != Some(shown.token.as_str()) {
-                    return Route::Refused {
-                        status: 403,
-                        why: "forbidden",
-                    };
-                }
-                let body = match header("x-nui-body") {
-                    None => Value::Null,
-                    Some(encoded) => match decode(&encoded) {
-                        Some(body) if body.len() <= MAX_BODY => body_value(&body),
-                        Some(_) => {
-                            return Route::Refused {
-                                status: 413,
-                                why: "too large",
-                            };
-                        }
-                        None => {
-                            return Route::Refused {
-                                status: 400,
-                                why: "bad body",
-                            };
-                        }
-                    },
-                };
-                Route::Callback {
-                    resource: shown.resource.clone(),
-                    name: name.to_owned(),
-                    body,
-                }
-            }
-            // A preflight: another site asking to call this page's resource.
-            "OPTIONS" => Route::Refused {
-                status: 403,
-                why: "forbidden",
-            },
-            _ => Route::Refused {
-                status: 405,
-                why: "method not allowed",
-            },
-        }
+        page_route(shown, method, path, header)
     }
+}
 
+/// What to do with a request for a page's own address, once its path is read: a file, a
+/// callback, or a refusal.
+fn page_route(
+    shown: &Shown,
+    method: &str,
+    path: &str,
+    header: impl Fn(&str) -> Option<String>,
+) -> Route {
+    match method {
+        "GET" | "HEAD" if path.starts_with("__nui/") => Route::Refused {
+            status: STATUS_NOT_FOUND,
+            why: "not found",
+        },
+        "GET" | "HEAD" => Route::File {
+            resource: shown.resource.clone(),
+            path: path.to_owned(),
+        },
+        "POST" => callback_route(shown, path, header),
+        // A preflight: another site asking to call this page's resource.
+        "OPTIONS" => Route::Refused {
+            status: STATUS_FORBIDDEN,
+            why: "forbidden",
+        },
+        _ => Route::Refused {
+            status: STATUS_METHOD_NOT_ALLOWED,
+            why: "method not allowed",
+        },
+    }
+}
+
+/// A page's call: its name, its secret checked, and its body read.
+fn callback_route(shown: &Shown, path: &str, header: impl Fn(&str) -> Option<String>) -> Route {
+    let Some(name) = path.strip_prefix("__nui/callback/") else {
+        return Route::Refused {
+            status: STATUS_NOT_FOUND,
+            why: "not a callback",
+        };
+    };
+    if header("x-nui-token").as_deref() != Some(shown.token.as_str()) {
+        return Route::Refused {
+            status: STATUS_FORBIDDEN,
+            why: "forbidden",
+        };
+    }
+    let body = match header("x-nui-body") {
+        None => Value::Null,
+        Some(encoded) => match decode(&encoded) {
+            Some(body) if body.len() <= MAX_BODY => body_value(&body),
+            Some(_) => {
+                return Route::Refused {
+                    status: STATUS_TOO_LARGE,
+                    why: "too large",
+                };
+            }
+            None => {
+                return Route::Refused {
+                    status: STATUS_BAD_REQUEST,
+                    why: "bad body",
+                };
+            }
+        },
+    };
+    Route::Callback {
+        resource: shown.resource.clone(),
+        name: name.to_owned(),
+        body,
+    }
+}
+
+impl Pages {
     /// Whether a frame may go to `url`: a page, a site a page lists, or nowhere (`about:`).
     pub fn may_navigate(&self, url: &str) -> bool {
         let lower = url.to_ascii_lowercase();
@@ -311,24 +347,24 @@ impl Pages {
         address.scheme.eq_ignore_ascii_case("https")
             && (host == ROOT_HOST
                 || self.hosts.contains_key(&host)
-                || self.site_listed(&host, address.port.unwrap_or(443)))
+                || self.site_listed(&host, address.port.unwrap_or(HTTPS_PORT)))
     }
 
     /// The answer to a file of `resource`'s page: its bytes as the game read them (`None`:
     /// no such file). HTML gets the bridge first, and the page's limits on what it loads.
     pub fn file(&self, resource: &str, path: &str, bytes: Option<Vec<u8>>) -> Answer {
         let Some(bytes) = bytes else {
-            return Answer::text(404, "not a file of this page");
+            return Answer::text(STATUS_NOT_FOUND, "not a file of this page");
         };
         let Some(shown) = self.hosts.values().find(|shown| shown.resource == resource) else {
-            return Answer::text(404, "not a file of this page");
+            return Answer::text(STATUS_NOT_FOUND, "not a file of this page");
         };
         let mime = ui::mime(path);
         if mime != "text/html" {
-            return Answer::new(200, mime, bytes);
+            return Answer::new(STATUS_OK, mime, bytes);
         }
         let mut answer = Answer::new(
-            200,
+            STATUS_OK,
             "text/html; charset=utf-8",
             prepare(resource, &shown.token, &bytes),
         );
