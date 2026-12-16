@@ -37,12 +37,23 @@ section: Help
 - **The game closes at once with exit code 70.** ROME VI's own memory for game calls ran out.
   That is a bug in ROME VI: send a problem report.
 - **Server pages keep disappearing, or never show.** Pages (a server's menus, HUD and other
-  screens over the game) are drawn by a separate program, and some graphics drivers (seen with
-  NVIDIA's) crash it while it starts. `framework.log` (see [Logs](#logs)) then says the host
-  ended with code `0xc0000008`, and after five such crashes in ten minutes "pages (NUI) are off
-  for this game". Turn off Settings › Shaders and launch › **Strict handle checks for server
-  pages** and start the game again. Leave it on otherwise: it is an extra protection, and the
-  rest of the pages' sandbox stays either way.
+  screens over the game) are drawn by a separate program, `romevi-nui.exe`. When it fails, the
+  game starts it again and the pages load again. After five failures in ten minutes it waits a
+  minute before the next try, then two, four, and at most five minutes; once a start runs five
+  minutes, the count starts over. `framework.log` (see [Logs](#logs)) says what happened, a
+  line starting `pages (NUI):` each time:
+  - "the host failed to start: it ended (code 0xc0000008 ...)": your graphics driver (seen with
+    NVIDIA's) crashed it while it started. Turn off Settings › Shaders and launch › **Strict
+    handle checks for server pages** and start the game again. Leave it on otherwise: it is an
+    extra protection, and the rest of the pages' sandbox stays either way.
+  - "the host's main loop has not turned for ... s (step ...)", then "turns again": the program
+    waited for the processor. It runs above normal priority so this stays short; if it keeps
+    happening, close other busy programs.
+  - "the host got no processor time or froze" or "the host's main loop stopped for ... s while
+    ...": it stopped answering and was started again. Send a problem report with
+    `framework.log` if it happens more than once.
+  - "they failed 5 times in ten minutes, so the next try is in 60 s": the wait above. The pages
+    come back by themselves after it.
 - **Only on one server.** A server can run anything its resources ask of your game. Try another
   server; if the crash only happens on that one, tell its owner.
 

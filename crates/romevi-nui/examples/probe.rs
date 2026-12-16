@@ -207,6 +207,7 @@ fn main() {
                 ..Limits::default()
             },
             strict_handles: true,
+            priority: launch::Priority::AboveNormal,
         };
         let host = launch::start(&program, &picture, &options).expect("the probe did not start");
         println!(

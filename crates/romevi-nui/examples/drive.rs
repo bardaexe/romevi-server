@@ -10,7 +10,7 @@
 //!     [--name hud] [--size 1920x1080] [--wait 5] [--site https://cdn.example.com]...
 //!     [--message '{"action":"open"}']... [--focus] [--click 640,360] [--type hello]
 //!     [--audio 0.5,false] [--pause 2] [--sessions] [--unload] [--processors 2]
-//!     [--early '{"action":"open"}']...
+//!     [--early '{"action":"open"}']... [--load 8] [--load-priority highest] [--priority normal]
 //! ```
 //!
 //! Callbacks the page makes are printed and answered `{"ok":true}`. `--site` lets the page
@@ -20,9 +20,17 @@
 //! host's share of the processors (the game's default otherwise). `--early` sends a message
 //! right after the page, before it has loaded (the others go once it has had time to). The
 //! pictures the host made a second, and the longest wait between two, are printed at the end.
+//!
+//! `--load <n>` keeps n threads of this program busy from before the start to the end, above
+//! normal priority (as the game raises its own; `--load-priority highest`: as the threads of an
+//! above-normal process, the host's own level), to see how the host fares beside a game that
+//! fills the processor. `--priority normal` starts the host at normal priority
+//! instead of above normal (the game's way), for comparison. At the end the example says when
+//! the host first spoke and first finished a turn of its loop, the longest gap between two of
+//! its "alive" words, and the longest its loop went without a turn (as the host said it).
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
-    launch::{self, Limits, Options},
+    launch::{self, Limits, Options, Priority},
     shm::Shared,
 };
 use romevi_session::resource::ui::UiIndex;
@@ -30,8 +38,33 @@ use std::{
     collections::BTreeMap,
     io::{BufReader, Write},
     path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
+use windows::Win32::System::Threading::{
+    THREAD_PRIORITY, THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_HIGHEST,
+};
+
+/// `count` threads that keep a processor each busy until `stop`, at `priority` (a thread
+/// priority of this normal-priority process: above normal is base 9, as the game's own raised
+/// threads; highest is base 10, as the threads of an above-normal process and the host's).
+fn load(count: usize, priority: THREAD_PRIORITY, stop: &Arc<AtomicBool>) {
+    use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority};
+    for _ in 0..count {
+        let stop = Arc::clone(stop);
+        std::thread::spawn(move || {
+            // SAFETY: this thread's own pseudo-handle.
+            let _ = unsafe { SetThreadPriority(GetCurrentThread(), priority) };
+            let mut spun = 0u64;
+            while !stop.load(Ordering::Relaxed) {
+                spun = std::hint::black_box(spun.wrapping_add(1));
+            }
+        });
+    }
+}
 
 fn walk(folder: &Path, relative: &str, files: &mut BTreeMap<String, Vec<u8>>) {
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
@@ -190,6 +223,8 @@ fn main() {
     let mut sites = Vec::new();
     let mut limits = Limits::default();
     let mut early = Vec::new();
+    let (mut busy, mut priority) = (0usize, Priority::AboveNormal);
+    let mut busy_priority = THREAD_PRIORITY_ABOVE_NORMAL;
     // What happens, in the order given, a moment apart.
     let mut steps: Vec<Step> = Vec::new();
     let mut options = options.iter();
@@ -210,6 +245,21 @@ fn main() {
                 limits.processors = value().parse().expect("--processors takes a number");
             }
             "--site" => sites.push(value()),
+            "--load" => busy = value().parse().expect("--load takes a number of threads"),
+            "--load-priority" => {
+                busy_priority = match value().as_str() {
+                    "above" => THREAD_PRIORITY_ABOVE_NORMAL,
+                    "highest" => THREAD_PRIORITY_HIGHEST,
+                    other => panic!("--load-priority takes above or highest, not {other}"),
+                }
+            }
+            "--priority" => {
+                priority = match value().as_str() {
+                    "normal" => Priority::Normal,
+                    "above" | "above-normal" => Priority::AboveNormal,
+                    other => panic!("--priority takes normal or above, not {other}"),
+                }
+            }
             "--message" => steps.push(Step::Say(ToHost::Message {
                 resource: String::new(),
                 data: serde_json::from_str(&value()).expect("--message takes JSON"),
@@ -267,6 +317,20 @@ fn main() {
     println!("{} files, {} bytes", index.files.len(), index.size());
 
     let picture = Shared::create().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    if busy > 0 {
+        load(busy, busy_priority, &stop);
+        // This thread starts the host, answers it and takes its pictures as the game would: above
+        // the busy threads (it sleeps between its looks), or it would be starved itself.
+        // SAFETY: this thread's own pseudo-handle.
+        let _ = unsafe {
+            windows::Win32::System::Threading::SetThreadPriority(
+                windows::Win32::System::Threading::GetCurrentThread(),
+                windows::Win32::System::Threading::THREAD_PRIORITY_TIME_CRITICAL,
+            )
+        };
+        println!("{busy} busy threads");
+    }
     let started = Instant::now();
     let options = Options {
         network: !index.sites.is_empty(),
@@ -274,15 +338,26 @@ fn main() {
         height: size.1,
         limits,
         strict_handles: true,
+        priority,
     };
     let child = launch::start(Path::new(host), &picture, &options).expect("the host did not start");
-    println!("host {} started, {:?}", child.id, child.isolation);
+    println!(
+        "host {} started, {:?}, priority {:?}",
+        child.id, child.isolation, child.priority
+    );
     let mut input = BufReader::new(child.from_host.try_clone().unwrap());
     let mut output = child.to_host.try_clone().unwrap();
     let (heard, hearing) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
+        use windows::Win32::System::Threading::{
+            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL,
+        };
+        // When a word came is noted as it comes, busy threads or not (this thread waits on the
+        // pipe the rest of the time).
+        // SAFETY: this thread's own pseudo-handle.
+        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) };
         while let Ok(Some(message)) = ipc::read::<FromHost>(&mut input) {
-            if heard.send(message).is_err() {
+            if heard.send((Instant::now(), message)).is_err() {
                 break;
             }
         }
@@ -331,14 +406,32 @@ fn main() {
     let (mut frame, mut shown, mut taken, mut torn) = (Instant::now(), 0u64, 0u64, 0u64);
     let mut upload = Vec::new();
     let mut last = 0;
-    let mut alive = false;
+    // The host's "alive" words: the first, the first after a turn of its loop, the last, the
+    // longest gap between two, and the longest its loop went without a turn (and in which step).
+    let (mut first_word, mut first_turn, mut last_word) = (None, None, None::<Instant>);
+    let mut longest_gap = Duration::ZERO;
+    let (mut longest_turn, mut longest_step) = (0u64, String::new());
     while Instant::now() < end {
-        while let Ok(message) = hearing.try_recv() {
+        while let Ok((at, message)) = hearing.try_recv() {
             match message {
-                FromHost::Alive => {
-                    if !alive {
-                        alive = true;
-                        println!("host up after {:?}", started.elapsed());
+                FromHost::Alive { turned_ms, phase } => {
+                    if first_word.is_none() {
+                        first_word = Some(at - started);
+                        println!("host's first word after {:?}", at - started);
+                    }
+                    // An older host says no step: its word is its loop's turn.
+                    if first_turn.is_none() && phase != "start" {
+                        first_turn = Some(at - started);
+                        println!("host's first turn after {:?}", at - started);
+                    }
+                    if let Some(last) = last_word.replace(at) {
+                        longest_gap = longest_gap.max(at - last);
+                    }
+                    if phase != "start" && turned_ms > longest_turn {
+                        (longest_turn, longest_step) = (turned_ms, phase.clone());
+                    }
+                    if turned_ms > 3000 {
+                        println!("host's loop: last turn {turned_ms} ms ago, in step {phase}");
                     }
                 }
                 FromHost::Read { id, resource, path } => {
@@ -449,6 +542,16 @@ fn main() {
         }
         None => println!("no picture"),
     }
+    println!(
+        "alive: first word {first_word:?}, first turn {first_turn:?}, longest gap between words \
+         {longest_gap:?}, longest without a turn {longest_turn} ms{}",
+        if longest_step.is_empty() {
+            String::new()
+        } else {
+            format!(" (in step {longest_step})")
+        }
+    );
+    stop.store(true, Ordering::Relaxed);
     say(&mut output, ToHost::Quit);
     for _ in 0..50 {
         if child.ended().is_some() {

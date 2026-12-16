@@ -11,6 +11,15 @@ use std::io::{BufRead, Write};
 /// The longest line: a server's message to a page (a packet) with room for its wrapping.
 pub const MAX_LINE: usize = 2 * 1024 * 1024;
 
+/// The steps of the host's main loop, as [`FromHost::Alive`] names them: `start` (until its
+/// first turn is done: the engine and its graphics are set up, the frame holder loads), `spin` (the engine runs what it has),
+/// `serve` (the pages' loads are answered), `messages` (the game's words), `write` (the host's
+/// words to the game), `paint` (the engine draws the picture), `read` (it is read back and
+/// handed to the game) and `rest` (the pause between two turns).
+pub const PHASES: [&str; 8] = [
+    "start", "spin", "serve", "messages", "write", "paint", "read", "rest",
+];
+
 /// From the game to the host.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
@@ -64,9 +73,17 @@ pub enum ToHost {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum FromHost {
-    /// The host's loop is running: said every second. A host that stops saying it is stuck
-    /// and is ended.
-    Alive,
+    /// The host runs: said every second by a thread of its own, with how long ago its main loop
+    /// last finished a turn (`turned_ms`) and which step of a turn it is in (`phase`, one of
+    /// [`PHASES`]; `start` until its first turn is done). The game tells from them a host that gets no
+    /// processor time (no word at all) from one whose loop is stuck (words, but an old turn).
+    /// An older host says neither: then the word itself is its loop's turn.
+    Alive {
+        #[serde(default)]
+        turned_ms: u64,
+        #[serde(default)]
+        phase: String,
+    },
     /// A page loads one of its files: answer with [`ToHost::File`].
     Read {
         id: u64,
@@ -192,5 +209,27 @@ mod tests {
         assert!(read_bytes(&mut huge, u64::MAX).is_err());
         let mut bad = std::io::BufReader::new(&b"{\"t\":\"format_disk\"}\n"[..]);
         assert!(read::<ToHost>(&mut bad).is_err());
+    }
+
+    #[test]
+    fn alive_says_the_loop_s_age_and_step_and_an_older_host_s_word_still_reads() {
+        let alive = FromHost::Alive {
+            turned_ms: 4200,
+            phase: "paint".into(),
+        };
+        let mut wire = Vec::new();
+        write(&mut wire, &alive).unwrap();
+        // An older host says only that it is alive.
+        wire.extend_from_slice(b"{\"t\":\"alive\"}\n");
+        let mut input = std::io::BufReader::new(wire.as_slice());
+        assert_eq!(read::<FromHost>(&mut input).unwrap(), Some(alive));
+        assert_eq!(
+            read::<FromHost>(&mut input).unwrap(),
+            Some(FromHost::Alive {
+                turned_ms: 0,
+                phase: String::new()
+            })
+        );
+        assert!(PHASES.contains(&"start") && PHASES.contains(&"read"));
     }
 }

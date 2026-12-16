@@ -110,6 +110,83 @@ float4 texel(Corner c) : SV_Target {
 /// frames later, long after the list that used it has run (two a frame: the pages, the notice).
 const VIEWS: u32 = 32;
 
+/// Upload buffers in a ring ([`Uploads`]): a buffer is written again only this many uploads
+/// later. A picture is uploaded at most once a frame, so by then the list that read it has run.
+const UPLOADS: usize = 4;
+
+/// The upload buffers of pictures of one size, used in turn instead of one made for each
+/// picture (8 MB at 1080p, about 30 times a second while a page moves).
+#[derive(Default)]
+struct Uploads {
+    /// Their size in bytes.
+    size: u64,
+    buffers: Vec<ID3D12Resource>,
+    /// The one used next, once all [`UPLOADS`] are made.
+    next: usize,
+    /// How many were made, in all.
+    made: u32,
+}
+
+impl Uploads {
+    /// The buffer for the next upload, of `size` bytes: made while the ring is not full, else
+    /// the one used longest ago. Another size starts a new ring; the old buffers go to `keep`,
+    /// as a list still running may read them.
+    ///
+    /// # Safety
+    /// As [`upload`].
+    unsafe fn next(
+        &mut self,
+        device: &ID3D12Device,
+        size: u64,
+        keep: &dyn Fn(*mut c_void),
+    ) -> windows::core::Result<ID3D12Resource> {
+        if size != self.size {
+            for old in self.buffers.drain(..) {
+                keep(old.as_raw());
+            }
+            self.size = size;
+            self.next = 0;
+        }
+        if self.buffers.len() < UPLOADS {
+            let mut buffer: Option<ID3D12Resource> = None;
+            // SAFETY: plain creation of an upload buffer.
+            unsafe {
+                device.CreateCommittedResource(
+                    &D3D12_HEAP_PROPERTIES {
+                        Type: D3D12_HEAP_TYPE_UPLOAD,
+                        ..Default::default()
+                    },
+                    D3D12_HEAP_FLAG_NONE,
+                    &D3D12_RESOURCE_DESC {
+                        Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+                        Width: size,
+                        Height: 1,
+                        DepthOrArraySize: 1,
+                        MipLevels: 1,
+                        Format: DXGI_FORMAT_UNKNOWN,
+                        SampleDesc: DXGI_SAMPLE_DESC {
+                            Count: 1,
+                            Quality: 0,
+                        },
+                        Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+                        ..Default::default()
+                    },
+                    D3D12_RESOURCE_STATE_GENERIC_READ,
+                    None,
+                    &mut buffer,
+                )?;
+            }
+            let buffer = buffer.ok_or_else(windows::core::Error::empty)?;
+            self.buffers.push(buffer.clone());
+            self.made += 1;
+            return Ok(buffer);
+        }
+        let buffer = self.buffers[self.next % UPLOADS].clone();
+        self.next = (self.next + 1) % UPLOADS;
+        Ok(buffer)
+    }
+}
+
 struct Pipelines {
     root: ID3D12RootSignature,
     made: Vec<(i32, Option<ID3D12PipelineState>)>,
@@ -135,6 +212,9 @@ struct Compose {
     target_step: u32,
     next: u32,
     texture: Option<Texture>,
+    /// The upload buffers of the pages' pictures, and of the notice's.
+    uploads: Uploads,
+    notice_uploads: Uploads,
     /// Whether the pages are drawn: something on them shows, or one has the focus.
     showing: bool,
     /// The notice's picture, and the words and panel it was drawn for.
@@ -271,6 +351,8 @@ impl Compose {
                 targets,
                 next: 0,
                 texture: None,
+                uploads: Uploads::default(),
+                notice_uploads: Uploads::default(),
                 showing: false,
                 notice: None,
             })
@@ -493,6 +575,7 @@ impl Compose {
                     device,
                     list,
                     &mut self.texture,
+                    &mut self.uploads,
                     &mut |memory, pitch| picture.read_rows(peek, memory, pitch).is_some(),
                     (peek.width, peek.height, peek.sequence),
                     keep,
@@ -550,6 +633,7 @@ impl Compose {
                     device,
                     list,
                     &mut texture,
+                    &mut self.notice_uploads,
                     &mut |memory, pitch| copy_rows(&pixels, panel.width, memory, pitch),
                     (panel.width, panel.height, 0),
                     keep,
@@ -671,50 +755,25 @@ fn copy_rows(pixels: &[u8], width: u32, memory: &mut [u8], pitch: usize) -> bool
 }
 
 /// Put a picture (premultiplied BGRA, `width` x `height`, numbered `sequence`) into `slot`'s
-/// texture (made, or made again at a new size): `fill` writes its rows into the upload memory,
-/// a row every `pitch` bytes, and says `false` when it could not (then nothing changes).
+/// texture (made, or made again at a new size), through the next buffer of `uploads`: `fill`
+/// writes its rows into the upload memory, a row every `pitch` bytes, and says `false` when it
+/// could not (then nothing changes).
 ///
 /// # Safety
-/// `list` is open on `device`.
+/// `list` is open on `device`; at most one upload a frame goes through `uploads`.
 unsafe fn upload(
     device: &ID3D12Device,
     list: &ID3D12GraphicsCommandList,
     slot: &mut Option<Texture>,
+    uploads: &mut Uploads,
     fill: &mut dyn FnMut(&mut [u8], usize) -> bool,
     (width, height, sequence): (u32, u32, u64),
     keep: &dyn Fn(*mut c_void),
 ) -> windows::core::Result<()> {
     let row = width as usize * 4;
     let pitch = row.next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT as usize);
-    let mut buffer: Option<ID3D12Resource> = None;
-    // SAFETY: plain creation of an upload buffer.
-    unsafe {
-        device.CreateCommittedResource(
-            &D3D12_HEAP_PROPERTIES {
-                Type: D3D12_HEAP_TYPE_UPLOAD,
-                ..Default::default()
-            },
-            D3D12_HEAP_FLAG_NONE,
-            &D3D12_RESOURCE_DESC {
-                Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-                Width: (pitch * height as usize) as u64,
-                Height: 1,
-                DepthOrArraySize: 1,
-                MipLevels: 1,
-                Format: DXGI_FORMAT_UNKNOWN,
-                SampleDesc: DXGI_SAMPLE_DESC {
-                    Count: 1,
-                    Quality: 0,
-                },
-                Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-                ..Default::default()
-            },
-            D3D12_RESOURCE_STATE_GENERIC_READ,
-            None,
-            &mut buffer,
-        )?;
-    }
-    let buffer = buffer.ok_or_else(windows::core::Error::empty)?;
+    // SAFETY: the caller's contract.
+    let buffer = unsafe { uploads.next(device, (pitch * height as usize) as u64, keep) }?;
     // SAFETY: the buffer holds `pitch` bytes for each of `height` rows, mapped for the length
     // of the fill.
     let filled = unsafe {
@@ -973,7 +1032,7 @@ mod tests {
             assert!(host.write(2, 2, true, &[0, 0, 128, 128].repeat(4)));
 
             let mut compose = Compose::new(&device).unwrap();
-            let mut frame = |picture: (&Shared, bool)| -> (bool, [u8; 4]) {
+            let mut frame = |compose: &mut Compose, picture: (&Shared, bool)| -> (bool, [u8; 4]) {
                 allocator.Reset().unwrap();
                 let list: ID3D12GraphicsCommandList = device
                     .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None)
@@ -1040,17 +1099,37 @@ mod tests {
             };
 
             // Shown: red at half over blue, B = 255 * (1 - 128/255), R = 128.
-            let (drawn, [b, g, r, a]) = frame((&game, false));
+            let (drawn, [b, g, r, a]) = frame(&mut compose, (&game, false));
             assert!(drawn);
             assert!((126..=128).contains(&b) && g == 0 && (127..=129).contains(&r) && a == 255);
             // Nothing visible and no focus: the frame is the game's alone.
             assert!(host.write(2, 2, false, &[0; 16]));
-            assert_eq!(frame((&game, false)), (false, [255, 0, 0, 255]));
+            assert_eq!(
+                frame(&mut compose, (&game, false)),
+                (false, [255, 0, 0, 255])
+            );
             // A page with the focus is drawn even when nothing on it shows.
-            assert_eq!(frame((&game, true)), (true, [255, 0, 0, 255]));
+            assert_eq!(frame(&mut compose, (&game, true)), (true, [255, 0, 0, 255]));
+            // Ten pictures in a row (green and red in turn, opaque), each shown: the upload
+            // buffers are made once and used in turn.
+            for picture in 0..10u8 {
+                let pixel = if picture % 2 == 0 {
+                    [0, 255, 0, 255]
+                } else {
+                    [0, 0, 255, 255]
+                };
+                assert!(host.write(2, 2, true, &pixel.repeat(4)));
+                assert_eq!(
+                    frame(&mut compose, (&game, false)),
+                    (true, pixel),
+                    "picture {picture}"
+                );
+            }
+            assert!(compose.uploads.made <= UPLOADS as u32);
+            assert_eq!(compose.uploads.buffers.len(), UPLOADS);
             // A new size makes a new texture.
             assert!(host.write(1, 1, true, &[0, 255, 0, 255]));
-            let (drawn, pixel) = frame((&game, false));
+            let (drawn, pixel) = frame(&mut compose, (&game, false));
             assert!(drawn && pixel == [0, 255, 0, 255]);
             CloseHandle(event).unwrap();
         }
