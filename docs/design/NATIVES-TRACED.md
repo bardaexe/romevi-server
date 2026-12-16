@@ -3,7 +3,7 @@
 The natives the shared world's peds, objects and doors use, traced in the game executable:
 each handler's address, what it calls, and how it reads its argument cells. The table
 (`crates/romevi-session/data/natives.tsv`) marks these rows `traced`; the call sites are
-`crates/romevi-client/src/world/peds/` and `objects.rs`.
+`crates/romevi-client/src/world/peds/` and `world/objects/`.
 
 Build: `game_scarlett_master.exe`, Xbox Series build 1.0.2.1. Offsets are from the image base
 (`0x140000000` in the file).
@@ -240,7 +240,7 @@ An animation shows under `GET_SCRIPT_TASK_STATUS(ped, 0x97)`, or `0x98` when sec
     framework then clears the ped's task, or its secondary task) or, after 500 ms, when
     `GET_SCRIPT_TASK_STATUS(ped, 0x97 or 0x98)` is 7. A dictionary the game lacks is not
     waited for.
-- `objects.rs`:
+- `world/objects/`:
   - A door is found FiveM's way. The shared door's number is first tried as the game's own door
     hash (`_GET_DOOR_FROM_HASH`). Otherwise it is the door's model key, and the door is the
     object of that model within 2 m of its position (`GET_CLOSEST_OBJECT_OF_TYPE`, then

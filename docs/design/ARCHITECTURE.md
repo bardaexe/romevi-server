@@ -266,6 +266,12 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/peds.rs` (`GIVES_PER_FRAME`, `select`, `arm`, `apply`) | `romevi-client/src/world/peds/detail.rs` |
 | `romevi-client/src/peds.rs` (`tick`, `advance`) | `romevi-client/src/world/peds/tick.rs` |
 | `romevi-client/src/peds.rs` (tests) | `romevi-client/src/world/peds/tests.rs` |
+| `romevi-client/src/objects.rs` (module doc) | `romevi-client/src/world/objects/mod.rs` (`crate::world::objects::{tick, orders, requests, reports, clear}`) |
+| `romevi-client/src/objects.rs` (`PICKUP`, `KEPT`, `Answer`, `read`, `orders`, `requests`, `reports`, `clear`) | `romevi-client/src/world/objects/orders.rs` |
+| `romevi-client/src/objects.rs` (`LOAD_FRAMES`, `STARTS_PER_FRAME`, `Body`, `Copy`, `Objects`, `OBJECTS`, `publish`, `record`, `state`, `create`, `made`, `apply`) | `romevi-client/src/world/objects/copies.rs` |
+| `romevi-client/src/objects.rs` (`OPENED`, `DOOR_NEAR`, `DOOR_SEARCH`, `distance`, `door`) | `romevi-client/src/world/objects/doors.rs` |
+| `romevi-client/src/objects.rs` (`REACH`, `CLAIM_AGAIN`, `tick`, `advance`) | `romevi-client/src/world/objects/tick.rs` |
+| `romevi-client/src/objects.rs` (tests) | `romevi-client/src/world/objects/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

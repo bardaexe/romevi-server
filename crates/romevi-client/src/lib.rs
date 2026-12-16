@@ -16,7 +16,6 @@ mod ingame;
 mod natives;
 mod notice;
 pub mod nui;
-mod objects;
 mod pages;
 mod places;
 pub mod platform;
