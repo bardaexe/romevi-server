@@ -1,0 +1,102 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Starting the resource service: the server's calls that build the host on its own thread and
+//! feed it console lines.
+
+use super::service::{QUEUE, Request, Service};
+use super::thread::run;
+use super::{Assets, host};
+use crate::Server;
+use std::{
+    path::PathBuf,
+    sync::{Arc, mpsc},
+    thread,
+};
+
+impl Server {
+    /// Starts the resources of `starts` from `root`, with their database at `database`.
+    pub fn set_resource_list(
+        &self,
+        root: PathBuf,
+        database: PathBuf,
+        starts: Vec<String>,
+    ) -> anyhow::Result<()> {
+        self.set_resources_with_assets(root, database, starts, Assets::new())
+    }
+
+    /// Starts the resource service, once: its thread builds the host (the start list's
+    /// resources started) and runs it until the server is dropped.
+    pub fn set_resources_with_assets(
+        &self,
+        root: PathBuf,
+        database: PathBuf,
+        starts: Vec<String>,
+        assets: Assets,
+    ) -> anyhow::Result<()> {
+        const TAKEN: &str = "resource host already configured";
+        if self.shared.resources.get().is_some() {
+            anyhow::bail!(TAKEN);
+        }
+        let (send, requests) = mpsc::sync_channel(QUEUE);
+        let (report, outcome) = mpsc::sync_channel::<anyhow::Result<()>>(1);
+        let world = Arc::downgrade(&self.shared);
+        thread::Builder::new()
+            .name("romevi-resources".into())
+            .spawn(move || {
+                match host::Host::with_assets(root, database, starts, assets, Some(world.clone())) {
+                    // Run only while someone is there to hear that it started.
+                    Ok(host) => {
+                        if report.send(Ok(())).is_ok() {
+                            run(&world, host, &requests);
+                        }
+                    }
+                    Err(error) => {
+                        if report.send(Err(error)).is_err() {
+                            error!("resource", "the resource host stopped during startup");
+                        }
+                    }
+                }
+            })?;
+        match outcome.recv() {
+            Err(_) => anyhow::bail!("resource worker stopped during startup"),
+            Ok(Err(error)) => return Err(error),
+            Ok(Ok(())) => {}
+        }
+        self.shared
+            .resources
+            .set(Service(send))
+            .map_err(|_| anyhow::anyhow!(TAKEN))
+    }
+
+    /// Reads console commands from `input`, one a line, for the resources. Nothing happens
+    /// when no resource service runs.
+    pub fn resource_console_from(
+        &self,
+        input: impl std::io::BufRead + Send + 'static,
+    ) -> std::io::Result<()> {
+        let Some(service) = self.shared.resources.get() else {
+            return Ok(());
+        };
+        let send = service.0.clone();
+        thread::Builder::new()
+            .name("romevi-console".into())
+            .spawn(move || {
+                for line in input.lines() {
+                    match line {
+                        // A console line waits for room rather than being dropped.
+                        Ok(line) => {
+                            if send.send(Request::Console(line)).is_err() {
+                                return;
+                            }
+                        }
+                        Err(error) => {
+                            error!("server", "reading console input failed: {error}");
+                            return;
+                        }
+                    }
+                }
+            })?;
+        Ok(())
+    }
+}

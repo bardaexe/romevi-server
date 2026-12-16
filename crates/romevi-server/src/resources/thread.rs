@@ -1,0 +1,194 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The resource service's thread: its loop, a turn's requests handled one by one, and the
+//! world's side of each turn around them.
+
+use super::exchange::{apply, publish, script_players, synchronize_connections};
+use super::service::Request;
+use super::{buckets, entity_api, host};
+use crate::app::Hub;
+use romevi_session::{Error, PlayerId};
+use std::{
+    sync::{Weak, mpsc},
+    time::{Duration, Instant},
+};
+
+/// How often the console's catalog is published when no console line asks for it sooner.
+const PUBLISH_EVERY: Duration = Duration::from_secs(2);
+
+/// The scripts' time each turn.
+const TICK_BUDGET: Duration = Duration::from_millis(5);
+
+/// How long a turn waits for its first request.
+const WAIT: Duration = Duration::from_millis(10);
+
+/// The most requests one turn handles.
+const MAX_REQUESTS: usize = 32;
+
+/// The resource service's loop: until the server is dropped or nobody can send it a request.
+pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Receiver<Request>) {
+    let started = Instant::now();
+    let mut entity_hooks = entity_api::EntityHooks::default();
+    let mut published: Option<Instant> = None;
+    let mut console_ran = false;
+    loop {
+        // Held strongly for this turn only.
+        let Some(server) = world.upgrade() else {
+            return;
+        };
+        if console_ran || published.is_none_or(|at| at.elapsed() >= PUBLISH_EVERY) {
+            publish(&server, &host);
+            published = Some(Instant::now());
+            console_ran = false;
+        }
+        let players = {
+            let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby.expire(Instant::now());
+            script_players(&server, &lobby)
+        };
+        host.players(players);
+        synchronize_connections(&server, &mut host);
+        server.close_idle_buckets(Instant::now());
+        host.runtime.tick(started.elapsed(), TICK_BUDGET);
+        for answer in server.profiles.take_done() {
+            match &answer.unreachable {
+                Some(why) => {
+                    host.runtime
+                        .profile_unreachable(answer.player, answer.id, why);
+                }
+                None => {
+                    host.runtime
+                        .profile_result(answer.player, answer.id, &answer.profile);
+                }
+            }
+        }
+        let mut batch = Vec::new();
+        match requests.recv_timeout(WAIT) {
+            Ok(request) => batch.push(request),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        }
+        while batch.len() < MAX_REQUESTS {
+            match requests.try_recv() {
+                Ok(request) => batch.push(request),
+                Err(_) => break,
+            }
+        }
+        for request in batch {
+            // A JOIN or RESUME may have happened while the thread waited.
+            let players = {
+                let lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                script_players(&server, &lobby)
+            };
+            host.players(players);
+            synchronize_connections(&server, &mut host);
+            if handle(&server, &mut host, &mut entity_hooks, request) {
+                console_ran = true;
+            }
+            apply(&server, &mut host);
+        }
+        host.ui_maintain(Instant::now());
+        apply(&server, &mut host);
+    }
+}
+
+/// One request of the service; true when it was a console line (the console's catalog is
+/// published on the next turn).
+fn handle(
+    server: &Hub,
+    host: &mut host::Host,
+    entity_hooks: &mut entity_api::EntityHooks,
+    request: Request,
+) -> bool {
+    match request {
+        Request::Frame(id, connection, frame, reply) => {
+            let answer = if seated(server, id, connection) {
+                host.connection(id, connection);
+                host.frame(id, &frame)
+            } else {
+                Err(Error::Key)
+            };
+            if reply.send(answer).is_err() {
+                debug!("resource", "a player's request timed out before its answer");
+            }
+        }
+        Request::Listen(id, connection, sender) => {
+            // Otherwise the sender is dropped, which ends the stream at once.
+            if seated(server, id, connection) {
+                host.connection(id, connection);
+                host.listen(id, connection, sender);
+            }
+        }
+        Request::Push(id, connection, bytes, reply) => {
+            let answer = if seated(server, id, connection) {
+                host.connection(id, connection);
+                host.push(id, &bytes).map(|()| Vec::new())
+            } else {
+                Err(Error::Key)
+            };
+            if reply.send(answer).is_err() {
+                debug!("nui", "a player's packet timed out before its answer");
+            }
+        }
+        Request::Events(events) => {
+            for (source, event) in events {
+                host.lifecycle(&event, source);
+                buckets::hooks(&mut host.runtime, &event);
+                entity_hooks.told(&mut host.runtime, Some(server), &event, source);
+            }
+        }
+        Request::Decide(pending) => {
+            let allowed = entity_hooks.asked(
+                &mut host.runtime,
+                Some(server),
+                &pending.event(),
+                pending.player().get(),
+            );
+            server.settle(pending, !allowed);
+        }
+        Request::Street(asked) => {
+            let mut refused = std::collections::BTreeSet::new();
+            if host.street_heard() {
+                for (reference, event) in server.world(|world| world.street_events(&asked)) {
+                    if host.street(&event, asked.player.get()) {
+                        refused.insert(reference);
+                    }
+                }
+            }
+            server.settle_street(asked, &refused);
+        }
+        Request::Money(proposal) => {
+            let allowed = host.money_asked(&proposal);
+            let _ = server.settle_money(proposal, !allowed);
+        }
+        Request::Console(line) => {
+            if let Err(error) = host.console(&line) {
+                match error
+                    .downcast_ref::<romevi_script::mlua::Error>()
+                    .and_then(romevi_script::refusal)
+                {
+                    Some(usage) => warn!("command", "{usage}"),
+                    None => error!("command", "{line}: {error:#}"),
+                }
+            }
+            return true;
+        }
+        Request::Shutdown(done) => {
+            host.stop_all();
+            publish(server, host);
+            let _ = done.send(());
+        }
+    }
+    false
+}
+
+/// Whether `connection` holds player `id`'s seat, and the seat has not left.
+fn seated(server: &Hub, id: u64, connection: u64) -> bool {
+    server.lobby.lock().is_ok_and(|lobby| {
+        lobby
+            .seats
+            .get(&PlayerId::new(id))
+            .is_some_and(|seat| seat.connection == connection && seat.left.is_none())
+    })
+}

@@ -93,7 +93,7 @@ pub(in crate::resources) fn join(server: &Server, name: &str) -> Connection {
 pub(in crate::resources) fn listed(server: &Server, host: &mut Host) {
     let players = {
         let lobby = server.shared.lobby.lock().unwrap();
-        super::super::script_players(&server.shared, &lobby)
+        super::super::exchange::script_players(&server.shared, &lobby)
     };
     host.players(players);
 }

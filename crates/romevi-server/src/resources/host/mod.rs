@@ -1,0 +1,103 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The resource host: the script runtime, and everything the server keeps per player for the
+//! resources. One file per job: starting and stopping (`lifecycle`), the players, their frames,
+//! packets and push streams, the pages, the game's own interface, the scripts' outbound orders,
+//! commands and presence.
+
+use super::{
+    catalog::{self, Bundle},
+    entry,
+};
+use crate::identity::moderation;
+mod commands;
+mod flush;
+mod frames;
+mod gameui;
+mod lifecycle;
+mod outbound;
+mod packets;
+mod pages;
+mod players;
+mod presence;
+pub(crate) use crate::world::decisions::Outgoing;
+use romevi_script::{Runtime, ScriptPlayer};
+use romevi_session::resource::Event;
+use std::{
+    collections::{BTreeMap, VecDeque},
+    path::PathBuf,
+    sync::mpsc,
+    time::Instant,
+};
+
+/// To a player: a resource moved them to `[x, y, z]`.
+const TELEPORT: &str = "romevi:teleport";
+const NOT_PERMITTED: &str = "Command unavailable or not permitted.";
+/// The most passes of one frame step: a chain of handlers that keeps answering itself goes on
+/// in the next turn.
+const MAX_PASSES: usize = 16;
+/// The word a push frame of events starts with.
+const EVENTS: &str = "EVENTS";
+
+/// The resource host: the runtime, and everything the server keeps per player for the
+/// resources. Used on the resource service's thread only (and by tests).
+pub(super) struct Host {
+    /// The server; none in tests without one.
+    world: Option<std::sync::Weak<crate::app::Hub>>,
+    /// Spawns waiting for their games.
+    entries: entry::Entries,
+    /// What the world is asked to do, until [`Host::outgoing`] hands it over.
+    actions: Vec<WorldAction>,
+    pub runtime: Runtime,
+    /// The resources started, in start order (dependencies first). One that stopped stays
+    /// until it starts again or a refresh replaces the list.
+    pub bundles: Vec<Bundle>,
+    /// Per known player: the events waiting for their game, oldest first.
+    pub queues: BTreeMap<u64, VecDeque<Event>>,
+    /// The players, as last handed over.
+    players: BTreeMap<u64, ScriptPlayer>,
+    /// The resources folder.
+    root: PathBuf,
+    /// The start list: as configured, then changed by the console's starts and stops.
+    starts: Vec<String>,
+    assets: catalog::Assets,
+    /// The resources that did not load or start, and why.
+    pub failed: Vec<(String, String)>,
+    presence: BTreeMap<u64, serde_json::Value>,
+    packets: BTreeMap<u64, (VecDeque<Vec<u8>>, usize)>,
+    pushes: BTreeMap<u64, VecDeque<Instant>>,
+    reports: BTreeMap<u64, VecDeque<Instant>>,
+    published: Option<Vec<String>>,
+    /// Per player: the connection its push stream was opened on, and the stream.
+    pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
+    in_world: std::collections::BTreeSet<u64>,
+    pub(super) book: crate::resources::players::Players,
+    pub(super) ui: super::ui_api::Ui,
+    ui_maintained: Option<Instant>,
+    /// Per player: the connection that holds their seat, as last seen.
+    connections: BTreeMap<u64, u64>,
+    /// Per player: when their `EVENT` requests within the last second came.
+    events: BTreeMap<u64, VecDeque<Instant>>,
+    /// What the resources printed, as `(resource, message)`.
+    #[cfg(test)]
+    pub(super) printed: Vec<(String, String)>,
+}
+
+/// What the host asks of the world (`resources::apply`).
+pub(super) enum WorldAction {
+    Moderate(moderation::Command),
+    /// A game confirmed its spawn, on `connection` (0 when none was recorded).
+    Enter {
+        player: u64,
+        connection: u64,
+        prepared: entry::Prepared,
+    },
+    /// Hide the player until spawned again.
+    Despawn(u64),
+    Teleport(u64, [f32; 3]),
+    /// A fight rule, and the resource that set it.
+    Fight(String, romevi_script::FightRule),
+    /// An explosion, projectile or fire rule or order, and the resource that gave it.
+    Blast(String, romevi_script::Blast),
+}

@@ -473,6 +473,22 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/bin/romevi-server.rs` (`inspect`) | `src/bin/romevi-server/inspect.rs` |
 | `romevi-server/src/world/service.rs`: `Service::open` (the world file) | `src/store/world.rs` (`store::world::open`, `Stored`); `world::Service::new` checks what it read |
 | `romevi-server/src/resources/storage.rs` (`open`, `run`, `statement`, `query`, `deadline`, the database's limits) | `src/store/scripts.rs`; the Lua side (`install`, `primitives`, `parameter`, `values`, `to_lua`, `locked`) stays |
+| `romevi-server/src/resources.rs` (`Request`, `Service`, `send_within`, `QUEUE`, `ANSWER_WITHIN`, `RETRY`) | `src/resources/service.rs` (`crate::resources::Service`) |
+| `romevi-server/src/resources.rs` (`run`, `handle`, `seated`, `PUBLISH_EVERY`, `TICK_BUDGET`, `WAIT`, `MAX_REQUESTS`) | `src/resources/thread.rs` |
+| `romevi-server/src/resources.rs` (`Server::{set_resource_list, set_resources_with_assets, resource_console_from}`) | `src/resources/start.rs` |
+| `romevi-server/src/resources.rs` (`synchronize_connections`, `apply`, `enter`, `publish`, `script_players`) | `src/resources/exchange.rs` |
+| `romevi-server/src/resources.rs` (`try_resources`, `surface`) | `src/resources/probe.rs` |
+| `romevi-server/src/resources/host.rs` (`Host`, `WorldAction`, the constants) | `src/resources/host/mod.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{with_starts, with_world, with_assets, start_loaded, stop_all, states, refresh, start_many, running_names, running, stop_one, start_one, flag, stopped}`, `warn_duplicates`, `describe`) | `src/resources/host/lifecycle.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{players, connection, in_world, name, enqueue, entered, street_heard, street, lifecycle, drop_player, spawn, money_changes, money_asked, reply}`) | `src/resources/host/players.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{frame, pull}`) | `src/resources/host/frames.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{push, send}`) | `src/resources/host/packets.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{has_page, publish_pages, bundle}`) | `src/resources/host/pages.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{ui_refresh, ui_report, ui_outgoing, ui_maintain}`) | `src/resources/host/gameui.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{listen, flush, flush_to}`) | `src/resources/host/flush.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{outgoing, log_errors, carry}`) | `src/resources/host/outbound.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{console, category, decision, player_command, money_command, resource_command, moderate}`, `command_object`) | `src/resources/host/commands.rs` |
+| `romevi-server/src/resources/host.rs` (`Host::{publish_presence, presence}`) | `src/resources/host/presence.rs` |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

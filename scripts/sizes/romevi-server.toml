@@ -50,18 +50,6 @@ size = 113
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources.rs"
-what = "file"
-size = 577
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources.rs"
-what = "fn handle"
-size = 87
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/buckets.rs"
 what = "fn primitives"
 size = 130
@@ -128,39 +116,33 @@ size = 126
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/host.rs"
-what = "file"
-size = 1620
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/host.rs"
-what = "fn carry"
-size = 195
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/host.rs"
+path = "crates/romevi-server/src/resources/host/commands.rs"
 what = "fn category"
 size = 91
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/host.rs"
+path = "crates/romevi-server/src/resources/host/commands.rs"
+what = "fn resource_command"
+size = 91
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host/frames.rs"
 what = "fn frame"
 size = 73
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/host.rs"
-what = "fn push"
-size = 174
+path = "crates/romevi-server/src/resources/host/outbound.rs"
+what = "fn carry"
+size = 195
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/host.rs"
-what = "fn resource_command"
-size = 91
+path = "crates/romevi-server/src/resources/host/packets.rs"
+what = "fn push"
+size = 174
 reason = "today"
 
 [[exception]]
@@ -191,6 +173,12 @@ reason = "today"
 path = "crates/romevi-server/src/resources/tests.rs"
 what = "file"
 size = 2717
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/thread.rs"
+what = "fn handle"
+size = 87
 reason = "today"
 
 [[exception]]

@@ -1,0 +1,91 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The game's own interactions, menus, dialogs and notices: the registry refreshed with the
+//! players, and what it says sent to their games.
+
+use super::Host;
+use crate::resources::players;
+use std::time::Instant;
+
+impl Host {
+    /// A game's UI report, checked by the registry against the world as it is now.
+    /// The players as the UI registry sees them, read again: where they are, alive, spawned,
+    /// their bucket.
+    pub(in crate::resources) fn ui_refresh(&mut self) {
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let mut state = crate::resources::ui_api::lock(&self.ui);
+        let book = &self.book;
+        crate::resources::ui_api::refresh(
+            &mut state,
+            &self.players,
+            |id| players::is_spawned(book, id),
+            shared.as_deref(),
+        );
+    }
+
+    pub(super) fn ui_report(
+        &mut self,
+        report: impl FnOnce(
+            &mut crate::world::gameui::Registry,
+            &crate::resources::ui_api::Live,
+            Instant,
+        ),
+    ) {
+        self.ui_refresh();
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let mut state = crate::resources::ui_api::lock(&self.ui);
+        let crate::resources::ui_api::UiState { registry, players } = &mut *state;
+        let live = crate::resources::ui_api::Live {
+            players,
+            world: shared,
+        };
+        report(registry, &live, Instant::now());
+    }
+
+    /// What the UI registry wants sent, sent; what resources should hear, fired.
+    pub(super) fn ui_outgoing(&mut self) {
+        let (out, fired) = {
+            let mut state = crate::resources::ui_api::lock(&self.ui);
+            (state.registry.take_out(), state.registry.take_fired())
+        };
+        for (player, packet) in out {
+            if let Ok(target) = i64::try_from(player) {
+                self.send(target, &packet);
+            }
+        }
+        for fired in fired {
+            let (hook, args) = fired.hook();
+            self.runtime.fire(hook, &args);
+        }
+    }
+
+    /// The UI registry's maintain step (`crate::world::gameui::Registry::maintain`), at most every
+    /// [`crate::world::gameui::MAINTAIN_EVERY`]: the players as it sees them are read again first.
+    pub fn ui_maintain(&mut self, now: Instant) {
+        if self.ui_maintained.is_some_and(|at| {
+            now.saturating_duration_since(at) < crate::world::gameui::MAINTAIN_EVERY
+        }) {
+            return;
+        }
+        self.ui_maintained = Some(now);
+        self.ui_refresh();
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let refused = {
+            let mut state = crate::resources::ui_api::lock(&self.ui);
+            let crate::resources::ui_api::UiState { registry, players } = &mut *state;
+            let live = crate::resources::ui_api::Live {
+                players,
+                world: shared,
+            };
+            registry.maintain(&live, now);
+            registry.take_refused()
+        };
+        if refused > 0 {
+            debug!(
+                "resource",
+                "interaction_refused: {refused} use(s) of interactions did not count (too far, too soon, not shown to the player, or gone)"
+            );
+        }
+    }
+}
