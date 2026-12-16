@@ -1,16 +1,19 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+//! The server's half of `Storage` (`romevi-script/src/api/storage.lua`): a resource's keys and
+//! values in the resources' database; and the installer of every server resource's database,
+//! entity and bucket primitives.
+
 use romevi_script::{
     Runtime,
-    mlua::{self, LuaSerdeExt, Value},
+    mlua::{self},
 };
-use rusqlite::{Connection, types::Value as SqlValue};
+use rusqlite::Connection;
 
 pub(in crate::resources) use crate::store::scripts::open;
 #[cfg(test)]
 use crate::store::scripts::query;
-use crate::store::scripts::{deadline, run, statement};
 use std::sync::{Arc, Mutex};
 
 /// Configures every resource the runtime starts: with a server, the entity classes' and the
@@ -25,13 +28,16 @@ pub(in crate::resources) fn install(
             super::entity::install(name, lua, world)?;
             super::bucket::primitives(lua, world)?;
         }
-        primitives(name, lua, &db)
+        primitives(name, lua, &db)?;
+        super::database::primitives(lua, &db)
     });
 }
 
 /// The database, locked for one piece of work. A deadline left by earlier work is cleared:
 /// only work that sets its own ([`deadline`]) is timed.
-fn locked(db: &Mutex<Connection>) -> mlua::Result<std::sync::MutexGuard<'_, Connection>> {
+pub(super) fn locked(
+    db: &Mutex<Connection>,
+) -> mlua::Result<std::sync::MutexGuard<'_, Connection>> {
     let guard = db
         .lock()
         .map_err(|error| mlua::Error::runtime(error.to_string()))?;
@@ -41,8 +47,8 @@ fn locked(db: &Mutex<Connection>) -> mlua::Result<std::sync::MutexGuard<'_, Conn
     Ok(guard)
 }
 
-/// The primitives of the `Storage` and `Database` groups (`romevi-script/src/api/storage.lua`
-/// and `database.lua`). The groups check their arguments; an SQL error is handed back as text.
+/// The primitives of the `Storage` group (`romevi-script/src/api/storage.lua`). The group checks
+/// its arguments.
 fn primitives(owner: &str, lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua::Result<()> {
     let p = romevi_script::primitives(lua)?;
     let (kept, resource) = (Arc::clone(db), owner.to_owned());
@@ -79,88 +85,7 @@ fn primitives(owner: &str, lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua
             Ok(())
         })?,
     )?;
-    let kept = Arc::clone(db);
-    p.set(
-        "sql",
-        lua.create_function(
-            move |lua, (operation, sql, params): (String, String, mlua::Table)| {
-                let values = values(lua, &params)?;
-                let result = {
-                    let db = locked(&kept)?;
-                    statement(&db, &sql, &values, &operation)
-                };
-                match result {
-                    Ok(value) => Ok((true, to_lua(lua, &value)?)),
-                    Err(why) => Ok((false, Value::String(lua.create_string(why.to_string())?))),
-                }
-            },
-        )?,
-    )?;
-    let kept = Arc::clone(db);
-    p.set(
-        "sqlTransaction",
-        lua.create_function(move |lua, statements: mlua::Table| {
-            let list = statements
-                .sequence_values::<mlua::Table>()
-                .map(|statement| {
-                    let statement = statement?;
-                    Ok((
-                        statement.get::<String>("sql")?,
-                        values(lua, &statement.get::<mlua::Table>("params")?)?,
-                    ))
-                })
-                .collect::<mlua::Result<Vec<_>>>()?;
-            let mut db = locked(&kept)?;
-            let done = (|| -> anyhow::Result<()> {
-                deadline(&db)?;
-                let tx = db.transaction()?;
-                for (sql, values) in &list {
-                    run(&tx, sql, values)?;
-                }
-                tx.commit()?;
-                Ok(())
-            })();
-            Ok(match done {
-                Ok(()) => (true, None),
-                Err(why) => (false, Some(why.to_string())),
-            })
-        })?,
-    )
-}
-
-/// A list of placeholder values as `database.lua` hands it over: `n` of them, holes nil.
-fn values(lua: &mlua::Lua, params: &mlua::Table) -> mlua::Result<Vec<SqlValue>> {
-    let n: Option<usize> = params.get("n")?;
-    (1..=n.unwrap_or(0))
-        .map(|index| parameter(lua, params.raw_get(index)?))
-        .collect()
-}
-
-/// A JSON value for a script: `null` is `nil` (a missing column reads as `nil`).
-fn to_lua(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result<Value> {
-    lua.to_value_with(
-        value,
-        mlua::SerializeOptions::new()
-            .serialize_none_to_null(false)
-            .serialize_unit_to_null(false),
-    )
-}
-
-/// One `?` placeholder's value from a script.
-fn parameter(lua: &mlua::Lua, value: Value) -> mlua::Result<SqlValue> {
-    Ok(match value {
-        Value::Nil => SqlValue::Null,
-        Value::Boolean(yes) => SqlValue::Integer(i64::from(yes)),
-        Value::Integer(whole) => SqlValue::Integer(whole),
-        Value::Number(number) => SqlValue::Real(number),
-        Value::String(text) => SqlValue::Text(text.to_str()?.to_owned()),
-        other => {
-            let json: serde_json::Value = lua.from_value(other)?;
-            return Err(mlua::Error::runtime(format!(
-                "unsupported SQL parameter: {json}"
-            )));
-        }
-    })
+    Ok(())
 }
 
 #[cfg(test)]

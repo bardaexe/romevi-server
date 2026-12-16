@@ -1,9 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's side of the scripting API's `Player`, `Fight`, `World` and `Streets`
-//! (docs/design/SCRIPT-API.md, 3.1 and 3.10 to 3.12; their Lua is `romevi-script`'s
-//! `api/player.lua`, `fight.lua`, `world.lua` and `streets.lua`).
+//! The server's side of the scripting API's `Player` and the hooks of `Fight`, `World` and
+//! `Streets` (docs/design/SCRIPT-API.md, 3.1 and 3.10 to 3.12; their Lua is `romevi-script`'s
+//! `api/player.lua`, `fight.lua`, `world.lua` and `streets.lua`; `Server`'s and `Streets`'
+//! primitives are `api/server.rs` and `api/streets.rs`).
 //!
 //! - **What the server keeps of a player for scripts** ([`Book`]): whether they are spawned
 //!   (their game confirmed a spawn, until they are despawned, spawned again or their game
@@ -170,13 +171,17 @@ pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Event)> {
     std::mem::take(&mut book(players).orders)
 }
 
-/// Add the primitives of the classes to every server resource of `runtime`.
+/// Add the primitives of `Player`, `Server` and `Streets` to every server resource of `runtime`.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     players: Players,
     world: Option<Weak<crate::app::Hub>>,
 ) {
-    runtime.also_configure(move |name, lua| primitives(name, lua, &players, world.as_ref()));
+    runtime.also_configure(move |name, lua| {
+        primitives(name, lua, &players, world.as_ref())?;
+        super::server::primitives(lua, world.as_ref())?;
+        super::streets::primitives(name, lua, world.as_ref())
+    });
 }
 
 fn primitives(
@@ -276,33 +281,6 @@ fn primitives(
                 return Ok((false, Some("gone")));
             };
             Ok(set_health(&shared, id(player), health))
-        })?,
-    )?;
-    let server = world.clone();
-    p.set(
-        "worldSetting",
-        lua.create_function(move |_, setting: String| {
-            let shared = server.as_ref().and_then(Weak::upgrade);
-            Ok(match setting.as_str() {
-                "sv_maxclients" => shared.map(|shared| {
-                    shared
-                        .capacity
-                        .load(std::sync::atomic::Ordering::Acquire)
-                        .to_string()
-                }),
-                "sv_hostname" => shared.map(|shared| shared.name()),
-                _ => crate::world::default_of(&setting),
-            })
-        })?,
-    )?;
-    let (server, owner) = (world, name.to_owned());
-    p.set(
-        "streetModel",
-        lua.create_function(move |_, (model, allowed): (i64, bool)| {
-            if let Some(shared) = server.as_ref().and_then(Weak::upgrade) {
-                shared.set_street_model_allowed(&owner, Some(model as u64), allowed);
-            }
-            Ok(true)
         })?,
     )?;
     Ok(())

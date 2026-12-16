@@ -12,10 +12,12 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
+use romevi_script::mlua::{self, Lua, Table};
 use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 
+use super::api::{dialog, interaction, menu, notice};
 use crate::app::Hub;
 use crate::world::gameui::{EntityView, PlayerView, Refused, Registry, View};
 
@@ -118,9 +120,57 @@ pub(super) fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Hub>>) {
             return Ok(());
         };
         let table = lua.create_table()?;
-        crate::resources::api::interaction::primitives(name, lua, &table, &ui, world.as_ref())?;
+        let primitives = Primitives {
+            lua,
+            table: &table,
+            ui: &ui,
+            world: world.as_ref(),
+            resource: name,
+        };
+        interaction::primitives(&primitives)?;
+        menu::primitives(&primitives)?;
+        dialog::primitives(&primitives)?;
+        notice::primitives(&primitives)?;
         p.set("ui", table)
     });
+}
+
+/// What a class file adds to `P.ui` for one resource: each primitive is given the registry's
+/// state, the world and the resource's name.
+pub(super) struct Primitives<'a> {
+    pub lua: &'a Lua,
+    pub table: &'a Table,
+    pub ui: &'a Ui,
+    pub world: Option<&'a Weak<Hub>>,
+    pub resource: &'a str,
+}
+
+impl Primitives<'_> {
+    /// Add `P.ui[name]`: `body` is given the Lua state, the arguments, the registry's state, the
+    /// world and the resource's name.
+    pub(super) fn add<Arguments, Results>(
+        &self,
+        name: &str,
+        body: impl Fn(&Lua, Arguments, &Ui, Option<&Weak<Hub>>, &str) -> mlua::Result<Results>
+        + Send
+        + 'static,
+    ) -> mlua::Result<()>
+    where
+        Arguments: mlua::FromLuaMulti,
+        Results: mlua::IntoLuaMulti,
+    {
+        let (ui, world, resource) = (
+            Arc::clone(self.ui),
+            self.world.cloned(),
+            self.resource.to_owned(),
+        );
+        self.table.set(
+            name,
+            self.lua.create_function(move |lua, arguments: Arguments| {
+                body(lua, arguments, &ui, world.as_ref(), &resource)
+            })?,
+        )
+    }
 }
 
 /// Run `f` on the registry with the world as it is now.

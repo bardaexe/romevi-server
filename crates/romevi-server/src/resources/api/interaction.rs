@@ -1,17 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The primitives of `Interaction`, `Menu`, `Dialog` and the notices (`P.ui`, for
-//! `romevi-script`'s `api/interaction.lua`, `menu.lua`, `dialog.lua` and `notice.lua`).
+//! The server's half of `Interaction` (`romevi-script/src/api/interaction.lua`): interactions
+//! created, changed, enabled per player and deleted; and what `menu.lua` hands over.
 
-use crate::app::Hub;
-use crate::resources::gameui::{Ui, answer, done, limits, with};
+use crate::resources::gameui::{Primitives, answer, limits, with};
 use crate::world::gameui::{Anchor, Spec};
-use romevi_script::mlua::{self, Lua, LuaSerdeExt, Table, Value};
-use romevi_session::ui::{Row, Target};
+use romevi_script::mlua::{self, Lua, LuaSerdeExt, Value};
+use romevi_session::ui::Target;
 use serde::Deserialize;
-use std::sync::{Arc, Weak};
-use std::time::{Duration, Instant};
 
 /// An interaction as `interaction.lua` hands it over.
 #[derive(Deserialize)]
@@ -50,7 +47,7 @@ impl From<SpecIn> for Spec {
 /// Where a menu hangs, as `menu.lua` hands it over.
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum AtIn {
+pub(super) enum AtIn {
     Position([f32; 3]),
     Entity(u32),
     Player(u64),
@@ -69,7 +66,7 @@ impl From<AtIn> for Anchor {
 }
 
 /// A sequence from Lua, empty for an empty table (which reads as a map).
-fn list<T: for<'de> Deserialize<'de>>(lua: &Lua, value: Value) -> mlua::Result<Vec<T>> {
+pub(super) fn list<T: for<'de> Deserialize<'de>>(lua: &Lua, value: Value) -> mlua::Result<Vec<T>> {
     match &value {
         Value::Table(table) if table.raw_len() == 0 => Ok(Vec::new()),
         _ => lua.from_value(value),
@@ -91,158 +88,52 @@ fn spec(lua: &Lua, value: Value) -> mlua::Result<Spec> {
     Ok(spec)
 }
 
-pub(in crate::resources) fn primitives(
-    name: &str,
-    lua: &Lua,
-    t: &Table,
-    ui: &Ui,
-    world: Option<&Weak<Hub>>,
-) -> mlua::Result<()> {
-    let resource = name.to_owned();
-    // `function!([ui, world, resource] "name", |lua, args: Types| body)`: the body sees the three
-    // by the names given.
-    macro_rules! function {
-        ([$ui:ident, $world:ident, $resource:ident] $name:literal, |$lua:ident, $args:tt : $ty:ty| $body:expr) => {{
-            let (shared_ui, shared_world, own) = (Arc::clone(ui), world.cloned(), resource.clone());
-            t.set(
-                $name,
-                lua.create_function(move |$lua, $args: $ty| {
-                    let ($ui, $world, $resource) =
-                        (&shared_ui, shared_world.as_ref(), own.as_str());
-                    let _ = (&$ui, &$world, &$resource);
-                    $body
-                })?,
-            )?;
-        }};
-    }
-
-    // Interactions.
-    function!([ui, world, resource] "interactionCreate", |lua, value: Value| {
-        let spec = spec(lua, value)?;
-        Ok(answer(with(ui, world, |registry, _, shared| {
-            registry.create(resource, spec, limits(shared))
-        })))
-    });
-    function!([ui, world, resource] "interactionUpdate", |lua, (id, value): (u32, Value)| {
-        let spec = spec(lua, value)?;
-        Ok(with(ui, world, |registry, _, _| {
-            registry.update(resource, id, spec)
-        }))
-    });
-    function!(
-        [ui, world, resource] "interactionEnableFor",
-        |_lua, (id, player, enabled): (u32, u64, Option<bool>)| {
+/// `Interaction`'s primitives in `P.ui`.
+pub(in crate::resources) fn primitives(primitives: &Primitives) -> mlua::Result<()> {
+    primitives.add(
+        "interactionCreate",
+        |lua, value: Value, ui, world, resource| {
+            let spec = spec(lua, value)?;
+            Ok(answer(with(ui, world, |registry, _, shared| {
+                registry.create(resource, spec, limits(shared))
+            })))
+        },
+    )?;
+    primitives.add(
+        "interactionUpdate",
+        |lua, (id, value): (u32, Value), ui, world, resource| {
+            let spec = spec(lua, value)?;
+            Ok(with(ui, world, |registry, _, _| {
+                registry.update(resource, id, spec)
+            }))
+        },
+    )?;
+    primitives.add(
+        "interactionEnableFor",
+        |_lua, (id, player, enabled): (u32, u64, Option<bool>), ui, world, resource| {
             Ok(with(ui, world, |registry, _, _| {
                 registry.enable_for(resource, id, player, enabled)
             }))
-        }
-    );
-    function!([ui, world, resource] "interactionExists", |_lua, id: u32| {
+        },
+    )?;
+    primitives.add("interactionExists", |_lua, id: u32, ui, world, resource| {
         Ok(with(ui, world, |registry, _, _| {
             registry.exists(id, Some(resource))
         }))
-    });
-    function!([ui, world, resource] "interactionDelete", |_lua, id: u32| {
-        Ok(with(ui, world, |registry, _, _| registry.delete(resource, id)))
-    });
-    function!([ui, world, resource] "interactionPosition", |_lua, id: u32| {
-        Ok(with(ui, world, |registry, live, _| {
-            registry.position_of(live, id)
-        })
-        .map(|[x, y, z]| vec![x, y, z]))
-    });
-
-    // Menus.
-    function!([ui, world, resource] "menuId", |_lua, (): ()| {
-        Ok(with(ui, world, |registry, _, _| registry.new_menu_id()))
-    });
-    function!(
-        [ui, world, resource] "menuOpen",
-        |lua, (player, menu, title, rows, highlight, at): (u64, u32, String, Value, u32, Value)| {
-            let rows: Vec<Row> = list(lua, rows)?;
-            let at: Option<Anchor> = match at {
-                Value::Nil => None,
-                at => Some(lua.from_value::<AtIn>(at)?.into()),
-            };
-            Ok(answer(with(ui, world, |registry, live, _| {
-                registry.open_menu(live, resource, player, menu, &title, rows, highlight, at)
-            })))
-        }
-    );
-    function!([ui, world, resource] "menuRows", |lua, (player, menu, rows): (u64, u32, Value)| {
-        let rows: Vec<Row> = list(lua, rows)?;
+    })?;
+    primitives.add("interactionDelete", |_lua, id: u32, ui, world, resource| {
         Ok(with(ui, world, |registry, _, _| {
-            registry.menu_rows(player, menu, rows)
+            registry.delete(resource, id)
         }))
-    });
-    function!(
-        [ui, world, resource] "menuClose",
-        |_lua, (player, menu, reason): (Option<u64>, u32, String)| {
-            let reason = match reason.as_str() {
-                "deleted" => "deleted",
-                _ => "script",
-            };
-            Ok(with(ui, world, |registry, _, _| {
-                registry.close_menu(player, menu, reason)
-            }))
-        }
-    );
-    function!([ui, world, resource] "menuOf", |_lua, player: u64| {
-        Ok(with(ui, world, |registry, _, _| {
-            registry
-                .menu_of(player)
-                .map(|(owner, menu)| (owner.to_owned(), menu))
-                .unzip()
-        }))
-    });
-    function!([ui, world, resource] "menuPlayers", |_lua, menu: u32| {
-        Ok(with(ui, world, |registry, _, _| registry.menu_players(menu)))
-    });
-
-    // Dialogs.
-    function!(
-        [ui, world, resource] "dialogAsk",
-        |lua, (player, title, text, choices, timeout): (u64, String, String, Value, Option<u64>)| {
-            let choices: Vec<String> = list(lua, choices)?;
-            Ok(answer(with(ui, world, |registry, live, _| {
-                registry.ask(
-                    live,
-                    Instant::now(),
-                    resource,
-                    player,
-                    &title,
-                    &text,
-                    &choices,
-                    timeout.map(Duration::from_millis),
-                )
-            })))
-        }
-    );
-    function!([ui, world, resource] "dialogClose", |_lua, player: u64| {
-        Ok(with(ui, world, |registry, _, _| registry.close_dialog(player)))
-    });
-
-    // Notices and the objective line.
-    function!(
-        [ui, world, resource] "notify",
-        |_lua, (player, kind, title, text, ms): (u64, String, String, String, Option<u32>)| {
-            Ok(done(with(ui, world, |registry, live, _| {
-                registry.notify(live, Instant::now(), player, &kind, &title, &text, ms)
-            })))
-        }
-    );
-    function!(
-        [ui, world, resource] "clearNotices",
-        |_lua, (player, kind): (u64, Option<String>)| {
-            Ok(done(with(ui, world, |registry, live, _| {
-                registry.clear_notices(live, player, kind.as_deref())
-            })))
-        }
-    );
-    function!([ui, world, resource] "objective", |_lua, (player, text): (u64, Option<String>)| {
-        Ok(done(with(ui, world, |registry, live, _| {
-            registry.objective(live, player, text.as_deref())
-        })))
-    });
+    })?;
+    primitives.add(
+        "interactionPosition",
+        |_lua, id: u32, ui, world, _resource| {
+            Ok(with(ui, world, |registry, live, _| {
+                registry.position_of(live, id)
+            })
+            .map(|[x, y, z]| vec![x, y, z]))
+        },
+    )?;
     Ok(())
 }

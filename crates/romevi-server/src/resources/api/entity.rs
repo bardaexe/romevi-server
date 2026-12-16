@@ -21,8 +21,10 @@ use std::time::Duration;
 use romevi_script::mlua::{self, Lua, Table, Value};
 use romevi_session::entity::{Body, EntityId, Kind, ObjectDetail, Role, object_flag};
 
+use super::door::doors;
 use super::object::objects;
 use super::ped::peds;
+use super::pickup::pickups;
 use super::relationshipgroup::groups;
 use super::vehicle::vehicles;
 use crate::app::Hub;
@@ -145,7 +147,9 @@ pub(in crate::resources) fn install(name: &str, lua: &Lua, world: &Weak<Hub>) ->
     common(name, lua, &table, world)?;
     vehicles(lua, &table, world)?;
     peds(name, lua, &table, world)?;
-    objects(name, lua, &table, world)?;
+    objects(lua, &table, world)?;
+    pickups(lua, &table, world)?;
+    doors(name, lua, &table, world)?;
     groups(lua, &table, world)?;
     p.set("entities", table)
 }

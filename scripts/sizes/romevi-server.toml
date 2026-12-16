@@ -62,18 +62,6 @@ size = 221
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/api/interaction.rs"
-what = "fn primitives"
-size = 155
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/api/object.rs"
-what = "fn objects"
-size = 82
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/api/ped.rs"
 what = "fn peds"
 size = 198
@@ -94,19 +82,13 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/api/player.rs"
 what = "fn primitives"
-size = 128
+size = 101
 reason = "today"
 
 [[exception]]
 path = "crates/romevi-server/src/resources/api/player/tests.rs"
 what = "file"
 size = 998
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/api/storage.rs"
-what = "fn primitives"
-size = 84
 reason = "today"
 
 [[exception]]
