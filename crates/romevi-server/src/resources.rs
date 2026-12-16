@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::{Server, Shared};
+use crate::{Hub, Server};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
 use std::{
@@ -37,7 +37,7 @@ mod ui_tests;
 pub(crate) fn try_resources(
     root: PathBuf,
     database: PathBuf,
-    world: Weak<Shared>,
+    world: Weak<Hub>,
     names: &[String],
 ) -> anyhow::Result<Vec<Option<String>>> {
     let mut host = host::Host::with_assets(root, database, Vec::new(), Assets::new(), Some(world))?;
@@ -68,7 +68,7 @@ pub(crate) fn try_resources(
 pub(crate) fn surface(
     root: PathBuf,
     database: PathBuf,
-    world: Weak<Shared>,
+    world: Weak<Hub>,
 ) -> anyhow::Result<(
     Vec<romevi_script::surface::Global>,
     Vec<romevi_script::surface::ClassRecord>,
@@ -352,7 +352,7 @@ impl Server {
 }
 
 /// The resource service's loop: until the server is dropped or nobody can send it a request.
-fn run(world: &Weak<Shared>, mut host: host::Host, requests: &mpsc::Receiver<Request>) {
+fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Receiver<Request>) {
     let started = Instant::now();
     let mut entity_hooks = entity_api::EntityHooks::default();
     let mut published: Option<Instant> = None;
@@ -421,7 +421,7 @@ fn run(world: &Weak<Shared>, mut host: host::Host, requests: &mpsc::Receiver<Req
 /// One request of the service; true when it was a console line (the console's catalog is
 /// published on the next turn).
 fn handle(
-    server: &Shared,
+    server: &Hub,
     host: &mut host::Host,
     entity_hooks: &mut entity_api::EntityHooks,
     request: Request,
@@ -509,7 +509,7 @@ fn handle(
 }
 
 /// Whether `connection` holds player `id`'s seat, and the seat has not left.
-fn seated(server: &Shared, id: u64, connection: u64) -> bool {
+fn seated(server: &Hub, id: u64, connection: u64) -> bool {
     server.lobby.lock().is_ok_and(|lobby| {
         lobby
             .seats
@@ -520,7 +520,7 @@ fn seated(server: &Shared, id: u64, connection: u64) -> bool {
 
 /// Tell the host which connection holds each seat, and whether its game is in free roam in
 /// the current world.
-fn synchronize_connections(server: &Shared, host: &mut host::Host) {
+fn synchronize_connections(server: &Hub, host: &mut host::Host) {
     let Ok(lobby) = server.lobby.lock() else {
         return;
     };
@@ -535,7 +535,7 @@ fn synchronize_connections(server: &Shared, host: &mut host::Host) {
 
 /// Carry out what the resources asked of the world, hand the push streams what the resources
 /// sent, and log what failed in the scripts.
-fn apply(server: &Shared, host: &mut host::Host) {
+fn apply(server: &Hub, host: &mut host::Host) {
     use host::WorldAction;
     let mut moderation = Vec::new();
     let mut blasts = Vec::new();
@@ -646,7 +646,7 @@ fn enter(
     true
 }
 /// Resources and their commands, for the console.
-fn publish(server: &Shared, host: &host::Host) {
+fn publish(server: &Hub, host: &host::Host) {
     let (resources, categories) = host.states();
     let catalog = crate::console::Catalog {
         resources,
@@ -660,7 +660,7 @@ fn publish(server: &Shared, host: &host::Host) {
 
 /// The players as resources see them: every lobby player whose seat is held, in the lobby's
 /// order.
-fn script_players(server: &Shared, lobby: &crate::Lobby) -> Vec<ScriptPlayer> {
+fn script_players(server: &Hub, lobby: &crate::Lobby) -> Vec<ScriptPlayer> {
     lobby
         .players
         .iter()

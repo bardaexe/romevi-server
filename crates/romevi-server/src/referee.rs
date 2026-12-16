@@ -40,7 +40,7 @@ use serde_json::json;
 
 use crate::fights::{self, Death, Fighter, Refusal, Shot};
 use crate::resources::Outgoing;
-use crate::{Requester, Shared};
+use crate::{Hub, Requester};
 
 pub(crate) const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";
@@ -74,7 +74,7 @@ impl Decisions {
     }
 }
 
-impl Shared {
+impl Hub {
     /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
     pub(crate) fn rewind_window(&self) -> u32 {
         self.convars
@@ -103,7 +103,7 @@ impl Shared {
         Ok(())
     }
 
-    /// What [`Shared::shot`] decides, not yet sent.
+    /// What [`Hub::shot`] decides, not yet sent.
     fn judge_shot(
         &self,
         member: &Requester,

@@ -42,7 +42,7 @@ const EVENTS: &str = "EVENTS";
 /// resources. Used on the resource service's thread only (and by tests).
 pub(super) struct Host {
     /// The server; none in tests without one.
-    world: Option<std::sync::Weak<crate::Shared>>,
+    world: Option<std::sync::Weak<crate::Hub>>,
     /// Spawns waiting for their games.
     entries: entry::Entries,
     /// What the world is asked to do, until [`Host::outgoing`] hands it over.
@@ -115,7 +115,7 @@ impl Host {
         root: PathBuf,
         database: PathBuf,
         starts: Vec<String>,
-        world: Option<std::sync::Weak<crate::Shared>>,
+        world: Option<std::sync::Weak<crate::Hub>>,
     ) -> anyhow::Result<Self> {
         Self::with_assets(root, database, starts, catalog::Assets::new(), world)
     }
@@ -128,7 +128,7 @@ impl Host {
         database: PathBuf,
         starts: Vec<String>,
         assets: catalog::Assets,
-        world: Option<std::sync::Weak<crate::Shared>>,
+        world: Option<std::sync::Weak<crate::Hub>>,
     ) -> anyhow::Result<Self> {
         warn_duplicates(&root);
         let loaded = catalog::load_with_assets(&root, &starts, &assets);

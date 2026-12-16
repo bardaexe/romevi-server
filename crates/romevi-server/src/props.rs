@@ -34,7 +34,7 @@ use serde_json::json;
 use crate::driving::Pending;
 use crate::entities::{self, Refusal};
 use crate::referee::Decisions;
-use crate::{Lobby, Requester, Shared};
+use crate::{Hub, Lobby, Requester};
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
 const PICKUP: &str = "romevi:pickup";
@@ -132,7 +132,7 @@ pub(crate) fn taken(
     }
 }
 
-impl Shared {
+impl Hub {
     /// `CreateObject` and the like: an object for `role` at `at`, made by `resource`. A
     /// pickup comes back `respawn` after it is taken (none: it leaves the world).
     pub(crate) fn create_object(

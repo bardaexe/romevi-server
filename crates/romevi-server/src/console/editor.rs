@@ -6,7 +6,7 @@
 //! a grey hint of what the command takes next (→ accepts the rest of a command's name), the
 //! command word green when known and red when not, and the lines typed before (↑, Ctrl+R).
 use super::{Flow, Quit, builtin, command_names, execute, spec_of};
-use crate::{Shared, log};
+use crate::{Hub, log};
 use nu_ansi_term::{Color as Ansi, Style};
 use reedline::{
     Completer, CompletionResult, DescriptionMode, Emacs, ExternalPrinter, FileBackedHistory,
@@ -24,7 +24,7 @@ use std::{
 
 const MENU: &str = "completion_menu";
 
-pub(super) fn run(shared: Weak<Shared>, history: Option<PathBuf>, quit: Quit) {
+pub(super) fn run(shared: Weak<Hub>, history: Option<PathBuf>, quit: Quit) {
     let printer = ExternalPrinter::<String>::new(4096);
     let lines = printer.sender();
     log::capture(move |line| {
@@ -192,7 +192,7 @@ fn matches(candidate: &str, word: &str) -> bool {
     candidate.to_lowercase().starts_with(&word.to_lowercase())
 }
 
-pub(super) struct Complete(pub(super) Weak<Shared>);
+pub(super) struct Complete(pub(super) Weak<Hub>);
 
 impl Completer for Complete {
     fn complete(&mut self, line: &str, pos: usize) -> CompletionResult {
@@ -276,7 +276,7 @@ impl Complete {
 
 /// What a param can be: (value, how the menu shows it, a description).
 fn values(
-    shared: &Shared,
+    shared: &Hub,
     command: &str,
     param: &romevi_script::CommandParam,
     args: &[&str],
@@ -432,7 +432,7 @@ fn values(
 /// The grey text after the cursor: the rest of a command's name (→ takes it), then what the
 /// command takes next.
 pub(super) struct Hint {
-    pub(super) shared: Weak<Shared>,
+    pub(super) shared: Weak<Hub>,
     pub(super) accept: String,
 }
 
@@ -508,7 +508,7 @@ impl Hinter for Hint {
 }
 
 /// The command word green when the console knows it, red when not; options in cyan.
-struct Highlight(Weak<Shared>);
+struct Highlight(Weak<Hub>);
 
 impl reedline::Highlighter for Highlight {
     fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
@@ -562,7 +562,7 @@ impl reedline::Highlighter for Highlight {
 }
 
 /// `romevi ›` on the left; players and slots on the right.
-struct ConsolePrompt(Weak<Shared>);
+struct ConsolePrompt(Weak<Hub>);
 
 impl Prompt for ConsolePrompt {
     fn render_prompt_left(&self) -> Cow<'_, str> {

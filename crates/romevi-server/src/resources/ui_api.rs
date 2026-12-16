@@ -19,7 +19,7 @@ use romevi_session::entity::EntityId;
 use romevi_session::ui::{Row, Target};
 use serde::Deserialize;
 
-use crate::Shared;
+use crate::Hub;
 use crate::ui::{Anchor, EntityView, PlayerView, Refused, Registry, Spec, View};
 
 /// The registry and the players as it last saw them.
@@ -39,7 +39,7 @@ pub(super) fn lock(ui: &Ui) -> MutexGuard<'_, UiState> {
 /// them now.
 pub(super) struct Live<'a> {
     pub players: &'a BTreeMap<u64, PlayerView>,
-    pub world: Option<Arc<Shared>>,
+    pub world: Option<Arc<Hub>>,
 }
 
 impl View for Live<'_> {
@@ -64,7 +64,7 @@ pub(super) fn refresh(
     state: &mut UiState,
     players: &BTreeMap<u64, ScriptPlayer>,
     spawned: impl Fn(u64) -> bool,
-    world: Option<&Shared>,
+    world: Option<&Hub>,
 ) {
     state.players = players
         .values()
@@ -85,7 +85,7 @@ pub(super) fn refresh(
 }
 
 /// `interaction_limit` and `interaction_resource_limit`.
-pub(super) fn limits(world: Option<&Shared>) -> (usize, usize) {
+pub(super) fn limits(world: Option<&Hub>) -> (usize, usize) {
     let read = |name: &str| {
         world?
             .convars
@@ -193,7 +193,7 @@ fn done(result: Result<(), Refused>) -> (bool, Option<&'static str>) {
 }
 
 /// `P.ui` for resource `name`.
-pub(super) fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Shared>>) {
+pub(super) fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Hub>>) {
     runtime.also_configure(move |name, lua| {
         let Ok(p) = romevi_script::primitives(lua) else {
             return Ok(());
@@ -207,8 +207,8 @@ pub(super) fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Shared>>
 /// Run `f` on the registry with the world as it is now.
 fn with<T>(
     ui: &Ui,
-    world: Option<&Weak<Shared>>,
-    f: impl FnOnce(&mut Registry, &Live, Option<&Shared>) -> T,
+    world: Option<&Weak<Hub>>,
+    f: impl FnOnce(&mut Registry, &Live, Option<&Hub>) -> T,
 ) -> T {
     let shared = world.and_then(Weak::upgrade);
     let mut state = lock(ui);
@@ -225,7 +225,7 @@ fn primitives(
     lua: &Lua,
     t: &Table,
     ui: &Ui,
-    world: Option<&Weak<Shared>>,
+    world: Option<&Weak<Hub>>,
 ) -> mlua::Result<()> {
     let resource = name.to_owned();
     // `function!([ui, world, resource] "name", |lua, args: Types| body)`: the body sees the three

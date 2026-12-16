@@ -15,7 +15,7 @@
 //!
 //! It listens on one UDP port: every game, launcher and look at the server is a QUIC connection
 //! (`romevi_quic`), each of its conversations a stream whose first line says what it is
-//! ([`Shared::serve_stream`]), and players' state comes as datagrams (`datagrams`).
+//! ([`Hub::serve_stream`]), and players' state comes as datagrams (`datagrams`).
 use romevi_quic::{Close, Endpoint, Fingerprint, Identity};
 use romevi_session::{
     Duplex, Error, FREE_ROAM, FREE_ROAM_WITHIN, MAX_PLAYERS, MODE, Motion, PLAYER_CEILING,
@@ -223,7 +223,7 @@ impl Lobby {
 
 /// The server: what the binary and the tests hold. Dropping it closes every connection.
 pub struct Server {
-    shared: Arc<Shared>,
+    shared: Arc<Hub>,
 }
 
 /// The QUIC connection a stream arrived on, and the seat bound to it once `JOIN` or `RESUME`
@@ -263,7 +263,7 @@ struct Links {
 }
 
 /// What every thread of the server shares.
-struct Shared {
+struct Hub {
     /// The name players see; the console may change it.
     public_name: std::sync::RwLock<Option<String>>,
     /// The server's id on the portal, from its license lease.
@@ -402,7 +402,7 @@ impl Server {
         server_key: Fingerprint,
     ) -> Self {
         let address = endpoint.local_addr().unwrap_or(options.listen);
-        let shared = Shared {
+        let shared = Hub {
             public_name: Default::default(),
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
@@ -554,7 +554,7 @@ fn fresh_identity() -> io::Result<Identity> {
 
 /// Take QUIC connections one after another, each served on a thread of its own, until the
 /// endpoint stops.
-fn accept(shared: &Arc<Shared>) -> io::Result<()> {
+fn accept(shared: &Arc<Hub>) -> io::Result<()> {
     loop {
         match shared.endpoint.accept(None) {
             Ok(quic) => {
@@ -577,15 +577,15 @@ fn accept(shared: &Arc<Shared>) -> io::Result<()> {
     }
 }
 
-/// One stream counted in [`Shared::stream_workers`] for as long as this lives, however its
+/// One stream counted in [`Hub::stream_workers`] for as long as this lives, however its
 /// serving ends.
-struct StreamSlot(Arc<Shared>);
+struct StreamSlot(Arc<Hub>);
 
 impl StreamSlot {
     /// A slot, unless [`MAX_STREAM_WORKERS`] streams are served already. The count goes up
     /// first, so two streams racing for the last slot cannot both get it; a refused one gives
     /// its count back as it is dropped.
-    fn take(shared: &Arc<Shared>) -> Option<Self> {
+    fn take(shared: &Arc<Hub>) -> Option<Self> {
         let before = shared.stream_workers.fetch_add(1, Ordering::AcqRel);
         let slot = Self(Arc::clone(shared));
         (before < MAX_STREAM_WORKERS).then_some(slot)
@@ -600,7 +600,7 @@ impl Drop for StreamSlot {
 
 /// One QUIC connection: its streams until it ends, each on a thread of its own, all sharing
 /// one [`Link`].
-fn serve_connection(shared: &Arc<Shared>, quic: romevi_quic::Connection) {
+fn serve_connection(shared: &Arc<Hub>, quic: romevi_quic::Connection) {
     let link = Arc::new(Link::new(Some(quic.clone())));
     while let Ok(stream) = quic.accept_bi(None) {
         // Over the limit: the stream is dropped, which ends it; the connection stays.
@@ -647,7 +647,7 @@ impl Drop for FilesOpen<'_> {
 /// A seat held by one control stream, from `JOIN` or `RESUME` until the stream ends: dropping it
 /// lets the seat go (kept for [`GRACE`], or freed at once when its lease is gone).
 struct Member<'a> {
-    shared: &'a Shared,
+    shared: &'a Hub,
     id: PlayerId,
     /// The number of the connection holding the seat.
     connection: u64,
@@ -799,7 +799,7 @@ fn refusal(error: &Error) -> String {
     format!("ERROR {}", error.code())
 }
 
-impl Shared {
+impl Hub {
     /// The player's principals: `player.<id>` and their identifiers
     /// (`identifier.account:<portal account>`, `identifier.romevi:<profile>`), in the order
     /// `player:GetIdentifiers()` gives them.
@@ -1723,7 +1723,7 @@ impl Shared {
         answer
     }
 
-    /// [`Shared::sync`]'s work: the sync read and judged under the lobby's lock, the view made
+    /// [`Hub::sync`]'s work: the sync read and judged under the lobby's lock, the view made
     /// after it under the viewer's own lock, and what happened told last.
     fn answer_sync(&self, member: &Requester, bytes: &[u8]) -> Result<Vec<u8>, Error> {
         use romevi_session::{Transform, action, entity::Kind};

@@ -27,11 +27,11 @@ use romevi_session::entity::{
 use romevi_session::resource::Event;
 use serde_json::{Value as Json, json};
 
-use crate::Shared;
+use crate::Hub;
 use crate::entities::{self, Entity, Orphan, Refusal};
 
 /// The server, while it runs.
-pub(super) fn server(world: &Weak<Shared>) -> mlua::Result<Arc<Shared>> {
+pub(super) fn server(world: &Weak<Hub>) -> mlua::Result<Arc<Hub>> {
     world
         .upgrade()
         .ok_or_else(|| mlua::Error::runtime("the server is closing"))
@@ -104,7 +104,7 @@ pub(super) fn kind_word(entity: &Entity) -> &'static str {
 
 /// A primitive that reads entity `id` of the kinds `kinds` (all when empty).
 fn read<T>(
-    world: &Weak<Shared>,
+    world: &Weak<Hub>,
     id: i64,
     kinds: &[Kind],
     read: impl FnOnce(&Entity) -> T,
@@ -119,7 +119,7 @@ fn read<T>(
 }
 
 /// Ped `id`, alive: the refusal for it otherwise.
-fn living_ped(world: &Weak<Shared>, id: i64) -> Result<EntityId, &'static str> {
+fn living_ped(world: &Weak<Hub>, id: i64) -> Result<EntityId, &'static str> {
     let ped = id_of(id).ok_or("gone")?;
     match server(world)
         .ok()
@@ -139,7 +139,7 @@ where
 }
 
 /// Add `P.entities` to resource `name`'s primitives (server resources only).
-pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
+pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
     let Ok(p) = romevi_script::primitives(lua) else {
         return Ok(());
     };
@@ -153,7 +153,7 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
 }
 
 /// Every entity: what it is, where, whose.
-fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
+fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let w = world.clone();
     set(
         lua,
@@ -376,7 +376,7 @@ fn common(name: &str, lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Resul
 }
 
 /// A vehicle's own state.
-fn vehicles(lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
+fn vehicles(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     type Read = fn(&Body) -> f32;
     let reads: [(&str, Read); 2] = [("engineHealth", |b| b.engine), ("bodyHealth", |b| b.body)];
     for (name, get) in reads {
@@ -504,7 +504,7 @@ fn vehicles(lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
 }
 
 /// A ped's state, seat and orders.
-fn peds(name: &str, lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
+fn peds(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let (w, resource) = (world.clone(), name.to_owned());
     set(
         lua,
@@ -704,7 +704,7 @@ fn peds(name: &str, lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<
 }
 
 /// `task(ped, name, ...)`: an order. The ped must be alive.
-fn tasks(lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
+fn tasks(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let w = world.clone();
     set(
         lua,
@@ -796,7 +796,7 @@ fn tasks(lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
 }
 
 /// Objects, pickups and doors.
-fn objects(name: &str, lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
+fn objects(name: &str, lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let w = world.clone();
     set(
         lua,
@@ -880,7 +880,7 @@ fn objects(name: &str, lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Resu
 }
 
 /// Relationship groups and how they feel about each other.
-fn groups(lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<()> {
+fn groups(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let w = world.clone();
     set(
         lua,
@@ -947,7 +947,7 @@ fn static_kind(kind: &str) -> Option<&'static str> {
 
 impl EntityHooks {
     /// What entity `id` is: from the registry while it is there, else as remembered.
-    fn what(&mut self, shared: Option<&Shared>, id: u64) -> Option<(&'static str, i64)> {
+    fn what(&mut self, shared: Option<&Hub>, id: u64) -> Option<(&'static str, i64)> {
         let now = entity(id)
             .and_then(|entity| shared?.with_entity(entity, |e| (kind_word(e), e.model as i64)));
         if let Some(now) = now {
@@ -958,7 +958,7 @@ impl EntityHooks {
     }
 
     /// An entity as a hook's argument: `{ id, kind, model }`; nil for none, and for a door.
-    fn reference(&mut self, shared: Option<&Shared>, id: Option<u64>) -> Option<Json> {
+    fn reference(&mut self, shared: Option<&Hub>, id: Option<u64>) -> Option<Json> {
         let id = id.filter(|id| *id != 0)?;
         match self.what(shared, id) {
             Some(("door", _)) => None,
@@ -968,7 +968,7 @@ impl EntityHooks {
     }
 
     /// A player's id or an entity's, as a hook's argument: the id, or an entity's reference.
-    fn someone(&mut self, shared: Option<&Shared>, id: Option<u64>) -> Json {
+    fn someone(&mut self, shared: Option<&Hub>, id: Option<u64>) -> Json {
         match id.filter(|id| *id != 0) {
             Some(id) if entity(id).is_some() => {
                 self.reference(shared, Some(id)).unwrap_or(Json::Null)
@@ -982,7 +982,7 @@ impl EntityHooks {
     /// door. Keeps what it learns of entities.
     fn translate(
         &mut self,
-        shared: Option<&Shared>,
+        shared: Option<&Hub>,
         event: &Event,
         source: u64,
     ) -> Option<(&'static str, Vec<Json>)> {
@@ -1125,7 +1125,7 @@ impl EntityHooks {
     pub(crate) fn told(
         &mut self,
         runtime: &mut Runtime,
-        shared: Option<&Shared>,
+        shared: Option<&Hub>,
         event: &Event,
         source: u64,
     ) {
@@ -1140,7 +1140,7 @@ impl EntityHooks {
     pub(crate) fn asked(
         &mut self,
         runtime: &mut Runtime,
-        shared: Option<&Shared>,
+        shared: Option<&Hub>,
         event: &Event,
         source: u64,
     ) -> bool {

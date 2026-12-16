@@ -45,7 +45,7 @@ use serde_json::{Value, json};
 use crate::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
 use crate::fights::{self, Fighter};
 use crate::referee::{self, Decisions};
-use crate::{Lobby, Requester, Shared};
+use crate::{Hub, Lobby, Requester};
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";
 pub(crate) const PED_DIED: &str = "romevi:pedDied";
@@ -272,7 +272,7 @@ pub(crate) fn created(
     .map(|event| (0, event))
 }
 
-impl Shared {
+impl Hub {
     /// How many entities, and peds, one resource may have in the world:
     /// `resource_entity_limit` and `resource_ped_limit`.
     pub(crate) fn resource_limits(&self) -> (usize, usize) {

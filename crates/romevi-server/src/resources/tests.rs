@@ -1074,7 +1074,7 @@ fn a_resource_s_rules_carry_its_name_and_a_stopping_one_s_are_not_taken() {
         ]
     );
     host.console("stop arena").unwrap();
-    // Its rules went with it (`Shared::resource_stopped`); what its stop handler set is not
+    // Its rules went with it (`Hub::resource_stopped`); what its stop handler set is not
     // taken, but an order is.
     assert_eq!(owners(host.outgoing()), [("arena".to_owned(), "explode")]);
 }

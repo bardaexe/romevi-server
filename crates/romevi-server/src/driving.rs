@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 
 use crate::entities::{self, Entity, Happening, Origin, Orphan, Presence, Refusal, Removal};
 use crate::referee::Decisions;
-use crate::{Lobby, Requester, Shared};
+use crate::{Hub, Lobby, Requester};
 
 const PROPOSAL: &str = "romevi:proposal";
 const SEAT: &str = "romevi:seat";
@@ -223,7 +223,7 @@ fn entered(
     .map(|event| (player.get(), event))
 }
 
-impl Shared {
+impl Hub {
     /// Whether `id`'s game is in the server's world now: connected, with the current world
     /// loaded and, where the server requires one, spawned.
     pub(crate) fn in_world(&self, lobby: &Lobby, id: PlayerId) -> bool {
@@ -753,7 +753,7 @@ impl Shared {
     }
 
     /// Lower a vehicle's engine and body health by these amounts (the game's units). At an
-    /// engine health of -4000 it is wrecked ([`Shared::wreck_vehicle`]). Like every change a
+    /// engine health of -4000 it is wrecked ([`Hub::wreck_vehicle`]). Like every change a
     /// resource makes, its simulating game takes the new state up. Whether it is wrecked now.
     #[allow(
         dead_code,

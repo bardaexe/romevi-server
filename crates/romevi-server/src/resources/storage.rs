@@ -69,7 +69,7 @@ pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
 pub(super) fn install(
     runtime: &mut Runtime,
     db: Arc<Mutex<Connection>>,
-    world: Option<std::sync::Weak<crate::Shared>>,
+    world: Option<std::sync::Weak<crate::Hub>>,
 ) {
     runtime.configure(move |name, lua| {
         if let Some(world) = &world {

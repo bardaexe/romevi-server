@@ -43,7 +43,7 @@ use serde_json::json;
 
 use crate::entities::{Happening, Refusal, Removal};
 use crate::referee::Decisions;
-use crate::{Lobby, Shared};
+use crate::{Hub, Lobby};
 
 /// How long a bucket nobody is in stays open, unless the owner sets
 /// `routing_bucket_idle_seconds`.
@@ -392,7 +392,7 @@ impl Routing {
     }
 }
 
-impl Shared {
+impl Hub {
     /// Bucket 0's sky now: the server's clock and weather.
     pub(crate) fn zero_sky(&self) -> Sky {
         self.world

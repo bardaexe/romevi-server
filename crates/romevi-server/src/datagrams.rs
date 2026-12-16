@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Players' state as QUIC datagrams: the `romevi-state` thread takes each datagram from the
-//! endpoint, answers a game's sync ([`Shared::sync`]) and sends the view back in up to nine
+//! endpoint, answers a game's sync ([`Hub::sync`]) and sends the view back in up to nine
 //! parts. The connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS
 //! authenticates every datagram and QUIC stops replays, so only the sequence is checked here.
-use crate::{Requester, Shared};
+use crate::{Hub, Requester};
 use romevi_session::{
     Error,
     datagram::{self, Packet},
@@ -53,7 +53,7 @@ mod tests;
 
 /// Starts the `romevi-state` thread: it answers the games' syncs until the endpoint closes or
 /// the server is gone.
-pub(crate) fn start(shared: &Arc<Shared>) -> std::io::Result<()> {
+pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
     let endpoint = shared.endpoint.clone();
     let server = Arc::downgrade(shared);
     thread::Builder::new()
@@ -97,7 +97,7 @@ pub(crate) fn start(shared: &Arc<Shared>) -> std::io::Result<()> {
     Ok(())
 }
 
-impl Shared {
+impl Hub {
     /// A datagram of `member`'s connection: a sync, answered with the member's view in parts.
     pub(crate) fn datagram_answer(
         &self,

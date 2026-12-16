@@ -42,7 +42,7 @@ use super::{
 };
 use crate::fights::{self, Death};
 use crate::referee::{self, Decisions};
-use crate::{Lobby, Requester, Shared};
+use crate::{Hub, Lobby, Requester};
 
 pub(crate) const EXPLOSION: &str = "romevi:explosion";
 pub(crate) const PROJECTILE: &str = "romevi:projectile";
@@ -85,7 +85,7 @@ fn event(name: &str, body: Value) -> Option<Event> {
     Event::new(name, vec![body]).ok()
 }
 
-impl Shared {
+impl Hub {
     /// Whether `id` is in the server's world (its seat taken, its game in the world, spawned
     /// where the server spawns).
     fn blast_in_world(&self, lobby: &Lobby, id: PlayerId) -> bool {

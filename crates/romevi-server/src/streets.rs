@@ -58,7 +58,7 @@ use serde_json::json;
 
 use crate::entities::{self, CELL, Happening, Origin, Presence, Refusal, Registry};
 use crate::referee::Decisions;
-use crate::{Requester, Shared};
+use crate::{Hub, Requester};
 
 /// A player's game populates the cells within this (from the player to the cell's nearest
 /// point).
@@ -483,7 +483,7 @@ fn with_their_cars(proposals: &[Ambient], refused: &mut BTreeSet<u32>) {
     refused.extend(people);
 }
 
-impl Shared {
+impl Hub {
     /// `SetStreetModelAllowed(model, allowed)` from `resource`: a model it keeps out of the
     /// streets, or lets back. `None`: every model it refused (it stopped).
     pub(crate) fn set_street_model_allowed(

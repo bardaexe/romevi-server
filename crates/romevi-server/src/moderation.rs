@@ -14,7 +14,7 @@ use anyhow::bail;
 use romevi_quic::Close;
 use romevi_session::{Error, PlayerId};
 
-use crate::{Shared, accounts::moderation::Reason};
+use crate::{Hub, accounts::moderation::Reason};
 
 /// Why a seat was taken.
 #[derive(Clone, Copy)]
@@ -169,7 +169,7 @@ fn arguments<'a>(
     })
 }
 
-impl Shared {
+impl Hub {
     /// Carry out `command`: the message for the administrator, or why it failed.
     pub(super) fn moderate(&self, command: Command) -> anyhow::Result<String> {
         let Ok(mut lobby) = self.lobby.lock() else {

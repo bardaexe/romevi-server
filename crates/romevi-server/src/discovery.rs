@@ -3,13 +3,13 @@
 
 //! What this server says about itself (`PUBLIC 1`: public facts only, plus its portal id once
 //! the license lease named it). The portal runs the server list.
-use crate::{Server, Shared};
+use crate::{Hub, Server};
 use romevi_session::{
     Error,
     discovery::{self, Info},
 };
 use std::sync::atomic::Ordering;
-impl Shared {
+impl Hub {
     /// The name players see.
     pub(crate) fn name(&self) -> String {
         self.public_name

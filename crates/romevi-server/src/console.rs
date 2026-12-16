@@ -9,7 +9,7 @@
 //! `Command.Register`, whose options (help, params, flags) tell completion and `help` their
 //! arguments.
 use crate::{
-    Shared,
+    Hub,
     log::{self, Level},
 };
 use romevi_script::{CommandInfo, CommandOption, CommandParam, CommandSpec, ParamKind, ace};
@@ -533,7 +533,7 @@ pub(crate) fn builtin(name: &str) -> Option<&'static Builtin> {
 }
 
 /// A command's description: the server's own, or what a resource registered.
-pub(crate) fn spec_of(shared: &Shared, name: &str) -> Option<(String, CommandSpec)> {
+pub(crate) fn spec_of(shared: &Hub, name: &str) -> Option<(String, CommandSpec)> {
     if let Some(b) = builtin(name) {
         return Some((b.name.to_owned(), b.spec.clone()));
     }
@@ -585,7 +585,7 @@ pub(crate) enum Flow {
 }
 
 /// Runs one console line.
-pub(crate) fn execute(shared: &Arc<Shared>, line: &str) -> Flow {
+pub(crate) fn execute(shared: &Arc<Hub>, line: &str) -> Flow {
     let line = line.trim();
     if line.is_empty() {
         return Flow::Continue;
@@ -628,7 +628,7 @@ pub(crate) fn execute(shared: &Arc<Shared>, line: &str) -> Flow {
     Flow::Continue
 }
 
-fn forward(shared: &Shared, line: &str) {
+fn forward(shared: &Hub, line: &str) {
     match shared.resources.get() {
         Some(service) if service.console(line.trim().to_owned()) => {}
         Some(_) => fail("the resources are busy; try again in a moment"),
@@ -636,7 +636,7 @@ fn forward(shared: &Shared, line: &str) {
     }
 }
 
-fn player_here(shared: &Shared, id: u64) -> bool {
+fn player_here(shared: &Hub, id: u64) -> bool {
     let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
     lobby
         .seats
@@ -645,7 +645,7 @@ fn player_here(shared: &Shared, id: u64) -> bool {
 }
 
 /// Every command name the console knows: the server's and the resources'.
-pub(crate) fn command_names(shared: &Shared) -> Vec<(String, Option<String>, bool)> {
+pub(crate) fn command_names(shared: &Hub) -> Vec<(String, Option<String>, bool)> {
     let mut names: Vec<(String, Option<String>, bool)> = builtins()
         .iter()
         .map(|b| (b.name.to_owned(), b.spec.help.clone(), false))
@@ -666,7 +666,7 @@ pub(crate) fn command_names(shared: &Shared) -> Vec<(String, Option<String>, boo
 }
 
 /// The nearest command name to a mistyped one, if any is close.
-fn closest(shared: &Shared, typed: &str) -> Option<String> {
+fn closest(shared: &Hub, typed: &str) -> Option<String> {
     let typed = typed.to_ascii_lowercase();
     command_names(shared)
         .into_iter()
@@ -693,7 +693,7 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-fn run(shared: &Arc<Shared>, name: &str, args: &[&str]) -> Flow {
+fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
     match name {
         "help" => help(shared, args.first().copied()),
         "status" => status(shared),
@@ -733,7 +733,7 @@ fn run(shared: &Arc<Shared>, name: &str, args: &[&str]) -> Flow {
     Flow::Continue
 }
 
-fn help(shared: &Shared, about: Option<&str>) {
+fn help(shared: &Hub, about: Option<&str>) {
     if let Some(name) = about {
         let Some((name, spec)) = spec_of(shared, name) else {
             fail(&format!("there is no command {name}"));
@@ -829,7 +829,7 @@ fn help(shared: &Shared, about: Option<&str>) {
     ));
 }
 
-fn status(shared: &Shared) {
+fn status(shared: &Hub) {
     let (players, reconnecting, buckets) = {
         let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
         let playing = lobby
@@ -986,7 +986,7 @@ fn verbosity(args: &[&str]) {
     }
 }
 
-fn players(shared: &Shared) {
+fn players(shared: &Hub) {
     let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
     if lobby.seats.is_empty() {
         say("No one is on the server.");
@@ -1024,7 +1024,7 @@ fn players(shared: &Shared) {
     }
 }
 
-fn admins(shared: &Shared) {
+fn admins(shared: &Hub) {
     let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
     match permissions.owner() {
         Some(owner) => say(&format!(
@@ -1048,7 +1048,7 @@ fn admins(shared: &Shared) {
     }
 }
 
-fn admin(shared: &Shared, action: &str, account: &str) {
+fn admin(shared: &Hub, action: &str, account: &str) {
     let valid = !account.is_empty()
         && account.len() <= 64
         && account
@@ -1106,7 +1106,7 @@ thread_local! {
 
 /// `exec file.cfg`: each line of a file in server.cfg's folder, as if typed here. Settings
 /// change live; ensure, add_ace and the rest work as on the console.
-fn exec(shared: &Arc<Shared>, file: &str) -> Flow {
+fn exec(shared: &Arc<Hub>, file: &str) -> Flow {
     let Some(directory) = shared.config_directory.get() else {
         fail("this server has no server.cfg folder to read files from");
         return Flow::Continue;
@@ -1187,7 +1187,7 @@ fn exec(shared: &Arc<Shared>, file: &str) -> Flow {
 }
 
 /// `add_ace`, `remove_ace`, `add_principal`, `remove_principal`: until the server restarts.
-fn permission(shared: &Shared, line: &str) {
+fn permission(shared: &Hub, line: &str) {
     let change = match ace::Change::parse(line) {
         Some(Ok(change)) => change,
         Some(Err(why)) => return fail(&why),
@@ -1209,7 +1209,7 @@ fn permission(shared: &Shared, line: &str) {
     }
 }
 
-fn list_aces(shared: &Shared) {
+fn list_aces(shared: &Hub) {
     let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
     for ace in permissions.aces() {
         let decision = if ace.allow {
@@ -1224,7 +1224,7 @@ fn list_aces(shared: &Shared) {
     }
 }
 
-fn list_principals(shared: &Shared) {
+fn list_principals(shared: &Hub) {
     let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
     if let Some(owner) = permissions.owner() {
         say(&format!(
@@ -1247,7 +1247,7 @@ fn list_principals(shared: &Shared) {
     }
 }
 
-fn test_ace(shared: &Shared, principal: &str, object: &str) {
+fn test_ace(shared: &Hub, principal: &str, object: &str) {
     if let Err(why) = ace::check_principal(principal).and_then(|()| ace::check_object(object)) {
         return fail(&why);
     }
@@ -1267,7 +1267,7 @@ fn test_ace(shared: &Shared, principal: &str, object: &str) {
     }
 }
 
-fn resources(shared: &Shared) {
+fn resources(shared: &Hub) {
     let list = shared
         .console
         .read()
@@ -1304,7 +1304,7 @@ fn resources(shared: &Shared) {
     }
 }
 
-fn hostname(shared: &Shared, name: &str) {
+fn hostname(shared: &Hub, name: &str) {
     if name.is_empty() {
         say(&shared.name());
         return;
@@ -1321,7 +1321,7 @@ fn hostname(shared: &Shared, name: &str) {
     done("players see the new name; the portal's list shows the name set in Manage servers");
 }
 
-fn slots(shared: &Shared, value: Option<&str>) {
+fn slots(shared: &Hub, value: Option<&str>) {
     let limit = shared.slot_limit.load(Ordering::Acquire);
     let Some(value) = value else {
         say(&format!(
@@ -1342,7 +1342,7 @@ fn slots(shared: &Shared, value: Option<&str>) {
     }
 }
 
-fn voice(shared: &Shared, value: Option<&str>) {
+fn voice(shared: &Hub, value: Option<&str>) {
     let Some(value) = value else {
         say(&shared
             .voice_radius()
@@ -1365,7 +1365,7 @@ fn voice(shared: &Shared, value: Option<&str>) {
 }
 
 /// Server settings by their server.cfg names, then variables.
-fn set(shared: &Arc<Shared>, name: Option<&str>, value: &str) {
+fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
     let Some(name) = name else {
         heading("Settings");
         say(&format!("  {:<16} {}", "sv_hostname", shared.name()));
@@ -1458,7 +1458,7 @@ fn set(shared: &Arc<Shared>, name: Option<&str>, value: &str) {
     done(&format!("{name} = {}", shown(name, value)));
 }
 
-fn unset(shared: &Shared, name: &str) {
+fn unset(shared: &Hub, name: &str) {
     let removed = shared
         .convars
         .write()
@@ -1525,7 +1525,7 @@ impl crate::Server {
 
 /// Stops the resources when the server closes.
 #[derive(Clone)]
-pub struct Handle(std::sync::Weak<Shared>);
+pub struct Handle(std::sync::Weak<Hub>);
 
 impl Handle {
     /// Stops every resource (each runs its `onResourceStop`), waiting at most `timeout`.
@@ -1542,7 +1542,7 @@ impl Handle {
 
 /// No terminal (a service, a pipe): one command per line until the input ends. The end of the
 /// input does not close the server; `quit` does.
-fn plain(shared: std::sync::Weak<Shared>, quit: Quit) {
+fn plain(shared: std::sync::Weak<Hub>, quit: Quit) {
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let Some(server) = shared.upgrade() else {

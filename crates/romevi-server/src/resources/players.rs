@@ -155,7 +155,7 @@ pub(super) fn orders(players: &Players) -> Vec<(u64, Event)> {
 }
 
 /// Add the primitives of the classes to every server resource of `runtime`.
-pub(super) fn install(runtime: &mut Runtime, players: Players, world: Option<Weak<crate::Shared>>) {
+pub(super) fn install(runtime: &mut Runtime, players: Players, world: Option<Weak<crate::Hub>>) {
     runtime.also_configure(move |name, lua| primitives(name, lua, &players, world.as_ref()));
 }
 
@@ -163,7 +163,7 @@ fn primitives(
     name: &str,
     lua: &mlua::Lua,
     players: &Players,
-    world: Option<&Weak<crate::Shared>>,
+    world: Option<&Weak<crate::Hub>>,
 ) -> mlua::Result<()> {
     let p = romevi_script::primitives(lua)?;
     let id = |value: i64| u64::try_from(value).unwrap_or(0);
@@ -298,11 +298,7 @@ fn primitives(
 /// `player:LeaveVehicle` give: `P.playerSeat(id)` (the vehicle's id and the seat, or
 /// nothing), `P.putPlayerIn(id, vehicle, seat)` (`true`, or `false` and a reason) and
 /// `P.takePlayerOut(id)` (whether they sat in one). Only with the server's world.
-fn seats(
-    lua: &mlua::Lua,
-    p: &mlua::Table,
-    world: Option<&Weak<crate::Shared>>,
-) -> mlua::Result<()> {
+fn seats(lua: &mlua::Lua, p: &mlua::Table, world: Option<&Weak<crate::Hub>>) -> mlua::Result<()> {
     use romevi_session::PlayerId;
     let Some(world) = world else {
         return Ok(());
@@ -368,17 +364,13 @@ fn seats(
 /// `player` when the account is a player's, which starts at the start amounts): `true`, or
 /// `false` and a reason. A reason `'storage'` is the database failing. Only with the server's
 /// world.
-fn money(
-    lua: &mlua::Lua,
-    p: &mlua::Table,
-    world: Option<&Weak<crate::Shared>>,
-) -> mlua::Result<()> {
+fn money(lua: &mlua::Lua, p: &mlua::Table, world: Option<&Weak<crate::Hub>>) -> mlua::Result<()> {
     use crate::money::{Balances, Cause, Change, Purse, account_key};
     let Some(world) = world else {
         return Ok(());
     };
     // The server and the account's key, or the reason there are none.
-    let open = |world: &Weak<crate::Shared>, account: &str| {
+    let open = |world: &Weak<crate::Hub>, account: &str| {
         let shared = world.upgrade().ok_or("gone")?;
         let key = account_key(account).ok_or("gone")?.to_owned();
         Ok::<_, &'static str>((shared, key))
