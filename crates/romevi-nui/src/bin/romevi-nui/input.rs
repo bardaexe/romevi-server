@@ -3,37 +3,7 @@
 
 //! The game's keys as the engine's.
 
-use romevi_nui::{
-    audio,
-    ipc::{self, FromHost, ToHost},
-    shm::{self, Shared},
-    web::{self, Answer, Pages, Route},
-};
-use romevi_session::resource::ui::UiIndex;
-use servo::{
-    ClipboardDelegate, Code, ConsoleLogLevel, DeviceIntRect, DevicePoint, EventLoopWaker,
-    InputEvent, JSValue, Key, KeyState, KeyboardEvent, LoadStatus, Location, Modifiers,
-    MouseButton, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NamedKey, NavigationRequest,
-    PermissionRequest, Preferences, RenderingContext, ServoBuilder, SoftwareRenderingContext,
-    StringRequest, WebResourceLoad, WebResourceResponse, WebView, WebViewBuilder, WebViewDelegate,
-    WheelDelta, WheelEvent, WheelMode,
-};
-use std::{
-    cell::{Cell, RefCell},
-    collections::{BTreeMap, BTreeSet, VecDeque},
-    fs::File,
-    io::{BufReader, Write},
-    os::windows::io::{FromRawHandle, RawHandle},
-    rc::Rc,
-    sync::{
-        Mutex, OnceLock, PoisonError, TryLockError,
-        atomic::{AtomicU64, AtomicUsize, Ordering},
-        mpsc,
-    },
-    time::{Duration, Instant},
-};
-
-use super::*;
+use servo::{Code, Key, NamedKey};
 
 /// What the game's key is to a page: its name and where it is on the keyboard.
 pub(super) fn key(virtual_key: u32, text: Option<&str>) -> (Key, Code) {
