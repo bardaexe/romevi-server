@@ -19,7 +19,7 @@
 use std::ops::RangeInclusive;
 use std::time::{Duration, Instant};
 
-use romevi_session::{Combat, Transform};
+use romevi_session::{Combat, Error, Transform};
 
 /// The most a pose may move per second of receive time, in metres: more than any vehicle
 /// covers between two samples.
@@ -87,20 +87,32 @@ fn on_map(pose: Transform) -> bool {
 
 /// `pose` without the vehicle or aim point the server does not believe.
 pub(crate) fn sanitize(pose: Transform) -> Transform {
-    let at = pose.position();
-    let ride = pose
-        .ride()
-        .filter(|ride| distance(ride.position, at) <= RIDE_SLACK);
-    let combat = pose.combat().map(|combat| Combat {
-        aim: combat.aim.filter(|aim| distance(*aim, at) <= AIM_REACH),
-        ..combat
-    });
-    if ride == pose.ride() && combat == pose.combat() {
-        return pose;
+    let centre = pose.position();
+    let beyond = |point: [f32; 3], reach: f32| distance(point, centre) > reach;
+    let drop_vehicle = match pose.ride() {
+        Some(vehicle) => beyond(vehicle.position, RIDE_SLACK),
+        None => false,
+    };
+    let drop_aim = match pose.combat() {
+        Some(Combat {
+            aim: Some(target), ..
+        }) => beyond(target, AIM_REACH),
+        _ => false,
+    };
+    // The parts were checked when the sample was read; a builder refusing now keeps the input.
+    strip(pose, drop_vehicle, drop_aim).unwrap_or(pose)
+}
+
+/// `pose` on foot when `vehicle`, and with no aim point when `aim`.
+fn strip(pose: Transform, vehicle: bool, aim: bool) -> Result<Transform, Error> {
+    let mut out = pose;
+    if vehicle {
+        out = out.with_ride(None)?;
     }
-    pose.with_ride(ride)
-        .and_then(|pose| pose.with_combat(combat))
-        .unwrap_or(pose)
+    if let (true, Some(fight)) = (aim, out.combat()) {
+        out = out.with_combat(Some(Combat { aim: None, ..fight }))?;
+    }
+    Ok(out)
 }
 
 /// The straight-line distance between two poses' positions.
