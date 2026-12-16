@@ -1,0 +1,244 @@
+# help
+
+Server
+  help [command]                      List commands, or explain one
+  status                              The server at a glance: name, address, server key, connections, players, resources
+  verbosity [error|warn|info|debug|trace|default] [topic]  How much the log shows, overall or for one topic
+  clear                               Clear the screen
+  quit                                Stop the resources, tell the portal, and close the server
+  exec <file>                         Run a .cfg file's lines as console commands
+
+Players
+  players                             Who is on the server
+  kick <player> [reason...]           Remove a player; they can join again
+  ban <player> [reason...]            Remove a player and keep their account out
+  unban <account>                     Let a banned account back in
+  admins                              Who may run admin commands
+  admin <add|remove> <account>        Let a portal account run admin commands, or stop it (until restart)
+  money <player> [cash|bank] [set|add|remove] [amount]  A player's cash and bank, or change one
+
+Permissions
+  add_ace <principal> <object> <allow|deny>  Allow or deny a principal an object (until restart)
+  remove_ace <principal> <object> <allow|deny>  Remove an ACE added before
+  add_principal <principal> <parent>  Make a principal inherit another's ACEs (until restart)
+  remove_principal <principal> <parent>  Stop a principal inheriting from another
+  list_aces                           Every ACE: principal, object, allow or deny
+  list_principals                     Which principal inherits from which
+  test_ace <principal> <object>       Whether a principal is allowed an object, and why
+
+Resources
+  resources                           Every resource, running or not
+  start <resource>                    Start a resource, or every resource in a [category], from its files
+  stop <resource>                     Stop a resource, or every resource in a [category]
+  restart <resource>                  Stop a resource (or a [category]) and start it again from its files
+  ensure <resource>                   Start a resource (or a [category]), or restart it when it runs
+  refresh                             Restart every resource from its files
+
+Settings
+  hostname [name...]                  The server's name, or change it
+  maxclients [slots]                  Player slots, or change them
+  voice_radius [metres]               How far voices carry, or change it
+  set [variable] [value...]           List variables and settings, show one, or set it
+  unset <variable>                    Remove a variable
+
+Tab completes, → accepts a hint, ↑ goes back through history. help <command> explains one.
+
+# help help
+help [command]
+  List commands, or explain one
+  command       A command to explain
+
+# help status
+status
+  The server at a glance: name, address, server key, connections, players, resources
+
+# help verbosity
+verbosity [error|warn|info|debug|trace|default] [topic]
+  How much the log shows, overall or for one topic
+  level         error, warn, info (the default), debug or trace (error, warn, info, debug, trace, default)
+  topic         Only this topic (player, resource, script, hook, event...)
+  error         only what went wrong
+  warn          and what may go wrong
+  info          and what happens: starts, joins, commands (the default)
+  debug         and hooks, heartbeats, settings and resource output in detail
+  trace         and every event handed to resources
+  topics: server, portal, player, admin, resource, script, hook, event, command, setting, money
+
+# help clear
+clear
+  Clear the screen
+
+# help quit
+quit
+  Stop the resources, tell the portal, and close the server
+
+# help exec
+exec <file>
+  Run a .cfg file's lines as console commands
+  file          A file in server.cfg's folder, such as permissions.cfg
+
+# help players
+players
+  Who is on the server
+
+# help kick
+kick <player> [reason...]
+  Remove a player; they can join again
+  player        The player's id (players lists them)
+  reason        Shown to them
+
+# help ban
+ban <player> [reason...]
+  Remove a player and keep their account out
+  player        The player's id (players lists them)
+  reason        Shown to them and kept with the ban
+
+# help unban
+unban <account>
+  Let a banned account back in
+  account       The account number the ban printed
+
+# help admins
+admins
+  Who may run admin commands
+
+# help admin
+admin <add|remove> <account>
+  Let a portal account run admin commands, or stop it (until restart)
+  action        add or remove (add, remove)
+  account       The portal account id
+
+# help money
+money <player> [cash|bank] [set|add|remove] [amount]
+  A player's cash and bank, or change one
+  player        The player's id (players lists them)
+  account       cash or bank (cash, bank)
+  action        set, add or remove (set, add, remove)
+  amount        Whole dollars, 0 to 2147483647
+
+# help add_ace
+add_ace <principal> <object> <allow|deny>
+  Allow or deny a principal an object (until restart)
+  principal     group.admin, identifier.account:<id>, resource.<name>, player.<id>
+  object        command, command.kick, ...
+  decision      allow or deny (allow, deny)
+
+# help remove_ace
+remove_ace <principal> <object> <allow|deny>
+  Remove an ACE added before
+  principal     As it was added
+  object        As it was added
+  decision      allow or deny (allow, deny)
+
+# help add_principal
+add_principal <principal> <parent>
+  Make a principal inherit another's ACEs (until restart)
+  principal     identifier.account:<id>, player.<id>, group.<name>...
+  parent        The group it joins: group.admin
+
+# help remove_principal
+remove_principal <principal> <parent>
+  Stop a principal inheriting from another
+  principal     As it was added
+  parent        As it was added
+
+# help list_aces
+list_aces
+  Every ACE: principal, object, allow or deny
+
+# help list_principals
+list_principals
+  Which principal inherits from which
+
+# help test_ace
+test_ace <principal> <object>
+  Whether a principal is allowed an object, and why
+  principal     identifier.account:<id>, ...
+  object        command.kick, ...
+
+# help resources
+resources
+  Every resource, running or not
+
+# help start
+start <resource>
+  Start a resource, or every resource in a [category], from its files
+  resource      Its folder's name, or a [category]
+
+# help stop
+stop <resource>
+  Stop a resource, or every resource in a [category]
+  resource      A running resource, or a [category]
+
+# help restart
+restart <resource>
+  Stop a resource (or a [category]) and start it again from its files
+  resource      A running resource, or a [category]
+
+# help ensure
+ensure <resource>
+  Start a resource (or a [category]), or restart it when it runs
+  resource      Its folder's name, or a [category]
+
+# help refresh
+refresh
+  Restart every resource from its files
+
+# help hostname
+hostname [name...]
+  The server's name, or change it
+  name          The new name (up to 64 characters)
+
+# help maxclients
+maxclients [slots]
+  Player slots, or change them
+  slots         2 up to what the license's plan allows
+
+# help voice_radius
+voice_radius [metres]
+  How far voices carry, or change it
+  metres        1 to 100
+
+# help set
+set [variable] [value...]
+  List variables and settings, show one, or set it
+  variable      A setting or a variable resources read with Server.GetSetting
+  value         The new value
+
+# help unset
+unset <variable>
+  Remove a variable
+  variable      A variable set before
+
+# commands: name, group, aliases, run by the resource worker
+help | Server | ? | here
+status | Server |  | here
+verbosity | Server | loglevel | here
+clear | Server | cls | here
+quit | Server | exit shutdown | here
+exec | Server |  | here
+players | Players | who | here
+kick | Players |  | forwarded
+ban | Players |  | forwarded
+unban | Players |  | forwarded
+admins | Players |  | here
+admin | Players |  | here
+money | Players |  | here
+add_ace | Permissions |  | here
+remove_ace | Permissions |  | here
+add_principal | Permissions |  | here
+remove_principal | Permissions |  | here
+list_aces | Permissions |  | here
+list_principals | Permissions |  | here
+test_ace | Permissions |  | here
+resources | Resources | res | here
+start | Resources |  | forwarded
+stop | Resources |  | forwarded
+restart | Resources |  | forwarded
+ensure | Resources |  | forwarded
+refresh | Resources |  | forwarded
+hostname | Settings | sv_hostname | here
+maxclients | Settings | sv_maxclients | here
+voice_radius | Settings |  | here
+set | Settings | setr sets | here
+unset | Settings |  | here

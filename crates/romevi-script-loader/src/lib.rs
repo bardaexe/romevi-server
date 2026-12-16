@@ -311,6 +311,9 @@ impl Drop for Plugin {
 }
 
 #[cfg(test)]
+mod bridge_pins;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
