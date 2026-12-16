@@ -3,7 +3,7 @@
 
 //! The framework's own notice over the game: a dimmed panel with two lines of text, drawn into
 //! the frame by `crate::compose` without the pages' host, so it shows when no server page exists
-//! and when the host is down. Today it is the reconnect countdown (`crate::reconnect`).
+//! and when the host is down. Today it is the reconnect countdown (`crate::net::reconnect`).
 //!
 //! The text is drawn on the CPU with the system's UI font (GDI, grayscale antialiasing) into a
 //! picture of the panel's size, premultiplied BGRA like the pages' picture. It is drawn again
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn the_text_is_white_over_a_dimmed_panel() {
-        let lines = crate::reconnect::lines(42);
+        let lines = crate::net::reconnect::lines(42);
         let (width, height) = (900, 180);
         let pixels = paint(&lines, width, height).expect("the system draws text");
         assert_eq!(pixels.len(), (width * height * 4) as usize);

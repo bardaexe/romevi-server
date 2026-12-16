@@ -10,7 +10,7 @@ use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 use romevi_game::story::{self, Isolation};
 
-use crate::session::Session;
+use crate::platform::session::Session;
 
 use super::probe::probe_log;
 

@@ -14,7 +14,7 @@ use romevi_session::packet::ToServer;
 use serde_json::Value;
 
 use crate::game::{Game, making};
-use crate::telemetry::Entity;
+use crate::platform::telemetry::Entity;
 use crate::world::registry;
 
 use super::orders::Order;

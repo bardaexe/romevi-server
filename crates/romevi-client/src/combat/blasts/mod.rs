@@ -29,7 +29,7 @@
 //!   ordered explosion is shown at no damage, and an ordered fire burns the local player by the
 //!   game's own damage (the server then adds none).
 //! - **Telemetry** records the launches, explosions and fires this game claims, the server's
-//!   orders and its refusals (action and decision codes in `crate::telemetry`).
+//!   orders and its refusals (action and decision codes in `crate::platform::telemetry`).
 
 mod claims;
 mod local;

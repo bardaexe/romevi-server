@@ -15,7 +15,7 @@ use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
 use crate::game::{Game, entity as handle, making, motion};
-use crate::telemetry::decision;
+use crate::platform::telemetry::decision;
 use crate::world::registry;
 
 use super::copies::{Armed, Copy, PEDS, Peds, kill, publish, record, state};

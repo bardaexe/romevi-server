@@ -3,20 +3,16 @@
 
 //! The online features, run once per frame inside the framework's script scope.
 
-use std::sync::OnceLock;
 use std::time::Instant;
 
 use crate::game::Game;
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 
+use crate::platform::session::{SESSION, Session, Status};
 use crate::platform::settings;
-use crate::session::Session;
 
 use super::free_roam::free_roam;
-
-/// The session starts with the first tick: the player is in the world by then.
-static SESSION: OnceLock<Session> = OnceLock::new();
 
 /// Run every feature's per-frame step. `owner` is the framework's script thread, whose scope this
 /// runs in.
@@ -24,13 +20,13 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let session = SESSION.get_or_init(Session::start);
     // Not on the server (the join failed, or the server or the launcher was lost): the game
     // closes rather than going on alone, and the launcher says why.
-    if let crate::session::Status::Offline(reason) = session.status() {
+    if let crate::platform::session::Status::Offline(reason) = session.status() {
         crate::platform::fatal::offline(&reason);
     }
     // Still not back on the server well after the reconnect window, with the session thread held
     // up by a try: the game closes all the same.
-    if crate::reconnect::overdue(Instant::now()) {
-        crate::platform::fatal::offline(crate::reconnect::LOST);
+    if crate::net::reconnect::overdue(Instant::now()) {
+        crate::platform::fatal::offline(crate::net::reconnect::LOST);
     }
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
@@ -51,7 +47,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // SAFETY: as above.
     unsafe { crate::scripts::tick(image) };
     let me = match session.status() {
-        crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
+        Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
         _ => None,
     };
     // The shared entities near this player: vehicles (copies, what this game simulates,
@@ -101,10 +97,5 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::fight::tick(&game, me);
         crate::combat::blasts::tick(&game, me);
     });
-    crate::telemetry::frame(session, reading.as_ref());
-}
-
-/// The running session, if the game got far enough to start one.
-pub fn session() -> Option<&'static Session> {
-    SESSION.get()
+    crate::frame::telemetry::frame(session, reading.as_ref());
 }

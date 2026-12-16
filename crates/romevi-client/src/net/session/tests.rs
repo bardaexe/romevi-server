@@ -1,0 +1,121 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use std::net::SocketAddr;
+use std::time::{Duration, Instant};
+
+use romevi_session::quic::Trust;
+
+use crate::platform::launcher;
+use crate::platform::session::Session;
+
+use super::inbox::{Line, ViewLog, changed_bucket};
+use super::thread::{UPDATE_LAUNCHER, resolve, trust};
+
+#[test]
+fn the_game_trusts_the_key_the_launcher_gave_and_without_one_only_this_pc() {
+    let far: SocketAddr = "203.0.113.5:46060".parse().unwrap();
+    let near: SocketAddr = "127.0.0.1:46060".parse().unwrap();
+    let key = "ab".repeat(32);
+    assert_eq!(trust(far, Some(&key)), Ok(Trust::Key(key.parse().unwrap())));
+    assert_eq!(
+        trust(near, Some(&key.to_uppercase())),
+        Ok(Trust::Key(key.parse().unwrap()))
+    );
+    // No key (an older launcher): only a server on this PC.
+    assert_eq!(trust(near, None), Ok(Trust::Loopback));
+    assert_eq!(
+        trust("[::1]:46060".parse().unwrap(), None),
+        Ok(Trust::Loopback)
+    );
+    assert_eq!(trust(far, None), Err(UPDATE_LAUNCHER.to_string()));
+    // A key that is not one: never connected.
+    assert_eq!(trust(far, Some("abc")), Err(UPDATE_LAUNCHER.to_string()));
+    assert_eq!(
+        trust(near, Some(&"zz".repeat(32))),
+        Err(UPDATE_LAUNCHER.to_string())
+    );
+}
+
+#[test]
+fn resolves_only_host_and_port() {
+    assert_eq!(
+        resolve("127.0.0.1:4000"),
+        Some("127.0.0.1:4000".parse().unwrap())
+    );
+    assert_eq!(resolve("[::1]:4000"), Some("[::1]:4000".parse().unwrap()));
+    assert_eq!(resolve("127.0.0.1"), None);
+    assert_eq!(resolve("127.0.0.1:0"), None);
+}
+
+#[test]
+fn a_routing_bucket_change_is_noticed() {
+    let world = |bucket: u32| {
+        romevi_session::shared_world::Environment::parse(&serde_json::json!({
+            "schema": 2, "id": "a".repeat(32), "seconds": 10, "weather": 0,
+            "revision": 1, "crowd": 1.0, "traffic": 1.0, "telemetry": true,
+            "bucket": bucket
+        }))
+        .unwrap()
+    };
+    assert_eq!(changed_bucket(Some(&world(0)), Some(&world(4))), Some(4));
+    assert_eq!(changed_bucket(Some(&world(4)), Some(&world(0))), Some(0));
+    assert_eq!(changed_bucket(Some(&world(4)), Some(&world(4))), None);
+    // The first reading, and another server's world, are no change of bucket.
+    assert_eq!(changed_bucket(None, Some(&world(4))), None);
+    let other = romevi_session::shared_world::Environment {
+        id: "b".repeat(32),
+        ..world(4)
+    };
+    assert_eq!(changed_bucket(Some(&world(0)), Some(&other)), None);
+}
+
+#[test]
+fn the_views_are_counted_once_a_minute_and_unreadable_ones_warned_of() {
+    let start = Instant::now();
+    let second = |n: u64| start + Duration::from_secs(n);
+    let mut views = ViewLog::default();
+    assert!(views.turn(start, 1, 0, Some((1, 3))).is_empty());
+    assert!(views.turn(second(30), 2, 1, Some((2, 4))).is_empty());
+    assert_eq!(
+        views.turn(second(60), 1, 1, None),
+        [Line::Info(
+            "views: 4 taken in the last minute, 1 could not be read; 2 players and 4 entities listed"
+                .to_owned()
+        )]
+    );
+    // Counted again from there.
+    assert!(views.turn(second(61), 0, 1, None).is_empty());
+    // Many in a row unread: warned once, and told when they read again.
+    assert!(views.turn(second(62), 0, 21, None).is_empty());
+    let warned = views.turn(second(63), 0, 42, None);
+    assert_eq!(
+        warned,
+        [Line::Warn(
+            "the server's views cannot be read (41 in a row): other players stand still".to_owned()
+        )]
+    );
+    assert!(views.turn(second(64), 0, 50, None).is_empty());
+    assert_eq!(
+        views.turn(second(65), 1, 50, Some((1, 0))),
+        [Line::Info(
+            "the server's views can be read again".to_owned()
+        )]
+    );
+    // A new connection counts from 0 again.
+    assert!(views.turn(second(66), 1, 2, None).is_empty());
+    assert_eq!(
+        views.turn(second(121), 0, 2, None),
+        [Line::Info(
+            "views: 2 taken in the last minute, 51 could not be read; 1 players and 0 entities listed"
+                .to_owned()
+        )]
+    );
+}
+
+#[test]
+fn offline_without_the_launcher() {
+    // No ROMEVI_LAUNCHER_PIPE in the test environment.
+    let session = Session::default();
+    assert_eq!(session.run(), Err(launcher::REQUIRED.to_string()));
+}

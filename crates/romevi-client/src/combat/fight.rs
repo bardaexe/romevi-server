@@ -22,7 +22,7 @@ use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
 use crate::game::Game;
-use crate::telemetry::{self, Entity, Record};
+use crate::platform::telemetry::{self, Entity, Record};
 
 const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";

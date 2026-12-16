@@ -470,7 +470,7 @@ pub unsafe fn present(present: *const Present) -> bool {
         return false;
     };
     let picture = crate::nui::picture();
-    let notice = crate::reconnect::notice(std::time::Instant::now());
+    let notice = crate::net::reconnect::notice(std::time::Instant::now());
     if picture.is_none() && notice.is_none() {
         return false;
     }

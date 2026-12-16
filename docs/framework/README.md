@@ -81,7 +81,7 @@ playing for real: anyone with that file can read the traffic.
 When the session's connection drops, the game does not close at once. For 60 seconds
 (`romevi_session::RECONNECT_WINDOW`) the session thread tries to get back on, once a second, and a
 notice over the game says "Connection to the server lost" and "Reconnecting… 42 s", counting the
-seconds left (`romevi-client/src/reconnect.rs`). The framework draws that notice itself, a dimmed
+seconds left (`romevi-client/src/net/reconnect.rs`). The framework draws that notice itself, a dimmed
 panel in the middle of the frame with its text drawn by the system's font (`notice.rs`,
 `compose.rs`): it shows when the server has no pages and when the pages' host is down.
 
@@ -520,7 +520,7 @@ on the same server: `player:SetBucket(bucket)`). `romevi:world` is then the buck
 holds it at `seconds`), and densities of 0 when the bucket has no population. The server sends it
 again at once when the player changes bucket or a resource changes the bucket's settings; a new
 bucket or weather is set in the same frame, not at the next second. On a change of bucket
-(`session.rs` compares the `bucket` before and after) the DLL leaves the old bucket's world: the
+(`net/session/inbox.rs` compares the `bucket` before and after) the DLL leaves the old bucket's world: the
 views stop listing its players and entities, so their stand-ins and copies go as anything out of
 range; the cars the player brought in, which a copy keeps when they leave the view, are not kept
 (`vehicles::moved`: copies are marked not the player's own, and those let go of in the 2 s before
@@ -617,7 +617,7 @@ and the server checks each report before a resource hears it.
 ## Telemetry
 
 What the player does is recorded and sent straight to the portal, never through the game
-server (`romevi-client/src/telemetry.rs`; the format, endpoint and answers are the portal's
+server (`romevi-client/src/net/telemetry/`; the format, endpoint and answers are the portal's
 `docs/telemetry.md`). It needs both sides: it is on unless the server's owner sets `telemetry
 off`, which the server tells the game in `romevi:world`, or the player turns it off in the
 launcher (Settings › Privacy). The launcher passes the player's choice as `ROMEVI_TELEMETRY` (`0`

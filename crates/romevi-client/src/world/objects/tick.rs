@@ -16,7 +16,7 @@ use serde_json::json;
 use crate::game::local::Reading;
 use crate::game::motion;
 use crate::game::{Game, entity as handle};
-use crate::telemetry::{self, Entity, Record, act, decision};
+use crate::platform::telemetry::{self, Entity, Record, act, decision};
 
 use super::copies::{
     Body, Copy, LOAD_FRAMES, OBJECTS, Objects, STARTS_PER_FRAME, apply, create, made, publish,

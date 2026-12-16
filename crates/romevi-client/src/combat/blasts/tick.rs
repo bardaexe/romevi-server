@@ -12,7 +12,7 @@ use romevi_session::entity::EntityId;
 use serde_json::{Value, json};
 
 use crate::game::Game;
-use crate::telemetry::{self, Entity, Record};
+use crate::platform::telemetry::{self, Entity, Record};
 
 use super::local::Flying;
 use super::local::{BURNING, LAUNCHES, LOCAL, length};

@@ -13,7 +13,7 @@ use romevi_session::PlayerId;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch};
 use romevi_session::entity::EntityId;
 
-use crate::telemetry::{self, Entity, Record};
+use crate::platform::telemetry::{self, Entity, Record};
 
 use super::local::Followed;
 use super::local::{ASSUMED_SPEED, LAUNCHES, LOCAL, Local, MEASURE_FRAMES, length};

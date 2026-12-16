@@ -11,18 +11,16 @@ mod frame;
 mod game;
 mod ingame;
 mod natives;
+mod net;
 mod notice;
 pub mod nui;
 mod pages;
 pub mod platform;
 mod profile_prompt;
 mod prompts;
-mod reconnect;
 mod scripts;
-pub mod session;
-mod telemetry;
 mod ui;
 mod world;
 
 // The public paths of the modules that moved into `platform`.
-pub use platform::{launcher, settings, storage};
+pub use platform::{launcher, session, settings, storage};

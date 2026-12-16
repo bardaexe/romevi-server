@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::game::local::Reading;
 use crate::game::{Game, entity as handle, making};
-use crate::telemetry::{self, Entity, Record, decision};
+use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
 use super::body::{place, record, state, take_up, wreck};

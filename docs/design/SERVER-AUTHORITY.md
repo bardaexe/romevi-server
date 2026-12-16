@@ -53,7 +53,7 @@ Findings that matter for this page:
 - **The game sends only a position and a heading.** The wire format can carry more
   (`romevi-session/src/motion.rs`: `Action` with velocity, gait and flags such as aiming and
   shooting; `Ride`, the vehicle; `Combat` with weapon, health and aim point), but
-  `romevi-client/src/session.rs` builds the motion with `Transform::new(position, heading)`
+  `romevi-client/src/net/session/` builds the motion with `Transform::new(position, heading)`
   only.
 - **The game draws no other players.** `romevi-client/src/features.rs` ends with the comment
   "Other players are drawn from `session.take_snapshot()` once guests are in."
@@ -306,7 +306,7 @@ binary views with deltas and interest (`romevi-session/src/state/`,
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
 creation natives (`romevi-game/src/entities/spawn/`, `romevi-client/src/game/making.rs`), clock, weather,
 population convars and police off (`romevi-client/src/world/spawn/environment.rs`), and telemetry to the portal
-(`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
+(`romevi-client/src/platform/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
 the game: see `docs/framework/README.md` and GAME.md.
 
 Phase 1, server side: position history by the server's clock (which every view carries, so a

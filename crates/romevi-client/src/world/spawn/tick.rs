@@ -195,12 +195,14 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
         match (done, order) {
             (Ok(()), Order::Spawn { token, .. }) => {
                 tracing::info!("placed at the spawn the server chose");
-                decided(crate::telemetry::decision::RESPAWN);
+                decided(crate::platform::telemetry::decision::RESPAWN);
                 if let Ok(mut done) = DONE.lock() {
                     done.push(token);
                 }
             }
-            (Ok(()), Order::Teleport { .. }) => decided(crate::telemetry::decision::POSITION_SET),
+            (Ok(()), Order::Teleport { .. }) => {
+                decided(crate::platform::telemetry::decision::POSITION_SET)
+            }
             (Ok(()), Order::Weapon { .. } | Order::Armour { .. }) => {}
             // Not in the world yet: this order and those after it are tried again next frame.
             (Err(error), order) => {
@@ -214,12 +216,14 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
 
 /// Telemetry: the server decided `decision` about this player.
 pub(super) fn decided(decision: u16) {
-    use crate::telemetry::{Entity, Record};
-    let player = crate::frame::session().and_then(|session| match session.status() {
-        crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
+    use crate::platform::telemetry::{Entity, Record};
+    let player = crate::platform::session::session().and_then(|session| match session.status() {
+        crate::platform::session::Status::Online { player } => {
+            Some(romevi_session::PlayerId::new(player))
+        }
         _ => None,
     });
-    crate::telemetry::record(Record::Decision {
+    crate::platform::telemetry::record(Record::Decision {
         decision,
         entity: player.map_or(Entity::None, Entity::Player),
         weapon: 0,

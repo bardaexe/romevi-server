@@ -131,8 +131,9 @@ world's: `hub.dispatch` runs after it is let go.
 src/
   lib.rs
   attach/       the four `extern "C"` entry points, setup, tick
-  platform/     settings.rs (every environment read), storage, log, fatal, launcher
-  frame/        schedule.rs (the per-frame order, in one place), snapshot, free_roam, probe
+  platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
+                (what the frame and the session thread share), telemetry (the records)
+  frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
   natives/      natives the server runs in this game
@@ -140,7 +141,7 @@ src/
                 registry.rs (server id to game handle, for every kind), spawn/, others/,
                 vehicles/, peds/, objects/, streets/, places/, indoors
   combat/       fight, hits, blasts/
-  net/          session/, reconnect, telemetry/
+  net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt
   ingame/       mailbox, scripts
   gameui/       mod.rs (GPL), menu, runner, interactions
@@ -320,6 +321,21 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/blasts.rs` (`Sighting`, `sightings`, `decide`, `measure`, `observe`, `claimed_vehicle`, `record_claim`, `burning_code`) | `romevi-client/src/combat/blasts/claims.rs` |
 | `romevi-client/src/blasts.rs` (`COPY_RANGE`, `COPY_LIFE`, `vector`, `entity_of`, `tick`, `explosion_args`, `copy_args`, `explode`, `fly`, `ignite`) | `romevi-client/src/combat/blasts/tick.rs` |
 | `romevi-client/src/blasts.rs` (tests) | `romevi-client/src/combat/blasts/tests.rs` |
+| `romevi-client/src/session.rs` (module doc) | `romevi-client/src/net/session/mod.rs` (`romevi_client::session` is `platform::session`, with `Session` and `Status`) |
+| `romevi-client/src/session.rs` (`Status`, `State`, `Session`, `clock`, the `Session` methods the frame and the thread share: `publish`, `free_roam`, `free_roam_failed`, `others`, `entities`, `sample_age`, `shown_at`, `in_world`, `roster`, `status`, `leave`, `end`, `take_ending`, `set_status`, `pose`, `set_in_world`, `story`) | `romevi-client/src/platform/session.rs` (every layer reads the session's status here) |
+| `romevi-client/src/frame/schedule.rs` (`SESSION`, `session`) | `romevi-client/src/platform/session.rs` (`crate::platform::session::{SESSION, session}`) |
+| `romevi-client/src/session.rs` (`PING_EVERY`, `UPDATE_LAUNCHER`, `trust`, `unreachable`, `Session::{start, run, reconnect, get_back}`, `resolve`) | `romevi-client/src/net/session/thread.rs` |
+| `romevi-client/src/session.rs` (`SYNC_EVERY`, `LISTEN_AGAIN`, `Session::play`, `final_error`) | `romevi-client/src/net/session/play.rs` |
+| `romevi-client/src/session.rs` (`ROSTER_EVERY`, `Session::received`, `VIEWS_EVERY`, `UNREAD_IN_A_ROW`, `Line`, `ViewLog`, `turn`, `changed_bucket`) | `romevi-client/src/net/session/inbox.rs` |
+| `romevi-client/src/session.rs` (`Entry`, `Seat`) | `romevi-client/src/net/session/seat.rs` |
+| `romevi-client/src/session.rs` (tests) | `romevi-client/src/net/session/tests.rs` |
+| `romevi-client/src/reconnect.rs` | `romevi-client/src/net/reconnect.rs` |
+| `romevi-client/src/telemetry.rs` (module doc) | `romevi-client/src/net/telemetry/mod.rs` (`crate::net::telemetry::start`) |
+| `romevi-client/src/telemetry.rs` (`MAX_RECORDS`, `PLAYER`, `player_allows`, `consent_answer`, `off`, `Entity`, `act`, `decision`, `Record`, `LIMIT`, `within`, `Record::valid`, `Recorder`, `RECORDER`, `allowed`, `push`, `record`, `actions`) | `romevi-client/src/platform/telemetry.rs` (every layer records: `crate::platform::telemetry::{record, Record, Entity, decision}`) |
+| `romevi-client/src/telemetry.rs` (`POSITION_EVERY_MS`, `frame`) | `romevi-client/src/frame/telemetry.rs` |
+| `romevi-client/src/telemetry.rs` (`Record::{players, write}`, `Header`, `batch`, `uuid`, `clock_unix_ms`, `parse_uuid`) | `romevi-client/src/net/telemetry/write.rs` |
+| `romevi-client/src/telemetry.rs` (`BATCH_EVERY`, `BATCH_RECORDS`, `MAX_SPAN_MS`, `KEPT_BATCHES`, `BACKOFF`, `RENEW_BEFORE`, `CONTENT_TYPE`, `PLAYER_VARIABLE`, `CONSENT_EVERY`, `token_server`, `Token`, `Sender`, `Sent`, `start`, `Stop`, `take_records`, `run`, `split`) | `romevi-client/src/net/telemetry/send.rs` |
+| `romevi-client/src/telemetry.rs` (tests) | `romevi-client/src/net/telemetry/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

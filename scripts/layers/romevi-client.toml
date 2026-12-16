@@ -36,10 +36,7 @@ compose = "pages/compose"
 notice = "pages/notice"
 nui = "pages/host"
 profile_prompt = "pages/profile_prompt"
-reconnect = "net/reconnect"
 scripts = "ingame/scripts"
-session = "net/session"
-telemetry = "net/telemetry"
 ui = "gameui"
 
 # The environment is read in one place.
@@ -52,7 +49,6 @@ words = ["env::var", "env::var_os"]
 crates = [
 ]
 edges = [
-    "combat -> net",
     "combat -> world/others",
     "combat -> world/peds",
     "game -> natives",
@@ -60,9 +56,6 @@ edges = [
     "gameui -> prompts",
     "ingame -> natives",
     "ingame -> pages",
-    "natives -> frame",
-    "natives -> net",
-    "net -> game",
     "net -> ingame",
     "net -> world/objects",
     "net -> world/peds",
@@ -73,21 +66,11 @@ edges = [
     "pages -> gameui",
     "pages -> natives",
     "pages -> net",
-    "platform -> frame",
     "platform -> gameui",
-    "platform -> net",
-    "world/objects -> net",
-    "world/peds -> net",
-    "world/places -> frame",
     "world/places -> natives",
-    "world/places -> net",
-    "world/spawn -> frame",
     "world/spawn -> natives",
-    "world/spawn -> net",
-    "world/streets -> net",
     "world/streets -> world/peds",
     "world/streets -> world/vehicles",
-    "world/vehicles -> net",
 ]
 forbidden = [
 ]

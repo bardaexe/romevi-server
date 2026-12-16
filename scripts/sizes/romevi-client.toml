@@ -53,6 +53,12 @@ size = 83
 reason = "today"
 
 [[exception]]
+path = "crates/romevi-client/src/frame/telemetry.rs"
+what = "fn frame"
+size = 85
+reason = "today"
+
+[[exception]]
 path = "crates/romevi-client/src/game/local.rs"
 what = "fn read"
 size = 82
@@ -62,6 +68,36 @@ reason = "today"
 path = "crates/romevi-client/src/game/making.rs"
 what = "fn step"
 size = 95
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/net/session/inbox.rs"
+what = "fn turn"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/net/session/play.rs"
+what = "fn play"
+size = 145
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/net/session/thread.rs"
+what = "fn run"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/net/telemetry/send.rs"
+what = "fn run"
+size = 106
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/net/telemetry/write.rs"
+what = "fn write"
+size = 100
 reason = "today"
 
 [[exception]]
@@ -92,54 +128,6 @@ reason = "today"
 path = "crates/romevi-client/src/pages.rs"
 what = "fn talk"
 size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "file"
-size = 697
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "fn play"
-size = 145
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "fn run"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/session.rs"
-what = "fn turn"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "file"
-size = 779
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "fn frame"
-size = 85
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "fn run"
-size = 106
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/telemetry.rs"
-what = "fn write"
-size = 100
 reason = "today"
 
 [[exception]]

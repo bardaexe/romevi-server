@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::game::motion;
 use crate::game::{Game, entity as handle};
-use crate::telemetry::{self, Entity, Record, decision};
+use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
 use super::doors::door;

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::packet::ToServer;
 
-use crate::session::Status;
+use crate::platform::session::Status;
 
 /// How long the session has to tell the server and leave before the game closes regardless.
 const GOODBYE: Duration = Duration::from_secs(5);
@@ -40,7 +40,7 @@ pub(crate) struct Ending {
 /// [`GOODBYE`] has passed.
 pub(crate) fn end(ending: Ending) -> ! {
     tracing::error!("ending the game: {}", ending.reason);
-    if let Some(session) = crate::frame::session() {
+    if let Some(session) = crate::platform::session::session() {
         session.end(ToServer::Ended {
             reason: ending.reason.clone(),
             resource: Some(ending.resource.clone()),
