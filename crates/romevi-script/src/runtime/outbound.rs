@@ -149,15 +149,23 @@ pub trait Game: Send + Sync {
 
 impl Runtime {
     /// Everything queued for the server: the runtime's own queue first, then each running
-    /// resource's, in name order.
+    /// resource's, in name order. A new list each call; a host that drains every turn keeps a
+    /// buffer for [`Runtime::drain_into`] instead.
     pub fn drain(&mut self) -> Vec<Outbound> {
-        let mut out: Vec<Outbound> = self.outgoing.drain(..).collect();
+        let mut out = Vec::new();
+        self.drain_into(&mut out);
+        out
+    }
+
+    /// [`Runtime::drain`] appended to `out`, the caller's buffer: once it has grown to a turn's
+    /// output, turns of that size need no new memory for it.
+    pub fn drain_into(&mut self, out: &mut Vec<Outbound>) {
+        out.extend(self.outgoing.drain(..));
         for resource in self.resources.values() {
             if let Ok(mut state) = resource.state.lock() {
                 out.extend(state.outgoing.drain(..));
             }
         }
-        out
     }
 
     /// One error line for the server. A waiting thread that ended quietly (its player left, or

@@ -62,6 +62,7 @@ impl Host {
             world,
             entries: entry::Entries::default(),
             actions: Vec::new(),
+            drained: Vec::new(),
             runtime,
             bundles: Vec::new(),
             queues: BTreeMap::new(),

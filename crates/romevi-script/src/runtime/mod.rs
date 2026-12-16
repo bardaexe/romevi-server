@@ -7,11 +7,15 @@
 #[cfg(test)]
 mod lifecycle_tests;
 mod outbound;
+#[cfg(test)]
+mod outbound_tests;
 mod players;
 mod resource;
 #[allow(clippy::module_inception)]
 mod runtime;
 mod tick;
+#[cfg(test)]
+mod tick_tests;
 
 pub use outbound::*;
 pub use players::*;

@@ -4,7 +4,10 @@
 //! The server's tick: each resource's turn on the budget, and a page's callbacks.
 
 use super::*;
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
 
 /// The deadline of a tick whose budget runs past the clock's end: an hour.
 const FALLBACK_BUDGET: Duration = Duration::from_secs(3600);
@@ -46,20 +49,14 @@ impl Runtime {
             .unwrap_or_else(|| start + FALLBACK_BUDGET);
         self.deliver_http();
         self.before_tick(now);
-        let names = self.names();
         let mut errors = Vec::new();
-        if !names.is_empty() {
-            let first = self.cursor % names.len();
-            let mut visited = 0;
-            for offset in 0..names.len() {
-                if start.elapsed() >= budget {
-                    break;
-                }
-                visited += 1;
-                let name = &names[(first + offset) % names.len()];
-                let Some(resource) = self.resources.get(name) else {
-                    continue;
-                };
+        // The walk holds the runtime borrowed: no resource starts or stops until it ends (a
+        // script's stop or start is queued for the server and carried out after the tick).
+        self.cursor = round(
+            &self.resources,
+            self.cursor,
+            || start.elapsed() < budget,
+            |name, resource| {
                 errors.extend(crate::classes::tick_timers(resource, name));
                 errors.extend(
                     crate::scheduler::tick(resource, (now, deadline))
@@ -67,13 +64,40 @@ impl Runtime {
                         .map(|error| crate::failure::in_handler(name, "thread", error)),
                 );
                 errors.extend(crate::classes::unhandled_rejections(resource, name));
-            }
-            self.cursor = (first + visited) % names.len();
-        }
+            },
+        );
         for error in errors {
             self.record(error);
         }
         self.expire_natives(now);
         self.expire_profiles(now);
     }
+}
+
+/// One round over the running resources in name order, from the `cursor`-th one round to the
+/// one before it, while `go_on` allows: `visit` gets each in turn. Returns the next round's
+/// cursor: the first resource this round left out, so every resource gets its turn. The names
+/// are walked in place, not copied.
+pub(super) fn round<Running>(
+    resources: &BTreeMap<String, Running>,
+    cursor: usize,
+    mut go_on: impl FnMut() -> bool,
+    mut visit: impl FnMut(&str, &Running),
+) -> usize {
+    let count = resources.len();
+    if count == 0 {
+        return cursor;
+    }
+    let first = cursor % count;
+    let from_cursor = resources.iter().skip(first);
+    let before_cursor = resources.iter().take(first);
+    let mut visited = 0;
+    for (name, resource) in from_cursor.chain(before_cursor) {
+        if !go_on() {
+            break;
+        }
+        visited += 1;
+        visit(name, resource);
+    }
+    (first + visited) % count
 }

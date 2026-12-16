@@ -427,7 +427,12 @@ romevi-prompts: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-quic: blocks 2, unsafe fn 0, unsafe impl 0
 romevi-quic: SAFETY: as above.
 romevi-quic: SAFETY: the only test in this binary; no other thread reads the environment yet.
-romevi-script: blocks 0, unsafe fn 0, unsafe impl 0
+romevi-script: blocks 4, unsafe fn 4, unsafe impl 1
+romevi-script: SAFETY: every call goes to `System` with the caller's arguments unchanged.
+romevi-script: SAFETY: the caller's contract is `System`'s.
+romevi-script: SAFETY: the caller's contract is `System`'s.
+romevi-script: SAFETY: the caller's contract is `System`'s.
+romevi-script: SAFETY: the caller's contract is `System`'s.
 romevi-script-loader: blocks 10, unsafe fn 14, unsafe impl 0
 romevi-script-loader: SAFETY: `romevi_script.h` gives these symbols these types, and `library` moves into the `Plugin`, which outlives every use of the pointers.
 romevi-script-loader: SAFETY: an entry point of the loaded module that takes nothing.
