@@ -16,10 +16,13 @@ use serde_json::{Value, json};
 use super::claims::{Sighting, decide, measure, sightings};
 use super::local::Flying;
 use super::local::{ASSUMED_SPEED, CHAIN_TIME, Local};
-use super::orders::{
-    Claim, EXPLOSION, FIRE, Order, PROJECTILE, Pending, REFUSED, claim, claims, clear,
-    hooks_status, read,
-};
+use super::orders::{Claim, Order, Pending, claim, claims, clear, hooks_status};
+use romevi_session::order::{BLAST_REFUSED as REFUSED, EXPLOSION, FIRE, PROJECTILE};
+
+/// The blasts' order in `event`, read as the session thread reads it.
+fn read(event: &Pushed) -> Option<Order> {
+    romevi_session::Order::from_event(event).and_then(|order| super::orders::read(&order))
+}
 use super::tick::{COPY_RANGE, copy_args, explosion_args, vector};
 
 const ME: u64 = 0x1000;
@@ -83,7 +86,8 @@ fn the_server_s_blast_orders_are_read_and_anything_else_is_not() {
     assert!(matches!(
         order(
             EXPLOSION,
-            json!({"kind": 7, "at": [1, 2, 3], "scale": 1e9, "owner": 0})
+            json!({"kind": 7, "at": [1, 2, 3], "scale": 1e9, "owner": 0,
+                "weapon": 0, "projectile": 0, "vehicle": 0})
         ),
         Some(Order::Explosion {
             owner: None,
@@ -129,7 +133,7 @@ fn the_server_s_blast_orders_are_read_and_anything_else_is_not() {
         (EXPLOSION, json!({"kind": 4, "at": [1, 2]})),
         (
             PROJECTILE,
-            json!({"id": 3, "owner": 0, "at": [0, 0, 0], "velocity": [0, 0, 0]}),
+            json!({"id": 3, "owner": 0, "weapon": 7, "at": [0, 0, 0], "velocity": [0, 0, 0]}),
         ),
         (REFUSED, json!({"claim": "weather", "code": 1})),
         ("romevi:damage", json!({"target": 2})),

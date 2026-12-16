@@ -6,12 +6,8 @@
 
 use romevi_session::entity::{EntityId, Report};
 use romevi_session::packet::ToServer;
-use romevi_session::resource::Event;
-use serde_json::Value;
 
 use super::copies::OBJECTS;
-
-pub(super) const PICKUP: &str = "romevi:pickup";
 
 /// Answers kept between frames.
 pub(super) const KEPT: usize = 64;
@@ -24,24 +20,24 @@ pub(crate) struct Answer {
     pub code: u32,
 }
 
-pub(crate) fn read(event: &Event) -> Option<Answer> {
-    if event.name != PICKUP {
+/// The server's answer to a claim, if `order` is one and names an object this game can hold.
+pub(crate) fn read(order: &romevi_session::Order) -> Option<Answer> {
+    let romevi_session::Order::Pickup(pickup) = order else {
         return None;
-    }
-    let body = event.args.first()?;
+    };
     Some(Answer {
-        entity: EntityId::new(body.get("entity")?.as_u64()?)?,
-        granted: body.get("granted")?.as_bool()?,
-        code: body.get("code").and_then(Value::as_u64).unwrap_or(0) as u32,
+        entity: EntityId::new(u64::from(pickup.entity))?,
+        granted: pickup.granted,
+        code: pickup.code,
     })
 }
 
 /// The session thread's share: the server's answers.
-pub(crate) fn orders(events: &[Event]) {
+pub(crate) fn orders(received: &[romevi_session::Order]) {
     let Ok(mut objects) = OBJECTS.lock() else {
         return;
     };
-    for answer in events.iter().filter_map(read) {
+    for answer in received.iter().filter_map(read) {
         if objects.answers.len() == KEPT {
             objects.answers.pop_front();
         }

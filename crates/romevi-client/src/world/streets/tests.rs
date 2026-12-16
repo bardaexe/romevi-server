@@ -11,7 +11,13 @@ use romevi_session::resource::Event;
 use serde_json::json;
 
 use super::deletions::{Next, deletes, second_try};
-use super::orders::{ANSWER, APPEARANCE, Order, STREETS, forget_bucket, read};
+use super::orders::{Order, forget_bucket};
+use romevi_session::order::{APPEARANCES as APPEARANCE, STREET_ANSWER as ANSWER, STREETS};
+
+/// The streets' order in `event`, read as the session thread reads it.
+fn read(event: &Event) -> Option<Order> {
+    romevi_session::Order::from_event(event).and_then(|order| super::orders::read(&order))
+}
 use super::state::{Proposed, Streets, cell_of};
 use super::tick::{Census, Framework, forget_gone, near_making};
 
@@ -117,7 +123,7 @@ fn another_bucket_forgets_the_old_one_s_streets() {
 fn the_server_s_word_is_read() {
     let cells = Event::new(
         STREETS,
-        vec![json!({"on": true, "size": 128.0, "cells": [[0, 0], [-1, 2]], "peds": 12, "vehicles": 8})],
+        vec![json!({"on": true, "empty": false, "size": 128.0, "cells": [[0, 0], [-1, 2]], "peds": 12, "vehicles": 8})],
     )
     .unwrap();
     assert_eq!(
@@ -132,7 +138,7 @@ fn the_server_s_word_is_read() {
     // A routing bucket without population.
     let empty = Event::new(
         STREETS,
-        vec![json!({"on": false, "empty": true, "size": 128.0, "cells": []})],
+        vec![json!({"on": false, "empty": true, "size": 128.0, "cells": [], "peds": 0, "vehicles": 0})],
     )
     .unwrap();
     assert!(matches!(
@@ -152,7 +158,13 @@ fn the_server_s_word_is_read() {
         })
     );
     assert_eq!(
-        read(&Event::new(STREETS, vec![json!({"on": true, "size": 0.0, "cells": []})]).unwrap()),
+        read(
+            &Event::new(
+                STREETS,
+                vec![json!({"on": true, "empty": false, "size": 0.0, "cells": [], "peds": 0, "vehicles": 0})]
+            )
+            .unwrap()
+        ),
         None
     );
 }
@@ -165,14 +177,19 @@ fn appearances_are_read_as_they_can_be_used() {
         vec![json!({"looks": [
             [base, 0xABCD, null],
             [base + 1, 0, 4.5],
-            // Dirt past 15 is none; an id that is not one, or an outfit past 32 bits, is
-            // left out.
+            // Dirt past 15 is none; an id that is not one is left out.
             [base + 2, 0, 99.0],
-            [7, 1, null],
-            [base + 3, 1u64 << 40, null]
+            [7, 1, null]
         ]})],
     )
     .unwrap();
+    // An outfit past 32 bits is no appearance: the order is not read.
+    let past = Event::new(
+        APPEARANCE,
+        vec![json!({"looks": [[base, 1u64 << 40, null]]})],
+    )
+    .unwrap();
+    assert_eq!(read(&past), None);
     let id = |n: u64| EntityId::new(base + n).unwrap();
     assert_eq!(
         read(&looks),

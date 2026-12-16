@@ -8,18 +8,8 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use romevi_game::spawn::Creation;
-use romevi_session::resource::Event;
-use serde_json::{Value, json};
-
-pub(super) const SPAWN: &str = "romevi:spawn";
-
-pub(super) const SPAWNED: &str = "romevi:spawned";
-
-pub(super) const TELEPORT: &str = "romevi:teleport";
-
-pub(super) const GIVE_WEAPON: &str = "romevi:giveWeapon";
-
-pub(super) const ARMOUR: &str = "romevi:armour";
+use romevi_session::order::Spawned;
+use serde_json::Value;
 
 /// Orders kept for the next frame; the server sends one at a time.
 pub(super) const KEPT: usize = 16;
@@ -60,43 +50,37 @@ pub(super) static WAIT_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(No
 
 pub(super) const WAIT_LOG_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
-pub(super) fn read(event: &Event) -> Option<Order> {
-    let number = |value: &Value| value.as_f64().filter(|n| n.is_finite());
-    match (event.name.as_str(), event.args.as_slice()) {
-        (SPAWN, [place, Value::String(token)]) => Some(Order::Spawn {
-            position: [
-                number(place.get("x")?)?,
-                number(place.get("y")?)?,
-                number(place.get("z")?)?,
-            ],
-            heading: number(place.get("heading")?)?,
-            token: token.clone(),
+/// The server's order, if it is one for the local player and every value is one the game takes.
+pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
+    let number = |value: f64| value.is_finite().then_some(value);
+    match order {
+        romevi_session::Order::Spawn(spawn) => Some(Order::Spawn {
+            position: [number(spawn.x)?, number(spawn.y)?, number(spawn.z)?],
+            heading: number(spawn.heading)?,
+            token: spawn.token.clone(),
         }),
-        (TELEPORT, [Value::Array(coords)]) if coords.len() == 3 => Some(Order::Teleport {
-            position: [
-                number(&coords[0])?,
-                number(&coords[1])?,
-                number(&coords[2])?,
-            ],
+        romevi_session::Order::Teleport(teleport) => {
+            let [x, y, z] = teleport.position.map(f64::from);
+            Some(Order::Teleport {
+                position: [number(x)?, number(y)?, number(z)?],
+            })
+        }
+        romevi_session::Order::GiveWeapon(give) => Some(Order::Weapon {
+            weapon: Some(give.weapon).filter(|key| *key != 0)?,
         }),
-        (GIVE_WEAPON, [weapon]) => Some(Order::Weapon {
-            weapon: u32::try_from(weapon.as_u64()?)
-                .ok()
-                .filter(|key| *key != 0)?,
-        }),
-        (ARMOUR, [amount]) => Some(Order::Armour {
-            amount: amount.as_i64()?.clamp(0, MAX_ARMOUR),
+        romevi_session::Order::Armour(armour) => Some(Order::Armour {
+            amount: armour.amount.clamp(0, MAX_ARMOUR),
         }),
         _ => None,
     }
 }
 
-/// From the session thread: the events of one synchronisation.
-pub fn orders(events: &[Event]) {
+/// From the session thread: the server's orders of one synchronisation.
+pub fn orders(received: &[romevi_session::Order]) {
     let Ok(mut orders) = ORDERS.lock() else {
         return;
     };
-    for order in events.iter().filter_map(read) {
+    for order in received.iter().filter_map(read) {
         match &order {
             Order::Spawn { .. } => tracing::info!("the server orders a spawn"),
             Order::Teleport { .. } => tracing::info!("the server orders a teleport"),
@@ -114,13 +98,13 @@ pub fn orders(events: &[Event]) {
     }
 }
 
-/// For the session thread: the events that tell the server its spawns were carried out.
-pub fn answers() -> Vec<Event> {
+/// For the session thread: the answers that tell the server its spawns were carried out.
+pub fn answers() -> Vec<Spawned> {
     DONE.lock()
         .map(|mut done| std::mem::take(&mut *done))
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|token| Event::new(SPAWNED, vec![json!(token)]).ok())
+        .map(|token| Spawned { token })
         .collect()
 }
 

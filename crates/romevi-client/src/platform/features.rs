@@ -3,9 +3,8 @@
 
 //! What exists in this game as the server's owner set it ([`Features`]), held for the session
 //! thread (which receives) and the game's frame (which reads).
-use romevi_session::Error;
-use romevi_session::features::{EVENT, Features};
-use romevi_session::resource::Event;
+use romevi_session::features::Features;
+use romevi_session::{Error, Order};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 static FEATURES: Mutex<Option<Features>> = Mutex::new(None);
@@ -26,11 +25,14 @@ pub fn current() -> Option<Features> {
     held().clone()
 }
 
-/// Take the server's `romevi:features` of one synchronisation; an older revision than the one
+/// Take the server's features orders of one synchronisation; an older revision than the one
 /// held is dropped.
-pub fn receive(events: &[Event]) -> Result<(), Error> {
-    for event in events.iter().filter(|event| event.name == EVENT) {
-        let features = Features::parse(event.args.first().ok_or(Error::BadFrame)?)?;
+pub fn receive(orders: &[Order]) -> Result<(), Error> {
+    for order in orders {
+        let Order::Features(features) = order else {
+            continue;
+        };
+        let features = features.clone().checked()?;
         let mut held = held();
         if held
             .as_ref()
@@ -62,7 +64,7 @@ mod tests {
             let mut value = good();
             value["revision"] = json!(revision);
             value["mapRevealed"] = json!(revealed);
-            Event::new(EVENT, vec![value]).unwrap()
+            Order::Features(serde_json::from_value(value).unwrap())
         };
         receive(&[event(10, true)]).unwrap();
         receive(&[event(9, false)]).unwrap();
@@ -74,8 +76,8 @@ mod tests {
         let mut later = now.clone();
         later.revision = 99;
         assert!(now.same_settings(&later));
-        // Other events are not looked at.
-        receive(&[Event::new("romevi:world", vec![json!(1)]).unwrap()]).unwrap();
+        // Other orders are not looked at.
+        receive(&[Order::Armour(romevi_session::order::Armour { amount: 1 })]).unwrap();
         clear();
         assert!(current().is_none());
     }

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's blast orders and the claims this game sends: read from the pushed events, queued
+//! The server's blast orders and the claims this game sends: read from the pushed orders, queued
 //! for the frame, and taken by the session thread.
 
 use std::collections::VecDeque;
@@ -12,18 +12,8 @@ use romevi_game::hooks;
 use romevi_session::PlayerId;
 use romevi_session::blast::{Explosion, Ignition, Launch};
 use romevi_session::packet::ToServer;
-use romevi_session::resource::Event as Pushed;
-use serde_json::Value;
 
 use super::local::{BURNING, LOCAL, Local};
-
-pub(super) const EXPLOSION: &str = "romevi:explosion";
-
-pub(super) const PROJECTILE: &str = "romevi:projectile";
-
-pub(super) const FIRE: &str = "romevi:fire";
-
-pub(super) const REFUSED: &str = "romevi:blastRefused";
 
 /// Orders and claims kept between frames.
 const KEPT: usize = 64;
@@ -88,80 +78,62 @@ static CLAIMS: Mutex<VecDeque<Pending>> = Mutex::new(VecDeque::new());
 /// The server of this session was told whether the hooks are on.
 static HOOKS_TOLD: AtomicBool = AtomicBool::new(false);
 
-fn vec3(value: &Value) -> Option<[f32; 3]> {
-    let array = value.as_array()?;
-    if array.len() != 3 {
-        return None;
-    }
-    let mut out = [0.0; 3];
-    for (slot, item) in out.iter_mut().zip(array) {
-        let component = item.as_f64()? as f32;
-        if !component.is_finite() {
-            return None;
-        }
-        *slot = component;
-    }
-    Some(out)
+/// `value` when every component is a number.
+fn vec3(value: [f32; 3]) -> Option<[f32; 3]> {
+    value
+        .iter()
+        .all(|component| component.is_finite())
+        .then_some(value)
 }
 
-pub(crate) fn read(event: &Pushed) -> Option<Order> {
-    let body = event.args.first()?;
-    let id = |name: &str| {
-        body.get(name)?
-            .as_u64()
-            .filter(|id| *id != 0)
-            .map(PlayerId::new)
-    };
-    let whole = |name: &str| body.get(name).and_then(Value::as_u64).unwrap_or(0);
-    let key = |name: &str| whole(name) as u32;
-    match event.name.as_str() {
-        EXPLOSION => Some(Order::Explosion {
-            kind: key("kind"),
-            at: vec3(body.get("at")?)?,
-            scale: body
-                .get("scale")
-                .and_then(Value::as_f64)
-                .map(|s| s as f32)
-                .filter(|s| s.is_finite())
+/// The server's order, if it is about blasts and every value is one the game takes.
+pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
+    use romevi_session::order;
+    let id = |id: u64| (id != 0).then(|| PlayerId::new(id));
+    match order {
+        romevi_session::Order::Explosion(explosion) => Some(Order::Explosion {
+            kind: explosion.kind,
+            at: vec3(explosion.at)?,
+            scale: Some(explosion.scale)
+                .filter(|scale| scale.is_finite())
                 .unwrap_or(1.0)
                 .clamp(0.0, MAX_SCALE),
-            owner: id("owner"),
-            weapon: key("weapon"),
-            projectile: whole("projectile"),
+            owner: id(explosion.owner),
+            weapon: explosion.weapon,
+            projectile: explosion.projectile,
         }),
-        PROJECTILE => Some(Order::Projectile {
-            id: body.get("id")?.as_u64()?,
-            owner: id("owner")?,
-            weapon: key("weapon"),
-            at: vec3(body.get("at")?)?,
-            velocity: vec3(body.get("velocity")?)?,
+        romevi_session::Order::Projectile(projectile) => Some(Order::Projectile {
+            id: projectile.id,
+            owner: id(projectile.owner)?,
+            weapon: projectile.weapon,
+            at: vec3(projectile.at)?,
+            velocity: vec3(projectile.velocity)?,
         }),
-        FIRE => Some(Order::Fire {
-            at: vec3(body.get("at")?)?,
-            owner: id("owner"),
-            player: id("player"),
-            vehicle: whole("vehicle"),
-            weapon: key("weapon"),
+        romevi_session::Order::Fire(fire) => Some(Order::Fire {
+            at: vec3(fire.at)?,
+            owner: id(fire.owner),
+            player: id(fire.player),
+            vehicle: fire.vehicle,
+            weapon: fire.weapon,
         }),
-        REFUSED => Some(Order::Refused {
-            claim: match body.get("claim")?.as_str()? {
-                "explosion" => Claim::Explosion,
-                "projectile" => Claim::Projectile,
-                "fire" => Claim::Fire,
-                _ => return None,
+        romevi_session::Order::BlastRefused(refused) => Some(Order::Refused {
+            claim: match refused.claim {
+                order::Claim::Explosion => Claim::Explosion,
+                order::Claim::Projectile => Claim::Projectile,
+                order::Claim::Fire => Claim::Fire,
             },
-            code: key("code"),
+            code: refused.code,
         }),
         _ => None,
     }
 }
 
-/// From the session thread: the server's events of one turn.
-pub(crate) fn orders(events: &[Pushed]) {
+/// From the session thread: the server's orders of one turn.
+pub(crate) fn orders(received: &[romevi_session::Order]) {
     let Ok(mut orders) = ORDERS.lock() else {
         return;
     };
-    for order in events.iter().filter_map(read) {
+    for order in received.iter().filter_map(read) {
         if orders.len() == KEPT {
             orders.pop_front();
         }

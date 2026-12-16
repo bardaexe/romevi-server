@@ -8,9 +8,10 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
+use romevi_session::Order;
 use romevi_session::entity::Report;
+use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
-use romevi_session::resource::Event;
 
 pub(crate) mod indoors;
 pub(crate) mod objects;
@@ -27,14 +28,14 @@ pub(crate) use spawn::{environment, tick};
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
 /// fight's and the blasts' among them: `crate::combat`).
-pub(crate) fn orders(events: &[Event]) {
-    spawn::orders(events);
-    crate::combat::fight::orders(events);
-    vehicles::orders(events);
-    peds::orders(events);
-    objects::orders(events);
-    streets::orders(events);
-    crate::combat::blasts::orders(events);
+pub(crate) fn orders(received: &[Order]) {
+    spawn::orders(received);
+    crate::combat::fight::orders(received);
+    vehicles::orders(received);
+    peds::orders(received);
+    objects::orders(received);
+    streets::orders(received);
+    crate::combat::blasts::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -81,9 +82,9 @@ pub(crate) fn moved() {
 
 /// What exists in this game (the map, the places), from `events`: kept for the main thread
 /// ([`places`]).
-pub(crate) fn features(events: &[Event]) {
+pub(crate) fn features(received: &[Order]) {
     let before = crate::platform::features::current();
-    if let Err(error) = crate::platform::features::receive(events) {
+    if let Err(error) = crate::platform::features::receive(received) {
         tracing::warn!("the server's features were not understood: {error}");
     }
     places::received(
@@ -93,6 +94,6 @@ pub(crate) fn features(events: &[Event]) {
 }
 
 /// The answers to the server's spawn orders this game carried out.
-pub(crate) fn answers() -> Vec<Event> {
+pub(crate) fn answers() -> Vec<Spawned> {
     spawn::answers()
 }

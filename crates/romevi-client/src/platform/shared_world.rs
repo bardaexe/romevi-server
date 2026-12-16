@@ -3,9 +3,8 @@
 
 //! The server's world settings as this game holds them ([`Environment`]), shared by the
 //! session thread (which receives) and the game's frame (which reads).
-use romevi_session::Error;
-use romevi_session::resource::Event;
-use romevi_session::shared_world::{Environment, WORLD};
+use romevi_session::shared_world::Environment;
+use romevi_session::{Error, Order};
 use std::sync::{Mutex, PoisonError};
 
 /// The world the game holds, shared by the session thread (which receives) and the game's frame
@@ -24,12 +23,15 @@ pub fn current() -> Option<Environment> {
     HELD.lock().ok()?.clone()
 }
 
-/// Take the `romevi:world` events among `events`, in order. A newer revision of the same world,
-/// or another world, replaces the one held; an older revision is ignored. The first malformed
-/// one fails the call, and those before it stay applied.
-pub fn receive(events: &[Event]) -> Result<(), Error> {
-    for event in events.iter().filter(|event| event.name == WORLD) {
-        let world = Environment::parse(event.args.first().ok_or(Error::BadFrame)?)?;
+/// Take the world orders among `orders`, in order. A newer revision of the same world, or
+/// another world, replaces the one held; an older revision is ignored. The first malformed one
+/// fails the call, and those before it stay applied.
+pub fn receive(orders: &[Order]) -> Result<(), Error> {
+    for order in orders {
+        let Order::World(world) = order else {
+            continue;
+        };
+        let world = world.clone().checked()?;
         let mut held = HELD.lock().map_err(|_| Error::BadFrame)?;
         let replaces = held
             .as_ref()
@@ -64,8 +66,8 @@ mod contention_tests {
         }
     }
 
-    fn event(world: &Environment) -> Event {
-        Event::new(WORLD, vec![serde_json::to_value(world).unwrap()]).unwrap()
+    fn event(world: &Environment) -> Order {
+        Order::World(world.clone())
     }
 
     #[test]
@@ -101,16 +103,16 @@ mod contention_tests {
         // Another world replaces it, whatever its revision.
         receive(&[event(&world('b', 1))]).unwrap();
         assert_eq!(current().unwrap(), world('b', 1));
-        // Other events are not looked at.
-        let other = Event::new("romevi:features", vec![serde_json::json!(1)]).unwrap();
+        // Other orders are not looked at.
+        let other = Order::Armour(romevi_session::order::Armour { amount: 1 });
         receive(&[other]).unwrap();
         assert_eq!(current().unwrap(), world('b', 1));
-        // A world event without its argument fails, after the ones before it were applied.
-        let empty = Event::new(WORLD, vec![]).unwrap();
-        assert!(matches!(
-            receive(&[event(&world('c', 1)), empty]),
-            Err(Error::BadFrame)
-        ));
+        // A world of another schema fails, after the ones before it were applied.
+        let unknown = Environment {
+            schema: 1,
+            ..world('d', 1)
+        };
+        assert!(receive(&[event(&world('c', 1)), event(&unknown)]).is_err());
         assert_eq!(current().unwrap(), world('c', 1));
         clear();
         assert!(current().is_none());

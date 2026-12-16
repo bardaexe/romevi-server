@@ -3,6 +3,7 @@
 
 //! What the server sends this player: its views (with their log line), the roster, and its events.
 
+use romevi_session::Order;
 use std::time::{Duration, Instant};
 
 use romevi_link::Connection;
@@ -153,11 +154,21 @@ pub(super) fn turn(
     events: &[romevi_session::resource::Event],
     seen: Option<u32>,
 ) -> Result<(), String> {
+    let orders: Vec<Order> = events
+        .iter()
+        .filter_map(|event| {
+            let order = Order::from_event(event);
+            if order.is_none() {
+                tracing::warn!("the server's {} was not understood", event.name);
+            }
+            order
+        })
+        .collect();
     // The server's clock, weather, population and telemetry settings: those of the player's
     // routing bucket, which a resource may change.
-    let world = events.iter().any(|event| event.name == "romevi:world");
+    let world = orders.iter().any(|order| matches!(order, Order::World(_)));
     let before = world.then(crate::platform::shared_world::current).flatten();
-    if let Err(error) = crate::platform::shared_world::receive(events) {
+    if let Err(error) = crate::platform::shared_world::receive(&orders) {
         tracing::warn!("the server's world settings were not understood: {error}");
     }
     if world
@@ -171,8 +182,8 @@ pub(super) fn turn(
         crate::world::moved();
     }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
-    crate::world::features(events);
-    crate::world::orders(events);
+    crate::world::features(&orders);
+    crate::world::orders(&orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
@@ -196,6 +207,9 @@ pub(super) fn turn(
         }
     }
     for answer in crate::world::answers() {
+        let Ok(answer) = answer.to_event() else {
+            continue;
+        };
         match connection.send_event(&answer) {
             Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),

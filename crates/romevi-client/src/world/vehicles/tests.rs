@@ -10,8 +10,14 @@ use serde_json::{Value, json};
 use crate::game::making;
 
 use super::copies::{Copy, Vehicles};
-use super::orders::{Order, PROPOSAL, SEAT, SEAT_ORDER, read};
+use super::orders::Order;
 use super::tick::left_behind;
+use romevi_session::order::{PROPOSAL, SEAT, SEAT_ORDER};
+
+/// The vehicles' order in `event`, read as the session thread reads it.
+fn read(event: &Event) -> Option<Order> {
+    romevi_session::Order::from_event(event).and_then(|order| super::orders::read(&order))
+}
 
 #[test]
 fn the_server_s_answers_and_orders_are_read_and_nothing_else() {

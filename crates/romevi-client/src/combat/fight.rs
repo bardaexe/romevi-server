@@ -8,9 +8,9 @@
 //! - **Reports.** [`report`] queues a shot of the local player's, with what it hit; the session
 //!   thread sends it (`fight.shot`) with the server's time of what the game was showing. The game
 //!   hooks feed it (`crate::combat::hits`), when `ROMEVI_GAME_HOOKS` is on.
-//! - **Orders.** `romevi:damage` sets a player's health: the local player's own with
+//! - **Orders.** `Order::Damage` sets a player's health: the local player's own with
 //!   `SET_ENTITY_HEALTH`; a stand-in, which this game cannot hurt, dies when the order says so.
-//!   `romevi:refused` says a hit was not taken. Both are recorded for telemetry.
+//!   `Order::Refused` says a hit was not taken. Both are recorded for telemetry.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -18,14 +18,11 @@ use std::sync::Mutex;
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use romevi_session::packet::{Hit, ToServer};
-use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
 use crate::game::Game;
 use crate::platform::telemetry::{self, Entity, Record};
 
-const DAMAGE: &str = "romevi:damage";
-const REFUSED: &str = "romevi:refused";
 /// Orders and reports kept between frames.
 const KEPT: usize = 64;
 
@@ -62,45 +59,34 @@ pub(crate) struct Report {
     pub shooter: Option<EntityId>,
 }
 
-pub(crate) fn read(event: &Event) -> Option<Order> {
-    let body = event.args.first()?;
-    let id = |name: &str| {
-        body.get(name)?
-            .as_u64()
-            .filter(|id| *id != 0)
-            .map(PlayerId::new)
-    };
-    let number = |name: &str| {
-        body.get(name)?
-            .as_f64()
-            .filter(|n| n.is_finite())
-            .map(|n| n as f32)
-    };
-    let whole = |name: &str| body.get(name)?.as_u64().map(|n| n as u32);
-    match event.name.as_str() {
-        DAMAGE => Some(Order::Damage {
-            target: id("target")?,
-            attacker: id("attacker"),
-            weapon: whole("weapon").unwrap_or(0),
-            damage: number("damage")?.max(0.0),
-            health: number("health")?.max(0.0),
-            dead: body.get("dead")?.as_bool()?,
-            bone: whole("bone").unwrap_or(0),
+/// The server's order, if it is a fight's and every value is one the game takes.
+pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
+    let id = |id: u64| (id != 0).then(|| PlayerId::new(id));
+    let number = |n: f32| n.is_finite().then_some(n);
+    match order {
+        romevi_session::Order::Damage(damage) => Some(Order::Damage {
+            target: id(damage.target)?,
+            attacker: id(damage.attacker),
+            weapon: damage.weapon,
+            damage: number(damage.damage)?.max(0.0),
+            health: number(damage.health)?.max(0.0),
+            dead: damage.dead,
+            bone: damage.bone,
         }),
-        REFUSED => Some(Order::Refused {
-            target: id("target")?,
-            code: whole("code")?,
+        romevi_session::Order::Refused(refused) => Some(Order::Refused {
+            target: id(refused.target)?,
+            code: refused.code,
         }),
         _ => None,
     }
 }
 
-/// From the session thread: the server's events of one turn.
-pub(crate) fn orders(events: &[Event]) {
+/// From the session thread: the server's orders of one turn.
+pub(crate) fn orders(received: &[romevi_session::Order]) {
     let Ok(mut orders) = ORDERS.lock() else {
         return;
     };
-    for order in events.iter().filter_map(read) {
+    for order in received.iter().filter_map(read) {
         if orders.len() == KEPT {
             orders.pop_front();
         }
@@ -379,19 +365,30 @@ fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &V
 mod tests {
     use super::*;
 
+    use romevi_session::resource::Event;
+
+    /// An event as the server's wire carries it.
+    fn wire(name: &str, args: Vec<Value>) -> Event {
+        Event::new(name, args).unwrap()
+    }
+
+    /// The fight's order in `event`, read as the session thread reads it.
+    fn read_wire(event: &Event) -> Option<Order> {
+        romevi_session::Order::from_event(event).and_then(|order| read(&order))
+    }
+
     #[test]
     fn the_server_s_fight_orders_are_read_and_anything_else_is_not() {
-        let damage = Event::new(
-            DAMAGE,
+        let damage = wire(
+            romevi_session::order::DAMAGE,
             vec![
                 // `SKEL_Head`'s tag in this game.
                 json!({"target": 2, "attacker": 1, "weapon": 7, "damage": 50.0,
                 "health": 150.0, "dead": false, "bone": 0x34C5_3E77u32}),
             ],
-        )
-        .unwrap();
+        );
         assert_eq!(
-            read(&damage),
+            read_wire(&damage),
             Some(Order::Damage {
                 target: PlayerId::new(2),
                 attacker: Some(PlayerId::new(1)),
@@ -403,40 +400,41 @@ mod tests {
             })
         );
         // A death the player's own world caused names no attacker.
-        let fell = Event::new(
-            DAMAGE,
+        let fell = wire(
+            romevi_session::order::DAMAGE,
             vec![
                 json!({"target": 2, "attacker": 0, "weapon": 0, "damage": 0.0,
                 "health": 0.0, "dead": true, "bone": 0}),
             ],
-        )
-        .unwrap();
+        );
         assert!(matches!(
-            read(&fell),
+            read_wire(&fell),
             Some(Order::Damage {
                 attacker: None,
                 dead: true,
                 ..
             })
         ));
-        let refused = Event::new(REFUSED, vec![json!({"target": 2, "code": 4})]).unwrap();
+        let refused = wire(
+            romevi_session::order::REFUSED,
+            vec![json!({"target": 2, "code": 4})],
+        );
         assert_eq!(
-            read(&refused),
+            read_wire(&refused),
             Some(Order::Refused {
                 target: PlayerId::new(2),
                 code: 4
             })
         );
         for bad in [
-            Event::new(DAMAGE, vec![json!({"target": 2})]).unwrap(),
-            Event::new(
-                DAMAGE,
+            wire(romevi_session::order::DAMAGE, vec![json!({"target": 2})]),
+            wire(
+                romevi_session::order::DAMAGE,
                 vec![json!({"target": 0, "damage": 1.0, "health": 1.0, "dead": false})],
-            )
-            .unwrap(),
-            Event::new("chat:message", vec![json!("hi")]).unwrap(),
+            ),
+            wire("chat:message", vec![json!("hi")]),
         ] {
-            assert_eq!(read(&bad), None);
+            assert_eq!(read_wire(&bad), None);
         }
     }
 

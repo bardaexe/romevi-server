@@ -1,13 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use romevi_session::resource::Event;
 use serde_json::json;
 
 use super::environment::{clock, reading, time_of_day};
-use super::orders::{
-    ARMOUR, GIVE_WEAPON, KEPT, ORDERS, Order, SPAWN, TELEPORT, clear, orders, read,
-};
+use super::orders::{KEPT, ORDERS, Order, clear, orders, read};
 use super::tick::{guid, keep, steps};
 
 #[test]
@@ -41,14 +38,14 @@ fn the_server_s_clock_runs_on_between_its_readings() {
 
 #[test]
 fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
-    let spawn = Event::new(
-        SPAWN,
-        vec![
-            json!({"x": 1.0, "y": 2.0, "z": 3.0, "heading": std::f64::consts::PI}),
-            json!("aabb"),
-        ],
-    )
-    .unwrap();
+    use romevi_session::order::{Armour, GiveWeapon, Spawn, Teleport};
+    let spawn = romevi_session::Order::Spawn(Spawn {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+        heading: std::f64::consts::PI,
+        token: "aabb".into(),
+    });
     let order = read(&spawn).unwrap();
     assert_eq!(
         order,
@@ -73,7 +70,9 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
         let mut scratch = romevi_natives::Scratch::heap(1 << 16);
         romevi_natives::marshal(native, &wire, &mut scratch).unwrap();
     }
-    let teleport = Event::new(TELEPORT, vec![json!([4.0, 5.0, 6.0])]).unwrap();
+    let teleport = romevi_session::Order::Teleport(Teleport {
+        position: [4.0, 5.0, 6.0],
+    });
     assert_eq!(
         read(&teleport),
         Some(Order::Teleport {
@@ -82,8 +81,11 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
     );
     // A weapon and armour for this game's player: SET_PED_ARMOUR, and the weapon in hand
     // once the game's give task has given it.
-    let armour = read(&Event::new(ARMOUR, vec![json!(100)]).unwrap()).unwrap();
-    let weapon = read(&Event::new(GIVE_WEAPON, vec![json!(0x1B06_D571u32)]).unwrap()).unwrap();
+    let armour = read(&romevi_session::Order::Armour(Armour { amount: 100 })).unwrap();
+    let weapon = read(&romevi_session::Order::GiveWeapon(GiveWeapon {
+        weapon: 0x1B06_D571,
+    }))
+    .unwrap();
     assert_eq!(
         weapon,
         Order::Weapon {
@@ -99,12 +101,13 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
         }
     }
     assert_eq!(guid(&ped), Some(0xA1));
+    let not_a_number = romevi_session::Order::Teleport(Teleport {
+        position: [f32::NAN, 2.0, 3.0],
+    });
     for bad in [
-        Event::new(GIVE_WEAPON, vec![json!(0)]).unwrap(),
-        Event::new(GIVE_WEAPON, vec![json!(-1)]).unwrap(),
-        Event::new(SPAWN, vec![json!({"x": 1.0}), json!("t")]).unwrap(),
-        Event::new(TELEPORT, vec![json!([1.0, 2.0])]).unwrap(),
-        Event::new("chat:message", vec![json!("hi")]).unwrap(),
+        romevi_session::Order::GiveWeapon(GiveWeapon { weapon: 0 }),
+        not_a_number,
+        romevi_session::Order::Refused(romevi_session::order::Refused { target: 1, code: 1 }),
     ] {
         assert_eq!(read(&bad), None);
     }
@@ -118,7 +121,11 @@ fn orders_that_wait_keep_their_order_before_any_that_came_meanwhile() {
     clear();
     // A frame took two orders and could carry neither out (not in free roam yet); a third
     // came meanwhile.
-    orders(&[Event::new(TELEPORT, vec![json!([3.0, 0.0, 0.0])]).unwrap()]);
+    orders(&[romevi_session::Order::Teleport(
+        romevi_session::order::Teleport {
+            position: [3.0, 0.0, 0.0],
+        },
+    )]);
     keep([teleport(1.0), teleport(2.0)].into_iter());
     let waiting: Vec<Order> = ORDERS.lock().unwrap().iter().cloned().collect();
     assert_eq!(waiting, [teleport(1.0), teleport(2.0), teleport(3.0)]);

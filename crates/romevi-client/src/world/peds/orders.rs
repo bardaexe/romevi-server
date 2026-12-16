@@ -6,50 +6,25 @@
 
 use romevi_session::entity::Report;
 use romevi_session::packet::ToServer;
-use romevi_session::resource::Event;
-use serde_json::Value;
 
 use super::copies::PEDS;
-
-pub(super) const RELATIONSHIPS: &str = "romevi:relationships";
 
 /// The server's relationship table: its groups' hashes, and `(relation, group, other)`.
 pub(super) type Relations = (Vec<u32>, Vec<(u8, u32, u32)>);
 
-/// The server's relationship table, from its event.
-pub(crate) fn read_relations(event: &Event) -> Option<Relations> {
-    if event.name != RELATIONSHIPS {
+/// The server's relationship table, from its order.
+pub(crate) fn read_relations(order: &romevi_session::Order) -> Option<Relations> {
+    let romevi_session::Order::Relationships(table) = order else {
         return None;
-    }
-    let body = event.args.first()?;
-    let relations = body.get("relations")?.as_array()?;
-    let mut groups: Vec<u32> = body
-        .get("groups")
-        .and_then(Value::as_object)
-        .map(|groups| groups.keys().filter_map(|hash| hash.parse().ok()).collect())
-        .unwrap_or_default();
-    groups.sort_unstable();
-    groups.dedup();
-    Some((
-        groups,
-        relations
-            .iter()
-            .filter_map(|row| {
-                let row = row.as_array()?;
-                let number = |i: usize| row.get(i)?.as_u64();
-                Some((
-                    u8::try_from(number(0)?).ok()?,
-                    u32::try_from(number(1)?).ok()?,
-                    u32::try_from(number(2)?).ok()?,
-                ))
-            })
-            .collect(),
-    ))
+    };
+    // The groups' hashes, in order and each once.
+    let groups: Vec<u32> = table.groups.keys().copied().collect();
+    Some((groups, table.relations.clone()))
 }
 
 /// The session thread's share: the server's relationship table.
-pub(crate) fn orders(events: &[Event]) {
-    let Some(relations) = events.iter().rev().find_map(read_relations) else {
+pub(crate) fn orders(received: &[romevi_session::Order]) {
+    let Some(relations) = received.iter().rev().find_map(read_relations) else {
         return;
     };
     if let Ok(mut peds) = PEDS.lock() {
