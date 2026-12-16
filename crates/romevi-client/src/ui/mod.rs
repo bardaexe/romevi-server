@@ -353,9 +353,9 @@ impl Backend for Live<'_, '_> {
             "_REGISTER_STANDALONE_INTERACTION",
             &[
                 json!(interaction::PLAIN as i32),
-                crate::others::vector(position),
+                crate::game::motion::vector(position),
                 entity,
-                crate::others::vector(offset),
+                crate::game::motion::vector(offset),
                 json!(false),
                 json!(false),
                 json!(0),
@@ -483,7 +483,7 @@ impl Screen for List<'_, '_> {
             }
         }
         game.run("_SET_ENTITY_LIST_MENU_HIGHLIGHT", &[json!(highlight)]);
-        let at = crate::others::vector(at.unwrap_or_default());
+        let at = crate::game::motion::vector(at.unwrap_or_default());
         if !game.run("_OPEN_LIST_MENU_AT_COORDS", &[at, json!(0.0), json!(0)]) {
             return failed("the menu did not open".into());
         }

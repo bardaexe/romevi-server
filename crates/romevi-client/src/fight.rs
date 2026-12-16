@@ -252,7 +252,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                     }
                 } else {
                     if dead {
-                        crate::others::kill(game, target, &killer);
+                        crate::world::others::kill(game, target, &killer);
                     }
                     if attacker == me && damage > 0.0 {
                         telemetry::record(Record::Damage {

@@ -116,7 +116,8 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher
   frame/        schedule.rs (the per-frame order, in one place), snapshot, free_roam, probe
-  game/         calls.rs (the `Game` facade), local, census
+  game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
+                motion (put or walked after a pose)
   natives/      natives the server runs in this game
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn, others/,
@@ -242,6 +243,15 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/natives.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/natives/handles.rs` |
 | `romevi-client/src/world.rs` | `romevi-client/src/world/spawn.rs` (`crate::world::{tick, environment}` re-exported) |
 | `romevi-client/src/vehicles.rs` (`local`, `copies`, `making`, `kept`, `rider`), `peds.rs` (`local`, `copies`, `making`), `objects.rs` (`local`), `others.rs` (`stand_in`, `live`, `making`) | `romevi-client/src/world/registry.rs` (`vehicle`, `vehicles`, `vehicles_making`, `kept_cars`, `rider`, `ped`, `peds`, `peds_making`, `object`, `stand_in`, `stand_ins`, `stand_ins_making`, and `vehicle_of` for `vehicles::shared`), written by each feature's `publish`; the features' `tick` bodies are `advance` |
+| `romevi-client/src/others.rs` (module doc) | `romevi-client/src/world/others/mod.rs` (`crate::world::others::{tick, Seen, kill}`) |
+| `romevi-client/src/others.rs` (`FALLBACK_MODEL`, `LOAD_FRAMES`, `RETRY_FRAMES`, `STARTS_PER_FRAME`, `Body`, `Told`, `TOLD`, `TOLD_KEPT`, `first`, `step`, `failed`) | `romevi-client/src/game/making.rs` (`crate::game::making`) |
+| `romevi-client/src/others.rs` (`SNAP_DISTANCE`, `TASK_EVERY`, `LEAD`, `Move`, `distance`, `plan`, `vector`, `put`, `walk`, `gait_of`, `pose_of`) | `romevi-client/src/game/motion.rs` (`crate::game::motion`) |
+| `romevi-client/src/others.rs` (`REMAKE_FRAMES`, `StandIn`, `StandIns`, `STAND_INS`, `publish`, `kill`, `die`, `remove`, `own`, `next_making`, `restart`, `leave_car`) | `romevi-client/src/world/others/stand_in.rs` |
+| `romevi-client/src/others.rs` (`MODEL_WAIT_FRAMES`, `first_model`, `ModelStep`, `model_step`, `follow_model`) | `romevi-client/src/world/others/model.rs` |
+| `romevi-client/src/others.rs` (`CHECK_FIRST`, `CHECK_EVERY`, `check_due`, `Readings`, `check_line`, `check`) | `romevi-client/src/world/others/check.rs` |
+| `romevi-client/src/others.rs` (`PASSENGER_REACH`, `follow`, `opening`) | `romevi-client/src/world/others/follow.rs` |
+| `romevi-client/src/others.rs` (`Seen`, `tick`, `Presence`, `presence`, `worth_telling`) | `romevi-client/src/world/others/tick.rs` |
+| `romevi-client/src/others.rs` (tests) | `romevi-client/src/world/others/tests.rs`; the making's and motion's tests in `game/making.rs`, `game/motion.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

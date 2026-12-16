@@ -1,0 +1,177 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+use romevi_session::{Action, DRIVER, Gait, PlayerId, Transform};
+
+use super::check::{CHECK_EVERY, CHECK_FIRST, Readings, check_due, check_line};
+use super::follow::opening;
+use super::model::{MODEL_WAIT_FRAMES, ModelStep, first_model, model_step};
+use super::stand_in::{REMAKE_FRAMES, StandIn, next_making, restart};
+use super::tick::{Presence, presence, worth_telling};
+use crate::game::making::{Body, FALLBACK_MODEL, LOAD_FRAMES, Told, first};
+use crate::game::motion::Move;
+
+fn at(x: f32, gait: Gait, flags: u16) -> Transform {
+    Transform::new([x, 0.0, 0.0], std::f32::consts::FRAC_PI_2)
+        .unwrap()
+        .with_action(Action {
+            velocity: [4.0, 0.0, 0.0],
+            gait,
+            flags,
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_stand_in_follows_its_player_s_model_once_it_is_loaded() {
+    let (old, new) = (FALLBACK_MODEL, 0x1234_5678);
+    // The same model, or a sample that names none: nothing to do.
+    assert_eq!(model_step(old, old, true, 0), ModelStep::Keep);
+    assert_eq!(model_step(old, 0, true, 0), ModelStep::Keep);
+    // Another: wait until it is loaded, then make it again with it.
+    assert_eq!(model_step(old, new, false, 0), ModelStep::Wait);
+    assert_eq!(
+        model_step(old, new, false, LOAD_FRAMES - 1),
+        ModelStep::Wait
+    );
+    assert_eq!(model_step(old, new, true, 10), ModelStep::Swap);
+    // Not loaded in time: the old ped stays.
+    assert_eq!(model_step(old, new, false, LOAD_FRAMES), ModelStep::GiveUp);
+}
+
+#[test]
+fn a_new_stand_in_waits_a_moment_for_its_player_s_model() {
+    assert_eq!(first_model(0x99, 0), Some(0x99));
+    assert_eq!(first_model(0, 0), None);
+    assert_eq!(first_model(0, MODEL_WAIT_FRAMES - 1), None);
+    assert_eq!(first_model(0, MODEL_WAIT_FRAMES), Some(FALLBACK_MODEL));
+    assert_eq!(first_model(0x99, MODEL_WAIT_FRAMES), Some(0x99));
+}
+
+#[test]
+fn a_new_stand_in_is_put_where_its_player_is_first() {
+    let pose = at(4.0, Gait::Run, 0);
+    let stand_in = StandIn::new(1);
+    assert_eq!(
+        opening(stand_in.placed, &pose),
+        Some(Move::Snap {
+            at: [4.0, 0.0, 0.0],
+            heading: 90.0
+        })
+    );
+    // Once put, it is walked as any other.
+    assert_eq!(opening(true, &pose), None);
+}
+
+#[test]
+fn a_stand_in_gone_from_the_game_rests_and_is_made_again() {
+    let id = PlayerId::new(3);
+    let mut made = BTreeMap::new();
+    let mut stand_in = StandIn::new(next_making(&mut made, id));
+    stand_in.model = 0x99;
+    stand_in.ped = Body::Live(5);
+    assert_eq!(presence(stand_in.seen_valid, true), Presence::There);
+    stand_in.seen_valid = true;
+    (stand_in.owned, stand_in.placed, stand_in.dead) = (true, true, true);
+    stand_in.seated = Some((9, DRIVER));
+    stand_in.car = Some((7, Body::Live(9)));
+    // Still there: nothing changes.
+    assert_eq!(presence(stand_in.seen_valid, true), Presence::There);
+    // Gone: it rests, then is made again as the second making, its car to delete.
+    assert_eq!(presence(stand_in.seen_valid, false), Presence::Gone);
+    let car = restart(
+        &mut stand_in,
+        Body::Resting(REMAKE_FRAMES),
+        next_making(&mut made, id),
+    );
+    assert_eq!(car, Some(9));
+    assert!(matches!(stand_in.ped, Body::Resting(REMAKE_FRAMES)));
+    assert_eq!(stand_in.making, 2);
+    assert_eq!(stand_in.model, 0x99, "made again with the same model");
+    assert!(!stand_in.owned && !stand_in.placed && !stand_in.dead && !stand_in.seen_valid);
+    assert!(stand_in.seated.is_none() && stand_in.car.is_none());
+    // One never seen live is not made again (its value is what the check line reports).
+    assert_eq!(presence(false, false), Presence::NeverThere);
+    // A stand-in removed and listed again later is a new making too.
+    assert_eq!(StandIn::new(next_making(&mut made, id)).making, 3);
+    assert_eq!(next_making(&mut made, PlayerId::new(4)), 1);
+    // A loop is told at first, then as it doubles.
+    assert!((1..=4).all(worth_telling));
+    assert!(!worth_telling(5) && worth_telling(8) && !worth_telling(9));
+}
+
+#[test]
+fn a_new_making_is_told_again() {
+    let id = PlayerId::new(77);
+    let (one, two) = (StandIn::new(1), StandIn::new(2));
+    assert_eq!(one.name(id), "stand-in of player 77 (making 1)");
+    assert!(first(&one.name(id), Told::Live));
+    assert!(!first(&one.name(id), Told::Live));
+    assert!(
+        first(&two.name(id), Told::Live),
+        "the second making is said"
+    );
+}
+
+#[test]
+fn a_stand_in_is_checked_10_s_after_it_is_made_then_once_a_minute() {
+    let made = Instant::now();
+    assert!(!check_due(made, None, made));
+    assert!(!check_due(made, None, made + Duration::from_secs(9)));
+    assert!(check_due(made, None, made + CHECK_FIRST));
+    let checked = made + CHECK_FIRST;
+    assert!(!check_due(
+        made,
+        Some(checked),
+        checked + Duration::from_secs(59)
+    ));
+    assert!(check_due(made, Some(checked), checked + CHECK_EVERY));
+}
+
+#[test]
+fn the_check_line_says_what_was_read() {
+    let readings = Readings {
+        wanted: [-3764.1, -421.5, 11.2],
+        at: Some([-3764.1, -417.5, 11.2]),
+        me: Some([-3764.1, -411.5, 11.2]),
+        valid: true,
+        census: Some(7),
+        mission: true,
+        visible: false,
+        on_screen: true,
+        alpha: Some(255),
+        health: Some(200),
+        outfit: Some(0xABCD),
+        told: "walk",
+        age: Some(120.4),
+    };
+    assert_eq!(
+        check_line(PlayerId::new(4), 2, &readings),
+        "stand-in of player 4 check: wanted [-3764.1, -421.5, 11.2], is at [-3764.1, -417.5, \
+         11.2] (4.0 m), 10.0 m from this player; valid yes; in the ped census yes, population \
+         type 7; mission entity yes; visible no; on screen yes; alpha 255; health 200; outfit \
+         0000ABCD; last told: walk; newest sample of its player 120 ms old; making 2"
+    );
+    let unknown = Readings {
+        at: None,
+        me: None,
+        valid: false,
+        census: None,
+        alpha: None,
+        health: None,
+        outfit: None,
+        age: None,
+        told: "nothing",
+        ..readings
+    };
+    assert_eq!(
+        check_line(PlayerId::new(4), 1, &unknown),
+        "stand-in of player 4 check: wanted [-3764.1, -421.5, 11.2], is at no place the game \
+         gives, this player's place unknown; valid no; in the ped census no; mission entity \
+         yes; visible no; on screen yes; alpha unknown; health unknown; outfit unknown; last \
+         told: nothing; newest sample of its player unknown; making 1"
+    );
+}

@@ -40,7 +40,6 @@ indoors = "world/indoors"
 notice = "pages/notice"
 nui = "pages/host"
 objects = "world/objects"
-others = "world/others"
 peds = "world/peds"
 places = "world/places"
 profile_prompt = "pages/profile_prompt"
@@ -68,7 +67,6 @@ edges = [
     "game -> natives",
     "gameui -> natives",
     "gameui -> prompts",
-    "gameui -> world/others",
     "ingame -> natives",
     "ingame -> pages",
     "natives -> frame",
@@ -88,10 +86,8 @@ edges = [
     "platform -> gameui",
     "platform -> net",
     "world/objects -> net",
-    "world/objects -> world/others",
     "world/others -> world/indoors",
     "world/peds -> net",
-    "world/peds -> world/others",
     "world/places -> frame",
     "world/places -> natives",
     "world/places -> net",
@@ -103,7 +99,6 @@ edges = [
     "world/streets -> world/peds",
     "world/streets -> world/vehicles",
     "world/vehicles -> net",
-    "world/vehicles -> world/others",
 ]
 forbidden = [
 ]

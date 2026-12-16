@@ -17,7 +17,6 @@ mod natives;
 mod notice;
 pub mod nui;
 mod objects;
-mod others;
 mod pages;
 mod peds;
 mod places;

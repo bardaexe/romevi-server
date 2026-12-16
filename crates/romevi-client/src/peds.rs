@@ -7,7 +7,7 @@
 //!
 //! - **Copies.** Every shared ped the server's views list gets a copy here, made with the
 //!   game's own ped creation. A copy this game does not simulate moves like a player's stand-in
-//!   (`others::walk`): it walks, runs or sprints toward where the views have it (interpolated),
+//!   (`crate::game::motion::walk`): it walks, runs or sprints toward where the views have it (interpolated),
 //!   with the gait its speed gives, and is put there only when far from it, dead or frozen. It
 //!   cannot be hurt here (invincible, and with the hooks a stand-in of the policy); it dies when
 //!   the server says so.
@@ -39,8 +39,7 @@ use romevi_session::packet::ToServer;
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
-use crate::game::{Game, entity as handle};
-use crate::others::{self, Body};
+use crate::game::{Game, entity as handle, making, motion};
 use crate::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
@@ -62,7 +61,7 @@ type Relations = (Vec<u32>, Vec<(u8, u32, u32)>);
 /// This game's copy of a shared ped.
 struct Copy {
     model: u64,
-    body: Body,
+    body: making::Body,
     /// Where the views have it: while its body is being made the streets sweep nothing near.
     place: [f32; 3],
     simulating: Option<bool>,
@@ -173,7 +172,7 @@ pub(crate) fn clear() {
 }
 
 /// This feature's entries in the registry: every copy, its entity, whether this game simulates
-/// it, and its place while its body is being made ([`Body::making`]).
+/// it, and its place while its body is being made ([`making::Body::making`]).
 fn publish(peds: &Peds) {
     let copies = peds
         .copies
@@ -199,7 +198,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     };
     let copy = peds.copies.entry(id).or_insert_with(|| Copy {
         model,
-        body: Body::Resting(0),
+        body: making::Body::Resting(0),
         place: [0.0; 3],
         simulating: None,
         generation: 0,
@@ -211,11 +210,11 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         armed: Armed::Unarmed,
     });
     let adopted = match copy.body {
-        Body::Loading { .. } | Body::Resting(_) => {
-            copy.body = Body::Live(guid);
+        making::Body::Loading { .. } | making::Body::Resting(_) => {
+            copy.body = making::Body::Live(guid);
             true
         }
-        Body::Live(own) if own == guid => true,
+        making::Body::Live(own) if own == guid => true,
         _ => {
             game.delete(guid);
             false
@@ -335,7 +334,7 @@ fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
             "TASK_GO_TO_COORD_ANY_MEANS",
             &[
                 ped,
-                others::vector(to.map(f32::from_bits)),
+                motion::vector(to.map(f32::from_bits)),
                 json!(f32::from(*speed) / 100.0),
                 Value::Null,
                 json!(false),
@@ -356,7 +355,7 @@ fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
                 &[
                     ped,
                     other,
-                    others::vector(offset.map(|o| f32::from(o) / 100.0)),
+                    motion::vector(offset.map(|o| f32::from(o) / 100.0)),
                     json!(f32::from(*speed) / 100.0),
                     json!(-1),
                     json!(1.0),
@@ -689,7 +688,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
         };
         let copy = peds.copies.entry(shared.id).or_insert_with(|| Copy {
             model: shared.model,
-            body: Body::Loading {
+            body: making::Body::Loading {
                 model: shared.model,
                 frames: 0,
             },
@@ -704,13 +703,13 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
             armed: Armed::Unarmed,
         });
         copy.place = shared.body.position;
-        if matches!(copy.body, Body::Resting(0)) {
-            copy.body = Body::Loading {
+        if matches!(copy.body, making::Body::Resting(0)) {
+            copy.body = making::Body::Loading {
                 model: copy.model,
                 frames: 0,
             };
         }
-        others::step(
+        making::step(
             game,
             &mut copy.body,
             shared.body.position,
@@ -781,7 +780,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
         if simulating {
             if copy.generation != shared.generation {
                 if copy.seated.is_none() {
-                    others::put(game, &ped, shared.body.position, shared.body.heading());
+                    motion::put(game, &ped, shared.body.position, shared.body.heading());
                 }
                 if !dead {
                     game.run(
@@ -848,17 +847,17 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
                 // It walks where the views have it, as a player's stand-in does: animated, not
                 // put there each frame; a dead or frozen one, or one far from it, is put there.
                 let frozen = detail.flags & ped_flag::FROZEN != 0;
-                let pose = others::pose_of(
+                let pose = motion::pose_of(
                     shared.body.position,
                     shared.body.heading(),
                     shared.body.velocity,
                 );
                 match pose.filter(|_| !dead && !frozen) {
                     Some(pose) => {
-                        others::walk(game, &ped, &mut copy.tasked, &pose);
+                        motion::walk(game, &ped, &mut copy.tasked, &pose);
                     }
                     None => {
-                        others::put(game, &ped, shared.body.position, shared.body.heading());
+                        motion::put(game, &ped, shared.body.position, shared.body.heading());
                         copy.tasked = None;
                     }
                 }
@@ -872,7 +871,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
             // A resource brought it back to life: a new copy.
             copy.dead = false;
             game.delete(guid);
-            copy.body = Body::Loading {
+            copy.body = making::Body::Loading {
                 model: copy.model,
                 frames: 0,
             };

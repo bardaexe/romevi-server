@@ -83,6 +83,12 @@ size = 82
 reason = "today"
 
 [[exception]]
+path = "crates/romevi-client/src/game/making.rs"
+what = "fn step"
+size = 95
+reason = "today"
+
+[[exception]]
 path = "crates/romevi-client/src/hits.rs"
 what = "fn tick"
 size = 124
@@ -116,30 +122,6 @@ reason = "today"
 path = "crates/romevi-client/src/objects.rs"
 what = "fn advance"
 size = 213
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "file"
-size = 955
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "fn advance"
-size = 157
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "fn follow"
-size = 129
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "fn step"
-size = 95
 reason = "today"
 
 [[exception]]
@@ -284,6 +266,18 @@ reason = "today"
 path = "crates/romevi-client/src/vehicles.rs"
 what = "fn seat"
 size = 96
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/others/follow.rs"
+what = "fn follow"
+size = 129
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/others/tick.rs"
+what = "fn advance"
+size = 157
 reason = "today"
 
 [[exception]]

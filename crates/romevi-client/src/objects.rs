@@ -30,8 +30,8 @@ use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
 use crate::game::local::Reading;
+use crate::game::motion;
 use crate::game::{Game, entity as handle};
-use crate::others;
 use crate::telemetry::{self, Entity, Record, act, decision};
 use crate::world::registry;
 
@@ -210,7 +210,7 @@ fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value> {
     let object = game.entity(
         "GET_CLOSEST_OBJECT_OF_TYPE",
         &[
-            others::vector(position),
+            motion::vector(position),
             json!(DOOR_SEARCH),
             json!(model as i64),
             json!(false),
@@ -243,7 +243,7 @@ fn made(game: &Game, guid: u128, position: [f32; 3], heading: f32) {
         "SET_ENTITY_AS_MISSION_ENTITY",
         &[object.clone(), json!(true), json!(true)],
     );
-    others::put(game, &object, position, heading);
+    motion::put(game, &object, position, heading);
 }
 
 /// Apply what the server decided of a copy: frozen, hidden, a door's lock. False when a door is
@@ -445,7 +445,7 @@ fn advance(
                 }
                 if simulating {
                     if copy.generation != shared.generation {
-                        others::put(game, &object, shared.body.position, shared.body.heading());
+                        motion::put(game, &object, shared.body.position, shared.body.heading());
                         copy.generation = shared.generation;
                     }
                     if let Some(state) = state(game, &object)
@@ -461,12 +461,12 @@ fn advance(
                     || copy.generation != shared.generation
                 {
                     copy.generation = shared.generation;
-                    others::put(game, &object, shared.body.position, shared.body.heading());
+                    motion::put(game, &object, shared.body.position, shared.body.heading());
                     game.run(
                         "SET_ENTITY_ROTATION",
                         &[
                             object,
-                            others::vector(shared.body.rotation),
+                            motion::vector(shared.body.rotation),
                             json!(2),
                             json!(true),
                         ],

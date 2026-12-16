@@ -36,8 +36,7 @@ use romevi_session::{DRIVER, PlayerId};
 use serde_json::{Value, json};
 
 use crate::game::local::Reading;
-use crate::game::{Game, entity as handle};
-use crate::others::{self, Body};
+use crate::game::{Game, entity as handle, making, motion};
 use crate::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
@@ -105,7 +104,7 @@ pub(crate) fn read(event: &Event) -> Option<Order> {
 /// This game's copy of a shared vehicle.
 struct Copy {
     model: u64,
-    body: Body,
+    body: making::Body,
     /// Where the views have it: while its body is being made the streets sweep nothing near.
     place: [f32; 3],
     /// The car this game proposed: the player's own, not made here.
@@ -195,7 +194,7 @@ pub(crate) fn moved() {
 }
 
 /// This feature's entries in the registry: every copy (its entity, whether this game simulates
-/// it, its place while its body is being made ([`Body::making`])), the stand-ins seated in
+/// it, its place while its body is being made ([`making::Body::making`])), the stand-ins seated in
 /// copies, the cars kept.
 fn publish(vehicles: &Vehicles) {
     let copies = vehicles
@@ -242,7 +241,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     };
     let copy = vehicles.copies.entry(id).or_insert_with(|| Copy {
         model,
-        body: Body::Resting(0),
+        body: making::Body::Resting(0),
         place: [0.0; 3],
         adopted: false,
         simulating: None,
@@ -250,11 +249,11 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         wrecked: false,
     });
     let adopted = match copy.body {
-        Body::Loading { .. } | Body::Resting(_) => {
-            copy.body = Body::Live(guid);
+        making::Body::Loading { .. } | making::Body::Resting(_) => {
+            copy.body = making::Body::Live(guid);
             true
         }
-        Body::Live(own) if own == guid => true,
+        making::Body::Live(own) if own == guid => true,
         _ => {
             game.delete(guid);
             false
@@ -332,10 +331,10 @@ pub(crate) fn parked(game: &Game, vehicle: &Value, flags: u16, velocity: [f32; 3
 
 /// Put a copy where the server has it.
 fn place(game: &Game, vehicle: &Value, state: &State) {
-    others::put(game, vehicle, state.position, state.heading());
+    motion::put(game, vehicle, state.position, state.heading());
     game.run(
         "SET_ENTITY_VELOCITY",
-        &[vehicle.clone(), others::vector(state.velocity)],
+        &[vehicle.clone(), motion::vector(state.velocity)],
     );
 }
 
@@ -466,7 +465,7 @@ fn advance(
     for shared in entities {
         let copy = vehicles.copies.entry(shared.id).or_insert_with(|| Copy {
             model: shared.model,
-            body: Body::Loading {
+            body: making::Body::Loading {
                 model: shared.model,
                 frames: 0,
             },
@@ -477,13 +476,13 @@ fn advance(
             wrecked: false,
         });
         copy.place = shared.body.position;
-        if matches!(copy.body, Body::Resting(0)) {
-            copy.body = Body::Loading {
+        if matches!(copy.body, making::Body::Resting(0)) {
+            copy.body = making::Body::Loading {
                 model: copy.model,
                 frames: 0,
             };
         }
-        others::step(
+        making::step(
             game,
             &mut copy.body,
             shared.body.position,
@@ -613,7 +612,7 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                             id,
                             Copy {
                                 model,
-                                body: Body::Live(car),
+                                body: making::Body::Live(car),
                                 place: [0.0; 3],
                                 adopted: true,
                                 simulating: None,
@@ -887,7 +886,7 @@ mod tests {
     fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         let copy = |adopted| Copy {
             model: 1,
-            body: Body::Live(0xAB),
+            body: making::Body::Live(0xAB),
             place: [0.0; 3],
             adopted,
             simulating: Some(true),

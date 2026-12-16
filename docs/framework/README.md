@@ -142,7 +142,7 @@ view. A view carries the server's clock; the game shows the others 100 ms behind
 interpolated between views and extrapolated at most 250 ms when one is late
 (`romevi-session/src/remote.rs`).
 
-Each player in the view gets a **stand-in** in this game (`romevi-client/src/others.rs`): a ped
+Each player in the view gets a **stand-in** in this game (`romevi-client/src/world/others/`): a ped
 of their model (the story player's when it does not load), made when they come into range and
 deleted when they leave it. The game has no `CREATE_PED`; stand-ins are made through the async
 creation natives the game's own scripts use (`romevi-game/src/entities/spawn/`, the recipe vicehook
@@ -256,7 +256,7 @@ number; an object's role, prop, door or pickup, flags: frozen, locked, hidden, a
 in the door system).
 
 - **Peds.** Every listed ped gets a copy (the game's ped creation, as for stand-ins). A copy
-  this game does not simulate moves as a player's stand-in does (`others::walk`): toward where
+  this game does not simulate moves as a player's stand-in does (`game::motion::walk`): toward where
   the views have it, interpolated, with `TASK_GO_STRAIGHT_TO_COORD` at the gait its speed gives
   (walk below 2.5 m/s, run below 5, sprint above), a new task at most every 250 ms; it is put
   there only when more than 3 m off, dead or frozen. It keeps its task, does not ragdoll, is
@@ -546,7 +546,7 @@ own table of flag names (`ePedScriptConfigFlags`, records of the case-kept joaat
 value and a zero: 535 at image `+0x61F1DB4` with `0x3651C2F2`, 507 at `+0x61F1C64` with
 `0x711A97FB`); a record not as expected leaves that flag alone and is logged once (`sprint
 indoors: the game's flag table is not as expected`). Other players' stand-ins get both flags when
-they are made (`others::own`), so a player who sprints indoors is not held to a walk in this game
+they are made (`world/others/stand_in.rs`, `own`), so a player who sprints indoors is not held to a walk in this game
 and pulled forward every few metres. The gait is already sent with the pose, so others see the
 sprint.
 

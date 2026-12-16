@@ -304,7 +304,7 @@ Scope and order only. Each phase is playable by itself.
 binary views with deltas and interest (`romevi-session/src/state/`,
 `romevi-server/src/world/views/`; players enter at 250 m and leave at 275 m, pair by pair),
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
-creation natives (`romevi-game/src/entities/spawn/`, `romevi-client/src/others.rs`), clock, weather,
+creation natives (`romevi-game/src/entities/spawn/`, `romevi-client/src/game/making.rs`), clock, weather,
 population convars and police off (`romevi-client/src/world/spawn.rs`), and telemetry to the portal
 (`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
 the game: see `docs/framework/README.md` and GAME.md.
@@ -403,7 +403,7 @@ for ever; `Removal::Dead`), kept the same way. Doors are FiveM's door system: a 
 map door by a hash it picks, the model and the place (`AddDoorToSystem`), and names it by that
 hash (`DoorSystemSetDoorState`, `RemoveDoorFromSystem`); views carry the hash in the object's
 detail. Copies of peds another game simulates walk after the views as stand-ins do
-(`others::walk`), instead of being put there each frame.
+(`game::motion::walk`), instead of being put there each frame.
 
 Phase 5, still protocol 15 (nothing of it had shipped). **Shared streets** (`world/streets/`, in the
 server and the game): no game network layer was usable (section 4), so the streets are registry

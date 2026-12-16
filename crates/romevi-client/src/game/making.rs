@@ -1,0 +1,206 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Making an entity in this game step by step (its model loaded, its creation run, seen done),
+//! for the stand-ins and the shared entities' copies, and what of each making was told in the log.
+
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+
+use romevi_game::spawn::{Creation, Progress};
+use serde_json::json;
+
+use crate::game::Game;
+
+/// The story player's model: the stand-in of a player whose model did not load.
+pub(crate) const FALLBACK_MODEL: u64 = 0x6B13_B6B4_3F95_9856;
+
+/// Frames a model may take to load before the fallback is used.
+pub(crate) const LOAD_FRAMES: u32 = 300;
+
+/// Frames before a failed creation is tried again.
+pub(crate) const RETRY_FRAMES: u32 = 300;
+
+/// Creations started in one frame.
+const STARTS_PER_FRAME: usize = 1;
+
+/// An entity being made, or made.
+pub(crate) enum Body {
+    Loading {
+        model: u64,
+        frames: u32,
+    },
+    Creating(Creation),
+    Live(u128),
+    /// Failed; tried again after these frames.
+    Resting(u32),
+}
+
+impl Body {
+    pub(crate) fn live(&self) -> Option<u128> {
+        match self {
+            Self::Live(guid) => Some(*guid),
+            _ => None,
+        }
+    }
+
+    /// Whether the entity is being made: its model loading or its creation running. The game
+    /// may already have an entity for it that is not the framework's yet.
+    pub(crate) fn making(&self) -> bool {
+        matches!(self, Self::Loading { .. } | Self::Creating(_))
+    }
+}
+
+/// What has been said in the log of a body's making, so each is said once per entity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Told {
+    Started,
+    Unloaded,
+    Failed,
+    Live,
+    /// Made, and its value names no live entity.
+    Invalid,
+}
+
+/// The entities whose making was told, and what of it. Bounded: when full it starts over (a
+/// line may then be said again).
+static TOLD: Mutex<BTreeSet<(String, Told)>> = Mutex::new(BTreeSet::new());
+
+const TOLD_KEPT: usize = 8192;
+
+/// Whether `told` of `what` is to be said now: the first time only.
+pub(crate) fn first(what: &str, told: Told) -> bool {
+    let Ok(mut said) = TOLD.lock() else {
+        return false;
+    };
+    if said.len() >= TOLD_KEPT {
+        said.clear();
+    }
+    said.insert((what.to_owned(), told))
+}
+
+/// Step a body: load its model, create it, see it done. `starts` counts this frame's
+/// creations. `vehicle` makes a vehicle instead of a ped. `what` names it in the log (`shared
+/// ped 70001`, `stand-in of player 3`): when its making starts, when its model has not loaded
+/// after the wait, when it fails and when it is there, each once.
+pub(crate) fn step(
+    game: &Game,
+    body: &mut Body,
+    at: [f32; 3],
+    heading: f32,
+    vehicle: bool,
+    starts: &mut usize,
+    what: &dyn Fn() -> String,
+) {
+    let tell = |told: Told| {
+        let what = what();
+        first(&what, told).then_some(what)
+    };
+    match body {
+        Body::Loading { model, frames } => {
+            let key = json!(*model as i64);
+            game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
+            if game.bool("HAS_MODEL_LOADED", &[key]) {
+                if *starts >= STARTS_PER_FRAME {
+                    return;
+                }
+                *starts += 1;
+                if let Some(what) = tell(Told::Started) {
+                    tracing::info!(
+                        "{what}: making it (model {model:016X}) at [{:.1}, {:.1}, {:.1}]",
+                        at[0],
+                        at[1],
+                        at[2]
+                    );
+                }
+                // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
+                let started = unsafe {
+                    if vehicle {
+                        Creation::vehicle(game.image(), *model, at, heading)
+                    } else {
+                        Creation::ped(game.image(), *model, at, heading)
+                    }
+                };
+                *body = match started {
+                    Ok(creation) => Body::Creating(creation),
+                    Err(error) => {
+                        failed(&tell, &error);
+                        Body::Resting(RETRY_FRAMES)
+                    }
+                };
+            } else {
+                *frames += 1;
+                if *frames > LOAD_FRAMES && *model != FALLBACK_MODEL && !vehicle {
+                    if let Some(what) = tell(Told::Unloaded) {
+                        tracing::info!(
+                            "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
+                             the story player's is used instead"
+                        );
+                    }
+                    *body = Body::Loading {
+                        model: FALLBACK_MODEL,
+                        frames: 0,
+                    };
+                } else if *frames > LOAD_FRAMES {
+                    if let Some(what) = tell(Told::Unloaded) {
+                        tracing::info!(
+                            "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
+                             asked again in {RETRY_FRAMES} frames"
+                        );
+                    }
+                    *body = Body::Resting(RETRY_FRAMES);
+                }
+            }
+        }
+        Body::Creating(creation) => {
+            // SAFETY: as above.
+            match unsafe { creation.poll(game.image()) } {
+                Progress::Waiting => {}
+                Progress::Done(guid) => {
+                    if let Some(what) = tell(Told::Live) {
+                        tracing::info!("{what}: it is in the game ({guid:032X})");
+                    }
+                    *body = Body::Live(guid);
+                }
+                Progress::Failed(error) => {
+                    failed(&tell, &error);
+                    *body = Body::Resting(RETRY_FRAMES);
+                }
+            }
+        }
+        Body::Resting(frames) => {
+            *frames = frames.saturating_sub(1);
+            if *frames == 0 {
+                // The model is asked for again by the caller.
+                *body = Body::Resting(0);
+            }
+        }
+        Body::Live(_) => {}
+    }
+}
+
+/// A making failed: said as a warning the first time for this entity, then tried again.
+fn failed(tell: &dyn Fn(Told) -> Option<String>, error: &romevi_game::spawn::Failed) {
+    if let Some(what) = tell(Told::Failed) {
+        tracing::warn!(
+            "{what} could not be made: {error}; tried again every {RETRY_FRAMES} frames"
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_step_of_an_entity_s_making_is_told_once() {
+        let what = "shared ped 4000000123 (test)";
+        assert!(first(what, Told::Started));
+        assert!(!first(what, Told::Started), "a retry is not told again");
+        assert!(first(what, Told::Unloaded));
+        assert!(first(what, Told::Live));
+        assert!(!first(what, Told::Live));
+        // Another entity has its own.
+        assert!(first("shared ped 4000000124 (test)", Told::Started));
+    }
+}

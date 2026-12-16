@@ -217,7 +217,7 @@ fn diagnose(game: &Game, population: &Population, reading: Option<&Reading>) {
 }
 
 /// The census's reading of one entity against the natives': its population type when a
-/// census has it. Also the stand-ins' check (`crate::others`).
+/// census has it. Also the stand-ins' check (`crate::world::others`).
 pub(crate) fn check(
     game: &Game,
     population: &Population,

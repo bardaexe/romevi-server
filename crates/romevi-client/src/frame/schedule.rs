@@ -79,11 +79,11 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The other players near this one, as stand-ins.
     let shown = settings::guests() && session.in_world();
     let age = |player| session.sample_age(player);
-    crate::others::tick(
+    crate::world::others::tick(
         &game,
         shown,
         &session.others(),
-        &crate::others::Seen {
+        &crate::world::others::Seen {
             population: population.as_ref(),
             me: reading.as_ref().map(|reading| reading.position),
             age: &age,
