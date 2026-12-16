@@ -385,7 +385,6 @@ pub const MAP_LIMIT: f32 = 30_000.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     pub position: [f32; 3],
-    /// In degrees, as the game's script commands give it (rotation order 2): pitch, roll, yaw.
     pub rotation: [f32; 3],
     /// World velocity in metres a second.
     pub velocity: [f32; 3],
@@ -409,17 +408,7 @@ impl Body {
     }
 
     /// Finite, and on the map.
-    pub fn valid(&self) -> bool {
-        self.position
-            .iter()
-            .all(|v| v.is_finite() && v.abs() <= MAP_LIMIT)
-            && self
-                .rotation
-                .iter()
-                .chain(&self.velocity)
-                .chain([&self.engine, &self.body])
-                .all(|v| v.is_finite())
-    }
+    pub fn valid(&self) -> bool { todo!("B-a §16.2 valid") }
 
     /// The heading, in degrees.
     pub fn heading(&self) -> f32 {

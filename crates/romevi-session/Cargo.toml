@@ -1,23 +1,20 @@
-[package]
+[package] # B-a stub
 name = "romevi-session"
 description = "Private multiplayer sessions: protocol and client (the server is romevi-server)"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
+version.workspace = true # B-a stub
+edition.workspace = true # B-a stub
+rust-version.workspace = true # B-a stub
 license = "LicenseRef-ROMEVI-1.0 AND CC-BY-4.0"
-publish.workspace = true
-
-[dependencies]
+publish.workspace = true # B-a stub
+[dependencies] # B-a stub
 romevi-quic.workspace = true
-thiserror.workspace = true
-base64 = "0.22"
-blake3 = { version = "1", features = ["pure"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-
-[lints]
-workspace = true
-
+thiserror.workspace = true # B-a stub
+base64 = "0.22" # B-a stub
+blake3 = { version = "1", features = ["pure"] } # B-a stub
+serde = { version = "1", features = ["derive"] } # B-a stub
+serde_json = "1" # B-a stub
+[lints] # B-a stub
+workspace = true # B-a stub
 [dev-dependencies]
 # A server certificate for the tests' own QUIC servers.
 romevi-quic = { workspace = true, features = ["server"] }

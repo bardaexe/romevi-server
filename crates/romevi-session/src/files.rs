@@ -48,33 +48,7 @@ impl<S: Duplex> Files<S> {
     }
 
     /// The index of `name`'s page, when it has one (`UI`).
-    pub fn ui(&mut self, name: &str) -> Result<Option<ui::UiEntry>, Error> {
-        validate_name(name)?;
-        self.wire.write(&format!("UI {name}"))?;
-        let frame = self.wire.read()?;
-        let mut parts = frame.split_whitespace();
-        match parts.next() {
-            Some("ERROR") => return Err(Error::from_code(parts.next().ok_or(Error::BadFrame)?)),
-            Some("UI") => {}
-            _ => return Err(Error::BadFrame),
-        }
-        let size: usize = parse_field(parts.next())?;
-        let hash = parts.next().ok_or(Error::BadFrame)?;
-        if parts.next().is_some() {
-            return Err(Error::BadFrame);
-        }
-        if size == 0 && hash == "-" {
-            return Ok(None);
-        }
-        validate_hash(hash)?;
-        if size == 0 || size > ui::MAX_INDEX {
-            return Err(Error::BadFrame);
-        }
-        Ok(Some(ui::UiEntry {
-            size,
-            hash: hash.into(),
-        }))
-    }
+    pub fn ui(&mut self, name: &str) -> Result<Option<ui::UiEntry>, Error> { let _ = name; todo!("B-a §14.1 ui") }
 
     /// The next piece of the blob called `hash`, of `size` bytes, from `offset` (`BLOB`).
     /// At most [`ui::BLOB_CHUNK`] bytes come back, and never none before the end.

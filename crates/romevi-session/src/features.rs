@@ -43,19 +43,7 @@ pub struct Features {
 }
 
 impl Features {
-    pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
-        let features: Self = serde_json::from_value(value.clone()).map_err(|_| Error::BadFrame)?;
-        if features.schema != SCHEMA
-            || features.places.len() > MAX_PLACES
-            || features
-                .places
-                .keys()
-                .any(|name| name.is_empty() || name.len() > MAX_NAME)
-        {
-            return Err(Error::BadFrame);
-        }
-        Ok(features)
-    }
+    pub fn parse(value: &serde_json::Value) -> Result<Self, Error> { let _ = value; todo!("B-a §9.1 parse") }
 
     /// Whether place type `name` is on: off when the server did not name it.
     pub fn place(&self, name: &str) -> bool {
@@ -77,33 +65,14 @@ impl Features {
 static FEATURES: Mutex<Option<Features>> = Mutex::new(None);
 
 /// The session ended: the next server says again.
-pub fn clear() {
-    *FEATURES.lock().unwrap_or_else(|error| error.into_inner()) = None;
-}
+pub fn clear() { todo!("B-a §9.2 clear") }
 
 /// What the server last said; none before it said anything (an older server never does).
-pub fn current() -> Option<Features> {
-    FEATURES
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
+pub fn current() -> Option<Features> { todo!("B-a §9.2 current") }
 
 /// Take the server's `romevi:features` of one synchronisation; an older revision than the one
 /// held is dropped.
-pub fn receive(events: &[Event]) -> Result<(), Error> {
-    for event in events.iter().filter(|event| event.name == EVENT) {
-        let features = Features::parse(event.args.first().ok_or(Error::BadFrame)?)?;
-        let mut current = FEATURES.lock().unwrap_or_else(|error| error.into_inner());
-        if current
-            .as_ref()
-            .is_none_or(|previous| previous.revision <= features.revision)
-        {
-            *current = Some(features);
-        }
-    }
-    Ok(())
-}
+pub fn receive(events: &[Event]) -> Result<(), Error> { let _ = events; todo!("B-a §9.2 receive") }
 
 #[cfg(test)]
 mod tests {

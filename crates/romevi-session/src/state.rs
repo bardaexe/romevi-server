@@ -1108,32 +1108,7 @@ mod tests {
     use super::*;
     use crate::{DRIVER, action};
 
-    fn full() -> Transform {
-        Transform::new([1.0, -2.5, 30.25], 1.0)
-            .unwrap()
-            .with_action(Action {
-                velocity: [4.2, -1.0, 0.5],
-                gait: Gait::Sprint,
-                flags: action::JUMPING | action::AIMING,
-            })
-            .unwrap()
-            .with_model(0x6B13_B6B4_3F95_9856)
-            .with_ride(Some(Ride {
-                model: 0xdead_beef_1234,
-                seat: DRIVER,
-                position: [1.0, 2.0, 3.5],
-                rotation: [0.5, -2.25, 179.0],
-                velocity: [20.0, 0.0, -1.0],
-            }))
-            .unwrap()
-            .with_combat(Some(Combat {
-                weapon: 0x7F02_43FE,
-                health: 175,
-                max_health: 200,
-                aim: Some([10.0, 20.0, 1.5]),
-            }))
-            .unwrap()
-    }
+    fn full() -> Transform { todo!("B-a §16.3 full") }
 
     #[test]
     fn a_sample_survives_packing_within_its_quantum() {

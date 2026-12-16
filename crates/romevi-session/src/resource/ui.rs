@@ -135,48 +135,7 @@ pub struct UiEntry {
 
 /// Why a page's file path is refused. Looser than a script's path: pages come from web
 /// tooling, whose file names have capitals, spaces and other punctuation.
-pub fn check_path(path: &str) -> Result<(), PathProblem> {
-    let owned = || path.to_owned();
-    if path.len() > 192 {
-        return Err(PathProblem::TooLong(owned()));
-    }
-    if path.starts_with('@') {
-        return Err(PathProblem::OtherResource(owned()));
-    }
-    if let Some(c) = path
-        .chars()
-        .find(|c| c.is_control() || matches!(c, '\\' | ':' | '"' | '<' | '>' | '|' | '*' | '?'))
-    {
-        return Err(match c {
-            '*' | '?' => PathProblem::Wildcard(owned()),
-            _ => PathProblem::Character(owned(), c),
-        });
-    }
-    for part in path.split('/') {
-        if part.is_empty() {
-            return Err(PathProblem::Empty(owned()));
-        }
-        if part == "." || part == ".." {
-            return Err(PathProblem::Dots(owned()));
-        }
-        if part.ends_with('.') || part.ends_with(' ') {
-            return Err(PathProblem::TrailingDot(owned()));
-        }
-        let stem = part
-            .split('.')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_uppercase();
-        if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-            || (stem.len() == 4
-                && (stem.starts_with("COM") || stem.starts_with("LPT"))
-                && matches!(stem.as_bytes()[3], b'1'..=b'9'))
-        {
-            return Err(PathProblem::Device(owned()));
-        }
-    }
-    Ok(())
-}
+pub fn check_path(path: &str) -> Result<(), PathProblem> { let _ = path; todo!("B-a §6.1 check_path") }
 
 impl UiIndex {
     /// The index of `files` (path → bytes) shown through `page`.
@@ -198,13 +157,7 @@ impl UiIndex {
     }
 
     /// The bytes sent to players; their hash names this version of the page.
-    pub fn encode(&self) -> Result<Vec<u8>, Error> {
-        let bytes = serde_json::to_vec(self).map_err(|_| Error::BadFrame)?;
-        if bytes.len() > MAX_INDEX {
-            return Err(Error::BadFrame);
-        }
-        Ok(bytes)
-    }
+    pub fn encode(&self) -> Result<Vec<u8>, Error> { todo!("B-a §6.2 encode") }
 
     /// Read an index a server sent, refusing anything out of bounds.
     pub fn parse(bytes: &[u8]) -> Result<Self, Error> {

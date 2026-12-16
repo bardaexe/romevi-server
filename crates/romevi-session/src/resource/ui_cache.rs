@@ -67,12 +67,7 @@ pub struct Download {
 }
 
 impl UiCache {
-    pub fn new(home: &Path, server: &str) -> Result<Self, Error> {
-        // Beside the scripts' cache, not inside it: that one deletes what it does not know.
-        let root = home.join("server-pages").join(hash(server.as_bytes()));
-        fs::create_dir_all(&root)?;
-        Ok(Self { root })
-    }
+    pub fn new(home: &Path, server: &str) -> Result<Self, Error> { let _ = (home, server); todo!("B-a §7.1 new") }
 
     fn blob(&self, hash_: &str, size: usize) -> Option<Vec<u8>> {
         let path = self.root.join(hash_);

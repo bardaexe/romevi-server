@@ -24,230 +24,28 @@ use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
 };
-/// The most payload one datagram carries.
-pub const CHUNK: usize = 1000;
-/// The most datagrams one answer is split into.
-pub const MAX_PARTS: u8 = 9;
+pub const CHUNK: usize = 1000; // B-a §10.1
+pub const MAX_PARTS: u8 = 9; // B-a §10.1
 /// The header's size.
 pub const HEADER: usize = 8;
 /// The largest datagram of the lane: what a 1200-byte QUIC packet carries.
 pub const MAX_DATAGRAM: usize = HEADER + CHUNK;
-/// The lane of players' state.
-pub const MOTION: u8 = 0;
+pub const MOTION: u8 = 0; // B-a §10.1
 const RESPONSE: u8 = 1;
-/// One datagram of the lane, read or to write.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Packet<'a> {
-    pub lane: u8,
-    pub response: bool,
-    pub sequence: u32,
-    pub part: u8,
-    pub count: u8,
-    pub payload: &'a [u8],
-}
-impl Packet<'_> {
-    fn valid(&self) -> bool {
-        self.lane == MOTION
-            && self.sequence != 0
-            && self.count != 0
-            && self.count <= MAX_PARTS
-            && self.part < self.count
-            && self.payload.len() <= CHUNK
-    }
-}
-pub fn encode(packet: &Packet<'_>) -> Result<Vec<u8>, Error> {
-    if !packet.valid() {
-        return Err(Error::BadFrame);
-    }
-    let mut bytes = Vec::with_capacity(HEADER + packet.payload.len());
-    bytes.push(packet.lane);
-    bytes.push(if packet.response { RESPONSE } else { 0 });
-    bytes.extend_from_slice(&packet.sequence.to_le_bytes());
-    bytes.push(packet.part);
-    bytes.push(packet.count);
-    bytes.extend_from_slice(packet.payload);
-    Ok(bytes)
-}
-pub fn decode(bytes: &[u8]) -> Result<Packet<'_>, Error> {
-    if bytes.len() < HEADER || bytes.len() > MAX_DATAGRAM || bytes[1] > RESPONSE {
-        return Err(Error::BadFrame);
-    }
-    let packet = Packet {
-        lane: bytes[0],
-        response: bytes[1] == RESPONSE,
-        sequence: u32::from_le_bytes([bytes[2], bytes[3], bytes[4], bytes[5]]),
-        part: bytes[6],
-        count: bytes[7],
-        payload: &bytes[HEADER..],
-    };
-    if !packet.valid() {
-        return Err(Error::BadFrame);
-    }
-    Ok(packet)
-}
-struct Partial {
-    parts: Vec<Option<Vec<u8>>>,
-    started: Instant,
-}
-#[derive(Default)]
-pub struct Reassembly {
-    pending: BTreeMap<(u8, u32), Partial>,
-    delivered: [u32; 1],
-}
-impl Reassembly {
-    pub fn push(
-        &mut self,
-        packet: &Packet<'_>,
-        now: Instant,
-    ) -> Result<Option<(u8, Vec<u8>)>, Error> {
-        if !packet.response
-            || packet.lane > MOTION
-            || packet.count == 0
-            || packet.count > MAX_PARTS
-            || packet.part >= packet.count
-        {
-            return Err(Error::BadFrame);
-        }
-        let lane = usize::from(packet.lane);
-        if packet.sequence <= self.delivered[lane] {
-            return Ok(None);
-        }
-        self.pending.retain(|_, frame| {
-            now.saturating_duration_since(frame.started) < Duration::from_secs(1)
-        });
-        let key = (packet.lane, packet.sequence);
-        if !self.pending.contains_key(&key) && self.pending.len() >= 8 {
-            if let Some(old) = self.pending.keys().next().copied() {
-                self.pending.remove(&old);
-            }
-        }
-        let frame = self.pending.entry(key).or_insert_with(|| Partial {
-            parts: vec![None; usize::from(packet.count)],
-            started: now,
-        });
-        if frame.parts.len() != usize::from(packet.count) {
-            return Err(Error::BadFrame);
-        }
-        frame.parts[usize::from(packet.part)] = Some(packet.payload.to_vec());
-        if frame.parts.iter().any(Option::is_none) {
-            return Ok(None);
-        }
-        let bytes = frame
-            .parts
-            .iter()
-            .flatten()
-            .flat_map(|bytes| bytes.iter().copied())
-            .collect::<Vec<_>>();
-        if bytes.len() > crate::FRAME_LIMIT {
-            self.pending.remove(&key);
-            return Err(Error::BadFrame);
-        }
-        self.delivered[lane] = packet.sequence;
-        self.pending
-            .retain(|(kind, sequence), _| *kind != packet.lane || *sequence > packet.sequence);
-        Ok(Some((packet.lane, bytes)))
-    }
-}
-/// The game's side of the `MOTION` lane: numbering and spacing what it sends, matching answers
-/// to what was sent, and putting multi-part answers together. `Connection` carries its
-/// datagrams over QUIC.
-pub(crate) struct Lane {
-    sequence: [u32; 1],
-    next: [Instant; 1],
-    pending: BTreeMap<(u8, u32), Instant>,
-    reassembly: Reassembly,
-    /// Answers that arrived, oldest first, until taken.
-    received: Vec<Vec<u8>>,
-    heard: Instant,
-    spacing: Duration,
-}
-impl Lane {
-    pub(crate) fn new(now: Instant) -> Self {
-        Self {
-            sequence: [0; 1],
-            next: [now; 1],
-            pending: BTreeMap::new(),
-            reassembly: Reassembly::default(),
-            received: Vec::new(),
-            heard: now,
-            spacing: Duration::from_millis(50),
-        }
-    }
-    /// The answers that arrived since the last call, oldest first.
-    pub(crate) fn take(&mut self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut self.received)
-    }
-    /// The datagram that carries `frame` on `lane`, and its sequence; none while it is too
-    /// soon to send again.
-    pub(crate) fn outgoing(
-        &mut self,
-        lane: u8,
-        frame: &[u8],
-        now: Instant,
-    ) -> Result<Option<(u32, Vec<u8>)>, Error> {
-        let index = usize::from(lane);
-        if index >= 1 || frame.len() > CHUNK {
-            return Err(Error::BadFrame);
-        }
-        if now < self.next[index] {
-            return Ok(None);
-        }
-        if now.saturating_duration_since(self.heard) > Duration::from_millis(500) {
-            self.spacing = Duration::from_millis(500);
-        }
-        self.next[index] = now + self.spacing;
-        self.sequence[index] = self.sequence[index].checked_add(1).ok_or(Error::BadFrame)?;
-        let sequence = self.sequence[index];
-        let bytes = encode(&Packet {
-            lane,
-            response: false,
-            sequence,
-            part: 0,
-            count: 1,
-            payload: frame,
-        })?;
-        Ok(Some((sequence, bytes)))
-    }
-    /// What became of the datagram [`Lane::outgoing`] made: `delivered` when it was queued.
-    /// Only a datagram that went out waits for its answer, and none waits longer than 3 seconds.
-    pub(crate) fn sent(&mut self, lane: u8, sequence: u32, delivered: bool, now: Instant) {
-        if delivered {
-            self.pending.insert((lane, sequence), now);
-        }
-        self.pending
-            .retain(|_, sent| now.saturating_duration_since(*sent) < Duration::from_secs(3));
-    }
-    /// A datagram that arrived. One that is not an answer to something this game sent (or not
-    /// readable) is ignored; a complete answer is kept until taken.
-    pub(crate) fn incoming(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> {
-        let Ok(packet) = decode(bytes) else {
-            return Ok(());
-        };
-        if !packet.response {
-            return Ok(());
-        }
-        let Some(sent) = self.pending.get(&(packet.lane, packet.sequence)).copied() else {
-            return Ok(());
-        };
-        if let Some((lane, bytes)) = self.reassembly.push(&packet, now)? {
-            self.pending.remove(&(packet.lane, packet.sequence));
-            self.heard = now;
-            self.spacing = (now.saturating_duration_since(sent) * 2)
-                .clamp(Duration::from_millis(50), Duration::from_millis(500));
-            if lane != MOTION {
-                return Err(Error::BadFrame);
-            }
-            if self.received.len() == 64 {
-                self.received.remove(0);
-            }
-            self.received.push(bytes);
-        }
-        Ok(())
-    }
-}
+#[derive(Debug, PartialEq, Eq)] pub struct Packet<'a> { pub lane: u8, pub response: bool, pub sequence: u32, pub part: u8, pub count: u8, pub payload: &'a [u8], } // B-a §10.2 Packet
+pub fn encode(packet: &Packet<'_>) -> Result<Vec<u8>, Error> { let _ = packet; todo!("B-a §10.3 encode") }
+pub fn decode(bytes: &[u8]) -> Result<Packet<'_>, Error> { let _ = bytes; todo!("B-a §10.4 decode") }
+pub(crate) struct Lane { _todo: () } // B-a §10.6 Lane
+impl Lane { // B-a stub
+    pub(crate) fn new(now: Instant) -> Self { let _ = now; todo!("B-a §10.6 new") }
+    pub(crate) fn take(&mut self) -> Vec<Vec<u8>> { todo!("B-a §10.6 take") }
+    pub(crate) fn outgoing(&mut self, lane: u8, frame: &[u8], now: Instant) -> Result<Option<(u32, Vec<u8>)>, Error> { let _ = (lane, frame, now); todo!("B-a §10.6 outgoing") }
+    pub(crate) fn sent(&mut self, lane: u8, sequence: u32, delivered: bool, now: Instant) { let _ = (lane, sequence, delivered, now); todo!("B-a §10.6 sent") }
+    pub(crate) fn incoming(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> { let _ = (bytes, now); todo!("B-a §10.6 incoming") }
+} // B-a stub
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::*; // B-a stub
     #[test]
     fn the_header_is_eight_bytes_and_every_field_is_checked() {
         let bytes = encode(&Packet {
@@ -354,42 +152,6 @@ mod tests {
             .unwrap();
         assert!(lane.take().is_empty());
     }
-    #[test]
-    fn loss_reordering_and_replay_cannot_replace_newer_complete_state() {
-        let now = Instant::now();
-        let mut assembly = Reassembly::default();
-        let packet = |sequence, part, payload: &'static [u8]| Packet {
-            lane: MOTION,
-            response: true,
-            sequence,
-            part,
-            count: 2,
-            payload,
-        };
-        assert!(assembly.push(&packet(1, 1, b"old"), now).unwrap().is_none());
-        assert!(
-            assembly
-                .push(&packet(2, 1, b"state"), now)
-                .unwrap()
-                .is_none()
-        );
-        assert_eq!(
-            assembly.push(&packet(2, 0, b"new "), now).unwrap(),
-            Some((MOTION, b"new state".to_vec()))
-        );
-        assert!(
-            assembly
-                .push(&packet(1, 0, b"stale "), now)
-                .unwrap()
-                .is_none()
-        );
-        assert!(
-            assembly
-                .push(&packet(2, 0, b"new "), now)
-                .unwrap()
-                .is_none()
-        );
-    }
 
     /// A view of nine parts, answered to every sync over QUIC datagrams on a link that loses
     /// 10 % and reorders: each one the game takes is whole and newer than the last.
@@ -475,4 +237,4 @@ mod tests {
         assert!(newest > 0);
         assert!(network.traffic().dropped > 0);
     }
-}
+} // B-a stub
