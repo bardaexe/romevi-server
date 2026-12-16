@@ -272,3 +272,20 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-quic/src/endpoint.rs` (`Endpoint::{insert, adopt}`, `State::{incoming, refuse, forget_ip, expire}`) | `romevi-quic/src/endpoint/accept.rs` |
 | `romevi-quic/src/endpoint.rs` (`State::{rebind, timeout, send, send_transmit, watch_writable, retry_blocked, receive, datagram}`) | `romevi-quic/src/endpoint/socket.rs` |
 | `romevi-quic/src/endpoint.rs` (`State::{drive, drive_one, transmit_all, endpoint_events, events}`) | `romevi-quic/src/endpoint/drive.rs` |
+| `romevi-game/src/image.rs` | `romevi-game/src/image/image.rs` |
+| `romevi-game/src/memory.rs` | `romevi-game/src/image/memory.rs` |
+| `romevi-game/src/guard.rs` | `romevi-game/src/image/guard.rs` |
+| `romevi-game/src/lock.rs` | `romevi-game/src/image/lock.rs` |
+| `romevi-game/src/repair.rs` | `romevi-game/src/image/repair.rs` |
+| `romevi-game/src/script.rs` | `romevi-game/src/script/script.rs` |
+| `romevi-game/src/frame.rs` | `romevi-game/src/script/frame.rs` |
+| `romevi-game/src/story.rs` | `romevi-game/src/script/story.rs` |
+| `romevi-game/src/holds.rs` | `romevi-game/src/script/holds.rs` |
+| `romevi-game/src/pools.rs` | `romevi-game/src/entities/pools.rs` |
+| `romevi-game/src/player.rs` | `romevi-game/src/entities/player.rs` |
+| `romevi-game/src/spawn.rs` (module doc, the shared types) | `romevi-game/src/entities/spawn/mod.rs` |
+| `romevi-game/src/spawn.rs` (the create and give tasks, tokens, strong handles, progress) | `romevi-game/src/entities/spawn/create.rs` |
+| `romevi-game/src/spawn.rs` (ped cells, the give request, the animation block) | `romevi-game/src/entities/spawn/peds.rs` |
+| `romevi-game/src/spawn.rs` (vehicle cells) | `romevi-game/src/entities/spawn/vehicles.rs` |
+| `romevi-game/src/spawn.rs` (object cells) | `romevi-game/src/entities/spawn/objects.rs` |
+| `romevi-game/src/spawn.rs` (tests) | `romevi-game/src/entities/spawn/tests.rs` |

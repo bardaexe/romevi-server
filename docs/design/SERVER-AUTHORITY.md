@@ -304,7 +304,7 @@ Scope and order only. Each phase is playable by itself.
 binary views with deltas and interest (`romevi-session/src/state/`,
 `romevi-server/src/views.rs`; players enter at 250 m and leave at 275 m, pair by pair),
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
-creation natives (`romevi-game/src/spawn.rs`, `romevi-client/src/others.rs`), clock, weather,
+creation natives (`romevi-game/src/entities/spawn/`, `romevi-client/src/others.rs`), clock, weather,
 population convars and police off (`romevi-client/src/world.rs`), and telemetry to the portal
 (`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
 the game: see `docs/framework/README.md` and GAME.md.

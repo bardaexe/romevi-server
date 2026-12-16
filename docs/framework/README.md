@@ -145,7 +145,7 @@ interpolated between views and extrapolated at most 250 ms when one is late
 Each player in the view gets a **stand-in** in this game (`romevi-client/src/others.rs`): a ped
 of their model (the story player's when it does not load), made when they come into range and
 deleted when they leave it. The game has no `CREATE_PED`; stand-ins are made through the async
-creation natives the game's own scripts use (`romevi-game/src/spawn.rs`, the recipe vicehook
+creation natives the game's own scripts use (`romevi-game/src/entities/spawn/`, the recipe vicehook
 found, see [GAME.md](GAME.md#making-peds-and-vehicles)). A stand-in is the framework's: a
 mission entity that ignores the world's events, keeps its task, does not ragdoll and is
 invincible, so the local game does not hurt it on its own. Within 3 m of where its player is it
@@ -269,7 +269,7 @@ in the door system).
   once its dictionary is loaded; a target out of this game's reach waits), says when a go-to,
   getting in, getting out or an animation ended (`ped.task`), and reports position, heading,
   velocity, health and death. Weapon (given with the game's give task,
-  `VI_GIVE_ITEM_TO_PED_ASYNC` through `romevi-game/src/spawn.rs`, then
+  `VI_GIVE_ITEM_TO_PED_ASYNC` through `romevi-game/src/entities/spawn/`, then
   `SET_CURRENT_PED_WEAPON`), group (`SET_PED_RELATIONSHIP_GROUP_HASH`), maximum health and
   freezing are applied to every copy; the server's relationship table (`romevi:relationships`) with `SET_RELATIONSHIP_BETWEEN_GROUPS`.
   A ped seated by the server is put in the vehicle's copy (`SET_PED_INTO_VEHICLE`).
@@ -278,7 +278,7 @@ in the door system).
   claimed (`crate::hits`); a ped's claim goes out as `fight.shot` with `shooter`, from where the
   ped was. A `romevi:damage` whose target is a ped's id sets that ped's health here, or kills it.
 - **Objects.** A prop's copy is made with the game's object creation (`VI_CREATE_OBJECT_ASYNC`
-  through `romevi-game/src/spawn.rs`, as stand-ins are); a physical one this game simulates is
+  through `romevi-game/src/entities/spawn/`, as stand-ins are); a physical one this game simulates is
   reported, the others are put where the views have them. A door is the door system's: views
   carry the server's hash for it (of its resource's name and the name the resource gave it in
   `Door.Add(name, model, position)`) beside its model and place. This build has no door system
@@ -309,7 +309,7 @@ hiding pickups.
 
 ## Shared streets
 
-Phase 5 (`romevi-client/src/streets.rs`, `census.rs`; `romevi-game/src/pools.rs`; the server's
+Phase 5 (`romevi-client/src/streets.rs`, `census.rs`; `romevi-game/src/entities/pools.rs`; the server's
 `streets.rs`). The game's own population fills the streets, and the server shares it: two
 players together see one crowd.
 
@@ -672,20 +672,20 @@ array), its arguments laid out
 as the script VM lays them out (an entity and a vector two cells each; a pointer parameter only
 ever a string or a buffer made here, never a number the server sent; a number for a one-cell
 `int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use), its
-handler checked to identify itself, and called under a guard (`romevi-game/src/guard.rs`). A
-native that faults may hold the game's native lock (`romevi-game/src/lock.rs`), and then no native
+handler checked to identify itself, and called under a guard (`romevi-game/src/image/guard.rs`). A
+native that faults may hold the game's native lock (`romevi-game/src/image/lock.rs`), and then no native
 could run again and the game would freeze, so after any fault the game ends at once
 (`crate::fatal::end`): `framework.log` names the resource, the native with its arguments, the
 fault and whether the lock was still held, the server is told, and the launcher shows the player
 a short reason. Where the lock is read is checked once, on the first framework frame: the lock is
 taken through the game's own function, and its owner compared with this thread's index as read
 (TLS slot 13, named by the game's own loader stub). `GET_CLOSEST_VEHICLE`'s own fault near a
-vehicle without a seat component is repaired in the game (`romevi-game/src/repair.rs`). What it returned, or why
+vehicle without a seat component is repaired in the game (`romevi-game/src/image/repair.rs`). What it returned, or why
 it failed, goes back with the next `PUSH` when the server asked for an answer.
 
 The memory involved is fixed. A 32-bit number can only point below 4 GiB, and before each call
 the game asks Windows whether it points into memory in use there, and refuses it if so
-(`romevi-game/src/memory.rs`). The low 4 GiB are not reserved up front: the game allocates
+(`romevi-game/src/image/memory.rs`). The low 4 GiB are not reserved up front: the game allocates
 there itself. Each call, the server's, the in-game functions' and the framework's own, is laid
 out in one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
 (`romevi_session::natives::Scratch`); it fits the largest call the table allows. Should it run
