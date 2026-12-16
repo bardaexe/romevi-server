@@ -55,7 +55,7 @@ static INPUT: Mutex<Option<Input>> = Mutex::new(None);
 /// sees it, each report an in-game function sends the server, and the keys a page let go of.
 pub fn keys_log() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var(crate::settings::KEYS_LOG).as_deref() == Ok("1"))
+    *ON.get_or_init(|| std::env::var(crate::platform::settings::KEYS_LOG).as_deref() == Ok("1"))
 }
 
 /// The runtime's input poll (`romevi_input_v1`): `keys` held, as it gives them. `blocked`: the

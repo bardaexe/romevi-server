@@ -109,7 +109,7 @@ There is no single player and no in-game server browser: the game only ever star
 A game that is not on its server (the join failed, or the server or the launcher was lost for
 good) does not go on alone: at its next frame it tells the launcher why
 (`{"op":"offline","reason":…}`, the game's last request on the pipe), which shows it, and closes
-with exit code 69 (`romevi-client/src/fatal.rs`).
+with exit code 69 (`romevi-client/src/platform/fatal.rs`).
 
 The server owns the session: it orders, the game carries out and answers, and the game never
 asks the server to run anything. A server is not trusted with the player's computer. Both
@@ -690,7 +690,7 @@ there itself. Each call, the server's, the in-game functions' and the framework'
 out in one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
 (`romevi_session::natives::Scratch`); it fits the largest call the table allows. Should it run
 out anyway, the game tells the server which resource and native it was running (`game.ended`),
-leaves, and closes with exit code 70, rather than drop calls (`romevi-client/src/fatal.rs`).
+leaves, and closes with exit code 70, rather than drop calls (`romevi-client/src/platform/fatal.rs`).
 
 ## In-game functions
 

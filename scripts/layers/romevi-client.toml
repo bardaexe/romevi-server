@@ -35,14 +35,11 @@ lib = "attach"
 blasts = "combat/blasts"
 census = "game/census"
 compose = "pages/compose"
-fatal = "platform/fatal"
 features = "frame/schedule"
 fight = "combat/fight"
 hits = "combat/hits"
 indoors = "world/indoors"
-launcher = "platform/launcher"
 local = "game/local"
-log = "platform/log"
 notice = "pages/notice"
 nui = "pages/host"
 objects = "world/objects"
@@ -53,8 +50,6 @@ profile_prompt = "pages/profile_prompt"
 reconnect = "net/reconnect"
 scripts = "ingame/scripts"
 session = "net/session"
-settings = "platform/settings"
-storage = "platform/storage"
 streets = "world/streets"
 telemetry = "net/telemetry"
 ui = "gameui"
@@ -64,7 +59,7 @@ world = "world/spawn"
 # The environment is read in one place.
 [[forbidden]]
 paths = ["src/**"]
-except = ["src/platform/settings.rs", "src/platform/launcher.rs", "src/attach/*", "src/settings.rs", "src/launcher.rs", "src/attach.rs"]
+except = ["src/platform/settings.rs", "src/platform/launcher.rs", "src/attach/*"]
 words = ["env::var", "env::var_os"]
 
 [known]

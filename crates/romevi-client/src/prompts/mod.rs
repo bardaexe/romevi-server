@@ -314,7 +314,7 @@ fn switch(name: &str) -> bool {
 /// runtime's prompts.
 pub fn install(image: &Image) {
     let trace = switch(hooks::TRACE);
-    let on = switch(crate::settings::KEY_PROMPTS);
+    let on = switch(crate::platform::settings::KEY_PROMPTS);
     if !on && !trace {
         tracing::info!("prompts: off (ROMEVI_KEY_PROMPTS=0); the runtime's prompts stay");
         return;

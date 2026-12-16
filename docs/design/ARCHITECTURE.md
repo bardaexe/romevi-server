@@ -216,4 +216,11 @@ Filled in as code moves; parked branches are ported by it.
 
 | Old | New |
 |---|---|
-| (nothing moved yet) | |
+| `romevi-client/src/attach.rs` (the four entry points) | `romevi-client/src/attach/exports.rs` |
+| `romevi-client/src/attach.rs` (`attach`, `dll_dir`) | `romevi-client/src/attach/setup.rs` |
+| `romevi-client/src/attach.rs` (`Tick`, `TICK`, `tick`) | `romevi-client/src/attach/tick.rs` |
+| `romevi-client/src/settings.rs` | `romevi-client/src/platform/settings.rs` (`romevi_client::settings` kept) |
+| `romevi-client/src/storage.rs` | `romevi-client/src/platform/storage.rs` (`romevi_client::storage` kept) |
+| `romevi-client/src/launcher.rs` | `romevi-client/src/platform/launcher.rs` (`romevi_client::launcher` kept) |
+| `romevi-client/src/log.rs` | `romevi-client/src/platform/log.rs` |
+| `romevi-client/src/fatal.rs` | `romevi-client/src/platform/fatal.rs` |

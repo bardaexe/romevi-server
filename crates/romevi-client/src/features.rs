@@ -36,12 +36,12 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // Not on the server (the join failed, or the server or the launcher was lost): the game
     // closes rather than going on alone, and the launcher says why.
     if let crate::session::Status::Offline(reason) = session.status() {
-        crate::fatal::offline(&reason);
+        crate::platform::fatal::offline(&reason);
     }
     // Still not back on the server well after the reconnect window, with the session thread held
     // up by a try: the game closes all the same.
     if crate::reconnect::overdue(Instant::now()) {
-        crate::fatal::offline(crate::reconnect::LOST);
+        crate::platform::fatal::offline(crate::reconnect::LOST);
     }
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.

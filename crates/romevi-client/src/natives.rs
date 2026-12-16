@@ -21,7 +21,7 @@
 //!
 //! Every call, the server's, the Lua scripts' and the framework's own, is laid out in one
 //! fixed arena for the game ([`Scratch`] over a `romevi_game::memory::Arena`, [`MEMORY`]),
-//! emptied after each. If it ever runs out anyway, the game ends ([`crate::fatal`]) rather
+//! emptied after each. If it ever runs out anyway, the game ends ([`crate::platform::fatal`]) rather
 //! than drop calls.
 
 use std::cell::{Cell, RefCell};
@@ -218,7 +218,7 @@ pub(crate) fn native_fault(
     let call = CALLING
         .with(Cell::get)
         .map(|(native, args)| unsafe { described(&*native, &*args) });
-    crate::fatal::end(fault_ending(&running(), id, call, fault, held))
+    crate::platform::fatal::end(fault_ending(&running(), id, call, fault, held))
 }
 
 /// The longest argument list a fault's message shows, in characters.
@@ -263,7 +263,7 @@ fn fault_ending(
     call: Option<String>,
     fault: romevi_game::guard::Fault,
     held: romevi_game::lock::Held,
-) -> crate::fatal::Ending {
+) -> crate::platform::fatal::Ending {
     let native = match id {
         Some(id) => natives::table()
             .by_hash(id)
@@ -280,7 +280,7 @@ fn fault_ending(
             "whether it still held the game's native lock could not be read"
         }
     };
-    crate::fatal::Ending {
+    crate::platform::fatal::Ending {
         reason: format!(
             "native {call}, run by {resource}, failed in the game with {fault}; {lock}. A native \
              that fails can leave the game's native lock held, and then no native (the game's \
@@ -307,11 +307,11 @@ pub(crate) enum Failed {
     /// The call is refused, or the native faulted: the reason, naming the native.
     Refused(String),
     /// The game's memory for natives is gone: going on would mean dropping calls.
-    Fatal(crate::fatal::Ending),
+    Fatal(crate::platform::fatal::Ending),
 }
 
 fn ending(resource: &str, native: &natives::Native, why: impl std::fmt::Display) -> Failed {
-    Failed::Fatal(crate::fatal::Ending {
+    Failed::Fatal(crate::platform::fatal::Ending {
         reason: format!(
             "ROME VI ran out of memory for natives while {resource} ran {}: {why}",
             native.name
@@ -362,7 +362,7 @@ pub(crate) fn execute_in(
 }
 
 /// Run `native` for `resource` now: checked, laid out in the call memory, called in the game.
-/// If the memory for natives runs out, the game ends here ([`crate::fatal::end`]).
+/// If the memory for natives runs out, the game ends here ([`crate::platform::fatal::end`]).
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
@@ -403,7 +403,7 @@ pub(crate) unsafe fn execute(
     match outcome {
         Ok(results) => Ok(results),
         Err(Failed::Refused(why)) => Err(why),
-        Err(Failed::Fatal(ending)) => crate::fatal::end(ending),
+        Err(Failed::Fatal(ending)) => crate::platform::fatal::end(ending),
     }
 }
 

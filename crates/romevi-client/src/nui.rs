@@ -598,7 +598,7 @@ struct Nui {
 
 /// Whether the host keeps strict handle checks: the player's switch, on unless it says `0`.
 fn strict_handles() -> bool {
-    std::env::var(crate::settings::PAGES_STRICT_HANDLES).as_deref() != Ok("0")
+    std::env::var(crate::platform::settings::PAGES_STRICT_HANDLES).as_deref() != Ok("0")
 }
 
 // SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.

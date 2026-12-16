@@ -20,7 +20,7 @@
 //!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]).
 //!
 //! Back on, the notice goes. When the window is over, or the server removed the player (a kick,
-//! a ban), the game closes as it does whenever it is not on the server (`crate::fatal::offline`).
+//! a ban), the game closes as it does whenever it is not on the server (`crate::platform::fatal::offline`).
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
