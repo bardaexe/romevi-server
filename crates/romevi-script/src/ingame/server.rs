@@ -136,6 +136,12 @@ pub(crate) fn primitives(
     primitives: &mlua::Table,
     name: &str,
 ) -> mlua::Result<()> {
+    function_calls(resource, primitives, name)?;
+    group_task_and_keys(resource, primitives)
+}
+
+/// `fnJoined`, `fnDefine`, `fnStart`, `fnEveryone`, `fnSend` and `fnCancel`.
+fn function_calls(resource: &Resource, primitives: &mlua::Table, name: &str) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     primitives.set(
@@ -188,6 +194,12 @@ pub(crate) fn primitives(
             Ok(())
         })?,
     )?;
+    Ok(())
+}
+
+/// `fnGroupTask` and `keyCode`.
+fn group_task_and_keys(resource: &Resource, primitives: &mlua::Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     primitives.set(
         "fnGroupTask",

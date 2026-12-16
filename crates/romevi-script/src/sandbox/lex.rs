@@ -46,6 +46,43 @@ fn long_end(bytes: &[u8], at: usize, level: usize) -> usize {
     bytes.len()
 }
 
+/// Where the number starting at `i` ends: digits, hex, fractions and exponents (with their
+/// sign). `3..x` is 3, then `..`.
+fn number_end(bytes: &[u8], mut i: usize) -> usize {
+    let hex = bytes[i..].starts_with(b"0x") || bytes[i..].starts_with(b"0X");
+    i += 1;
+    while i < bytes.len() {
+        let exponent = match bytes[i - 1] {
+            b'e' | b'E' => !hex,
+            b'p' | b'P' => hex,
+            _ => false,
+        };
+        if bytes[i].is_ascii_alphanumeric()
+            || (bytes[i] == b'.' && bytes.get(i + 1) != Some(&b'.'))
+            || (matches!(bytes[i], b'+' | b'-') && exponent)
+        {
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    i
+}
+
+/// Where the quoted string starting at `i` ends: past its closing quote, or at the line's end.
+fn quoted_end(bytes: &[u8], mut i: usize) -> usize {
+    let quote = bytes[i];
+    i += 1;
+    while i < bytes.len() && bytes[i] != quote && bytes[i] != b'\n' {
+        i += if bytes[i] == b'\\' { 2 } else { 1 };
+    }
+    i = i.min(bytes.len());
+    if bytes.get(i) == Some(&quote) {
+        i += 1;
+    }
+    i
+}
+
 /// The words of Lua source, comments and spaces left out.
 pub(crate) fn tokens(source: &str) -> Vec<Token> {
     let bytes = source.as_bytes();
@@ -76,34 +113,10 @@ pub(crate) fn tokens(source: &str) -> Vec<Token> {
         } else if byte.is_ascii_digit()
             || (byte == b'.' && bytes.get(i + 1).is_some_and(u8::is_ascii_digit))
         {
-            // Digits, hex, fractions and exponents (with their sign). `3..x` is 3, then `..`.
-            let hex = bytes[i..].starts_with(b"0x") || bytes[i..].starts_with(b"0X");
-            i += 1;
-            while i < bytes.len() {
-                let exponent = match bytes[i - 1] {
-                    b'e' | b'E' => !hex,
-                    b'p' | b'P' => hex,
-                    _ => false,
-                };
-                if bytes[i].is_ascii_alphanumeric()
-                    || (bytes[i] == b'.' && bytes.get(i + 1) != Some(&b'.'))
-                    || (matches!(bytes[i], b'+' | b'-') && exponent)
-                {
-                    i += 1;
-                } else {
-                    break;
-                }
-            }
+            i = number_end(bytes, i);
             Kind::Number
         } else if byte == b'"' || byte == b'\'' {
-            i += 1;
-            while i < bytes.len() && bytes[i] != byte && bytes[i] != b'\n' {
-                i += if bytes[i] == b'\\' { 2 } else { 1 };
-            }
-            i = i.min(bytes.len());
-            if bytes.get(i) == Some(&byte) {
-                i += 1;
-            }
+            i = quoted_end(bytes, i);
             Kind::Text
         } else if let Some(level) = long_bracket(bytes, i) {
             i = long_end(bytes, i, level);

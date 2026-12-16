@@ -162,6 +162,13 @@ pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<Stri
 
 /// Hooks, threads, timers and events.
 pub(super) fn threads(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    listen_and_spawn(resource, primitives)?;
+    timer_calls(resource, primitives)?;
+    emit_and_debug(resource, primitives)
+}
+
+/// `listen` and `spawn`.
+fn listen_and_spawn(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     primitives.set(
@@ -191,6 +198,12 @@ pub(super) fn threads(resource: &Resource, primitives: &Table) -> mlua::Result<(
             Ok(true)
         })?,
     )?;
+    Ok(())
+}
+
+/// `timer`, `cancelTimer`, `timerActive` and `now`.
+fn timer_calls(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     primitives.set(
         "timer",
@@ -237,6 +250,12 @@ pub(super) fn threads(resource: &Resource, primitives: &Table) -> mlua::Result<(
             i64::try_from(lock(&state)?.now.as_millis()).map_err(mlua::Error::external)
         })?,
     )?;
+    Ok(())
+}
+
+/// `emit` and `debug`.
+fn emit_and_debug(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     primitives.set(
         "emit",

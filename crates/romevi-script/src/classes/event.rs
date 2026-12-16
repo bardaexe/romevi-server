@@ -72,40 +72,18 @@ pub(super) fn fire_in(
         {
             continue;
         }
-        let thread = lua.create_thread(entry.get::<Function>("fn")?)?;
-        if nowait {
-            primitives.set("stopping", true)?;
-        } else {
-            waitable(lua, &thread)?;
-        }
-        let result = resource.vm.resume(&thread, args.clone());
-        if nowait {
-            primitives.set("stopping", false)?;
-        }
+        let (thread, result) = run_entry(resource, &primitives, &entry, args.clone(), nowait)?;
         match result {
             Err(error) => errors.push(crate::failure::with_traceback(owner, id, &error)),
-            Ok(values) if thread.status() == ThreadStatus::Resumable => {
-                if nowait {
-                    errors.push(format!("{owner}/{id}: its handlers cannot wait"));
-                    continue;
-                }
-                if single {
-                    entry.set("thread", thread.clone())?;
-                }
-                if let Err(error) = keep_waiting(&resource.state, thread, &values) {
-                    errors.push(crate::failure::in_handler(owner, id, &error));
-                } else if asks {
-                    let mut state = lock(&resource.state)?;
-                    if state.outgoing.len() < crate::runtime::RESOURCE_QUEUE {
-                        state.outgoing.push_back(Outbound::Debug {
-                            resource: owner.to_owned(),
-                            message: format!(
-                                "{id}: a handler waited before it answered, so it allowed"
-                            ),
-                        });
-                    }
-                }
-            }
+            Ok(values) if thread.status() == ThreadStatus::Resumable => waited(
+                resource,
+                (owner, id),
+                &entry,
+                thread,
+                &values,
+                (asks, single, nowait),
+                errors,
+            )?,
             Ok(values) => {
                 if asks && matches!(values.front(), Some(Value::Boolean(false))) {
                     refused = true;
@@ -114,6 +92,60 @@ pub(super) fn fire_in(
         }
     }
     Ok(refused)
+}
+
+/// Runs one handler on its own thread; a hook that may not wait runs it as if stopping.
+fn run_entry(
+    resource: &Resource,
+    primitives: &Table,
+    entry: &Table,
+    args: MultiValue,
+    nowait: bool,
+) -> mlua::Result<(Thread, mlua::Result<MultiValue>)> {
+    let lua = &resource.vm.lua;
+    let thread = lua.create_thread(entry.get::<Function>("fn")?)?;
+    if nowait {
+        primitives.set("stopping", true)?;
+    } else {
+        waitable(lua, &thread)?;
+    }
+    let result = resource.vm.resume(&thread, args);
+    if nowait {
+        primitives.set("stopping", false)?;
+    }
+    Ok((thread, result))
+}
+
+/// A handler that waited: kept waiting (and, for a single hook, kept as its entry's thread);
+/// a hook that may not wait or that asks says so.
+fn waited(
+    resource: &Resource,
+    (owner, id): (&str, &str),
+    entry: &Table,
+    thread: Thread,
+    values: &MultiValue,
+    (asks, single, nowait): (bool, bool, bool),
+    errors: &mut Vec<String>,
+) -> mlua::Result<()> {
+    if nowait {
+        errors.push(format!("{owner}/{id}: its handlers cannot wait"));
+        return Ok(());
+    }
+    if single {
+        entry.set("thread", thread.clone())?;
+    }
+    if let Err(error) = keep_waiting(&resource.state, thread, values) {
+        errors.push(crate::failure::in_handler(owner, id, &error));
+    } else if asks {
+        let mut state = lock(&resource.state)?;
+        if state.outgoing.len() < crate::runtime::RESOURCE_QUEUE {
+            state.outgoing.push_back(Outbound::Debug {
+                resource: owner.to_owned(),
+                message: format!("{id}: a handler waited before it answered, so it allowed"),
+            });
+        }
+    }
+    Ok(())
 }
 
 impl Runtime {

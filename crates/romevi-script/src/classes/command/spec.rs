@@ -258,6 +258,18 @@ impl CommandSpec {
             };
             parsed.options.insert(key.to_owned(), value);
         }
+        self.check_args(&parsed, &is_player, &usage)?;
+        Ok(parsed)
+    }
+
+    /// Whether the words fill the parameters: enough of them, not too many, each of its kind
+    /// and among its choices.
+    fn check_args(
+        &self,
+        parsed: &Parsed,
+        is_player: &impl Fn(u64) -> bool,
+        usage: &impl Fn() -> String,
+    ) -> Result<(), String> {
         let required = self.params.iter().filter(|p| !p.optional).count();
         if parsed.args.len() < required {
             let missing = &self.params[parsed.args.len()];
@@ -270,7 +282,7 @@ impl CommandSpec {
             let fits = match param.kind {
                 ParamKind::Number => arg.parse::<f64>().is_ok_and(f64::is_finite),
                 ParamKind::Integer => arg.parse::<i64>().is_ok(),
-                ParamKind::Player => arg.parse::<u64>().is_ok_and(&is_player),
+                ParamKind::Player => arg.parse::<u64>().is_ok_and(is_player),
                 ParamKind::Boolean => matches!(
                     arg.to_ascii_lowercase().as_str(),
                     "true" | "false" | "on" | "off" | "yes" | "no" | "1" | "0"
@@ -297,7 +309,7 @@ impl CommandSpec {
                 ));
             }
         }
-        Ok(parsed)
+        Ok(())
     }
 }
 

@@ -250,6 +250,18 @@ pub(crate) fn primitives(
     registry: ExportRegistry,
     budget: Arc<AtomicUsize>,
 ) -> mlua::Result<()> {
+    own_exports(primitives, lua, owner, &registry)?;
+    call_export(primitives, lua, &registry, &budget)?;
+    resumed_exports(primitives, lua, registry, budget)
+}
+
+/// `export`, `exportNames` and `ownExport`.
+fn own_exports(
+    primitives: &Table,
+    lua: &Lua,
+    owner: &str,
+    registry: &ExportRegistry,
+) -> mlua::Result<()> {
     let (exports, name) = (registry.clone(), owner.to_owned());
     primitives.set(
         "export",
@@ -289,7 +301,17 @@ pub(crate) fn primitives(
                 .and_then(|endpoint| endpoint.functions.get(&export).cloned()))
         })?,
     )?;
-    let (exports, limit) = (registry.clone(), Arc::clone(&budget));
+    Ok(())
+}
+
+/// `callExport`.
+fn call_export(
+    primitives: &Table,
+    lua: &Lua,
+    registry: &ExportRegistry,
+    budget: &Arc<AtomicUsize>,
+) -> mlua::Result<()> {
+    let (exports, limit) = (registry.clone(), Arc::clone(budget));
     primitives.set(
         "callExport",
         lua.create_function(
@@ -328,6 +350,16 @@ pub(crate) fn primitives(
             },
         )?,
     )?;
+    Ok(())
+}
+
+/// `resumeExport` and `abandonExport`.
+fn resumed_exports(
+    primitives: &Table,
+    lua: &Lua,
+    registry: ExportRegistry,
+    budget: Arc<AtomicUsize>,
+) -> mlua::Result<()> {
     let exports = registry.clone();
     primitives.set(
         "resumeExport",

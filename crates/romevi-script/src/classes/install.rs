@@ -131,29 +131,7 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     let lua = &resource.vm.lua;
     let primitives = lua.create_table()?;
     lua.set_named_registry_value(PRIMITIVES, &primitives)?;
-    let waiting = lua.create_table()?;
-    let weak = lua.create_table()?;
-    weak.set("__mode", "k")?;
-    waiting.set_metatable(Some(weak))?;
-    lua.set_named_registry_value(WAITING, &waiting)?;
-    primitives.set("waiting", waiting)?;
-    let mark = lua.create_table()?;
-    lua.set_named_registry_value(MARK, &mark)?;
-    primitives.set("mark", mark)?;
-    let hooks = lua.create_table()?;
-    lua.set_named_registry_value(HOOKS, &hooks)?;
-    primitives.set("hooks", hooks)?;
-    primitives.set("name", context.name)?;
-    primitives.set("stopping", false)?;
-    primitives.set("where", lua.create_function(caller)?)?;
-    primitives.set("traceback", lua.create_function(traceback)?)?;
-    primitives.set(
-        "transfer",
-        lua.create_function(|lua, (outward, inward): (Function, Function)| {
-            lua.set_named_registry_value(OUTWARD, outward)?;
-            lua.set_named_registry_value(INWARD, inward)
-        })?,
-    )?;
+    core(lua, &primitives, context.name)?;
     primitives.set("quiet", crate::failure::QUIET)?;
     part(lua, "the core's threads", || threads(resource, &primitives))?;
     part(lua, "the core's server", || {
@@ -197,6 +175,34 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             Arc::clone(&context.budget),
         )
     })
+}
+
+/// The registry's tables and the core's own fields: what every part below reads.
+fn core(lua: &Lua, primitives: &Table, name: &str) -> mlua::Result<()> {
+    let waiting = lua.create_table()?;
+    let weak = lua.create_table()?;
+    weak.set("__mode", "k")?;
+    waiting.set_metatable(Some(weak))?;
+    lua.set_named_registry_value(WAITING, &waiting)?;
+    primitives.set("waiting", waiting)?;
+    let mark = lua.create_table()?;
+    lua.set_named_registry_value(MARK, &mark)?;
+    primitives.set("mark", mark)?;
+    let hooks = lua.create_table()?;
+    lua.set_named_registry_value(HOOKS, &hooks)?;
+    primitives.set("hooks", hooks)?;
+    primitives.set("name", name)?;
+    primitives.set("stopping", false)?;
+    primitives.set("where", lua.create_function(caller)?)?;
+    primitives.set("traceback", lua.create_function(traceback)?)?;
+    primitives.set(
+        "transfer",
+        lua.create_function(|lua, (outward, inward): (Function, Function)| {
+            lua.set_named_registry_value(OUTWARD, outward)?;
+            lua.set_named_registry_value(INWARD, inward)
+        })?,
+    )?;
+    Ok(())
 }
 
 pub(super) fn lua_name(primitives: &Table) -> mlua::Result<String> {

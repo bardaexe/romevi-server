@@ -22,6 +22,19 @@ pub(super) fn server(
     context: &Context,
 ) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
+    settings_and_files(resource, primitives, context)?;
+    register_command(resource, primitives, context)?;
+    replies(resource, primitives, context)?;
+    pure(lua, primitives)
+}
+
+/// `setting`, `allowed` and `loadFile`.
+fn settings_and_files(
+    resource: &Resource,
+    primitives: &Table,
+    context: &Context,
+) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let convars = Arc::clone(&context.convars);
     primitives.set(
         "setting",
@@ -60,6 +73,16 @@ pub(super) fn server(
             }
         })?,
     )?;
+    Ok(())
+}
+
+/// `registerCommand`.
+fn register_command(
+    resource: &Resource,
+    primitives: &Table,
+    context: &Context,
+) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let (state, owner) = (Arc::clone(&resource.state), context.name.to_owned());
     primitives.set(
         "registerCommand",
@@ -101,6 +124,12 @@ pub(super) fn server(
             },
         )?,
     )?;
+    Ok(())
+}
+
+/// `reply` and `runCommand`.
+fn replies(resource: &Resource, primitives: &Table, context: &Context) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let (state, owner) = (Arc::clone(&resource.state), context.name.to_owned());
     primitives.set(
         "reply",
@@ -148,5 +177,5 @@ pub(super) fn server(
             Ok((true, None))
         })?,
     )?;
-    pure(lua, primitives)
+    Ok(())
 }

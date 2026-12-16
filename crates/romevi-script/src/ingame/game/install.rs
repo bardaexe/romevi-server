@@ -21,6 +21,17 @@ impl Runner {
         resource: &Resource,
         name: &str,
     ) -> mlua::Result<()> {
+        self.natives_and_keys(primitives, resource, name)?;
+        self.reports_and_messages(primitives, shared, resource)
+    }
+
+    /// `nativeInvoke`, `keyCode` and `keyState`.
+    fn natives_and_keys(
+        &self,
+        primitives: &mlua::Table,
+        resource: &Resource,
+        name: &str,
+    ) -> mlua::Result<()> {
         let lua = &resource.vm.lua;
         let (game, owner) = (self.game.clone(), name.to_owned());
         primitives.set(
@@ -69,6 +80,17 @@ impl Runner {
                 Ok(locked(&state)?.state(which, code))
             })?,
         )?;
+        Ok(())
+    }
+
+    /// `report`, `currentTask` and `onMessage`.
+    fn reports_and_messages(
+        &self,
+        primitives: &mlua::Table,
+        shared: &Arc<Mutex<Shared>>,
+        resource: &Resource,
+    ) -> mlua::Result<()> {
+        let lua = &resource.vm.lua;
         let (out, reports, clock) = (
             Arc::clone(shared),
             Arc::clone(&self.reports),

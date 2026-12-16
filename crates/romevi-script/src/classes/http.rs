@@ -392,6 +392,24 @@ fn why(error: &ureq::Error, limits: &Limits) -> String {
 impl Runtime {
     /// Hand the answers that came in to their callbacks, and send what waited for a turn.
     pub(crate) fn deliver_http(&mut self) {
+        let calls = self.take_http_answers();
+        let mut errors = Vec::new();
+        for (name, deliver, callback, answer) in calls {
+            let Some(resource) = self.resources.get(&name) else {
+                continue;
+            };
+            if let Err(error) = deliver_answer(resource, deliver, callback, answer) {
+                errors.push(crate::failure::in_handler(&name, "http callback", &error));
+            }
+        }
+        for error in errors {
+            self.record(error);
+        }
+    }
+
+    /// Every resource's finished requests, taken: each failure told, the waiting ones started
+    /// as far as the limit allows, and the callbacks to run.
+    fn take_http_answers(&self) -> Vec<(String, Function, Function, Answer)> {
         let mut calls = Vec::new();
         for (name, resource) in &self.resources {
             let Ok(mut state) = resource.state.lock() else {
@@ -429,53 +447,50 @@ impl Runtime {
                 requests.start(job);
             }
         }
-        let mut errors = Vec::new();
-        for (name, deliver, callback, answer) in calls {
-            let Some(resource) = self.resources.get(&name) else {
-                continue;
-            };
-            let lua = &resource.vm.lua;
-            let result = (|| {
-                let headers = lua.create_table()?;
-                let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
-                for (name, value) in answer.headers {
-                    grouped.entry(name).or_default().push(value);
-                }
-                for (name, mut values) in grouped {
-                    if values.len() == 1 {
-                        headers.raw_set(name, values.remove(0))?;
-                    } else {
-                        headers.raw_set(name, values)?;
-                    }
-                }
-                let body = match answer.body {
-                    Some(body) => Value::String(lua.create_string(body)?),
-                    None => Value::Nil,
-                };
-                let thread = lua.create_thread(deliver)?;
-                resource.vm.resume(
-                    &thread,
-                    MultiValue::from_iter([
-                        Value::Function(callback),
-                        Value::Integer(i64::from(answer.status)),
-                        body,
-                        Value::Table(headers),
-                        match answer.error {
-                            Some(why) => Value::String(lua.create_string(why)?),
-                            None => Value::Nil,
-                        },
-                    ]),
-                )?;
-                Ok::<(), mlua::Error>(())
-            })();
-            if let Err(error) = result {
-                errors.push(crate::failure::in_handler(&name, "http callback", &error));
-            }
-        }
-        for error in errors {
-            self.record(error);
+        calls
+    }
+}
+
+/// Runs a request's callback with its answer: status, body, headers (a list where a name came
+/// more than once) and error.
+fn deliver_answer(
+    resource: &Resource,
+    deliver: Function,
+    callback: Function,
+    answer: Answer,
+) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let headers = lua.create_table()?;
+    let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (name, value) in answer.headers {
+        grouped.entry(name).or_default().push(value);
+    }
+    for (name, mut values) in grouped {
+        if values.len() == 1 {
+            headers.raw_set(name, values.remove(0))?;
+        } else {
+            headers.raw_set(name, values)?;
         }
     }
+    let body = match answer.body {
+        Some(body) => Value::String(lua.create_string(body)?),
+        None => Value::Nil,
+    };
+    let thread = lua.create_thread(deliver)?;
+    resource.vm.resume(
+        &thread,
+        MultiValue::from_iter([
+            Value::Function(callback),
+            Value::Integer(i64::from(answer.status)),
+            body,
+            Value::Table(headers),
+            match answer.error {
+                Some(why) => Value::String(lua.create_string(why)?),
+                None => Value::Nil,
+            },
+        ]),
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

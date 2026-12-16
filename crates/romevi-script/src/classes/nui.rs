@@ -46,6 +46,12 @@ pub(crate) fn here(state: &State, id: i64) -> bool {
 ///
 /// A page's call reaches `Nui.OnCallback` through [`Runtime::nui_hook`].
 pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    nui_send(resource, primitives)?;
+    nui_focus(resource, primitives)
+}
+
+/// `nuiSend`.
+fn nui_send(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
@@ -92,6 +98,12 @@ pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Resul
             Ok((true, None))
         })?,
     )?;
+    Ok(())
+}
+
+/// `nuiFocus`.
+fn nui_focus(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
     primitives.set(
