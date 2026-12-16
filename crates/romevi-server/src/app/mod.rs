@@ -10,6 +10,7 @@ mod entities;
 pub(crate) mod hub;
 pub(crate) mod lobby;
 pub(crate) mod money;
+mod portal;
 mod questions;
 mod registry;
 pub(crate) mod server;

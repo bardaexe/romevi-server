@@ -23,15 +23,13 @@
 //! Profile values are never logged.
 
 use super::client::{Portal, PortalError};
-use crate::Server;
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
     sync::{
-        Arc, Mutex,
+        Mutex,
         atomic::{AtomicBool, Ordering},
     },
-    thread,
     time::{Duration, Instant},
 };
 
@@ -395,25 +393,6 @@ impl Portal {
             "/api/v1/game/profiles/poll",
             &json!({ "instance_id": self.instance(), "ids": ids }),
         )
-    }
-}
-
-impl Server {
-    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (this module), on a worker
-    /// of their own until this server is dropped.
-    pub(crate) fn ask_profiles_of(&self, portal: Arc<Portal>) -> std::io::Result<()> {
-        self.shared.profiles.go_online();
-        let weak = Arc::downgrade(&self.shared);
-        thread::Builder::new()
-            .name("romevi-profiles".into())
-            .spawn(move || {
-                loop {
-                    thread::sleep(Duration::from_millis(200));
-                    let Some(shared) = weak.upgrade() else { break };
-                    shared.profiles.step(&*portal, Instant::now());
-                }
-            })?;
-        Ok(())
     }
 }
 

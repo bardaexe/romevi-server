@@ -297,6 +297,11 @@ macro_rules! trace {
     };
 }
 
+/// Puts the terminal back as it was (the editor's raw mode off) before the process exits.
+pub fn restore_terminal() {
+    let _ = crossterm::terminal::disable_raw_mode();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -111,7 +111,4 @@ fn plain(shared: std::sync::Weak<Hub>, quit: Quit) {
     }
 }
 
-/// Puts the terminal back as it was (the editor's raw mode off) before the process exits.
-pub fn restore_terminal() {
-    let _ = crossterm::terminal::disable_raw_mode();
-}
+pub use crate::log::restore_terminal;
