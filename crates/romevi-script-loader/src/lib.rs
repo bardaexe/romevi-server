@@ -25,7 +25,6 @@ pub(crate) fn log(resource: &str, message: &str) {
 
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize; // B-g §8.1 NativeBridge
 #[derive(Debug, thiserror::Error)] pub enum Error { #[error("the runtime DLL is to be rewritten (B-g §8.2)")] Pending } // B-g §8.2 Error
-
 #[derive(Clone, Debug, PartialEq)] pub struct Callback { pub resource: String, pub name: String, pub id: u64, pub body: serde_json::Value } // B-g §8.4 Callback
 #[derive(Clone, Debug, Deserialize)] pub struct Log { pub resource: String, pub message: String } // B-g §8.5 Log
 #[derive(Debug, Deserialize)] // B-g stub

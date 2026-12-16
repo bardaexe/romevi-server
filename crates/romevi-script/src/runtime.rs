@@ -96,7 +96,6 @@ impl Resource {
         }
     }
 } // B-g stub
-
 pub struct Runtime { pub(crate) resources: BTreeMap<String, Resource>, pub(crate) exports: ExportRegistry, pub errors: VecDeque<String>, convars: Convars, aces: crate::ace::Aces, pub(crate) joined: BTreeSet<u64>, pub(crate) http_limits: crate::http::Limits, pub(crate) order: Vec<String>, pub(crate) now: Duration, pub(crate) last_tick: Option<Duration> } // B-g §1.6 Runtime
 impl Default for Runtime {
     fn default() -> Self {
@@ -157,7 +156,6 @@ impl Runtime { // B-g stub
 
     pub fn configure(&mut self, initialize: impl Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync + 'static) { todo!("B-g §1.8 configure") }
     pub fn also_configure(&mut self, initialize: impl Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync + 'static) { todo!("B-g §1.9 also_configure") }
-
     pub fn start(&mut self, bundle: &CachedResource) -> mlua::Result<()> { todo!("B-g §1.10 start") }
     pub fn stop(&mut self, name: &str) -> mlua::Result<()> { todo!("B-g §1.11 stop") }
     pub fn names(&self) -> Vec<String> { todo!("B-g §1.12 names") }
