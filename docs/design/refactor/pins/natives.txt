@@ -65,7 +65,7 @@ src/world/peds/tick.rs::hand_over: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_O
 src/world/peds/tick.rs::seat: SET_PED_INTO_VEHICLE/3
 src/world/peds/tick.rs::simulate: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/places/fog.rs::fog_of_war: RESET/1 SHOULD_UPDATE/2 IS_REVEALED/2 REVEAL/2
-src/world/places/tick.rs::tick: SET_MINIMAP_HIDE_FOW/1
+src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
 src/world/spawn.rs::steps: SET_ENTITY_COORDS RESURRECT_PED SET_ENTITY_HEADING SET_PED_ARMOUR
 src/world/spawn.rs::select: SET_CURRENT_PED_WEAPON
 src/world/spawn.rs::tick: PLAYER_PED_ID

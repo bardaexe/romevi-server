@@ -126,13 +126,24 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
         return;
     };
     let now = Instant::now();
+    check_entry(game, &mut done, &features, now);
+    if !free_roam {
+        return;
+    }
+    radar_flag(game, &mut done, features.map_revealed, now);
+    fog_of_war(game, &mut done, features.map_revealed);
+}
+
+/// The idle entry's byte, every [`CHECK_EVERY`]: changed or put back as the server wants it,
+/// and logged when what it found changes.
+fn check_entry(game: &Game, done: &mut Done, features: &Features, now: Instant) {
     if done
         .checked_at
         .is_none_or(|at| now.saturating_duration_since(at) >= CHECK_EVERY)
     {
         done.checked_at = Some(now);
         // SAFETY: from the features' tick, on the game's main thread, where its scripts run.
-        let applied = unsafe { romevi_game::map::apply(game.image(), wanted_entry(&features)) };
+        let applied = unsafe { romevi_game::map::apply(game.image(), wanted_entry(features)) };
         let seen = match applied {
             // Changed or already so: the same news.
             Applied::Changed(patch) => Applied::Already(patch),
@@ -147,10 +158,11 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
             done.entry = Some(seen);
         }
     }
-    if !free_roam {
-        return;
-    }
-    if let Some(hidden) = fog_due(&done, features.map_revealed, now) {
+}
+
+/// The radar's own fog flag, set when due ([`fog_due`]) and logged when it changes.
+fn radar_flag(game: &Game, done: &mut Done, revealed: bool, now: Instant) {
+    if let Some(hidden) = fog_due(done, revealed, now) {
         if game.run("SET_MINIMAP_HIDE_FOW", &[json!(hidden)]) {
             if done.fog != Some(hidden) {
                 tracing::info!(
@@ -165,7 +177,6 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
         }
         done.fog_at = Some(now);
     }
-    fog_of_war(game, &mut done, features.map_revealed);
 }
 
 /// The session ended: the next server says again what it wants. What was done stays until it
