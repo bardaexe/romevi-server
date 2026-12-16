@@ -15,6 +15,10 @@ use crate::world::routing::Lockdown;
 
 use super::entity::{entity, server};
 
+/// Seconds in an hour and in a minute, for a bucket's clock.
+const SECONDS_PER_HOUR: u32 = 3600;
+const SECONDS_PER_MINUTE: u32 = 60;
+
 /// The primitives of the `Bucket` class (`romevi-script/src/api/bucket.lua`): what it needs of
 /// the routing buckets, by number. The class checks its arguments; these trust them.
 pub(in crate::resources) fn primitives(lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
@@ -92,7 +96,10 @@ fn sky(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "bucketTime",
         lua.create_function(move |_, number: u32| {
             let seconds = server(&hub)?.bucket_sky(number).seconds;
-            Ok((seconds / 3600, seconds % 3600 / 60))
+            Ok((
+                seconds / SECONDS_PER_HOUR,
+                seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE,
+            ))
         })?,
     )?;
     let hub = world.clone();
@@ -100,7 +107,10 @@ fn sky(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "bucketSetTime",
         lua.create_function(move |_, (number, hour, minute): (u32, u32, u32)| {
             server(&hub)?
-                .set_bucket_time(number, hour * 3600 + minute * 60)
+                .set_bucket_time(
+                    number,
+                    hour * SECONDS_PER_HOUR + minute * SECONDS_PER_MINUTE,
+                )
                 .map_err(mlua::Error::runtime)
         })?,
     )?;

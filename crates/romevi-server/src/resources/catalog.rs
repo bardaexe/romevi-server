@@ -418,7 +418,7 @@ fn version_of(manifest: &Manifest, ui: Option<&Ui>) -> String {
 }
 
 /// Bytes in a MiB, for the sizes a resource's owner is told.
-const BYTES_IN_MIB: f64 = 1024.0 * 1024.0;
+pub(super) const BYTES_IN_MIB: f64 = 1024.0 * 1024.0;
 
 /// `bytes` in MiB, one decimal.
 fn mebibytes(bytes: usize) -> String {

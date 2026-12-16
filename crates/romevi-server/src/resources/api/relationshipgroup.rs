@@ -9,53 +9,54 @@ use romevi_script::mlua::{self, Lua, Table};
 use std::sync::Weak;
 
 use super::entity::{answer, server, set, word};
+use crate::world::rules::peds::MAX_RELATION;
 
 /// Relationship groups and how they feel about each other.
-pub(super) fn groups(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
-    let w = world.clone();
+pub(super) fn groups(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "addGroup",
         lua.create_function(move |_, name: String| {
-            Ok(match server(&w)?.add_group(&name) {
+            Ok(match server(&hub)?.add_group(&name) {
                 Ok(hash) => (Some(hash), None),
                 Err(refusal) => (None, Some(word(refusal))),
             })
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "groupName",
         lua.create_function(move |_, hash: i64| {
-            let shared = server(&w)?;
+            let shared = server(&hub)?;
             Ok(shared.world(|world| world.relations.groups.get(&(hash as u32)).cloned()))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "setFeeling",
         lua.create_function(move |_, (group, other, feeling): (i64, i64, Option<u8>)| {
-            Ok(answer(server(&w)?.set_relationship(
+            Ok(answer(server(&hub)?.set_relationship(
                 feeling,
                 group as u32,
                 other as u32,
             )))
         })?,
     )?;
-    let w = world.clone();
+    let hub = world.clone();
     set(
         lua,
-        t,
+        table,
         "feeling",
         lua.create_function(move |_, (group, other): (i64, i64)| {
-            Ok(server(&w)?
+            Ok(server(&hub)?
                 .relationship(group as u32, other as u32)
-                .filter(|f| *f <= 5))
+                .filter(|feeling| *feeling <= MAX_RELATION))
         })?,
     )?;
     Ok(())

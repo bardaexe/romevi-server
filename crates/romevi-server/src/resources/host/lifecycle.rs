@@ -379,7 +379,7 @@ pub(super) fn describe(bundle: &Bundle) -> String {
             "{scripts} · page {} ({} files, {:.1} MiB)",
             ui.index.page,
             ui.index.files.len(),
-            ui.index.size() as f64 / (1024.0 * 1024.0)
+            ui.index.size() as f64 / catalog::BYTES_IN_MIB
         ),
         None => scripts,
     }
