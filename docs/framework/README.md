@@ -743,7 +743,7 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    new one opens a new stream; pages already shown stay unless the server's version changed.
 2. **The host.** With the first page, the DLL starts `romevi-nui.exe` (in `nui\` beside the DLL,
    or `ROMEVI_NUI_HOST`) locked down: an AppContainer, a restricted token, a job and process
-   mitigations (`romevi-nui/src/launch.rs`; `docs/framework/SECURITY.md` says what each holds,
+   mitigations (`romevi-nui/src/launch/`; `docs/framework/SECURITY.md` says what each holds,
    and what Wine and Proton lose). It is handed two anonymous pipes and the unnamed shared
    picture, nothing else, and ends with the game. Each page is a frame of one off-screen view,
    at an address of its own, `https://<resource>.<server>/`. There is no web

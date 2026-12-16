@@ -330,3 +330,17 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-script/src/ingame/server.rs` (`define`, `start`, `everyone`, `send`, `cancel`, `one_to_wire`, `to_wire`, `targets`) | `romevi-script/src/ingame/server/calls.rs` |
 | `romevi-script/src/ingame/server.rs` (`Runtime::{player_joined, player_left, function_*, stop_functions, define_again, take_run, settle_api, report_api}`) | `romevi-script/src/ingame/server/games.rs` |
 | `romevi-script/src/sandbox/pattern.rs` (`to_value`, `values`, `start_at`, `no_specials`, `find_plain`, `failed`, `find`, `add_text`, `install`, `add_value`) | `romevi-script/src/sandbox/pattern/strings.rs` |
+| `romevi-nui/src/ipc.rs` | `romevi-nui/src/shared/ipc.rs` |
+| `romevi-nui/src/shm.rs`, `shm/layout_pins.rs` | `romevi-nui/src/shared/shm.rs`, `shared/shm/layout_pins.rs` |
+| `romevi-nui/src/audio.rs` | `romevi-nui/src/shared/audio.rs` |
+| `romevi-nui/src/h264.rs` | `romevi-nui/src/media/h264.rs` |
+| `romevi-nui/src/ogg.rs` | `romevi-nui/src/media/ogg.rs` |
+| `romevi-nui/src/launch.rs` (module doc, `CONTAINER`, `handle`, `owned`, `error`, `under_wine`, `wide`) | `romevi-nui/src/launch/mod.rs` |
+| `romevi-nui/src/launch.rs` (`Sid`, the container, folder rights, `grant`, `granted`, `restricted_token`) | `romevi-nui/src/launch/token.rs` |
+| `romevi-nui/src/launch.rs` (`Limits`, `job`) | `romevi-nui/src/launch/job.rs` |
+| `romevi-nui/src/launch.rs` (`pipe`) | `romevi-nui/src/launch/pipes.rs` |
+| `romevi-nui/src/launch.rs` (`Options`, `Priority`, `Isolation`, `Host`, `environment`, `Attributes`, `attributes`, `start`) | `romevi-nui/src/launch/start.rs` |
+| `romevi-nui/src/main.rs` (module doc, `Arguments`, `arguments`, `clamp`, `main`) | `romevi-nui/src/bin/romevi-nui/main.rs` |
+| `romevi-nui/src/main.rs` (`Waker`, `Delegate`, `Clipboard`, `Host`, `Stats`, `sound`, `Host::{run, flush, respond, block, serve, file, tick}`, `prepare_media`) | `romevi-nui/src/bin/romevi-nui/engine.rs` |
+| `romevi-nui/src/main.rs` (`Phase`, the heartbeat, `report_panics`, `Host::{handle, publish, read_direct}`, `Read`, `shows`, `take`) | `romevi-nui/src/bin/romevi-nui/turn.rs` |
+| `romevi-nui/src/main.rs` (`key`) | `romevi-nui/src/bin/romevi-nui/input.rs` |

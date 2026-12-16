@@ -8,75 +8,69 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-nui/src/h264.rs"
-what = "file"
-size = 764
+path = "crates/romevi-nui/src/bin/romevi-nui/engine.rs"
+what = "fn serve"
+size = 84
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-nui/src/h264.rs"
-what = "fn copy"
-size = 86
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-nui/src/h264.rs"
-what = "fn pull"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-nui/src/launch.rs"
-what = "file"
-size = 692
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-nui/src/launch.rs"
-what = "fn grant"
-size = 87
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-nui/src/launch.rs"
-what = "fn start"
-size = 176
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-nui/src/main.rs"
-what = "file"
-size = 1087
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-nui/src/main.rs"
-what = "fn handle"
-size = 141
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-nui/src/main.rs"
+path = "crates/romevi-nui/src/bin/romevi-nui/input.rs"
 what = "fn key"
 size = 95
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-nui/src/main.rs"
+path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
+what = "file"
+size = 236
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
 what = "fn main"
 size = 185
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-nui/src/main.rs"
+path = "crates/romevi-nui/src/bin/romevi-nui/turn.rs"
+what = "fn handle"
+size = 141
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-nui/src/bin/romevi-nui/turn.rs"
 what = "fn read_direct"
 size = 94
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-nui/src/main.rs"
-what = "fn serve"
-size = 84
+path = "crates/romevi-nui/src/launch/start.rs"
+what = "fn start"
+size = 176
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-nui/src/launch/token.rs"
+what = "fn grant"
+size = 87
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-nui/src/media/h264.rs"
+what = "file"
+size = 764
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-nui/src/media/h264.rs"
+what = "fn copy"
+size = 86
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-nui/src/media/h264.rs"
+what = "fn pull"
+size = 74
 reason = "today"
 
 [[exception]]

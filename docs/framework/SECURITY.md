@@ -262,7 +262,7 @@ else is refused:
 | Take all the PC's memory or processors | The job caps the program at 2 GiB and two processors' worth (or a quarter of the PC, if more); each page's JavaScript at 256 MiB. The program runs above normal priority (so the game, which fills every core, does not starve it), and the cap is what still holds it to its share |
 | Hang the pages | The holder asks each page every second whether it answers; one that does not for 10 seconds (30 while it loads) is left out and the program started again without it, since a script that never returns cannot be stopped otherwise. A program that stops answering (no word for 45 seconds, or its main loop stuck for 20), crashes or runs out of memory is started again. After five times in ten minutes each next start waits, from a minute up to five; a program that runs five minutes clears that |
 
-The program itself is held by Windows (`romevi-nui/src/launch.rs`):
+The program itself is held by Windows (`romevi-nui/src/launch/`):
 
 - an **AppContainer** (`ROMEVI.Pages`): it reads its own folder (`framework\nui\`, which
   the game grants it) and Windows's, writes only its own folder under
