@@ -7,6 +7,7 @@
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
+pub(crate) mod places;
 pub(crate) mod registry;
 pub(crate) mod spawn;
 pub(crate) mod streets;

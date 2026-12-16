@@ -461,7 +461,7 @@ impl Session {
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
                     romevi_session::features::clear();
-                    crate::places::clear();
+                    crate::world::places::clear();
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),
                     });
@@ -618,7 +618,7 @@ fn turn(
     if let Err(error) = romevi_session::features::receive(events) {
         tracing::warn!("the server's features were not understood: {error}");
     }
-    crate::places::received(
+    crate::world::places::received(
         before.as_ref(),
         romevi_session::features::current().as_ref(),
     );

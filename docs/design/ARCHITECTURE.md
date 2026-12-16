@@ -282,6 +282,12 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/streets.rs` (`WANDER_SPEED`, `WANDER_STYLE`, `answered`, `drive`, `dealt`) | `romevi-client/src/world/streets/answers.rs` |
 | `romevi-client/src/streets.rs` (tests) | `romevi-client/src/world/streets/tests.rs` |
 | `romevi-client/src/world/streets/orders.rs` (`empty`) | `romevi-client/src/world/registry.rs` (`streets_empty`, written by the streets' frame) |
+| `romevi-client/src/places.rs` (module doc) | `romevi-client/src/world/places/mod.rs` (`crate::world::places::{tick, received, clear, holds}`) |
+| `romevi-client/src/places.rs` (`mod grid`) | `romevi-client/src/world/places/grid.rs` |
+| `romevi-client/src/places.rs` (`FOG_EVERY`, `FOG_ID`, `SHOULD_UPDATE`, `IS_REVEALED`, `REVEAL`, `RESET`, `Reveal`, `Walk`, `Step`, `reveal_step`, `Progress`, `walk`, `revealed_line`, `fog_due`, `fog_of_war`) | `romevi-client/src/world/places/fog.rs` |
+| `romevi-client/src/places.rs` (`HOLDS_EVERY`, `HOLD`, `ATMS`, `SHOPS`, `REAL_ESTATE`, `NAMED`, `SHOP_TYPES`, `category`, `Decision`, `decide`, `Found`, `Holding`, `held_line`, `Holds`, `HOLDS`, `holds`) | `romevi-client/src/world/places/holds.rs` |
+| `romevi-client/src/places.rs` (`CHECK_EVERY`, `Done`, `DONE`, `received`, `describe`, `wanted_entry`, `entry_line`, `tick`, `clear`) | `romevi-client/src/world/places/tick.rs` |
+| `romevi-client/src/places.rs` (tests) | `romevi-client/src/world/places/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

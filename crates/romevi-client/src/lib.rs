@@ -17,7 +17,6 @@ mod natives;
 mod notice;
 pub mod nui;
 mod pages;
-mod places;
 pub mod platform;
 mod profile_prompt;
 mod prompts;

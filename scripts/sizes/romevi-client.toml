@@ -125,24 +125,6 @@ size = 74
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/places.rs"
-what = "file"
-size = 651
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/places.rs"
-what = "fn fog_of_war"
-size = 83
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/places.rs"
-what = "fn holds"
-size = 156
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/session.rs"
 what = "file"
 size = 697
@@ -206,6 +188,18 @@ reason = "today"
 path = "crates/romevi-client/src/world/peds/tasks.rs"
 what = "fn start"
 size = 91
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/places/fog.rs"
+what = "fn fog_of_war"
+size = 83
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/places/holds.rs"
+what = "fn holds"
+size = 156
 reason = "today"
 
 [[exception]]
