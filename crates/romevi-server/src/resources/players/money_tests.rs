@@ -22,23 +22,32 @@ struct Fixture {
 
 impl Fixture {
     fn new(script: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!(
-            "romevi-money-api-{}-{}",
+        let root = std::env::temp_dir().join(format!(
+            "romevi-money-resource-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        let root = folder.join("bank");
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
-        let prelude = super::super::tests::SEEN;
-        std::fs::write(root.join("server.lua"), format!("{prelude}\n{script}")).unwrap();
+        let folder = root.join("bank");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(
+            folder.join("server.lua"),
+            format!("{}\n{script}", super::super::tests::SEEN),
+        )
+        .unwrap();
         let server = crate::Server::bind(crate::ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
             capacity: 4,
             key: String::new(),
         })
         .unwrap();
-        Self { folder, server }
+        Self {
+            folder: root,
+            server,
+        }
     }
 
     fn host(&self) -> Host {

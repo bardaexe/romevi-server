@@ -4,24 +4,46 @@
 //! Optional voice channel: a stream of a game's connection (`VOICEJOIN <version>`), acting for
 //! the seat that connection holds without claiming another. Players hear only those near
 //! them in their own routing bucket (`crate::buckets`).
+use std::{
+    sync::{Mutex, atomic::Ordering},
+    time::Instant,
+};
+
 use crate::{Link, Server, Shared};
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
-use std::{sync::Mutex, time::Instant};
+use romevi_voice::VoiceError;
+
 mod relay;
 use relay::Presence;
 pub(super) use relay::Relay;
 
+/// What the console says to a radius it cannot take.
+const RADIUS_RANGE: &str = "the voice radius is 1 to 100 metres";
+
 impl Server {
+    /// Turns voice on at start-up: voices carry `radius` metres (1 to 100).
     pub fn set_voice(&self, radius: f32) -> anyhow::Result<()> {
-        let relay = Relay::new(radius).map_err(|e| anyhow::anyhow!("voice radius: {e}"))?;
-        self.shared
-            .voice
-            .set(Mutex::new(relay))
-            .map_err(|_| anyhow::anyhow!("voice already configured"))
+        const TAKEN: &str = "voice is already configured";
+        if self.shared.voice.get().is_some() {
+            anyhow::bail!(TAKEN);
+        }
+        self.shared.switch_voice_on(radius, TAKEN)
     }
 }
 
 impl Shared {
+    /// Starts the relay at `radius`. `taken` is what to say when another caller turned voice
+    /// on first.
+    fn switch_voice_on(&self, radius: f32, taken: &str) -> anyhow::Result<()> {
+        match Relay::new(radius) {
+            Err(_) => anyhow::bail!(RADIUS_RANGE),
+            Ok(relay) => match self.voice.set(Mutex::new(relay)) {
+                Ok(()) => Ok(()),
+                Err(_) => anyhow::bail!("{taken}"),
+            },
+        }
+    }
+
     /// How far voices carry; none while voice is off.
     pub(crate) fn voice_radius(&self) -> Option<f32> {
         self.voice
@@ -29,111 +51,130 @@ impl Shared {
             .map(|relay| relay.lock().unwrap_or_else(|e| e.into_inner()).radius())
     }
 
-    /// Turns voice on at `radius` metres, or changes how far it carries.
+    /// The console's `voice_radius <m>`: voices carry `radius` metres from now on, turning
+    /// voice on if it was off. Voice is not turned off live.
     pub(crate) fn set_voice_radius(&self, radius: f32) -> anyhow::Result<()> {
-        match self.voice.get() {
-            Some(relay) => relay
+        if let Some(relay) = self.voice.get() {
+            return relay
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .set_radius(radius)
-                .map_err(|_| anyhow::anyhow!("the voice radius is 1 to 100 metres")),
-            None => {
-                let relay = Relay::new(radius)
-                    .map_err(|_| anyhow::anyhow!("the voice radius is 1 to 100 metres"))?;
-                self.voice
-                    .set(Mutex::new(relay))
-                    .map_err(|_| anyhow::anyhow!("voice was turned on meanwhile; try again"))
-            }
+                .map_err(|_| anyhow::anyhow!(RADIUS_RANGE));
         }
+        self.switch_voice_on(radius, "voice was just turned on; try again")
     }
 
+    /// One voice stream for the seat `link` holds: `VOICEJOINED <id>`, then one answer to each
+    /// request until the game ends the stream (whose error is returned as it is) or its seat
+    /// is no longer this connection's.
     pub(super) fn serve_voice<S: Duplex>(
         &self,
         mut wire: Wire<S>,
         hello: &str,
         link: &Link,
     ) -> Result<(), Error> {
-        let identity = self.voice_identity(hello, link);
-        let (id, generation) = match identity {
-            Ok(identity) if self.voice.get().is_some() => identity,
-            Ok(_) => return wire.write("ERROR voice-off"),
+        let (id, connection) = match self.voice_identity(hello, link) {
+            Ok(seat) => seat,
             Err(error) => return wire.write(&format!("ERROR {}", error.code())),
         };
-        wire.write(&format!("VOICEJOINED {id}"))?;
+        let Some(relay) = self.voice.get() else {
+            return wire.write("ERROR voice-off");
+        };
+        wire.write(&format!("VOICEJOINED {}", id.get()))?;
         loop {
-            let frame = wire.read_next()?;
-            let roster = {
-                let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                if self
-                    .require_launcher
-                    .load(std::sync::atomic::Ordering::Acquire)
-                    && !lobby.seats.get(&id).is_some_and(|seat| {
-                        lobby.players.contains_key(&id)
-                            && seat
-                                .launcher
-                                .as_deref()
-                                .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
-                    })
-                {
-                    return wire.write("ERROR launcher");
-                }
-                if !lobby
-                    .seats
-                    .get(&id)
-                    .is_some_and(|seat| seat.connection == generation && seat.left.is_none())
-                {
-                    return wire.write("ERROR key");
-                }
-                lobby
-                    .players
-                    .values()
-                    .filter_map(|player| {
-                        let seat = lobby.seats.get(&player.id)?;
-                        let pose = player.motion?.transform?;
-                        if seat.left.is_some() || seat.loaded != Some(lobby.world_epoch) {
-                            return None;
-                        }
-                        Some(Presence {
-                            id: player.id.get(),
-                            position: pose.position(),
-                            world: lobby.world_epoch,
-                            bucket: lobby.entities.routing.bucket_of(player.id),
-                        })
-                    })
-                    .collect::<Vec<_>>()
+            // No time limit: a quiet player asks again when it has something to say or hear.
+            let request = wire.read_next()?;
+            let roster = match self.voice_roster(id, connection) {
+                Ok(roster) => roster,
+                Err(refusal) => return wire.write(&format!("ERROR {}", refusal.code())),
             };
-            let relay = self.voice.get().ok_or(Error::Resource)?;
-            let mut relay = relay.lock().map_err(|_| Error::Resource)?;
-            relay.update(&roster);
-            let response = match relay.answer(id.get(), &frame, Instant::now()) {
-                Ok(response) => response,
-                Err(romevi_voice::VoiceError::Position) => "ERROR voice-position".into(),
-                Err(_) => "ERROR voice".into(),
+            let answer = {
+                let mut relay = relay.lock().unwrap_or_else(|e| e.into_inner());
+                relay.update(&roster);
+                relay.answer(id.get(), &request, Instant::now())
             };
-            drop(relay);
-            wire.write(&response)?;
+            match answer {
+                Ok(reply) => wire.write(&reply)?,
+                Err(VoiceError::Position) => wire.write("ERROR voice-position")?,
+                Err(_) => wire.write("ERROR voice")?,
+            }
         }
     }
 
-    /// `VOICEJOIN <version>`: the seat the stream's connection holds, while it holds it.
+    /// The seat a voice hello speaks for: exactly `VOICEJOIN <version>`, on a connection that
+    /// holds its seat now. The hello carries no token; the connection is the proof.
     fn voice_identity(&self, hello: &str, link: &Link) -> Result<(PlayerId, u64), Error> {
         let mut fields = hello.split_whitespace();
-        if fields.next() != Some("VOICEJOIN") {
+        let (Some("VOICEJOIN"), Some(version), None) =
+            (fields.next(), fields.next(), fields.next())
+        else {
             return Err(Error::BadFrame);
-        }
-        if fields.next() != Some(VERSION) {
+        };
+        if version != VERSION {
             return Err(Error::Version);
-        }
-        if fields.next().is_some() {
-            return Err(Error::BadFrame);
         }
         let (id, connection) = link.seat().ok_or(Error::Key)?;
         let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby
+        let held = lobby
             .seats
             .get(&id)
-            .filter(|seat| seat.connection == connection && seat.left.is_none())
-            .map(|_| (id, connection))
-            .ok_or(Error::Key)
+            .is_some_and(|seat| seat.connection == connection && seat.left.is_none());
+        if held {
+            Ok((id, connection))
+        } else {
+            Err(Error::Key)
+        }
+    }
+
+    /// Checks the seat is still this connection's (and its launcher lease still valid, where
+    /// one is required), and lists the players voice can place: seated, loaded in the current
+    /// world, with a position the server accepted. Players come in id order.
+    fn voice_roster(&self, id: PlayerId, connection: u64) -> Result<Vec<Presence>, Error> {
+        let (roster, lease) = {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(seat) = lobby
+                .seats
+                .get(&id)
+                .filter(|seat| seat.connection == connection && seat.left.is_none())
+            else {
+                return Err(Error::Key);
+            };
+            let lease = (
+                seat.launcher.clone(),
+                seat.profile,
+                lobby.players.contains_key(&id),
+            );
+            let world = lobby.world_epoch;
+            let roster = lobby
+                .seats
+                .iter()
+                .filter(|(_, seat)| seat.left.is_none() && seat.loaded == Some(world))
+                .filter_map(|(player, _)| {
+                    let pose = lobby.players.get(player)?.motion?.transform?;
+                    Some(Presence {
+                        id: player.get(),
+                        position: pose.position(),
+                        world,
+                        bucket: lobby.entities.routing.bucket_of(*player),
+                    })
+                })
+                .collect();
+            (roster, lease)
+        };
+        // The lease is checked outside the lobby's lock, as the other handlers do.
+        if self.require_launcher.load(Ordering::Acquire) {
+            let (launcher, profile, present) = lease;
+            let valid = present
+                && launcher
+                    .as_deref()
+                    .is_some_and(|token| self.launchers.valid(token, profile));
+            if !valid {
+                return Err(Error::Launcher);
+            }
+        }
+        Ok(roster)
     }
 }
+
+#[cfg(test)]
+mod stream_tests;

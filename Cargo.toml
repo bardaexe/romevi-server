@@ -2,12 +2,15 @@
 resolver = "3"
 members = ["crates/romevi-session", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts"]
 
+# Shared by every member. Cargo.lock records this version for each of them.
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+# Edition 2024 with let-chains, which are stable from 1.88.
 rust-version = "1.89"
 publish = false
 
+# Versions the members take with `<name>.workspace = true`.
 [workspace.dependencies]
 romevi-session = { path = "crates/romevi-session" }
 # The game's DLL links it without the server's certificate maker (`server` feature).
@@ -25,11 +28,17 @@ getrandom = "0.3"
 base64 = "0.22"
 hex = "0.4"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+# Errors in the API tool and the server.
 anyhow = "1.0.104"
+# The server's command line.
 clap = { version = "4.6.9", features = ["derive"] }
+# Typed errors across the client, game, script, server, session and voice crates.
 thiserror = "2.0.21"
+# The voice codec.
 opus-pure = "0.2.4"
+# Diagnostics in the client, game and voice crates.
 tracing = "0.1.44"
+# Win32 bindings for the client, the page overlay and voice.
 windows = "0.62.2"
 
 [workspace.lints.rust]

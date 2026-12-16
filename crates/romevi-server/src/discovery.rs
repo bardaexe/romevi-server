@@ -18,23 +18,29 @@ impl Shared {
             .and_then(|name| name.clone())
             .unwrap_or_else(|| "ROME VI dedicated server".into())
     }
+
+    /// The public facts: what `PUBLIC 1` answers, and what the launcher and the portal lease
+    /// read.
     pub(super) fn public_info(&self) -> Result<Info, Error> {
-        let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
-        let players = lobby
-            .seats
-            .values()
-            .filter(|seat| seat.left.is_none() && seat.connection != 0)
-            .count();
+        let players = {
+            let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
+            lobby
+                .seats
+                .values()
+                .filter(|seat| seat.left.is_none() && seat.connection != 0)
+                .count()
+        };
+        let accounts = self.accounts.get();
         Ok(Info {
             name: self.name(),
             protocol: romevi_session::VERSION.into(),
             mode: romevi_session::MODE.into(),
             players,
             capacity: self.capacity.load(Ordering::Acquire),
-            password: !self.account_only.load(Ordering::Acquire) && !self.key.is_empty(),
-            sign_in: self.accounts.get().is_some(),
+            password: !self.key.is_empty() && !self.account_only.load(Ordering::Acquire),
+            sign_in: accounts.is_some(),
             launcher: self.require_launcher.load(Ordering::Acquire),
-            public_key: self.accounts.get().map(|accounts| accounts.public_key()),
+            public_key: accounts.map(crate::auth::Auth::public_key),
             id: self
                 .portal_id
                 .read()
@@ -55,16 +61,17 @@ impl Server {
     pub fn set_portal_id(&self, id: Option<String>) {
         self.shared.set_portal_id(id);
     }
+
+    /// The name players see: at most 64 characters, none of them a control character.
     pub fn set_name(&self, name: &str) -> Result<(), Error> {
         if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
             return Err(Error::BadFrame);
         }
-        let mut slot = self
+        *self
             .shared
             .public_name
             .write()
-            .unwrap_or_else(|e| e.into_inner());
-        *slot = Some(name.into());
+            .unwrap_or_else(|e| e.into_inner()) = Some(name.to_owned());
         Ok(())
     }
 }
@@ -129,5 +136,23 @@ mod tests {
         assert_eq!(public(&server).id, None);
         server.set_portal_id(None);
         assert_eq!(public(&server).id, None);
+    }
+
+    #[test]
+    fn a_name_is_short_printable_and_counted_in_characters() {
+        let server = Server::bind(ServerOptions {
+            listen: ([127, 0, 0, 1], 0).into(),
+            capacity: 8,
+            key: String::new(),
+        })
+        .unwrap();
+        for refused in [String::new(), "a".repeat(65), "two\nlines".to_owned()] {
+            assert!(server.set_name(&refused).is_err(), "{refused:?}");
+        }
+        let long = "é".repeat(64);
+        server.set_name(&long).unwrap();
+        assert_eq!(server.shared.public_info().unwrap().name, long);
+        server.set_name("Community").unwrap();
+        assert_eq!(server.shared.public_info().unwrap().name, "Community");
     }
 }

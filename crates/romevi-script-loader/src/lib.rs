@@ -7,7 +7,6 @@ use romevi_session::packet::{Function, Keys, Page, ToServer};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::OnceLock};
 pub mod functions;
-
 /// The runtime module's ABI this host speaks (`romevi_script.h`).
 pub const ABI_VERSION: u32 = 4;
 
@@ -24,11 +23,20 @@ pub(crate) fn log(resource: &str, message: &str) {
     }
 }
 
+/// The game's callback for natives (`RomeviNativeBridge`): operation, hash, input, input
+/// length, output, output capacity; the bytes written, negative on refusal.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
-type Create = extern "C" fn(Option<NativeBridge>) -> u64;
+
+/// The largest request sent to the runtime.
+const MAX_REQUEST: usize = 64 * 1024 * 1024;
+/// The largest reply taken from it.
+const MAX_REPLY: usize = 1024 * 1024;
+
+type AbiVersion = unsafe extern "C" fn() -> u32;
+type Create = unsafe extern "C" fn(Option<NativeBridge>) -> u64;
 type Submit = unsafe extern "C" fn(u64, *const u8, usize) -> i32;
 type Read = unsafe extern "C" fn(u64, *mut u8, usize) -> usize;
-type Destroy = extern "C" fn(u64);
+type Destroy = unsafe extern "C" fn(u64);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -46,6 +54,7 @@ pub enum Error {
     Encoding,
 }
 
+/// One request to the runtime.
 #[derive(Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Request<'a> {
@@ -99,6 +108,7 @@ pub struct Log {
     pub message: String,
 }
 
+/// What the runtime answered one request with.
 #[derive(Debug, Deserialize)]
 pub struct Output {
     pub logs: Vec<Log>,
@@ -120,60 +130,100 @@ pub(crate) fn load_local(bridge: Option<NativeBridge>) -> Result<Plugin, String>
         })
         .and_then(|path| Plugin::load(&path, bridge).map_err(|error| error.to_string()))
 }
-
-/// The runtime. It may move between threads (ABI 4): the game ticks its scripts on whichever
-/// worker thread is free, and the runtime takes one call at a time whatever the thread. `&mut`
-/// keeps a host from making two calls at once.
+/// One instance of the runtime in a loaded module. Calls take `&mut self`: one at a time.
 pub struct Plugin {
     handle: u64,
-    submit: Submit,
+    request: Submit,
     read: Read,
     destroy: Destroy,
-    // Keep every function pointer alive until after destroy.
+    /// Unloaded only after `destroy` ran (fields drop after `Drop::drop`).
     _library: libloading::Library,
 }
 
+/// Map the runtime module at `path` into the process.
+fn open(path: &Path) -> Result<libloading::Library, Error> {
+    // SAFETY: the trusted-module boundary. The owner selects a trusted local module (never one
+    // a server sent), and its ABI version is checked next, before anything else of it is used.
+    let library = unsafe { libloading::Library::new(path) };
+    library.map_err(Error::Library)
+}
+
+/// The five C entry points of a runtime module, copied out of its symbol table.
+struct Entries {
+    abi_version: AbiVersion,
+    create: Create,
+    submit: Submit,
+    read: Read,
+    destroy: Destroy,
+}
+
+impl Entries {
+    /// Look each entry point up by its C name; the first one missing fails them all.
+    ///
+    /// # Safety
+    /// Each symbol must have the type `romevi_script.h` declares, and `library` must stay
+    /// loaded for as long as the pointers are used.
+    unsafe fn find(library: &libloading::Library) -> Result<Self, libloading::Error> {
+        /// # Safety
+        /// As for [`Entries::find`], for the one symbol `name`.
+        unsafe fn pointer<T: Copy>(
+            library: &libloading::Library,
+            name: &[u8],
+        ) -> Result<T, libloading::Error> {
+            // SAFETY: the caller vouches for the symbol's type and the library's lifetime.
+            unsafe { library.get::<T>(name) }.map(|symbol| *symbol)
+        }
+        // SAFETY: the caller's guarantees cover each of the five.
+        unsafe {
+            Ok(Self {
+                abi_version: pointer(library, b"romevi_script_abi_version\0")?,
+                create: pointer(library, b"romevi_script_create\0")?,
+                submit: pointer(library, b"romevi_script_request\0")?,
+                read: pointer(library, b"romevi_script_read\0")?,
+                destroy: pointer(library, b"romevi_script_destroy\0")?,
+            })
+        }
+    }
+
+    /// A new instance whose natives go through `bridge`: none when the module speaks another
+    /// ABI than [`ABI_VERSION`] or refuses to make one (handle 0).
+    fn instance(&self, bridge: Option<NativeBridge>) -> Option<u64> {
+        // SAFETY: an entry point of the loaded module that takes nothing.
+        let version = unsafe { (self.abi_version)() };
+        if version != ABI_VERSION {
+            return None;
+        }
+        // SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
+        Some(unsafe { (self.create)(bridge) }).filter(|&handle| handle != 0)
+    }
+}
+
 impl Plugin {
-    /// Load the owner's trusted, locally built runtime, never a downloaded file.
-    /// A native callback must uphold the C header contract for this instance's life.
+    /// Load the runtime module at `path` and make an instance whose natives go through
+    /// `bridge`.
     pub fn load(path: &Path, bridge: Option<NativeBridge>) -> Result<Self, Error> {
-        let path = path.canonicalize()?;
-        // SAFETY: this API is an explicit native-plugin boundary. The owner selects
-        // a trusted local module. The bundled ABI and signatures are checked below.
-        let library = unsafe { libloading::Library::new(path)? };
-        // SAFETY: names/signatures are defined by romevi_script.h ABI 4. Symbols
-        // remain live because this object owns the Library until after destroy.
-        let (version, create, submit, read, destroy) = unsafe {
-            (
-                *library.get::<extern "C" fn() -> u32>(b"romevi_script_abi_version\0")?,
-                *library.get::<Create>(b"romevi_script_create\0")?,
-                *library.get::<Submit>(b"romevi_script_request\0")?,
-                *library.get::<Read>(b"romevi_script_read\0")?,
-                *library.get::<Destroy>(b"romevi_script_destroy\0")?,
-            )
-        };
-        if version() != ABI_VERSION {
-            return Err(Error::Abi);
-        }
-        let handle = create(bridge);
-        if handle == 0 {
-            return Err(Error::Abi);
-        }
+        let library = open(&path.canonicalize()?)?;
+        // SAFETY: `romevi_script.h` gives these symbols these types, and `library` moves into
+        // the `Plugin`, which outlives every use of the pointers.
+        let entries = unsafe { Entries::find(&library) }?;
+        let handle = entries.instance(bridge).ok_or(Error::Abi)?;
         Ok(Self {
             handle,
-            submit,
-            read,
-            destroy,
+            request: entries.submit,
+            read: entries.read,
+            destroy: entries.destroy,
             _library: library,
         })
     }
 
     pub fn define(&mut self, resource: &str, function: &Function) -> Result<Output, Error> {
-        self.request(&Request::Define { resource, function })
+        self.exchange(&Request::Define { resource, function })
     }
+
     pub fn forget(&mut self, resource: &str) -> Result<Output, Error> {
-        self.request(&Request::Forget { resource })
+        self.exchange(&Request::Forget { resource })
     }
+
     pub fn run(
         &mut self,
         resource: &str,
@@ -181,34 +231,39 @@ impl Plugin {
         function: &str,
         args: &[serde_json::Value],
     ) -> Result<Output, Error> {
-        self.request(&Request::Run {
+        self.exchange(&Request::Run {
             resource,
             task,
             function,
             args,
         })
     }
+
     pub fn send(
         &mut self,
         resource: &str,
         task: u64,
         data: &serde_json::Value,
     ) -> Result<Output, Error> {
-        self.request(&Request::Send {
+        self.exchange(&Request::Send {
             resource,
             task,
             data,
         })
     }
+
     pub fn cancel(&mut self, resource: &str, task: u64) -> Result<Output, Error> {
-        self.request(&Request::Cancel { resource, task })
+        self.exchange(&Request::Cancel { resource, task })
     }
+
+    /// One frame, `now` after the runtime was loaded, with the keys of the frame.
     pub fn frame(&mut self, now: std::time::Duration, keys: &Keys) -> Result<Output, Error> {
         let milliseconds = u64::try_from(now.as_millis()).map_err(|_| Error::Abi)?;
-        self.request(&Request::Frame { milliseconds, keys })
+        self.exchange(&Request::Frame { milliseconds, keys })
     }
+
     pub fn callback(&mut self, callback: &Callback) -> Result<Output, Error> {
-        self.request(&Request::Callback {
+        self.exchange(&Request::Callback {
             resource: &callback.resource,
             name: &callback.name,
             id: callback.id,
@@ -216,30 +271,30 @@ impl Plugin {
         })
     }
 
-    fn request(&mut self, request: &Request<'_>) -> Result<Output, Error> {
-        let input = serde_json::to_vec(request)?;
-        if input.len() > 64 * 1024 * 1024 {
+    /// Send one request and read its reply.
+    fn exchange(&mut self, request: &Request) -> Result<Output, Error> {
+        let bytes = serde_json::to_vec(request)?;
+        if bytes.len() > MAX_REQUEST {
             return Err(Error::Abi);
         }
-        // SAFETY: the live ABI-checked module borrows this initialized input for
-        // this call; `&mut self` makes it the only call on this handle, and Plugin keeps the
-        // handle alive.
-        let status = unsafe { (self.submit)(self.handle, input.as_ptr(), input.len()) };
+        // SAFETY: the module is ABI-checked and loaded while `self` lives; `bytes` is owned
+        // and live for the call; `&mut self` makes this the only call on the handle.
+        let status = unsafe { (self.request)(self.handle, bytes.as_ptr(), bytes.len()) };
         if status < 0 {
             return Err(Error::Abi);
         }
-        // SAFETY: a null buffer queries length without writing, per the ABI.
+        // SAFETY: as above; a null buffer only asks the reply's length.
         let length = unsafe { (self.read)(self.handle, std::ptr::null_mut(), 0) };
-        if length == 0 || length > 1024 * 1024 {
+        if length == 0 || length > MAX_REPLY {
             return Err(Error::Abi);
         }
-        let mut bytes = vec![0u8; length];
-        // SAFETY: the initialized, owned buffer has exactly the queried capacity.
-        let written = unsafe { (self.read)(self.handle, bytes.as_mut_ptr(), bytes.len()) };
+        let mut reply = vec![0u8; length];
+        // SAFETY: as above; `reply` is owned, live, and `length` bytes long.
+        let written = unsafe { (self.read)(self.handle, reply.as_mut_ptr(), reply.len()) };
         if written != length {
             return Err(Error::Abi);
         }
-        let output: Output = serde_json::from_slice(&bytes)?;
+        let output: Output = serde_json::from_slice(&reply)?;
         if status > 0 {
             return Err(Error::Runtime(output.errors.join("\n")));
         }
@@ -249,6 +304,99 @@ impl Plugin {
 
 impl Drop for Plugin {
     fn drop(&mut self) {
-        (self.destroy)(self.handle);
+        // SAFETY: the module is still loaded (it is unloaded after this, with the fields), and
+        // the handle is not used again.
+        unsafe { (self.destroy)(self.handle) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json(request: &Request) -> String {
+        serde_json::to_string(request).unwrap()
+    }
+
+    #[test]
+    fn each_request_is_the_json_the_runtime_reads() {
+        let function = Function {
+            hash: "h".into(),
+            source: "function() end".into(),
+            file: "hud/server.lua".into(),
+            line: 2,
+            names: Vec::new(),
+        };
+        let defined = json(&Request::Define {
+            resource: "hud",
+            function: &function,
+        });
+        let expected = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&defined).unwrap(),
+            expected
+        );
+        assert!(defined.starts_with(r#"{"op":"define","resource":"hud","function":{"#));
+        assert_eq!(
+            json(&Request::Forget { resource: "hud" }),
+            r#"{"op":"forget","resource":"hud"}"#
+        );
+        assert_eq!(
+            json(&Request::Run {
+                resource: "hud",
+                task: 7,
+                function: "abc",
+                args: &[serde_json::json!(1)],
+            }),
+            r#"{"op":"run","resource":"hud","task":7,"function":"abc","args":[1]}"#
+        );
+        assert_eq!(
+            json(&Request::Send {
+                resource: "hud",
+                task: 3,
+                data: &serde_json::json!({"a": true}),
+            }),
+            r#"{"op":"send","resource":"hud","task":3,"data":{"a":true}}"#
+        );
+        assert_eq!(
+            json(&Request::Cancel {
+                resource: "hud",
+                task: 3,
+            }),
+            r#"{"op":"cancel","resource":"hud","task":3}"#
+        );
+        let keys = Keys::default();
+        let frame = json(&Request::Frame {
+            milliseconds: 16,
+            keys: &keys,
+        });
+        assert!(
+            frame.starts_with(r#"{"op":"frame","milliseconds":16,"keys":{"#),
+            "{frame}"
+        );
+        assert_eq!(
+            json(&Request::Callback {
+                resource: "hud",
+                name: "pick",
+                id: 5,
+                body: &serde_json::json!({}),
+            }),
+            r#"{"op":"callback","resource":"hud","name":"pick","id":5,"body":{}}"#
+        );
+    }
+
+    #[test]
+    fn errors_say_what_went_wrong() {
+        assert_eq!(
+            Error::Abi.to_string(),
+            "runtime DLL ABI mismatch or invalid reply"
+        );
+        assert_eq!(
+            Error::Runtime("x".into()).to_string(),
+            "runtime command failed: x"
+        );
+        assert_eq!(Error::Encoding.to_string(), "resource files must be UTF-8");
+        let missing = Plugin::load(Path::new("no/such/runtime.dll"), None);
+        assert!(matches!(missing, Err(Error::Io(_))));
     }
 }

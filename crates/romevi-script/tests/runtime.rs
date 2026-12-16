@@ -4,17 +4,14 @@
 use romevi_script::{Outbound, Runtime, manifest::Manifest};
 use romevi_session::resource::{self, cache::CachedResource};
 use std::collections::BTreeMap;
+use std::time::Duration;
 
-/// A resource of one script.
-fn bundle(name: &str, script: &str) -> CachedResource {
-    with_manifest(name, "script 'main.lua'", script)
-}
-
-fn with_manifest(name: &str, manifest: &str, script: &str) -> CachedResource {
-    let files = BTreeMap::from([
-        ("manifest.lua".into(), manifest.as_bytes().to_vec()),
-        ("main.lua".into(), script.as_bytes().to_vec()),
-    ]);
+/// A resource of these files.
+fn files(name: &str, files: &[(&str, &[u8])]) -> CachedResource {
+    let files: BTreeMap<String, Vec<u8>> = files
+        .iter()
+        .map(|(path, bytes)| ((*path).to_owned(), bytes.to_vec()))
+        .collect();
     CachedResource {
         info: resource::ResourceInfo {
             name: name.into(),
@@ -24,104 +21,32 @@ fn with_manifest(name: &str, manifest: &str, script: &str) -> CachedResource {
     }
 }
 
-#[test]
-fn print_is_owned_bounded_and_uses_tostring_without_exposing_addresses() {
-    // Given a resource that prints control characters, a table with `__tostring`, a plain table,
-    // a function and a float.
-    let mut runtime = Runtime::new();
-    // When its actual Lua initializer runs.
-    runtime
-        .start(&bundle(
-            "logger",
-            r#"
-        local value=setmetatable({}, {__tostring=function() return 'shown\nhere' end})
-        print('hello\nworld', value, {}, print, 42, 2.0)
-        print(string.rep('x', 4000))
-    "#,
-        ))
-        .unwrap();
-    // Then output is attributed, single-line and bounded, and no address is written.
-    let events = runtime.drain();
-    assert!(
-        matches!(&events[0],Outbound::Log{resource,message} if resource=="logger"&&message=="hello world shown here <table> <function> 42 2.0"),
-        "{events:?}"
-    );
-    assert!(
-        matches!(&events[1],Outbound::Log{resource,message} if resource=="logger"&&message.len()==2048)
-    );
-    // A `__tostring` that fails is the script's own error, raised where it printed.
-    let error = Runtime::new()
-        .start(&bundle(
-            "broken",
-            "print(setmetatable({}, {__tostring=function() error('no text') end}))",
-        ))
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("no text"), "{error}");
+fn bundle(name: &str, script: &str) -> CachedResource {
+    files(
+        name,
+        &[
+            ("manifest.lua", b"script 'main.lua'"),
+            ("main.lua", script.as_bytes()),
+        ],
+    )
 }
 
-#[test]
-fn sandbox_blocks_host_access_and_bytecode_but_keeps_lua54() {
-    let mut runtime = Runtime::new();
-    runtime
-        .start(&bundle(
-            "safe",
-            r#"
-        assert(_VERSION == 'Lua 5.4')
-        assert(io == nil and debug == nil and package == nil and load == nil and dofile == nil)
-        -- `require` finds only the resource's own scripts; `os` tells only the time.
-        assert(not pcall(require, 'secret') and string.dump == nil)
-        assert(os.execute == nil and os.getenv == nil and os.exit == nil and os.remove == nil)
-        assert((7 // 2) == 3 and (3 << 1) == 6)
-    "#,
-        ))
-        .unwrap();
-    let mut bytecode = bundle("bytecode", "");
-    bytecode
-        .files
-        .insert("main.lua".into(), vec![0x1b, b'L', b'u', b'a', 0x54]);
-    assert!(runtime.start(&bytecode).is_err());
-    assert!(Manifest::parse(b"script '../secret.lua'").is_err());
-    assert!(Manifest::parse(b"while true do end").is_err());
+/// A resource with this manifest and these scripts.
+fn with_manifest(name: &str, manifest: &str, scripts: &[(&str, &str)]) -> CachedResource {
+    let mut all = vec![("manifest.lua", manifest.as_bytes())];
+    all.extend(scripts.iter().map(|(path, text)| (*path, text.as_bytes())));
+    files(name, &all)
 }
 
-#[test]
-fn instruction_and_memory_limits_isolate_a_runaway_resource() {
-    let mut runtime = Runtime::new();
-    assert!(
-        runtime
-            .start(&bundle(
-                "spin",
-                "while true do pcall(function() while true do end end) end"
-            ))
-            .is_err()
-    );
-    assert!(
-        runtime
-            .start(&bundle(
-                "memory",
-                "local value = string.rep('x', 32 * 1024 * 1024)"
-            ))
-            .is_err()
-    );
-    runtime.start(&bundle("alive", "print('alive')")).unwrap();
-    assert!(
-        matches!(runtime.drain().as_slice(), [Outbound::Log { resource, message }] if resource == "alive" && message == "alive")
-    );
-}
-
-#[test]
-fn shared_object_exports_keep_functions_across_resource_states() {
-    let mut runtime = Runtime::new();
-    runtime.start(&bundle("core", "local count=0; Resource.Export('GetSharedObject',function() return { add=function(n) count=count+n; return count end } end)")).unwrap();
-    runtime.start(&bundle("consumer", "local core=Resource.Import('core').GetSharedObject(); assert(core.add(4)==4); assert(core.add(3)==7)")).unwrap();
-    runtime.stop("consumer").unwrap();
+fn logs(runtime: &mut Runtime) -> Vec<String> {
     runtime
-        .start(&bundle(
-            "consumer",
-            "local core=Resource.Import('core').GetSharedObject(); assert(core.add(2)==9)",
-        ))
-        .unwrap();
+        .drain()
+        .into_iter()
+        .filter_map(|out| match out {
+            Outbound::Log { message, .. } => Some(message),
+            _ => None,
+        })
+        .collect()
 }
 
 /// A resource is standard Lua 5.4: other dialects' additions are syntax errors.
@@ -129,4 +54,192 @@ fn shared_object_exports_keep_functions_across_resource_states() {
 fn a_resource_is_standard_lua() {
     let plain = bundle("plain", "local a = 1 a += 1");
     assert!(Runtime::new().start(&plain).is_err());
+}
+
+#[test]
+fn print_writes_one_line_of_what_tostring_gives() {
+    let mut runtime = Runtime::new();
+    runtime
+        .start(&bundle(
+            "printer",
+            r#"
+            local shown = setmetatable({}, { __tostring = function() return 'shown\nhere' end })
+            print('hello\nworld', shown, {}, print, 42, 2.0)
+            print(('x'):rep(4000))
+            "#,
+        ))
+        .unwrap();
+    let out = runtime.drain();
+    match &out[..] {
+        [
+            Outbound::Log { resource, message },
+            Outbound::Log {
+                message: long,
+                resource: same,
+            },
+        ] => {
+            assert_eq!((resource.as_str(), same.as_str()), ("printer", "printer"));
+            assert_eq!(message, "hello world shown here <table> <function> 42 2.0");
+            assert_eq!(long.len(), 2048);
+        }
+        other => panic!("{other:?}"),
+    }
+    let failing = bundle(
+        "failing",
+        "print(setmetatable({}, { __tostring = function() error('no words for this') end }))",
+    );
+    let error = Runtime::new().start(&failing).unwrap_err();
+    assert!(error.to_string().contains("no words for this"), "{error}");
+}
+
+#[test]
+fn the_sandbox_has_no_way_out_and_no_bytecode() {
+    let mut runtime = Runtime::new();
+    runtime
+        .start(&bundle(
+            "sandboxed",
+            r#"
+            assert(_VERSION == 'Lua 5.4')
+            assert(io == nil and debug == nil and package == nil and load == nil and dofile == nil)
+            assert(not pcall(require, 'secret'))
+            assert(string.dump == nil)
+            assert(os.execute == nil and os.getenv == nil and os.exit == nil and os.remove == nil)
+            assert(7 // 2 == 3 and 1 << 4 == 16 and 256 >> 4 == 16)
+            print('inside')
+            "#,
+        ))
+        .unwrap();
+    assert_eq!(logs(&mut runtime), ["inside"]);
+    let bytecode = files(
+        "compiled",
+        &[
+            ("manifest.lua", b"script 'main.lua'"),
+            ("main.lua", b"\x1bLua\x54\x00\x19\x93\r\n\x1a\n"),
+        ],
+    );
+    assert!(runtime.start(&bytecode).is_err());
+    assert!(Manifest::parse(b"script '../secret.lua'").is_err());
+    assert!(Manifest::parse(b"while true do end").is_err());
+}
+
+#[test]
+fn a_resource_that_runs_too_long_or_takes_too_much_memory_does_not_start() {
+    let mut runtime = Runtime::new();
+    let spinner = bundle(
+        "spinner",
+        "while true do pcall(function() while true do end end) end",
+    );
+    assert!(runtime.start(&spinner).is_err());
+    let hoarder = bundle("hoarder", "local s = ('x'):rep(32 * 1024 * 1024)");
+    assert!(runtime.start(&hoarder).is_err());
+    runtime.start(&bundle("alive", "print('alive')")).unwrap();
+    assert_eq!(runtime.names(), ["alive"]);
+    assert!(matches!(&runtime.drain()[..], [Outbound::Log { message, .. }] if message == "alive"));
+}
+
+#[test]
+fn an_exported_object_keeps_its_state_in_the_resource_that_made_it() {
+    let mut runtime = Runtime::new();
+    runtime
+        .start(&bundle(
+            "core",
+            r#"
+            local total = 0
+            Resource.Export('Counter', function()
+                return { add = function(n) total = total + n return total end }
+            end)
+            "#,
+        ))
+        .unwrap();
+    let consumer = |script: &str| bundle("consumer", script);
+    runtime
+        .start(&consumer(
+            "local counter = Resource.Import('core').Counter() print(counter.add(4)) print(counter.add(3))",
+        ))
+        .unwrap();
+    assert_eq!(logs(&mut runtime), ["4", "7"]);
+    runtime.stop("consumer").unwrap();
+    runtime
+        .start(&consumer("print(Resource.Import('core').Counter().add(2))"))
+        .unwrap();
+    assert_eq!(logs(&mut runtime), ["9"]);
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}
+
+#[test]
+fn require_runs_a_listed_script_once_and_nothing_else() {
+    let mut runtime = Runtime::new();
+    let modules = with_manifest(
+        "modules",
+        "scripts { 'a.lua', 'lib/b.lua', 'flaky.lua' }",
+        &[
+            (
+                "a.lua",
+                r#"
+                local first = require('lib.b')
+                assert(require('lib/b.lua') == first and first.name == 'b')
+                local ok, why = pcall(require, 'c')
+                assert(not ok and tostring(why):find('require is limited to declared resource scripts', 1, true), tostring(why))
+                assert(not pcall(require, 'flaky'))
+                assert(require('flaky') == 'second time' and attempts == 2)
+                Command.Register('runs', function() print(runs .. ' ' .. attempts) end)
+                "#,
+            ),
+            ("lib/b.lua", "runs = (runs or 0) + 1 return { name = 'b' }"),
+            (
+                "flaky.lua",
+                "attempts = (attempts or 0) + 1 if attempts == 1 then error('first time') end return 'second time'",
+            ),
+            ("c.lua", "print('never')"),
+        ],
+    );
+    runtime.start(&modules).unwrap();
+    runtime.command(0, "runs", true).unwrap();
+    assert_eq!(logs(&mut runtime), ["1 2"]);
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}
+
+#[test]
+fn commands_are_found_by_name_and_restricted_ones_need_rights() {
+    let mut runtime = Runtime::new();
+    runtime
+        .start(&bundle(
+            "admin",
+            r#"
+            Command.Register('secret', function() print('secret') end, { restricted = true })
+            Command.Register('hello', function() print('hello') end)
+            "#,
+        ))
+        .unwrap();
+    let refused = |runtime: &mut Runtime, source, line: &str, authorized| {
+        runtime
+            .command(source, line, authorized)
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(refused(&mut runtime, 0, &"x".repeat(4097), true).contains("command length limit"));
+    assert!(refused(&mut runtime, 0, "nothing here", true).contains("unknown command"));
+    assert!(refused(&mut runtime, 5, "secret", false).contains("restricted command"));
+    runtime.command(0, "secret", false).unwrap();
+    runtime.command(0, "/hello", true).unwrap();
+    runtime.command(0, "  hello  and more", true).unwrap();
+    assert_eq!(logs(&mut runtime), ["secret", "hello", "hello"]);
+}
+
+#[test]
+fn a_tick_without_time_runs_no_thread() {
+    let mut runtime = Runtime::new();
+    for name in ["one", "two"] {
+        let script = format!(
+            "Thread.Create(function() while true do print('{name}') Thread.Wait(0) end end)"
+        );
+        runtime.start(&bundle(name, &script)).unwrap();
+    }
+    runtime.tick(Duration::from_millis(10), Duration::ZERO);
+    assert!(logs(&mut runtime).is_empty());
+    runtime.tick(Duration::from_millis(20), Duration::from_millis(100));
+    let mut printed = logs(&mut runtime);
+    printed.sort();
+    assert_eq!(printed, ["one", "two"]);
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
 }

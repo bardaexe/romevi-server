@@ -33,10 +33,10 @@ stated below.
    the tag of that build. The ROME VI portal's Licenses page
    (https://portal.romevi.net/licenses) says where.
 
-   Code written by an earlier outside contributor (AutumnSoftwares, 5 to 7 December 2026) was
-   published under GPL-3.0-or-later and still survives in parts of other files of this
-   repository. Those parts stay under that license until they are replaced; NOTICE.md says
-   so. The rest of each such file is under the main license.
+   Builds and source published before the rewrite of December 2026 also held code by an
+   earlier outside contributor (AutumnSoftwares, 5 to 7 December 2026) under
+   GPL-3.0-or-later. That code has been replaced; those earlier versions stay under that
+   license for whoever received them. NOTICE.md says more.
 
 3. Files under the MIT License (LICENSES/MIT.txt)
 

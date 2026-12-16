@@ -3,21 +3,21 @@
 
 use super::{
     catalog::{self, Bundle},
-    players, storage,
+    entry, players, storage,
 };
 use romevi_script::{Outbound, Runtime, ScriptPlayer, ace};
 use romevi_session::{
     Error, FRAME_LIMIT,
     packet::{self, ToClient, ToServer},
+    push,
     resource::{self, Event},
 };
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
-    sync::mpsc,
+    sync::{Arc, mpsc},
     time::{Duration, Instant},
 };
-
 /// What a player's push stream sends next (`LISTEN`).
 pub(crate) enum Outgoing {
     /// Event tokens, oldest first, as many as fit in one frame.
@@ -32,62 +32,71 @@ pub(crate) enum Outgoing {
 /// To a player: a resource moved them to `[x, y, z]`.
 const TELEPORT: &str = "romevi:teleport";
 const NOT_PERMITTED: &str = "Command unavailable or not permitted.";
+/// The most passes of one frame step: a chain of handlers that keeps answering itself goes on
+/// in the next turn.
+const MAX_PASSES: usize = 16;
+/// The word a push frame of events starts with.
+const EVENTS: &str = "EVENTS";
 
+/// The resource host: the runtime, and everything the server keeps per player for the
+/// resources. Used on the resource service's thread only (and by tests).
 pub(super) struct Host {
+    /// The server; none in tests without one.
     world: Option<std::sync::Weak<crate::Shared>>,
-    entries: super::entry::Entries,
-    connections: BTreeMap<u64, u64>,
+    /// Spawns waiting for their games.
+    entries: entry::Entries,
+    /// What the world is asked to do, until [`Host::outgoing`] hands it over.
     actions: Vec<WorldAction>,
     pub runtime: Runtime,
+    /// The resources started, in start order (dependencies first). One that stopped stays
+    /// until it starts again or a refresh replaces the list.
     pub bundles: Vec<Bundle>,
+    /// Per known player: the events waiting for their game, oldest first.
     pub queues: BTreeMap<u64, VecDeque<Event>>,
+    /// The players, as last handed over.
     players: BTreeMap<u64, ScriptPlayer>,
-    rates: BTreeMap<u64, VecDeque<Instant>>,
+    /// The resources folder.
     root: PathBuf,
+    /// The start list: as configured, then changed by the console's starts and stops.
     starts: Vec<String>,
     assets: catalog::Assets,
-    /// Resources that did not load or start, and why. They are left out; everything else runs.
+    /// The resources that did not load or start, and why.
     pub failed: Vec<(String, String)>,
-    /// The Discord presence last handed to the launcher leases, by player.
     presence: BTreeMap<u64, serde_json::Value>,
-    /// Packets each player's game has not been sent yet (its push stream), and their bytes.
     packets: BTreeMap<u64, (VecDeque<Vec<u8>>, usize)>,
-    /// When each player's last packets arrived (`PUSH`), for their rate.
     pushes: BTreeMap<u64, VecDeque<Instant>>,
-    /// When each player's game last reported from an in-game function, for their rate.
     reports: BTreeMap<u64, VecDeque<Instant>>,
-    /// The pages last handed to the connections to serve (`BLOB`): their index hashes.
     published: Option<Vec<String>>,
-    /// The players' push streams: the connection each was opened for, and where it takes
-    /// what waits.
+    /// Per player: the connection its push stream was opened on, and the stream.
     pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
-    /// Players whose game reported free roam in the server's world: a spawn is sent to them only.
     in_world: std::collections::BTreeSet<u64>,
-    /// What the server keeps of the players for the scripting API's classes (players.rs).
     pub(super) book: players::Players,
-    /// The game's own UI for resources: interactions, menus, dialogs, notices (`crate::ui`).
     pub(super) ui: super::ui_api::Ui,
-    /// When the UI registry last ran its maintain step.
     ui_maintained: Option<Instant>,
-    /// What the resources printed, as `(resource, message)`: how the tests' scripts report what
-    /// they saw.
+    /// Per player: the connection that holds their seat, as last seen.
+    connections: BTreeMap<u64, u64>,
+    /// Per player: when their `EVENT` requests within the last second came.
+    events: BTreeMap<u64, VecDeque<Instant>>,
+    /// What the resources printed, as `(resource, message)`.
     #[cfg(test)]
     pub(super) printed: Vec<(String, String)>,
 }
 
+/// What the host asks of the world (`resources::apply`).
 pub(super) enum WorldAction {
     Moderate(crate::moderation::Command),
+    /// A game confirmed its spawn, on `connection` (0 when none was recorded).
     Enter {
         player: u64,
         connection: u64,
-        prepared: super::entry::Prepared,
+        prepared: entry::Prepared,
     },
-    /// Hide the player until a resource spawns them (again).
+    /// Hide the player until spawned again.
     Despawn(u64),
     Teleport(u64, [f32; 3]),
-    /// A rule for the fight referee, and the resource that set it.
+    /// A fight rule, and the resource that set it.
     Fight(String, romevi_script::FightRule),
-    /// A rule or an order for explosions, projectiles and fire, and the resource that gave it.
+    /// An explosion, projectile or fire rule or order, and the resource that gave it.
     Blast(String, romevi_script::Blast),
 }
 
@@ -100,6 +109,7 @@ impl Host {
     ) -> anyhow::Result<Self> {
         Self::with_world(root, database, starts, None)
     }
+
     #[cfg(test)]
     pub fn with_world(
         root: PathBuf,
@@ -109,6 +119,10 @@ impl Host {
     ) -> anyhow::Result<Self> {
         Self::with_assets(root, database, starts, catalog::Assets::new(), world)
     }
+
+    /// A host on the resources folder `root` and the database `database`, with the start
+    /// list's resources started. Only a database that cannot be opened is an error: a resource
+    /// that does not load or start is in [`Host::failed`].
     pub fn with_assets(
         root: PathBuf,
         database: PathBuf,
@@ -119,26 +133,26 @@ impl Host {
         warn_duplicates(&root);
         let loaded = catalog::load_with_assets(&root, &starts, &assets);
         let mut runtime = Runtime::new();
-        // The server's variables (server.cfg `set`, the console), for Server.GetSetting.
         if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
-            runtime.use_convars(std::sync::Arc::clone(&shared.convars));
-            runtime.use_permissions(std::sync::Arc::clone(&shared.permissions));
+            runtime.use_convars(Arc::clone(&shared.convars));
+            runtime.use_permissions(Arc::clone(&shared.permissions));
         }
-        storage::install(&mut runtime, storage::open(&database)?, world.clone());
+        let db = storage::open(&database)?;
+        storage::install(&mut runtime, db, world.clone());
+        // Everything is installed before a resource starts: scripts see it from their first
+        // line.
         let book = players::Players::default();
-        players::install(&mut runtime, std::sync::Arc::clone(&book), world.clone());
+        players::install(&mut runtime, Arc::clone(&book), world.clone());
         let ui = super::ui_api::Ui::default();
-        super::ui_api::install(&mut runtime, std::sync::Arc::clone(&ui), world.clone());
+        super::ui_api::install(&mut runtime, Arc::clone(&ui), world.clone());
         let mut host = Self {
             world,
-            entries: Default::default(),
-            connections: BTreeMap::new(),
+            entries: entry::Entries::default(),
             actions: Vec::new(),
             runtime,
             bundles: Vec::new(),
             queues: BTreeMap::new(),
             players: BTreeMap::new(),
-            rates: BTreeMap::new(),
             root,
             starts,
             assets,
@@ -149,10 +163,12 @@ impl Host {
             reports: BTreeMap::new(),
             published: None,
             listeners: BTreeMap::new(),
-            in_world: Default::default(),
+            in_world: std::collections::BTreeSet::new(),
             book,
             ui,
             ui_maintained: None,
+            connections: BTreeMap::new(),
+            events: BTreeMap::new(),
             #[cfg(test)]
             printed: Vec::new(),
         };
@@ -250,15 +266,21 @@ impl Host {
             .collect();
         (resources, index.categories.into_keys().collect())
     }
+    /// The players now on the server, as resources see them: those who left are heard
+    /// leaving, those who came are heard joining.
     pub fn players(&mut self, players: Vec<ScriptPlayer>) {
-        // Their menus close and their dialogs end while resources still know who they were.
+        let now: BTreeMap<u64, ScriptPlayer> = players
+            .iter()
+            .map(|player| (player.id, player.clone()))
+            .collect();
         let leaving: Vec<u64> = self
             .players
             .keys()
-            .filter(|id| !players.iter().any(|player| player.id == **id))
+            .filter(|id| !now.contains_key(id))
             .copied()
             .collect();
         if !leaving.is_empty() {
+            // While the resources still know them.
             {
                 let mut state = super::ui_api::lock(&self.ui);
                 for id in &leaving {
@@ -268,66 +290,66 @@ impl Host {
             self.ui_outgoing();
         }
         self.runtime.set_players(&players);
-        let next: BTreeMap<_, _> = players.into_iter().map(|p| (p.id, p)).collect();
-        for (id, gone) in self.players.iter().filter(|(id, _)| !next.contains_key(id)) {
-            self.runtime.player_left(*id);
-            self.reports.remove(id);
-            let reason = if players::left(&self.book, *id) {
+        for id in leaving {
+            self.runtime.player_left(id);
+            self.reports.remove(&id);
+            let reason = if players::left(&self.book, id) {
                 "kicked"
             } else {
                 "disconnected"
             };
-            players::leaving(&mut self.runtime, gone, reason);
-            self.queues.remove(id);
-            self.rates.remove(id);
-            self.packets.remove(id);
-            self.pushes.remove(id);
-            self.entries.remove(*id);
-            self.connections.remove(id);
-            self.listeners.remove(id);
-            self.in_world.remove(id);
+            if let Some(player) = self.players.get(&id).cloned() {
+                players::leaving(&mut self.runtime, &player, reason);
+            }
+            self.queues.remove(&id);
+            self.events.remove(&id);
+            self.packets.remove(&id);
+            self.pushes.remove(&id);
+            self.entries.remove(id);
+            self.connections.remove(&id);
+            self.listeners.remove(&id);
+            self.in_world.remove(&id);
         }
-        let joining: Vec<u64> = next
+        let joining: Vec<u64> = now
             .keys()
             .filter(|id| !self.players.contains_key(id))
             .copied()
             .collect();
-        // Known before their joining handlers run: those may run in-game functions for them.
-        self.players = next;
+        // Before the joining handlers run: one may run in-game functions for the player.
+        self.players = now;
         for id in joining {
-            self.queues.entry(id).or_default();
+            self.queues.insert(id, VecDeque::new());
             self.runtime.player_joined(id);
             players::joining(&mut self.runtime, id);
         }
     }
 
+    /// Connection `connection` holds player `source`'s seat. Another than the one before: the
+    /// player's game reconnected, and what waited for the old one is dropped.
     pub fn connection(&mut self, source: u64, connection: u64) {
-        if self
-            .connections
-            .insert(source, connection)
-            .is_some_and(|previous| previous != connection)
-        {
-            debug!(
-                "resource",
-                "player {source}'s game reconnected: what waited for the old one is dropped"
-            );
-            self.entries.remove(source);
-            self.in_world.remove(&source);
-            self.queues.entry(source).or_default().clear();
-            self.rates.remove(&source);
-            // A game that reconnected starts its pages again: what was said to the old ones
-            // (and what they were asked) is void.
-            self.packets.remove(&source);
-            self.pushes.remove(&source);
-            self.reports.remove(&source);
-            // Its in-game functions' runs are gone with the old game: they fail, and the new
-            // game gets the definitions again.
-            self.runtime.player_left(source);
-            players::reconnected(&self.book, source);
-            super::ui_api::lock(&self.ui).registry.reconnected(source);
-            if let Some(player) = self.players.get(&source).cloned() {
-                players::leaving(&mut self.runtime, &player, "reconnected");
-            }
+        let before = self.connections.insert(source, connection);
+        if before.is_none_or(|before| before == connection) {
+            return;
+        }
+        debug!(
+            "resource",
+            "player {source}'s game reconnected: what waited for the old one is dropped"
+        );
+        self.entries.remove(source);
+        self.in_world.remove(&source);
+        if let Some(queue) = self.queues.get_mut(&source) {
+            queue.clear();
+        }
+        self.events.remove(&source);
+        self.packets.remove(&source);
+        self.pushes.remove(&source);
+        self.reports.remove(&source);
+        // The runs of its in-game functions are void.
+        self.runtime.player_left(source);
+        players::reconnected(&self.book, source);
+        super::ui_api::lock(&self.ui).registry.reconnected(source);
+        if let Some(player) = self.players.get(&source).cloned() {
+            players::leaving(&mut self.runtime, &player, "reconnected");
             self.runtime.player_joined(source);
             players::joining(&mut self.runtime, source);
         }
@@ -378,21 +400,23 @@ impl Host {
         true
     }
 
-    pub fn entered(&mut self, source: u64, prepared: &super::entry::Prepared) {
-        if let Some(event) = self.entries.confirm(source, prepared) {
-            let [x, y, z] = prepared.spawn.position();
-            info!(
-                "player",
-                "{} spawned at {x:.1}, {y:.1}, {z:.1} · #{source}",
-                self.name(source)
-            );
-            players::spawned(&self.book, source);
-            self.enqueue(source, event.clone());
-            self.lifecycle(&event, source);
-        }
+    /// The world took player `source`'s confirmed spawn: their game and the resources hear it.
+    pub fn entered(&mut self, source: u64, prepared: &entry::Prepared) {
+        let Some(event) = self.entries.confirm(source, prepared) else {
+            return;
+        };
+        let [x, y, z] = prepared.pose().position();
+        info!(
+            "player",
+            "{} spawned at {x:.1}, {y:.1}, {z:.1} · #{source}",
+            self.name(source)
+        );
+        players::spawned(&self.book, source);
+        self.enqueue(source, event.clone());
+        self.lifecycle(&event, source);
     }
 
-    /// Whether a resource hears the streets' proposals (players.rs).
+    /// Whether a resource hears the streets' proposals.
     pub fn street_heard(&self) -> bool {
         players::street_heard(&self.runtime)
     }
@@ -402,82 +426,85 @@ impl Host {
         players::street(&mut self.runtime, event, player)
     }
 
-    /// What the server tells the resources about `source` (`romevi:playerDamaged`...), as the
-    /// API's hooks (`Player.OnDamaged`...).
+    /// What the server tells resources about `source`, as the API's hooks.
     pub fn lifecycle(&mut self, event: &Event, source: u64) {
         players::fire(&mut self.runtime, &self.book, event, source);
     }
 
+    /// A player's text request: `RESOURCES`, `UI <name>` or `EVENT <name> <payload>`.
     pub fn frame(&mut self, source: u64, frame: &str) -> Result<String, Error> {
-        let mut fields = frame.split_whitespace();
-        match fields.next() {
-            Some("RESOURCES") if fields.next().is_none() => {
-                let active = self.runtime.names();
-                let running: Vec<_> = self
+        let mut words = frame.split_whitespace();
+        match words.next() {
+            Some("RESOURCES") if words.next().is_none() => {
+                let running = self.runtime.names();
+                let listed: Vec<&Bundle> = self
                     .bundles
                     .iter()
-                    .filter(|b| active.contains(&b.info.name))
+                    .filter(|bundle| running.contains(&bundle.info.name))
                     .collect();
-                let mut frame = format!("RESOURCES {}", running.len());
-                for bundle in running {
-                    frame.push_str(&format!(
-                        " {}:{}",
-                        bundle.info.name, bundle.info.version_hash
-                    ));
+                let mut answer = format!("RESOURCES {}", listed.len());
+                for bundle in listed {
+                    answer.push(' ');
+                    answer.push_str(&bundle.info.name);
+                    answer.push(':');
+                    answer.push_str(&bundle.info.version_hash);
                 }
-                if frame.len() > FRAME_LIMIT {
+                if answer.len() > FRAME_LIMIT {
                     return Err(Error::Resource);
                 }
-                Ok(frame)
+                Ok(answer)
             }
             Some("UI") => {
-                let name = fields.next().ok_or(Error::BadFrame)?;
-                if fields.next().is_some() {
+                let (Some(name), None) = (words.next(), words.next()) else {
                     return Err(Error::BadFrame);
-                }
-                Ok(match &self.bundle(name)?.ui {
-                    Some(ui) => ui.frame(),
-                    None => "UI 0 -".into(),
-                })
+                };
+                Ok(self
+                    .bundle(name)?
+                    .ui
+                    .as_ref()
+                    .map_or_else(|| "UI 0 -".to_owned(), catalog::Ui::frame))
             }
             Some("EVENT") => {
-                let name = fields.next().ok_or(Error::BadFrame)?;
-                let payload = fields.next().ok_or(Error::BadFrame)?;
+                let (Some(name), Some(payload)) = (words.next(), words.next()) else {
+                    return Err(Error::BadFrame);
+                };
                 let event = Event::from_request(name, payload)?;
-                if fields.next().is_some() || !self.players.contains_key(&source) {
+                if words.next().is_some() || !self.players.contains_key(&source) {
                     return Err(Error::BadFrame);
                 }
                 let now = Instant::now();
-                let rate = self.rates.entry(source).or_default();
-                while rate
+                let window = self.events.entry(source).or_default();
+                while window
                     .front()
                     .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
                 {
-                    rate.pop_front();
+                    window.pop_front();
                 }
-                if rate.len() >= resource::MAX_EVENTS_PER_SECOND {
+                if window.len() >= resource::MAX_EVENTS_PER_SECOND {
                     return Err(Error::Rate);
                 }
-                rate.push_back(now);
-                // The framework's own answers only: a resource's code never runs in a game.
-                if event.name == super::entry::SPAWNED {
-                    let prepared = self
-                        .entries
-                        .acknowledgement(source, &event.args, now)
-                        .ok_or(Error::Resource)?;
-                    self.actions.push(WorldAction::Enter {
-                        player: source,
-                        connection: self.connections.get(&source).copied().unwrap_or(0),
-                        prepared,
-                    });
-                    return Ok("OK".into());
+                // Counted even when refused below: a game cannot try names for free.
+                window.push_back(now);
+                // Only the framework's own answer is taken: resources do not hear games'
+                // events.
+                if event.name != entry::SPAWNED {
+                    return Err(Error::BadFrame);
                 }
-                Err(Error::BadFrame)
+                let prepared = self
+                    .entries
+                    .acknowledgement(source, &event.args, now)
+                    .ok_or(Error::Resource)?;
+                let connection = self.connections.get(&source).copied().unwrap_or(0);
+                self.actions.push(WorldAction::Enter {
+                    player: source,
+                    connection,
+                    prepared,
+                });
+                Ok("OK".to_owned())
             }
             _ => Err(Error::BadFrame),
         }
     }
-
     /// The packets that wait for `source`'s game, oldest first, one a line: as many as fit in
     /// one frame of the push stream (always at least one), or nothing.
     pub(super) fn pull(&mut self, source: u64) -> Vec<u8> {
@@ -761,17 +788,17 @@ impl Host {
         self.published = Some(hashes);
     }
 
+    /// The running resource `name`'s bundle.
     fn bundle(&self, name: &str) -> Result<&Bundle, Error> {
         resource::validate_name(name)?;
-        if !self.runtime.names().iter().any(|n| n == name) {
+        if !self.running(name) {
             return Err(Error::Resource);
         }
         self.bundles
             .iter()
-            .find(|b| b.info.name == name)
+            .find(|bundle| bundle.info.name == name)
             .ok_or(Error::Resource)
     }
-
     /// `source`'s push stream, opened on `connection`: what waits for that player goes to `to`
     /// now, and everything after as soon as it is ready. A newer stream replaces it.
     pub fn listen(&mut self, source: u64, connection: u64, to: mpsc::Sender<Outgoing>) {
@@ -779,60 +806,62 @@ impl Host {
         self.flush();
     }
 
-    /// Hand every push stream the events and packets that wait for its player (after each turn
-    /// of the resources). A stream whose player is gone, or took the seat back on another
-    /// connection, is dropped.
+    /// Hands every open push stream what waits for its player. A stream opened on another
+    /// connection than the one that holds the seat now, or one that is gone, is dropped.
     pub fn flush(&mut self) {
-        let ids: Vec<u64> = self.listeners.keys().copied().collect();
-        for id in ids {
-            let Some((connection, to)) = self.listeners.get(&id).cloned() else {
-                continue;
-            };
-            let open = self
+        let open: Vec<(u64, u64, mpsc::Sender<Outgoing>)> = self
+            .listeners
+            .iter()
+            .map(|(id, (connection, to))| (*id, *connection, to.clone()))
+            .collect();
+        for (id, opened, to) in open {
+            let taken_back = self
                 .connections
                 .get(&id)
-                .is_none_or(|now| *now == connection)
-                && self.flush_to(id, &to);
-            if !open {
+                .is_some_and(|connection| *connection != opened);
+            if taken_back || !self.flush_to(id, &to) {
                 self.listeners.remove(&id);
             }
         }
     }
 
-    /// What waits for `id`, sent to its stream; false when the stream is gone.
+    /// Sends what waits for player `id` to its stream `to`: the events, then the packets.
+    /// False when the stream is gone.
     fn flush_to(&mut self, id: u64, to: &mpsc::Sender<Outgoing>) -> bool {
-        const WORD: usize = "EVENTS".len();
-        if let Some(queue) = self.queues.get_mut(&id) {
-            let mut tokens = Vec::new();
-            let mut size = WORD;
-            while let Some(event) = queue.pop_front() {
-                let Ok(token) = event.token() else {
-                    continue;
-                };
-                if WORD + 1 + token.len() > FRAME_LIMIT {
-                    warn!(
-                        "event",
-                        "an event for player {id} is too large to send; it was dropped"
-                    );
-                    continue;
-                }
-                if size + 1 + token.len() > FRAME_LIMIT
-                    || tokens.len() == romevi_session::push::MAX_EVENTS
+        let waiting: Vec<Event> = self
+            .queues
+            .get_mut(&id)
+            .map(|queue| queue.drain(..).collect())
+            .unwrap_or_default();
+        let mut batch: Vec<String> = Vec::new();
+        let mut size = EVENTS.len();
+        for event in waiting {
+            let Ok(token) = event.token() else {
+                continue;
+            };
+            if EVENTS.len() + 1 + token.len() > FRAME_LIMIT {
+                warn!(
+                    "event",
+                    "an event for player {id} is too large to send; it was dropped"
+                );
+                continue;
+            }
+            if !batch.is_empty()
+                && (size + 1 + token.len() > FRAME_LIMIT || batch.len() >= push::MAX_EVENTS)
+            {
+                if to
+                    .send(Outgoing::Events(std::mem::take(&mut batch)))
+                    .is_err()
                 {
-                    if to
-                        .send(Outgoing::Events(std::mem::take(&mut tokens)))
-                        .is_err()
-                    {
-                        return false;
-                    }
-                    size = WORD;
+                    return false;
                 }
-                size += 1 + token.len();
-                tokens.push(token);
+                size = EVENTS.len();
             }
-            if !tokens.is_empty() && to.send(Outgoing::Events(tokens)).is_err() {
-                return false;
-            }
+            size += 1 + token.len();
+            batch.push(token);
+        }
+        if !batch.is_empty() && to.send(Outgoing::Events(batch)).is_err() {
+            return false;
         }
         loop {
             let packets = self.pull(id);
@@ -844,7 +873,6 @@ impl Host {
             }
         }
     }
-
     /// A game's UI report, checked by the registry against the world as it is now.
     /// The players as the UI registry sees them, read again: where they are, alive, spawned,
     /// their bucket.
@@ -922,316 +950,29 @@ impl Host {
         }
     }
 
+    /// The frame step: runs what the resources produced since the last call, and returns what
+    /// the world is asked to do (what `frame` and `moderate` queued meanwhile first).
     pub fn outgoing(&mut self) -> Vec<WorldAction> {
-        let mut drops = std::mem::take(&mut self.actions);
-        // Bound local event chains as well as network event queues.
-        for _ in 0..16 {
+        for _ in 0..MAX_PASSES {
             self.ui_outgoing();
-            let events = self.runtime.drain();
+            let drained = self.runtime.drain();
             let orders = players::orders(&self.book);
-            let money = self.money_changes();
-            if events.is_empty() && orders.is_empty() && money.is_empty() {
+            let changes = self.money_changes();
+            if drained.is_empty() && orders.is_empty() && changes.is_empty() {
                 break;
             }
-            for (player, changed) in money {
+            for (player, changed) in changes {
                 players::money_changed(&mut self.runtime, player, &changed);
             }
-            for (player, order) in orders {
-                self.enqueue(player, order);
+            for (player, event) in orders {
+                self.enqueue(player, event);
             }
-            for event in events {
-                match event {
-                    Outbound::Drop { player, reason } => {
-                        let Some(connection) = self
-                            .connections
-                            .get(&player)
-                            .copied()
-                            .filter(|connection| *connection != 0)
-                        else {
-                            warn!(
-                                "script",
-                                "DropPlayer({player}) did nothing: no player {player} is connected"
-                            );
-                            continue;
-                        };
-                        if let Some(reason) =
-                            crate::accounts::moderation::Reason::parse(if reason.is_empty() {
-                                "Removed by a server resource."
-                            } else {
-                                &reason
-                            })
-                        {
-                            players::kicked(&self.book, player);
-                            drops.push(WorldAction::Moderate(crate::moderation::Command {
-                                source: 0,
-                                connection: 0,
-                                action: crate::moderation::Action::Remove {
-                                    target: player,
-                                    connection,
-                                    removal: crate::moderation::Removal::Kick,
-                                    reason,
-                                },
-                            }));
-                        } else {
-                            warn!(
-                                "script",
-                                "a resource tried to drop a player with an invalid reason"
-                            );
-                        }
-                    }
-                    Outbound::Teleport { player, coords } => {
-                        let order = Event {
-                            name: TELEPORT.into(),
-                            args: vec![serde_json::json!(coords)],
-                        };
-                        if self.enqueue(player, order) {
-                            drops.push(WorldAction::Teleport(player, coords));
-                        } else {
-                            warn!(
-                                "script",
-                                "SetEntityCoords({player}) did nothing: no player {player} is on the server"
-                            );
-                        }
-                    }
-                    Outbound::Spawn {
-                        player,
-                        position,
-                        heading,
-                    } => {
-                        drops.push(WorldAction::Despawn(player));
-                        players::despawned(&self.book, player);
-                        let Some(spawn) = super::entry::pose(position, heading) else {
-                            warn!(
-                                "script",
-                                "spawn refused: player {player} is not placed on the map"
-                            );
-                            continue;
-                        };
-                        if !self.queues.contains_key(&player) {
-                            warn!(
-                                "script",
-                                "spawn refused: no player {player} is on the server"
-                            );
-                            continue;
-                        }
-                        let now = Instant::now();
-                        if let Err(error) = self.entries.prepare(player, spawn, now) {
-                            warn!("script", "spawn refused: {}", error.code());
-                            continue;
-                        }
-                        let [x, y, z] = spawn.position();
-                        let name = self.name(player);
-                        // Sent once their game is in free roam (`in_world`), not before: the
-                        // story would move them on, and their answer would not count.
-                        match self
-                            .in_world
-                            .contains(&player)
-                            .then(|| self.entries.send(player, now))
-                            .flatten()
-                        {
-                            Some(event) => {
-                                info!(
-                                    "player",
-                                    "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · #{player}"
-                                );
-                                self.enqueue(player, event);
-                            }
-                            None => info!(
-                                "player",
-                                "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · sent once in free roam · #{player}"
-                            ),
-                        }
-                    }
-                    Outbound::Despawn { player } => {
-                        players::despawned(&self.book, player);
-                        self.entries.remove(player);
-                        drops.push(WorldAction::Despawn(player));
-                    }
-                    // A rule from a resource that stopped (its `onResourceStop`) is not taken:
-                    // its rules went with it.
-                    Outbound::Fight { resource, rule } => {
-                        if self.running(&resource) {
-                            players::rule(&self.book, &resource, &rule);
-                            drops.push(WorldAction::Fight(resource, rule));
-                        }
-                    }
-                    Outbound::Blast { resource, blast } => {
-                        let order = matches!(
-                            blast,
-                            romevi_script::Blast::Explode { .. }
-                                | romevi_script::Blast::Ignite { .. }
-                        );
-                        if order || self.running(&resource) {
-                            drops.push(WorldAction::Blast(resource, blast));
-                        }
-                    }
-                    Outbound::NuiMessage {
-                        target,
-                        resource,
-                        data,
-                    } => {
-                        if self.has_page(&resource, "SendNUIMessage") {
-                            self.send(target, &ToClient::NuiMessage { resource, data });
-                        }
-                    }
-                    Outbound::NuiFocus {
-                        target,
-                        resource,
-                        focus,
-                        cursor,
-                    } => {
-                        if self.has_page(&resource, "SetNuiFocus") {
-                            self.send(
-                                target,
-                                &ToClient::NuiFocus {
-                                    resource,
-                                    focus,
-                                    cursor,
-                                },
-                            );
-                        }
-                    }
-                    Outbound::Native {
-                        target,
-                        id,
-                        hash,
-                        args,
-                        resource,
-                    } => {
-                        // By its hash: the game looks it up in its own table, whatever names
-                        // this server's table knows it by. The resource is for the game's
-                        // errors and log.
-                        self.send(
-                            target,
-                            &ToClient::Native {
-                                id,
-                                name: format!("0x{hash:016X}"),
-                                args,
-                                resource: Some(resource),
-                            },
-                        );
-                    }
-                    Outbound::NuiReply {
-                        player,
-                        id,
-                        status,
-                        body,
-                    } => {
-                        if let Ok(target) = i64::try_from(player) {
-                            self.send(target, &ToClient::NuiReply { id, status, body });
-                        }
-                    }
-                    Outbound::Command {
-                        resource,
-                        line,
-                        player: None,
-                    } => {
-                        self.resource_command(&resource, &line);
-                    }
-                    // What a player typed into the resource's page: theirs, not the resource's.
-                    Outbound::Command {
-                        line,
-                        player: Some(player),
-                        ..
-                    } => {
-                        if self.players.contains_key(&player) {
-                            self.player_command(player, &format!("/{line}"));
-                        }
-                    }
-                    // What a command's handler returned: the console prints it, a player's
-                    // goes to `Command.OnReply`. A player who left has nobody to tell.
-                    Outbound::Reply { player, text, .. } => {
-                        if player == 0 || self.players.contains_key(&player) {
-                            self.reply(player, &text);
-                        }
-                    }
-                    Outbound::Log { resource, message } => {
-                        info!("script", "{resource} · {message}");
-                        #[cfg(test)]
-                        self.printed.push((resource, message));
-                    }
-                    Outbound::Debug { resource, message } => {
-                        debug!("script", "{resource} · {message}")
-                    }
-                    Outbound::Define {
-                        target,
-                        resource,
-                        function,
-                    } => {
-                        if let Ok(target) = i64::try_from(target) {
-                            self.send(target, &ToClient::Define { resource, function });
-                        }
-                    }
-                    Outbound::Forget { resource } => {
-                        self.send(-1, &ToClient::Forget { resource });
-                    }
-                    Outbound::Run {
-                        player,
-                        resource,
-                        task,
-                        function,
-                        args,
-                    } => {
-                        let packet = ToClient::Run {
-                            resource,
-                            task,
-                            function,
-                            args,
-                        };
-                        match (i64::try_from(player), packet.encode()) {
-                            (Ok(target), Ok(_)) => self.send(target, &packet),
-                            _ => self.runtime.function_failed(
-                                player,
-                                task,
-                                &format!(
-                                    "the arguments are too large: at most {} KiB as JSON",
-                                    packet::MAX_PACKET / 1024
-                                ),
-                            ),
-                        }
-                    }
-                    Outbound::Send {
-                        player,
-                        resource,
-                        task,
-                        data,
-                    } => {
-                        if let Ok(target) = i64::try_from(player) {
-                            self.send(
-                                target,
-                                &ToClient::Send {
-                                    resource,
-                                    task,
-                                    data,
-                                },
-                            );
-                        }
-                    }
-                    Outbound::Cancel {
-                        player,
-                        resource,
-                        task,
-                    } => {
-                        if let Ok(target) = i64::try_from(player) {
-                            self.send(target, &ToClient::Cancel { resource, task });
-                        }
-                    }
-                    Outbound::Profile {
-                        player, id, fields, ..
-                    } => match self.world.as_ref().and_then(std::sync::Weak::upgrade) {
-                        Some(shared) => shared.profile_call(player, id, fields),
-                        // No server around these resources: nothing to ask, everything refused.
-                        None => {
-                            self.runtime
-                                .profile_result(player, id, &serde_json::Map::new());
-                        }
-                    },
-                }
+            for item in drained {
+                self.carry(item);
             }
         }
-        for error in self.runtime.errors.drain(..) {
-            error!("script", "{error}");
-        }
+        // The runtime's errors stay for whoever consumes them: the service logs them once its
+        // turn is done (`log_errors`), `try_resources` reports them.
         for hook in self.runtime.hooks() {
             match hook.kind {
                 romevi_script::HookKind::Command => {
@@ -1241,9 +982,293 @@ impl Host {
         }
         self.publish_presence();
         self.publish_pages();
-        drops
+        std::mem::take(&mut self.actions)
     }
 
+    /// Logs the runtime's errors and clears them: the resource service's turn consumed them.
+    pub(super) fn log_errors(&mut self) {
+        for error in self.runtime.errors.drain(..) {
+            error!("script", "{error}");
+        }
+    }
+
+    /// Carry out one thing a resource asked for.
+    fn carry(&mut self, item: Outbound) {
+        match item {
+            Outbound::Drop { player, reason } => self.drop_player(player, &reason),
+            Outbound::Teleport { player, coords } => {
+                let [x, y, z] = coords;
+                let queued = Event::new(TELEPORT, vec![serde_json::json!([x, y, z])])
+                    .is_ok_and(|event| self.enqueue(player, event));
+                if queued {
+                    self.actions.push(WorldAction::Teleport(player, coords));
+                } else {
+                    warn!(
+                        "script",
+                        "SetEntityCoords({player}) did nothing: no player {player} is on the server"
+                    );
+                }
+            }
+            Outbound::Spawn {
+                player,
+                position,
+                heading,
+            } => self.spawn(player, position, heading),
+            Outbound::Despawn { player } => {
+                players::despawned(&self.book, player);
+                self.entries.remove(player);
+                self.actions.push(WorldAction::Despawn(player));
+            }
+            // What a resource sets in its stop handler is not taken.
+            Outbound::Fight { resource, rule } => {
+                if self.running(&resource) {
+                    players::rule(&self.book, &resource, &rule);
+                    self.actions.push(WorldAction::Fight(resource, rule));
+                }
+            }
+            // An order is carried out even from a stopping resource; a rule is not taken.
+            Outbound::Blast { resource, blast } => {
+                let order = matches!(
+                    blast,
+                    romevi_script::Blast::Explode { .. } | romevi_script::Blast::Ignite { .. }
+                );
+                if order || self.running(&resource) {
+                    self.actions.push(WorldAction::Blast(resource, blast));
+                }
+            }
+            Outbound::NuiMessage {
+                target,
+                resource,
+                data,
+            } => {
+                if self.has_page(&resource, "SendNUIMessage") {
+                    self.send(target, &ToClient::NuiMessage { resource, data });
+                }
+            }
+            Outbound::NuiFocus {
+                target,
+                resource,
+                focus,
+                cursor,
+            } => {
+                if self.has_page(&resource, "SetNuiFocus") {
+                    self.send(
+                        target,
+                        &ToClient::NuiFocus {
+                            resource,
+                            focus,
+                            cursor,
+                        },
+                    );
+                }
+            }
+            // The game looks a native up by its hash.
+            Outbound::Native {
+                target,
+                id,
+                hash,
+                args,
+                resource,
+            } => self.send(
+                target,
+                &ToClient::Native {
+                    id,
+                    name: format!("0x{hash:016X}"),
+                    args,
+                    resource: Some(resource),
+                },
+            ),
+            Outbound::NuiReply {
+                player,
+                id,
+                status,
+                body,
+            } => {
+                if let Ok(target) = i64::try_from(player) {
+                    self.send(target, &ToClient::NuiReply { id, status, body });
+                }
+            }
+            Outbound::Command {
+                resource,
+                line,
+                player: None,
+            } => self.resource_command(&resource, &line),
+            // What a player typed into a page, run as that player.
+            Outbound::Command {
+                line,
+                player: Some(player),
+                ..
+            } => {
+                if self.players.contains_key(&player) {
+                    self.player_command(player, &format!("/{line}"));
+                }
+            }
+            Outbound::Reply { player, text, .. } => {
+                if player == 0 || self.players.contains_key(&player) {
+                    self.reply(player, &text);
+                }
+            }
+            Outbound::Log { resource, message } => {
+                info!("script", "{resource} · {message}");
+                #[cfg(test)]
+                self.printed.push((resource, message));
+            }
+            Outbound::Debug { resource, message } => {
+                debug!("script", "{resource} · {message}");
+            }
+            Outbound::Define {
+                target,
+                resource,
+                function,
+            } => {
+                if let Ok(target) = i64::try_from(target) {
+                    self.send(target, &ToClient::Define { resource, function });
+                }
+            }
+            Outbound::Forget { resource } => self.send(-1, &ToClient::Forget { resource }),
+            Outbound::Run {
+                player,
+                resource,
+                task,
+                function,
+                args,
+            } => {
+                let run = ToClient::Run {
+                    resource,
+                    task,
+                    function,
+                    args,
+                };
+                match i64::try_from(player) {
+                    Ok(target) if run.encode().is_ok() => self.send(target, &run),
+                    _ => self.runtime.function_failed(
+                        player,
+                        task,
+                        &format!(
+                            "the arguments are too large: at most {} KiB as JSON",
+                            packet::MAX_PACKET / 1024
+                        ),
+                    ),
+                }
+            }
+            Outbound::Send {
+                player,
+                resource,
+                task,
+                data,
+            } => {
+                if let Ok(target) = i64::try_from(player) {
+                    self.send(
+                        target,
+                        &ToClient::Send {
+                            resource,
+                            task,
+                            data,
+                        },
+                    );
+                }
+            }
+            Outbound::Cancel {
+                player,
+                resource,
+                task,
+            } => {
+                if let Ok(target) = i64::try_from(player) {
+                    self.send(target, &ToClient::Cancel { resource, task });
+                }
+            }
+            Outbound::Profile {
+                player, id, fields, ..
+            } => match self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+                Some(shared) => shared.profile_call(player, id, fields),
+                None => {
+                    self.runtime
+                        .profile_result(player, id, &serde_json::Map::new());
+                }
+            },
+        }
+    }
+
+    /// `DropPlayer`: the player is removed (kicked) for `reason`.
+    fn drop_player(&mut self, player: u64, reason: &str) {
+        let Some(connection) = self
+            .connections
+            .get(&player)
+            .copied()
+            .filter(|connection| *connection != 0)
+        else {
+            warn!(
+                "script",
+                "DropPlayer({player}) did nothing: no player {player} is connected"
+            );
+            return;
+        };
+        let text = if reason.is_empty() {
+            "Removed by a server resource."
+        } else {
+            reason
+        };
+        let Some(reason) = crate::accounts::moderation::Reason::parse(text) else {
+            warn!(
+                "script",
+                "a resource tried to drop a player with an invalid reason"
+            );
+            return;
+        };
+        players::kicked(&self.book, player);
+        self.actions
+            .push(WorldAction::Moderate(crate::moderation::Command {
+                source: 0,
+                connection: 0,
+                action: crate::moderation::Action::Remove {
+                    target: player,
+                    connection,
+                    removal: crate::moderation::Removal::Kick,
+                    reason,
+                },
+            }));
+    }
+
+    /// `player:Spawn`: the player is out of the world until their game confirms the place,
+    /// which it is sent once it is in free roam.
+    fn spawn(&mut self, player: u64, position: [f32; 3], heading: f32) {
+        self.actions.push(WorldAction::Despawn(player));
+        players::despawned(&self.book, player);
+        let Some(spawn) = entry::pose(position, heading) else {
+            warn!(
+                "script",
+                "spawn refused: player {player} is not placed on the map"
+            );
+            return;
+        };
+        if !self.queues.contains_key(&player) {
+            warn!(
+                "script",
+                "spawn refused: no player {player} is on the server"
+            );
+            return;
+        }
+        if let Err(error) = self.entries.prepare(player, spawn) {
+            warn!("script", "spawn refused: {}", error.code());
+            return;
+        }
+        let [x, y, z] = position;
+        let name = self.name(player);
+        if !self.in_world.contains(&player) {
+            info!(
+                "player",
+                "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · sent once in free roam · #{player}"
+            );
+            return;
+        }
+        if let Some(event) = self.entries.send(player, Instant::now()) {
+            info!(
+                "player",
+                "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · #{player}"
+            );
+            self.enqueue(player, event);
+        }
+    }
     /// Hands the players' Discord presence to the launcher leases (launcher.rs), when it changed.
     fn publish_presence(&mut self) {
         let now: BTreeMap<u64, serde_json::Value> = self
@@ -1268,61 +1293,67 @@ impl Host {
         &self.presence
     }
 
+    /// One console line (also what a resource forwards): moderation, the commands on
+    /// resources, `refresh`, or a resource's command run as the console.
     pub fn console(&mut self, line: &str) -> anyhow::Result<()> {
-        if let Some(command) = crate::moderation::parse(line, 0, &self.connections) {
-            self.moderate(command.map_err(anyhow::Error::msg)?);
+        if let Some(parsed) = crate::moderation::parse(line, 0, &self.connections) {
+            let command = parsed.map_err(|why| anyhow::anyhow!("{why}"))?;
+            self.moderate(command);
             return Ok(());
         }
-        let words: Vec<_> = line.split_whitespace().collect();
-        if let [
-            command @ ("start" | "stop" | "restart" | "ensure"),
-            category,
-        ] = words.as_slice()
-            && catalog::is_category(category)
-        {
-            return self.category(command, category);
-        }
+        let words: Vec<&str> = line.split_whitespace().collect();
         match words.as_slice() {
-            ["stop", name] => self.stop_one(name)?,
-            ["start", name] => self.start_one(name)?,
+            [
+                command @ ("start" | "stop" | "restart" | "ensure"),
+                category,
+            ] if catalog::is_category(category) => self.category(command, category),
+            ["stop", name] => self.stop_one(name),
+            ["start", name] => self.start_one(name),
             ["restart", name] => {
                 self.stop_one(name)?;
-                self.start_one(name)?;
+                self.start_one(name)
             }
             ["ensure", name] => {
                 if self.running(name) {
                     self.stop_one(name)?;
                 }
-                self.start_one(name)?;
+                self.start_one(name)
             }
-            ["refresh"] => {
-                info!(
-                    "resource",
-                    "refreshing: every resource restarts from its files"
-                );
-                warn_duplicates(&self.root);
-                let loaded = catalog::load_with_assets(&self.root, &self.starts, &self.assets);
-                for bundle in std::mem::take(&mut self.bundles).iter().rev() {
-                    let name = &bundle.info.name;
-                    if self.running(name) {
-                        self.runtime.stop(name)?;
-                        self.stopped(name);
-                        debug!("resource", "{name} stopped");
-                    }
-                }
-                self.start_loaded(loaded);
-                // The players stay, and every resource saw them from its first line.
-                // `Player.OnJoining` is not fired again: it is for a player who arrives, and a
-                // script that wants those already here loops `Player.All()`.
-                let here: Vec<u64> = self.players.keys().copied().collect();
-                for id in here {
-                    self.runtime.player_joined(id);
-                }
-            }
+            ["refresh"] => self.refresh(),
             _ => {
                 self.runtime.command(0, line, true)?;
                 info!("command", "console ran {line}");
+                Ok(())
             }
+        }
+    }
+
+    /// `refresh`: every resource restarts from its files; the players stay.
+    fn refresh(&mut self) -> anyhow::Result<()> {
+        info!(
+            "resource",
+            "refreshing: every resource restarts from its files"
+        );
+        warn_duplicates(&self.root);
+        let loaded = catalog::load_with_assets(&self.root, &self.starts, &self.assets);
+        let running: Vec<String> = self
+            .bundles
+            .iter()
+            .rev()
+            .map(|bundle| bundle.info.name.clone())
+            .filter(|name| self.running(name))
+            .collect();
+        for name in running {
+            self.runtime.stop(&name)?;
+            self.stopped(&name);
+            debug!("resource", "{name} stopped");
+        }
+        self.bundles.clear();
+        self.start_loaded(loaded);
+        let players: Vec<ScriptPlayer> = self.players.values().cloned().collect();
+        self.runtime.set_players(&players);
+        for id in self.players.keys() {
+            self.runtime.player_joined(*id);
         }
         Ok(())
     }
@@ -1479,62 +1510,60 @@ impl Host {
             .and_then(|permissions| permissions.decision(principals, object))
     }
 
-    /// A command line (`/kick 3`) as the player `source` ran it: a command needs the ACE
-    /// `command.<name>`; anyone may run a command its resource did not restrict, unless an
-    /// ACE denies it.
+    /// A command line (`/kick 3`) run by player `source`: `command.<name>` decides, a deny
+    /// wins, and a refused player is told.
     pub(super) fn player_command(&mut self, source: u64, command: &str) {
-        // A command needs the ACE `command.<name>`. Anyone may run
-        // a command its resource did not restrict, unless an ACE denies it.
+        let object = command_object(command);
         let principals = self
             .players
             .get(&source)
             .map(ace::player_principals)
             .unwrap_or_default();
-        let decision = self.decision(&principals, &command_object(command));
+        let decision = self.decision(&principals, &object);
         let authorized = decision == Some(true);
-        if command_object(command) == "command.money" {
-            return self.money_command(source, command, authorized);
+        if object == "command.money" {
+            self.money_command(source, command, authorized);
+            return;
         }
-        if let Some(result) = crate::moderation::parse(command, source, &self.connections) {
+        if let Some(parsed) = crate::moderation::parse(command, source, &self.connections) {
             if !authorized {
                 self.reply(source, NOT_PERMITTED);
-            } else {
-                match result {
-                    Ok(command) => self.moderate(command),
-                    Err(error) => self.reply(source, error),
-                }
+                return;
+            }
+            match parsed {
+                Ok(moderation) => self.moderate(moderation),
+                Err(why) => self.reply(source, why),
             }
             return;
         }
         let who = self
             .players
             .get(&source)
-            .map_or_else(|| format!("player {source}"), |p| p.name.clone());
+            .map_or_else(|| format!("player {source}"), |player| player.name.clone());
         if decision == Some(false) {
             debug!(
                 "command",
-                "{who} · #{source} ran {command}: an ACE denies {}",
-                command_object(command)
+                "{who} · #{source} ran {command}: an ACE denies {object}"
             );
             self.reply(source, NOT_PERMITTED);
             return;
         }
         match self.runtime.command(source, command, authorized) {
             Ok(()) => info!("command", "{who} · #{source} ran {command}"),
-            Err(error) => {
-                // A described command's usage helps them; anything else stays vague.
-                if let Some(usage) = romevi_script::refusal(&error) {
-                    debug!("command", "{who} · #{source} ran {command}: {usage}");
+            Err(error) => match romevi_script::refusal(&error) {
+                Some(usage) => {
                     let usage = usage.to_owned();
+                    debug!("command", "{who} · #{source} ran {command}: {usage}");
                     self.reply(source, &usage);
-                } else {
+                }
+                None => {
                     debug!(
                         "command",
                         "{who} · #{source} ran {command}: refused ({error})"
                     );
                     self.reply(source, NOT_PERMITTED);
                 }
-            }
+            },
         }
     }
 
@@ -1653,23 +1682,77 @@ impl Host {
         self.runtime.names()
     }
 
+    /// Whether the runtime runs a resource called `name`.
     fn running(&self, name: &str) -> bool {
-        self.runtime.names().iter().any(|n| n == name)
+        self.runtime.names().iter().any(|running| running == name)
     }
 
+    /// Stops one resource; refused while a running resource depends on it.
     fn stop_one(&mut self, name: &str) -> anyhow::Result<()> {
         if !self.running(name) {
             anyhow::bail!("{name} is not running (`resources` lists what runs)");
         }
-        if let Some(dependant) = self.bundles.iter().find(|b| {
-            self.running(&b.info.name) && b.manifest.dependencies.iter().any(|d| d == name)
+        let running = self.runtime.names();
+        if let Some(dependant) = self.bundles.iter().find(|bundle| {
+            running.contains(&bundle.info.name)
+                && bundle.manifest.dependencies.iter().any(|d| d == name)
         }) {
             anyhow::bail!("{} depends on {name}; stop it first", dependant.info.name);
         }
         self.runtime.stop(name)?;
         self.stopped(name);
+        self.starts.retain(|start| start != name);
         info!("resource", "{name} stopped");
         Ok(())
+    }
+
+    /// Loads one resource again from its files (or the portal's copy) and starts it.
+    fn start_one(&mut self, name: &str) -> anyhow::Result<()> {
+        if self.running(name) {
+            anyhow::bail!("{name} is already running");
+        }
+        let loaded = catalog::load_with_assets(&self.root, &[name.to_owned()], &self.assets);
+        if let Some((_, why)) = loaded.failed.iter().find(|(failed, _)| failed == name) {
+            let why = why.clone();
+            self.flag(name, &why);
+            anyhow::bail!("{name} did not load: {why}");
+        }
+        let Some(bundle) = loaded
+            .bundles
+            .into_iter()
+            .find(|bundle| bundle.info.name == name)
+        else {
+            anyhow::bail!("{name} did not load");
+        };
+        if let Some(missing) = bundle
+            .manifest
+            .dependencies
+            .iter()
+            .find(|dependency| !self.running(dependency))
+        {
+            anyhow::bail!("{name} depends on `{missing}`, which is not running; start it first");
+        }
+        if let Err(error) = self.runtime.start(&bundle.scripts) {
+            let reason = romevi_script::describe_failure(name, &error);
+            self.flag(name, &reason);
+            anyhow::bail!("{name} did not start: {reason}");
+        }
+        let players: Vec<ScriptPlayer> = self.players.values().cloned().collect();
+        self.runtime.set_players(&players);
+        info!("resource", "{name} started{}", describe(&bundle));
+        self.failed.retain(|(failed, _)| failed != name);
+        self.bundles.retain(|kept| kept.info.name != name);
+        self.bundles.push(bundle);
+        if !self.starts.iter().any(|start| start == name) {
+            self.starts.push(name.to_owned());
+        }
+        Ok(())
+    }
+
+    /// Resource `name` did not load or start, for `why`.
+    fn flag(&mut self, name: &str, why: &str) {
+        self.failed.retain(|(failed, _)| failed != name);
+        self.failed.push((name.to_owned(), why.to_owned()));
     }
 
     /// Resource `name` stopped: the peds and objects it made leave the world (`crate::npcs`).
@@ -1679,46 +1762,6 @@ impl Host {
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
             shared.resource_stopped(name);
         }
-    }
-
-    /// Loads `name` again from its files (or the portal's copy) and starts it.
-    fn start_one(&mut self, name: &str) -> anyhow::Result<()> {
-        if self.running(name) {
-            anyhow::bail!("{name} is already running");
-        }
-        let loaded = catalog::load_with_assets(&self.root, &[name.to_owned()], &self.assets);
-        if let Some((_, why)) = loaded.failed.iter().find(|(n, _)| n == name) {
-            anyhow::bail!("{name} did not load: {why}");
-        }
-        let bundle = loaded
-            .bundles
-            .into_iter()
-            .find(|b| b.info.name == name)
-            .ok_or_else(|| anyhow::anyhow!("{name} did not load"))?;
-        if let Some(missing) = bundle
-            .manifest
-            .dependencies
-            .iter()
-            .find(|d| !self.running(d))
-        {
-            anyhow::bail!("{name} depends on `{missing}`, which is not running; start it first");
-        }
-        self.runtime.start(&bundle.scripts).map_err(|error| {
-            anyhow::anyhow!(
-                "{name} did not start: {}",
-                romevi_script::describe_failure(name, &error)
-            )
-        })?;
-        self.runtime
-            .set_players(&self.players.values().cloned().collect::<Vec<_>>());
-        info!("resource", "{name} started{}", describe(&bundle));
-        self.failed.retain(|(n, _)| n != name);
-        self.bundles.retain(|b| b.info.name != name);
-        self.bundles.push(bundle);
-        if !self.starts.iter().any(|n| n == name) {
-            self.starts.push(name.to_owned());
-        }
-        Ok(())
     }
 
     /// A kick, a ban or an unban to carry out; a player removed leaves as `'kicked'`.
@@ -1766,14 +1809,14 @@ impl Host {
         players::money_asked(&mut self.runtime, proposal.player, old, new, proposal.cause)
     }
 
-    /// The answer to a player's command (the server console prints it). A resource shows it
-    /// (`Command.OnReply`): a chat resource, in its page.
+    /// The answer to a command: the console logs it; resources show a player theirs
+    /// (`Command.OnReply`).
     pub(super) fn reply(&mut self, player: u64, text: &str) {
         if player == 0 {
             info!("admin", "{text}");
-            return;
+        } else {
+            players::reply(&mut self.runtime, player, text);
         }
-        players::reply(&mut self.runtime, player, text);
     }
 }
 

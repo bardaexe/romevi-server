@@ -8,7 +8,7 @@
 //! and each file's path, size and BLAKE3 hash) and sends the index and the files as blobs,
 //! each named by its hash (`UI`, `BLOB`, on the connection's files stream: [`crate::files`]). A
 //! game keeps them by hash and downloads only what it does not have.
-use super::{PathProblem, hash, validate_hash};
+use super::{PathProblem, hash, is_device, validate_hash};
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -136,43 +136,34 @@ pub struct UiEntry {
 /// Why a page's file path is refused. Looser than a script's path: pages come from web
 /// tooling, whose file names have capitals, spaces and other punctuation.
 pub fn check_path(path: &str) -> Result<(), PathProblem> {
-    let owned = || path.to_owned();
+    let problem = |make: fn(String) -> PathProblem| Err(make(path.to_owned()));
     if path.len() > 192 {
-        return Err(PathProblem::TooLong(owned()));
+        return problem(PathProblem::TooLong);
     }
     if path.starts_with('@') {
-        return Err(PathProblem::OtherResource(owned()));
+        return problem(PathProblem::OtherResource);
     }
-    if let Some(c) = path
-        .chars()
-        .find(|c| c.is_control() || matches!(c, '\\' | ':' | '"' | '<' | '>' | '|' | '*' | '?'))
-    {
-        return Err(match c {
-            '*' | '?' => PathProblem::Wildcard(owned()),
-            _ => PathProblem::Character(owned(), c),
-        });
+    // What no file system on a player's machine stores in a name.
+    let refused = |c: &char| c.is_control() || matches!(c, '\\' | ':' | '"' | '<' | '>' | '|');
+    if let Some(c) = path.chars().find(|c| refused(c) || matches!(c, '*' | '?')) {
+        return match c {
+            '*' | '?' => problem(PathProblem::Wildcard),
+            c => Err(PathProblem::Character(path.to_owned(), c)),
+        };
     }
     for part in path.split('/') {
         if part.is_empty() {
-            return Err(PathProblem::Empty(owned()));
+            return problem(PathProblem::Empty);
         }
         if part == "." || part == ".." {
-            return Err(PathProblem::Dots(owned()));
+            return problem(PathProblem::Dots);
         }
-        if part.ends_with('.') || part.ends_with(' ') {
-            return Err(PathProblem::TrailingDot(owned()));
+        // Windows drops a trailing dot or space, so two names would be one file.
+        if part.ends_with(['.', ' ']) {
+            return problem(PathProblem::TrailingDot);
         }
-        let stem = part
-            .split('.')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_uppercase();
-        if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-            || (stem.len() == 4
-                && (stem.starts_with("COM") || stem.starts_with("LPT"))
-                && matches!(stem.as_bytes()[3], b'1'..=b'9'))
-        {
-            return Err(PathProblem::Device(owned()));
+        if is_device(part) {
+            return problem(PathProblem::Device);
         }
     }
     Ok(())
@@ -198,6 +189,7 @@ impl UiIndex {
     }
 
     /// The bytes sent to players; their hash names this version of the page.
+    /// The bytes are the index's compact JSON, so the same index always gives the same bytes.
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
         let bytes = serde_json::to_vec(self).map_err(|_| Error::BadFrame)?;
         if bytes.len() > MAX_INDEX {
@@ -401,6 +393,46 @@ mod tests {
             "ui/a.",
         ] {
             assert!(check_path(path).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn page_paths_say_what_is_wrong() {
+        for (path, c) in [
+            ("ui/a\"b.js", '"'),
+            ("ui/a<b.js", '<'),
+            ("ui/a>b.js", '>'),
+            ("ui/a|b.js", '|'),
+            ("ui/a\tb.js", '\t'),
+        ] {
+            assert_eq!(
+                check_path(path),
+                Err(PathProblem::Character(path.into(), c))
+            );
+        }
+        assert_eq!(
+            check_path("ui/x?.js"),
+            Err(PathProblem::Wildcard("ui/x?.js".into()))
+        );
+        assert_eq!(
+            check_path("ui/old /a.js"),
+            Err(PathProblem::TrailingDot("ui/old /a.js".into()))
+        );
+        assert_eq!(
+            check_path("ui/com9.png"),
+            Err(PathProblem::Device("ui/com9.png".into()))
+        );
+        assert_eq!(
+            check_path(&"a".repeat(193)),
+            Err(PathProblem::TooLong("a".repeat(193)))
+        );
+        for path in [
+            "ui/com0.png",
+            "ui/console.js",
+            "ui/a b/c.d.png",
+            "ui/lpt10.js",
+        ] {
+            assert!(check_path(path).is_ok(), "{path}");
         }
     }
 

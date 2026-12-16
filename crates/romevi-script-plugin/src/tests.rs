@@ -3,49 +3,18 @@
 
 use super::*;
 
+/// Send `text` as a request, then read its whole reply as the host does: the status and the
+/// reply.
 fn submit(handle: u64, text: &str) -> (i32, serde_json::Value) {
-    // SAFETY: owned input and output buffers remain live for both ABI calls.
+    // SAFETY: the text lives for the call.
     let status = unsafe { romevi_script_request(handle, text.as_ptr(), text.len()) };
+    // SAFETY: a null buffer only asks the length.
     let length = unsafe { romevi_script_read(handle, std::ptr::null_mut(), 0) };
-    let mut bytes = vec![0u8; length];
-    unsafe { romevi_script_read(handle, bytes.as_mut_ptr(), bytes.len()) };
-    (status, serde_json::from_slice(&bytes).unwrap())
-}
-
-#[test]
-fn abi_4_takes_in_game_operations_only_and_rejects_bad_handles_and_packets() {
-    assert_eq!(romevi_script_abi_version(), 4);
-    let handle = romevi_script_create(None);
-    assert_ne!(handle, 0);
-    let (status, output) = submit(handle, r#"{"op":"forget","resource":"hud"}"#);
-    assert_eq!(status, 0);
-    assert_eq!(output["logs"], serde_json::json!([]));
-    // The operations of client scripts are gone with them.
-    for gone in [
-        r#"{"op":"start","name":"hud","files":{}}"#,
-        r#"{"op":"event","name":"ping","args":[]}"#,
-        r#"{"op":"tick","milliseconds":16}"#,
-    ] {
-        assert_eq!(submit(handle, gone).0, 1, "{gone}");
-    }
-    // A page's call that no code here took is answered 404.
-    let (_, output) = submit(
-        handle,
-        r#"{"op":"callback","resource":"hud","name":"pick","id":3,"body":{}}"#,
-    );
-    assert_eq!(output["pages"][0]["status"], 404);
-    assert_eq!(submit(handle, "{bad").0, 1);
-    // SAFETY: null is explicitly refused before any pointer is dereferenced.
-    assert_eq!(
-        unsafe { romevi_script_request(handle, std::ptr::null(), 3) },
-        -1
-    );
-    romevi_script_destroy(handle);
-    // SAFETY: this live buffer is readable; the destroyed handle is refused.
-    assert_eq!(
-        unsafe { romevi_script_request(handle, b"{}".as_ptr(), 2) },
-        -1
-    );
+    let mut reply = vec![0u8; length];
+    // SAFETY: `reply` has `length` writable bytes of its own.
+    let read = unsafe { romevi_script_read(handle, reply.as_mut_ptr(), reply.len()) };
+    assert_eq!(read, length);
+    (status, serde_json::from_slice(&reply).unwrap())
 }
 
 /// A game that answers natives through the bridge, as `romevi-client` does: operation 1 with
@@ -219,8 +188,79 @@ fn a_function_defined_on_one_thread_runs_and_waits_on_others() {
     assert_eq!(submit_status(handle), -1);
 }
 
+/// The status of a request that is valid whenever the handle is.
 fn submit_status(handle: u64) -> i32 {
     let text = r#"{"op":"forget","resource":"hud"}"#;
-    // SAFETY: an owned, live input buffer.
+    // SAFETY: the text lives for the call.
     unsafe { romevi_script_request(handle, text.as_ptr(), text.len()) }
+}
+
+#[test]
+fn abi_4_takes_in_game_operations_only_and_refuses_bad_calls() {
+    assert_eq!(romevi_script_abi_version(), 4);
+    let handle = romevi_script_create(None);
+    assert_ne!(handle, 0);
+    let (status, output) = submit(handle, r#"{"op":"forget","resource":"hud"}"#);
+    assert_eq!(status, 0, "{output}");
+    assert_eq!(output["logs"], serde_json::json!([]));
+    for retired in [
+        r#"{"op":"start","resource":"hud","files":{}}"#,
+        r#"{"op":"event","resource":"hud","name":"x","args":[]}"#,
+        r#"{"op":"tick","milliseconds":16}"#,
+    ] {
+        let (status, output) = submit(handle, retired);
+        assert_eq!(status, 1, "{retired}");
+        assert!(
+            output["errors"]
+                .as_array()
+                .is_some_and(|errors| !errors.is_empty())
+        );
+    }
+    let (status, output) = submit(handle, r#"{"op":"forget","resource":"hud","extra":1}"#);
+    assert_eq!(status, 1, "{output}");
+    let (status, output) = submit(
+        handle,
+        r#"{"op":"callback","resource":"hud","name":"pick","id":5,"body":{}}"#,
+    );
+    assert_eq!(status, 0);
+    assert_eq!(output["pages"][0]["status"], 404);
+    assert_eq!(submit(handle, "{bad").0, 1);
+    // SAFETY: a null pointer is refused before anything is read.
+    assert_eq!(
+        unsafe { romevi_script_request(handle, std::ptr::null(), 3) },
+        -1
+    );
+    // A length past the limit is refused before the buffer is read, so a short one is safe.
+    let short = *b"{";
+    // SAFETY: as above: nothing is read.
+    assert_eq!(
+        unsafe { romevi_script_request(handle, short.as_ptr(), 64 * 1024 * 1024 + 1) },
+        -1
+    );
+    // A buffer one byte short gets the length and nothing written.
+    submit(handle, r#"{"op":"forget","resource":"hud"}"#);
+    // SAFETY: a null buffer only asks the length.
+    let length = unsafe { romevi_script_read(handle, std::ptr::null_mut(), 0) };
+    let mut buffer = vec![0u8; length - 1];
+    // SAFETY: `buffer` has `length - 1` writable bytes of its own.
+    let given = unsafe { romevi_script_read(handle, buffer.as_mut_ptr(), buffer.len()) };
+    assert_eq!(given, length);
+    assert!(buffer.iter().all(|byte| *byte == 0));
+    romevi_script_destroy(handle);
+    assert_eq!(submit_status(handle), -1);
+}
+
+#[test]
+fn at_most_16_instances_live_at_once() {
+    // A registry of its own: the other tests make instances in the shared one meanwhile.
+    let mut registry = BTreeMap::new();
+    let made: Vec<u64> = (0..16).map(|_| create_in(&mut registry, None)).collect();
+    assert!(made.iter().all(|handle| *handle != 0));
+    assert_eq!(create_in(&mut registry, None), 0, "a 17th is refused");
+    registry.remove(&made[0]);
+    let again = create_in(&mut registry, None);
+    assert!(
+        again != 0 && !made.contains(&again),
+        "a handle is never given twice"
+    );
 }

@@ -1,6 +1,6 @@
 [package]
 name = "romevi-server"
-description = "The dedicated free-roam multiplayer server and every rule it decides"
+description = "ROME VI's dedicated free-roam multiplayer server, which decides every rule of play"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,12 +12,9 @@ autobins = false
 name = "romevi-server"
 path = "src/bin/romevi-server.rs"
 
-# This crate is meant to leave this repository for a private one before the
-# client is published. Nothing in the client (romevi-hle, romevi-gpu,
-# apps/romevi) may depend on it; it
-# depends on romevi-session only for the wire format and the client
-# `Connection` its tests drive.
-
+# This crate is to leave for a private repository before the client is published, so nothing
+# on the client's side may depend on it. It takes romevi-session only for the wire format and
+# for the client connection its own tests drive.
 [dependencies]
 anyhow.workspace = true
 thiserror.workspace = true

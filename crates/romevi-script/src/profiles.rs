@@ -234,19 +234,18 @@ mod tests {
 
     fn started(script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
-            ("main.lua".into(), script.as_bytes().to_vec()),
+            ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+            ("main.lua".to_owned(), script.as_bytes().to_vec()),
         ]);
+        let bundle = CachedResource {
+            info: ResourceInfo {
+                name: "profiles".into(),
+                version_hash: version_hash(&files),
+            },
+            files,
+        };
         let mut runtime = Runtime::new();
-        runtime
-            .start(&CachedResource {
-                info: ResourceInfo {
-                    name: "profiles".into(),
-                    version_hash: version_hash(&files),
-                },
-                files,
-            })
-            .unwrap();
+        runtime.start(&bundle).unwrap();
         runtime
     }
 

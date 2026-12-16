@@ -13,15 +13,16 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new() -> Self {
-        let mut random = [0; 8];
-        getrandom::fill(&mut random).unwrap();
-        let path = std::env::temp_dir().join(format!(
-            "romevi-money-{}-{}",
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let root = std::env::temp_dir().join(format!(
+            "romevi-money-test-{}-{}",
             std::process::id(),
-            u64::from_le_bytes(random)
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        Self(root)
     }
 
     fn world(&self) -> PathBuf {

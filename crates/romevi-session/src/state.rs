@@ -1108,29 +1108,30 @@ mod tests {
     use super::*;
     use crate::{DRIVER, action};
 
+    /// A pose with every part present: sprinting while aiming from a car's driver's seat.
     fn full() -> Transform {
         Transform::new([1.0, -2.5, 30.25], 1.0)
             .unwrap()
             .with_action(Action {
-                velocity: [4.2, -1.0, 0.5],
+                velocity: [4.2, -0.75, 0.5],
                 gait: Gait::Sprint,
-                flags: action::JUMPING | action::AIMING,
+                flags: action::AIMING | action::SHOOTING | action::IN_VEHICLE,
             })
             .unwrap()
             .with_model(0x6B13_B6B4_3F95_9856)
             .with_ride(Some(Ride {
-                model: 0xdead_beef_1234,
+                model: 0x0000_00A1_B2C3_D4E5,
                 seat: DRIVER,
-                position: [1.0, 2.0, 3.5],
+                position: [212.25, -87.5, 14.75],
                 rotation: [0.5, -2.25, 179.0],
-                velocity: [20.0, 0.0, -1.0],
+                velocity: [18.5, -6.25, 0.25],
             }))
             .unwrap()
             .with_combat(Some(Combat {
-                weapon: 0x7F02_43FE,
-                health: 175,
+                weapon: 0x1B06_D571,
+                health: 160,
                 max_health: 200,
-                aim: Some([10.0, 20.0, 1.5]),
+                aim: Some([40.5, -12.25, 31.0]),
             }))
             .unwrap()
     }

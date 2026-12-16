@@ -1,4 +1,4 @@
-# Account moderation
+# Moderating accounts
 
 Administrators can run these commands. The server's owner, the portal account that holds the license, is always one; `permissions.cfg` adds others by portal account id (the console's `players` shows each player's account id while the server runs; `romevi-server profiles` lists the accounts in the database, but only while the server is stopped):
 
@@ -8,12 +8,12 @@ add_principal identifier.account:<portal account id> group.admin
 
 Players run commands through a resource: ROME VI has no chat of its own. A chat resource's page sends what the player typed to its server script, which runs it as that player with `ExecuteCommand("/kick 3 reason", player)`. The answer is raised on the server as `romevi:commandReply` (the player, then the text) for that resource to show in its page. See "Commands of your own" in [HOSTING.md](HOSTING.md).
 
-- `/kick <player ID> [reason]` removes the current connection. The account can reconnect through the launcher.
-- `/ban <player ID> [reason]` saves an account ban in the host's accounts database, removes the current connection, and revokes that account's launcher leases.
-- `/unban <account ID>` removes the saved ban. The successful ban response gives the administrator this account ID.
+- `/kick <player ID> [reason]` ends that player's current connection. The account can come back through the launcher.
+- `/ban <player ID> [reason]` stores a ban on the player's account in the host's account database, ends the current connection and revokes the account's launcher leases.
+- `/unban <account ID>` removes a stored ban. The reply to a successful ban gives the administrator that account ID.
 
-The host console accepts the same commands without the slash. Normal players cannot use them. A queued command is bound to the administrator and target connection generations; reconnecting invalidates an old target command. Administrators cannot ban their own account. The host console can reverse a ban.
+On the host console the same commands work without the slash. Ordinary players cannot use them. A queued command is bound to the connection generations of both the administrator and the target, so once the target reconnects an older command against them no longer applies. Administrators cannot ban their own account, and the console can lift a ban.
 
-Existing server tickets and new portal join tickets cannot bypass an account ban. Characters, balances, inventories and single-player saves are retained. The connecting game receives a typed removal or ban error; the detailed reason stays in the server's moderation audit output.
+No ticket gets past an account ban, neither one the server issued earlier nor a new portal join ticket. The ban keeps the account's characters, balances and inventories, and the player's single-player saves. The joining game gets a typed removal or ban error; the detailed reason stays in the server's moderation audit output.
 
-This implementation enforces account bans. Device fingerprints and IP bans are not implemented yet; they are not substitutes for account authentication. These commands do not make a client trusted or provide anti-cheat attestation.
+Bans are enforced on accounts. Bans by device fingerprint or IP address are not implemented, and they would not replace account authentication. None of these commands makes a client trusted or vouches for it against cheating.

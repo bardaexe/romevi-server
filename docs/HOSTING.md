@@ -1,11 +1,11 @@
 # Hosting a ROME VI server
 
-ROME VI is a multiplayer mod with one mode, free roam: players join a server,
-up to its player limit, and go around the map using the resources the server
-owner adds. Each server owns a separate world and player database. Resources'
-Lua runs on the host. Joining players download only the files of resources'
-pages; scripts, their data files and databases stay on the server. Client cache
-entries are checked against server-provided content hashes.
+ROME VI is a multiplayer mod with a single mode, free roam: players join a server, up to its
+player limit, and roam the map using the resources its owner adds. Every server has its own
+world and its own player database. Resources' Lua runs on the host: a joining player downloads
+only the files of resources' pages, while the scripts, their data files and the databases stay
+on the server. The files a game keeps in its cache are checked against content hashes the
+server provides.
 
 ## Start a host
 
@@ -15,19 +15,19 @@ ROME VI portal (https://portal.romevi.net/downloads) and unpack it. On Linux, ru
 the `romevi-server` program with the new one and start it again (your `server.cfg`,
 resources and databases stay as they are).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
-Existing `server.cfg` and `permissions.cfg` files are preserved.
+If a `server.cfg` or `permissions.cfg` is already there, `init` leaves it as it is.
 Create a server on the portal (Servers > New server) and put its license key in
 `server.cfg` (`set license_key "romevi_sk_..."`): a server does not start without
 one. Then start `romevi-server` (Windows: open `romevi-server.exe`). It reads
 `server.cfg` from the folder it runs in, or else from next to the program;
 `romevi-server serve --config <file>` runs another.
 
-The example binds loopback until the owner changes `endpoint_add_udp`. The server listens on
-that one UDP port and nothing else (no TCP): open it on the host and provider firewall, and
-forward it on a router. An older `endpoint_add_tcp` line is read as the UDP address when there
-is no `endpoint_add_udp` line, with a warning at start.
-Online access always requires a ROME VI portal account and a live launcher
-session. No shared password is needed.
+The example file listens on this PC only (loopback) until you change `endpoint_add_udp`. The
+server listens on that one UDP port and on nothing else, no TCP: open it in the host's firewall
+and in your provider's, and forward it on your router. An old `endpoint_add_tcp` line is taken
+as the UDP address when there is no `endpoint_add_udp` line, with a warning at start. Playing
+online always takes a ROME VI portal account and a live launcher session; there is no shared
+password to set.
 Players sign in on the portal (its own OAuth 2.0 server); the launcher then asks
 the portal for a one-minute join ticket for this server, signed by the portal and
 naming this server's sign-in key, and the server checks it against the portal's
@@ -35,16 +35,14 @@ published keys (`/api/v1/oauth/jwks`). The server never sees a password or a
 token that works on the portal, and a ticket for another server is refused. The
 keys are fetched on start and kept in the account database, so the server still
 signs players in if it restarts while the portal is down. Players come from
-`https://portal.romevi.net`.
-`romevi-server auth-key` prints the sign-in key (the
-launcher also reads it from the server); run it while the service is stopped.
+`https://portal.romevi.net`. `romevi-server auth-key` prints the server's sign-in key (the
+launcher can also get it from the server); run it only while the server is stopped.
 
-Account registration never grants administrator privileges.
+Registering an account never makes anyone an administrator.
 
-Only one process may open an account database at a time. To run more than one
-server, give each its own folder (its own `server.cfg`, `resources` and `db`) and
-endpoint; each signs players
-in through the portal, and a player's profile id is the same on each.
+Only one process at a time can open an account database. To run several servers, give each its
+own folder (its own `server.cfg`, `resources` and `db`) and its own endpoint. Each signs
+players in through the portal, and a player's profile id is the same on all of them.
 
 `sv_maxclients` sets the player limit (2 to 128 in this build, 8 when not set; the
 license's plan may allow fewer). What more players cost is measured under
@@ -688,7 +686,7 @@ in-game framework) is released from romevi-client-artifacts.
 
 ## Resources and configuration
 
-`ensure resource_name` or `start resource_name` selects resources.
+Resources run when server.cfg names them in `ensure <name>` or `start <name>` lines.
 
 Resource folders can be grouped in **category folders**: a folder in `resources` whose name
 is in square brackets is not a resource but holds resources, and categories can hold
@@ -773,9 +771,10 @@ resource  error: shops did not start: it depends on `money`, which did not load:
 
 `resources` on the console lists each resource with the same reason.
 
-`exec file.cfg` includes another file under the configuration directory; cycles,
-escaping includes and unknown directives fail startup with a file and line
-number. On the console (and from a resource's `Command.Run`, with `command.exec`
+When the server starts, `exec file.cfg` reads another file from the configuration folder, as
+part of server.cfg. A cycle of includes, an include that leaves the folder or an unknown
+directive stops the start, naming the file and the line. On the console (and from a resource's
+`Command.Run`, when `command.exec` is
 allowed), `exec file.cfg` runs a file in server.cfg's folder line by line as console
 commands, while the server runs: `set`, `ensure`, `add_ace`, `exec` of further files and
 the rest take effect at once, and each line is shown as it runs. Lines only read at
@@ -1443,8 +1442,9 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 | `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)); every portal account's cash and bank (table `money`) |
 | `db/framework.sqlite` | your resources | what resources save with `Storage` and `Database` (characters, money) |
 
-Back up the `db` folder while the server is stopped (or use an SQLite-aware
-backup). The world stores its own identity and clock/weather configuration.
+Back the `db` folder up while the server is stopped, or with a backup method that understands
+SQLite. The world database also holds the world's own identity and its clock and weather
+configuration.
 
 The shared world's population (`set world_population`)
 and the fights between players' worlds (hostiles, hits, whose game runs the
@@ -1470,10 +1470,9 @@ ones from an address every 10 seconds (this PC is exempt).
 tool, with a warning in the log. Never on a server players use: anyone with the file can read
 its traffic.
 
-A successful dedicated server build is not proof of working in-game play.
-Weather hash zero explicitly means unconfigured native weather.
-Native character appearance/spawn and hiding the single-player missions online
-are also unfinished.
+A dedicated server that builds is no proof that play in the game works. A weather hash of 0
+means the weather is not configured: the game's own is left as it is. The native character
+appearance and spawn, and hiding the single-player missions online, are unfinished as well.
 
 What a character looks like is a ped model your resources choose; no ped (Jason,
 Lucia or any other) is special to the server. Native model switching is still
@@ -1481,9 +1480,9 @@ being repaired.
 
 ## Discovery
 
-The portal runs the server list and hands out the launcher and the game: a licensed server
-is listed there through its license heartbeat. Every server signs players in with their portal account; characters and
-each server's economy remain separate.
+The portal runs the server list and hands out the launcher and the game. A licensed server is
+listed through its license heartbeat, and every server signs players in with their portal
+account. Characters and each server's economy stay separate, server by server.
 
 A server no longer runs a server list for others or hands out downloads. The central host's
 `set master_directory`, `set launcher_files` and `set game_files` lines are ignored with a

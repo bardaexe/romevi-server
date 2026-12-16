@@ -20,17 +20,23 @@ struct Fixture(PathBuf);
 
 impl Fixture {
     fn new(script: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-players-{}-{}",
+        let root = std::env::temp_dir().join(format!(
+            "romevi-players-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        let root = path.join("mode");
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
-        let prelude = super::super::tests::SEEN;
-        std::fs::write(root.join("server.lua"), format!("{prelude}\n{script}")).unwrap();
-        Self(path)
+        let folder = root.join("mode");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(
+            folder.join("server.lua"),
+            format!("{}\n{script}", super::super::tests::SEEN),
+        )
+        .unwrap();
+        Self(root)
     }
 
     fn host(&self, world: Option<std::sync::Weak<crate::Shared>>) -> Host {

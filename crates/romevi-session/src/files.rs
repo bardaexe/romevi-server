@@ -52,27 +52,28 @@ impl<S: Duplex> Files<S> {
         validate_name(name)?;
         self.wire.write(&format!("UI {name}"))?;
         let frame = self.wire.read()?;
-        let mut parts = frame.split_whitespace();
-        match parts.next() {
-            Some("ERROR") => return Err(Error::from_code(parts.next().ok_or(Error::BadFrame)?)),
+        let mut fields = frame.split_whitespace();
+        match fields.next() {
             Some("UI") => {}
+            Some("ERROR") => return Err(fields.next().map_or(Error::BadFrame, Error::from_code)),
             _ => return Err(Error::BadFrame),
         }
-        let size: usize = parse_field(parts.next())?;
-        let hash = parts.next().ok_or(Error::BadFrame)?;
-        if parts.next().is_some() {
+        let size: usize = parse_field(fields.next())?;
+        let hash = fields.next().ok_or(Error::BadFrame)?;
+        if fields.next().is_some() {
             return Err(Error::BadFrame);
         }
+        // `UI 0 -`: the resource has no page.
         if size == 0 && hash == "-" {
             return Ok(None);
         }
         validate_hash(hash)?;
-        if size == 0 || size > ui::MAX_INDEX {
+        if !(1..=ui::MAX_INDEX).contains(&size) {
             return Err(Error::BadFrame);
         }
         Ok(Some(ui::UiEntry {
             size,
-            hash: hash.into(),
+            hash: hash.to_owned(),
         }))
     }
 
@@ -152,6 +153,44 @@ mod tests {
             files.blob_chunk(&name, ui::MAX_FILE + 1, 0),
             Err(Error::BadFrame)
         ));
+    }
+
+    #[test]
+    fn a_page_index_out_of_bounds_is_refused() {
+        let (ours, theirs) = memory::pipe();
+        let index = hash(b"index");
+        let answers = [
+            format!("UI 0 {index}"),
+            "UI 5 -".to_string(),
+            format!("UI {} {index}", ui::MAX_INDEX + 1),
+            format!("UI 10 {index} extra"),
+            "UI 10".to_string(),
+            format!("UI x {index}"),
+            format!("PAGE 10 {index}"),
+            format!("UI 10 {}", index.to_uppercase()),
+        ];
+        let count = answers.len();
+        let side = std::thread::spawn(move || {
+            let mut wire = Wire::over(theirs).unwrap();
+            assert_eq!(wire.read().unwrap(), format!("FILES {VERSION}"));
+            wire.write("FILES").unwrap();
+            for answer in answers {
+                // A refused name was never sent: the next request is the good one.
+                assert_eq!(wire.read().unwrap(), "UI hud");
+                wire.write(&answer).unwrap();
+            }
+            assert_eq!(wire.read().unwrap(), "UI hud");
+            wire.write(&format!("UI {} {index}", ui::MAX_INDEX))
+                .unwrap();
+        });
+        let mut files = Files::over(Wire::over(ours).unwrap()).unwrap();
+        for _ in 0..count {
+            assert!(matches!(files.ui("Bad Name"), Err(Error::BadFrame)));
+            assert!(matches!(files.ui("hud"), Err(Error::BadFrame)));
+        }
+        let entry = files.ui("hud").unwrap().unwrap();
+        assert_eq!(entry.size, ui::MAX_INDEX);
+        side.join().unwrap();
     }
 
     #[test]

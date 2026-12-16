@@ -7,67 +7,86 @@ use std::{
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
+/// The seconds of a day.
+const DAY: u64 = 86_400;
+/// How much faster than real time the world's clock runs.
+const SPEED: u64 = 30;
+/// A new world starts at noon.
+const NOON: u32 = 43_200;
+
+/// The world as `db/world.sqlite` keeps it: its identity, its clock and its weather.
 pub(crate) struct Service {
+    /// 32 lower-case hex characters, made once when the world file was new.
     id: String,
+    /// Unix seconds when the clock was set.
     anchor: u64,
+    /// Seconds into the day at the anchor.
     start: u32,
     weather: u32,
 }
+
+/// The wall clock in whole Unix seconds; 0 before 1970.
 pub(crate) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_secs())
+        .map_or(0, |since| since.as_secs())
 }
+
 impl Service {
+    /// Opens the world file at `path` (`:memory:` works) and reads its metadata, making a new
+    /// world when it has none. A `weather` given (server.cfg's `set world_weather`) replaces
+    /// the stored one.
     pub fn open(path: &Path, weather: Option<u32>) -> anyhow::Result<Self> {
         let mut db = Connection::open(path)?;
-        db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS world_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL);")?;
+        // Answers with the mode it took (`memory` for an in-memory database).
+        db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS world_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+            [],
+        )?;
         let tx = db.transaction()?;
-        let id: Option<String> = tx
-            .query_row(
-                "SELECT value FROM world_metadata WHERE key='id'",
-                [],
-                |row| row.get(0),
+        let read =
+            |tx: &rusqlite::Transaction<'_>, key: &str| -> rusqlite::Result<Option<String>> {
+                tx.query_row(
+                    "SELECT value FROM world_metadata WHERE key = ?1",
+                    params![key],
+                    |row| row.get(0),
+                )
+                .optional()
+            };
+        let write = |tx: &rusqlite::Transaction<'_>, key: &str, value: String| {
+            tx.execute(
+                "INSERT INTO world_metadata (key, value) VALUES (?1, ?2) \
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![key, value],
             )
-            .optional()?;
-        if id.is_none() {
-            let mut random = [0; 16];
+        };
+        if read(&tx, "id")?.is_none() {
+            let mut random = [0u8; 16];
             getrandom::fill(&mut random)
                 .map_err(|error| anyhow::anyhow!("world identifier: {error}"))?;
             let id: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-            for (key, value) in [
-                ("id", id),
-                ("anchor", now().to_string()),
-                ("start", "43200".into()),
-                ("weather", "0".into()),
-            ] {
-                tx.execute(
-                    "INSERT INTO world_metadata(key,value) VALUES (?,?)",
-                    params![key, value],
-                )?;
-            }
+            write(&tx, "id", id)?;
+            write(&tx, "anchor", now().to_string())?;
+            write(&tx, "start", NOON.to_string())?;
+            write(&tx, "weather", "0".to_owned())?;
         }
         if let Some(weather) = weather {
-            tx.execute(
-                "UPDATE world_metadata SET value=? WHERE key='weather'",
-                [weather.to_string()],
-            )?;
+            write(&tx, "weather", weather.to_string())?;
         }
-        let read = |key: &str| -> rusqlite::Result<String> {
-            tx.query_row(
-                "SELECT value FROM world_metadata WHERE key=?",
-                [key],
-                |row| row.get(0),
-            )
+        let value = |key: &str| -> anyhow::Result<String> {
+            read(&tx, key)?.ok_or_else(|| anyhow::anyhow!("the world file has no {key}"))
         };
-        let id = read("id")?;
-        let anchor = read("anchor")?.parse()?;
-        let start = read("start")?.parse()?;
-        let weather = read("weather")?.parse()?;
-        anyhow::ensure!(
-            id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()) && start < 86400,
-            "invalid stored world metadata"
-        );
+        let id = value("id")?;
+        let anchor: u64 = value("anchor")?.parse()?;
+        let start: u32 = value("start")?.parse()?;
+        let weather: u32 = value("weather")?.parse()?;
+        if id.len() != 32
+            || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+            || u64::from(start) >= DAY
+        {
+            anyhow::bail!("invalid stored world metadata");
+        }
         tx.commit()?;
         Ok(Self {
             id,
@@ -76,9 +95,13 @@ impl Service {
             weather,
         })
     }
+
+    /// The world's time of day at the wall-clock second `wall`: 30 times real time from the
+    /// start at the anchor, wrapping at midnight.
     fn seconds_at(&self, wall: u64) -> u32 {
-        let elapsed = wall.saturating_sub(self.anchor) % 86400;
-        u32::try_from((u64::from(self.start) + elapsed * 30) % 86400).unwrap_or(0)
+        let elapsed = wall.saturating_sub(self.anchor) % DAY;
+        let seconds = (elapsed * SPEED + u64::from(self.start)) % DAY;
+        u32::try_from(seconds).unwrap_or(0)
     }
 
     /// The world's clock and weather now: bucket 0's (`crate::buckets`).
@@ -101,39 +124,35 @@ impl Service {
         self.event_in(settings, &place)
     }
 
-    /// What a game in `place` (its routing bucket: its clock, weather and population) is sent,
-    /// with the owner's `settings`, as the event `romevi:world` (schema 2; the push stream sends
-    /// it when it opens, every minute, when the settings change and when the bucket or its
-    /// settings do). A bucket other than 0 adds `bucket`, a stopped clock `frozen`; a bucket
-    /// without population has no crowd and no traffic.
+    /// `romevi:world` for a game in `place` (its bucket's clock, weather and population), with
+    /// the owner's `settings`.
     pub fn event_in(
         &self,
         settings: Settings,
         place: &crate::buckets::Place,
     ) -> Result<Event, Error> {
-        let wall = now();
         let (crowd, traffic) = if place.population {
             (settings.crowd, settings.traffic)
         } else {
             (0.0, 0.0)
         };
-        let mut state = serde_json::json!({
+        let mut world = serde_json::json!({
             "schema": 2,
             "id": self.id,
             "seconds": place.sky.seconds,
             "weather": place.sky.weather,
-            "revision": wall,
+            "revision": now(),
             "crowd": crowd,
             "traffic": traffic,
             "telemetry": settings.telemetry,
         });
         if place.bucket != 0 {
-            state["bucket"] = place.bucket.into();
+            world["bucket"] = place.bucket.into();
         }
         if place.sky.frozen {
-            state["frozen"] = true.into();
+            world["frozen"] = true.into();
         }
-        Event::new("romevi:world", vec![state])
+        Event::new("romevi:world", vec![world])
     }
 }
 
@@ -205,28 +224,41 @@ mod tests {
         assert_eq!(state.population(), (0.25, 1.5));
         assert!(!state.telemetry);
     }
+
     #[test]
-    fn clock_advances_from_server_anchor_and_wraps_at_midnight() {
-        let mut service = Service::open(Path::new(":memory:"), None).unwrap();
-        service.anchor = 100;
-        service.start = 86390;
+    fn the_clock_runs_thirty_times_real_time_from_its_anchor_and_wraps() {
+        let service = Service {
+            id: "0".repeat(32),
+            anchor: 100,
+            start: 86_390,
+            weather: 0,
+        };
         assert_eq!(service.seconds_at(101), 20);
-        assert_eq!(service.seconds_at(99), 86390);
+        assert_eq!(service.seconds_at(99), 86_390);
+        assert!(service.seconds_at(u64::MAX) < 86_400);
     }
+
     #[test]
-    fn independent_world_identity_survives_restart() {
-        let mut random = [0; 8];
-        getrandom::fill(&mut random).unwrap();
+    fn a_world_file_keeps_its_id_and_weather_across_opens() {
         let path = std::env::temp_dir().join(format!(
-            "romevi-world-{}.sqlite",
-            u64::from_le_bytes(random)
+            "romevi-world-test-{}-{}.sqlite",
+            std::process::id(),
+            now()
         ));
+        let remove = || {
+            for suffix in ["", "-wal", "-shm"] {
+                let mut name = path.clone().into_os_string();
+                name.push(suffix);
+                let _ = std::fs::remove_file(name);
+            }
+        };
+        remove();
         let first = Service::open(&path, Some(12)).unwrap();
         let second = Service::open(&path, None).unwrap();
+        remove();
         assert_eq!(first.id, second.id);
+        assert_eq!(first.id.len(), 32);
         assert_eq!(second.weather, 12);
-        drop(first);
-        drop(second);
-        std::fs::remove_file(path).unwrap();
+        assert_eq!(first.anchor, second.anchor);
     }
 }

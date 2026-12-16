@@ -1,50 +1,50 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+//! Natives through the host: the game runs them, never this library.
 use romevi_script::Game;
 
-/// Host callback. Operation 1 runs a game native for a resource's script: the value is its
-/// hash, the input `{"resource": name, "args": [...]}` (the arguments as JSON in the wire form
-/// of `romevi_session::natives`), the output its results as a JSON array, or
-/// `{"error": reason}` when the game refused or the native failed. There is no other
-/// operation.
-/// Return JSON byte length, or a negative value on failure. The output buffer
-/// has 64 KiB capacity. Callbacks run synchronously on the creating thread.
+/// The host's callback for natives. Operation 1 runs a game native for a resource's script:
+/// `hash` is the native's hash, the input is `{"resource": <name>, "args": [...]}` (the
+/// arguments as JSON in the wire form of `romevi_session::natives`), and the output is its
+/// results as a JSON array, or `{"error": <reason>}` when the game refused or the native
+/// failed. There is no other operation. It returns the length of the JSON it wrote, or a
+/// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
+/// must not call back into this library.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
-pub(crate) struct Bridge(pub NativeBridge);
+
+/// Run a native.
+const INVOKE: u32 = 1;
+/// The room for a native's answer.
+const REPLY: usize = 64 * 1024;
+
+/// The host's bridge, as the game in-game functions run in.
+pub(crate) struct Bridge(pub(crate) NativeBridge);
 
 impl Bridge {
-    fn call(
-        &self,
-        operation: (u32, u64),
-        input: &serde_json::Value,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        let input = serde_json::to_vec(input).map_err(|e| e.to_string())?;
-        let mut output = vec![0u8; 65536];
-        // SAFETY: host guarantees the callback ABI and lifetime. Both buffers are
-        // initialized, disjoint, and live throughout the synchronous call.
-        let length = unsafe {
+    /// One call of the bridge: what it wrote, or why nothing usable came back.
+    fn call(&self, hash: u64, input: &[u8]) -> Result<Vec<u8>, String> {
+        let mut output = vec![0u8; REPLY];
+        // SAFETY: the host guarantees the callback it gave; both buffers are initialised,
+        // disjoint, and live for the whole synchronous call, with their true lengths.
+        let written = unsafe {
             (self.0)(
-                operation.0,
-                operation.1,
+                INVOKE,
+                hash,
                 input.as_ptr(),
                 input.len(),
                 output.as_mut_ptr(),
                 output.len(),
             )
         };
-        let length = usize::try_from(length).map_err(|_| "host refused native".to_owned())?;
-        let bytes = output
-            .get(..length)
-            .ok_or_else(|| "host native reply exceeds capacity".to_owned())?;
-        match serde_json::from_slice(bytes).map_err(|e| e.to_string())? {
-            serde_json::Value::Array(results) => Ok(results),
-            serde_json::Value::Object(mut reply) => match reply.remove("error") {
-                Some(serde_json::Value::String(error)) => Err(error),
-                _ => Err("host native reply is malformed".to_owned()),
-            },
-            _ => Err("host native reply is malformed".to_owned()),
+        let Ok(written) = usize::try_from(written) else {
+            return Err("host refused native".to_owned());
+        };
+        if written > output.len() {
+            return Err("host native reply exceeds capacity".to_owned());
         }
+        output.truncate(written);
+        Ok(output)
     }
 }
 
@@ -55,9 +55,59 @@ impl Game for Bridge {
         hash: u64,
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String> {
-        self.call(
-            (1, hash),
-            &serde_json::json!({"resource": resource, "args": args}),
-        )
+        let input = serde_json::to_vec(&serde_json::json!({ "resource": resource, "args": args }))
+            .map_err(|error| error.to_string())?;
+        let reply = self.call(hash, &input)?;
+        match serde_json::from_slice(&reply).map_err(|error| error.to_string())? {
+            serde_json::Value::Array(results) => Ok(results),
+            serde_json::Value::Object(object) => match object.get("error") {
+                Some(serde_json::Value::String(why)) => Err(why.clone()),
+                _ => Err("host native reply is malformed".to_owned()),
+            },
+            _ => Err("host native reply is malformed".to_owned()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A host whose answer is picked by the hash.
+    unsafe extern "C" fn host(
+        _: u32,
+        hash: u64,
+        _: *const u8,
+        _: usize,
+        output: *mut u8,
+        capacity: usize,
+    ) -> isize {
+        let reply: &[u8] = match hash {
+            1 => return -1,
+            2 => return capacity as isize + 1,
+            3 => br#"{"error":"no"}"#,
+            4 => br#"{"x":1}"#,
+            _ => b"[1,2]",
+        };
+        // SAFETY: the bridge passes `capacity` writable bytes, more than any reply here.
+        unsafe { std::ptr::copy_nonoverlapping(reply.as_ptr(), output, reply.len()) };
+        reply.len() as isize
+    }
+
+    #[test]
+    fn the_bridge_s_answers_become_results_or_reasons() {
+        let bridge = Bridge(host);
+        let invoke = |hash| bridge.invoke("hud", hash, vec![serde_json::json!(1)]);
+        assert_eq!(invoke(1), Err("host refused native".to_owned()));
+        assert_eq!(
+            invoke(2),
+            Err("host native reply exceeds capacity".to_owned())
+        );
+        assert_eq!(invoke(3), Err("no".to_owned()));
+        assert_eq!(invoke(4), Err("host native reply is malformed".to_owned()));
+        assert_eq!(
+            invoke(5),
+            Ok(vec![serde_json::json!(1), serde_json::json!(2)])
+        );
     }
 }

@@ -32,10 +32,12 @@ struct World {
 impl World {
     fn new() -> Self {
         let root = std::env::temp_dir().join(format!(
-            "romevi-entity-api-{}-{}",
+            "romevi-entity-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let server = crate::Server::bind(crate::ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
@@ -43,8 +45,8 @@ impl World {
             key: String::new(),
         })
         .unwrap();
-        let db = storage::open(&root.join("framework.sqlite")).unwrap();
         let mut runtime = Runtime::new();
+        let db = storage::open(&root.join("framework.sqlite")).unwrap();
         storage::install(
             &mut runtime,
             db,

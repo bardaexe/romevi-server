@@ -6,10 +6,9 @@ use mlua::{Function, Table, Value};
 use romevi_session::resource::cache::CachedResource;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
-    sync::{Arc, Mutex, RwLock},
+    sync::{Arc, Mutex, MutexGuard, RwLock, atomic::AtomicUsize},
     time::{Duration, Instant},
 };
-
 /// Variables the server sets (server.cfg `set`, the console) and resources read with
 /// `Server.GetSetting`. One store for every resource.
 pub type Convars = Arc<RwLock<BTreeMap<String, String>>>;
@@ -40,21 +39,29 @@ pub struct CommandInfo {
 /// The most hooks or events kept until the server reads them.
 const RECORD_LIMIT: usize = 256;
 
+/// The most entries the runtime's own queue keeps (what stopped resources left, debug lines).
+const QUEUE: usize = 256;
+/// The most script errors kept until the server reads them.
+const ERRORS: usize = 64;
+
+/// A player as the server lists them for scripts.
 #[derive(Clone, Debug)]
 pub struct ScriptPlayer {
+    /// Their id in the session.
     pub id: u64,
+    /// Their in-game name.
     pub name: String,
+    /// `romevi:<profile id>`, when known.
     pub identifier: Option<String>,
+    /// Where the server last accepted them; none until they have a pose.
     pub coords: Option<[f32; 3]>,
-    /// Accepted server motion's death state; absent until a pose is available.
+    /// Whether their accepted motion is dead; none until they have a pose.
     pub dead: Option<bool>,
-    /// In `group.admin`: the server's owner, or made a member (permissions.cfg, the console).
+    /// A member of `group.admin`.
     pub admin: bool,
-    /// The portal account they signed in with: `account:<id>` among their identifiers, and
-    /// the principal `identifier.account:<id>`.
+    /// The portal account they signed in with.
     pub account: Option<String>,
-    /// Their health as the server keeps it, in the game's units; absent until their game
-    /// reported it.
+    /// Health as the server keeps it, in game units; none until their game reported it.
     pub health: Option<f32>,
 }
 
@@ -88,83 +95,62 @@ pub enum FightRule {
     },
 }
 
+/// What the runtime hands the server ([`Runtime::drain`]).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "direction", rename_all = "snake_case")]
 pub enum Outbound {
-    Log {
-        resource: String,
-        message: String,
-    },
-    /// A line for the log at debug level: something that went wrong for a resource without
-    /// being its script's error, such as a failed HTTP request.
-    Debug {
-        resource: String,
-        message: String,
-    },
-    Drop {
-        player: u64,
-        reason: String,
-    },
-    Teleport {
-        player: u64,
-        coords: [f32; 3],
-    },
-    /// Put the player in the world here; the server shows them once their game confirms.
+    /// A line for the server's console: a script's `print`, a warning at start.
+    Log { resource: String, message: String },
+    /// A debug line: something that went wrong for a resource without being its script's error.
+    Debug { resource: String, message: String },
+    /// Remove the player from the server.
+    Drop { player: u64, reason: String },
+    /// Move the player.
+    Teleport { player: u64, coords: [f32; 3] },
+    /// Put the player in the world; the server shows them once their game confirms.
     Spawn {
         player: u64,
         position: [f32; 3],
         heading: f32,
     },
-    /// Take the player out of the world until they are spawned again.
-    Despawn {
-        player: u64,
-    },
-    /// A rule for fights between players (`SetWeaponDamage`, `SetFriendlyFire`,
-    /// `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`), and the resource that set it: its
-    /// rules go when it stops.
-    Fight {
-        resource: String,
-        rule: FightRule,
-    },
-    /// `Command.Run`: run as `resource.<name>`, if its ACEs allow; with a `player`, run as
-    /// that player (what they typed in the resource's page).
+    /// Take the player out of the world until spawned again.
+    Despawn { player: u64 },
+    /// A rule for fights between players; the resource's rules go when it stops.
+    Fight { resource: String, rule: FightRule },
+    /// `Command.Run`: run as `resource.<name>` if its ACEs allow; with a player, as that player.
     Command {
         resource: String,
         line: String,
         player: Option<u64>,
     },
-    /// What a command's handler returned: the answer to whoever ran it. Player 0 is the console
-    /// (and a resource's `Command.Run`): the server prints it. A player's goes to
-    /// `Command.OnReply`.
+    /// A command handler's answer; player 0 is the console.
     Reply {
         resource: String,
         player: u64,
         text: String,
     },
-    /// `Nui.Send`: hand `data` to the resource's page in the player's game (-1: all).
+    /// `Nui.Send` to the resource's page in a player's game (-1: everyone).
     NuiMessage {
         target: i64,
         resource: String,
         data: serde_json::Value,
     },
-    /// `Nui.SetFocus`: give the resource's page the player's keyboard, and mouse.
+    /// `Nui.SetFocus`.
     NuiFocus {
         target: i64,
         resource: String,
         focus: bool,
         cursor: bool,
     },
-    /// `player.Native`: run the native `hash` in the player's game (-1: everyone's). `id` 0:
-    /// no answer is wanted; otherwise `Runtime::native_result` takes it.
+    /// Run a native in a player's game (-1: everyone); `id` 0 wants no answer.
     Native {
         target: i64,
         id: u64,
         hash: u64,
         args: Vec<serde_json::Value>,
-        /// The resource whose script asked.
         resource: String,
     },
-    /// A rule or an order for explosions, projectiles and fire (`crate::blasts`).
+    /// A rule or order for explosions, projectiles and fire.
     Blast {
         resource: String,
         blast: crate::blasts::Blast,
@@ -176,17 +162,15 @@ pub enum Outbound {
         status: u16,
         body: serde_json::Value,
     },
-    /// Give the player's game an in-game function of the resource.
+    /// Give a player's game an in-game function of the resource.
     Define {
         target: u64,
         resource: String,
         function: romevi_session::packet::Function,
     },
-    /// The resource stopped: every game forgets its in-game functions and their runs.
-    Forget {
-        resource: String,
-    },
-    /// Run an in-game function (its hash, or a name of ROME VI's own) in the player's game.
+    /// The resource stopped: every game forgets its in-game functions and runs.
+    Forget { resource: String },
+    /// Run an in-game function (its hash, or a built-in name) in a player's game.
     Run {
         player: u64,
         resource: String,
@@ -207,21 +191,19 @@ pub enum Outbound {
         resource: String,
         task: u64,
     },
-    /// `player:GetProfile`: ask the portal for these fields of the player's profile;
-    /// `Runtime::profile_result` takes the answer for `id`.
+    /// `player:GetProfile`: ask the portal; [`Runtime::profile_result`] takes the answer.
     Profile {
         player: u64,
         id: u64,
         fields: Vec<String>,
-        /// The resource whose script asked.
         resource: String,
     },
 }
 
-/// The game an in-game function runs in: how its natives get there.
+/// The game an in-game function runs in.
 pub trait Game: Send + Sync {
-    /// Run the native registered as `hash` with arguments in the wire's form
-    /// (`romevi_session::natives::prepare`), for a script of `resource`; what it returned.
+    /// Run the native registered as `hash`, with arguments in the wire form of
+    /// `romevi_session::natives`, for a script of `resource`: its results, or why not.
     fn invoke(
         &self,
         resource: &str,
@@ -230,32 +212,39 @@ pub trait Game: Send + Sync {
     ) -> Result<Vec<serde_json::Value>, String>;
 }
 
+/// One resource's state, shared between its Lua callbacks and the runtime.
 #[derive(Default)]
 pub(crate) struct State {
+    /// Threads that wait.
     pub tasks: Vec<Task>,
+    /// What the resource queued for the server.
     pub outgoing: VecDeque<Outbound>,
+    /// The players, as last given.
     pub players: Vec<ScriptPlayer>,
+    /// The runtime's clock at the last tick.
     pub now: Duration,
+    /// Commands: handler, and whether they are restricted.
     pub commands: BTreeMap<String, (Function, bool)>,
+    /// Descriptions of the described commands.
     pub specs: BTreeMap<String, crate::CommandSpec>,
     /// Hooks registered since the server last read them.
     pub hooks: Vec<Hook>,
-    /// The Discord presence this resource set, by player (`-1`: everyone; presence.rs).
+    /// Discord presence set, by player id (-1: everyone).
     pub presence: BTreeMap<i64, crate::Presence>,
-    /// Natives sent to a player's game whose answer a script waits for, by call id.
+    /// Natives awaiting an answer, by call id.
     pub natives: BTreeMap<u64, crate::natives::Waiting>,
-    /// `player:GetProfile` calls waiting for the portal's answer, by call id (profiles.rs).
+    /// `player:GetProfile` calls awaiting the portal.
     pub profiles: BTreeMap<u64, crate::profiles::Asking>,
-    /// The resource's in-game functions and their runs (server), ingame/server.rs.
+    /// In-game functions and their runs.
     pub functions: crate::ingame::server::Functions,
-    /// Its HTTP requests (server), http.rs.
+    /// HTTP requests.
     pub http: crate::http::Requests,
-    /// `Timer.After` and `Timer.Every` (classes.rs).
+    /// `Timer.After` and `Timer.Every`.
     pub timers: Vec<crate::classes::TimerEntry>,
     pub next_timer: u64,
-    /// `Event.Emit`: each event's name and its values, until the next tick delivers them.
+    /// `Event.Emit` calls not yet delivered.
     pub emitted: VecDeque<(String, mlua::Table)>,
-    /// How many handlers the resource has, by hook id (`Player.OnDied`, `event bank:paid`).
+    /// Handlers by hook id.
     pub listening: BTreeMap<String, i64>,
 }
 
@@ -271,6 +260,7 @@ impl State {
     }
 }
 
+/// A resource: its Lua state and the state its callbacks share with the runtime.
 pub(crate) struct Resource {
     pub vm: Sandbox,
     pub state: Arc<Mutex<State>>,
@@ -286,34 +276,37 @@ impl Resource {
     }
 }
 
-/// What prepares each resource's Lua before its scripts run ([`Runtime::also_configure`]).
-type Initializer = Arc<dyn Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync>;
+/// What the server adds to every resource it starts ([`Runtime::configure`]).
+type Initializer = Box<dyn Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync>;
 
+/// The running resources of a server, one at a time, on one instruction budget.
 pub struct Runtime {
+    /// Running resources by name.
     pub(crate) resources: BTreeMap<String, Resource>,
     pub(crate) exports: ExportRegistry,
-    budget: Arc<std::sync::atomic::AtomicUsize>,
-    initializer: Option<Initializer>,
-    /// More initializers, run after it in the order they were added ([`Runtime::also_configure`]).
-    initializers: Vec<Initializer>,
-    tick_cursor: usize,
-    stopped_outgoing: Vec<Outbound>,
+    /// Script errors for the server to log; the oldest go first.
     pub errors: VecDeque<String>,
     convars: Convars,
-    /// Who may do what (ACEs), for `player:IsAllowed` and the like.
     aces: crate::ace::Aces,
-    /// Players whose games take in-game functions (ingame/server.rs).
+    /// Players whose games take in-game functions.
     pub(crate) joined: BTreeSet<u64>,
-    /// What server scripts' HTTP requests may do (http.rs).
     pub(crate) http_limits: crate::http::Limits,
-    /// The running resources in the order they started: the order hooks run in.
+    /// Running resources in the order they started: the order hooks fire in.
     pub(crate) order: Vec<String>,
     /// The time of the last tick.
     pub(crate) now: Duration,
     /// When `Server.OnTick` last fired.
     pub(crate) last_tick: Option<Duration>,
-    /// The players as the server last told them ([`Runtime::set_players`]): a resource that
-    /// starts sees them from its first line.
+    /// What is left of the current run's instructions, for every resource.
+    budget: Arc<AtomicUsize>,
+    /// `configure`'s initializer, then `also_configure`'s.
+    initializer: Option<Initializer>,
+    initializers: Vec<Initializer>,
+    /// Where the next tick's round of resources begins.
+    cursor: usize,
+    /// What stopped resources left, and debug lines of the runtime's own.
+    outgoing: VecDeque<Outbound>,
+    /// The player list as last given, for resources that start later.
     players: Mutex<Vec<ScriptPlayer>>,
 }
 
@@ -328,13 +321,6 @@ impl Runtime {
         Self {
             resources: BTreeMap::new(),
             exports: ExportRegistry::default(),
-            budget: Arc::new(std::sync::atomic::AtomicUsize::new(
-                crate::sandbox::INSTRUCTIONS,
-            )),
-            initializer: None,
-            initializers: Vec::new(),
-            tick_cursor: 0,
-            stopped_outgoing: Vec::new(),
             errors: VecDeque::new(),
             convars: Convars::default(),
             aces: crate::ace::Aces::default(),
@@ -343,10 +329,14 @@ impl Runtime {
             order: Vec::new(),
             now: Duration::ZERO,
             last_tick: None,
-            players: Mutex::default(),
+            budget: Arc::new(AtomicUsize::new(crate::sandbox::INSTRUCTIONS)),
+            initializer: None,
+            initializers: Vec::new(),
+            cursor: 0,
+            outgoing: VecDeque::new(),
+            players: Mutex::new(Vec::new()),
         }
     }
-
     /// Share `convars` with whoever else sets them (the server console). Before any start.
     pub fn use_convars(&mut self, convars: Convars) {
         self.convars = convars;
@@ -396,136 +386,131 @@ impl Runtime {
         list
     }
 
+    /// What runs for each resource started from now on, after the core's primitives and before
+    /// the class files: the server adds its own primitives here. Replaces an earlier one given
+    /// here (not those of [`Runtime::also_configure`]).
     pub fn configure(
         &mut self,
         initialize: impl Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync + 'static,
     ) {
-        self.initializer = Some(Arc::new(initialize));
+        self.initializer = Some(Box::new(initialize));
     }
 
-    /// Another initializer, run after the one of [`Runtime::configure`] (which replaces only its
-    /// own): each part of the server adds the primitives of its classes.
+    /// One more initializer, run after [`Runtime::configure`]'s and those added before it.
     pub fn also_configure(
         &mut self,
         initialize: impl Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync + 'static,
     ) {
-        self.initializers.push(Arc::new(initialize));
+        self.initializers.push(Box::new(initialize));
     }
 
+    /// Start the resource whose files `bundle` holds: its manifest, the API, then its scripts in
+    /// the manifest's order. A start that fails leaves nothing of the resource behind.
     pub fn start(&mut self, bundle: &CachedResource) -> mlua::Result<()> {
-        let name = &bundle.info.name;
+        let name = bundle.info.name.as_str();
         romevi_session::resource::check_name(name).map_err(mlua::Error::external)?;
         if self.resources.contains_key(name) {
             return Err(mlua::Error::runtime("resource already started"));
         }
-        let manifest = Manifest::parse(
-            bundle
-                .files
-                .get("manifest.lua")
-                .ok_or_else(|| mlua::Error::runtime("the resource has no manifest.lua"))?,
-        )
-        .map_err(mlua::Error::external)?;
+        let Some(source) = bundle.files.get(crate::manifest::FILE) else {
+            return Err(mlua::Error::runtime("the resource has no manifest.lua"));
+        };
+        let manifest = Manifest::parse(source).map_err(mlua::Error::external)?;
         let resource = Resource::bare(Sandbox::with_budget(Arc::clone(&self.budget))?);
-        let initialized = (|| {
-            {
-                // Who is here, and the time, before any of its scripts runs.
-                let mut state = resource
-                    .state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                state.players.clone_from(
-                    &*self
-                        .players
-                        .lock()
-                        .map_err(|error| mlua::Error::runtime(error.to_string()))?,
-                );
-                state.now = self.now;
-            }
-            crate::output::install(&resource, name)?;
-            crate::exports::register(&resource, name, &self.exports)?;
-            crate::http::setup(&resource, self.http_limits)?;
-            crate::classes::install(
-                &resource,
-                crate::classes::Context {
-                    name,
-                    bundle,
-                    convars: Arc::clone(&self.convars),
-                    aces: Arc::clone(&self.aces),
-                    exports: self.exports.clone(),
-                    budget: Arc::clone(&self.budget),
-                },
-            )?;
-            // Each initializer is one part of `P`: none may replace another's names.
-            let lua = &resource.vm.lua;
-            if let Some(initialize) = &self.initializer {
-                crate::classes::part(lua, "Runtime::configure's initializer", || {
-                    initialize(name, lua)
-                })?;
-            }
-            for (i, initialize) in self.initializers.iter().enumerate() {
-                let owner = format!("Runtime::also_configure's initializer {}", i + 1);
-                crate::classes::part(lua, &owner, || initialize(name, lua))?;
-            }
-            crate::classes::load(&resource)?;
-            let loaded = install_require(&resource, (&manifest, bundle), name)?;
-            let scripts = manifest
-                .scripts
-                .iter()
-                .filter_map(|path| {
-                    let text = String::from_utf8(bundle.files.get(path)?.clone()).ok()?;
-                    Some((path.clone(), text))
-                })
-                .collect();
-            crate::ingame::server::open(&resource, scripts)?;
-            resource
-                .state
-                .lock()
-                .map_err(|error| mlua::Error::runtime(error.to_string()))?
-                .functions
-                .joined
-                .clone_from(&self.joined);
-            for path in &manifest.scripts {
-                let bytes = bundle
-                    .files
-                    .get(path)
-                    .ok_or_else(|| mlua::Error::runtime(format!("missing script {path}")))?;
-                // An earlier script required it: it ran then, and does not run again.
-                if loaded.contains_key(path.as_str())? {
-                    continue;
-                }
-                loaded.set(path.as_str(), true)?;
-                crate::classes::exec(
-                    &resource,
-                    bytes,
-                    (&format!("@{name}/{path}"), path),
-                    &loaded,
-                )?;
-            }
-            let warnings = crate::ingame::server::finish(&resource, name)?;
-            let mut state = resource
-                .state
-                .lock()
-                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-            for warning in warnings {
-                state.outgoing.push_back(Outbound::Log {
-                    resource: name.clone(),
-                    message: format!("warning: {warning}"),
-                });
-            }
-            Ok::<(), mlua::Error>(())
-        })();
-        if let Err(error) = initialized {
+        if let Err(error) = self.prepare(&resource, bundle, &manifest) {
             if let Err(cleanup) = self.exports.remove(name) {
                 self.record(format!("{name} startup cleanup: {cleanup}"));
             }
+            // Dropped here: its Lua state goes with it.
+            drop(resource);
             return Err(error);
         }
-        self.resources.insert(name.clone(), resource);
-        self.order.push(name.clone());
+        self.resources.insert(name.to_owned(), resource);
+        self.order.push(name.to_owned());
         self.started(name);
         Ok(())
     }
 
+    /// Everything a resource gets before it runs, then its scripts, in the order the other
+    /// modules rely on.
+    fn prepare(
+        &self,
+        resource: &Resource,
+        bundle: &CachedResource,
+        manifest: &Manifest,
+    ) -> mlua::Result<()> {
+        let name = bundle.info.name.as_str();
+        let lua = &resource.vm.lua;
+        {
+            let players = self
+                .players
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                .clone();
+            let mut state = lock(&resource.state)?;
+            state.players = players;
+            state.now = self.now;
+        }
+        crate::output::install(resource, name)?;
+        crate::exports::register(resource, name, &self.exports)?;
+        crate::http::setup(resource, self.http_limits)?;
+        crate::classes::install(
+            resource,
+            crate::classes::Context {
+                name,
+                bundle,
+                convars: Arc::clone(&self.convars),
+                aces: Arc::clone(&self.aces),
+                exports: self.exports.clone(),
+                budget: Arc::clone(&self.budget),
+            },
+        )?;
+        if let Some(initialize) = &self.initializer {
+            crate::classes::part(lua, "Runtime::configure's initializer", || {
+                initialize(name, lua)
+            })?;
+        }
+        for (index, initialize) in self.initializers.iter().enumerate() {
+            let owner = format!("Runtime::also_configure's initializer {}", index + 1);
+            crate::classes::part(lua, &owner, || initialize(name, lua))?;
+        }
+        crate::classes::load(resource)?;
+        let ran = install_require(resource, name, bundle, manifest)?;
+        let scripts = manifest
+            .scripts
+            .iter()
+            .filter_map(|path| {
+                let text = std::str::from_utf8(bundle.files.get(path)?).ok()?;
+                Some((path.clone(), text.to_owned()))
+            })
+            .collect();
+        crate::ingame::server::open(resource, scripts)?;
+        lock(&resource.state)?.functions.joined = self.joined.clone();
+        for path in &manifest.scripts {
+            let Some(bytes) = bundle.files.get(path) else {
+                return Err(mlua::Error::runtime(format!("missing script {path}")));
+            };
+            // An earlier script required it: it ran then.
+            if ran.contains_key(path.as_str())? {
+                continue;
+            }
+            ran.raw_set(path.as_str(), true)?;
+            let chunk = format!("@{name}/{path}");
+            crate::classes::exec(resource, bytes, (chunk.as_str(), path.as_str()), &ran)?;
+        }
+        let warnings = crate::ingame::server::finish(resource, name)?;
+        let mut state = lock(&resource.state)?;
+        for warning in warnings {
+            state.outgoing.push_back(Outbound::Log {
+                resource: name.to_owned(),
+                message: format!("warning: {warning}"),
+            });
+        }
+        Ok(())
+    }
+
+    /// Stop resource `name`: it hears `Resource.OnStopping` first, and once this returns nothing
+    /// keeps its Lua state alive.
     pub fn stop(&mut self, name: &str) -> mlua::Result<()> {
         if !self.resources.contains_key(name) {
             return Err(mlua::Error::runtime("resource is not running"));
@@ -533,44 +518,48 @@ impl Runtime {
         self.stopping(name);
         self.stop_functions(name);
         self.order.retain(|running| running != name);
-        let drained: mlua::Result<()> = (|| {
-            if let Some(resource) = self.resources.remove(name) {
-                let mut state = resource
-                    .state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                self.stopped_outgoing.extend(state.outgoing.drain(..));
-                if self.stopped_outgoing.len() > 256 {
-                    self.stopped_outgoing.truncate(256);
-                    self.record("resource stop event limit".into());
-                }
+        let resource = self.resources.remove(name);
+        let moved = match resource.as_ref().map(|resource| resource.state.lock()) {
+            Some(Ok(mut state)) => {
+                let left = std::mem::take(&mut state.outgoing);
                 drop(state);
+                self.outgoing.extend(left);
+                if self.outgoing.len() > QUEUE {
+                    self.outgoing.truncate(QUEUE);
+                    self.record("resource stop event limit".to_owned());
+                }
+                Ok(())
             }
-            Ok(())
-        })();
+            Some(Err(error)) => Err(mlua::Error::runtime(error.to_string())),
+            None => Ok(()),
+        };
         let removed = self.exports.remove(name);
-        drained.and(removed)
+        drop(resource);
+        moved.and(removed)
     }
 
+    /// The running resources' names, in name order.
     pub fn names(&self) -> Vec<String> {
         self.resources.keys().cloned().collect()
     }
 
-    /// The players the server lists for scripts: every running resource's, and those a resource
-    /// that starts later sees from its first line.
+    /// The players who are here, for every running resource and those that start later. A
+    /// player who left takes the presence resources set for them along.
     pub fn set_players(&self, players: &[ScriptPlayer]) {
         if let Ok(mut kept) = self.players.lock() {
             *kept = players.to_vec();
         }
         for resource in self.resources.values() {
-            if let Ok(mut state) = resource.state.lock() {
-                state.players = players.to_vec();
-                // A player who left takes their presence with them.
-                state.presence.retain(|target, _| {
-                    *target == crate::presence::EVERYONE
-                        || players.iter().any(|p| i64::try_from(p.id) == Ok(*target))
-                });
-            }
+            let Ok(mut state) = resource.state.lock() else {
+                continue;
+            };
+            state.players = players.to_vec();
+            state.presence.retain(|target, _| {
+                *target == crate::presence::EVERYONE
+                    || players
+                        .iter()
+                        .any(|player| i64::try_from(player.id).is_ok_and(|id| id == *target))
+            });
         }
     }
 
@@ -617,33 +606,39 @@ impl Runtime {
         }
     }
 
+    /// One server frame: HTTP answers, the clock, events and `Server.OnTick`, then the running
+    /// resources' timers and waiting threads while the wall clock stays within `budget`. A tick
+    /// that runs out of time goes on next time with the first resource it left out.
     pub fn tick(&mut self, now: Duration, budget: Duration) {
-        let started = Instant::now();
-        // Answers first: a thread that awaits one goes on in this tick.
+        let start = Instant::now();
+        let deadline = start
+            .checked_add(budget)
+            .unwrap_or_else(|| start + Duration::from_secs(3600));
         self.deliver_http();
         self.before_tick(now);
-        let mut errors = Vec::new();
         let names = self.names();
-        let mut processed = 0;
-        for offset in 0..names.len() {
-            if started.elapsed() >= budget {
-                break;
-            }
-            let name = &names[(self.tick_cursor + offset) % names.len()];
-            let Some(resource) = self.resources.get(name) else {
-                continue;
-            };
-            for error in crate::classes::tick_timers(resource, name) {
-                errors.push(error);
-            }
-            for error in crate::scheduler::tick(resource, (now, started + budget)) {
-                errors.push(crate::failure::in_handler(name, "thread", &error));
-            }
-            errors.extend(crate::classes::unhandled_rejections(resource, name));
-            processed += 1;
-        }
+        let mut errors = Vec::new();
         if !names.is_empty() {
-            self.tick_cursor = (self.tick_cursor + processed) % names.len();
+            let first = self.cursor % names.len();
+            let mut visited = 0;
+            for offset in 0..names.len() {
+                if start.elapsed() >= budget {
+                    break;
+                }
+                visited += 1;
+                let name = &names[(first + offset) % names.len()];
+                let Some(resource) = self.resources.get(name) else {
+                    continue;
+                };
+                errors.extend(crate::classes::tick_timers(resource, name));
+                errors.extend(
+                    crate::scheduler::tick(resource, (now, deadline))
+                        .iter()
+                        .map(|error| crate::failure::in_handler(name, "thread", error)),
+                );
+                errors.extend(crate::classes::unhandled_rejections(resource, name));
+            }
+            self.cursor = (first + visited) % names.len();
         }
         for error in errors {
             self.record(error);
@@ -652,33 +647,33 @@ impl Runtime {
         self.expire_profiles(now);
     }
 
+    /// Everything queued for the server: the runtime's own queue first, then each running
+    /// resource's, in name order.
     pub fn drain(&mut self) -> Vec<Outbound> {
-        let mut output = std::mem::take(&mut self.stopped_outgoing);
+        let mut out: Vec<Outbound> = self.outgoing.drain(..).collect();
         for resource in self.resources.values() {
             if let Ok(mut state) = resource.state.lock() {
-                output.extend(state.outgoing.drain(..));
+                out.extend(state.outgoing.drain(..));
             }
         }
-        output
+        out
     }
 
+    /// One error line for the server. A waiting thread that ended quietly (its player left, or
+    /// its resource is stopping) is no error: a debug line says so.
     pub(crate) fn record(&mut self, error: String) {
-        if let Some(at) = error.find(crate::failure::QUIET) {
-            // A thread that waited on a player who left: one line in the debug log (1.8).
+        if let Some((_, after)) = error.split_once(crate::failure::QUIET) {
             let resource = error.split('/').next().unwrap_or_default().to_owned();
-            let message = error[at + crate::failure::QUIET.len()..]
-                .lines()
-                .next()
-                .unwrap_or_default();
-            if self.stopped_outgoing.len() < 256 {
-                self.stopped_outgoing.push(Outbound::Debug {
+            let message = after.lines().next().unwrap_or_default();
+            if self.outgoing.len() < QUEUE {
+                self.outgoing.push_back(Outbound::Debug {
                     resource,
                     message: format!("a waiting thread ended: {message}"),
                 });
             }
             return;
         }
-        if self.errors.len() == 64 {
+        if self.errors.len() >= ERRORS {
             self.errors.pop_front();
         }
         self.errors.push_back(error);
@@ -686,6 +681,7 @@ impl Runtime {
 }
 
 impl Drop for Runtime {
+    /// Every resource stops as [`Runtime::stop`] stops it, so each hears `Resource.OnStopping`.
     fn drop(&mut self) {
         for name in self.names() {
             if let Err(error) = self.stop(&name) {
@@ -695,69 +691,76 @@ impl Drop for Runtime {
     }
 }
 
-/// `require(name)`: one of the resource's scripts, run once; what it returned. Returns the table
-/// of the scripts that ran (or are running), by path, with what each returned (`true` for
-/// nothing): the resource's start runs its `scripts` through it too, so a script that an earlier
-/// one required does not run again, and requiring a script that already ran gives its value, as
-/// Lua's `package.loaded` does.
+fn lock(state: &Arc<Mutex<State>>) -> mlua::Result<MutexGuard<'_, State>> {
+    state
+        .lock()
+        .map_err(|error| mlua::Error::runtime(error.to_string()))
+}
+
+/// The resource's `require`, and the table of the scripts that ran: by path, what each returned
+/// (`true` for nothing, or while it is still running). Only the manifest's scripts can be
+/// required, each once; a required script runs within the call.
 fn install_require(
     resource: &Resource,
-    input: (&Manifest, &CachedResource),
     name: &str,
+    bundle: &CachedResource,
+    manifest: &Manifest,
 ) -> mlua::Result<Table> {
-    let files: BTreeMap<String, Vec<u8>> = input
-        .0
+    let lua = &resource.vm.lua;
+    let ran = lua.create_table()?;
+    let scripts: BTreeMap<String, Vec<u8>> = manifest
         .scripts
         .iter()
-        .filter_map(|path| input.1.files.get(path).map(|b| (path.clone(), b.clone())))
+        .filter_map(|path| Some((path.clone(), bundle.files.get(path)?.clone())))
         .collect();
-    let cache = resource.vm.lua.create_table()?;
-    let loaded = cache.clone();
-    let owner = name.to_owned();
-    resource.vm.lua.globals().set(
-        "require",
-        resource.vm.lua.create_function(move |lua, name: String| {
-            let path = if name.ends_with(".lua") {
-                name
-            } else {
-                format!("{}.lua", name.replace('.', "/"))
-            };
-            if let Some(value) = cache.get::<Option<Value>>(path.as_str())? {
-                return Ok(value);
+    let (table, owner) = (ran.clone(), name.to_owned());
+    let require = lua.create_function(move |lua, wanted: mlua::String| {
+        let wanted = wanted.to_str()?.to_owned();
+        let path = if wanted.ends_with(".lua") {
+            wanted
+        } else {
+            format!("{}.lua", wanted.replace('.', "/"))
+        };
+        let done: Value = table.raw_get(path.as_str())?;
+        if !done.is_nil() {
+            return Ok(done);
+        }
+        let Some(bytes) = scripts.get(&path) else {
+            return Err(mlua::Error::runtime(
+                "require is limited to declared resource scripts",
+            ));
+        };
+        table.raw_set(path.as_str(), true)?;
+        let returned = lua
+            .load(bytes.as_slice())
+            .set_mode(mlua::ChunkMode::Text)
+            .set_name(format!("@{owner}/{path}"))
+            .call::<Value>(());
+        match returned {
+            Ok(Value::Nil) => Ok(Value::Boolean(true)),
+            Ok(value) => {
+                table.raw_set(path.as_str(), value.clone())?;
+                Ok(value)
             }
-            let bytes = files.get(&path).ok_or_else(|| {
-                mlua::Error::runtime("require is limited to declared resource scripts")
-            })?;
-            cache.set(path.as_str(), true)?;
-            let result = lua
-                .load(bytes)
-                .set_mode(mlua::ChunkMode::Text)
-                .set_name(format!("@{owner}/{path}"))
-                .eval::<Value>();
-            match result {
-                Ok(Value::Nil) => Ok(Value::Boolean(true)),
-                Ok(value) => {
-                    cache.set(path, value.clone())?;
-                    Ok(value)
-                }
-                Err(error) => {
-                    cache.raw_remove(path)?;
-                    Err(error)
-                }
+            Err(error) => {
+                table.raw_set(path.as_str(), Value::Nil)?;
+                Err(error)
             }
-        })?,
-    )?;
-    Ok(loaded)
+        }
+    })?;
+    lua.globals().set("require", require)?;
+    Ok(ran)
 }
 
 #[cfg(test)]
 mod lifecycle_tests {
     use super::*;
     use romevi_session::resource::{ResourceInfo, cache::version_hash};
+
     fn bundle(name: &str, script: &str) -> CachedResource {
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
-            ("main.lua".into(), script.as_bytes().to_vec()),
+            ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+            ("main.lua".to_owned(), script.as_bytes().to_vec()),
         ]);
         CachedResource {
             info: ResourceInfo {
@@ -767,6 +770,7 @@ mod lifecycle_tests {
             files,
         }
     }
+
     fn player(id: u64) -> ScriptPlayer {
         ScriptPlayer {
             id,
@@ -895,44 +899,6 @@ mod lifecycle_tests {
     }
 
     #[test]
-    fn runtime_drop_releases_cross_vm_export_callbacks() {
-        let mut runtime = Runtime::new();
-        runtime
-            .start(&bundle(
-                "provider",
-                r#"
-            local callback
-            Resource.Export('Object',function() return {
-                add=function(a,b) return a+b end,
-                register=function(fn) callback=fn end,
-                fire=function(value) return callback(value) end
-            } end)
-        "#,
-            ))
-            .unwrap();
-        runtime
-            .start(&bundle(
-                "consumer",
-                r#"
-            local object=Resource.Import('provider').Object()
-            object.register(function(value) return object.add(value,1) end)
-            assert(object.fire(4)==5)
-            Resource.Export('Call',function() return object.fire(10) end)
-        "#,
-            ))
-            .unwrap();
-        let weak = runtime
-            .resources
-            .values()
-            .map(|resource| resource.vm.lua.weak())
-            .collect::<Vec<_>>();
-        drop(runtime);
-        assert!(
-            weak.iter().all(|lua| lua.try_upgrade().is_none()),
-            "stopped runtime retained Lua VMs through export/callback cycles"
-        );
-    }
-    #[test]
     fn the_api_s_described_commands_options_and_settings() {
         let mut runtime = Runtime::new();
         runtime
@@ -1004,108 +970,189 @@ mod lifecycle_tests {
         assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     }
 
+    fn logs(runtime: &mut Runtime) -> Vec<String> {
+        runtime
+            .drain()
+            .into_iter()
+            .filter_map(|out| match out {
+                Outbound::Log { message, .. } => Some(message),
+                _ => None,
+            })
+            .collect()
+    }
+
     #[test]
-    fn provider_stop_releases_vm_and_cached_proxy_returns_error() {
+    fn dropping_the_runtime_frees_states_that_hold_each_others_functions() {
         let mut runtime = Runtime::new();
         runtime
             .start(&bundle(
                 "provider",
-                "Resource.Export('Object',function() return {value=function() return 7 end} end)",
+                r#"
+            local kept
+            Resource.Export('Tools', function()
+                return {
+                    add = function(a, b) return a + b end,
+                    keep = function(fn) kept = fn end,
+                    call = function() return kept() end,
+                }
+            end)
+        "#,
             ))
             .unwrap();
         runtime
             .start(&bundle(
                 "consumer",
                 r#"
-            local p=Resource.Import('provider').Object()
-            Resource.Export('Check',function()
-                local ok,err=pcall(p.value)
-                assert(not ok and tostring(err):find('export resource stopped',1,true))
-                return ok
+            local tools = Resource.Import('provider').Tools()
+            tools.keep(function() return tools.add(2, 3) end)
+            assert(tools.call() == 5, 'the callback reaches the adder')
+            Resource.Export('Fire', function() return tools.call() end)
+        "#,
+            ))
+            .unwrap();
+        runtime
+            .start(&bundle(
+                "probe",
+                "assert(Resource.Import('consumer').Fire() == 5)",
+            ))
+            .unwrap();
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+        let states: Vec<mlua::WeakLua> = ["provider", "consumer", "probe"]
+            .iter()
+            .map(|name| runtime.resources[*name].vm.lua.weak())
+            .collect();
+        drop(runtime);
+        assert!(states.iter().all(|state| state.try_upgrade().is_none()));
+    }
+
+    #[test]
+    fn a_stopped_provider_is_freed_and_what_others_kept_of_it_refuses() {
+        let mut runtime = Runtime::new();
+        runtime
+            .start(&bundle(
+                "provider",
+                "Resource.Export('Make', function() return { ping = function() return 'pong' end } end)",
+            ))
+            .unwrap();
+        runtime
+            .start(&bundle(
+                "consumer",
+                r#"
+            local made = Resource.Import('provider').Make()
+            assert(made.ping() == 'pong')
+            Resource.Export('Check', function()
+                local ok, why = pcall(made.ping)
+                return not ok and tostring(why):find('export resource stopped', 1, true) ~= nil
             end)
         "#,
             ))
             .unwrap();
-        let weak = runtime.resources["provider"].vm.lua.weak();
+        let provider = runtime.resources["provider"].vm.lua.weak();
         runtime.stop("provider").unwrap();
         assert!(
-            weak.try_upgrade().is_none(),
-            "consumer's cached export kept stopped provider alive"
+            provider.try_upgrade().is_none(),
+            "the provider's state is freed"
         );
+        assert_eq!(runtime.names(), ["consumer"]);
         runtime
             .start(&bundle(
-                "probe",
-                "assert(not Resource.Import('consumer').Check())",
+                "third",
+                "assert(Resource.Import('consumer').Check(), 'refused') print('checked')",
             ))
             .unwrap();
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+        assert_eq!(logs(&mut runtime), ["checked"]);
     }
+
     #[test]
-    fn failed_initializer_unregisters_and_releases_vm() {
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let capture = Arc::clone(&seen);
+    fn a_failed_initializer_leaves_nothing_behind() {
+        let seen: Arc<Mutex<Vec<mlua::WeakLua>>> = Arc::default();
         let mut runtime = Runtime::new();
+        let noted = Arc::clone(&seen);
         runtime.configure(move |_, lua| {
-            capture.lock().unwrap().push(lua.weak());
-            Err(mlua::Error::runtime("fixture initialization failure"))
+            noted.lock().unwrap().push(lua.weak());
+            Err(mlua::Error::runtime("the initializer failed"))
         });
-        assert!(runtime.start(&bundle("failed", "")).is_err());
-        assert!(runtime.names().is_empty());
+        let script = "Resource.Export('Hello', function() return 'hello' end)";
+        let error = runtime.start(&bundle("greeter", script)).unwrap_err();
         assert!(
-            seen.lock()
-                .unwrap()
-                .iter()
-                .all(|lua| lua.try_upgrade().is_none()),
-            "failed initialization retained the exported VM"
+            error.to_string().contains("the initializer failed"),
+            "{error}"
         );
+        assert!(runtime.names().is_empty());
+        {
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1);
+            assert!(seen.iter().all(|state| state.try_upgrade().is_none()));
+        }
         runtime.configure(|_, _| Ok(()));
+        runtime.start(&bundle("greeter", script)).unwrap();
         runtime
             .start(&bundle(
-                "failed",
-                "Resource.Export('Value',function() return 1 end)",
+                "listener",
+                "print(Resource.Import('greeter').Hello())",
             ))
             .unwrap();
+        assert_eq!(logs(&mut runtime), ["hello"]);
     }
+
     #[test]
-    fn stopping_local_handlers_and_tasks_releases_vm_after_stop_event() {
-        let stopped = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let capture = Arc::clone(&stopped);
+    fn stopping_releases_handlers_threads_and_commands_after_on_stopping() {
+        use std::sync::atomic::Ordering;
+        let count = Arc::new(AtomicUsize::new(0));
         let mut runtime = Runtime::new();
+        let counter = Arc::clone(&count);
         runtime.configure(move |_, lua| {
-            let capture = Arc::clone(&capture);
-            lua.globals().set(
-                "record_stop",
-                lua.create_function(move |_, ()| {
-                    capture.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                    Ok(())
-                })?,
-            )
+            let counter = Arc::clone(&counter);
+            let counted = lua.create_function(move |_, ()| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            })?;
+            lua.globals().set("counted", counted)
         });
+        let script = r#"
+            Resource.OnStopping(function(name) if name == 'worker' then counted() end end)
+            Event.On('worker:ping', function() print('pinged') end)
+            Thread.Create(function() while true do Thread.Wait(10) end end)
+            Command.Register('work', function() print('worked') end)
+        "#;
+        runtime.start(&bundle("worker", script)).unwrap();
+        runtime.tick(Duration::from_millis(10), Duration::from_millis(50));
+        runtime.command(0, "work", true).unwrap();
+        let worker = runtime.resources["worker"].vm.lua.weak();
+        runtime.stop("worker").unwrap();
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert!(worker.try_upgrade().is_none(), "the state is freed");
+        assert!(
+            runtime.command(0, "work", true).is_err(),
+            "its command went"
+        );
         runtime
             .start(&bundle(
-                "local_handlers",
-                r#"
-            Resource.OnStopping(function(name) if name=='local_handlers' then record_stop() end end)
-            Event.On('unused',function() return true end)
-            Thread.Create(function() while true do Thread.Wait(1000) end end)
-            Command.Register('unused',function() end)
-        "#,
-            ))
-            .unwrap();
-        let weak = runtime.resources["local_handlers"].vm.lua.weak();
-        runtime.stop("local_handlers").unwrap();
-        assert_eq!(stopped.load(std::sync::atomic::Ordering::SeqCst), 1);
-        assert!(weak.try_upgrade().is_none());
-        runtime
-            .start(&bundle(
-                "local_handlers",
-                "Resource.OnStopping(function() record_stop() end)",
+                "worker",
+                "Resource.OnStopping(function(name) if name == 'worker' then counted() end end)",
             ))
             .unwrap();
         drop(runtime);
-        assert_eq!(
-            stopped.load(std::sync::atomic::Ordering::SeqCst),
-            2,
-            "runtime drop skipped onResourceStop"
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_thread_that_ended_quietly_is_a_debug_line_and_errors_keep_the_last_64() {
+        let mut runtime = Runtime::new();
+        runtime.record("res/x: (ended quietly) gone\nstack traceback:".to_owned());
+        assert!(runtime.errors.is_empty());
+        let out = runtime.drain();
+        assert!(
+            matches!(&out[..], [Outbound::Debug { resource, message }]
+                if resource == "res" && message == "a waiting thread ended: gone"),
+            "{out:?}"
         );
+        for index in 0..65 {
+            runtime.record(format!("error {index}"));
+        }
+        assert_eq!(runtime.errors.len(), 64);
+        assert_eq!(runtime.errors.front().map(String::as_str), Some("error 1"));
+        assert_eq!(runtime.errors.back().map(String::as_str), Some("error 64"));
     }
 }

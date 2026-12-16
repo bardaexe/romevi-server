@@ -59,6 +59,11 @@ pub(crate) trait Link: Send {
     }
     /// Takes a new local address (a new socket); the old one is dropped.
     fn rebind(&mut self, registry: &Registry, token: Token) -> io::Result<()>;
+    /// Whether the I/O thread wants to hear that the socket became writable: only while a
+    /// send waits for room. A link with no readiness of its own has nothing to do.
+    fn watch_writable(&mut self, _registry: &Registry, _token: Token, _on: bool) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 /// A real UDP socket: mio for readiness, quinn-udp for ECN, packet info and offload.
@@ -67,6 +72,19 @@ pub(crate) struct UdpLink {
     state: quinn_udp::UdpSocketState,
     buffers: Vec<u8>,
     slot: usize,
+    /// Registered for writability as well as reads. Only while a send is blocked: a UDP socket
+    /// is almost always writable, and on Windows mio reports it so on every poll, which would
+    /// keep the I/O thread from ever sleeping.
+    writable: bool,
+}
+
+/// What the socket is registered for.
+fn interest(writable: bool) -> Interest {
+    if writable {
+        Interest::READABLE | Interest::WRITABLE
+    } else {
+        Interest::READABLE
+    }
 }
 
 const SOCKET_BUFFER: usize = 2 * 1024 * 1024;
@@ -85,6 +103,7 @@ impl UdpLink {
             buffers: vec![0; slot * quinn_udp::BATCH_SIZE],
             state,
             slot,
+            writable: false,
         })
     }
 }
@@ -100,11 +119,7 @@ impl Link for UdpLink {
         token: Token,
         _waker: &Arc<Waker>,
     ) -> io::Result<()> {
-        registry.register(
-            &mut self.socket,
-            token,
-            Interest::READABLE | Interest::WRITABLE,
-        )
+        registry.register(&mut self.socket, token, interest(self.writable))
     }
 
     fn send(&mut self, packet: &Packet<'_>) -> io::Result<()> {
@@ -169,13 +184,17 @@ impl Link for UdpLink {
     fn rebind(&mut self, registry: &Registry, token: Token) -> io::Result<()> {
         let old = self.socket.local_addr()?;
         let mut fresh = Self::bind(SocketAddr::new(old.ip(), 0))?;
-        registry.register(
-            &mut fresh.socket,
-            token,
-            Interest::READABLE | Interest::WRITABLE,
-        )?;
+        registry.register(&mut fresh.socket, token, interest(fresh.writable))?;
         let _ = registry.deregister(&mut self.socket);
         *self = fresh;
+        Ok(())
+    }
+
+    fn watch_writable(&mut self, registry: &Registry, token: Token, on: bool) -> io::Result<()> {
+        if on != self.writable {
+            registry.reregister(&mut self.socket, token, interest(on))?;
+            self.writable = on;
+        }
         Ok(())
     }
 }

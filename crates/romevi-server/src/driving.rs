@@ -224,14 +224,14 @@ fn entered(
 }
 
 impl Shared {
-    /// Whether `id`'s game is in the server's world now.
+    /// Whether `id`'s game is in the server's world now: connected, with the current world
+    /// loaded and, where the server requires one, spawned.
     pub(crate) fn in_world(&self, lobby: &Lobby, id: PlayerId) -> bool {
-        let requires_spawn = self.requires_spawn();
         lobby.seats.get(&id).is_some_and(|seat| {
             seat.left.is_none()
                 && seat.connection != 0
                 && seat.loaded == Some(lobby.world_epoch)
-                && (!requires_spawn || seat.spawned)
+                && (seat.spawned || !self.requires_spawn())
         })
     }
 

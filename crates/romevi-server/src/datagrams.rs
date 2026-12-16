@@ -17,67 +17,88 @@ use std::{
 };
 /// The least time between two syncs of one seat.
 const GAP: Duration = Duration::from_millis(50);
-/// What a seat's syncs were: the newest sequence taken and when the next may come.
+/// How long the state thread waits for a datagram before it looks whether the server is gone.
+const POLL: Duration = Duration::from_secs(1);
+
+/// A seat's syncs: the newest sequence taken, and when the next may be taken.
 pub(super) struct Peer {
-    sequence: [u32; 1],
-    next: [Instant; 1],
+    last: Option<u32>,
+    next: Instant,
 }
+
 impl Default for Peer {
     fn default() -> Self {
         Self {
-            sequence: [0; 1],
-            next: [Instant::now(); 1],
+            last: None,
+            next: Instant::now(),
         }
     }
 }
+
+impl Peer {
+    /// Take a sync numbered `sequence` at `now`: only a newer one, and not sooner than [`GAP`]
+    /// after the last.
+    fn take(&mut self, sequence: u32, now: Instant) -> Result<(), Error> {
+        if self.last.is_some_and(|last| sequence <= last) || now < self.next {
+            return Err(Error::Rate);
+        }
+        self.last = Some(sequence);
+        self.next = now + GAP;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests;
-/// Start the `romevi-state` thread: it ends when the endpoint closes or the server is gone.
+
+/// Starts the `romevi-state` thread: it answers the games' syncs until the endpoint closes or
+/// the server is gone.
 pub(crate) fn start(shared: &Arc<Shared>) -> std::io::Result<()> {
-    let weak = Arc::downgrade(shared);
     let endpoint = shared.endpoint.clone();
+    let server = Arc::downgrade(shared);
     thread::Builder::new()
         .name("romevi-state".into())
         .spawn(move || {
             loop {
-                let (connection, bytes) =
-                    match endpoint.recv_datagram(Some(Instant::now() + Duration::from_secs(1))) {
-                        Ok(received) => received,
-                        Err(error)
-                            if error.kind() == std::io::ErrorKind::TimedOut
-                                && romevi_quic::Reason::of(&error).is_none() =>
-                        {
-                            if weak.strong_count() == 0 {
-                                return;
-                            }
-                            continue;
+                let (connection, bytes) = match endpoint.recv_datagram(Some(Instant::now() + POLL))
+                {
+                    Ok(received) => received,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::TimedOut
+                            && romevi_quic::Reason::of(&error).is_none() =>
+                    {
+                        if server.strong_count() == 0 {
+                            return;
                         }
-                        Err(_) => return,
-                    };
-                let Some(server) = weak.upgrade() else {
+                        continue;
+                    }
+                    Err(_) => return,
+                };
+                let Some(shared) = server.upgrade() else {
                     return;
                 };
-                let Some((id, number)) = server.seat_of(&connection) else {
+                let Some((id, number)) = shared.seat_of(&connection) else {
                     continue;
                 };
                 let member = Requester {
                     id,
                     connection: number,
                 };
-                if let Ok(parts) = server.datagram_answer(&member, &bytes, Instant::now()) {
-                    for part in parts {
-                        if connection.send_datagram(&part).is_err() {
-                            break;
-                        }
+                let Ok(parts) = shared.datagram_answer(&member, &bytes, Instant::now()) else {
+                    continue;
+                };
+                for part in parts {
+                    if connection.send_datagram(&part).is_err() {
+                        break;
                     }
                 }
             }
         })?;
     Ok(())
 }
+
 impl Shared {
-    /// A datagram of `member`'s connection: a sync, answered with its view in parts. A sync not
-    /// newer than the last one taken, or sooner than [`GAP`] after it, is dropped.
+    /// A datagram of `member`'s connection: a sync, answered with the member's view in parts.
     pub(crate) fn datagram_answer(
         &self,
         member: &Requester,
@@ -85,7 +106,8 @@ impl Shared {
         now: Instant,
     ) -> Result<Vec<Vec<u8>>, Error> {
         let packet = datagram::decode(bytes)?;
-        if packet.response
+        if packet.lane != datagram::MOTION
+            || packet.response
             || packet.count != 1
             || packet.part != 0
             || packet.payload.is_empty()
@@ -108,29 +130,27 @@ impl Shared {
             {
                 return Err(Error::Launcher);
             }
-            let lane = usize::from(packet.lane);
-            let peer = &mut seat.datagram;
-            if packet.sequence <= peer.sequence[lane] || now < peer.next[lane] {
-                return Err(Error::Rate);
-            }
-            peer.sequence[lane] = packet.sequence;
-            peer.next[lane] = now + GAP;
+            seat.datagram.take(packet.sequence, now)?;
         }
-        let response = self.sync(member, packet.payload)?;
-        if response.len() > romevi_session::FRAME_LIMIT {
+        let view = self.sync(member, packet.payload)?;
+        if view.len() > romevi_session::FRAME_LIMIT {
             return Err(Error::BadFrame);
         }
-        let count =
-            u8::try_from(response.len().div_ceil(datagram::CHUNK)).map_err(|_| Error::BadFrame)?;
-        response
-            .chunks(datagram::CHUNK)
+        let chunks: Vec<&[u8]> = if view.is_empty() {
+            vec![&[]]
+        } else {
+            view.chunks(datagram::CHUNK).collect()
+        };
+        let count = u8::try_from(chunks.len()).unwrap_or(u8::MAX);
+        chunks
+            .into_iter()
             .enumerate()
-            .map(|(index, payload)| {
+            .map(|(part, payload)| {
                 datagram::encode(&Packet {
                     lane: packet.lane,
                     response: true,
                     sequence: packet.sequence,
-                    part: u8::try_from(index).map_err(|_| Error::BadFrame)?,
+                    part: u8::try_from(part).unwrap_or(u8::MAX),
                     count,
                     payload,
                 })

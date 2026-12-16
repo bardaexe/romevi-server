@@ -16,25 +16,6 @@ fn server() -> Server {
     server
 }
 
-fn pose(x: f32) -> Option<Transform> {
-    Some(Transform::new([x, 0.0, 0.0], 0.0).unwrap())
-}
-
-/// Two games in the world, at x 0 and x 2, each with its first view.
-fn pair(server: &Server) -> (Connection, Connection) {
-    let address = server.local_addr().unwrap();
-    let mut first = Connection::join(address, "first", "").unwrap();
-    let mut second = Connection::join(address, "second", "").unwrap();
-    for (client, x) in [(&mut first, 0.0), (&mut second, 2.0)] {
-        let snapshot = client.snapshot().unwrap();
-        client.report_loaded(snapshot.world_epoch).unwrap();
-        client
-            .synchronize_waiting(snapshot.world_epoch, 1, pose(x), &[], WAIT)
-            .unwrap();
-    }
-    (first, second)
-}
-
 const WAIT: Duration = Duration::from_secs(5);
 
 /// A sync's bytes: no pose, in full.
@@ -50,6 +31,36 @@ fn sync(sequence: u32) -> Vec<u8> {
     .encode(None)
 }
 
+/// The seat a game holds, as the state thread names it.
+fn member(server: &Server, game: &Connection) -> Requester {
+    let lobby = server.shared.lobby.lock().unwrap();
+    Requester {
+        id: game.player_id,
+        connection: lobby.seats[&game.player_id].connection,
+    }
+}
+
+/// A pose at `x` on the first axis, heading 0.
+fn pose(x: f32) -> Transform {
+    Transform::new([x, 0.0, 0.0], 0.0).unwrap()
+}
+
+/// Two games joined, in free roam, at x 0 and x 2, each with its first view.
+fn pair(server: &Server) -> (Connection, Connection) {
+    let address = server.local_addr().unwrap();
+    let mut games = Vec::new();
+    for (name, x) in [("first", 0.0), ("second", 2.0)] {
+        let mut game = Connection::join(address, name, "").unwrap();
+        game.report_loaded(0).unwrap();
+        game.synchronize_waiting(0, 1, Some(pose(x)), &[], WAIT)
+            .unwrap();
+        games.push(game);
+    }
+    let second = games.pop().unwrap();
+    (games.pop().unwrap(), second)
+}
+
+/// A sync datagram on the motion lane, in one part.
 fn packet(sequence: u32, payload: &[u8]) -> Vec<u8> {
     datagram::encode(&Packet {
         lane: MOTION,
@@ -62,138 +73,106 @@ fn packet(sequence: u32, payload: &[u8]) -> Vec<u8> {
     .unwrap()
 }
 
-/// The seat a game holds, as the state thread names it.
-fn member(server: &Server, game: &Connection) -> Requester {
-    let lobby = server.shared.lobby.lock().unwrap();
-    Requester {
-        id: game.player_id,
-        connection: lobby.seats[&game.player_id].connection,
-    }
-}
-
 #[test]
-fn movement_goes_as_datagrams_and_reaches_the_other_player() {
+fn players_move_over_datagrams() {
     let server = server();
     let (mut first, mut second) = pair(&server);
-    first
-        .synchronize_waiting(0, 2, pose(0.25), &[], WAIT)
+    let moved = first
+        .synchronize_waiting(0, 2, Some(pose(0.25)), &[], WAIT)
         .unwrap();
-    // The other player is sent the new position in its view.
     let until = Instant::now() + WAIT;
-    let mut sequence = 1;
+    let mut sequence = 2;
     loop {
-        sequence += 1;
-        let update = second
-            .synchronize_waiting(0, sequence, pose(2.0), &[], WAIT)
+        let view = second
+            .synchronize_waiting(0, sequence, Some(pose(2.0)), &[], WAIT)
             .unwrap();
-        if update.players.iter().any(|(id, pose)| {
-            *id == first.player_id
-                && pose.is_some_and(|pose| (pose.position()[0] - 0.25).abs() < 0.001)
-        }) {
+        let seen = view
+            .players
+            .iter()
+            .find(|(id, _)| *id == first.player_id)
+            .and_then(|(_, pose)| *pose);
+        if seen.is_some_and(|pose| pose.position()[0] == 0.25) {
             break;
         }
-        assert!(
-            Instant::now() < until,
-            "the movement never reached the other player"
-        );
+        assert!(Instant::now() < until, "the second game never saw the move");
+        sequence += 1;
+        thread::sleep(GAP);
     }
-    // And the first player sees the second.
-    let update = first
-        .synchronize_waiting(0, 3, pose(0.25), &[], WAIT)
-        .unwrap();
-    assert!(update.players.iter().any(|(id, _)| *id == second.player_id));
+    assert!(
+        moved
+            .players
+            .iter()
+            .any(|(id, pose)| *id == second.player_id && pose.is_some()),
+        "the first game sees the second"
+    );
 }
 
 #[test]
-fn a_seat_takes_one_newer_sync_at_a_time_and_only_motion() {
+fn only_one_newer_sync_at_a_time_and_only_syncs_are_taken() {
     let server = server();
     let (first, _second) = pair(&server);
-    let shared = &server.shared;
     let member = member(&server, &first);
-    // The state thread's own syncs went before: well past them.
-    let now = Instant::now() + Duration::from_secs(1);
-    let fresh = packet(1000, &sync(1000));
-    assert!(
-        !shared
-            .datagram_answer(&member, &fresh, now)
-            .unwrap()
-            .is_empty()
-    );
-    // Again, or an older one, even later: stale.
-    for stale in [&fresh, &packet(999, &sync(999))] {
-        assert!(matches!(
-            shared.datagram_answer(&member, stale, now + Duration::from_millis(100)),
-            Err(Error::Rate)
-        ));
+    let shared = &server.shared;
+    // Past the syncs the state thread took for the game itself.
+    let start = Instant::now() + Duration::from_secs(1);
+    let answer = |bytes: &[u8], at: Duration| shared.datagram_answer(&member, bytes, start + at);
+    let parts = answer(&packet(1000, &sync(1000)), Duration::ZERO).unwrap();
+    assert!(!parts.is_empty());
+    let later = Duration::from_millis(100);
+    for again in [packet(1000, &sync(1000)), packet(999, &sync(999))] {
+        assert!(matches!(answer(&again, later), Err(Error::Rate)));
     }
-    // A newer one sooner than 50 ms after: dropped too.
     assert!(matches!(
-        shared.datagram_answer(
-            &member,
-            &packet(1001, &sync(1001)),
-            now + Duration::from_millis(20)
-        ),
+        answer(&packet(1001, &sync(1001)), Duration::from_millis(20)),
         Err(Error::Rate)
     ));
-    // Not a sync: refused, whatever it says.
-    assert!(
-        shared
-            .datagram_answer(
-                &member,
-                &packet(1002, b"EVENT money anything"),
-                now + Duration::from_millis(200)
-            )
-            .is_err()
-    );
-    // An answer, a part of something, another lane, nothing: not a sync.
-    let mut answer = packet(1003, &sync(1003));
-    answer[1] = 1;
-    let mut part = packet(1004, &sync(1004));
-    part[7] = 2;
-    let mut lane = packet(1005, &sync(1005));
-    lane[0] = 1;
-    for bad in [answer, part, lane, packet(1006, b"")] {
-        assert!(
-            shared
-                .datagram_answer(&member, &bad, now + Duration::from_millis(300))
-                .is_err()
-        );
+    // Not a sync at all.
+    assert!(answer(&packet(1002, b"EVENT money anything"), later * 2).is_err());
+    // A sync's header changed: an answer, a part of something, another lane.
+    let changed = |byte: usize, value: u8| {
+        let mut bytes = packet(1003, &sync(1003));
+        bytes[byte] = value;
+        bytes
+    };
+    for (n, bytes) in [changed(1, 1), changed(7, 2), changed(0, 1)]
+        .into_iter()
+        .enumerate()
+    {
+        let at = later * (3 + u32::try_from(n).unwrap());
+        assert!(answer(&bytes, at).is_err(), "header change {n}");
     }
-    // A launcher that is no longer there: refused.
+    // No payload.
+    let empty = packet(1004, &sync(1004))[..datagram::HEADER].to_vec();
+    assert!(answer(&empty, later * 7).is_err());
+    // A launcher is required now, and the seat holds no lease.
     server.require_launcher();
     assert!(matches!(
-        shared.datagram_answer(
-            &member,
-            &packet(1010, &sync(1010)),
-            now + Duration::from_millis(400)
-        ),
+        answer(&packet(2000, &sync(2000)), later * 8),
         Err(Error::Launcher)
     ));
 }
 
 #[test]
-fn a_large_view_comes_in_parts() {
+fn a_view_comes_in_numbered_parts() {
     let server = server();
     let (first, _second) = pair(&server);
     let member = member(&server, &first);
-    let now = Instant::now() + Duration::from_secs(1);
     let parts = server
         .shared
-        .datagram_answer(&member, &packet(1000, &sync(1000)), now)
+        .datagram_answer(
+            &member,
+            &packet(1000, &sync(1000)),
+            Instant::now() + Duration::from_secs(1),
+        )
         .unwrap();
-    let count = parts.len();
-    assert!((1..=usize::from(datagram::MAX_PARTS)).contains(&count));
+    assert!((1..=usize::from(datagram::MAX_PARTS)).contains(&parts.len()));
     for (index, part) in parts.iter().enumerate() {
         assert!(part.len() <= datagram::MAX_DATAGRAM);
-        let packet = datagram::decode(part).unwrap();
-        assert!(packet.response);
-        assert_eq!(
-            (
-                packet.sequence,
-                usize::from(packet.part),
-                usize::from(packet.count)
-            ),
-            (1000, index, count)
-        );
+        let read = datagram::decode(part).unwrap();
+        assert!(read.response);
+        assert_eq!(read.lane, MOTION);
+        assert_eq!(read.sequence, 1000);
+        assert_eq!(usize::from(read.part), index);
+        assert_eq!(usize::from(read.count), parts.len());
     }
 }

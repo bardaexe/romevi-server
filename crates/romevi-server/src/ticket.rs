@@ -1,27 +1,32 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Sign-in tickets: what the launcher gets from the server after the portal's
-//! join ticket proved who the player is ([`crate::auth`]), and what the game
-//! later shows to join.
+//! Server tickets: what the launcher gets from `AUTH` and the game shows in `JOIN`.
 //!
-//! `t1.<profile id hex>.<expiry, unix seconds hex>.<HMAC-SHA256 hex>`. Only
-//! the server knows the key, so only the server can make one; checking one
-//! needs no call to the portal. A ticket holds no portal token.
+//! `t1.<profile hex>.<expiry hex>.<mac hex>`, the mac an HMAC-SHA256 under this server's own key
+//! over everything before the last dot. Only this server can make one, and checking one needs
+//! nothing but the key. A ticket carries no portal token.
 
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
 type Signer = Hmac<Sha256>;
 
-/// The server's ticket key: 32 random bytes, kept in its database.
+/// The longest ticket looked at.
+const MAX_TICKET: usize = 128;
+/// The ticket form this module makes and reads.
+const FORM: &str = "t1";
+
+/// The server's ticket key: 32 bytes.
 #[derive(Clone)]
 pub struct Key([u8; 32]);
 
 impl Key {
+    /// A new key from the operating system's random source.
     pub fn random() -> anyhow::Result<Self> {
         let mut bytes = [0; 32];
-        getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("no random source: {e}"))?;
+        getrandom::fill(&mut bytes)
+            .map_err(|error| anyhow::anyhow!("no random bytes for a key: {error}"))?;
         Ok(Self(bytes))
     }
 
@@ -33,50 +38,59 @@ impl Key {
         &self.0
     }
 
-    fn signer(&self, body: &str) -> Signer {
-        let mut signer = Signer::new_from_slice(&self.0).expect("HMAC takes any key length");
-        signer.update(body.as_bytes());
-        signer
+    fn signer(&self) -> Signer {
+        Signer::new_from_slice(&self.0).expect("HMAC takes a key of any length")
     }
 
-    /// A ticket for `profile` that holds until `expires` (unix seconds).
+    /// A ticket for `profile` that holds until `expires` (Unix seconds).
     pub fn issue(&self, profile: u64, expires: u64) -> String {
-        let body = format!("t1.{profile:x}.{expires:x}");
-        let mac = self.signer(&body).finalize().into_bytes();
-        let mut out = body;
-        out.push('.');
-        for byte in mac {
-            out.push_str(&format!("{byte:02x}"));
-        }
-        out
+        let body = format!("{FORM}.{profile:x}.{expires:x}");
+        let mac = self.signer().chain_update(body.as_bytes()).finalize();
+        format!("{body}.{}", hex(&mac.into_bytes()))
     }
 
-    /// The profile a ticket names, if this server made it and it holds at
-    /// `now`. The signature is compared in constant time.
+    /// The profile `ticket` names, if this key made it and it still holds at `now`.
     pub fn check(&self, ticket: &str, now: u64) -> Result<u64, TicketError> {
-        if ticket.len() > 128 {
-            return Err(TicketError::Malformed);
+        let parts = Parts::read(ticket).ok_or(TicketError::Malformed)?;
+        let mut signer = self.signer();
+        signer.update(parts.signed.as_bytes());
+        match signer.verify_slice(&parts.mac) {
+            Err(_) => Err(TicketError::Forged),
+            Ok(()) if parts.expiry <= now => Err(TicketError::Expired),
+            Ok(()) => Ok(parts.profile),
         }
-        let (body, mac) = ticket.rsplit_once('.').ok_or(TicketError::Malformed)?;
-        let mut fields = body.split('.');
-        let (Some("t1"), Some(profile), Some(expires), None) =
-            (fields.next(), fields.next(), fields.next(), fields.next())
-        else {
-            return Err(TicketError::Malformed);
-        };
-        let profile = u64::from_str_radix(profile, 16).map_err(|_| TicketError::Malformed)?;
-        let expires = u64::from_str_radix(expires, 16).map_err(|_| TicketError::Malformed)?;
-        let mac = hex(mac).ok_or(TicketError::Malformed)?;
-        self.signer(body)
-            .verify_slice(&mac)
-            .map_err(|_| TicketError::Forged)?;
-        if now >= expires {
-            return Err(TicketError::Expired);
-        }
-        Ok(profile)
     }
 }
 
+/// A ticket's parts, read but not yet trusted.
+struct Parts<'t> {
+    /// Everything before the last dot, exactly as it came: what the mac covers.
+    signed: &'t str,
+    profile: u64,
+    expiry: u64,
+    mac: [u8; 32],
+}
+
+impl<'t> Parts<'t> {
+    /// `t1.<profile>.<expiry>.<mac>`, at most [`MAX_TICKET`] bytes; anything else is none.
+    fn read(ticket: &'t str) -> Option<Self> {
+        if ticket.len() > MAX_TICKET {
+            return None;
+        }
+        let last_dot = ticket.rfind('.')?;
+        let signed = &ticket[..last_dot];
+        let numbers = signed.strip_prefix(FORM)?.strip_prefix('.')?;
+        let (profile, expiry) = numbers.split_once('.')?;
+        Some(Self {
+            signed,
+            profile: number(profile)?,
+            expiry: number(expiry)?,
+            mac: unhex32(&ticket[last_dot + 1..])?,
+        })
+    }
+}
+
+/// Why a ticket was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TicketError {
     Malformed,
@@ -84,40 +98,74 @@ pub enum TicketError {
     Expired,
 }
 
-fn hex(text: &str) -> Option<Vec<u8>> {
+/// A `u64` in hex digits only (no sign, no prefix), either case.
+fn number(text: &str) -> Option<u64> {
+    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    u64::from_str_radix(text, 16).ok()
+}
+
+fn unhex32(text: &str) -> Option<[u8; 32]> {
     if text.len() != 64 {
         return None;
     }
-    (0..text.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
-        .collect()
+    let (pairs, _) = text.as_bytes().as_chunks::<2>();
+    let mut bytes = [0; 32];
+    for (byte, &[high, low]) in bytes.iter_mut().zip(pairs) {
+        *byte = (digit(high)? << 4) | digit(low)?;
+    }
+    Some(bytes)
+}
+
+fn digit(byte: u8) -> Option<u8> {
+    char::from(byte).to_digit(16).map(|value| value as u8)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// The key the tests sign with: 32 bytes of `fill`.
+    fn filled(fill: u8) -> Key {
+        Key::from_bytes([fill; 32])
+    }
+
     #[test]
     fn a_ticket_names_its_profile_until_it_expires() {
-        let key = Key::from_bytes([7; 32]);
-        let ticket = key.issue(1_578_705_993_343_176_724, 1_000);
-        assert_eq!(key.check(&ticket, 999), Ok(1_578_705_993_343_176_724));
-        assert_eq!(key.check(&ticket, 1_000), Err(TicketError::Expired));
+        const PROFILE: u64 = 1_578_705_993_343_176_724;
+        const EXPIRY: u64 = 1000;
+        let ticket = filled(7).issue(PROFILE, EXPIRY);
+        let at = |now| filled(7).check(&ticket, now);
+        assert_eq!(at(0), Ok(PROFILE));
+        assert_eq!(at(EXPIRY - 1), Ok(PROFILE));
+        assert_eq!(at(EXPIRY), Err(TicketError::Expired));
+        assert_eq!(at(u64::MAX), Err(TicketError::Expired));
     }
 
     #[test]
     fn a_changed_or_foreign_ticket_is_refused() {
-        let key = Key::from_bytes([7; 32]);
-        let ticket = key.issue(42, 1_000);
-        let other = Key::from_bytes([8; 32]);
-        assert_eq!(other.check(&ticket, 0), Err(TicketError::Forged));
-        let raised = ticket.replacen(".3e8.", ".fffffff.", 1);
-        assert_eq!(key.check(&raised, 0), Err(TicketError::Forged));
-        let someone_else = ticket.replacen("t1.2a.", "t1.2b.", 1);
-        assert_eq!(key.check(&someone_else, 0), Err(TicketError::Forged));
-        assert_eq!(key.check("t1.2a.3e8.zz", 0), Err(TicketError::Malformed));
-        assert_eq!(key.check("hello", 0), Err(TicketError::Malformed));
+        let ours = filled(7);
+        let ticket = ours.issue(42, 1000);
+        // Signed with another key, or changed after signing: forged.
+        assert_eq!(filled(8).check(&ticket, 0), Err(TicketError::Forged));
+        for (from, to) in [(".3e8.", ".fffffff."), ("t1.2a.", "t1.2b.")] {
+            let changed = ticket.replace(from, to);
+            assert_ne!(changed, ticket);
+            assert_eq!(
+                ours.check(&changed, 0),
+                Err(TicketError::Forged),
+                "{changed}"
+            );
+        }
+        // Not a ticket at all.
+        for text in ["t1.2a.3e8.zz", "hello", "", "t2.2a.3e8.00", "t1.2a.3e8"] {
+            assert_eq!(ours.check(text, 0), Err(TicketError::Malformed), "{text}");
+        }
     }
 
     #[test]
@@ -126,5 +174,30 @@ mod tests {
             Key::random().unwrap().bytes(),
             Key::random().unwrap().bytes()
         );
+    }
+
+    #[test]
+    fn the_text_form_is_fixed_and_long_input_is_refused() {
+        let key = Key::from_bytes([7; 32]);
+        let ticket = key.issue(42, 1000);
+        let mac = ticket.strip_prefix("t1.2a.3e8.").expect("the form");
+        assert_eq!(mac.len(), 64);
+        assert!(mac.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        // Upper-case hex reads too: the mac is checked over the text as it came.
+        assert_eq!(
+            key.check(&ticket.replace(mac, &mac.to_uppercase()), 0),
+            Ok(42)
+        );
+        // Leading zeros make a ticket this key did sign as long as wanted: 128 bytes is read,
+        // 129 is not.
+        let padded = |zeros: usize| {
+            let body = format!("t1.{}2a.3e8", "0".repeat(zeros));
+            let mac = key.signer().chain_update(body.as_bytes()).finalize();
+            format!("{body}.{}", hex(&mac.into_bytes()))
+        };
+        assert_eq!(padded(54).len(), 128);
+        assert_eq!(key.check(&padded(54), 0), Ok(42));
+        assert_eq!(padded(55).len(), 129);
+        assert_eq!(key.check(&padded(55), 0), Err(TicketError::Malformed));
     }
 }

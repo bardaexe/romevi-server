@@ -22,20 +22,22 @@ pub(in crate::resources) struct Folder(pub(in crate::resources) PathBuf);
 
 impl Folder {
     pub(in crate::resources) fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-bucket-class-{}-{}",
+        let root = std::env::temp_dir().join(format!(
+            "romevi-buckets-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        Self(root)
     }
 
     pub(in crate::resources) fn resource(&self, name: &str, script: &str) {
-        let root = self.0.join(name);
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'main.lua'").unwrap();
-        std::fs::write(root.join("main.lua"), script).unwrap();
+        let folder = self.0.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), "script 'main.lua'").unwrap();
+        std::fs::write(folder.join("main.lua"), script).unwrap();
     }
 
     pub(in crate::resources) fn database(&self) -> PathBuf {

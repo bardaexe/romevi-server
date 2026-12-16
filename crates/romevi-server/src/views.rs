@@ -332,9 +332,7 @@ pub(crate) struct Header {
 }
 
 fn distance(a: Transform, b: Transform) -> f32 {
-    let [x, y, z] = a.position();
-    let [bx, by, bz] = b.position();
-    ((x - bx).powi(2) + (y - by).powi(2) + (z - bz).powi(2)).sqrt()
+    crate::entities::distance(a.position(), b.position())
 }
 
 #[cfg(test)]

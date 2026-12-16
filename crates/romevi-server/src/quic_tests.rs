@@ -20,8 +20,9 @@ fn serve(capacity: usize) -> Server {
     server
 }
 
+/// A pose `x` along the first axis, facing the first heading.
 fn pose(x: f32) -> Option<Transform> {
-    Some(Transform::new([x, 0.0, 0.0], 0.0).unwrap())
+    Some(Transform::new([x, 0.0, 0.0], 0.0).expect("a pose"))
 }
 
 /// A game in the world, pinned to the server's key, with its first view.

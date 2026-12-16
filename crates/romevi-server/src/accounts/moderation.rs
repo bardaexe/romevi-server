@@ -1,39 +1,74 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Account bans belong to the host's account database, independently of characters.
-use super::{PROFILES, Store};
-use anyhow::{Context, ensure};
-use redb::{ReadableTable, TableDefinition};
+//! Account bans: kept in the profile database, apart from anything a resource keeps for a
+//! player, so they outlive restarts.
 
+use anyhow::{Context, bail};
+use redb::{ReadOnlyTable, ReadableTable, Table, TableDefinition, WriteTransaction};
+
+use super::{PROFILES, Store};
+
+/// Banned profile id -> `<administrator id>\t<unix seconds>\t<reason>` (administrator 0 is the
+/// console). Only whether an id is there is ever read.
 const BANS: TableDefinition<u64, &str> = TableDefinition::new("moderation_bans");
 
+/// The longest reason, in bytes.
+const MAX_REASON: usize = 256;
+
+/// A kick or ban reason that was checked: trimmed, 1 to 256 bytes, no control character.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Reason(String);
+
 impl Reason {
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        let text = text.trim();
-        (!text.is_empty() && text.len() <= 256 && !text.chars().any(char::is_control))
-            .then(|| Self(text.to_owned()))
+        let kept = text.trim();
+        match kept.len() {
+            0 => None,
+            bytes if bytes > MAX_REASON => None,
+            _ if kept.contains(char::is_control) => None,
+            _ => Some(Self(kept.into())),
+        }
     }
+
     pub(crate) fn text(&self) -> &str {
         &self.0
     }
 }
 
-pub(super) fn ready(write: &redb::WriteTransaction) -> anyhow::Result<()> {
-    write.open_table(BANS)?;
+/// Make the bans table (part of opening the store).
+pub(super) fn ready(txn: &WriteTransaction) -> anyhow::Result<()> {
+    txn.open_table(BANS)?;
     Ok(())
 }
 
 impl Store {
+    /// Whether the profile `account` is banned here.
     pub(crate) fn is_banned(&self, account: u64) -> anyhow::Result<bool> {
-        let read = self.db.begin_read()?;
-        let bans = read.open_table(BANS)?;
-        Ok(bans.get(account)?.is_some())
+        let record = self.bans()?.get(account)?;
+        Ok(record.is_some())
     }
 
-    /// Permission is checked against the authenticated administrator before this call.
+    /// The bans as they stand now.
+    fn bans(&self) -> anyhow::Result<ReadOnlyTable<u64, &'static str>> {
+        Ok(self.db.begin_read()?.open_table(BANS)?)
+    }
+
+    /// Change the bans in one transaction, committed (with `context` on failure) before this
+    /// returns.
+    fn change_bans<T>(
+        &self,
+        context: &'static str,
+        change: impl FnOnce(&mut Table<'_, u64, &'static str>) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let txn = self.db.begin_write()?;
+        let outcome = change(&mut txn.open_table(BANS)?)?;
+        txn.commit().context(context)?;
+        Ok(outcome)
+    }
+
+    /// Ban the profile `account`, by `administrator` (a profile id, or 0 for the console). The
+    /// caller checked that the administrator may.
     pub(crate) fn ban_account(
         &self,
         account: u64,
@@ -41,92 +76,96 @@ impl Store {
         reason: &Reason,
         now: u64,
     ) -> anyhow::Result<()> {
-        ensure!(
-            account != administrator,
-            "cannot ban your own administrator account"
-        );
-        let write = self.db.begin_write()?;
-        {
-            let profiles = write.open_table(PROFILES)?;
-            ensure!(profiles.get(account)?.is_some(), "account does not exist");
-            ensure!(
-                administrator == 0 || profiles.get(administrator)?.is_some(),
-                "administrator account does not exist"
-            );
-            let record = format!("{administrator}\t{now}\t{}", reason.text());
-            write.open_table(BANS)?.insert(account, record.as_str())?;
+        if account == administrator {
+            bail!("cannot ban your own administrator account");
         }
-        write.commit().context("saving account ban")
+        let txn = self.db.begin_write()?;
+        {
+            let profiles = txn.open_table(PROFILES)?;
+            if profiles.get(account)?.is_none() {
+                bail!("account does not exist");
+            }
+            if administrator != 0 && profiles.get(administrator)?.is_none() {
+                bail!("administrator account does not exist");
+            }
+            let record = format!("{administrator}\t{now}\t{}", reason.text());
+            txn.open_table(BANS)?.insert(account, record.as_str())?;
+        }
+        txn.commit().context("saving account ban")?;
+        Ok(())
     }
 
+    /// Lift the ban on `account`: whether there was one.
     pub(crate) fn unban_account(&self, account: u64) -> anyhow::Result<bool> {
-        let write = self.db.begin_write()?;
-        let removed = write.open_table(BANS)?.remove(account)?.is_some();
-        write.commit().context("removing account ban")?;
-        Ok(removed)
+        self.change_bans("removing account ban", |bans| {
+            let lifted = bans.remove(account)?;
+            Ok(lifted.is_some())
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::TempFile;
     use super::*;
+    use crate::names::Rules;
+
+    fn reason() -> Reason {
+        Reason::parse("Repeated disruption").unwrap()
+    }
 
     #[test]
-    fn account_ban_does_not_change_other_accounts_or_character_profiles() {
-        // Given two registered accounts with their normal profiles.
+    fn a_ban_changes_nothing_else() {
         let store = Store::in_memory();
-        let admin = store.sign_in("owner-account", "owner_one", 1).unwrap();
-        let player = store.sign_in("player-account", "player_one", 1).unwrap();
-        let reason = Reason::parse("Repeated disruption").unwrap();
-        // When the administrator bans the player.
-        store.ban_account(player.id, admin.id, &reason, 2).unwrap();
-        // Then only that account is refused, and its saved identity remains intact.
+        let admin = store.sign_in("admin-account", "Admin Person", 1).unwrap();
+        let player = store.sign_in("player-account", "Player One", 1).unwrap();
+        store
+            .ban_account(player.id, admin.id, &reason(), 5)
+            .unwrap();
         assert!(store.is_banned(player.id).unwrap());
         assert!(!store.is_banned(admin.id).unwrap());
         assert_eq!(store.profile(player.id).unwrap(), Some(player));
     }
 
     #[test]
-    fn self_ban_and_invalid_reasons_cannot_lock_out_an_administrator() {
-        // Given an existing administrator account.
+    fn no_self_ban_and_no_bad_reasons() {
         let store = Store::in_memory();
-        let admin = store.sign_in("owner-account", "owner_one", 1).unwrap();
-        // When a command attempts to ban the same account.
-        let result = store.ban_account(admin.id, admin.id, &Reason::parse("mistake").unwrap(), 2);
-        // Then no ban is committed, and multiline or oversized reasons are rejected.
-        assert!(result.is_err());
+        let admin = store.sign_in("admin-account", "Boss", 1).unwrap();
+        assert!(store.ban_account(admin.id, admin.id, &reason(), 5).is_err());
         assert!(!store.is_banned(admin.id).unwrap());
-        assert!(Reason::parse("first\nsecond").is_none());
-        assert!(Reason::parse(&"x".repeat(257)).is_none());
+        assert_eq!(Reason::parse("first\nsecond"), None);
+        assert_eq!(Reason::parse(&"a".repeat(257)), None);
+        assert_eq!(Reason::parse("   "), None);
+        assert_eq!(Reason::parse(&"a".repeat(256)).unwrap().text().len(), 256);
+        assert_eq!(Reason::parse("  spam  ").unwrap().text(), "spam");
     }
 
     #[test]
-    fn committed_account_bans_survive_database_reopen() {
-        // Given a dedicated temporary on-disk account database.
-        let mut random = [0; 8];
-        getrandom::fill(&mut random).unwrap();
-        let path = std::env::temp_dir().join(format!(
-            "romevi-ban-test-{}.redb",
-            u64::from_le_bytes(random)
-        ));
-        let store = Store::open(&path, crate::names::Rules::default()).unwrap();
-        let admin = store.sign_in("owner-account", "owner_one", 1).unwrap();
-        let player = store.sign_in("player-account", "player_one", 1).unwrap();
-        store
-            .ban_account(
-                player.id,
-                admin.id,
-                &Reason::parse("Persistent test ban").unwrap(),
-                2,
-            )
-            .unwrap();
-        drop(store);
-        // When the server reopens its database.
-        let reopened = Store::open(&path, crate::names::Rules::default()).unwrap();
-        // Then the ban is still enforced without altering the player's profile.
-        assert!(reopened.is_banned(player.id).unwrap());
-        assert_eq!(reopened.profile(player.id).unwrap(), Some(player));
-        drop(reopened);
-        std::fs::remove_file(path).unwrap();
+    fn bans_survive_reopening() {
+        let file = TempFile::new("bans");
+        let player = {
+            let store = Store::open(&file.0, Rules::default()).unwrap();
+            let player = store.sign_in("player-account", "Player One", 1).unwrap();
+            store.ban_account(player.id, 0, &reason(), 5).unwrap();
+            player
+        };
+        let store = Store::open(&file.0, Rules::default()).unwrap();
+        assert!(store.is_banned(player.id).unwrap());
+        assert_eq!(store.profile(player.id).unwrap(), Some(player));
+    }
+
+    #[test]
+    fn an_unban_lifts_a_ban_once_and_only_known_accounts_are_banned() {
+        let store = Store::in_memory();
+        let player = store.sign_in("player-account", "Player One", 1).unwrap();
+        // The console may ban.
+        store.ban_account(player.id, 0, &reason(), 5).unwrap();
+        assert!(store.unban_account(player.id).unwrap());
+        assert!(!store.is_banned(player.id).unwrap());
+        assert!(!store.unban_account(player.id).unwrap());
+        assert!(store.ban_account(12345, 0, &reason(), 5).is_err());
+        assert!(!store.is_banned(12345).unwrap());
+        assert!(store.ban_account(player.id, 777, &reason(), 5).is_err());
+        assert!(!store.is_banned(player.id).unwrap());
     }
 }

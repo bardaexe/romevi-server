@@ -186,22 +186,36 @@ pub fn log_topics() -> Vec<(&'static str, &'static str)> {
     crate::log::TOPICS.to_vec()
 }
 
-/// What server.cfg says to `line`: `Ok` when the server would start with it, or why not. A
-/// line is read as it would be in a server.cfg of its own.
+/// Whether the server would start with a server.cfg holding only `line`: the reference checks
+/// every directive and setting example it shows so (`crates/romevi-api`).
 pub fn check_config_line(line: &str) -> anyhow::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    // A folder of this call's own: the process, a count and a random number tell it apart from
+    // any other call, in this process or another.
+    static CALLS: AtomicU64 = AtomicU64::new(0);
     let mut random = [0; 8];
     getrandom::fill(&mut random).map_err(|error| anyhow::anyhow!("{error}"))?;
-    let root = std::env::temp_dir().join(format!("romevi-surface-{}", u64::from_le_bytes(random)));
-    std::fs::create_dir_all(&root)?;
-    // `set verbosity` sets the log's level as it is read: put it back.
+    let folder = std::env::temp_dir().join(format!(
+        "{CONFIG_FOLDER}{}-{}-{:016x}",
+        std::process::id(),
+        CALLS.fetch_add(1, Ordering::Relaxed),
+        u64::from_le_bytes(random)
+    ));
+    // `create_dir`, not `create_dir_all`: it fails rather than share a folder that is there.
+    std::fs::create_dir(&folder)?;
+    let file = folder.join("server.cfg");
+    // A `set verbosity` line changes the log's level as it is read: put it back.
     let level = crate::log::level();
-    let loaded = std::fs::write(root.join("server.cfg"), format!("{line}\n"))
+    let loaded = std::fs::write(&file, format!("{line}\n"))
         .map_err(anyhow::Error::from)
-        .and_then(|()| crate::config::Settings::load(&root.join("server.cfg")).map(drop));
+        .and_then(|()| crate::config::Settings::load(&file).map(drop));
     crate::log::set_level(level);
-    std::fs::remove_dir_all(&root)?;
+    std::fs::remove_dir_all(&folder)?;
     loaded
 }
+
+/// How the folders [`check_config_line`] makes are named.
+const CONFIG_FOLDER: &str = "romevi-config-line-";
 
 /// The most entities the server keeps, all resources and players together.
 pub const MAX_ENTITIES: usize = crate::entities::MAX_ENTITIES;
@@ -254,5 +268,23 @@ mod tests {
         for (name, _) in super::world_settings() {
             assert!(super::world_setting_default(name).is_some(), "{name}");
         }
+    }
+
+    #[test]
+    fn a_config_line_is_checked_as_the_server_would_read_it() {
+        let level = crate::log::level();
+        assert!(super::check_config_line("sv_maxclients 8").is_ok());
+        assert!(super::check_config_line("sv_maxclients 1000").is_err());
+        // Whether or not it is taken, the log keeps its level.
+        let _ = super::check_config_line("set verbosity debug");
+        assert_eq!(crate::log::level(), level);
+        // Nothing is left behind.
+        let ours = format!("{}{}-", super::CONFIG_FOLDER, std::process::id());
+        let left: Vec<_> = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(&ours))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
     }
 }

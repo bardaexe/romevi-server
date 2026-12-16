@@ -31,16 +31,19 @@ struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-players-start-{}-{}",
+        let root = std::env::temp_dir().join(format!(
+            "romevi-start-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        let root = path.join("late");
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
-        std::fs::write(root.join("server.lua"), SCRIPT).unwrap();
-        Self(path)
+        let folder = root.join("late");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(folder.join("server.lua"), SCRIPT).unwrap();
+        Self(root)
     }
 }
 

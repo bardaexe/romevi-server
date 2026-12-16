@@ -144,23 +144,26 @@ pub(crate) fn waitable(lua: &Lua, thread: &Thread) -> mlua::Result<()> {
         .raw_set(thread, true)
 }
 
-/// The milliseconds a thread yielded with: an integer of 0 or more, or nothing.
+/// The milliseconds a thread asked to wait, from the first value it yielded: none or nil is no
+/// wait; anything but a whole number from 0 up is no valid wait.
 pub(crate) fn delay(values: &MultiValue) -> Option<u64> {
     match values.front() {
         None | Some(Value::Nil) => Some(0),
         Some(Value::Integer(ms)) => u64::try_from(*ms).ok(),
-        Some(Value::Number(ms)) if ms.fract() == 0.0 && *ms >= 0.0 => Some(*ms as u64),
+        Some(Value::Number(ms)) if *ms >= 0.0 && ms.fract() == 0.0 && *ms < u64::MAX as f64 => {
+            Some(*ms as u64)
+        }
         _ => None,
     }
 }
 
-/// A thread that yielded becomes one of the resource's tasks, resumed when its wait is over.
+/// A thread that yielded `values` waits as a task of the resource.
 pub(crate) fn keep_waiting(
     state: &Arc<Mutex<State>>,
     thread: Thread,
     values: &MultiValue,
 ) -> mlua::Result<()> {
-    let delay = delay(values)
+    let ms = delay(values)
         .ok_or_else(|| mlua::Error::runtime("Wait requires nonnegative integer milliseconds"))?;
     let mut state = lock(state)?;
     if state.tasks.len() >= THREADS {
@@ -168,7 +171,7 @@ pub(crate) fn keep_waiting(
             "thread limit: a resource has at most 128 threads, waiting handlers and timers included",
         ));
     }
-    let due = state.now.saturating_add(Duration::from_millis(delay));
+    let due = state.now.saturating_add(Duration::from_millis(ms));
     state.tasks.push(Task { thread, due });
     Ok(())
 }

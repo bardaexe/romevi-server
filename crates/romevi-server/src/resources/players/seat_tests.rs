@@ -28,10 +28,12 @@ struct World {
 impl World {
     fn new() -> Self {
         let root = std::env::temp_dir().join(format!(
-            "romevi-player-seats-{}-{}",
+            "romevi-seat-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let server = crate::Server::bind(crate::ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
@@ -42,11 +44,8 @@ impl World {
         server.serve_in_background();
         let world = Some(Arc::downgrade(&server.shared));
         let mut runtime = Runtime::new();
-        storage::install(
-            &mut runtime,
-            storage::open(&root.join("framework.sqlite")).unwrap(),
-            world.clone(),
-        );
+        let db = storage::open(&root.join("framework.sqlite")).unwrap();
+        storage::install(&mut runtime, db, world.clone());
         players::install(&mut runtime, players::Players::default(), world);
         Self {
             root,

@@ -16,20 +16,22 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-storage-{}-{}",
+        let root = std::env::temp_dir().join(format!(
+            "romevi-storage-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        Self(root)
     }
 
     fn resource(&self, name: &str, script: &str) {
-        let root = self.0.join(name);
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "script 'main.lua'").unwrap();
-        std::fs::write(root.join("main.lua"), script).unwrap();
+        let folder = self.0.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), "script 'main.lua'").unwrap();
+        std::fs::write(folder.join("main.lua"), script).unwrap();
     }
 
     fn database(&self) -> PathBuf {
@@ -306,4 +308,58 @@ fn without_the_server_the_groups_say_so() {
     };
     runtime.start(&bundle).unwrap();
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}
+
+/// The database alone, as `open` makes it: what a statement may return, and how long it may run.
+#[test]
+fn queries_are_bounded_in_rows_kinds_time_and_reach() {
+    let folder = Folder::new();
+    let db = super::open(&folder.database()).unwrap();
+    let db = db.lock().unwrap();
+    let run = |sql: &str, operation: &str| super::query(&db, (sql, &[]), operation);
+    let counted = |rows: usize| {
+        format!(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {rows}) \
+             SELECT i FROM n"
+        )
+    };
+    let rows = run(&counted(4096), "query").unwrap();
+    assert_eq!(rows.as_array().map(Vec::len), Some(4096));
+    assert_eq!(
+        run(&counted(4097), "query").unwrap_err().to_string(),
+        "SQL row limit"
+    );
+    assert_eq!(
+        run("SELECT x'00' AS b", "query").unwrap_err().to_string(),
+        "SQL blobs are unsupported"
+    );
+    assert_eq!(
+        run("SELECT 7 AS z, 8 AS a", "scalar").unwrap(),
+        serde_json::json!(7)
+    );
+    // A query that would run for a long time is stopped at its deadline.
+    let started = std::time::Instant::now();
+    let endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) \
+                   SELECT count(*) FROM n";
+    let error = run(endless, "scalar").unwrap_err().to_string();
+    assert!(error.contains("interrupted"), "{error}");
+    assert!(started.elapsed() < Duration::from_millis(600));
+    // Nothing of the connection's settings, no other file and no native code.
+    for refused in [
+        "PRAGMA journal_mode",
+        "SELECT load_extension('anything')",
+        "SELECT LOAD_EXTENSION('anything')",
+        "ATTACH DATABASE 'other.sqlite' AS other",
+    ] {
+        assert!(run(refused, "query").is_err(), "{refused}");
+    }
+    let parameterised = super::query(
+        &db,
+        (
+            "ATTACH DATABASE ?1 AS other",
+            &[rusqlite::types::Value::Text("other.sqlite".into())],
+        ),
+        "query",
+    );
+    assert!(parameterised.is_err());
 }

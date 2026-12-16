@@ -1,42 +1,70 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Opt-in proximity speech. The server attaches authenticated seats; packets carry no identity claims.
+//! Proximity voice: players hear the players near them.
+//!
+//! The game opens a stream of its own on its connection to the server and says
+//! `VOICEJOIN <version>`; from then on it sends its speech as Opus packets and asks for the
+//! packets waiting for it, one line each way ([`client`], [`packet`]). The server decides who
+//! hears whom; the game only fades and pans what it receives by distance and direction
+//! ([`codec::gains`]).
+//!
+//! The game side ([`engine`]) is a set of background workers (capture, network, playback)
+//! that the game's own threads drive through a small shared state ([`state::Voice`]) without
+//! ever waiting on a device or the network. Audio devices are Windows' own (WinMM).
+//!
+//! Local companion speech (speech recognition and synthesis for an in-game companion) is not
+//! part of this crate.
+
 pub mod client;
 pub mod codec;
-pub mod control;
-#[cfg(windows)]
 mod device;
+pub mod engine;
 pub mod packet;
-pub mod speech;
-pub mod worker;
+pub mod state;
 
-pub const SAMPLE_RATE: usize = 48_000;
+/// Samples a second, captured, sent and played.
+pub const SAMPLE_RATE: u32 = 48_000;
+/// One frame of audio: what one packet carries.
+pub const FRAME_MS: u32 = 40;
+/// Samples (a channel) in one frame: 40 ms at 48 kHz.
 pub const FRAME_SAMPLES: usize = 1920;
-pub const FRAME_MS: u64 = 40;
+/// The most bytes one Opus frame may take.
 pub const MAX_PACKET: usize = 1275;
+/// How far the game hears a voice, in metres: full at the listener, silent here and beyond.
 pub const DEFAULT_RADIUS: f32 = 30.0;
 
+/// Everything that can go wrong with voice.
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {
-    #[error("invalid voice frame")]
+    /// A line, packet or sample buffer that is malformed or out of bounds.
+    #[error("malformed or oversized voice data")]
     Frame,
-    #[error("voice sender is not positioned in this world")]
+    /// No usable world position to hear from or speak at, or a radius out of range.
+    #[error("no usable world position for voice")]
     Position,
-    #[error("voice rate exceeded")]
+    /// Too many packets in one second.
+    #[error("voice packets are coming too fast")]
     Rate,
-    #[error("stale voice sequence")]
+    /// A packet that is not newer than the last one taken from its speaker.
+    #[error("a replayed or stale voice packet")]
     Sequence,
-    #[error("voice protocol unavailable or incompatible")]
+    /// The other side speaks another version, or not this protocol at all.
+    #[error("the server does not speak this voice protocol")]
     Protocol,
-    #[error("voice authentication refused")]
+    /// The server refused the seat (or has no voice).
+    #[error("the server refused voice for this seat")]
     Authentication,
-    #[error("audio device failed (code {0})")]
+    /// An audio device call failed with this system error code.
+    #[error("audio device error {0}")]
     Device(u32),
-    #[error("voice codec failed: {0}")]
+    /// The Opus encoder or decoder failed.
+    #[error("voice codec error: {0}")]
     Codec(String),
-    #[error("speech service failed: {0}")]
-    Speech(String),
+    /// Voice could not start.
+    #[error("voice could not start: {0}")]
+    Start(String),
+    /// The stream failed.
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

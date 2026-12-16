@@ -1,74 +1,205 @@
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
 # SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+<#
+.SYNOPSIS
+Packages a built dedicated server: a folder, and a zip of it beside the folder.
+
+.DESCRIPTION
+Run after a release build of romevi-server (on Windows `cargo build --release`, for Linux the
+musl build, for example from scripts/Build-Linux.ps1). The package holds:
+
+- the program, the starter server.cfg.example and permissions.cfg.example;
+- LICENSE, NOTICE.md, ADDITIONAL-TERMS.md, the LICENSES folder and THIRD-PARTY-LICENSES.txt (made
+  by cargo-about from Cargo.lock);
+- docs/HOSTING.md as README.md (the rest of the documentation lives on the docs site);
+- the assistant skills (.claude/skills/...) and their .mcp.json;
+- resources/: the repository's own resources (scripts and text only) and the example resources;
+- manifest.json: the protocol, the platform, and every other file with its size and SHA-256.
+
+Works under PowerShell 7 on Windows and on Linux (the release workflow runs it on both). It never
+writes into an existing folder, so a host's data cannot be overwritten. The zip's path is the
+script's output.
+
+.PARAMETER Platform
+Windows or Linux: which build to package.
+
+.PARAMETER OutputDirectory
+The package folder to make; it must not exist. Default:
+target/packages/romevi-server-<platform>-<date-time> in the repository.
+#>
+[CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('Windows','Linux')][string]$Platform,
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('Windows', 'Linux')]
+    [string]$Platform,
+
     [string]$OutputDirectory
 )
-$ErrorActionPreference='Stop'
-if (Get-Process romevi-game,romevi,larp,larp-mnk,larp-multiplayer -ErrorAction SilentlyContinue) { throw 'Close the game before packaging a server build.' }
-$repo=Split-Path -Parent $PSScriptRoot
-$binary=if($Platform -eq 'Windows'){Join-Path $repo 'target\release\romevi-server.exe'}else{Join-Path $repo 'target\x86_64-unknown-linux-musl\release\romevi-server'}
-if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Build the $Platform server first." }
-if (!$OutputDirectory) { $OutputDirectory=Join-Path $repo ('target\packages\romevi-server-'+$Platform.ToLowerInvariant()+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss')) }
-$destination=[IO.Path]::GetFullPath($OutputDirectory)
-if (Test-Path -LiteralPath $destination) { throw 'Choose a new output directory; existing host data will never be overwritten.' }
-New-Item -ItemType Directory -Path $destination | Out-Null
-Copy-Item -LiteralPath $binary -Destination $destination
-foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE','NOTICE.md','ADDITIONAL-TERMS.md')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
-# The license texts, and the licenses of every library the program is built with
-# (THIRD-PARTY-LICENSES, made from Cargo.lock by cargo-about: `cargo install --locked cargo-about --features cli`).
-Copy-Item -LiteralPath (Join-Path $repo 'LICENSES') -Destination $destination -Recurse
-if (!(Get-Command cargo-about -ErrorAction SilentlyContinue)) { throw 'Install cargo-about first: cargo install --locked cargo-about --features cli' }
-$triple=if($Platform -eq 'Windows'){'x86_64-pc-windows-msvc'}else{'x86_64-unknown-linux-musl'}
-& cargo about generate --locked -m (Join-Path $repo 'crates/romevi-server/Cargo.toml') -c (Join-Path $repo 'about.toml') --target $triple (Join-Path $repo 'about.hbs') -o (Join-Path $destination 'THIRD-PARTY-LICENSES.txt')
-if ($LASTEXITCODE -ne 0) { throw 'cargo about could not list the libraries of the server.' }
-# The hosting guide. The rest of the documentation (the guides, the porting guide, the API
-# reference and the natives) is on the docs site, https://docs.romevi.net, and not shipped.
-Copy-Item -LiteralPath (Join-Path $repo 'docs\HOSTING.md') -Destination (Join-Path $destination 'README.md')
-# The skills for Claude Code, found when it is run in the server's folder, and the docs MCP
-# server it offers to connect there (.mcp.json).
-foreach ($name in 'port-fivem-resource','romevi-resources') {
-  $skill=Join-Path $destination ".claude\skills\$name"
-  New-Item -ItemType Directory -Force -Path $skill | Out-Null
-  Copy-Item -LiteralPath (Join-Path $repo "tools\skills\$name\SKILL.md") -Destination $skill
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+# A running game may hold files the build uses; packaging then is a mistake.
+$games = 'romevi-game', 'romevi', 'larp', 'larp-mnk', 'larp-multiplayer'
+if (Get-Process -Name $games -ErrorAction SilentlyContinue) {
+    throw 'Close the game before packaging a server build.'
 }
-Copy-Item -LiteralPath (Join-Path $repo 'tools\skills\mcp.json') -Destination (Join-Path $destination '.mcp.json')
-# Only declared source resources ship. No working databases, configs or keys.
-# The package gets an empty resources folder when the repo has none (CI: resources/ is not in git).
-$resources=Join-Path $repo 'resources'
-$resourceOutput=Join-Path $destination 'resources'
-New-Item -ItemType Directory -Path $resourceOutput | Out-Null
-$resourceList=Join-Path $resources 'resources.txt'
-if (Test-Path -LiteralPath $resourceList) { Copy-Item -LiteralPath $resourceList -Destination $resourceOutput }
-$folders=if (Test-Path -LiteralPath $resources) { Get-ChildItem -LiteralPath $resources -Directory } else { @() }
-foreach($folder in $folders) {
-    if (!(Test-Path -LiteralPath (Join-Path $folder.FullName 'manifest.lua'))) { continue }
-    foreach($file in Get-ChildItem -LiteralPath $folder.FullName -Recurse -File) {
-        $relative=[IO.Path]::GetRelativePath($resources,$file.FullName)
-        if ($file.Extension -notin @('.lua','.md') -and $file.Name -notin @('LICENSE','COPYING','NOTICE')) { throw "Unexpected resource file type: $relative" }
-        $output=Join-Path $resourceOutput $relative
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
-        Copy-Item -LiteralPath $file.FullName -Destination $output
+
+$repository = Split-Path -Parent $PSScriptRoot
+$platformName = $Platform.ToLowerInvariant()
+
+if ($Platform -eq 'Windows') {
+    $program = Join-Path $repository 'target/release/romevi-server.exe'
+    $target = 'x86_64-pc-windows-msvc'
+} else {
+    $program = Join-Path $repository 'target/x86_64-unknown-linux-musl/release/romevi-server'
+    $target = 'x86_64-unknown-linux-musl'
+}
+if (-not [System.IO.File]::Exists($program)) {
+    throw "Build the $Platform server first."
+}
+
+if (-not $OutputDirectory) {
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $OutputDirectory = Join-Path $repository "target/packages/romevi-server-$platformName-$stamp"
+}
+$package = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
+$package = [System.IO.Path]::TrimEndingDirectorySeparator($package)
+if ([System.IO.Directory]::Exists($package) -or [System.IO.File]::Exists($package)) {
+    throw 'Choose a new output directory; existing host data will never be overwritten.'
+}
+$zip = "$package.zip"
+if ([System.IO.File]::Exists($zip)) {
+    throw "$zip already exists; choose a new output directory."
+}
+[void][System.IO.Directory]::CreateDirectory($package)
+
+# .NET file calls throughout: they take names literally (resource folders such as [examples]
+# are wildcards to PowerShell's own cmdlets) and see dot-files on Linux too.
+function Copy-PackageFile([string]$From, [string]$To) {
+    $folder = [System.IO.Path]::GetDirectoryName($To)
+    [void][System.IO.Directory]::CreateDirectory($folder)
+    [System.IO.File]::Copy($From, $To, $false)
+}
+
+function Get-RelativePath([string]$Root, [string]$Path) {
+    [System.IO.Path]::GetRelativePath($Root, $Path).Replace('\', '/')
+}
+
+function Get-FilesBelow([string]$Folder) {
+    [System.IO.Directory]::GetFiles($Folder, '*', [System.IO.SearchOption]::AllDirectories) |
+        Sort-Object -CaseSensitive
+}
+
+# The program, the starters and the license texts.
+Copy-PackageFile $program (Join-Path $package ([System.IO.Path]::GetFileName($program)))
+foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
+    Copy-PackageFile (Join-Path $repository $name) (Join-Path $package $name)
+}
+$licenses = Join-Path $repository 'LICENSES'
+foreach ($file in Get-FilesBelow $licenses) {
+    $relative = Get-RelativePath $licenses $file
+    Copy-PackageFile $file (Join-Path $package "LICENSES/$relative")
+}
+
+# The libraries compiled into the program, and their licenses.
+if (-not (Get-Command 'cargo-about' -ErrorAction SilentlyContinue)) {
+    throw 'Install cargo-about first: cargo install --locked cargo-about --features cli'
+}
+& cargo about generate --locked `
+    --manifest-path (Join-Path $repository 'crates/romevi-server/Cargo.toml') `
+    --config (Join-Path $repository 'about.toml') `
+    --target $target `
+    --output-file (Join-Path $package 'THIRD-PARTY-LICENSES.txt') `
+    (Join-Path $repository 'about.hbs')
+if ($LASTEXITCODE -ne 0) {
+    throw 'cargo about could not list the libraries of the server.'
+}
+
+# The host's guide; everything else is on the docs site.
+Copy-PackageFile (Join-Path $repository 'docs/HOSTING.md') (Join-Path $package 'README.md')
+
+# The skills an assistant uses to write resources and server.cfg.
+foreach ($skill in 'port-fivem-resource', 'romevi-resources') {
+    Copy-PackageFile (Join-Path $repository "tools/skills/$skill/SKILL.md") (Join-Path $package ".claude/skills/$skill/SKILL.md")
+}
+Copy-PackageFile (Join-Path $repository 'tools/skills/mcp.json') (Join-Path $package '.mcp.json')
+
+# Resources. The folder always ships, empty if there is nothing to put in it (in CI the
+# repository's resources/ is not in git). Only scripts and text ship: never a database, a
+# configuration or a key.
+$packageResources = Join-Path $package 'resources'
+[void][System.IO.Directory]::CreateDirectory($packageResources)
+$resources = Join-Path $repository 'resources'
+if ([System.IO.Directory]::Exists($resources)) {
+    $list = Join-Path $resources 'resources.txt'
+    if ([System.IO.File]::Exists($list)) {
+        Copy-PackageFile $list (Join-Path $packageResources 'resources.txt')
+    }
+    $folders = [System.IO.Directory]::GetDirectories($resources) | Sort-Object -CaseSensitive
+    foreach ($folder in $folders) {
+        if (-not [System.IO.File]::Exists((Join-Path $folder 'manifest.lua'))) {
+            continue
+        }
+        foreach ($file in Get-FilesBelow $folder) {
+            $relative = Get-RelativePath $resources $file
+            $name = [System.IO.Path]::GetFileName($file)
+            $extension = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
+            if ($extension -notin '.lua', '.md' -and $name -notin 'LICENSE', 'COPYING', 'NOTICE') {
+                throw "Unexpected resource file type: $relative"
+            }
+            Copy-PackageFile $file (Join-Path $packageResources $relative)
+        }
     }
 }
-# The example resources (examples\resources, tracked in git) ship beside the host's own, in
-# their [examples] category: not started unless server.cfg says `ensure nui-demo`.
-$examples=Join-Path $repo 'examples\resources'
-if (Test-Path -LiteralPath $examples) {
-    foreach($file in Get-ChildItem -LiteralPath $examples -Recurse -File) {
-        $relative=[IO.Path]::GetRelativePath($examples,$file.FullName)
-        if ($file.Extension -notin @('.lua','.md','.html','.css','.js','.json','.png','.jpg','.svg','.woff2')) { throw "Unexpected example resource file type: $relative" }
-        $output=Join-Path $resourceOutput $relative
-        if (Test-Path -LiteralPath $output) { continue }
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
-        Copy-Item -LiteralPath $file.FullName -Destination $output
+
+# The example resources, in their [examples] category. A host's own resource of the same path
+# wins.
+$examples = Join-Path $repository 'examples/resources'
+if ([System.IO.Directory]::Exists($examples)) {
+    $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2'
+    foreach ($file in Get-FilesBelow $examples) {
+        $relative = Get-RelativePath $examples $file
+        $extension = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
+        if ($extension -notin $allowed) {
+            throw "Unexpected example resource file type: $relative"
+        }
+        $destination = Join-Path $packageResources $relative
+        if ([System.IO.File]::Exists($destination)) {
+            continue
+        }
+        Copy-PackageFile $file $destination
     }
 }
-# The session protocol the server speaks (romevi-session's VERSION).
-$protocol=[int]([regex]::Match((Get-Content -LiteralPath (Join-Path $repo 'crates\romevi-session\src\lib.rs') -Raw),'pub const VERSION: &str = "(\d+)";').Groups[1].Value)
-if (!$protocol) { throw 'The session protocol (VERSION in crates\romevi-session\src\lib.rs) was not found.' }
-$manifest=@{schema=1;protocol=$protocol;platform=$Platform.ToLowerInvariant();files=@(Get-ChildItem -LiteralPath $destination -Recurse -File | ForEach-Object {@{path=([IO.Path]::GetRelativePath($destination,$_.FullName).Replace('\','/'));size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})}
-$manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destination 'manifest.json') -Encoding utf8
-Compress-Archive -Path (Join-Path $destination '*') -DestinationPath ($destination+'.zip') -ErrorAction Stop
-Write-Output ($destination+'.zip')
+
+# The protocol the program speaks: games of another protocol cannot join it.
+$session = Join-Path $repository 'crates/romevi-session/src/lib.rs'
+$found = [regex]::Match([System.IO.File]::ReadAllText($session), 'pub const VERSION: &str = "(\d+)";')
+if (-not $found.Success) {
+    throw "pub const VERSION: &str = ""<digits>""; is not in $session"
+}
+$protocol = [int]$found.Groups[1].Value
+
+# manifest.json last: it lists every other file.
+$files = foreach ($file in Get-FilesBelow $package) {
+    [ordered]@{
+        path   = Get-RelativePath $package $file
+        size   = (New-Object System.IO.FileInfo $file).Length
+        sha256 = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+}
+$manifest = [ordered]@{
+    schema   = 1
+    protocol = $protocol
+    platform = $platformName
+    files    = [object[]]@($files)
+}
+$json = ConvertTo-Json -InputObject $manifest -Depth 4
+[System.IO.File]::WriteAllText((Join-Path $package 'manifest.json'), $json, [System.Text.UTF8Encoding]::new($false))
+
+# The folder's contents at the top of the zip (no folder around them), dot-files included.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($package, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+
+Write-Output $zip

@@ -6,12 +6,10 @@
 //! The order goes to the game only once it is in free roam (the server's world): a game still in
 //! its story would be moved on by the story, and its answer would not count.
 use romevi_session::{Error, Transform, resource::Event};
-use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
 };
-
 /// Sent to the player's game: `{ x, y, z, heading }` and the token to answer with.
 pub(super) const SPAWN: &str = "romevi:spawn";
 /// The player's game answers with the token once it has put the player there.
@@ -19,174 +17,218 @@ pub(super) const SPAWNED: &str = "romevi:spawned";
 /// To the player and to server resources, once the server shows the player.
 pub(super) const PLAYER_SPAWNED: &str = "romevi:playerSpawned";
 
-const PREPARE_TIME: Duration = Duration::from_secs(120);
+/// How long a game has to answer a spawn, from when it was sent.
+pub(super) const PREPARE_TIME: Duration = Duration::from_secs(120);
+
+/// The farthest a spawn may be from the middle of the map, on each axis.
+const MAX_COORDINATE: f32 = 30_000.0;
+
+/// A spawn a game answered correctly: its token, and where it puts the player.
 #[derive(Clone, Debug)]
 pub(super) struct Prepared {
-    pub token: String,
-    pub spawn: Transform,
+    token: String,
+    pose: Transform,
 }
+
+impl Prepared {
+    /// Where the spawn puts the player.
+    pub fn pose(&self) -> Transform {
+        self.pose
+    }
+}
+
+/// A player's spawn in waiting.
 struct Pending {
     prepared: Prepared,
-    /// What the player's game is sent.
+    /// `romevi:spawn`, as the game gets it.
     event: Event,
-    expires: Instant,
-    /// Sent to the game (it is in free roam); until then it waits here.
-    sent: bool,
-    entered: bool,
+    /// Set once the event went to the game: the game must answer before then.
+    expires: Option<Instant>,
+    /// The server took the game's answer: confirming it again repeats the outcome.
+    taken: bool,
 }
+
+/// The spawns waiting for their games, one per player at most.
 #[derive(Default)]
 pub(super) struct Entries(BTreeMap<u64, Pending>);
 
-/// A place in the world: finite, on the map and between the ground limits.
+/// Whether `position` and `heading` (radians) are a place in the world, and its pose.
 pub(super) fn pose(position: [f32; 3], heading: f32) -> Option<Transform> {
-    if position.iter().any(|n| !n.is_finite() || n.abs() > 30000.0)
-        || !heading.is_finite()
-        || heading.abs() > std::f32::consts::TAU
-        || !crate::validate::HEIGHT.contains(&position[2])
-    {
+    let on_map = position
+        .iter()
+        .all(|c| c.is_finite() && c.abs() <= MAX_COORDINATE);
+    let turned = heading.is_finite() && heading.abs() <= std::f32::consts::TAU;
+    if !on_map || !turned || !crate::validate::HEIGHT.contains(&position[2]) {
         return None;
     }
     Transform::new(position, heading).ok()
 }
+
 impl Entries {
+    /// Forget player `id`'s spawn: its token is void from now on.
     pub fn remove(&mut self, id: u64) {
         self.0.remove(&id);
     }
-    /// A new spawn for `id`, replacing any earlier one. It waits until [`Entries::send`].
-    pub fn prepare(&mut self, id: u64, spawn: Transform, now: Instant) -> Result<(), Error> {
-        self.remove(id);
-        let mut bytes = [0; 16];
-        getrandom::fill(&mut bytes).map_err(|_| Error::Resource)?;
-        let token = bytes
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
+
+    /// A new spawn at `spawn` for player `id`, replacing (and voiding) any earlier one. It
+    /// waits for [`Entries::send`].
+    pub fn prepare(&mut self, id: u64, spawn: Transform) -> Result<(), Error> {
+        let mut random = [0u8; 16];
+        getrandom::fill(&mut random).map_err(|_| Error::Resource)?;
+        let token: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
         let [x, y, z] = spawn.position();
-        let event = Event::new(
-            SPAWN,
-            vec![
-                json!({"x":x,"y":y,"z":z,"heading":spawn.heading()}),
-                json!(token),
-            ],
-        )?;
+        let place = serde_json::json!({
+            "x": f64::from(x),
+            "y": f64::from(y),
+            "z": f64::from(z),
+            "heading": f64::from(spawn.heading()),
+        });
+        let event = Event::new(SPAWN, vec![place, serde_json::Value::String(token.clone())])?;
         self.0.insert(
             id,
             Pending {
-                prepared: Prepared { token, spawn },
+                prepared: Prepared { token, pose: spawn },
                 event,
-                expires: now + PREPARE_TIME,
-                sent: false,
-                entered: false,
+                expires: None,
+                taken: false,
             },
         );
         Ok(())
     }
-    /// The event that orders `id`'s waiting spawn, once: their game is in free roam now. The
-    /// game has `PREPARE_TIME` from now to answer.
+
+    /// The event of player `id`'s waiting spawn, once: their game is in free roam now, and has
+    /// [`PREPARE_TIME`] from now to answer.
     pub fn send(&mut self, id: u64, now: Instant) -> Option<Event> {
-        let pending = self.0.get_mut(&id).filter(|pending| !pending.sent)?;
-        pending.sent = true;
-        pending.expires = now + PREPARE_TIME;
+        let pending = self.0.get_mut(&id)?;
+        if pending.expires.is_some() {
+            return None;
+        }
+        pending.expires = Some(now + PREPARE_TIME);
         Some(pending.event.clone())
     }
-    pub fn acknowledgement(&self, id: u64, args: &[Value], now: Instant) -> Option<Prepared> {
+
+    /// The spawn `args` (a game's `romevi:spawned`) answer for player `id` at `now`, if any.
+    pub fn acknowledgement(
+        &self,
+        id: u64,
+        args: &[serde_json::Value],
+        now: Instant,
+    ) -> Option<Prepared> {
         let pending = self.0.get(&id)?;
-        if !pending.sent
-            || args.len() != 1
-            || args[0].as_str() != Some(pending.prepared.token.as_str())
-            || (!pending.entered && now >= pending.expires)
-        {
+        let expires = pending.expires?;
+        let [serde_json::Value::String(token)] = args else {
+            return None;
+        };
+        if *token != pending.prepared.token || !(pending.taken || now < expires) {
             return None;
         }
         Some(pending.prepared.clone())
     }
+
+    /// The server took player `id`'s spawn `prepared`: `romevi:playerSpawned`, for the game and
+    /// the resources. None when it is not the spawn waiting.
     pub fn confirm(&mut self, id: u64, prepared: &Prepared) -> Option<Event> {
         let pending = self.0.get_mut(&id)?;
         if pending.prepared.token != prepared.token {
             return None;
         }
-        pending.entered = true;
-        Some(Event {
-            name: PLAYER_SPAWNED.into(),
-            args: vec![json!(prepared.token)],
-        })
+        pending.taken = true;
+        Event::new(
+            PLAYER_SPAWNED,
+            vec![serde_json::Value::String(prepared.token.clone())],
+        )
+        .ok()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn here() -> Transform {
-        pose([1.0, 2.0, 10.0], 0.0).unwrap()
+
+    fn at(z: f32) -> Transform {
+        pose([1.0, 2.0, z], 0.5).expect("a place on the map")
     }
-    fn token(event: &Event) -> Value {
+
+    fn token(event: &Event) -> serde_json::Value {
         event.args[1].clone()
     }
-    /// A spawn prepared and sent at once (the player is in free roam).
-    fn order(entries: &mut Entries, id: u64, now: Instant) -> Event {
-        entries.prepare(id, here(), now).unwrap();
-        entries.send(id, now).unwrap()
-    }
+
     #[test]
-    fn stale_foreign_wrong_and_expired_answers_cannot_spawn() {
-        let now = Instant::now();
+    fn a_sent_spawn_is_answered_by_its_token_for_its_player_in_time() {
         let mut entries = Entries::default();
-        let event = order(&mut entries, 1, now);
+        let now = Instant::now();
+        entries.prepare(1, at(10.0)).unwrap();
+        let event = entries.send(1, now).expect("sent");
         assert_eq!(event.name, SPAWN);
-        assert_eq!(event.args[0]["z"], json!(10.0));
-        let answer = vec![token(&event)];
+        assert_eq!(event.args[0]["z"].as_f64(), Some(10.0));
+        let answer = [token(&event)];
         assert!(entries.acknowledgement(1, &answer, now).is_some());
         assert!(entries.acknowledgement(2, &answer, now).is_none());
-        assert!(entries.acknowledgement(1, &[json!("0123")], now).is_none());
+        let wrong = [serde_json::json!("0".repeat(32))];
+        assert!(entries.acknowledgement(1, &wrong, now).is_none());
         assert!(
             entries
                 .acknowledgement(1, &answer, now + PREPARE_TIME)
                 .is_none()
         );
-        let again = order(&mut entries, 1, now);
+        // A second spawn voids the first token; after `remove` the new one is void too.
+        entries.prepare(1, at(20.0)).unwrap();
+        let second = entries.send(1, now).expect("sent");
         assert!(entries.acknowledgement(1, &answer, now).is_none());
-        let answer = vec![token(&again)];
+        let again = [token(&second)];
+        assert!(entries.acknowledgement(1, &again, now).is_some());
         entries.remove(1);
-        assert!(entries.acknowledgement(1, &answer, now).is_none());
+        assert!(entries.acknowledgement(1, &again, now).is_none());
     }
+
     #[test]
-    fn a_spawn_waits_until_it_is_sent_and_is_sent_once() {
-        let now = Instant::now();
+    fn a_spawn_is_sent_once_and_its_time_starts_when_sent() {
         let mut entries = Entries::default();
-        entries.prepare(1, here(), now).unwrap();
-        // A token nobody was sent cannot be answered.
+        let prepared_at = Instant::now();
+        assert!(entries.send(9, prepared_at).is_none(), "nothing to send");
+        entries.prepare(1, at(10.0)).unwrap();
         let waiting = entries.0[&1].event.clone();
         assert!(
             entries
-                .acknowledgement(1, &[token(&waiting)], now)
-                .is_none()
+                .acknowledgement(1, &[token(&waiting)], prepared_at)
+                .is_none(),
+            "not sent: not answered"
         );
-        // Sent long after it was ordered, the game still has its full time to answer.
-        let later = now + PREPARE_TIME * 2;
-        let event = entries.send(1, later).unwrap();
-        assert_eq!(event.args, waiting.args);
-        assert!(entries.send(1, later).is_none(), "sent once");
+        let later = prepared_at + 2 * PREPARE_TIME;
+        let event = entries.send(1, later).expect("sent");
+        assert_eq!(event, waiting, "the same arguments as prepared");
+        assert!(entries.send(1, later).is_none(), "once");
+        let answer = [token(&event)];
         assert!(
             entries
-                .acknowledgement(1, &[token(&event)], later)
-                .is_some()
+                .acknowledgement(1, &answer, later + PREPARE_TIME - Duration::from_secs(1))
+                .is_some(),
+            "the full time from sending"
         );
-        assert!(entries.send(2, later).is_none());
     }
+
     #[test]
     fn places_off_the_map_are_not_spawns() {
-        assert!(pose([f32::NAN, 0.0, 10.0], 0.0).is_none());
-        assert!(pose([40000.0, 0.0, 10.0], 0.0).is_none());
-        assert!(pose([0.0, 0.0, 10.0], 7.0).is_none());
+        assert!(pose([f32::NAN, 0.0, 0.0], 0.0).is_none());
+        assert!(pose([40_000.0, 0.0, 0.0], 0.0).is_none());
+        assert!(pose([0.0, 0.0, 0.0], 7.0).is_none());
+        assert!(pose([0.0, 0.0, 0.0], 6.0).is_some());
     }
+
     #[test]
-    fn confirmation_matches_the_prepared_spawn_and_is_repeatable() {
-        let now = Instant::now();
+    fn a_confirmation_matches_the_answered_spawn_and_repeats() {
         let mut entries = Entries::default();
-        let event = order(&mut entries, 1, now);
-        let answer = vec![token(&event)];
-        let prepared = entries.acknowledgement(1, &answer, now).unwrap();
-        assert_eq!(entries.confirm(1, &prepared).unwrap().args, answer);
-        assert_eq!(entries.confirm(1, &prepared).unwrap().args, answer);
+        let now = Instant::now();
+        entries.prepare(1, at(10.0)).unwrap();
+        let event = entries.send(1, now).unwrap();
+        let prepared = entries
+            .acknowledgement(1, &[token(&event)], now)
+            .expect("answered");
+        for _ in 0..2 {
+            let spawned = entries.confirm(1, &prepared).expect("confirmed");
+            assert_eq!(spawned.name, PLAYER_SPAWNED);
+            assert_eq!(spawned.args, [token(&event)]);
+        }
+        assert!(entries.confirm(2, &prepared).is_none());
     }
 }

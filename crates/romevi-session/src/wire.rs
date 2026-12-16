@@ -53,9 +53,10 @@ impl<D: Duplex + ?Sized> Duplex for Box<D> {
     }
 }
 
-/// One byte stream carrying newline-terminated ASCII frames of at most `FRAME_LIMIT` bytes,
-/// used by both ends. A whole frame ([`Wire::read`]), the raw bytes after one, and every write
-/// each have `FRAME_TIMEOUT`; [`Wire::read_next`] waits for the next frame without a limit.
+/// Text frames over a stream, the same on the game's side and the server's: ASCII lines ended
+/// by a newline, at most [`FRAME_LIMIT`] bytes each, some followed by raw bytes. Reading a frame,
+/// reading the bytes after a `DATA` head and writing each have [`FRAME_TIMEOUT`]; only
+/// [`Wire::read_next`] may wait without end, for a request or push that has not come yet.
 pub struct Wire<S = romevi_quic::Stream>(BufReader<S>);
 
 impl<S: Duplex> Wire<S> {
@@ -65,8 +66,8 @@ impl<S: Duplex> Wire<S> {
         Ok(Self(BufReader::new(stream)))
     }
 
-    /// Hand off a one-shot connection after reading its initial request line.
-    /// Buffered input is discarded; callers must not resume the session protocol.
+    /// The stream itself, to hand on. Bytes already read ahead and not yet returned are lost,
+    /// so the stream is no longer fit for frames.
     pub fn into_inner(self) -> S {
         self.0.into_inner()
     }
@@ -91,41 +92,45 @@ impl<S: Duplex> Wire<S> {
 
     /// The next frame, which must arrive whole within `FRAME_TIMEOUT`: an answer.
     pub fn read(&mut self) -> Result<String, Error> {
-        let start = Instant::now();
+        let deadline = Instant::now() + FRAME_TIMEOUT;
         let mut frame = Vec::new();
         loop {
-            let time_left = FRAME_TIMEOUT
-                .checked_sub(start.elapsed())
-                .filter(|time| !time.is_zero())
-                .ok_or_else(|| io::Error::from(io::ErrorKind::TimedOut))?;
-            self.0
-                .get_mut()
-                .set_read_timeout(Some(time_left.max(Duration::from_millis(1))))?;
-            let input = self.0.fill_buf()?;
-            if input.is_empty() {
+            if self.0.buffer().is_empty() {
+                let left = deadline.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    return Err(io::Error::from(io::ErrorKind::TimedOut).into());
+                }
+                let left = left.max(Duration::from_millis(1));
+                self.0.get_mut().set_read_timeout(Some(left))?;
+            }
+            let available = self.0.fill_buf()?;
+            if available.is_empty() {
                 return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
             }
-            let end = input.iter().position(|&b| b == b'\n');
-            let chunk = end.map_or(input, |i| &input[..i]);
-            if chunk.len() > FRAME_LIMIT.saturating_sub(frame.len()) || !chunk.is_ascii() {
+            let end = available.iter().position(|&byte| byte == b'\n');
+            let taken = end.unwrap_or(available.len());
+            frame.extend_from_slice(&available[..taken]);
+            self.0.consume(taken + usize::from(end.is_some()));
+            // Refused as soon as it shows, without waiting for the rest.
+            if frame.len() > FRAME_LIMIT || !frame.is_ascii() {
                 return Err(Error::BadFrame);
             }
-            frame.extend_from_slice(chunk);
-            let consumed = chunk.len() + usize::from(end.is_some());
-            self.0.consume(consumed);
             if end.is_some() {
                 return String::from_utf8(frame).map_err(|_| Error::BadFrame);
             }
         }
     }
 
+    /// Write one frame and its newline. One that is too long, not ASCII or holds a newline is
+    /// refused, and nothing is written.
     pub fn write(&mut self, frame: &str) -> Result<(), Error> {
         if frame.len() > FRAME_LIMIT || !frame.is_ascii() || frame.contains('\n') {
             return Err(Error::BadFrame);
         }
-        let stream = self.0.get_mut();
-        stream.write_all(frame.as_bytes())?;
-        stream.write_all(b"\n")?;
+        let mut line = Vec::with_capacity(frame.len() + 1);
+        line.extend_from_slice(frame.as_bytes());
+        line.push(b'\n');
+        self.0.get_mut().write_all(&line)?;
         Ok(())
     }
 
@@ -155,15 +160,16 @@ impl<S: Duplex> Wire<S> {
         let frame = self.read()?;
         let mut fields = frame.split_whitespace();
         match fields.next() {
-            Some("ERROR") => return Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
-            Some("DATA") => {}
-            _ => return Err(Error::BadFrame),
+            Some("DATA") => {
+                let length = parse_field(fields.next())?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                self.read_bytes(length)
+            }
+            Some("ERROR") => Err(fields.next().map_or(Error::BadFrame, Error::from_code)),
+            _ => Err(Error::BadFrame),
         }
-        let length: usize = parse_field(fields.next())?;
-        if fields.next().is_some() {
-            return Err(Error::BadFrame);
-        }
-        self.read_bytes(length)
     }
 }
 

@@ -1,181 +1,245 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Server routing policy. Only trusted, accepted world positions enter this API.
-use romevi_voice::{
-    VoiceError,
-    packet::{Packet, Received},
-};
+//! Who hears whom: the voice relay's routing, apart from streams and clocks (the caller says
+//! what time it is, so tests can move it).
+//!
+//! Each request first brings the roster of players with a server-accepted position. A
+//! speaker's packet goes into the queue of every other player near it (same world, same
+//! routing bucket, within the radius), and each request takes the oldest few packets waiting
+//! for the one asking.
 use std::{
     collections::{BTreeMap, VecDeque},
     time::{Duration, Instant},
 };
 
-const MAX_PLAYERS: usize = 64;
-const MAX_RATE: usize = 30;
+use romevi_voice::{
+    VoiceError,
+    packet::{MAX_PER_REPLY, Packet, Received, is_newer, reply},
+};
+
+/// Players the relay follows at once.
+const MAX_TRACKED: usize = 64;
+/// How far from the origin a position may be, in metres, on any axis.
+const MAX_COORDINATE: f32 = 100_000.0;
+/// The longest request line.
+const MAX_REQUEST: usize = 2048;
+/// Packets a speaker may send in any one second.
+const MAX_PER_SECOND: usize = 30;
+/// Packets waiting for one listener; one more pushes out the oldest.
 const MAX_QUEUED: usize = 12;
+/// How long a packet waits for its listener before it is too late to play.
 const FRESH: Duration = Duration::from_millis(500);
+/// The window [`MAX_PER_SECOND`] counts in.
+const RATE_WINDOW: Duration = Duration::from_secs(1);
 
-#[derive(Clone, Copy, Debug)]
-pub struct Presence {
-    pub id: u64,
-    pub position: [f32; 3],
-    pub world: u64,
-    /// The routing bucket: voices carry only within one.
-    pub bucket: u32,
+/// One player as the relay sees them: where the server last accepted them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Presence {
+    pub(crate) id: u64,
+    /// Metres.
+    pub(crate) position: [f32; 3],
+    /// The world epoch they are loaded in.
+    pub(crate) world: u64,
+    /// Their routing bucket.
+    pub(crate) bucket: u32,
 }
 
-#[derive(Default)]
-struct State {
-    recent: VecDeque<Instant>,
-    sequence: Option<u32>,
-    queue: VecDeque<(Instant, Received)>,
+impl Presence {
+    fn usable(&self) -> bool {
+        self.id != 0
+            && self
+                .position
+                .iter()
+                .all(|v| v.is_finite() && v.abs() <= MAX_COORDINATE)
+    }
 }
 
+/// A packet waiting for a listener.
+struct Queued {
+    at: Instant,
+    speaker: u64,
+    packet: Packet,
+}
+
+/// What the relay keeps for a player while they are in the roster.
+struct Member {
+    presence: Presence,
+    /// The sequence of the last packet taken from them.
+    last: Option<u32>,
+    /// When their recent packets were taken, oldest first.
+    sent: VecDeque<Instant>,
+    /// Packets waiting for them, oldest first.
+    queue: VecDeque<Queued>,
+}
+
+impl Member {
+    fn fresh(presence: Presence) -> Self {
+        Self {
+            presence,
+            last: None,
+            sent: VecDeque::new(),
+            queue: VecDeque::new(),
+        }
+    }
+}
+
+/// The voice relay.
 pub struct Relay {
     radius: f32,
-    roster: BTreeMap<u64, Presence>,
-    states: BTreeMap<u64, State>,
+    members: BTreeMap<u64, Member>,
+}
+
+fn check_radius(radius: f32) -> Result<f32, VoiceError> {
+    if radius.is_finite() && (1.0..=100.0).contains(&radius) {
+        Ok(radius)
+    } else {
+        Err(VoiceError::Position)
+    }
+}
+
+/// Same world, same bucket, and no farther apart than `radius`.
+fn near(a: &Presence, b: &Presence, radius: f32) -> bool {
+    let squared: f32 = a
+        .position
+        .iter()
+        .zip(&b.position)
+        .map(|(p, q)| (p - q) * (p - q))
+        .sum();
+    a.world == b.world && a.bucket == b.bucket && squared.sqrt() <= radius
 }
 
 impl Relay {
+    /// A relay that carries voices `radius` metres (1 to 100).
     pub fn new(radius: f32) -> Result<Self, VoiceError> {
-        if !radius.is_finite() || !(1.0..=100.0).contains(&radius) {
-            return Err(VoiceError::Position);
-        }
         Ok(Self {
-            radius,
-            roster: BTreeMap::new(),
-            states: BTreeMap::new(),
+            radius: check_radius(radius)?,
+            members: BTreeMap::new(),
         })
     }
 
+    /// How far voices carry, in metres.
     pub fn radius(&self) -> f32 {
         self.radius
     }
 
-    /// How far voices carry now, 1 to 100 metres.
+    /// Carry voices `radius` metres from now on; out of range leaves it as it was.
     pub fn set_radius(&mut self, radius: f32) -> Result<(), VoiceError> {
-        if !radius.is_finite() || !(1.0..=100.0).contains(&radius) {
-            return Err(VoiceError::Position);
-        }
-        self.radius = radius;
+        self.radius = check_radius(radius)?;
         Ok(())
     }
 
-    pub fn update(&mut self, players: &[Presence]) {
-        let previous = std::mem::take(&mut self.roster);
-        for player in players.iter().take(MAX_PLAYERS) {
-            if player.id == 0
-                || !player
-                    .position
-                    .iter()
-                    .all(|v| v.is_finite() && v.abs() <= 100000.0)
-            {
-                continue;
-            }
-            self.roster.insert(player.id, *player);
-            if previous
-                .get(&player.id)
-                .is_none_or(|old| old.world != player.world || old.bucket != player.bucket)
-            {
-                self.states.remove(&player.id);
-            }
-            self.states.entry(player.id).or_default();
+    /// The players now, in player-id order. A player new to it, or one who changed world or
+    /// bucket, starts afresh; one no longer in it is forgotten.
+    pub(crate) fn update(&mut self, roster: &[Presence]) {
+        let mut members = BTreeMap::new();
+        for presence in roster.iter().take(MAX_TRACKED).filter(|p| p.usable()) {
+            let member = match self.members.remove(&presence.id) {
+                Some(mut member)
+                    if member.presence.world == presence.world
+                        && member.presence.bucket == presence.bucket =>
+                {
+                    member.presence = *presence;
+                    member
+                }
+                _ => Member::fresh(*presence),
+            };
+            members.insert(presence.id, member);
         }
-        self.states.retain(|id, _| self.roster.contains_key(id));
+        self.members = members;
     }
 
-    pub fn answer(
+    /// Answers `line` from `speaker` at `now`: takes the packet it carries (if any) and hands
+    /// over the packets waiting for the speaker.
+    pub(crate) fn answer(
         &mut self,
         speaker: u64,
-        frame: &str,
+        line: &str,
         now: Instant,
     ) -> Result<String, VoiceError> {
-        let from = *self.roster.get(&speaker).ok_or(VoiceError::Position)?;
-        if frame.len() > 2048 {
+        let Some(member) = self.members.get(&speaker) else {
+            return Err(VoiceError::Position);
+        };
+        let from = member.presence;
+        if line.len() > MAX_REQUEST {
             return Err(VoiceError::Frame);
         }
-        let mut fields = frame.split_whitespace();
-        match fields.next() {
-            Some("VOICE") => {
-                let sequence = fields.next().ok_or(VoiceError::Frame)?;
-                let data = fields.next().ok_or(VoiceError::Frame)?;
-                if fields.next().is_some() {
-                    return Err(VoiceError::Frame);
-                }
+        let fields: Vec<&str> = line.split_ascii_whitespace().collect();
+        match fields[..] {
+            ["VOICE", sequence, data] => {
                 let packet = Packet::parse(sequence, data)?;
-                let state = self.states.get_mut(&speaker).ok_or(VoiceError::Position)?;
-                while state
-                    .recent
-                    .front()
-                    .is_some_and(|at| now.saturating_duration_since(*at) >= Duration::from_secs(1))
-                {
-                    state.recent.pop_front();
-                }
-                if state.recent.len() >= MAX_RATE {
-                    return Err(VoiceError::Rate);
-                }
-                if state.sequence.is_some_and(|last| {
-                    packet.sequence().wrapping_sub(last) == 0
-                        || packet.sequence().wrapping_sub(last) >= (1 << 31)
-                }) {
-                    return Err(VoiceError::Sequence);
-                }
-                state.recent.push_back(now);
-                state.sequence = Some(packet.sequence());
-                for (id, to) in &self.roster {
-                    if *id == speaker || !near(from, *to, self.radius) {
-                        continue;
-                    }
-                    if let Some(state) = self.states.get_mut(id) {
-                        if state.queue.len() == MAX_QUEUED {
-                            state.queue.pop_front();
-                        }
-                        state.queue.push_back((
-                            now,
-                            Received {
-                                speaker,
-                                packet: packet.clone(),
-                            },
-                        ));
-                    }
-                }
+                self.take(speaker, packet, now)?;
             }
-            Some("VOICES") if fields.next().is_none() => {}
+            ["VOICES"] => {}
             _ => return Err(VoiceError::Frame),
         }
-        let state = self.states.get_mut(&speaker).ok_or(VoiceError::Position)?;
-        state.queue.retain(|(at, audio)| {
-            now.saturating_duration_since(*at) <= FRESH
-                && self
-                    .roster
-                    .get(&audio.speaker)
-                    .is_some_and(|other| near(from, *other, self.radius))
+        // What waits for the speaker plays only while it is fresh and its own speaker is still
+        // in the roster and near: moving apart, or a change of world or bucket, drops it.
+        let audible: Vec<u64> = self
+            .members
+            .values()
+            .filter(|m| near(&m.presence, &from, self.radius))
+            .map(|m| m.presence.id)
+            .collect();
+        let Some(member) = self.members.get_mut(&speaker) else {
+            return Err(VoiceError::Position);
+        };
+        member.queue.retain(|queued| {
+            now.saturating_duration_since(queued.at) <= FRESH
+                && audible.binary_search(&queued.speaker).is_ok()
         });
-        let count = state.queue.len().min(4);
-        let mut reply = format!("VOICES {count}");
-        for (_, audio) in state.queue.drain(..count) {
-            reply.push_str(&format!(
-                " {}:{}:{}",
-                audio.speaker,
-                audio.packet.sequence(),
-                audio.packet.encoded()
-            ));
-        }
-        Ok(reply)
+        let count = member.queue.len().min(MAX_PER_REPLY);
+        let entries: Vec<Received> = member
+            .queue
+            .drain(..count)
+            .map(|q| Received {
+                speaker: q.speaker,
+                packet: q.packet,
+            })
+            .collect();
+        Ok(reply(&entries))
     }
-}
 
-fn near(a: Presence, b: Presence, radius: f32) -> bool {
-    a.world == b.world
-        && a.bucket == b.bucket
-        && a.position
-            .iter()
-            .zip(b.position)
-            .map(|(a, b)| (a - b) * (a - b))
-            .sum::<f32>()
-            <= radius * radius
+    /// Takes a speaker's packet, within its rate and in order, into the queue of everyone near.
+    fn take(&mut self, speaker: u64, packet: Packet, now: Instant) -> Result<(), VoiceError> {
+        let radius = self.radius;
+        let Some(member) = self.members.get_mut(&speaker) else {
+            return Err(VoiceError::Position);
+        };
+        while member
+            .sent
+            .front()
+            .is_some_and(|at| now.saturating_duration_since(*at) >= RATE_WINDOW)
+        {
+            member.sent.pop_front();
+        }
+        if member.sent.len() >= MAX_PER_SECOND {
+            return Err(VoiceError::Rate);
+        }
+        if member
+            .last
+            .is_some_and(|last| !is_newer(last, packet.sequence()))
+        {
+            return Err(VoiceError::Sequence);
+        }
+        member.sent.push_back(now);
+        member.last = Some(packet.sequence());
+        let from = member.presence;
+        for (id, listener) in &mut self.members {
+            if *id == speaker || !near(&listener.presence, &from, radius) {
+                continue;
+            }
+            if listener.queue.len() >= MAX_QUEUED {
+                listener.queue.pop_front();
+            }
+            listener.queue.push_back(Queued {
+                at: now,
+                speaker,
+                packet: packet.clone(),
+            });
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

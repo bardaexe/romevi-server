@@ -1,59 +1,30 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Session tokens: the secret a member uses to take its seat back after its
-//! connection drops (`RESUME 5 <token>`).
-//!
-//! Player IDs are sequential and public (every `STATE` lists them), so they
-//! cannot prove who is resuming. A token is 128 bits that only the server
-//! and that member know; it is compared in constant time like the keys,
-//! replaced on every resume, and never logged.
+//! Session tokens: the secret a member shows (`RESUME <version> <token>`) to take its seat back
+//! after its connection dropped. Player ids are sequential and public, so only this proves who
+//! resumes. A token is never logged.
 
 use romevi_session::Error;
-use std::{
-    fmt::Write as _,
-    hash::{BuildHasher, Hasher, RandomState},
-    sync::atomic::{AtomicU64, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
-};
 
-static ISSUED: AtomicU64 = AtomicU64::new(0);
+/// Bytes of randomness in a token (128 bits).
+const BYTES: usize = 16;
 
-/// 32 lowercase hexadecimal digits.
-///
-/// shortcut: the randomness is the standard library's `RandomState`, whose
-/// SipHash keys come from the operating system's random source once per
-/// thread. Hashing a counter under those secret keys gives values nobody
-/// without the keys can predict, without a new dependency. A crate such as
-/// `getrandom` is the plain choice once the server has its own repository.
+/// A new token: 128 bits from the operating system, as 32 lowercase hex digits.
 pub(crate) fn issue() -> String {
-    let issued = ISSUED.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |time| time.as_nanos());
-    let mut token = String::with_capacity(32);
-    for half in 0..2_u8 {
-        let mut hasher = RandomState::new().build_hasher();
-        hasher.write_u64(issued);
-        hasher.write_u128(nanos);
-        hasher.write_u8(half);
-        let _ = write!(token, "{:016x}", hasher.finish());
-    }
-    token
+    let mut bytes = [0u8; BYTES];
+    // A token nobody can guess or none at all: never a fallback value.
+    getrandom::fill(&mut bytes).expect("the operating system's random source failed");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Whether `value` has the shape `issue` gives a token. The client treats a
-/// token as an opaque word and sends it back as it was received.
+/// Whether `value` has the shape of a token (it comes back exactly as it was issued).
 pub(crate) fn validate(value: &str) -> Result<(), Error> {
-    if value.len() == 32
+    let shaped = value.len() == 2 * BYTES
         && value
             .bytes()
-            .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
-    {
-        Ok(())
-    } else {
-        Err(Error::BadFrame)
-    }
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    if shaped { Ok(()) } else { Err(Error::BadFrame) }
 }
 
 #[cfg(test)]
@@ -62,11 +33,24 @@ mod tests {
 
     #[test]
     fn tokens_are_well_formed_and_differ() {
-        let first = issue();
-        let second = issue();
-        validate(&first).expect("32 hex digits");
-        validate(&second).expect("32 hex digits");
+        let (first, second) = (issue(), issue());
+        assert!(validate(&first).is_ok());
+        assert!(validate(&second).is_ok());
         assert_ne!(first, second);
         assert_ne!(first[..16], first[16..]);
+    }
+
+    #[test]
+    fn only_32_lowercase_hex_digits_are_a_token() {
+        let good = "0123456789abcdef0123456789abcdef";
+        assert!(validate(good).is_ok());
+        for bad in [
+            good[..31].to_owned(),
+            format!("{good}0"),
+            good.replace("abcdef", "ABCDEF"),
+            good.replace('f', "g"),
+        ] {
+            assert!(matches!(validate(&bad), Err(Error::BadFrame)), "{bad}");
+        }
     }
 }

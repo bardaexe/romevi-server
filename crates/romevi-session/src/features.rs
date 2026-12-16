@@ -12,7 +12,7 @@
 use crate::{Error, resource::Event};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The event's name.
 pub const EVENT: &str = "romevi:features";
@@ -43,14 +43,14 @@ pub struct Features {
 }
 
 impl Features {
+    /// Read the event's argument. Fields and place types this game does not know are ignored;
+    /// the ones it knows must have their types, and the schema must be [`SCHEMA`].
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
-        let features: Self = serde_json::from_value(value.clone()).map_err(|_| Error::BadFrame)?;
+        let features = Self::deserialize(value).map_err(|_| Error::BadFrame)?;
+        let named = |name: &String| (1..=MAX_NAME).contains(&name.len());
         if features.schema != SCHEMA
             || features.places.len() > MAX_PLACES
-            || features
-                .places
-                .keys()
-                .any(|name| name.is_empty() || name.len() > MAX_NAME)
+            || !features.places.keys().all(named)
         {
             return Err(Error::BadFrame);
         }
@@ -76,17 +76,20 @@ impl Features {
 
 static FEATURES: Mutex<Option<Features>> = Mutex::new(None);
 
+/// The features held. A thread that panicked while holding them left a whole value (updates
+/// only replace it), so a poisoned lock is taken as it is.
+fn held() -> MutexGuard<'static, Option<Features>> {
+    FEATURES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The session ended: the next server says again.
 pub fn clear() {
-    *FEATURES.lock().unwrap_or_else(|error| error.into_inner()) = None;
+    *held() = None;
 }
 
 /// What the server last said; none before it said anything (an older server never does).
 pub fn current() -> Option<Features> {
-    FEATURES
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
+    held().clone()
 }
 
 /// Take the server's `romevi:features` of one synchronisation; an older revision than the one
@@ -94,12 +97,12 @@ pub fn current() -> Option<Features> {
 pub fn receive(events: &[Event]) -> Result<(), Error> {
     for event in events.iter().filter(|event| event.name == EVENT) {
         let features = Features::parse(event.args.first().ok_or(Error::BadFrame)?)?;
-        let mut current = FEATURES.lock().unwrap_or_else(|error| error.into_inner());
-        if current
+        let mut held = held();
+        if held
             .as_ref()
-            .is_none_or(|previous| previous.revision <= features.revision)
+            .is_none_or(|old| features.revision >= old.revision)
         {
-            *current = Some(features);
+            *held = Some(features);
         }
     }
     Ok(())
