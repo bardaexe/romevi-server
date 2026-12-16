@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::Duplex;
+use romevi_session::Duplex;
 
 /// The bytes going one way, and whether either end hung up.
 #[derive(Default)]

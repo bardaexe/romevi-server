@@ -7,9 +7,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use romevi_link::Connection;
 use romevi_session::entity::{Body, EntityId, PackedBody, Report};
 use romevi_session::packet::ToServer;
-use romevi_session::{Connection, DRIVER, Pushed, Transform, Update};
+use romevi_session::{DRIVER, Pushed, Transform, Update};
 use serde_json::Value;
 
 use crate::world::vehicles::Pending;
@@ -22,7 +23,7 @@ fn pose(x: f32) -> Transform {
 }
 
 /// The next event named `name` on a push stream: its first argument.
-fn next(stream: &romevi_session::Listener, name: &str) -> Value {
+fn next(stream: &romevi_link::Listener, name: &str) -> Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))

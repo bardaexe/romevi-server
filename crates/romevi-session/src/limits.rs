@@ -22,12 +22,12 @@ pub const FREE_ROAM_WITHIN: Duration = Duration::from_secs(300);
 pub const FREE_ROAM: &str = "free-roam";
 /// How long a game that lost its connection keeps trying to get back on the server before it
 /// gives up and closes. The server keeps the dropped seat as long (its grace time), so a game
-/// that comes back within it takes the same seat back ([`Connection::resume`]).
+/// that comes back within it takes the same seat back (`romevi_link::Connection::resume`).
 pub const RECONNECT_WINDOW: Duration = Duration::from_secs(60);
 /// How long opening a stream on a connection may take (control, files, push, voice, inspect).
-pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// How long one whole frame may take to arrive, and how long a write on a [`Wire`] may wait.
-pub(crate) const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
+pub const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 /// The only game mode: the word `STATE`, the server list and the portal use.
 pub const MODE: &str = "free-roam";
 /// The role word every player carries in `JOIN` and `STATE`. Protocol 10

@@ -1,10 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A QUIC stream as a [`Duplex`]: what a [`crate::Wire`] runs over on a real connection. A read
+//! A QUIC stream as a [`Duplex`]: what a [`romevi_session::Wire`] runs over on a real connection. A read
 //! that waited its time fails with `TimedOut`; one whose connection ended with a known reason
 //! fails with the session's kind for it ([`crate::error::transport`]).
-use crate::{Duplex, error::transport};
+use crate::error::transport;
+use romevi_session::Duplex;
 use std::{
     io::{self, Read, Write},
     time::Duration,

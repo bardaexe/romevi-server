@@ -42,7 +42,7 @@ fn car(reference: u32, x: f32, y: f32) -> Ambient {
 /// Each is given its own cells, proposes what its population made there, sees the other's
 /// once (never twice), and when one leaves, the other takes its cells and what is in them.
 /// The first event `name` on `stream`, within 5 s.
-fn next(stream: &romevi_session::Listener, name: &str) -> serde_json::Value {
+fn next(stream: &romevi_link::Listener, name: &str) -> serde_json::Value {
     use romevi_session::Pushed;
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
@@ -57,14 +57,14 @@ fn next(stream: &romevi_session::Listener, name: &str) -> serde_json::Value {
 
 /// A headless game on loopback TCP, standing at `x` on the x axis.
 struct Game {
-    connection: romevi_session::Connection,
+    connection: romevi_link::Connection,
     sequence: u32,
     x: f32,
 }
 
 impl Game {
     fn join(address: std::net::SocketAddr, name: &str, x: f32) -> Self {
-        let mut connection = romevi_session::Connection::join(address, name, "").unwrap();
+        let mut connection = romevi_link::Connection::join(address, name, "").unwrap();
         connection.report_loaded(0).unwrap();
         Self {
             connection,

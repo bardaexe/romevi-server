@@ -16,12 +16,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use romevi_link::nui_cache::Page;
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     launch,
     shm::Shared,
 };
-use romevi_session::{packet::ToServer, resource::ui_cache::Page};
+use romevi_session::packet::ToServer;
 
 use super::builtin::Builtin;
 use super::input::Polled;

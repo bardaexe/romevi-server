@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::{Server, ServerOptions};
-use romevi_session::{Connection, Transform, datagram::MOTION, state::Sync};
+use romevi_link::Connection;
+use romevi_session::{Transform, datagram::MOTION, state::Sync};
 
 fn server() -> Server {
     let server = Server::bind(ServerOptions {

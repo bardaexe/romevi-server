@@ -8,8 +8,8 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 pub mod cache;
 mod requests;
+pub use requests::running;
 pub mod ui;
-pub mod ui_cache;
 
 /// The most bytes an event's arguments may take, as JSON.
 pub const MAX_PAYLOAD: usize = 4096;

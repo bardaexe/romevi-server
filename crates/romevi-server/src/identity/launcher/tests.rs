@@ -82,7 +82,7 @@ impl LeaseClient {
             .expand(b"romevi-launcher-presence-1", &mut key)
             .unwrap();
         // The launcher's QUIC connection to the server, and its lease's stream.
-        let connection = romevi_session::connect(address, romevi_quic::Trust::Loopback).unwrap();
+        let connection = romevi_link::connect(address, romevi_quic::Trust::Loopback).unwrap();
         let stream = connection.open_bi(None).unwrap();
         Self {
             ours,

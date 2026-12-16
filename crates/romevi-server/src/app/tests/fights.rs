@@ -3,8 +3,9 @@
 
 use std::time::Duration;
 
+use romevi_link::Connection;
 use romevi_session::packet::{Hit, ToServer};
-use romevi_session::{Action, Combat, Connection, Pushed, Transform};
+use romevi_session::{Action, Combat, Pushed, Transform};
 
 use crate::{Server, ServerOptions};
 
@@ -25,7 +26,7 @@ fn pose(x: f32) -> Transform {
 }
 
 /// The next `romevi:damage` or `romevi:refused` order on a push stream.
-fn order(stream: &romevi_session::Listener) -> (String, serde_json::Value) {
+fn order(stream: &romevi_link::Listener) -> (String, serde_json::Value) {
     let until = std::time::Instant::now() + Duration::from_secs(5);
     while std::time::Instant::now() < until {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))

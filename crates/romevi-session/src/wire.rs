@@ -3,8 +3,8 @@
 
 //! The frames both ends speak, over any byte stream: newline-terminated ASCII lines of at most
 //! [`FRAME_LIMIT`] bytes, some followed by raw bytes (at most [`MAX_DATA`]). A [`Wire`] runs over
-//! anything that is a [`Duplex`]: a QUIC stream ([`crate::Stream`]), an in-memory pipe in
-//! tests ([`crate::memory`]).
+//! anything that is a [`Duplex`]: a QUIC stream (`romevi_link::Stream`), an in-memory pipe in
+//! tests (`romevi_link::memory`).
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
     time::{Duration, Instant},
@@ -154,89 +154,5 @@ impl<S: Duplex> Wire<S> {
             Some("ERROR") => Err(fields.next().map_or(Error::BadFrame, Error::from_code)),
             _ => Err(Error::BadFrame),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::memory;
-
-    #[test]
-    fn frames_and_raw_bytes_cross_an_in_memory_stream() {
-        let (ours, theirs) = memory::pipe();
-        let payload: Vec<u8> = (0..=255u8).cycle().take(70_000).collect();
-        let sent = payload.clone();
-        let side = std::thread::spawn(move || {
-            let mut wire = Wire::over(theirs).unwrap();
-            assert_eq!(wire.read().unwrap(), "BLOB x 0");
-            wire.write_with_bytes(&format!("DATA {}", sent.len()), &sent)
-                .unwrap();
-            wire.write("OK").unwrap();
-            assert_eq!(wire.read().unwrap(), "BLOB y 0");
-            wire.write("ERROR resource").unwrap();
-        });
-        let mut wire = Wire::over(ours).unwrap();
-        wire.write("BLOB x 0").unwrap();
-        assert_eq!(wire.read_data().unwrap(), payload);
-        assert_eq!(wire.read().unwrap(), "OK");
-        wire.write("BLOB y 0").unwrap();
-        assert!(matches!(wire.read_data(), Err(Error::Resource)));
-        side.join().unwrap();
-        // The other end is gone: the stream ended.
-        assert!(matches!(
-            wire.read(),
-            Err(Error::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof
-        ));
-    }
-
-    #[test]
-    fn a_frame_too_long_or_not_ascii_is_refused() {
-        let (ours, theirs) = memory::pipe();
-        let mut wire = Wire::over(ours).unwrap();
-        let mut raw = theirs;
-        raw.write_all(&vec![b'a'; FRAME_LIMIT + 1]).unwrap();
-        raw.write_all(b"\n").unwrap();
-        assert!(matches!(wire.read(), Err(Error::BadFrame)));
-        assert!(matches!(
-            wire.write(&"a".repeat(FRAME_LIMIT + 1)),
-            Err(Error::BadFrame)
-        ));
-        assert!(matches!(wire.write("two\nlines"), Err(Error::BadFrame)));
-        assert!(matches!(wire.write("ünicode"), Err(Error::BadFrame)));
-    }
-
-    #[test]
-    fn the_next_request_is_waited_for_without_a_limit() {
-        let (ours, theirs) = memory::pipe();
-        let mut wire = Wire::over(ours).unwrap();
-        let side = std::thread::spawn(move || {
-            let mut raw = theirs;
-            std::thread::sleep(FRAME_TIMEOUT + Duration::from_millis(500));
-            raw.write_all(b"POLL\n").unwrap();
-            raw
-        });
-        assert_eq!(wire.read_next().unwrap(), "POLL");
-        drop(side.join().unwrap());
-        assert!(matches!(
-            wire.read_next(),
-            Err(Error::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof
-        ));
-    }
-
-    #[test]
-    fn a_silent_stream_times_out_within_a_frame() {
-        let (ours, _theirs) = memory::pipe();
-        let mut wire = Wire::over(ours).unwrap();
-        let started = Instant::now();
-        assert!(matches!(
-            wire.read(),
-            Err(Error::Io(error)) if error.kind() == io::ErrorKind::TimedOut
-        ));
-        let waited = started.elapsed();
-        assert!(
-            waited >= FRAME_TIMEOUT && waited < FRAME_TIMEOUT * 2,
-            "{waited:?}"
-        );
     }
 }

@@ -4,22 +4,7 @@
 //! Players' state on the datagram lane: a game's syncs, the server's views, and the deltas
 //! both build on.
 
-use super::Connection;
-use crate::{
-    Error, PlayerId, Transform, datagram, entity,
-    error::{closed, transport},
-    motion, state,
-};
-use romevi_quic::Reason;
-use std::{
-    io,
-    time::{Duration, Instant},
-};
-
-/// How soon a sync that went out is sent again while no view has come.
-const SYNC_AGAIN: Duration = Duration::from_millis(250);
-/// How soon a sync that could not go out is tried again.
-const SYNC_RETRY: Duration = Duration::from_millis(5);
+use crate::{Error, PlayerId, Transform, entity, motion, state};
 
 /// One view from the server, read: when it was made (the server's milliseconds), the roster's
 /// revision, the world, every player in range with their state, and every shared entity the
@@ -40,7 +25,7 @@ type Reported = std::collections::BTreeMap<entity::EntityId, (u32, entity::Packe
 /// What a connection keeps to send and read deltas: its own samples and reports by number, and
 /// what it knew after each view it decoded.
 #[derive(Default)]
-pub(crate) struct Deltas {
+pub struct Deltas {
     sent: state::Baselines<Option<state::Packed>>,
     reported: state::Baselines<Reported>,
     /// The last sample of ours the server decoded.
@@ -53,7 +38,7 @@ pub(crate) struct Deltas {
 impl Deltas {
     /// The bytes of a sync: the sample against the last one the server decoded, when it is
     /// still kept, and the reports of the entities `simulated` that changed since then.
-    pub(crate) fn sync(
+    pub fn sync(
         &mut self,
         epoch: u64,
         sequence: u32,
@@ -99,7 +84,7 @@ impl Deltas {
 
     /// Read a view's bytes. An older view than the newest is still read (its samples are history).
     /// A view that cannot be read changes nothing.
-    pub(crate) fn view(&mut self, bytes: &[u8]) -> Result<Update, Error> {
+    pub fn view(&mut self, bytes: &[u8]) -> Result<Update, Error> {
         let view = state::View::decode(bytes, |number| self.views.get(number))?;
         let before = (view.base != 0)
             .then(|| self.views.get(view.base))
@@ -142,7 +127,7 @@ impl Deltas {
     /// Read the datagrams of views that came, oldest first. One that cannot be read (its
     /// baseline is gone, or it carries what this side refuses) is left out and adds one to
     /// `unread`.
-    pub(crate) fn read_all(&mut self, datagrams: Vec<Vec<u8>>, unread: &mut u64) -> Vec<Update> {
+    pub fn read_all(&mut self, datagrams: Vec<Vec<u8>>, unread: &mut u64) -> Vec<Update> {
         let mut updates = Vec::with_capacity(datagrams.len());
         for bytes in datagrams {
             match self.view(&bytes) {
@@ -154,115 +139,8 @@ impl Deltas {
     }
 
     /// The seat was taken back: the server kept none of this.
-    pub(crate) fn clear(&mut self) {
+    pub fn clear(&mut self) {
         *self = Self::default();
-    }
-}
-
-impl Connection {
-    /// The datagrams that arrived: answers to this game's syncs, kept until taken.
-    fn receive(&mut self, now: Instant) -> Result<(), Error> {
-        while let Some(bytes) = self.quic.try_recv_datagram().map_err(transport)? {
-            self.lane.incoming(&bytes, now)?;
-        }
-        Ok(())
-    }
-
-    /// Send this game's player's state (`pose`, numbered `sequence`, in the world of
-    /// `world_epoch`) and read the players near it: the views that arrived since the last call,
-    /// oldest first. Datagrams carry both, so an answer arrives later: a call may return none.
-    pub fn synchronize(
-        &mut self,
-        world_epoch: u64,
-        sequence: u32,
-        pose: Option<Transform>,
-    ) -> Result<Vec<Update>, Error> {
-        self.synchronize_with(world_epoch, sequence, pose, &[])
-    }
-
-    /// [`Connection::synchronize`] with the state of the entities this game simulates, as the
-    /// server last gave them to it (their generation): those that changed since the server last
-    /// confirmed a sync are sent, at most [`state::MAX_REPORTS`], in the order given.
-    pub fn synchronize_with(
-        &mut self,
-        world_epoch: u64,
-        sequence: u32,
-        pose: Option<Transform>,
-        simulated: &[entity::Report],
-    ) -> Result<Vec<Update>, Error> {
-        self.send_sync(world_epoch, sequence, pose, simulated)?;
-        Ok(self.views())
-    }
-
-    /// [`Connection::synchronize_with`], waiting up to `timeout` for the view that answers it
-    /// (a tool's or a test's: the game never waits). The sync goes as soon as the lane allows,
-    /// again if no answer came within a quarter of a second; the newest view is returned.
-    pub fn synchronize_waiting(
-        &mut self,
-        world_epoch: u64,
-        sequence: u32,
-        pose: Option<Transform>,
-        simulated: &[entity::Report],
-        timeout: Duration,
-    ) -> Result<Update, Error> {
-        let deadline = Instant::now() + timeout;
-        let mut again = Instant::now();
-        loop {
-            let now = Instant::now();
-            if now >= again {
-                if self.send_sync(world_epoch, sequence, pose, simulated)? {
-                    again = now + SYNC_AGAIN;
-                } else {
-                    again = now + SYNC_RETRY;
-                }
-            }
-            if let Some(update) = self.views().pop() {
-                return Ok(update);
-            }
-            if now >= deadline {
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "no view came").into());
-            }
-            match self.quic.recv_datagram(Some(again.min(deadline))) {
-                Ok(bytes) => self.lane.incoming(&bytes, Instant::now())?,
-                Err(error)
-                    if error.kind() == io::ErrorKind::TimedOut && Reason::of(&error).is_none() => {}
-                Err(error) => return Err(transport(error).into()),
-            }
-        }
-    }
-
-    /// Send this game's state as a sync datagram if the lane allows one now; whether it went.
-    fn send_sync(
-        &mut self,
-        world_epoch: u64,
-        sequence: u32,
-        pose: Option<Transform>,
-        simulated: &[entity::Report],
-    ) -> Result<bool, Error> {
-        if let Some(reason) = self.quic.closed() {
-            return Err(closed(reason));
-        }
-        let bytes = self.deltas.sync(world_epoch, sequence, pose, simulated);
-        let now = Instant::now();
-        self.receive(now)?;
-        let Some((number, datagram)) = self.lane.outgoing(datagram::MOTION, &bytes, now)? else {
-            return Ok(false);
-        };
-        self.quic.send_datagram(&datagram).map_err(transport)?;
-        self.lane.sent(datagram::MOTION, number, true, now);
-        Ok(true)
-    }
-
-    /// The views that arrived since the last call, oldest first.
-    fn views(&mut self) -> Vec<Update> {
-        let datagrams = self.lane.take();
-        self.deltas.read_all(datagrams, &mut self.unread_views)
-    }
-
-    /// The views from the server that could not be read, in all, since this connection was
-    /// made; it only grows. The game's log reports them.
-    pub fn skipped_views(&self) -> u64 {
-        self.unread_views
     }
 }
 

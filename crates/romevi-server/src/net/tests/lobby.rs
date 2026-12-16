@@ -267,10 +267,7 @@ fn only_games_in_free_roam_enter_the_world_and_stuck_ones_are_removed() {
 }
 
 /// What `listener` is pushed for `wait`, by event name (pings and packets are passed over).
-fn heard(
-    listener: &romevi_session::Listener,
-    wait: Duration,
-) -> Vec<romevi_session::resource::Event> {
+fn heard(listener: &romevi_link::Listener, wait: Duration) -> Vec<romevi_session::resource::Event> {
     let until = Instant::now() + wait;
     let mut heard = Vec::new();
     while let Some(left) = until.checked_duration_since(Instant::now()) {
@@ -285,7 +282,7 @@ fn heard(
 }
 
 /// The first event named `name` within 5 s.
-fn heard_one(listener: &romevi_session::Listener, name: &str) -> romevi_session::resource::Event {
+fn heard_one(listener: &romevi_link::Listener, name: &str) -> romevi_session::resource::Event {
     let until = Instant::now() + Duration::from_secs(5);
     loop {
         let left = until
@@ -353,7 +350,7 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
     std::thread::spawn(move || server.run());
 
     let mut game =
-        romevi_session::Connection::join_as(address, "root", "", Some(&ticket)).expect("joined");
+        romevi_link::Connection::join_as(address, "root", "", Some(&ticket)).expect("joined");
     let listener = game.listen().expect("push stream");
     // Loading: its story still runs, and no spawn comes.
     let early = heard(&listener, Duration::from_millis(1500));
@@ -855,10 +852,10 @@ fn open(
     server: &Server,
     link: &Arc<Link>,
 ) -> (
-    Wire<romevi_session::memory::Pipe>,
+    Wire<romevi_link::memory::Pipe>,
     thread::JoinHandle<Result<(), Error>>,
 ) {
-    let (ours, theirs) = romevi_session::memory::pipe();
+    let (ours, theirs) = romevi_link::memory::pipe();
     let (shared, link) = (Arc::clone(&server.shared), Arc::clone(link));
     let side = thread::spawn(move || shared.serve_wire(Wire::over(theirs)?, &link));
     (Wire::over(ours).unwrap(), side)

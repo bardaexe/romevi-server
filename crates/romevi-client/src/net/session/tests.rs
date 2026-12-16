@@ -4,7 +4,7 @@
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use romevi_session::quic::Trust;
+use romevi_link::quic::Trust;
 
 use crate::platform::launcher;
 use crate::platform::session::Session;

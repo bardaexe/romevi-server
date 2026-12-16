@@ -5,7 +5,8 @@
 //! a game joined over loopback (QUIC); and `Bucket.OnClosed` through the server's own resource worker.
 use crate::resources::host::Host;
 use crate::{Server, ServerOptions};
-use romevi_session::{Connection, Transform};
+use romevi_link::Connection;
+use romevi_session::Transform;
 use std::{
     path::PathBuf,
     sync::{

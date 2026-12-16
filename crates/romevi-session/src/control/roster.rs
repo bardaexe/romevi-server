@@ -3,8 +3,6 @@
 
 //! The roster as `STATE` carries it.
 
-use super::Connection;
-use super::requests::ask;
 use crate::{
     Error, MODE, PLAYER_CEILING, PLAYER_ROLE, Player, PlayerId, parse_field, validate_name,
 };
@@ -19,13 +17,6 @@ pub struct Snapshot {
     pub capacity: usize,
     /// In the order the frame lists them.
     pub players: Vec<Player>,
-}
-
-impl Connection {
-    /// The roster as the server has it now (`POLL`, answered `STATE`).
-    pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
-        parse_snapshot(&ask(&mut self.wire, "POLL")?)
-    }
 }
 
 /// Read a `STATE` frame (the answer to `POLL` and `INSPECT`), or the `ERROR` sent instead:

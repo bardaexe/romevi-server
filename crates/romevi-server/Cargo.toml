@@ -14,7 +14,8 @@ path = "src/bin/romevi-server/main.rs"
 
 # This crate is to leave for a private repository before the client is published, so nothing
 # on the client's side may depend on it. It takes romevi-session only for the wire format and
-# for the client connection its own tests drive.
+# for the server's QUIC stream as a wire (romevi-link), whose client connection its own tests
+# drive.
 [dependencies]
 anyhow.workspace = true
 thiserror.workspace = true
@@ -22,6 +23,7 @@ ed25519-dalek = "2"
 zeroize = "1"
 clap.workspace = true
 romevi-session.workspace = true
+romevi-link.workspace = true
 # The game's name hash (relationship groups) and, in tests, the natives table.
 romevi-natives.workspace = true
 romevi-quic = { workspace = true, features = ["server"] }

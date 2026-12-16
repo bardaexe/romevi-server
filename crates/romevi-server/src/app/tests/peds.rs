@@ -9,11 +9,12 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use romevi_link::Connection;
 use romevi_session::entity::{
     Body, EntityId, Kind, ObjectDetail, PackedBody, Report, Role, Task, object_flag, ped, ped_flag,
 };
 use romevi_session::packet::{Hit, ToServer};
-use romevi_session::{Connection, Pushed, Transform, Update};
+use romevi_session::{Pushed, Transform, Update};
 use serde_json::Value;
 
 use crate::{Server, ServerOptions};
@@ -29,7 +30,7 @@ fn pose(x: f32) -> Transform {
 }
 
 /// The next event named `name` on a push stream: its first argument.
-fn next(stream: &romevi_session::Listener, name: &str) -> Value {
+fn next(stream: &romevi_link::Listener, name: &str) -> Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))

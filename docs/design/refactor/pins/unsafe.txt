@@ -331,6 +331,7 @@ romevi-game: SAFETY: the title's own string assignment on the answer string, as 
 romevi-game: SAFETY: what the pointer held, with the UI runtime's own arguments.
 romevi-game: SAFETY: writable now, aligned (the caller's promise).
 romevi-game: SAFETY: writable now; see the caller's promise.
+romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-natives: blocks 20, unsafe fn 5, unsafe impl 1
 romevi-natives: SAFETY: 32 bytes of the arena, just handed out.
 romevi-natives: SAFETY: `args` is `CALL_CELLS` cells of the scratch, and `count` is below that.

@@ -8,10 +8,11 @@
 //! page being downloaded never holds up the game's requests, the server's pushes or the
 //! players' state. The server's packets all come this way (pushed, [`deliver`]), so the natives
 //! it runs here and their answers do too.
+use romevi_link::Connection;
+use romevi_link::nui_cache::{Page, UiCache};
 use romevi_session::{
-    Connection, Duplex, Error, Files,
+    Duplex, Error, Files,
     packet::{ToClient, ToServer},
-    resource::ui_cache::{Page, UiCache},
 };
 use std::{
     collections::BTreeMap,
@@ -464,8 +465,9 @@ pub fn deliver(packets: Vec<ToClient>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use romevi_link::memory;
     use romevi_session::{
-        VERSION, Wire, memory,
+        VERSION, Wire,
         resource::{hash, ui::UiIndex},
     };
 

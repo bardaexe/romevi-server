@@ -14,9 +14,10 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use romevi_link::Connection;
 use romevi_server::{Server, ServerOptions};
 use romevi_session::packet::{ToClient, ToServer};
-use romevi_session::{Connection, Pushed, Transform};
+use romevi_session::{Pushed, Transform};
 
 /// The game's motion rate (`romevi-client` session.rs).
 const SYNC_EVERY: Duration = Duration::from_millis(50);

@@ -1,6 +1,6 @@
 [package]
 name = "romevi-session"
-description = "Private multiplayer sessions: protocol and client (the server is romevi-server)"
+description = "Private multiplayer sessions: the protocol (the connection is romevi-link, the server romevi-server)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,8 +8,6 @@ license = "LicenseRef-ROMEVI-1.0"
 publish.workspace = true
 
 [dependencies]
-# The transport: QUIC connections, streams and datagrams.
-romevi-quic.workspace = true
 thiserror.workspace = true
 # Event tokens (padded) and discovery answers (unpadded), standard alphabet.
 base64 = "0.22"
@@ -22,8 +20,6 @@ serde_json = "1"
 # The game's name hash, for the bones' tests. Only a dev-dependency: romevi-natives itself
 # depends on this crate.
 romevi-natives.workspace = true
-# A server certificate for the tests' own QUIC servers.
-romevi-quic = { workspace = true, features = ["server"] }
 
 [lints]
 workspace = true

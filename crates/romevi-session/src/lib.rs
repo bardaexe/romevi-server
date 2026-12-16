@@ -4,24 +4,19 @@
 //! ROME VI's private session protocol, the client side.
 //!
 //! This crate holds the messages a game and a server exchange, their text and binary forms,
-//! and the game's [`Connection`] to one server. The client only reports what its game observes
-//! and applies what the server decides; it decides nothing on its own.
+//! and what they mean: no sockets, no threads, no statics. The game's connection that carries
+//! them is `romevi-link`'s. The client only reports what its game observes and applies what the
+//! server decides; it decides nothing on its own.
 //!
 //! The dedicated server and every rule it enforces live in `romevi-server`, which depends on
 //! this crate (never the other way round). The format functions here are public so the server
 //! can share them; they only check that a message is well formed, not whether it is allowed.
 
-/// The transport: QUIC connections, streams and datagrams, the server's key and how a game
-/// trusts it.
-pub use romevi_quic as quic;
-
 pub mod blast;
 pub mod bones;
-mod inspect;
-pub mod resource;
-pub use inspect::inspect;
 pub mod entity;
 mod motion;
+pub mod resource;
 pub use motion::{Action, Combat, DRIVER, Gait, MAX_SEAT, Motion, Ride, Transform, action};
 pub mod remote;
 pub mod state;
@@ -52,7 +47,7 @@ pub mod state;
 ///   server; what a game gets of a resource is its page.
 /// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
 ///
-/// The pages' files come on a stream of their own, the files stream ([`Connection::files`]):
+/// The pages' files come on a stream of their own, the files stream (`romevi_link::Connection::files`):
 /// `FILES 17` (the seat is the connection's), answered `FILES`, and then, one request at a time:
 ///
 /// - `UI <resource>`, answered `UI <size> <hash>`: the index of the resource's page
@@ -70,7 +65,7 @@ pub mod state;
 /// ([`state::View`]: the players and entities near it), in up to nine parts.
 ///
 /// What the server sends a player on its own comes on a second stream, the push stream
-/// ([`Connection::listen`]): `LISTEN 17` (the seat is the connection's), answered `LISTENING`,
+/// (`romevi_link::Connection::listen`): `LISTEN 17` (the seat is the connection's), answered `LISTENING`,
 /// and then, as soon as each is ready, `EVENTS <token>...` (resource events, oldest first, as
 /// [`resource::Event::token`] writes them) and `DATA <length>` followed by packets
 /// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes). A stream ends when
@@ -140,15 +135,12 @@ pub mod datagram;
 pub mod discovery;
 pub mod features;
 pub mod files;
-pub use files::{Files, FilesLink};
-pub mod memory;
+pub use files::Files;
 pub mod native_args;
 pub mod packet;
 pub mod push;
-pub use push::{Listener, Pushed};
-mod stream;
+pub use push::Pushed;
 mod wire;
-pub use stream::Stream;
 pub use wire::{Duplex, Wire};
 pub mod shared_world;
 pub mod ui;
@@ -159,13 +151,13 @@ mod ids;
 mod limits;
 mod validate;
 
-pub use control::{Connection, Snapshot, Update, connect, parse_snapshot};
+pub use control::{Deltas, Snapshot, Update, parse_joined, parse_snapshot};
 pub use error::Error;
 pub use ids::{Player, PlayerId};
-pub(crate) use limits::{CONNECT_TIMEOUT, FRAME_TIMEOUT};
 pub use limits::{
-    DEFAULT_ADDRESS, FRAME_LIMIT, FREE_ROAM, FREE_ROAM_WITHIN, MAX_DATA, MAX_PLAYERS, MODE,
-    PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
+    CONNECT_TIMEOUT, DEFAULT_ADDRESS, FRAME_LIMIT, FRAME_TIMEOUT, FREE_ROAM, FREE_ROAM_WITHIN,
+    MAX_DATA, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
 };
-pub(crate) use validate::key_word;
-pub use validate::{parse_field, validate_key, validate_name, validate_ticket};
+pub use validate::{
+    check_lease, check_token, key_word, parse_field, validate_key, validate_name, validate_ticket,
+};

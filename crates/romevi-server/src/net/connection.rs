@@ -4,8 +4,9 @@
 //! One QUIC connection and its streams: the [`Link`] they share, the seats' connections
 //! ([`Links`]), and the first line of a stream that names its conversation.
 use crate::{app::Hub, identity::token::key_matches, net::control::unspelled};
+use romevi_link::Stream;
 use romevi_quic::Close;
-use romevi_session::{Duplex, Error, PlayerId, Stream, VERSION, Wire};
+use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use std::{
     collections::{BTreeMap, HashMap},
     io,

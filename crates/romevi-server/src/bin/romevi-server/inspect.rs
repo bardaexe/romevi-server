@@ -15,7 +15,7 @@ pub(crate) fn inspect(server: SocketAddr, key: Option<Fingerprint>) -> Result<()
     } else {
         "requesting the player list"
     };
-    let snapshot = romevi_session::inspect(server, trust, "").context(context)?;
+    let snapshot = romevi_link::inspect(server, trust, "").context(context)?;
     println!("{}/{} connected", snapshot.players.len(), snapshot.capacity);
     for player in &snapshot.players {
         let mut line = format!("{}  {}", player.id, player.name);

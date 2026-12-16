@@ -3,12 +3,12 @@
 
 //! Pages kept on the player's disk: every file under its content hash, shared by all the
 //! resources of a server, downloaded once.
-use super::{
+use romevi_session::resource::{
     hash,
     ui::{self, UiEntry, UiIndex},
     validate_hash, validate_name,
 };
-use crate::{Duplex, Error, files::Files};
+use romevi_session::{Duplex, Error, Files};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,

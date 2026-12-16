@@ -5,14 +5,17 @@
 
 use super::Connection;
 use crate::{
-    CONNECT_TIMEOUT, Error, FREE_ROAM, Files, FilesLink, Listener, Stream, Wire,
+    FilesLink, Listener, Stream,
     error::{closed, transport},
-    packet, quic,
+    quic,
+};
+use romevi_session::{
+    CONNECT_TIMEOUT, Error, FREE_ROAM, Files, Snapshot, Wire, packet, parse_snapshot,
 };
 use std::time::Instant;
 
 /// Write a request on a control stream and read the server's answer to it.
-pub(super) fn ask(wire: &mut Wire<Stream>, request: &str) -> Result<String, Error> {
+pub(crate) fn ask(wire: &mut Wire<Stream>, request: &str) -> Result<String, Error> {
     wire.write(request)?;
     wire.read()
 }
@@ -109,5 +112,12 @@ impl Connection {
         Err(frame
             .strip_prefix("ERROR ")
             .map_or(Error::BadFrame, Error::from_code))
+    }
+}
+
+impl Connection {
+    /// The roster as the server has it now (`POLL`, answered `STATE`).
+    pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
+        parse_snapshot(&ask(&mut self.wire, "POLL")?)
     }
 }

@@ -1,0 +1,36 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! A game's link to one server: the QUIC connection ([`Connection`]), its control, push and
+//! files streams, the datagram lane, and the in-memory pipe the tests use in place of a stream.
+//!
+//! What travels on the link (frames, packets, deltas, and what each means) is
+//! `romevi-session`'s; this crate only carries it. A page host reads pages through the session
+//! crate alone and never opens a socket.
+
+/// The transport: QUIC connections, streams and datagrams, the server's key and how a game
+/// trusts it.
+pub use romevi_quic as quic;
+
+mod connect;
+mod connection;
+pub mod discovery;
+pub mod error;
+mod files;
+mod inspect;
+pub mod memory;
+pub mod nui_cache;
+mod push;
+mod stream;
+
+pub use connect::connect;
+pub use connection::Connection;
+pub use files::FilesLink;
+pub use inspect::inspect;
+pub use push::Listener;
+pub use stream::Stream;
+
+#[cfg(test)]
+mod datagram_tests;
+#[cfg(test)]
+mod wire_tests;

@@ -4,9 +4,10 @@
 //! A headless client against a real server on a loopback socket: a server script runs game
 //! natives in one player's game and gets back what they returned.
 
+use romevi_link::{Connection, Listener};
 use romevi_server::{Server, ServerOptions};
 use romevi_session::{
-    Connection, Listener, Pushed,
+    Pushed,
     packet::{ToClient, ToServer},
 };
 use serde_json::json;

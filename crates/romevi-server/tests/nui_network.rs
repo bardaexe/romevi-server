@@ -5,11 +5,12 @@
 //! downloaded on the files stream and cached by hash, the server talks to it and it calls the
 //! server back.
 
+use romevi_link::nui_cache::UiCache;
+use romevi_link::{Connection, Listener};
 use romevi_server::{Server, ServerOptions};
 use romevi_session::{
-    Connection, Error, Listener, Pushed,
+    Error, Pushed,
     packet::{ToClient, ToServer},
-    resource::ui_cache::UiCache,
 };
 use serde_json::json;
 use std::{

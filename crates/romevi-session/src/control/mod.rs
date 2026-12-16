@@ -1,14 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A game's seat on one server: joining, the roster, its requests on the control stream, and
-//! the players' state on the datagram lane.
+//! What a game's seat on one server reads: the answer to joining, the roster, and the players'
+//! state on the datagram lane with the deltas it builds on. The connection that asks for them is
+//! `romevi_link::Connection`.
 
 mod join;
-mod requests;
 mod roster;
 mod sync;
 
-pub use join::{Connection, connect};
+pub use join::parse_joined;
 pub use roster::{Snapshot, parse_snapshot};
-pub use sync::Update;
+pub use sync::{Deltas, Update};

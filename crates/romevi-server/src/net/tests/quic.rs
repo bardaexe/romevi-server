@@ -4,8 +4,9 @@
 //! Server and game end to end over QUIC: on loopback, and on an in-memory network that loses
 //! and reorders.
 use super::*;
+use romevi_link::Connection;
 use romevi_quic::{Conditions, MemoryNetwork, Reason, Trust};
-use romevi_session::{Connection, Pushed, Transform};
+use romevi_session::{Pushed, Transform};
 
 const WAIT: Duration = Duration::from_secs(5);
 
@@ -94,11 +95,11 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
     assert!(voice.exchange(None).is_ok());
     // A look at the server, from a connection of its own, pinned to the server's key.
     let address = server.local_addr().unwrap();
-    let snapshot = romevi_session::inspect(address, Trust::Key(server.server_key()), "").unwrap();
+    let snapshot = romevi_link::inspect(address, Trust::Key(server.server_key()), "").unwrap();
     assert_eq!(snapshot.players.len(), 2);
     // And the server says what it is.
     let answer =
-        romevi_session::discovery::exchange(address, Trust::Key(server.server_key()), "PUBLIC 1")
+        romevi_link::discovery::exchange(address, Trust::Key(server.server_key()), "PUBLIC 1")
             .unwrap();
     assert!(answer.starts_with("SERVER 1 "), "{answer}");
 }
@@ -126,8 +127,8 @@ fn a_game_with_the_wrong_key_sends_nothing() {
 fn another_version_and_a_full_server_are_refused() {
     let server = serve(2);
     let address = server.local_addr().unwrap();
-    let quic = romevi_session::connect(address, Trust::Loopback).unwrap();
-    let mut wire = Wire::over(romevi_session::Stream::from(quic.open_bi(None).unwrap())).unwrap();
+    let quic = romevi_link::connect(address, Trust::Loopback).unwrap();
+    let mut wire = Wire::over(romevi_link::Stream::from(quic.open_bi(None).unwrap())).unwrap();
     wire.write(&format!("JOIN 16 {PLAYER_ROLE} old -")).unwrap();
     assert_eq!(wire.read().unwrap(), "ERROR version");
     let _a = Connection::join(address, "a", "").unwrap();
@@ -305,7 +306,7 @@ fn a_server_back_with_a_new_key_is_not_resumed() {
 #[test]
 fn the_ninth_stream_of_a_connection_waits() {
     let server = serve(4);
-    let quic = romevi_session::connect(server.local_addr().unwrap(), Trust::Loopback).unwrap();
+    let quic = romevi_link::connect(server.local_addr().unwrap(), Trust::Loopback).unwrap();
     let open: Vec<_> = (0..8)
         .map(|_| quic.open_bi(Some(Instant::now() + WAIT)).unwrap())
         .collect();
@@ -376,13 +377,13 @@ fn a_launcher_asks_signs_in_and_holds_its_lease_on_one_connection() {
     // The launcher opens PUBLIC, AUTH and LAUNCHER as streams of one connection, and keeps the
     // lease's stream open while it lives.
     let server = serve(4);
-    let quic = romevi_session::connect(
+    let quic = romevi_link::connect(
         server.local_addr().unwrap(),
         Trust::Key(server.server_key()),
     )
     .unwrap();
     let ask = |line: &str| {
-        let mut wire = Wire::over(romevi_session::Stream::from(
+        let mut wire = Wire::over(romevi_link::Stream::from(
             quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
         ))
         .unwrap();
@@ -423,7 +424,7 @@ fn noise(size: usize) -> Vec<u8> {
 fn waits(
     server: &Server,
     game: &mut Connection,
-    pushed: &romevi_session::Listener,
+    pushed: &romevi_link::Listener,
     rounds: u32,
     first_sequence: u32,
 ) -> [Duration; 3] {
@@ -526,10 +527,10 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
     let address = server.local_addr().unwrap();
     let name = serve_blob(&server, noise(3 * romevi_session::resource::ui::BLOB_CHUNK));
     // A connection without a seat has no files.
-    let stranger = romevi_session::connect(address, Trust::Loopback).unwrap();
+    let stranger = romevi_link::connect(address, Trust::Loopback).unwrap();
     let open = |quic: &romevi_quic::Connection| {
         romevi_session::Files::over(
-            Wire::over(romevi_session::Stream::from(
+            Wire::over(romevi_link::Stream::from(
                 quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
             ))
             .unwrap(),
@@ -538,8 +539,8 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
     assert!(matches!(open(&stranger), Err(Error::Key)));
 
     // A game's control stream, by hand: page files are not asked for there any more.
-    let quic = romevi_session::connect(address, Trust::Loopback).unwrap();
-    let mut control = Wire::over(romevi_session::Stream::from(
+    let quic = romevi_link::connect(address, Trust::Loopback).unwrap();
+    let mut control = Wire::over(romevi_link::Stream::from(
         quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
     ))
     .unwrap();
@@ -558,7 +559,7 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
         ("FILES 16", "ERROR version"),
         ("FILES 18 x", "ERROR bad-frame"),
     ] {
-        let mut wire = Wire::over(romevi_session::Stream::from(
+        let mut wire = Wire::over(romevi_link::Stream::from(
             quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
         ))
         .unwrap();

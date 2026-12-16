@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::Connection;
+use romevi_link::Connection;
 
 use crate::platform::session::{Session, clock};
 
