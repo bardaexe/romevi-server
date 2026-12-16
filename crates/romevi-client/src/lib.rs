@@ -18,7 +18,6 @@ mod notice;
 pub mod nui;
 mod objects;
 mod pages;
-mod peds;
 mod places;
 pub mod platform;
 mod profile_prompt;

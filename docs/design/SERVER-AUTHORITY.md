@@ -391,7 +391,7 @@ says when it ended (`ped.task`). Relationship groups are a server table pushed t
 (`romevi:relationships`). Pickups go through the cancellable decision flow (`Pending::Pickup`,
 `world/objects/`): checked, put to resources, checked again, first taker wins, respawned or removed.
 A resource's peds and objects leave when it stops; limits per resource are convars. In the game
-(`peds.rs`, `objects.rs`): copies, tasks, reports, the hooks' policy extended with the peds this
+(`world/peds/`, `objects.rs`): copies, tasks, reports, the hooks' policy extended with the peds this
 game simulates (`Policy::set_simulated_peds`), door locks and pickup claims. Not done: weapons
 given to peds, animations by name and adding relationship groups in the game (no usable native
 traced); shared ambient population (phase 5).

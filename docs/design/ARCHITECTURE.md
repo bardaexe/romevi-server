@@ -259,6 +259,13 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/vehicles.rs` (`RELEASED_WITHIN`, `tick`, `advance`, `leave_bucket`, `left_behind`, `carry_out`) | `romevi-client/src/world/vehicles/tick.rs` |
 | `romevi-client/src/vehicles.rs` (`PROPOSE_AGAIN`, `ASK_AGAIN`, `OUT_FOR`, `seat`) | `romevi-client/src/world/vehicles/seat.rs` |
 | `romevi-client/src/vehicles.rs` (tests) | `romevi-client/src/world/vehicles/tests.rs` |
+| `romevi-client/src/peds.rs` (module doc) | `romevi-client/src/world/peds/mod.rs` (`crate::world::peds::{tick, orders, requests, reports, clear, adopt, damaged}`) |
+| `romevi-client/src/peds.rs` (`RELATIONSHIPS`, `Relations`, `read_relations`, `orders`, `requests`, `reports`, `clear`) | `romevi-client/src/world/peds/orders.rs` |
+| `romevi-client/src/peds.rs` (`Copy`, `Armed`, `Peds`, `PEDS`, `publish`, `adopt`, `damaged`, `kill`, `record`, `state`) | `romevi-client/src/world/peds/copies.rs` |
+| `romevi-client/src/peds.rs` (`ARRIVED`, `SETTLE`, `GO_TO_TASK`, `NO_TASK`, `target`, `start`, `animation`, `animate`, `ended`) | `romevi-client/src/world/peds/tasks.rs` |
+| `romevi-client/src/peds.rs` (`GIVES_PER_FRAME`, `select`, `arm`, `apply`) | `romevi-client/src/world/peds/detail.rs` |
+| `romevi-client/src/peds.rs` (`tick`, `advance`) | `romevi-client/src/world/peds/tick.rs` |
+| `romevi-client/src/peds.rs` (tests) | `romevi-client/src/world/peds/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

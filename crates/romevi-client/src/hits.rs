@@ -21,7 +21,7 @@
 //!   that started here, naming the shared vehicles this game simulates by the server's id; the
 //!   local player's explosion and fire damage is withheld, the server's to decide (phase 3).
 //!
-//! Shared peds (phase 4, `crate::peds`): the copies of those another game simulates are
+//! Shared peds (phase 4, `crate::world::peds`): the copies of those another game simulates are
 //! stand-ins too; the damage the local player does to a shared ped, and the damage a ped this
 //! game simulates does to the local player, a stand-in or a shared ped, is withheld and becomes
 //! a report, the ped's naming it as its shooter (claimed by this game, which simulates it).

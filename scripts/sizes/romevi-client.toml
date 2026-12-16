@@ -131,24 +131,6 @@ size = 74
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/peds.rs"
-what = "file"
-size = 749
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/peds.rs"
-what = "fn advance"
-size = 253
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/peds.rs"
-what = "fn start"
-size = 91
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/places.rs"
 what = "file"
 size = 651
@@ -248,6 +230,18 @@ reason = "today"
 path = "crates/romevi-client/src/world/others/follow.rs"
 what = "fn follow"
 size = 129
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/peds/tasks.rs"
+what = "fn start"
+size = 91
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/peds/tick.rs"
+what = "fn advance"
+size = 253
 reason = "today"
 
 [[exception]]

@@ -211,7 +211,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                     .map_or(Value::Null, crate::game::entity);
                 if let Some(ped) = EntityId::new(target.get()) {
                     // A shared ped: its health in this game's copy.
-                    crate::peds::damaged(game, ped, health, dead, &killer);
+                    crate::world::peds::damaged(game, ped, health, dead, &killer);
                     if attacker == me && damage > 0.0 {
                         telemetry::record(Record::Damage {
                             given: true,

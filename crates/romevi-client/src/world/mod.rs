@@ -5,6 +5,7 @@
 //! settings ([`spawn`]), and the shared entities' copies by feature.
 
 pub(crate) mod others;
+pub(crate) mod peds;
 pub(crate) mod registry;
 pub(crate) mod spawn;
 pub(crate) mod vehicles;

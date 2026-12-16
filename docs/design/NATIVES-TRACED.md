@@ -3,7 +3,7 @@
 The natives the shared world's peds, objects and doors use, traced in the game executable:
 each handler's address, what it calls, and how it reads its argument cells. The table
 (`crates/romevi-session/data/natives.tsv`) marks these rows `traced`; the call sites are
-`crates/romevi-client/src/peds.rs` and `objects.rs`.
+`crates/romevi-client/src/world/peds/` and `objects.rs`.
 
 Build: `game_scarlett_master.exe`, Xbox Series build 1.0.2.1. Offsets are from the image base
 (`0x140000000` in the file).
@@ -223,7 +223,7 @@ An animation shows under `GET_SCRIPT_TASK_STATUS(ped, 0x97)`, or `0x98` when sec
 
 ## What the call sites do now
 
-- `peds.rs`:
+- `world/peds/`:
   - Each group in the server's relationship table (`groups`) is added with
     `ADD_RELATIONSHIP_GROUP` before the relations are set.
   - A ped's own group is added before `SET_PED_RELATIONSHIP_GROUP_HASH`, so a ped that arrives

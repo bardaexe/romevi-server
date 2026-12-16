@@ -74,7 +74,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         .cloned()
         .collect();
     crate::world::vehicles::tick(&game, me, session.in_world(), &vehicles, reading.as_ref());
-    crate::peds::tick(&game, me, session.in_world(), &entities);
+    crate::world::peds::tick(&game, me, session.in_world(), &entities);
     crate::objects::tick(&game, me, session.in_world(), &entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = settings::guests() && session.in_world();

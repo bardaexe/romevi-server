@@ -407,7 +407,7 @@ impl Session {
             // With it, the state of the shared vehicles this game simulates.
             let simulated = if pose.is_some() {
                 let mut reports = crate::world::vehicles::reports();
-                reports.extend(crate::peds::reports());
+                reports.extend(crate::world::peds::reports());
                 reports.extend(crate::objects::reports());
                 // A sync carries at most `MAX_REPORTS`: more take turns.
                 let limit = romevi_session::state::MAX_REPORTS;
@@ -454,7 +454,7 @@ impl Session {
                     crate::world::spawn::clear();
                     crate::fight::clear();
                     crate::world::vehicles::clear();
-                    crate::peds::clear();
+                    crate::world::peds::clear();
                     crate::objects::clear();
                     crate::streets::clear();
                     crate::ui::clear();
@@ -625,7 +625,7 @@ fn turn(
     crate::world::spawn::orders(events);
     crate::fight::orders(events);
     crate::world::vehicles::orders(events);
-    crate::peds::orders(events);
+    crate::world::peds::orders(events);
     crate::objects::orders(events);
     crate::streets::orders(events);
     crate::blasts::orders(events);
@@ -643,7 +643,7 @@ fn turn(
     }
     // Seats and vehicles this game asks for, the peds' tasks that ended here, pickups.
     let mut asked = crate::world::vehicles::requests();
-    asked.extend(crate::peds::requests());
+    asked.extend(crate::world::peds::requests());
     asked.extend(crate::objects::requests());
     asked.extend(crate::streets::requests());
     // What the player did with the game's UI for resources.

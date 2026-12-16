@@ -407,7 +407,7 @@ pub(crate) fn tick(
             streets.dressing.dressed.insert(id, own.guid);
             match own.kind {
                 Kind::Vehicle => crate::world::vehicles::adopt(game, id, own.guid, own.model),
-                _ => crate::peds::adopt(game, id, own.guid, own.model),
+                _ => crate::world::peds::adopt(game, id, own.guid, own.model),
             };
         } else if now.saturating_duration_since(own.since) > LISTED_WITHIN {
             delete(game, streets, own.handle, own.guid, now);
