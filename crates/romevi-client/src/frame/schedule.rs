@@ -63,12 +63,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         reading.as_ref(),
         population.as_ref(),
     );
-    let vehicles: Vec<_> = entities
-        .iter()
-        .filter(|e| e.kind == romevi_session::entity::Kind::Vehicle)
-        .cloned()
-        .collect();
-    crate::world::vehicles::tick(&game, me, view.in_world, &vehicles, reading.as_ref());
+    crate::world::vehicles::tick(&game, me, view.in_world, entities, reading.as_ref());
     crate::world::peds::tick(&game, me, view.in_world, entities);
     crate::world::objects::tick(&game, me, view.in_world, entities, reading.as_ref());
     // The other players near this one, as stand-ins.

@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::EntityId;
+use romevi_session::entity::{Body, Detail, ENTITY_BASE, EntityId, Kind, Shared};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
@@ -11,7 +11,7 @@ use crate::game::making;
 
 use super::copies::{Copy, Vehicles};
 use super::orders::{Order, PROPOSAL, SEAT, SEAT_ORDER, read};
-use super::tick::left_behind;
+use super::tick::{left_behind, vehicles_of};
 
 #[test]
 fn the_server_s_answers_and_orders_are_read_and_nothing_else() {
@@ -94,4 +94,43 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
     assert!(!vehicles.kept.contains(&0x20));
     assert!(vehicles.kept.contains(&0x10) && vehicles.kept.contains(&0x30));
     assert!(vehicles.released.is_empty());
+}
+
+/// A shared entity of `kind`, the `n`th.
+fn shared(n: u32, kind: Kind) -> Shared {
+    Shared {
+        id: EntityId::new(u64::from(ENTITY_BASE + n)).unwrap(),
+        kind,
+        model: u64::from(n),
+        body: Body::at([n as f32, 0.0, 0.0], 0.0),
+        simulator: None,
+        generation: 1,
+        seats: Vec::new(),
+        street: false,
+        detail: Detail::None,
+    }
+}
+
+/// The vehicles read in place from every shared entity are the list the frame used to filter
+/// and clone for them: the same items, in the same order.
+#[test]
+fn the_vehicles_are_read_in_place_from_every_shared_entity() {
+    let entities = [
+        shared(1, Kind::Ped),
+        shared(2, Kind::Vehicle),
+        shared(3, Kind::Object),
+        shared(4, Kind::Vehicle),
+        shared(5, Kind::Vehicle),
+        shared(6, Kind::Ped),
+    ];
+    // The frame's old list, kept here as the reference.
+    let filtered: Vec<Shared> = entities
+        .iter()
+        .filter(|e| e.kind == Kind::Vehicle)
+        .cloned()
+        .collect();
+    let in_place: Vec<&Shared> = vehicles_of(&entities).collect();
+    assert_eq!(in_place, filtered.iter().collect::<Vec<_>>());
+    assert_eq!(in_place.len(), 3);
+    assert!(vehicles_of(&[shared(7, Kind::Ped)]).next().is_none());
 }
