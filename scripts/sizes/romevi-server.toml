@@ -164,12 +164,6 @@ size = 91
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/host.rs"
-what = "fn with_assets"
-size = 1695
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/players.rs"
 what = "fn money"
 size = 87

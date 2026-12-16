@@ -145,6 +145,26 @@ def test_spans(masked: str) -> list[tuple[int, int]]:
             break
         brace = masked.find("{", j)
         semi = masked.find(";", j)
+        # A field or an argument under the attribute (`#[cfg(test)] printed: Vec::new(),`)
+        # ends at its comma.
+        comma, depth = -1, 0
+        item = re.match(r"(?:pub\b|fn\b|mod\b|impl\b|use\b|struct\b|enum\b|const\b|static\b|type\b|trait\b|unsafe\b|async\b|extern\b|macro_rules!)", masked[j:])
+        if re.match(r"pub(?:\([^)]*\))?\s+[A-Za-z_][A-Za-z0-9_]*\s*:", masked[j:]):
+            item = None  # a field: `#[cfg(test)] pub(super) printed: Vec<..>,`
+        for k in range(j, len(masked) if item is None else j):
+            ch = masked[k]
+            if ch in "([":
+                depth += 1
+            elif ch in ")]":
+                depth -= 1
+            elif depth == 0 and ch in "{;":
+                break
+            elif depth == 0 and ch == ",":
+                comma = k
+                break
+        if comma >= 0:
+            spans.append((m.start(), comma + 1))
+            continue
         if semi >= 0 and (brace < 0 or semi < brace):
             spans.append((m.start(), semi + 1))
             continue
