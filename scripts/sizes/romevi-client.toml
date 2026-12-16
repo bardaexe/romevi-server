@@ -19,7 +19,7 @@ reason = "today"
 path = "crates/romevi-client/src/frame/schedule.rs"
 what = "fn tick"
 size = 83
-reason = "today"
+reason = "the per-frame order, in one place and pinned (docs/design/refactor/pins/frame.txt)"
 
 [[exception]]
 path = "crates/romevi-client/src/game/local.rs"
@@ -91,7 +91,7 @@ reason = "today"
 path = "crates/romevi-client/src/world/places/holds.rs"
 what = "fn holds"
 size = 156
-reason = "today"
+reason = "one pass over the holders, each held or let go in the same frame; its steps share the pass's state"
 
 [[exception]]
 path = "crates/romevi-client/src/world/spawn/environment.rs"

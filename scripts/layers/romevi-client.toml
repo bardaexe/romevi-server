@@ -7,7 +7,10 @@
 uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi-session", "romevi-link", "romevi-nui", "romevi-script-loader"]
 
 [modules]
-platform = []
+# Exception: settings.rs lists every setting with its default, the game UI's
+# `gameui::POSITION_PROMPTS` among them; that name is defined in gameui/mod.rs, a GPL file that
+# may not be edited, so platform names it there.
+platform = ["gameui"]
 game = ["platform"]
 natives = ["platform", "game", "world/registry"]
 # world/mod.rs alone (every feature under it is its own unit): the session's lists (`orders`,
@@ -21,14 +24,26 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/vehicles" = ["platform", "game", "world/registry"]
 "world/peds" = ["platform", "game", "world/registry"]
 "world/objects" = ["platform", "game", "world/registry"]
-"world/streets" = ["platform", "game", "world/registry"]
+# Exception: the street population adopts the game's own cars and peds as shared vehicles and
+# peds (`vehicles::adopt`, `peds::adopt`) and reads a vehicle's state and whether it is parked
+# (`vehicles::state`, `vehicles::parked`): those copies are the vehicles' and peds' to keep.
+"world/streets" = ["platform", "game", "world/registry", "world/vehicles", "world/peds"]
 "world/places" = ["platform", "game", "world/registry"]
 "world/indoors" = ["platform", "game", "world/registry"]
-combat = ["platform", "game", "world/registry"]
-ingame = ["platform", "game", "world/registry"]
-gameui = ["platform", "game", "world/registry"]
+# Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
+# (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.
+combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
+# Exception: a page's callback taken by an in-game function is answered to the page by the
+# mailbox (`pages::host::deliver`, `pages::host::fail`).
+ingame = ["platform", "game", "world/registry", "pages"]
+# Exception: gameui/mod.rs (GPL, not edited) asks the key prompts whether the game's own UI is
+# up (`prompts::native_ui`).
+gameui = ["platform", "game", "world/registry", "prompts"]
 prompts = ["platform", "game", "world/registry"]
-pages = ["platform", "ingame", "prompts"]
+# Exception: pages/files.rs routes what the server pushes (`deliver`): natives to run to the
+# natives' queue (`natives::request`), the game UI's words to the game UI (`gameui::deliver`);
+# it also sends the natives' answers back and clears their queue after a reconnect.
+pages = ["platform", "ingame", "prompts", "natives", "gameui"]
 net = ["platform", "world!", "combat!", "pages!", "gameui!"]
 frame = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net"]
 attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame"]
@@ -47,15 +62,6 @@ words = ["env::var", "env::var_os"]
 crates = [
 ]
 edges = [
-    "combat -> world/others",
-    "combat -> world/peds",
-    "gameui -> prompts",
-    "ingame -> pages",
-    "pages -> gameui",
-    "pages -> natives",
-    "platform -> gameui",
-    "world/streets -> world/peds",
-    "world/streets -> world/vehicles",
 ]
 forbidden = [
 ]

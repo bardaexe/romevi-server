@@ -151,16 +151,21 @@ src/
 
 | Module | May use |
 |---|---|
-| `platform` | nothing of the crate |
+| `platform` | nothing of the crate (exception: `settings.rs` names the GPL game UI's setting `gameui::POSITION_PROMPTS`) |
 | `game` | `platform` |
 | `natives` | `platform`, `game`, `world::registry` |
-| `world` | `platform`, `game`; across its features only `registry`; `mod.rs` (the session's lists) also the steps of `combat` and `gameui` it calls in their old order |
-| `combat` | `platform`, `game`, `world::registry` |
-| `ingame`, `gameui`, `prompts` | `platform`, `game`, `world::registry` |
-| `pages` | `platform`, `ingame`, `prompts` |
+| `world` | `platform`, `game`; across its features only `registry` (exception: `streets` adopts and reads `vehicles` and `peds`); `mod.rs` (the session's lists) also the steps of `combat` and `gameui` it calls in their old order |
+| `combat` | `platform`, `game`, `world::registry` (exception: the fight tells `world::others` a death and `world::peds` damage) |
+| `ingame` | `platform`, `game`, `world::registry` (exception: the mailbox answers pages through `pages::host`) |
+| `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
+| `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
 | `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui` |
 | `frame` | everything above |
 | `attach` | everything |
+
+Each exception is written in `scripts/layers/romevi-client.toml` with its reason; removing one
+means changing which side calls which, a change of behaviour, so they stay until such a change is
+made for its own sake.
 
 `std::env::var` is read only in `platform/settings.rs`, `platform/launcher.rs` and `attach/`. The
 order of the per-frame steps (streets before vehicles before peds before objects before others;
