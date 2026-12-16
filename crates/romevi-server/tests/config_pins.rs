@@ -13,7 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
-use romevi_server::config::Settings;
+use romevi_server::{config::Settings, console::REGISTRY};
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -81,7 +81,7 @@ fn the_starter_files_read_as_pinned() {
         );
     }
 
-    let mut settings = Settings::load(&folder.join("server.cfg")).unwrap();
+    let mut settings = Settings::load(&folder.join("server.cfg"), &REGISTRY).unwrap();
     let root = folder.canonicalize().unwrap();
     assert_eq!(settings.config_directory, root);
     for path in [

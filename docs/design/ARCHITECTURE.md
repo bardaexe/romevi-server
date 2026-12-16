@@ -50,9 +50,12 @@ src/
   lib.rs              the module list and the public names
   bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs
   log.rs
-  config/             server.cfg: registry.rs (every command and setting, the one table),
-                      reader.rs, tokenize.rs, values.rs, retired.rs
-  store/              what is on disk: accounts, bans, world, money, scripts
+  config/             server.cfg: registry.rs (what a command and a setting are, the
+                      Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
+                      retired.rs
+  store/              what is on disk: accounts, bans, world, scripts (the money store
+                      stays in app/money: it keeps world::money's types, and store may not
+                      use world)
   world/              the rules. Pure: no locks, threads, clocks, sockets
     mod.rs            World: the one owner of everything below
     decisions.rs      what a rule returns: orders to games, notices for hooks, removals
@@ -89,9 +92,14 @@ let decisions = hub.world(|world| world.something(args, now));
 hub.dispatch(decisions);
 ```
 
-A setting is declared by the module that owns it as a `config::Setting` value and listed once in
-`config/registry.rs`; the reader, the console's `set`, `Server.GetSetting` and the reference read
-that list.
+A setting is declared by the module that owns it as a `config::Setting` value (the world's
+parts, listed once in `world/settings.rs`; voice; the license lease; the log's level in
+`config/registry.rs`), and `app/registry.rs` names each module's list once. A command is one
+`config::Command` in the table of its group under `console/commands/` (the lines read at start
+only are `config::registry::START`). `console::REGISTRY` puts the tables and the settings in the
+one `config::Registry`; the reader of server.cfg is given it (so `config` knows no feature), and
+the console's `set`, `exec` and completion, `Server.GetSetting` (from `world::SETTINGS`) and the
+reference read it.
 
 ### Layers (lowest first; a module may use only the ones named)
 
@@ -217,8 +225,9 @@ the test's own write switch), and the commit message says why.
 - **A class of the script API**: `romevi-script/src/api/<class>.lua`, `<class>.api.toml`,
   `<class>.examples.toml`; its Rust side, if any, in `romevi-script/src/classes/<class>.rs`; its
   server side in `romevi-server/src/resources/api/<class>.rs`. The stems match (checked).
-- **A setting**: a `config::Setting` value in the module that owns it, listed in
-  `config/registry.rs`. The console, `Server.GetSetting`, the reference and the docs follow.
+- **A setting**: a `config::Setting` value in the module that owns it, in its module's list
+  (`world/settings.rs` for the world's parts; `app/registry.rs` names each module's list). The
+  reader, the console, `Server.GetSetting`, the reference and the docs follow.
 - **A console command**: one entry in the table of its group under `console/commands/`.
 - **An order from the server to a game**: one variant of the order enum in `romevi-session`; both
   sides match on it.
@@ -421,6 +430,49 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/features.rs` | `src/world/features.rs` |
 | `romevi-server/src/app/hub.rs`: the fields `rules`, `blasts`, `relations`, `street_models` (each its own lock) | `World::{fight_rules, blasts, relations, street_models}`, under the world's one lock |
 | `romevi-server/src/app/hub.rs`: the field `world` (the world database) | `Hub::world_store`; `Hub::world` is the world's lock |
+| `romevi-server/src/config.rs` (module doc, `Settings`, `initialize`, `load`, `listen`) | `src/config/mod.rs` |
+| `romevi-server/src/config.rs` (the limits, `Settings::{directive, file, lines, start, permission, block_name}`, `endpoint`) | `src/config/reader.rs` |
+| `romevi-server/src/config.rs` (`moved_to_portal`) | `src/config/retired.rs` |
+| `romevi-server/src/config.rs` (tests) | `src/config/tests.rs` |
+| `romevi-server/src/console.rs` (module doc, `Quit`, `Flow`, the `impl Server`, `Handle`, `plain`, `restore_terminal`) | `src/console/mod.rs` |
+| `romevi-server/src/console.rs` (the colours, `paint`, `say`, `fail`, `done`, `heading`) | `src/console/paint.rs` |
+| `romevi-server/src/console.rs` (`spec_of`, `execute`, `forward`, `player_here`, `command_names`, `closest`, `distance`) | `src/console/exec.rs` |
+| `romevi-server/src/console.rs` (`Builtin`, `builtins`, `builtin`, `run`) | `src/console/commands/mod.rs` |
+| `romevi-server/src/console.rs` (`help`, `status`, `verbosity`, `exec`, `START_ONLY`) | `src/console/commands/server.rs` |
+| `romevi-server/src/console.rs` (`players`, `admins`, `admin`) | `src/console/commands/players.rs` |
+| `romevi-server/src/console.rs` (`permission`, `list_aces`, `list_principals`, `test_ace`) | `src/console/commands/permissions.rs` |
+| `romevi-server/src/console.rs` (`resources`) | `src/console/commands/resources.rs` |
+| `romevi-server/src/console.rs` (`RESTART_SETTINGS`, `hostname`, `slots`, `voice`, `set`, `unset`, `shown`) | `src/console/commands/settings.rs` |
+| `romevi-server/src/console.rs` (tests) | `src/console/tests.rs` |
+| `romevi-server/src/config/values.rs`: `Takes`, `check_world_setting` | `src/config/registry.rs` (`config::Takes`, `Setting::check`) |
+| `romevi-server/src/config/values.rs`: `WORLD_SETTINGS`, `world_setting` | each owner's `SETTINGS` (`world/service.rs`, `world/fights`, `world/entities` (`LIFETIME_SETTINGS`, `LIMIT_SETTINGS`), `world/buckets`, `world/streets`, `world/features.rs`, `world/money/settings.rs`, `world/gameui`), listed once in `src/world/settings.rs` (`world::SETTINGS`, `world::default_of`) |
+| `romevi-server/src/config/values.rs` (the retired names in `setting`), `config/retired.rs` `moved_to_portal` | `src/config/retired.rs` (`COMMANDS`, `SETTINGS`: each with its note or refusal) |
+| `romevi-server/src/console/commands/mod.rs`: `builtins` (one 431-line list), `param`, `choice`, `spec` | the five `TABLE`s in `src/console/commands/{server,players,permissions,resources,settings}.rs` of `config::Command`; `console::REGISTRY` puts them in the one table with `config::registry::START` and `app::SETTINGS` |
+| `romevi-server/src/console/commands/{server,settings}.rs`: `START_ONLY`, `RESTART_SETTINGS` | `When::Start` on the commands and settings of `console::REGISTRY` |
+| `romevi-server/src/resources/catalog.rs`: `is_category` | `src/config/values.rs` (still `crate::resources::catalog::is_category`) |
+| `romevi-server/src/surface.rs`: `world_setting_default` (a match) | `world::default_of`, from each setting's `default` |
+| `romevi-api/src/facts.rs`: `match_arms` (read `fn directive(` and `fn setting(` from the source) | `romevi_server::surface::{directives, server_settings}` |
+| `romevi-server/src/auth.rs`, `auth/portal.rs` | `src/identity/auth/mod.rs`, `src/identity/auth/portal.rs` (`romevi_server::identity::auth`) |
+| `romevi-server/src/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` | `src/identity/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` (`romevi_server::identity::{ticket, names}`) |
+| `romevi-server/src/launcher.rs` (`Lease`, `Registry`, `Owner`, `LIFE`, `MAX_LEASES`, `TOKEN_FORM`) | `src/identity/launcher/leases.rs` |
+| `romevi-server/src/launcher.rs` (`Stream`, `impl Hub`, `MAX_REQUEST`, `ttl_ms`, `banned`) | `src/identity/launcher/stream.rs` |
+| `romevi-server/src/launcher.rs` (`seal`, `random`, `hex`, `decode`, `digit`, `MAX_HEX`) | `src/identity/launcher/seal.rs` |
+| `romevi-server/src/launcher.rs` (tests) | `src/identity/launcher/tests.rs` |
+| `romevi-server/src/portal.rs` (`PortalError`, `Report`, `AssignedAsset`, `Portal`, `reply`, `refusal`, `unexpected`, `instance_id`, `hex`, `loopback`, `MAX_REPLY`, `MAX_PACKAGE`) | `src/portal/client.rs` |
+| `romevi-server/src/portal.rs` (`Lease`, `lease`, `open_lease`, `Server::keep_lease`) | `src/portal/lease.rs` |
+| `romevi-server/src/portal.rs` (`load_assets`, `unpack`, `MAX_ASSET_FILES`) | `src/portal/assets.rs` |
+| `romevi-server/src/portal.rs` (`Server::ask_profiles_of`) | `src/portal/profiles.rs` |
+| `romevi-server/src/portal.rs` (tests) | `src/portal/tests.rs` |
+| `romevi-server/src/profiles.rs` | `src/portal/profiles.rs` (it uses `portal/client.rs`; the `portal <-> profiles` cycle is gone) |
+| `romevi-server/src/accounts.rs` | `src/store/accounts.rs` (`romevi_server::store::accounts`) |
+| `romevi-server/src/accounts/moderation.rs` (bans, `Reason`) | `src/store/bans.rs` |
+| `romevi-server/src/bin/romevi-server.rs` (`main`) | `src/bin/romevi-server/main.rs` (the `[[bin]]` keeps its name) |
+| `romevi-server/src/bin/romevi-server.rs` (`Cli`, `Command`, `ServeOptions`, `ACCOUNTS`, tests) | `src/bin/romevi-server/cli.rs` |
+| `romevi-server/src/bin/romevi-server.rs` (`serve`, `Shutdown`, `find_config`, `DEFAULT_NAME`) | `src/bin/romevi-server/serve.rs` |
+| `romevi-server/src/bin/romevi-server.rs` (`open_accounts`, `server_identity`) | `src/bin/romevi-server/keys.rs` |
+| `romevi-server/src/bin/romevi-server.rs` (`inspect`) | `src/bin/romevi-server/inspect.rs` |
+| `romevi-server/src/world/service.rs`: `Service::open` (the world file) | `src/store/world.rs` (`store::world::open`, `Stored`); `world::Service::new` checks what it read |
+| `romevi-server/src/resources/storage.rs` (`open`, `run`, `statement`, `query`, `deadline`, the database's limits) | `src/store/scripts.rs`; the Lua side (`install`, `primitives`, `parameter`, `values`, `to_lua`, `locked`) stays |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

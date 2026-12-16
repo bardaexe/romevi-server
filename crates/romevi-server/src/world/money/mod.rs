@@ -26,7 +26,7 @@ mod balances;
 mod settings;
 
 pub(crate) use balances::{Balances, Cause, Change, Changed, Purse, Refusal};
-pub(crate) use settings::Settings;
+pub(crate) use settings::{SETTINGS, Settings};
 
 /// The most either balance holds: the game's own counter (a signed 32-bit number).
 pub(crate) const MAX: i64 = i32::MAX as i64;

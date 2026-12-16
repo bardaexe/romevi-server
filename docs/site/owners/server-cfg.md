@@ -12,8 +12,10 @@ section: Configuration
 are no environment variables, no other settings files and no command-line options: if a
 server does something, a line in `server.cfg` (or a file it `exec`s) says so.
 
-The console takes the same commands while the server runs. Some take effect at once; a few
-are read only at start, and the table for each topic says which.
+The console takes the same commands while the server runs: every line is also a console
+command by the same name (`sv_hostname`, `sv_maxclients`, `set`, `exec`, `ensure`, `add_ace`
+and the rest). Some take effect at once; a few are read only at start, and the table for each
+topic says which.
 
 ## How the file works
 
@@ -41,7 +43,7 @@ means change it in `server.cfg` and restart the server.
 
 | Command | What it does | Console |
 | --- | --- | --- |
-| [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live, as `hostname` |
+| [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live |
 | [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required | restart |
 | [`add_blocked_name word`](ref:command/add_blocked_name) | A word player names may not contain, besides the built-in ones. One line per word | restart |
 
@@ -89,8 +91,8 @@ with a warning. Rename the line to `endpoint_add_udp` and the warning goes.
 
 | Command | What it does | Console |
 | --- | --- | --- |
-| [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 2 to 128. 8 when not set. Your portal plan may allow fewer | live, as `maxclients` |
-| [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set | live, as `voice_radius` |
+| [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 2 to 128. 8 when not set. Your portal plan may allow fewer | live |
+| [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set | live |
 
 ```cfg
 sv_maxclients 32

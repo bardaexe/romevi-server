@@ -91,7 +91,7 @@ pub struct Relay {
 }
 
 fn check_radius(radius: f32) -> Result<f32, VoiceError> {
-    if radius.is_finite() && (1.0..=100.0).contains(&radius) {
+    if radius.is_finite() && crate::config::VOICE_RADIUS.contains(&radius) {
         Ok(radius)
     } else {
         Err(VoiceError::Position)

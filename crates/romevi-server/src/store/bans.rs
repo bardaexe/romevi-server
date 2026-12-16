@@ -7,7 +7,7 @@
 use anyhow::{Context, bail};
 use redb::{ReadOnlyTable, ReadableTable, Table, TableDefinition, WriteTransaction};
 
-use super::{PROFILES, Store};
+use super::accounts::{PROFILES, Store};
 
 /// Banned profile id -> `<administrator id>\t<unix seconds>\t<reason>` (administrator 0 is the
 /// console). Only whether an id is there is ever read.
@@ -106,9 +106,9 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::TempFile;
+    use super::super::accounts::tests::TempFile;
     use super::*;
-    use crate::names::Rules;
+    use crate::identity::names::Rules;
 
     fn reason() -> Reason {
         Reason::parse("Repeated disruption").unwrap()

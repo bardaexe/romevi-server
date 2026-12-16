@@ -4,8 +4,8 @@
 //! `RESUME`: a seat taken back on a new connection.
 use crate::{
     app::{Hub, Lobby, SeatLink},
+    identity::token::{self, key_matches},
     net::control::Member,
-    token::{self, key_matches},
     world::roster::Handover,
 };
 use romevi_quic::Close;

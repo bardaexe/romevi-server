@@ -287,7 +287,7 @@ Program name `romevi-server`, about text `Dedicated server for ROME VI multiplay
 | `server-key` | `--accounts <file>` (default `db/profiles.redb`) | opens the profile store (§4.6, no extra words, no portal) and prints the server key: the fingerprint (64 hex) of the identity made from the store's transport secret (the kept `fn server_identity`, whose errors say `reading the server key` and `making the server's certificate`) |
 | `auth-key` | `--accounts <file>` (default `db/profiles.redb`) | opens the store the same way and prints the sign-in public key (`Auth::public_key()`) |
 | `profiles` | `--accounts <file>` (default `db/profiles.redb`) | opens the store the same way and prints one line per profile (`store().profiles()`): `<id>  <name left-aligned in 20 columns>  account: <account>  last seen <last_seen>` (two spaces between the parts) |
-| `inspect` | `--server <ip:port>` (default `romevi_session::DEFAULT_ADDRESS`, `127.0.0.1:46060`); `--server-key <key>` (optional, a `romevi_quic::Fingerprint`); `--name <text>` (default `romevi-inspect`; accepted for older scripts and ignored) | §4.5 |
+| `inspect` | `--server <ip:port>` (default `romevi_session::DEFAULT_ADDRESS`, `127.0.0.1:46060`); `--server-key <key>` (optional, a `romevi_quic::Fingerprint`) | §4.5 |
 
 The subcommands' help texts (the writer's words) say: `init` writes server.cfg and
 permissions.cfg without overwriting; `serve` runs server.cfg from the current folder or next

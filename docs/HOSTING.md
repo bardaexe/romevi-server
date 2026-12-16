@@ -840,15 +840,15 @@ no other files. The console takes the same commands while the server runs, where
 
 | Command | What it sets | Console |
 | --- | --- | --- |
-| `sv_hostname "name"` | The server's name, up to 64 characters | `hostname` |
-| `sv_maxclients n` | Player slots, 2 to 128 (8 when not set); the license's plan may allow fewer | `maxclients` |
+| `sv_hostname "name"` | The server's name, up to 64 characters | yes |
+| `sv_maxclients n` | Player slots, 2 to 128 (8 when not set); the license's plan may allow fewer | yes |
 | `endpoint_add_udp "ip:port"` | Where the server listens, on UDP (127.0.0.1:46060 when not set); `endpoint_add_tcp` is its old name | restart |
 | `ensure name`, `start name` | Resources to start, in order | yes |
 | `exec file.cfg` | Another file in server.cfg's folder, line by line | yes |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](#permissions-aces-and-principals) | yes |
 | `set license_key "romevi_sk_..."` | The key from the portal | restart |
 | `set world_weather hash` | The weather at start | restart |
-| `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `voice_radius` |
+| `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `set` |
 | `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
 | `set verbosity level` | How much the log shows | `verbosity` |
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
@@ -915,7 +915,7 @@ and `trace`) hooks, commands and every event resources handle.
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `resources` | Every resource: running, stopped, or why it failed |
 | `start`, `stop`, `restart`, `ensure <resource or [category]>`, `refresh` | Resources from their files; dependencies are checked |
-| `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | The server.cfg settings, changed live |
+| `sv_hostname [name]`, `sv_maxclients [slots]` | The server.cfg commands, shown or changed live (`set voice_radius [metres]` for voice) |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable for `Server.GetSetting` |
 | `verbosity [level] [topic]` | How much the log shows: `error`, `warn`, `info` (default), `debug`, `trace` |
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line, as console commands |

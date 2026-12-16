@@ -16,13 +16,13 @@ use std::path::Path;
 use anyhow::{Context, anyhow, bail};
 use redb::{Database, ReadableTable, TableDefinition, WriteTransaction};
 
-use crate::names::{NameError, Rules, key, numbered};
-use crate::ticket::Key;
+use crate::identity::names::{NameError, Rules, key, numbered};
+use crate::identity::ticket::Key;
 
-pub(crate) mod moderation;
+use super::bans;
 
 /// Profile id -> profile record.
-const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("profiles");
+pub(super) const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("profiles");
 /// Name key (the name in lower case) -> profile id.
 const NAMES: TableDefinition<&str, u64> = TableDefinition::new("names");
 /// Older servers' Story co-op progress: removed when the file opens.
@@ -88,7 +88,7 @@ impl Profile {
 
 /// The profile database and the name rules in force.
 pub struct Store {
-    db: Database,
+    pub(super) db: Database,
     rules: Rules,
 }
 
@@ -121,7 +121,7 @@ impl Store {
         let txn = self.db.begin_write()?;
         txn.open_table(PROFILES)?;
         txn.open_table(NAMES)?;
-        moderation::ready(&txn)?;
+        bans::ready(&txn)?;
         {
             let mut meta = txn.open_table(META)?;
             for name in [TICKET_KEY, AUTH_SECRET, TRANSPORT_SECRET] {
@@ -160,7 +160,7 @@ impl Store {
         bytes.try_into().map_err(|_| anyhow!("server key length"))
     }
 
-    /// The portal's keys as `auth/portal.rs` kept them, if it did.
+    /// The portal's keys as `identity/auth/portal.rs` kept them, if it did.
     pub fn portal_keys(&self) -> anyhow::Result<Option<Vec<u8>>> {
         self.meta(PORTAL_KEYS)
     }
@@ -308,7 +308,7 @@ fn plain(text: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     /// A file in the temporary folder, removed when dropped.

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::world::decisions::Decisions;
 use crate::{Server, app::Hub, world::streets::Asked, world::vehicles::Pending};
+use crate::{identity::moderation, world::decisions::Decisions};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
 use std::{
@@ -14,7 +14,6 @@ use std::{
 mod buckets;
 mod catalog;
 pub use catalog::Assets;
-pub(crate) use catalog::is_category;
 mod entity_api;
 #[cfg(test)]
 mod entity_tests;

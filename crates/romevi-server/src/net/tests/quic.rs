@@ -153,7 +153,7 @@ fn a_kick_a_ban_the_story_and_the_launcher_close_the_game_with_their_code() {
                 target: kicked.player_id.get(),
                 connection,
                 removal: moderation::Removal::Kick,
-                reason: crate::accounts::moderation::Reason::parse("rude").unwrap(),
+                reason: crate::store::bans::Reason::parse("rude").unwrap(),
             },
         })
         .unwrap();

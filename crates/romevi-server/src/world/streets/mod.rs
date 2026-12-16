@@ -58,6 +58,7 @@ mod tests;
 
 use std::time::Duration;
 
+use crate::config::{Setting, Takes, Value};
 use romevi_session::entity::Kind;
 use romevi_session::resource::Event;
 use serde_json::json;
@@ -86,6 +87,37 @@ pub(crate) const DEFAULT_CELL_PEDS: u16 = 12;
 pub(crate) const DEFAULT_CELL_VEHICLES: u16 = 8;
 pub(crate) const DEFAULT_PLAYER_PEDS: u16 = 48;
 pub(crate) const DEFAULT_PLAYER_VEHICLES: u16 = 32;
+/// The most the owner may set for one cell, and for one player.
+const MAX_CELL_LIMIT: u64 = 64;
+const MAX_PLAYER_LIMIT: u64 = 256;
+
+/// The settings of the streets: how many of their own a cell and a player may have.
+pub(crate) const SETTINGS: &[Setting] = &[
+    Setting::live(
+        "street_cell_peds",
+        Takes::Whole(0, MAX_CELL_LIMIT, ""),
+        Value::Whole(DEFAULT_CELL_PEDS as u64),
+        module_path!(),
+    ),
+    Setting::live(
+        "street_cell_vehicles",
+        Takes::Whole(0, MAX_CELL_LIMIT, ""),
+        Value::Whole(DEFAULT_CELL_VEHICLES as u64),
+        module_path!(),
+    ),
+    Setting::live(
+        "street_player_peds",
+        Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
+        Value::Whole(DEFAULT_PLAYER_PEDS as u64),
+        module_path!(),
+    ),
+    Setting::live(
+        "street_player_vehicles",
+        Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
+        Value::Whole(DEFAULT_PLAYER_VEHICLES as u64),
+        module_path!(),
+    ),
+];
 
 pub(crate) const STREETS: &str = "romevi:streets";
 /// Put to the resources for each proposal (`Streets.OnProposed`, which may refuse it):

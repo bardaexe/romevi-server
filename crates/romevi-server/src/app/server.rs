@@ -4,7 +4,8 @@
 //! The server: how it is started ([`ServerOptions`]), bound, run and closed ([`Closer`]).
 use crate::{
     app::{Hub, Lobby},
-    auth, datagrams,
+    datagrams,
+    identity::auth,
     net::{accept::accept, connection::word, load::Load},
     world,
 };
@@ -157,7 +158,9 @@ impl Server {
 
     /// The shared world and the players' money, both in the database at `path`.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
-        let world = world::Service::open(path, weather, crate::app::hub::wall_clock())?;
+        let wall = crate::app::hub::wall_clock();
+        let stored = crate::store::world::open(path, weather, wall, world::service::NOON)?;
+        let world = world::Service::new(stored.id, stored.anchor, stored.start, stored.weather)?;
         if self.shared.world_store.set(world).is_err() {
             anyhow::bail!("the shared world is already configured");
         }

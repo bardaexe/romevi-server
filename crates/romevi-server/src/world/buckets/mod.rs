@@ -38,6 +38,16 @@
 //! buckets are `world::rules::buckets`, given bucket 0's sky by `app/buckets.rs`.
 use std::time::Duration;
 
+use crate::config::{MAX_SECONDS, Setting, Takes, Value};
+
+/// The setting of buckets: how long an empty one stays open.
+pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
+    "routing_bucket_idle_seconds",
+    Takes::Whole(0, MAX_SECONDS, " seconds"),
+    Value::Whole(DEFAULT_IDLE.as_secs()),
+    module_path!(),
+)];
+
 /// How long a bucket nobody is in stays open, unless the owner sets
 /// `routing_bucket_idle_seconds`.
 pub(crate) const DEFAULT_IDLE: Duration = Duration::from_secs(300);

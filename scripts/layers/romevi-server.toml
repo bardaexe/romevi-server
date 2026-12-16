@@ -43,17 +43,9 @@ reference = ["log", "config", "store", "world", "identity", "portal", "resources
 # Where today's modules go (plan section 2.3). An entry leaves when its module has moved.
 [plan]
 lib = "app"
-accounts = "store/accounts"
-auth = "identity/auth"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
-launcher = "identity/launcher"
-moderation = "identity/moderation"
-names = "identity/names"
-profiles = "portal/profiles"
 surface = "reference"
-ticket = "identity/ticket"
-token = "identity/token"
 voice = "net/voice"
 
 # The world's rules are pure: no locks, threads, clocks or sockets; time is an argument.
@@ -71,11 +63,6 @@ except = ["mod"]
 crates = [
 ]
 edges = [
-    "config -> identity",
-    "config -> resources",
-    "config -> world/entities",
-    "config -> world/gameui",
-    "config -> world/money",
     "identity -> app",
     "net -> app",
     "portal -> app",
@@ -83,7 +70,6 @@ edges = [
     "portal -> resources",
     "resources -> app",
     "resources -> console",
-    "resources -> reference",
     "store -> identity",
     "world/entities -> world/streets",
 ]

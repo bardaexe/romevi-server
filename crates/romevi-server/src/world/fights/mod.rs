@@ -45,6 +45,16 @@ pub(crate) use standing::{Death, Standing};
 
 use std::time::Duration;
 
+use crate::config::{Setting, Takes, Value};
+
+/// The setting of fights: how far back a hit is judged.
+pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
+    "hit_rewind_ms",
+    Takes::Whole(0, MAX_REWIND_MS as u64, " milliseconds"),
+    Value::Whole(DEFAULT_REWIND_MS as u64),
+    module_path!(),
+)];
+
 /// After a resource sets a player's health, how long their game has to take it up: until then
 /// its reports of life (sent before it had the order) do not change it.
 pub(crate) const SET_GRACE: Duration = Duration::from_secs(2);

@@ -14,11 +14,11 @@ use anyhow::bail;
 use romevi_quic::Close;
 use romevi_session::{Error, PlayerId};
 
-use crate::{accounts::moderation::Reason, app::Hub};
+use crate::{app::Hub, store::bans::Reason};
 
 /// Why a seat was taken.
 #[derive(Clone, Copy)]
-pub(super) enum Removal {
+pub(crate) enum Removal {
     /// By a moderator.
     Kick,
     Ban,
@@ -46,24 +46,24 @@ impl Removal {
 
 /// The removal each connection is still to be told of, by connection.
 #[derive(Default)]
-pub(super) struct Pending(Mutex<BTreeMap<u64, Removal>>);
+pub(crate) struct Pending(Mutex<BTreeMap<u64, Removal>>);
 
 impl Pending {
     /// The error the connection's next request is answered with, once.
-    pub(super) fn take(&self, connection: u64) -> Option<Error> {
+    pub(crate) fn take(&self, connection: u64) -> Option<Error> {
         self.0.lock().ok()?.remove(&connection).map(Removal::error)
     }
 
     /// Tell the connection why its seat is gone, on its next request (if one comes before the
     /// connection is closed with the same reason).
-    pub(super) fn remove(&self, connection: u64, removal: Removal) {
+    pub(crate) fn remove(&self, connection: u64, removal: Removal) {
         if let Ok(mut pending) = self.0.lock() {
             pending.insert(connection, removal);
         }
     }
 
     /// The connection ended: nothing is left to tell it.
-    pub(super) fn forget(&self, connection: u64) {
+    pub(crate) fn forget(&self, connection: u64) {
         match self.0.lock() {
             Ok(mut pending) => {
                 pending.remove(&connection);
@@ -74,7 +74,7 @@ impl Pending {
 }
 
 /// A moderation command, parsed.
-pub(super) struct Command {
+pub(crate) struct Command {
     /// The player who gave it; 0 is the console.
     pub source: u64,
     /// The source's connection when it gave it (0 for the console).
@@ -82,7 +82,7 @@ pub(super) struct Command {
     pub action: Action,
 }
 
-pub(super) enum Action {
+pub(crate) enum Action {
     /// Take the seat of `target`, if it is still on `connection`.
     Remove {
         target: u64,
@@ -107,7 +107,7 @@ const DEFAULT_REASON: &str = "Removed by an administrator.";
 /// `line` as a moderation command from `source`, with `connections` the connection of every
 /// player connected now (0: none). `None` when it is not one of these commands; a command with
 /// wrong arguments is still consumed (`Some(Err(message for the administrator))`).
-pub(super) fn parse(
+pub(crate) fn parse(
     line: &str,
     source: u64,
     connections: &BTreeMap<u64, u64>,
@@ -171,7 +171,7 @@ fn arguments<'a>(
 
 impl Hub {
     /// Carry out `command`: the message for the administrator, or why it failed.
-    pub(super) fn moderate(&self, command: Command) -> anyhow::Result<String> {
+    pub(crate) fn moderate(&self, command: Command) -> anyhow::Result<String> {
         let Ok(mut lobby) = self.lobby.lock() else {
             bail!("session unavailable");
         };
@@ -396,11 +396,12 @@ mod tests {
             key: String::new(),
         })
         .unwrap();
-        let store = crate::accounts::Store::in_memory();
+        let store = crate::store::accounts::Store::in_memory();
         let profile = store.sign_in("account-rowdy", "Rowdy", 1).unwrap().id;
         let ticket = store.ticket_key().unwrap().issue(profile, u64::MAX / 2);
         server.set_accounts(
-            crate::auth::Auth::new(store, crate::auth::portal::testing::keys()).unwrap(),
+            crate::identity::auth::Auth::new(store, crate::identity::auth::portal::testing::keys())
+                .unwrap(),
         );
         let shared = &server.shared;
         let store = shared.accounts.get().unwrap().store();

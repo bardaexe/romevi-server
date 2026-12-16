@@ -1,0 +1,253 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use super::*;
+use super::{commands::shown, exec::distance};
+use crate::{
+    app::catalog::State,
+    log::{self, Level},
+};
+use romevi_script::ace;
+
+#[test]
+fn builtins_are_described_and_found_by_alias() {
+    for b in builtins() {
+        assert!(b.spec.check().is_ok(), "{}", b.name);
+    }
+    assert_eq!(builtin("/EXIT").map(|b| b.name), Some("quit"));
+    assert_eq!(
+        builtin("SV_MAXCLIENTS").map(|b| b.name),
+        Some("sv_maxclients")
+    );
+    assert!(builtin("maxclients").is_none(), "the old name went");
+    assert!(builtin("nothing").is_none());
+    assert_eq!(distance("stauts", "status"), 2);
+    assert_eq!(
+        builtin("kick").unwrap().spec.usage("kick"),
+        "kick <player> [reason...]"
+    );
+}
+
+/// The console against a real server: settings change live, resources stop and start, and
+/// a resource's described command shows in the catalog.
+#[test]
+fn commands_change_a_running_server() {
+    let root = std::env::temp_dir().join(format!("romevi-console-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("greeter")).unwrap();
+    std::fs::create_dir_all(root.join("[extras]/waver")).unwrap();
+    std::fs::write(root.join("[extras]/waver/manifest.lua"), "").unwrap();
+    std::fs::write(root.join("greeter/manifest.lua"), "script 'server.lua'").unwrap();
+    std::fs::write(
+        root.join("greeter/server.lua"),
+        "Command.Register('greet', function(player, args, raw, options) end, \
+         { help = 'Say hello', params = { { name = 'player', type = 'player' } }, \
+           options = { { name = 'loud' } } })",
+    )
+    .unwrap();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 8,
+        key: String::new(),
+    })
+    .unwrap();
+    server
+        .set_resource_list(
+            root.clone(),
+            root.join("framework.sqlite"),
+            vec!["greeter".into()],
+        )
+        .unwrap();
+    server.set_slot_limit(16);
+    let shared = Arc::clone(&server.shared);
+    let wait = |what: &str, check: &dyn Fn() -> bool| {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !check() {
+            assert!(std::time::Instant::now() < until, "{what}");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let state = |name: &str| {
+        shared
+            .console
+            .read()
+            .unwrap()
+            .resources
+            .iter()
+            .find(|r| r.name == name)
+            .map(|r| r.state.clone())
+    };
+    wait("the catalog lists the resource", &|| {
+        state("greeter") == Some(State::Running)
+    });
+    let catalog = shared.console.read().unwrap().clone();
+    let greet = catalog.commands.iter().find(|c| c.name == "greet").unwrap();
+    assert_eq!(
+        greet.spec.as_ref().unwrap().usage("greet"),
+        "greet <player> [--loud]"
+    );
+    assert_eq!(
+        spec_of(&shared, "greet").unwrap().1.help.as_deref(),
+        Some("Say hello")
+    );
+
+    // Completion: commands, a resource's options, levels, running resources.
+    use reedline::{Completer, Hinter};
+    let mut complete = editor::Complete(Arc::downgrade(&shared));
+    let values = |c: &mut editor::Complete, line: &str| {
+        c.complete(line, line.len())
+            .suggestions()
+            .iter()
+            .map(|s| s.value.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(values(&mut complete, "ki"), ["kick"]);
+    assert_eq!(values(&mut complete, "gr"), ["greet"]);
+    assert_eq!(values(&mut complete, "greet --"), ["--loud"]);
+    assert_eq!(values(&mut complete, "verbosity d"), ["debug", "default"]);
+    assert_eq!(values(&mut complete, "stop g"), ["greeter"]);
+    assert!(
+        values(&mut complete, "start g").is_empty(),
+        "it already runs"
+    );
+    assert_eq!(values(&mut complete, "verbosity info pl"), ["player"]);
+    // Categories complete for the resource commands, with how many resources they hold.
+    assert_eq!(values(&mut complete, "ensure ["), ["[extras]"]);
+    assert_eq!(values(&mut complete, "start w"), ["waver"]);
+    let mut hint = editor::Hint {
+        shared: Arc::downgrade(&shared),
+        accept: String::new(),
+    };
+    let history = reedline::FileBackedHistory::new(10).unwrap();
+    assert_eq!(hint.handle("sta", 3, &history, false, ""), "rt <resource>");
+    assert_eq!(hint.complete_hint(), "rt", "→ takes only the name");
+    assert_eq!(
+        hint.handle("kick ", 5, &history, false, ""),
+        "<player> [reason...]"
+    );
+
+    assert!(matches!(
+        execute(&shared, "sv_maxclients 12"),
+        Flow::Continue
+    ));
+    assert_eq!(shared.capacity.load(Ordering::Acquire), 12);
+    execute(&shared, "sv_maxclients 99");
+    assert_eq!(
+        shared.capacity.load(Ordering::Acquire),
+        12,
+        "over the license's plan"
+    );
+    execute(&shared, "sv_hostname My  test server");
+    assert_eq!(shared.name(), "My test server");
+    execute(&shared, "set greeting hello world");
+    assert_eq!(shared.convars.read().unwrap()["greeting"], "hello world");
+    // The shared world's settings take on the console what they take in server.cfg.
+    for setting in REGISTRY.settings().filter(|setting| setting.variable) {
+        let name = setting.name;
+        execute(&shared, &format!("set {name} 1"));
+        assert_eq!(shared.convars.read().unwrap()[name], "1", "{name}");
+        execute(&shared, &format!("set {name} 99999999999"));
+        assert_eq!(shared.convars.read().unwrap()[name], "1", "{name} refused");
+        execute(&shared, &format!("unset {name}"));
+    }
+    execute(&shared, "set license_key nope");
+    assert!(!shared.convars.read().unwrap().contains_key("license_key"));
+    execute(&shared, "unset greeting");
+    assert!(shared.convars.read().unwrap().is_empty());
+    execute(&shared, "set voice_radius 30");
+    assert_eq!(shared.voice_radius(), Some(30.0));
+    execute(&shared, "set voice_radius 500");
+    assert_eq!(shared.voice_radius(), Some(30.0));
+    execute(&shared, "admin add someone-1");
+    let member = |principal: &str| {
+        shared
+            .permissions
+            .read()
+            .unwrap()
+            .member(&[principal.to_owned()], ace::ADMINS)
+    };
+    assert!(member("identifier.account:someone-1"));
+    execute(&shared, "admin remove someone-1");
+    assert!(!member("identifier.account:someone-1"));
+    // ACEs and principals change live from the console.
+    let allowed = |principal: &str, object: &str| {
+        shared
+            .permissions
+            .read()
+            .unwrap()
+            .allowed(&[principal.to_owned()], object)
+    };
+    assert!(!allowed("resource.greeter", "command.add_ace"));
+    execute(&shared, "add_ace resource.greeter command.add_ace allow");
+    assert!(allowed("resource.greeter", "command.add_ace"));
+    execute(&shared, "add_principal player.4 group.admin");
+    assert!(
+        allowed("player.4", "command.kick"),
+        "group.admin may run commands"
+    );
+    execute(&shared, "remove_principal player.4 group.admin");
+    assert!(!allowed("player.4", "command.kick"));
+    execute(&shared, "add_ace group.admin command maybe");
+    execute(&shared, "remove_ace resource.greeter command.add_ace allow");
+    assert!(!allowed("resource.greeter", "command.add_ace"));
+    assert_eq!(
+        values(&mut complete, "add_ace group.admin command a"),
+        ["allow"]
+    );
+    assert!(values(&mut complete, "add_principal x ").contains(&"group.admin".to_owned()));
+    execute(&shared, "verbosity warn resource");
+    assert_eq!(log::topic_levels(), [("resource", Level::Warn)]);
+    execute(&shared, "verbosity default resource");
+    assert!(log::topic_levels().is_empty());
+
+    execute(&shared, "stop greeter");
+    wait("stop stops it", &|| {
+        state("greeter") == Some(State::Stopped)
+    });
+    execute(&shared, "start greeter");
+    wait("start starts it", &|| {
+        state("greeter") == Some(State::Running)
+    });
+    execute(&shared, "ensure [extras]");
+    wait("a category starts what is inside", &|| {
+        state("waver") == Some(State::Running)
+    });
+    // exec runs a .cfg file's lines, nested files too, and stays in server.cfg's folder.
+    server.set_config_directory(root.clone());
+    std::fs::write(
+        root.join("live.cfg"),
+        "# settings, changed live\nset motd \"hello world\" // a comment\n\
+         add_ace group.mod command.kick allow\nendpoint_add_tcp \"0.0.0.0:1\"\nexec more.cfg\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("more.cfg"), "add_principal player.7 group.mod\n").unwrap();
+    std::fs::write(root.join("loop.cfg"), "exec loop.cfg\n").unwrap();
+    assert!(matches!(execute(&shared, "exec live.cfg"), Flow::Continue));
+    assert_eq!(shared.convars.read().unwrap()["motd"], "hello world");
+    assert!(allowed("player.7", "command.kick"));
+    execute(&shared, "exec loop.cfg");
+    let outside = root.with_file_name(format!("romevi-outside-{}.cfg", std::process::id()));
+    std::fs::write(&outside, "set escaped yes\n").unwrap();
+    execute(
+        &shared,
+        &format!("exec ../{}", outside.file_name().unwrap().to_str().unwrap()),
+    );
+    std::fs::remove_file(&outside).unwrap();
+    assert!(!shared.convars.read().unwrap().contains_key("escaped"));
+    execute(&shared, "exec missing.cfg");
+    assert!(matches!(execute(&shared, "exit"), Flow::Quit));
+    assert!(
+        server
+            .handle()
+            .stop_resources(std::time::Duration::from_secs(3))
+    );
+    assert_eq!(state("greeter"), Some(State::Stopped));
+    drop(server);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn secrets_are_not_shown() {
+    assert_eq!(shown("mysql_connection_string", "x"), "•••••• (hidden)");
+    assert_eq!(shown("api_KEY", "x"), "•••••• (hidden)");
+    assert_eq!(shown("greeting", "hi"), "hi");
+}

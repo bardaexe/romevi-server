@@ -14,6 +14,10 @@ and hooks.
   `description`, `author`, `version`); a key that is no more says what to write instead.
 - Snippets: `romevi-manifest`, `romevi-server`, `romevi-hook`, `romevi-command`, `romevi-ingame`,
   `romevi-native`, `romevi-page`.
+- server.cfg and the console share one command table: the console's `hostname` and `maxclients`
+  are `sv_hostname` and `sv_maxclients`, as in server.cfg, and `voice_radius` is
+  `set voice_radius`. `sv_hostname` and `sv_maxclients` are both server.cfg lines and console
+  commands now, so their hover and completion show both.
 
 ## 0.1.0
 

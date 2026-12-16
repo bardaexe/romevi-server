@@ -8,10 +8,11 @@
 //! (`POST /api/v1/game/profiles`). The portal answers from the player's decisions for this
 //! server; for a field the player has not decided, it opens a request the player is asked about.
 //! The request's id goes to the player's launcher in the lease's answers (`profile_asks`,
-//! launcher.rs); the launcher reads the request from the portal, shows it, and the game shows it
-//! too; the player's answer goes from the launcher to the portal. Here the portal is asked every
-//! [`POLL_EVERY`] how the open requests stand (`POST /api/v1/game/profiles/poll`), and each is
-//! answered once the portal says it is settled: answered, or expired after two minutes.
+//! identity/launcher); the launcher reads the request from the portal, shows it, and the game
+//! shows it too; the player's answer goes from the launcher to the portal. Here the portal is
+//! asked every [`POLL_EVERY`] how the open requests stand (`POST /api/v1/game/profiles/poll`),
+//! and each is answered once the portal says it is settled: answered, or expired after two
+//! minutes.
 //!
 //! What cannot be asked is answered at once with every field refused: no portal (no license), a
 //! player without an account, or the portal's refusal. A launcher that did not say on its lease
@@ -21,14 +22,16 @@
 //!
 //! Profile values are never logged.
 
-use crate::portal::{Portal, PortalError};
+use super::client::{Portal, PortalError};
+use crate::Server;
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
+    thread,
     time::{Duration, Instant},
 };
 
@@ -44,6 +47,8 @@ const QUEUED: usize = 1024;
 const SENT_PER_TURN: usize = 32;
 /// The most requests one poll asks about (the portal's own limit).
 const POLLED_AT_ONCE: usize = 64;
+/// The longest request id the portal sends.
+const MAX_REQUEST_ID: usize = 64;
 
 /// What the portal is asked; the portal's client, or a stand-in in tests.
 pub(crate) trait Source {
@@ -128,6 +133,41 @@ fn shared(value: &Value) -> Map<String, Value> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The answer to `call` when asking the portal failed with `error`, which is logged: every
+/// field refused, and why the portal could not be reached when it could not.
+fn failed(call: &Call, error: PortalError) -> Answer {
+    match &error {
+        PortalError::Refused { code, .. } if code == "not_on_server" => debug!(
+            "profile",
+            "the portal does not see player {} on this server; their profile is not shared",
+            call.player
+        ),
+        _ => warn!(
+            "profile",
+            "asking the portal for player {}'s profile failed: {error}", call.player
+        ),
+    }
+    let unreachable = matches!(error, PortalError::Unavailable(_)).then(|| error.to_string());
+    Answer {
+        player: call.player,
+        id: call.id,
+        profile: Map::new(),
+        unreachable,
+    }
+}
+
+/// The id of the request the portal opened for the player, when it opened one: up to
+/// [`MAX_REQUEST_ID`] hex digits and dashes.
+fn request_id(reply: &Value) -> Option<&str> {
+    reply
+        .get("request")
+        .and_then(|r| r.get("id"))
+        .and_then(Value::as_str)
+        .filter(|id| {
+            id.len() <= MAX_REQUEST_ID && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+        })
 }
 
 impl Broker {
@@ -226,34 +266,11 @@ impl Broker {
         let reply = match answer {
             Ok(reply) => reply,
             Err(error) => {
-                match &error {
-                    PortalError::Refused { code, .. } if code == "not_on_server" => debug!(
-                        "profile",
-                        "the portal does not see player {} on this server; their profile is not shared",
-                        call.player
-                    ),
-                    _ => warn!(
-                        "profile",
-                        "asking the portal for player {}'s profile failed: {error}", call.player
-                    ),
-                }
-                let unreachable =
-                    matches!(error, PortalError::Unavailable(_)).then(|| error.to_string());
-                book.done.push(Answer {
-                    player: call.player,
-                    id: call.id,
-                    profile: Map::new(),
-                    unreachable,
-                });
+                book.done.push(failed(&call, error));
                 return;
             }
         };
-        let request = reply
-            .get("request")
-            .and_then(|r| r.get("id"))
-            .and_then(Value::as_str)
-            .filter(|id| id.len() <= 64 && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'));
-        match request {
+        match request_id(&reply) {
             Some(id) => {
                 let within = reply["request"]["expires_in"]
                     .as_u64()
@@ -378,6 +395,25 @@ impl Portal {
             "/api/v1/game/profiles/poll",
             &json!({ "instance_id": self.instance(), "ids": ids }),
         )
+    }
+}
+
+impl Server {
+    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (this module), on a worker
+    /// of their own until this server is dropped.
+    pub(crate) fn ask_profiles_of(&self, portal: Arc<Portal>) -> std::io::Result<()> {
+        self.shared.profiles.go_online();
+        let weak = Arc::downgrade(&self.shared);
+        thread::Builder::new()
+            .name("romevi-profiles".into())
+            .spawn(move || {
+                loop {
+                    thread::sleep(Duration::from_millis(200));
+                    let Some(shared) = weak.upgrade() else { break };
+                    shared.profiles.step(&*portal, Instant::now());
+                }
+            })?;
+        Ok(())
     }
 }
 

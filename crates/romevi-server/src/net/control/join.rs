@@ -4,8 +4,8 @@
 //! `JOIN`: a new seat.
 use crate::{
     app::{Hub, Seat, SeatLink},
+    identity::token::{self, key_matches},
     net::control::Member,
-    token::{self, key_matches},
 };
 use romevi_session::{Error, PLAYER_ROLE, Player, PlayerId, VERSION, validate_name};
 use std::{sync::atomic::Ordering, time::Instant};

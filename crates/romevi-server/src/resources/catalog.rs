@@ -378,15 +378,7 @@ fn mebibytes(bytes: usize) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
 }
 
-/// A category's name: a folder name in brackets, such as `[core]` or `[my scripts]`.
-pub(crate) fn is_category(name: &str) -> bool {
-    name.len() > 2
-        && name.len() <= 66
-        && name.starts_with('[')
-        && name.ends_with(']')
-        && !name[1..name.len() - 1].contains(['[', ']', '/', '\\', '"', '\''])
-        && !name.chars().any(char::is_control)
-}
+pub(crate) use crate::config::is_category;
 
 /// How deep categories may nest (`[a]/[b]/...`).
 const CATEGORY_DEPTH: usize = 8;
