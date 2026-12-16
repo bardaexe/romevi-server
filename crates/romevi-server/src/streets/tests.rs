@@ -1041,7 +1041,7 @@ fn a_model_kept_out_of_the_streets_is_refused_with_its_car() {
 /// one in `strict` lockdown takes no proposal.
 #[test]
 fn each_routing_bucket_has_its_own_streets() {
-    use crate::buckets::{Lockdown, Sky};
+    use crate::world::routing::{Lockdown, Sky};
     let mut registry = Registry::default();
     let start = Instant::now();
     let (one, two) = (PlayerId::new(1), PlayerId::new(2));
@@ -1114,7 +1114,7 @@ fn each_routing_bucket_has_its_own_streets() {
 /// games spawn nothing and remove their own population, and nothing is shared there.
 #[test]
 fn zero_cell_limits_turn_sharing_off_and_a_closed_bucket_is_empty() {
-    use crate::buckets::Sky;
+    use crate::world::routing::Sky;
     let event = |cells: &[(i32, i32)], limits: Limits| {
         populate_event(cells, limits).unwrap().args[0].clone()
     };

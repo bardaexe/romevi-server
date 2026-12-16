@@ -4,5 +4,6 @@
 //! The world's rules. For now: what is decided for the players' push streams (`decisions`) and
 //! the world as its database keeps it (`service`).
 pub(crate) mod decisions;
+pub(crate) mod routing;
 pub(crate) mod service;
 pub(crate) use service::{Service, Settings, now};

@@ -42,7 +42,7 @@ use super::{
 };
 use crate::app::{Hub, Lobby, Requester};
 use crate::fights::{self, Death};
-use crate::referee::{self, Decisions};
+use crate::{referee, world::decisions::Decisions};
 
 pub(crate) const EXPLOSION: &str = "romevi:explosion";
 pub(crate) const PROJECTILE: &str = "romevi:projectile";

@@ -105,8 +105,8 @@ impl Service {
     }
 
     /// The world's clock and weather now: bucket 0's (`crate::buckets`).
-    pub fn sky(&self) -> crate::buckets::Sky {
-        crate::buckets::Sky {
+    pub fn sky(&self) -> crate::world::routing::Sky {
+        crate::world::routing::Sky {
             seconds: self.seconds_at(now()),
             weather: self.weather,
             frozen: false,
@@ -116,7 +116,7 @@ impl Service {
     /// Bucket 0's `romevi:world` with the owner's `settings`.
     #[cfg(test)]
     pub fn event(&self, settings: Settings) -> Result<Event, Error> {
-        let place = crate::buckets::Place {
+        let place = crate::world::routing::Place {
             bucket: 0,
             sky: self.sky(),
             population: true,
@@ -129,7 +129,7 @@ impl Service {
     pub fn event_in(
         &self,
         settings: Settings,
-        place: &crate::buckets::Place,
+        place: &crate::world::routing::Place,
     ) -> Result<Event, Error> {
         let (crowd, traffic) = if place.population {
             (settings.crowd, settings.traffic)

@@ -4,7 +4,8 @@
 //! A game's sync, answered with its view (the hub's side; the pure part goes to `world::sync`).
 use crate::{
     app::{Hub, Requester},
-    driving, entities, npcs, referee, validate, views,
+    driving, entities, npcs, validate, views,
+    world::decisions::Decisions,
 };
 use romevi_session::{Error, Motion, PlayerId};
 use std::{sync::Arc, time::Instant};
@@ -153,7 +154,7 @@ impl Hub {
             sync.ack,
         );
         if !happenings.is_empty() {
-            let mut decisions = referee::Decisions::default();
+            let mut decisions = Decisions::default();
             driving::told(happenings, &mut decisions);
             self.send(decisions);
         }

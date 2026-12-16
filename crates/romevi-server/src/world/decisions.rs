@@ -2,6 +2,28 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the rules decide for the players' games.
+use romevi_session::{PlayerId, resource::Event};
+
+/// What one fight decision sends: orders to games, events to resources.
+#[derive(Default)]
+pub(crate) struct Decisions {
+    pub(crate) orders: Vec<(PlayerId, Event)>,
+    pub(crate) resources: Vec<(u64, Event)>,
+}
+
+impl Decisions {
+    pub(crate) fn order(&mut self, to: impl IntoIterator<Item = PlayerId>, event: &Event) {
+        for id in to {
+            if !self
+                .orders
+                .iter()
+                .any(|(other, e)| *other == id && e == event)
+            {
+                self.orders.push((id, event.clone()));
+            }
+        }
+    }
+}
 
 /// What a player's push stream sends next (`LISTEN`).
 pub(crate) enum Outgoing {

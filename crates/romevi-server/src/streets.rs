@@ -57,8 +57,9 @@ use romevi_session::{DRIVER, Error, MAX_SEAT, PlayerId};
 use serde_json::json;
 
 use crate::app::{Hub, Requester};
+use crate::entities::limits::Limits;
 use crate::entities::{self, CELL, Happening, Origin, Presence, Refusal, Registry};
-use crate::referee::Decisions;
+use crate::world::decisions::Decisions;
 
 /// A player's game populates the cells within this (from the player to the cell's nearest
 /// point).
@@ -93,50 +94,6 @@ pub(crate) const fn relevant(kind: Kind) -> f32 {
     match kind {
         Kind::Ped => 250.0,
         Kind::Vehicle | Kind::Object => entities::RELEVANT_RADIUS,
-    }
-}
-
-/// How full the streets may be: a cell, and what one game simulates. All zero: the streets
-/// are not shared.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Limits {
-    pub cell_peds: u16,
-    pub cell_vehicles: u16,
-    pub player_peds: u16,
-    pub player_vehicles: u16,
-    /// A routing bucket without population: its streets are empty.
-    pub closed: bool,
-}
-
-impl Limits {
-    /// A routing bucket without population: nobody populates a cell, nothing is shared, and
-    /// its games remove their own population.
-    pub(crate) const CLOSED: Self = Self {
-        cell_peds: 0,
-        cell_vehicles: 0,
-        player_peds: 0,
-        player_vehicles: 0,
-        closed: true,
-    };
-
-    /// Whether the streets are shared at all: the owner's cell limits, not a routing bucket's
-    /// population (`street_cell_peds 0` and `street_cell_vehicles 0` turn sharing off whatever
-    /// a resource does to a bucket).
-    pub(crate) fn on(&self) -> bool {
-        self.cell_peds > 0 || self.cell_vehicles > 0
-    }
-
-    /// Whether games populate cells of the streets.
-    fn populates(&self) -> bool {
-        !self.closed && self.on()
-    }
-
-    /// A cell's limit and a game's, for `kind`.
-    fn of(&self, kind: Kind) -> (usize, usize) {
-        match kind {
-            Kind::Ped => (self.cell_peds.into(), self.player_peds.into()),
-            _ => (self.cell_vehicles.into(), self.player_vehicles.into()),
-        }
     }
 }
 
@@ -187,7 +144,7 @@ impl Cells {
     pub(crate) fn assign(
         &mut self,
         players: &[Presence],
-        routing: &crate::buckets::Routing,
+        routing: &crate::world::routing::Routing,
         limits: Limits,
     ) -> Vec<Happening> {
         let limits_in = |bucket: u32| {

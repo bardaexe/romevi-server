@@ -236,3 +236,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/console.rs`: `Catalog`, `ResourceState`, `State` | `src/app/catalog.rs` (still `romevi_server::console::{Catalog, ResourceState, State}`) |
 | `romevi-server/src/world.rs` | `src/world/service.rs` (`crate::world::{Service, Settings, now}` re-exported) |
 | `romevi-server/src/resources/host.rs`: `Outgoing` | `src/world/decisions.rs` |
+| `romevi-server/src/referee.rs`: `Decisions` | `src/world/decisions.rs` |
+| `romevi-server/src/buckets.rs`: `Routing`, `Bucket`, `Clock`, `Lockdown`, `Sky`, `Place` and the clock's constants | `src/world/routing.rs` (`Sky` sits with the routing that uses it, not in `world/buckets/`); their three pure tests `src/world/routing/tests.rs` |
+| `romevi-server/src/streets.rs`: `Limits` | `src/entities/limits.rs` (then `src/world/entities/limits.rs`) |
+| `romevi-server/src/entities.rs`: `Lifetimes` | `src/entities/limits.rs` (then `src/world/entities/limits.rs`) |

@@ -45,7 +45,7 @@ use serde_json::{Value, json};
 use crate::app::{Hub, Lobby, Requester};
 use crate::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
 use crate::fights::{self, Fighter};
-use crate::referee::{self, Decisions};
+use crate::{referee, world::decisions::Decisions};
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";
 pub(crate) const PED_DIED: &str = "romevi:pedDied";

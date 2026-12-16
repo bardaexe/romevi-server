@@ -34,7 +34,7 @@ use serde_json::json;
 use crate::app::{Hub, Lobby, Requester};
 use crate::driving::Pending;
 use crate::entities::{self, Refusal};
-use crate::referee::Decisions;
+use crate::world::decisions::Decisions;
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
 const PICKUP: &str = "romevi:pickup";

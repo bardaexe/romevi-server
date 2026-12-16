@@ -110,7 +110,7 @@ struct Nearby {
 }
 
 impl Nearby {
-    fn new(players: &[Presence], routing: &crate::buckets::Routing) -> Self {
+    fn new(players: &[Presence], routing: &crate::world::routing::Routing) -> Self {
         let positions: BTreeMap<PlayerId, (u32, [f32; 3])> = players
             .iter()
             .filter(|p| p.active)
@@ -178,27 +178,6 @@ impl Load {
                 Kind::Vehicle => step(&mut self.vehicles),
                 Kind::Object => {}
             }
-        }
-    }
-}
-
-/// How long what nobody uses stays, and how full the streets may be: the owner's convars.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Lifetimes {
-    /// An abandoned entity (`vehicle_abandon_seconds`); none: for ever.
-    pub abandon: Option<Duration>,
-    /// A dead ped, and a wrecked car of the streets (`ped_dead_remove_seconds`); none: for ever.
-    pub dead: Option<Duration>,
-    /// The streets' limits, which games are told with their cells.
-    pub streets: crate::streets::Limits,
-}
-
-impl From<Option<Duration>> for Lifetimes {
-    /// Abandonment alone; the dead stay, and the streets are empty.
-    fn from(abandon: Option<Duration>) -> Self {
-        Self {
-            abandon,
-            ..Self::default()
         }
     }
 }
@@ -505,7 +484,7 @@ pub(crate) enum Happening {
     Populate {
         player: PlayerId,
         cells: Vec<(i32, i32)>,
-        limits: crate::streets::Limits,
+        limits: crate::entities::limits::Limits,
     },
 }
 
@@ -554,7 +533,7 @@ pub(crate) struct Registry {
     /// Who populates which cell of the streets, and what each game was told.
     pub(crate) streets: crate::streets::Cells,
     /// Which routing bucket each player is in, and the open buckets' settings.
-    pub(crate) routing: crate::buckets::Routing,
+    pub(crate) routing: crate::world::routing::Routing,
     issued: u32,
     maintained: Option<Instant>,
 }
@@ -1258,7 +1237,7 @@ impl Registry {
     fn choose(
         &self,
         nearby: &Nearby,
-        limits: crate::streets::Limits,
+        limits: crate::entities::limits::Limits,
     ) -> BTreeMap<EntityId, Option<PlayerId>> {
         let distance_of =
             |id: PlayerId, entity: &Entity| nearby.distance(id, entity.bucket, entity.position());
@@ -1576,6 +1555,9 @@ impl Registry {
         happenings
     }
 }
+
+pub(crate) mod limits;
+pub(crate) use limits::Lifetimes;
 
 #[cfg(test)]
 mod tests;

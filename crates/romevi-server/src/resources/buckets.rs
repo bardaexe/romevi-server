@@ -11,7 +11,7 @@ use romevi_script::mlua::{self, Lua};
 use romevi_session::PlayerId;
 
 use crate::app::Hub;
-use crate::buckets::Lockdown;
+use crate::world::routing::Lockdown;
 
 use super::entity_api::{entity, server};
 

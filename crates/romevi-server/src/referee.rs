@@ -40,7 +40,7 @@ use serde_json::json;
 
 use crate::app::{Hub, Requester};
 use crate::fights::{self, Death, Fighter, Refusal, Shot};
-use crate::world::decisions::Outgoing;
+use crate::world::decisions::{Decisions, Outgoing};
 
 pub(crate) const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";
@@ -51,27 +51,6 @@ const PLAYER_DIED: &str = "romevi:playerDied";
 /// that is not one of the ped skeleton's ([`bones::BONES`]).
 pub(crate) fn part(tag: u32) -> serde_json::Value {
     bones::part_name(tag).map_or(serde_json::Value::Null, serde_json::Value::from)
-}
-
-/// What one fight decision sends: orders to games, events to resources.
-#[derive(Default)]
-pub(crate) struct Decisions {
-    pub(crate) orders: Vec<(PlayerId, Event)>,
-    pub(crate) resources: Vec<(u64, Event)>,
-}
-
-impl Decisions {
-    pub(crate) fn order(&mut self, to: impl IntoIterator<Item = PlayerId>, event: &Event) {
-        for id in to {
-            if !self
-                .orders
-                .iter()
-                .any(|(other, e)| *other == id && e == event)
-            {
-                self.orders.push((id, event.clone()));
-            }
-        }
-    }
 }
 
 impl Hub {
