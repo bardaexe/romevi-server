@@ -4,9 +4,10 @@
 //! The resource service's thread: its loop, a turn's requests handled one by one, and the
 //! world's side of each turn around them.
 
+use super::api::bucket;
 use super::exchange::{apply, publish, script_players, synchronize_connections};
 use super::service::Request;
-use super::{buckets, entity_api, host};
+use super::{hooks, host};
 use crate::app::Hub;
 use romevi_session::{Error, PlayerId};
 use std::{
@@ -29,7 +30,7 @@ const MAX_REQUESTS: usize = 32;
 /// The resource service's loop: until the server is dropped or nobody can send it a request.
 pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Receiver<Request>) {
     let started = Instant::now();
-    let mut entity_hooks = entity_api::EntityHooks::default();
+    let mut entity_hooks = hooks::EntityHooks::default();
     let mut published: Option<Instant> = None;
     let mut console_ran = false;
     loop {
@@ -98,7 +99,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
 fn handle(
     server: &Hub,
     host: &mut host::Host,
-    entity_hooks: &mut entity_api::EntityHooks,
+    entity_hooks: &mut hooks::EntityHooks,
     request: Request,
 ) -> bool {
     match request {
@@ -134,7 +135,7 @@ fn handle(
         Request::Events(events) => {
             for (source, event) in events {
                 host.lifecycle(&event, source);
-                buckets::hooks(&mut host.runtime, &event);
+                bucket::hooks(&mut host.runtime, &event);
                 entity_hooks.told(&mut host.runtime, Some(server), &event, source);
             }
         }

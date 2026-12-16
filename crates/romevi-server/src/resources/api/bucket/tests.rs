@@ -3,7 +3,7 @@
 
 //! The `Bucket` class as resources use it: real resources in the test host on a real server, with
 //! a game joined over loopback (QUIC); and `Bucket.OnClosed` through the server's own resource worker.
-use super::super::host::Host;
+use crate::resources::host::Host;
 use crate::{Server, ServerOptions};
 use romevi_session::{Connection, Transform};
 use std::{
@@ -93,7 +93,7 @@ pub(in crate::resources) fn join(server: &Server, name: &str) -> Connection {
 pub(in crate::resources) fn listed(server: &Server, host: &mut Host) {
     let players = {
         let lobby = server.shared.lobby.lock().unwrap();
-        super::super::exchange::script_players(&server.shared, &lobby)
+        crate::resources::exchange::script_players(&server.shared, &lobby)
     };
     host.players(players);
 }

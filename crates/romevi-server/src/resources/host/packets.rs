@@ -162,7 +162,7 @@ impl Host {
                             support.objective
                         );
                     }
-                    crate::resources::ui_api::lock(&self.ui)
+                    crate::resources::gameui::lock(&self.ui)
                         .registry
                         .support(source, support);
                 }

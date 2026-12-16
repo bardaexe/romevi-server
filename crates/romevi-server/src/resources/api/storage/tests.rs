@@ -3,7 +3,7 @@
 
 //! `Storage` and `Database` as resources use them: real resources started in the test host,
 //! ticked by hand.
-use super::super::host::Host;
+use crate::resources::host::Host;
 use std::{
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},

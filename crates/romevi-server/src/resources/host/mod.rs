@@ -72,8 +72,8 @@ pub(super) struct Host {
     /// Per player: the connection its push stream was opened on, and the stream.
     pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
     in_world: std::collections::BTreeSet<u64>,
-    pub(super) book: crate::resources::players::Players,
-    pub(super) ui: super::ui_api::Ui,
+    pub(super) book: crate::resources::api::player::Players,
+    pub(super) ui: super::gameui::Ui,
     ui_maintained: Option<Instant>,
     /// Per player: the connection that holds their seat, as last seen.
     connections: BTreeMap<u64, u64>,

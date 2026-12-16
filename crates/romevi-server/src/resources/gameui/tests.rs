@@ -5,8 +5,8 @@
 //! what a script asks reaches the player's packets, and what the game reports reaches the hooks
 //! only when the server agrees (`crate::world::gameui`).
 
-use super::host::Host;
-use super::tests::{Fixture, player, seen_named};
+use crate::resources::host::Host;
+use crate::resources::tests::{Fixture, player, seen_named};
 use romevi_session::packet::{ToClient, ToServer};
 use romevi_session::ui::Closed;
 use serde_json::json;
@@ -19,7 +19,7 @@ fn shop(fixture: &Fixture, server: &str) -> Host {
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     host.players(vec![player(1)]);
-    super::players::spawned(&host.book, 1);
+    crate::resources::api::player::spawned(&host.book, 1);
     host.ui_refresh();
     host.outgoing();
     host
@@ -258,14 +258,14 @@ fn a_menu_closes_for_a_script_and_when_the_player_leaves() {
 fn a_menu_is_refused_to_a_player_not_spawned_or_whose_game_cannot_show_it() {
     let fixture = Fixture::new();
     let mut host = shop(&fixture, COFFEE);
-    super::players::despawned(&host.book, 1);
+    crate::resources::api::player::despawned(&host.book, 1);
     host.ui_refresh();
     run(&mut host, "coffee");
     assert_eq!(
         seen_named(&mut host),
         [("open".to_owned(), vec![json!(false), json!("not-spawned")])]
     );
-    super::players::spawned(&host.book, 1);
+    crate::resources::api::player::spawned(&host.book, 1);
     host.ui_refresh();
     report(
         &mut host,

@@ -5,7 +5,7 @@
 //! logged.
 
 use super::{Host, MAX_PASSES, TELEPORT, WorldAction};
-use crate::resources::players;
+use crate::resources::api::player;
 use romevi_script::Outbound;
 use romevi_session::{
     packet::{self, ToClient},
@@ -19,13 +19,13 @@ impl Host {
         for _ in 0..MAX_PASSES {
             self.ui_outgoing();
             let drained = self.runtime.drain();
-            let orders = players::orders(&self.book);
+            let orders = player::orders(&self.book);
             let changes = self.money_changes();
             if drained.is_empty() && orders.is_empty() && changes.is_empty() {
                 break;
             }
             for (player, changed) in changes {
-                players::money_changed(&mut self.runtime, player, &changed);
+                player::money_changed(&mut self.runtime, player, &changed);
             }
             for (player, event) in orders {
                 self.enqueue(player, event);
@@ -78,14 +78,14 @@ impl Host {
                 heading,
             } => self.spawn(player, position, heading),
             Outbound::Despawn { player } => {
-                players::despawned(&self.book, player);
+                player::despawned(&self.book, player);
                 self.entries.remove(player);
                 self.actions.push(WorldAction::Despawn(player));
             }
             // What a resource sets in its stop handler is not taken.
             Outbound::Fight { resource, rule } => {
                 if self.running(&resource) {
-                    players::rule(&self.book, &resource, &rule);
+                    player::rule(&self.book, &resource, &rule);
                     self.actions.push(WorldAction::Fight(resource, rule));
                 }
             }

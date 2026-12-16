@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use super::{host::Host, storage};
+use super::{api::storage, host::Host};
 use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::{
     Error,
@@ -1225,7 +1225,7 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
     let mut host = fixture.host(&["range"]);
     host.players(vec![player(1), player(2)]);
     // Who is set alight is in the world.
-    super::players::spawned(&host.book, 2);
+    super::api::player::spawned(&host.book, 2);
     host.console("rules").unwrap();
     let blasts: Vec<romevi_script::Blast> = host
         .outgoing()
@@ -1547,7 +1547,7 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         entity: car,
         seat,
     };
-    let mut hooks = super::entity_api::EntityHooks::default();
+    let mut hooks = super::hooks::EntityHooks::default();
     for (seat, refused) in [(-1, true), (0, false)] {
         let pending = pending(seat);
         let allowed = hooks.asked(runtime, Some(&server.shared), &pending.event(), 1);
@@ -1781,7 +1781,7 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
     let event = |name: &str, body: serde_json::Value| Event::new(name, vec![body]).unwrap();
     // The server's events reach the resource's hooks as the server hands them out.
     host.players(vec![player(1), player(2)]);
-    let mut hooks = super::entity_api::EntityHooks::default();
+    let mut hooks = super::hooks::EntityHooks::default();
     let shared = Some(&*server.shared);
     // No cars brought in at the spawn; elsewhere they are.
     let proposed = |x: f64| {
@@ -2024,7 +2024,7 @@ fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
     )
     .unwrap();
     host.players(vec![player(id.get())]);
-    super::players::spawned(&host.book, id.get());
+    super::api::player::spawned(&host.book, id.get());
     host.console(&format!("heal {}", id.get())).unwrap();
     host.outgoing();
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
@@ -2121,7 +2121,7 @@ fn the_compound_example_guards_its_door_and_pickups() {
     };
     // The server's events reach the resource's hooks as the server hands them out.
     host.players(vec![player(1)]);
-    let mut hooks = super::entity_api::EntityHooks::default();
+    let mut hooks = super::hooks::EntityHooks::default();
     assert!(
         !hooks.asked(&mut host.runtime, Some(shared), &picking.event(), 1),
         "nothing is taken while a guard stands"

@@ -6,10 +6,8 @@
 
 use super::{Host, NOT_PERMITTED, WorldAction};
 use crate::identity::moderation;
-use crate::resources::{
-    catalog::{self},
-    players,
-};
+use crate::resources::api::player;
+use crate::resources::catalog;
 use romevi_script::ace;
 
 impl Host {
@@ -321,7 +319,7 @@ impl Host {
     /// A kick, a ban or an unban to carry out; a player removed leaves as `'kicked'`.
     pub(super) fn moderate(&mut self, command: moderation::Command) {
         if let moderation::Action::Remove { target, .. } = &command.action {
-            players::kicked(&self.book, *target);
+            player::kicked(&self.book, *target);
         }
         self.actions.push(WorldAction::Moderate(command));
     }

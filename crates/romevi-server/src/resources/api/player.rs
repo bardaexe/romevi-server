@@ -60,7 +60,7 @@ struct Kit {
 
 /// What the server keeps of the players for the scripting API.
 #[derive(Debug, Default)]
-pub(super) struct Book {
+pub(in crate::resources) struct Book {
     spawned: BTreeSet<u64>,
     /// Each player's team, and the resource that set it (its teams go when it stops).
     teams: BTreeMap<u64, (String, String)>,
@@ -71,7 +71,7 @@ pub(super) struct Book {
     kicked: BTreeSet<u64>,
 }
 
-pub(super) type Players = Arc<Mutex<Book>>;
+pub(in crate::resources) type Players = Arc<Mutex<Book>>;
 
 fn book(players: &Players) -> std::sync::MutexGuard<'_, Book> {
     players.lock().unwrap_or_else(|e| e.into_inner())
@@ -101,7 +101,7 @@ impl Book {
 }
 
 /// Player `id` is gone: the server forgets what it kept.
-pub(super) fn left(players: &Players, id: u64) -> bool {
+pub(in crate::resources) fn left(players: &Players, id: u64) -> bool {
     let mut book = book(players);
     book.spawned.remove(&id);
     book.teams.remove(&id);
@@ -111,35 +111,39 @@ pub(super) fn left(players: &Players, id: u64) -> bool {
 }
 
 /// Whether player `id`'s game confirmed a spawn (and they were not taken out since).
-pub(super) fn is_spawned(players: &Players, id: u64) -> bool {
+pub(in crate::resources) fn is_spawned(players: &Players, id: u64) -> bool {
     book(players).spawned.contains(&id)
 }
 
 /// Player `id`'s game reconnected: they are not in the world until spawned again.
-pub(super) fn reconnected(players: &Players, id: u64) {
+pub(in crate::resources) fn reconnected(players: &Players, id: u64) {
     book(players).spawned.remove(&id);
 }
 
 /// Player `id` is out of the world until a spawn is confirmed (despawned, or spawned again).
-pub(super) fn despawned(players: &Players, id: u64) {
+pub(in crate::resources) fn despawned(players: &Players, id: u64) {
     book(players).spawned.remove(&id);
 }
 
 /// Player `id`'s game confirmed a spawn: they are in the world, and their game is given their
 /// weapon and armour again.
-pub(super) fn spawned(players: &Players, id: u64) {
+pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     let mut book = book(players);
     book.spawned.insert(id);
     book.kit_orders(id);
 }
 
 /// A removal was ordered for player `id`.
-pub(super) fn kicked(players: &Players, id: u64) {
+pub(in crate::resources) fn kicked(players: &Players, id: u64) {
     book(players).kicked.insert(id);
 }
 
 /// A fight rule passed on to the referee: a team is kept here too, for `player:GetTeam`.
-pub(super) fn rule(players: &Players, resource: &str, rule: &romevi_script::FightRule) {
+pub(in crate::resources) fn rule(
+    players: &Players,
+    resource: &str,
+    rule: &romevi_script::FightRule,
+) {
     if let romevi_script::FightRule::Team { player, team } = rule {
         let mut book = book(players);
         match team {
@@ -155,19 +159,19 @@ pub(super) fn rule(players: &Players, resource: &str, rule: &romevi_script::Figh
 }
 
 /// Resource `name` stopped: the teams it set go, as the referee's do.
-pub(super) fn stopped(players: &Players, name: &str) {
+pub(in crate::resources) fn stopped(players: &Players, name: &str) {
     book(players)
         .teams
         .retain(|_, (_, resource)| resource != name);
 }
 
 /// The orders to players' games waiting to be queued.
-pub(super) fn orders(players: &Players) -> Vec<(u64, Event)> {
+pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Event)> {
     std::mem::take(&mut book(players).orders)
 }
 
 /// Add the primitives of the classes to every server resource of `runtime`.
-pub(super) fn install(
+pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     players: Players,
     world: Option<Weak<crate::app::Hub>>,
@@ -343,15 +347,13 @@ fn seats(
             let gone = (false, Some("gone"));
             let (Some(id), Some(vehicle), Some(shared)) = (
                 player(id),
-                u64::try_from(vehicle)
-                    .ok()
-                    .and_then(super::entity_api::entity),
+                u64::try_from(vehicle).ok().and_then(super::entity::entity),
                 w.upgrade(),
             ) else {
                 return Ok(gone);
             };
             let (now, requires_spawn) = (std::time::Instant::now(), shared.requires_spawn());
-            Ok(super::entity_api::answer(shared.decide(|world| {
+            Ok(super::entity::answer(shared.decide(|world| {
                 world.put_in_vehicle(id, (vehicle, seat), now, requires_spawn)
             })))
         })?,
@@ -475,10 +477,15 @@ fn hook(runtime: &mut Runtime, id: &str, args: &[Value]) -> bool {
 }
 
 /// What the server told the resources as event `event` about `source`, also as the new hooks.
-pub(super) fn fire(runtime: &mut Runtime, players: &Players, event: &Event, source: u64) {
+pub(in crate::resources) fn fire(
+    runtime: &mut Runtime,
+    players: &Players,
+    event: &Event,
+    source: u64,
+) {
     let first = event.args.first().cloned().unwrap_or(Value::Null);
     match event.name.as_str() {
-        super::entry::PLAYER_SPAWNED => {
+        crate::resources::entry::PLAYER_SPAWNED => {
             hook(runtime, "Player.OnSpawned", &[json!(source)]);
         }
         "romevi:playerDamaged" => {
@@ -514,7 +521,7 @@ fn money_change(
 }
 
 /// `Player.OnMoneyChanged`: a balance of `player`'s account changed.
-pub(super) fn money_changed(
+pub(in crate::resources) fn money_changed(
     runtime: &mut Runtime,
     player: u64,
     changed: &crate::world::money::Changed,
@@ -531,7 +538,7 @@ pub(super) fn money_changed(
 
 /// `Player.OnMoneyChanging`, once for each balance that goes from `old` to `new`: whether every
 /// handler allowed it. Every handler runs, also after one refused.
-pub(super) fn money_asked(
+pub(in crate::resources) fn money_asked(
     runtime: &mut Runtime,
     player: u64,
     old: crate::world::money::Balances,
@@ -552,13 +559,13 @@ pub(super) fn money_asked(
 }
 
 /// `Player.OnJoining` for `player`.
-pub(super) fn joining(runtime: &mut Runtime, player: u64) {
+pub(in crate::resources) fn joining(runtime: &mut Runtime, player: u64) {
     hook(runtime, "Player.OnJoining", &[json!(player)]);
 }
 
 /// `Player.OnLeft` for `player`, who is no longer among the players: what the handlers' object
 /// still reads comes with it.
-pub(super) fn leaving(runtime: &mut Runtime, player: &ScriptPlayer, reason: &str) {
+pub(in crate::resources) fn leaving(runtime: &mut Runtime, player: &ScriptPlayer, reason: &str) {
     hook(
         runtime,
         "Player.OnLeft",
@@ -572,18 +579,18 @@ pub(super) fn leaving(runtime: &mut Runtime, player: &ScriptPlayer, reason: &str
 }
 
 /// `Command.OnReply`: a command `player` ran has `text` for them.
-pub(super) fn reply(runtime: &mut Runtime, player: u64, text: &str) {
+pub(in crate::resources) fn reply(runtime: &mut Runtime, player: u64, text: &str) {
     hook(runtime, "Command.OnReply", &[json!(player), json!(text)]);
 }
 
 /// Whether anything listens to a street proposal.
-pub(super) fn street_heard(runtime: &Runtime) -> bool {
+pub(in crate::resources) fn street_heard(runtime: &Runtime) -> bool {
     runtime.listens_to("Streets.OnProposed")
 }
 
 /// Put one street proposal of `player`'s game to the resources: `Streets.OnProposed`, which a
 /// handler may refuse. Whether it was refused.
-pub(super) fn street(runtime: &mut Runtime, event: &Event, player: u64) -> bool {
+pub(in crate::resources) fn street(runtime: &mut Runtime, event: &Event, player: u64) -> bool {
     let proposal = event.args.first().cloned().unwrap_or(Value::Null);
     !hook(runtime, "Streets.OnProposed", &[json!(player), proposal])
 }

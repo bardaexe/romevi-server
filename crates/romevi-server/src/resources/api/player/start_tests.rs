@@ -4,7 +4,7 @@
 //! A resource that starts while players are connected sees them from its first line, through
 //! `Player.All`, `Player.Get` and `Player.Count`, and hears no `Player.OnJoining` for them:
 //! started on its own (`start`, `restart`, `ensure`) or with every other one (`refresh`).
-use super::super::host::Host;
+use crate::resources::host::Host;
 use romevi_script::ScriptPlayer;
 use std::{
     path::PathBuf,

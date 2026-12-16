@@ -50,9 +50,69 @@ size = 113
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/buckets.rs"
+path = "crates/romevi-server/src/resources/api/bucket.rs"
 what = "fn primitives"
 size = 130
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/entity.rs"
+what = "fn common"
+size = 221
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/interaction.rs"
+what = "fn primitives"
+size = 155
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/object.rs"
+what = "fn objects"
+size = 82
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/ped.rs"
+what = "fn peds"
+size = 198
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/ped.rs"
+what = "fn tasks"
+size = 90
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/player.rs"
+what = "fn money"
+size = 87
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/player.rs"
+what = "fn primitives"
+size = 128
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/player/tests.rs"
+what = "file"
+size = 998
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/storage.rs"
+what = "fn primitives"
+size = 84
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/api/vehicle.rs"
+what = "fn vehicles"
+size = 126
 reason = "today"
 
 [[exception]]
@@ -74,45 +134,9 @@ size = 96
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/entity_api.rs"
-what = "file"
-size = 1072
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/entity_api.rs"
-what = "fn common"
-size = 221
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/entity_api.rs"
-what = "fn objects"
-size = 82
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/entity_api.rs"
-what = "fn peds"
-size = 198
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/entity_api.rs"
-what = "fn tasks"
-size = 90
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/entity_api.rs"
+path = "crates/romevi-server/src/resources/hooks.rs"
 what = "fn translate"
 size = 139
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/entity_api.rs"
-what = "fn vehicles"
-size = 126
 reason = "today"
 
 [[exception]]
@@ -146,30 +170,6 @@ size = 174
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/players.rs"
-what = "fn money"
-size = 87
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/players.rs"
-what = "fn primitives"
-size = 128
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/players/tests.rs"
-what = "file"
-size = 998
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/storage.rs"
-what = "fn primitives"
-size = 84
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/tests.rs"
 what = "file"
 size = 2717
@@ -179,12 +179,6 @@ reason = "today"
 path = "crates/romevi-server/src/resources/thread.rs"
 what = "fn handle"
 size = 87
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/ui_api.rs"
-what = "fn primitives"
-size = 155
 reason = "today"
 
 [[exception]]

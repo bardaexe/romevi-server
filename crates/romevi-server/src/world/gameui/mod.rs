@@ -3,7 +3,7 @@
 
 //! The game's own UI for server resources (`Interaction`, `Menu`, `Dialog`, `player:Notify`;
 //! their Lua is `romevi-script`'s `api/interaction.lua`, `menu.lua`, `dialog.lua` and
-//! `notice.lua`, their primitives `resources/ui_api.rs`): one registry of what the resources
+//! `notice.lua`, their primitives `resources/api/`): one registry of what the resources
 //! asked to show, what each player's game was sent, and the checks of what the games report.
 //!
 //! The game shows and reports; the server decides. A game reports "interaction `id` was used",

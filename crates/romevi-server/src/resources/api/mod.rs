@@ -1,0 +1,16 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The server's half of the script API's classes: one file per class or group, named as the
+//! class's files in `romevi-script/src/api/` (`player.lua`, `player.api.toml`...). Each adds the
+//! primitives its class file builds on.
+
+pub(super) mod bucket;
+pub(super) mod entity;
+pub(super) mod interaction;
+pub(super) mod object;
+pub(super) mod ped;
+pub(super) mod player;
+pub(super) mod relationshipgroup;
+pub(super) mod storage;
+pub(super) mod vehicle;

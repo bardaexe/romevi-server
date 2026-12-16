@@ -5,9 +5,10 @@
 //! a refresh, and the states the console shows.
 
 use super::Host;
+use crate::resources::api::{player, storage};
 use crate::resources::{
     catalog::{self, Bundle},
-    entry, players, storage,
+    entry,
 };
 use romevi_script::{Runtime, ScriptPlayer};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
@@ -53,10 +54,10 @@ impl Host {
         storage::install(&mut runtime, db, world.clone());
         // Everything is installed before a resource starts: scripts see it from their first
         // line.
-        let book = players::Players::default();
-        players::install(&mut runtime, Arc::clone(&book), world.clone());
-        let ui = crate::resources::ui_api::Ui::default();
-        crate::resources::ui_api::install(&mut runtime, Arc::clone(&ui), world.clone());
+        let book = player::Players::default();
+        player::install(&mut runtime, Arc::clone(&book), world.clone());
+        let ui = crate::resources::gameui::Ui::default();
+        crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
         let mut host = Self {
             world,
             entries: entry::Entries::default(),
@@ -339,8 +340,8 @@ impl Host {
 
     /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
     pub(super) fn stopped(&self, name: &str) {
-        players::stopped(&self.book, name);
-        crate::resources::ui_api::lock(&self.ui)
+        player::stopped(&self.book, name);
+        crate::resources::gameui::lock(&self.ui)
             .registry
             .stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {

@@ -6,7 +6,7 @@
 
 use super::{Host, WorldAction};
 use crate::identity::moderation;
-use crate::resources::{entry, players};
+use crate::resources::{api::player, entry};
 use romevi_script::ScriptPlayer;
 use romevi_session::resource::{self, Event};
 use std::{
@@ -31,7 +31,7 @@ impl Host {
         if !leaving.is_empty() {
             // While the resources still know them.
             {
-                let mut state = crate::resources::ui_api::lock(&self.ui);
+                let mut state = crate::resources::gameui::lock(&self.ui);
                 for id in &leaving {
                     state.registry.left(*id);
                 }
@@ -42,13 +42,13 @@ impl Host {
         for id in leaving {
             self.runtime.player_left(id);
             self.reports.remove(&id);
-            let reason = if players::left(&self.book, id) {
+            let reason = if player::left(&self.book, id) {
                 "kicked"
             } else {
                 "disconnected"
             };
             if let Some(player) = self.players.get(&id).cloned() {
-                players::leaving(&mut self.runtime, &player, reason);
+                player::leaving(&mut self.runtime, &player, reason);
             }
             self.queues.remove(&id);
             self.events.remove(&id);
@@ -69,7 +69,7 @@ impl Host {
         for id in joining {
             self.queues.insert(id, VecDeque::new());
             self.runtime.player_joined(id);
-            players::joining(&mut self.runtime, id);
+            player::joining(&mut self.runtime, id);
         }
     }
 
@@ -95,14 +95,14 @@ impl Host {
         self.reports.remove(&source);
         // The runs of its in-game functions are void.
         self.runtime.player_left(source);
-        players::reconnected(&self.book, source);
-        crate::resources::ui_api::lock(&self.ui)
+        player::reconnected(&self.book, source);
+        crate::resources::gameui::lock(&self.ui)
             .registry
             .reconnected(source);
         if let Some(player) = self.players.get(&source).cloned() {
-            players::leaving(&mut self.runtime, &player, "reconnected");
+            player::leaving(&mut self.runtime, &player, "reconnected");
             self.runtime.player_joined(source);
-            players::joining(&mut self.runtime, source);
+            player::joining(&mut self.runtime, source);
         }
     }
 
@@ -163,24 +163,24 @@ impl Host {
             "{} spawned at {x:.1}, {y:.1}, {z:.1} · #{source}",
             self.name(source)
         );
-        players::spawned(&self.book, source);
+        player::spawned(&self.book, source);
         self.enqueue(source, event.clone());
         self.lifecycle(&event, source);
     }
 
     /// Whether a resource hears the streets' proposals.
     pub fn street_heard(&self) -> bool {
-        players::street_heard(&self.runtime)
+        player::street_heard(&self.runtime)
     }
 
     /// Put one street proposal of `player`'s game to the resources; whether one refused it.
     pub fn street(&mut self, event: &Event, player: u64) -> bool {
-        players::street(&mut self.runtime, event, player)
+        player::street(&mut self.runtime, event, player)
     }
 
     /// What the server tells resources about `source`, as the API's hooks.
     pub fn lifecycle(&mut self, event: &Event, source: u64) {
-        players::fire(&mut self.runtime, &self.book, event, source);
+        player::fire(&mut self.runtime, &self.book, event, source);
     }
 
     /// `DropPlayer`: the player is removed (kicked) for `reason`.
@@ -209,7 +209,7 @@ impl Host {
             );
             return;
         };
-        players::kicked(&self.book, player);
+        player::kicked(&self.book, player);
         self.actions
             .push(WorldAction::Moderate(moderation::Command {
                 source: 0,
@@ -227,7 +227,7 @@ impl Host {
     /// which it is sent once it is in free roam.
     pub(super) fn spawn(&mut self, player: u64, position: [f32; 3], heading: f32) {
         self.actions.push(WorldAction::Despawn(player));
-        players::despawned(&self.book, player);
+        player::despawned(&self.book, player);
         let Some(spawn) = entry::pose(position, heading) else {
             warn!(
                 "script",
@@ -301,7 +301,7 @@ impl Host {
         let Ok(new) = proposal.change.apply(old) else {
             return true;
         };
-        players::money_asked(&mut self.runtime, proposal.player, old, new, proposal.cause)
+        player::money_asked(&mut self.runtime, proposal.player, old, new, proposal.cause)
     }
 
     /// The answer to a command: the console logs it; resources show a player theirs
@@ -310,7 +310,7 @@ impl Host {
         if player == 0 {
             info!("admin", "{text}");
         } else {
-            players::reply(&mut self.runtime, player, text);
+            player::reply(&mut self.runtime, player, text);
         }
     }
 }

@@ -1,0 +1,143 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The game's own interactions, menus, dialogs and notices as the resources hold them: the
+//! registry and the players it knows ([`UiState`]), the world as the registry sees it
+//! ([`Live`]), and `P.ui` installed (its primitives are `api::interaction`). The registry itself
+//! is `crate::world::gameui`.
+//!
+//! Every primitive answers as the Lua files expect: a value, or `nil` (or `false`) and a word
+//! (`gone`, `dead`, `not-spawned`, `too-far`, `unsupported`, `limit`...).
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
+
+use romevi_script::{Runtime, ScriptPlayer};
+use romevi_session::PlayerId;
+use romevi_session::entity::EntityId;
+
+use crate::app::Hub;
+use crate::world::gameui::{EntityView, PlayerView, Refused, Registry, View};
+
+/// The registry and the players as it last saw them.
+#[derive(Default)]
+pub(super) struct UiState {
+    pub registry: Registry,
+    pub players: BTreeMap<u64, PlayerView>,
+}
+
+pub(super) type Ui = Arc<Mutex<UiState>>;
+
+pub(super) fn lock(ui: &Ui) -> MutexGuard<'_, UiState> {
+    ui.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The world for the registry: the players as last refreshed, the entities as the server has
+/// them now.
+pub(super) struct Live<'a> {
+    pub players: &'a BTreeMap<u64, PlayerView>,
+    pub world: Option<Arc<Hub>>,
+}
+
+impl View for Live<'_> {
+    fn player(&self, id: u64) -> Option<PlayerView> {
+        self.players.get(&id).copied()
+    }
+    fn entity(&self, id: u32) -> Option<EntityView> {
+        let world = self.world.as_ref()?;
+        world.with_entity(EntityId::new(u64::from(id))?, |entity| EntityView {
+            position: entity.position(),
+            bucket: entity.bucket,
+        })
+    }
+    fn players(&self) -> Vec<u64> {
+        self.players.keys().copied().collect()
+    }
+}
+
+/// The players as the registry sees them, from what resources see of them, whether they are
+/// spawned, and the world (their bucket, their vehicle).
+pub(super) fn refresh(
+    state: &mut UiState,
+    players: &BTreeMap<u64, ScriptPlayer>,
+    spawned: impl Fn(u64) -> bool,
+    world: Option<&Hub>,
+) {
+    state.players = players
+        .values()
+        .map(|player| {
+            let id = PlayerId::new(player.id);
+            (
+                player.id,
+                PlayerView {
+                    position: player.coords,
+                    alive: player.dead != Some(true),
+                    spawned: spawned(player.id),
+                    bucket: world.and_then(|w| w.player_bucket(id)).unwrap_or(0),
+                    in_vehicle: world.is_some_and(|w| w.vehicle_of(id).is_some()),
+                },
+            )
+        })
+        .collect();
+}
+
+/// `interaction_limit` and `interaction_resource_limit`.
+pub(super) fn limits(world: Option<&Hub>) -> (usize, usize) {
+    let read = |name: &str| {
+        world?
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| convars.get(name)?.trim().parse::<usize>().ok())
+    };
+    (
+        read("interaction_limit").unwrap_or(crate::world::gameui::DEFAULT_LIMIT),
+        read("interaction_resource_limit").unwrap_or(crate::world::gameui::DEFAULT_RESOURCE_LIMIT),
+    )
+}
+
+pub(super) fn answer<T>(result: Result<T, Refused>) -> (Option<T>, Option<&'static str>) {
+    match result {
+        Ok(value) => (Some(value), None),
+        Err(why) => (None, Some(why)),
+    }
+}
+
+/// `true`, or `false` and why.
+pub(super) fn done(result: Result<(), Refused>) -> (bool, Option<&'static str>) {
+    match result {
+        Ok(()) => (true, None),
+        Err(why) => (false, Some(why)),
+    }
+}
+
+/// `P.ui` for resource `name`.
+pub(super) fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Hub>>) {
+    runtime.also_configure(move |name, lua| {
+        let Ok(p) = romevi_script::primitives(lua) else {
+            return Ok(());
+        };
+        let table = lua.create_table()?;
+        crate::resources::api::interaction::primitives(name, lua, &table, &ui, world.as_ref())?;
+        p.set("ui", table)
+    });
+}
+
+/// Run `f` on the registry with the world as it is now.
+pub(super) fn with<T>(
+    ui: &Ui,
+    world: Option<&Weak<Hub>>,
+    f: impl FnOnce(&mut Registry, &Live, Option<&Hub>) -> T,
+) -> T {
+    let shared = world.and_then(Weak::upgrade);
+    let mut state = lock(ui);
+    let UiState { registry, players } = &mut *state;
+    let live = Live {
+        players,
+        world: shared.clone(),
+    };
+    f(registry, &live, shared.as_deref())
+}
+
+#[cfg(test)]
+mod tests;

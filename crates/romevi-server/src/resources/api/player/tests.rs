@@ -4,7 +4,7 @@
 //! `Player`, `Fight`, `World`, `Streets`, `Command.OnReply` and the shared world's settings, as
 //! resources use them: real resources in the resource host, which the tests drive as the server
 //! does. A resource reports what it saw with `seen` (`resources::tests::SEEN`).
-use super::super::host::{Host, WorldAction};
+use crate::resources::host::{Host, WorldAction};
 use romevi_script::{FightRule, ScriptPlayer};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
@@ -33,7 +33,7 @@ impl Fixture {
         std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(
             folder.join("server.lua"),
-            format!("{}\n{script}", super::super::tests::SEEN),
+            format!("{}\n{script}", crate::resources::tests::SEEN),
         )
         .unwrap();
         Self(root)
@@ -102,7 +102,7 @@ fn tick(host: &mut Host, ms: u64) -> Vec<WorldAction> {
 
 /// What the resource reported since the last call, each as its values.
 fn seen(host: &mut Host) -> Vec<Vec<Value>> {
-    super::super::tests::seen(host)
+    crate::resources::tests::seen(host)
 }
 
 /// The events of player `id`'s queue named `name`, taken out of it.

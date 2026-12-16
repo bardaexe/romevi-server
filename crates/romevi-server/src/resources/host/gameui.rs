@@ -5,7 +5,7 @@
 //! players, and what it says sent to their games.
 
 use super::Host;
-use crate::resources::players;
+use crate::resources::api::player;
 use std::time::Instant;
 
 impl Host {
@@ -14,12 +14,12 @@ impl Host {
     /// their bucket.
     pub(in crate::resources) fn ui_refresh(&mut self) {
         let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
-        let mut state = crate::resources::ui_api::lock(&self.ui);
+        let mut state = crate::resources::gameui::lock(&self.ui);
         let book = &self.book;
-        crate::resources::ui_api::refresh(
+        crate::resources::gameui::refresh(
             &mut state,
             &self.players,
-            |id| players::is_spawned(book, id),
+            |id| player::is_spawned(book, id),
             shared.as_deref(),
         );
     }
@@ -28,15 +28,15 @@ impl Host {
         &mut self,
         report: impl FnOnce(
             &mut crate::world::gameui::Registry,
-            &crate::resources::ui_api::Live,
+            &crate::resources::gameui::Live,
             Instant,
         ),
     ) {
         self.ui_refresh();
         let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
-        let mut state = crate::resources::ui_api::lock(&self.ui);
-        let crate::resources::ui_api::UiState { registry, players } = &mut *state;
-        let live = crate::resources::ui_api::Live {
+        let mut state = crate::resources::gameui::lock(&self.ui);
+        let crate::resources::gameui::UiState { registry, players } = &mut *state;
+        let live = crate::resources::gameui::Live {
             players,
             world: shared,
         };
@@ -46,7 +46,7 @@ impl Host {
     /// What the UI registry wants sent, sent; what resources should hear, fired.
     pub(super) fn ui_outgoing(&mut self) {
         let (out, fired) = {
-            let mut state = crate::resources::ui_api::lock(&self.ui);
+            let mut state = crate::resources::gameui::lock(&self.ui);
             (state.registry.take_out(), state.registry.take_fired())
         };
         for (player, packet) in out {
@@ -72,9 +72,9 @@ impl Host {
         self.ui_refresh();
         let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
         let refused = {
-            let mut state = crate::resources::ui_api::lock(&self.ui);
-            let crate::resources::ui_api::UiState { registry, players } = &mut *state;
-            let live = crate::resources::ui_api::Live {
+            let mut state = crate::resources::gameui::lock(&self.ui);
+            let crate::resources::gameui::UiState { registry, players } = &mut *state;
+            let live = crate::resources::gameui::Live {
                 players,
                 world: shared,
             };

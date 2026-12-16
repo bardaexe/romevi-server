@@ -489,6 +489,19 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/resources/host.rs` (`Host::{outgoing, log_errors, carry}`) | `src/resources/host/outbound.rs` |
 | `romevi-server/src/resources/host.rs` (`Host::{console, category, decision, player_command, money_command, resource_command, moderate}`, `command_object`) | `src/resources/host/commands.rs` |
 | `romevi-server/src/resources/host.rs` (`Host::{publish_presence, presence}`) | `src/resources/host/presence.rs` |
+| `romevi-server/src/resources/buckets.rs`, `buckets/tests.rs` | `src/resources/api/bucket.rs`, `api/bucket/tests.rs` |
+| `romevi-server/src/resources/storage.rs`, `storage/tests.rs` | `src/resources/api/storage.rs` (`sql` and `sqlTransaction` then `api/database.rs`), `api/storage/tests.rs` |
+| `romevi-server/src/resources/players.rs`, `players/{tests,money_tests,seat_tests,start_tests}.rs` | `src/resources/api/player.rs`, `api/player/*` |
+| `romevi-server/src/resources/entity_api.rs` (`server`, `entity`, `flag`, `word`, `Answer`, `answer`, `GONE`, `id_of`, `kind_word`, `read`, `living_ped`, `set`, `install`, `common`) | `src/resources/api/entity.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`vehicles`) | `src/resources/api/vehicle.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`peds`, `tasks`) | `src/resources/api/ped.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`objects`) | `src/resources/api/object.rs` (pickups `api/pickup.rs`, doors `api/door.rs`) |
+| `romevi-server/src/resources/entity_api.rs` (`groups`) | `src/resources/api/relationshipgroup.rs` |
+| `romevi-server/src/resources/entity_api.rs` (`EntityHooks`, `static_kind`) | `src/resources/hooks.rs` |
+| `romevi-server/src/resources/entity_tests.rs` | `src/resources/api/entity/tests.rs` |
+| `romevi-server/src/resources/ui_api.rs` (`UiState`, `Ui`, `lock`, `Live`, `refresh`, `limits`, `answer`, `done`, `install`, `with`) | `src/resources/gameui.rs` |
+| `romevi-server/src/resources/ui_api.rs` (`SpecIn`, `AtIn`, `list`, `spec`, `primitives`) | `src/resources/api/interaction.rs` (menus, dialogs, notices then `api/{menu,dialog,notice}.rs`) |
+| `romevi-server/src/resources/ui_tests.rs` | `src/resources/gameui/tests.rs` |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

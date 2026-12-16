@@ -3,7 +3,7 @@
 
 //! The money methods, functions and hooks of `Player`, as resources use them: a real resource
 //! in the resource host, on a server whose money it changes (`crate::world::money`).
-use super::super::host::Host;
+use crate::resources::host::Host;
 use crate::world::money::{Balances, Cause, Change, Proposal, Purse};
 use romevi_script::ScriptPlayer;
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ impl Fixture {
         std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(
             folder.join("server.lua"),
-            format!("{}\n{script}", super::super::tests::SEEN),
+            format!("{}\n{script}", crate::resources::tests::SEEN),
         )
         .unwrap();
         let server = crate::Server::bind(crate::ServerOptions {
@@ -104,7 +104,7 @@ fn run(host: &mut Host, line: &str) {
 }
 
 fn seen(host: &mut Host) -> Vec<Vec<Value>> {
-    super::super::tests::seen(host)
+    crate::resources::tests::seen(host)
 }
 
 const LIMIT: i64 = crate::world::money::MAX;

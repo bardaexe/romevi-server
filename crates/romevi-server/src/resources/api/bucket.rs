@@ -13,11 +13,11 @@ use romevi_session::PlayerId;
 use crate::app::Hub;
 use crate::world::routing::Lockdown;
 
-use super::entity_api::{entity, server};
+use super::entity::{entity, server};
 
 /// The primitives of the `Bucket` class (`romevi-script/src/api/bucket.lua`): what it needs of
 /// the routing buckets, by number. The class checks its arguments; these trust them.
-pub(super) fn primitives(lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
+pub(in crate::resources) fn primitives(lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
     let p = romevi_script::primitives(lua)?;
     let w = world.clone();
     p.set(
@@ -149,11 +149,14 @@ pub(super) fn primitives(lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
 }
 
 /// The hooks the server's bucket events raise: `Bucket.OnClosed` when a bucket closed.
-pub(super) fn hooks(runtime: &mut romevi_script::Runtime, event: &romevi_session::resource::Event) {
+pub(in crate::resources) fn hooks(
+    runtime: &mut romevi_script::Runtime,
+    event: &romevi_session::resource::Event,
+) {
     if event.name == "routingBucketClosed" && runtime.listens_to("Bucket.OnClosed") {
         runtime.fire("Bucket.OnClosed", &event.args);
     }
 }
 
 #[cfg(test)]
-pub(super) mod tests;
+pub(in crate::resources) mod tests;

@@ -4,7 +4,7 @@
 //! `player:GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle`, as resources use them: a
 //! real game on loopback (QUIC) is in the server's world, and a resource seats it in shared
 //! vehicles and takes it out again.
-use super::super::{players, storage};
+use crate::resources::api::{player, storage};
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::{Connection, Pushed};
 use std::{
@@ -46,7 +46,7 @@ impl World {
         let mut runtime = Runtime::new();
         let db = storage::open(&root.join("framework.sqlite")).unwrap();
         storage::install(&mut runtime, db, world.clone());
-        players::install(&mut runtime, players::Players::default(), world);
+        player::install(&mut runtime, player::Players::default(), world);
         Self {
             root,
             server,
@@ -66,7 +66,7 @@ impl World {
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(folder.join("server.lua"), script).unwrap();
-        let loaded = super::super::catalog::load_selected(&self.root, &["seats".to_owned()]);
+        let loaded = crate::resources::catalog::load_selected(&self.root, &["seats".to_owned()]);
         self.runtime.start(&loaded.bundles[0].scripts).unwrap();
         self.clean();
     }
@@ -240,8 +240,8 @@ fn without_the_server_s_world_a_player_sits_in_nothing() {
     )
     .unwrap();
     let mut runtime = Runtime::new();
-    players::install(&mut runtime, players::Players::default(), None);
-    let loaded = super::super::catalog::load_selected(&root, &["bare".to_owned()]);
+    player::install(&mut runtime, player::Players::default(), None);
+    let loaded = crate::resources::catalog::load_selected(&root, &["bare".to_owned()]);
     runtime.start(&loaded.bundles[0].scripts).unwrap();
     runtime.set_players(&[listed(1)]);
     runtime.command(0, "try", true).unwrap();

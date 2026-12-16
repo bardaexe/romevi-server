@@ -5,7 +5,7 @@
 //! `Door`, `RelationshipGroup`) as resources use them: real resources started in a runtime with
 //! the server's entities, their hooks fired from the server's events by `EntityHooks`, and the
 //! runtime ticked by hand so handlers that wait go on.
-use super::{entity_api::EntityHooks, storage};
+use crate::resources::{api::storage, hooks::EntityHooks};
 use crate::world::entities::Removal;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::{
@@ -68,7 +68,7 @@ impl World {
             std::fs::write(folder.join("server.lua"), script).unwrap();
         }
         let names: Vec<String> = resources.iter().map(|(n, _)| (*n).to_owned()).collect();
-        let loaded = super::catalog::load_selected(&self.root, &names);
+        let loaded = crate::resources::catalog::load_selected(&self.root, &names);
         for name in &names {
             let bundle = loaded
                 .bundles

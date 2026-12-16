@@ -7,7 +7,7 @@ use romevi_script::{
 };
 use rusqlite::{Connection, types::Value as SqlValue};
 
-pub(super) use crate::store::scripts::open;
+pub(in crate::resources) use crate::store::scripts::open;
 #[cfg(test)]
 use crate::store::scripts::query;
 use crate::store::scripts::{deadline, run, statement};
@@ -15,15 +15,15 @@ use std::sync::{Arc, Mutex};
 
 /// Configures every resource the runtime starts: with a server, the entity classes' and the
 /// routing buckets' primitives; always the storage and database primitives.
-pub(super) fn install(
+pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     db: Arc<Mutex<Connection>>,
     world: Option<std::sync::Weak<crate::app::Hub>>,
 ) {
     runtime.configure(move |name, lua| {
         if let Some(world) = &world {
-            super::entity_api::install(name, lua, world)?;
-            super::buckets::primitives(lua, world)?;
+            super::entity::install(name, lua, world)?;
+            super::bucket::primitives(lua, world)?;
         }
         primitives(name, lua, &db)
     });
