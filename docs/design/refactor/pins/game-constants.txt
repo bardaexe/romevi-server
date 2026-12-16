@@ -127,8 +127,6 @@ src/entities/pools.rs: 0x1F
 src/entities/pools.rs: 0xFFFE0000
 src/entities/pools.rs: 0xFFC00000
 src/entities/pools.rs: 0xF
-src/entities/pools.rs: 0x10000
-src/entities/pools.rs: 0x800000000000
 src/entities/pools.rs: 0xF
 src/entities/pools.rs: 0x3
 src/entities/pools.rs: 0xF
@@ -169,7 +167,6 @@ src/entities/pools.rs: const HANDLE_GENERATION: u32 = 0xFFC0_0000
 src/entities/pools.rs: const POPULATION_SHIFT: u32 = 18
 src/entities/pools.rs: const POPULATION_MASK: u32 = 0xF
 src/entities/pools.rs: const AMBIENT_POPULATIONS: std::ops::RangeInclusive<u8> = 2..=5
-src/entities/pools.rs: const HEAP: std::ops::Range<u64> = 0x1_0000..0x8000_0000_0000
 src/entities/pools.rs: const ALIGNED_16: u64 = 0xF
 src/entities/pools.rs: const SLOT_ALIGNMENT: u32 = 16
 src/entities/pools.rs: const ALIGNED_4: u64 = 0x3
@@ -654,10 +651,13 @@ src/image/image.rs: 0x9e
 src/image/image.rs: 0x93
 src/image/image.rs: 0xABC4000
 src/image/image.rs: 0x10000
+src/image/image.rs: 0x10000
+src/image/image.rs: 0x800000000000
 src/image/image.rs: 0xF
 src/image/image.rs: 0x7FFFFFFF
 src/image/image.rs: const MIN_IMAGE_SIZE: u64 = 0xABC_4000
 src/image/image.rs: const LOWEST_ADDRESS: u64 = 0x10000
+src/image/image.rs: const HEAP: std::ops::Range<u64> = 0x1_0000..0x8000_0000_0000
 src/image/image.rs: const ALIGNED_16: u64 = 0xF
 src/image/image.rs: const UNIT_SHIFT: u32 = 16
 src/image/image.rs: const USER_SPACE_UNITS: u64 = 0x7FFF_FFFF

@@ -88,8 +88,6 @@ const POPULATION_SHIFT: u32 = 18;
 const POPULATION_MASK: u32 = 0xF;
 /// The population types that are the game's own population.
 const AMBIENT_POPULATIONS: std::ops::RangeInclusive<u8> = 2..=5;
-/// The game's heap as this believes it: user space above 64 KiB, below the 128 TiB top.
-pub(crate) const HEAP: std::ops::Range<u64> = 0x1_0000..0x8000_0000_0000;
 /// The low bits that are zero in a 16-byte aligned address (a pool's first slot).
 const ALIGNED_16: u64 = 0xF;
 /// What an entity's slot size is a multiple of.
@@ -142,7 +140,7 @@ fn u64_at(bytes: &[u8], at: usize) -> u64 {
 
 /// A plausible address in the game's heap: user space above 64 KiB.
 fn plausible(address: u64) -> bool {
-    HEAP.contains(&address)
+    crate::image::HEAP.contains(&address)
 }
 
 /// The pool whose pointer is at `slot` (`sites::POOLS + kind * 8`, or [`sites::PED_POOL`]).

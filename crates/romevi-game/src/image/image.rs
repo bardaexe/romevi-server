@@ -109,6 +109,8 @@ impl Image {
 
 /// The lowest address anything is mapped at: Windows never maps the first 64 KiB.
 pub const LOWEST_ADDRESS: u64 = 0x10000;
+/// The game's heap as this believes it: user space above 64 KiB, below the 128 TiB top.
+pub const HEAP: std::ops::Range<u64> = 0x1_0000..0x8000_0000_0000;
 /// The low bits that are zero in a 16-byte aligned pointer.
 const ALIGNED_16: u64 = 0xF;
 /// [`plausible`] counts in 64 KiB units above [`LOWEST_ADDRESS`]: the shift to them, and how

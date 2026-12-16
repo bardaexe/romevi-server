@@ -41,7 +41,7 @@ use romevi_abi::Regs;
 pub use decode::{Damage, Entity, EntityKind, Explosion, Fire, FireTarget, Projectile, Shot};
 pub use policy::{Context, DamageDecision, Observe, Policy, Rule, Verdict};
 
-use crate::image::{Image, plausible};
+use crate::image::{HEAP, Image, plausible};
 use crate::player::LOCAL_PLAYER;
 use sites::{FIRES, Target, field};
 
@@ -460,9 +460,7 @@ pub unsafe fn entity_address(image: &Image, value: u128) -> Option<u64> {
     // SAFETY: the caller's promise; `call` lives on this frame through the call, and a fault in
     // the game's lookup ends it through the guard.
     unsafe { crate::guard::call(lookup, (&raw mut call).cast()) }.ok()?;
-    crate::pools::HEAP
-        .contains(&call.result)
-        .then_some(call.result)
+    HEAP.contains(&call.result).then_some(call.result)
 }
 
 struct ValueOf {
