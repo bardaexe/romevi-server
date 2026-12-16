@@ -4,6 +4,7 @@
 //! The world's rules: [`crate::world::World`]'s methods, one file a subject. Each takes what a
 //! game, a resource or the console asked and the time, changes the world, and returns what it
 //! decided (`crate::world::decisions::Decisions`) for the server to carry out.
+pub(crate) mod blasts;
 mod fights;
 mod happenings;
 mod peds;

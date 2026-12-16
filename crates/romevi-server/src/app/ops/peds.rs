@@ -89,15 +89,11 @@ impl Hub {
         // The models it kept out of the streets may come back, and the rules it set for fights,
         // explosions, projectiles and fire go.
         self.set_street_model_allowed(name, None, true);
-        self.blasts
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .rules
-            .stopped(name);
         let mut happenings = Vec::new();
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             lobby.fight_rules.stopped(name);
+            lobby.blasts.rules.stopped(name);
             for id in lobby.entities.of_resource(name) {
                 if lobby.entities.get(id).is_some_and(|entity| !entity.kept()) {
                     happenings.extend(lobby.entities.take_out(id, Removal::ResourceStopped));

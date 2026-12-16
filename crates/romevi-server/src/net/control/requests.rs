@@ -220,7 +220,9 @@ impl Hub {
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
             | ToServer::Hooks { .. }) => {
-                return self.blast_claim(member, &claim);
+                let timing = self.blast_timing();
+                let judged = self.world(|world| world.blast_claim(member, &claim, timing))?;
+                return Some(judged.map(|decisions| self.dispatch(decisions)));
             }
             ToServer::Shot {
                 seen,

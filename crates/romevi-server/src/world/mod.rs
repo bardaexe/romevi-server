@@ -52,6 +52,8 @@ pub(crate) struct World<L> {
     pub(crate) revision: u64,
     /// The resources' fight rules.
     pub(crate) fight_rules: fights::Rules,
+    /// The blast referee's book: fires, burns, claims and the resources' blast rules.
+    pub(crate) blasts: blasts::Book,
 }
 
 impl<L> World<L> {
@@ -65,6 +67,7 @@ impl<L> World<L> {
             next_connection: 1,
             revision: 0,
             fight_rules: fights::Rules::default(),
+            blasts: blasts::Book::default(),
         }
     }
 }

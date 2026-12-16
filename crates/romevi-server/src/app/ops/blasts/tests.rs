@@ -334,7 +334,7 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
     };
     assert_eq!(refused["code"], Refusal::Forbidden as u32);
     // The car's fire was kept: the server's book is not quiet.
-    assert!(!server.shared.blasts.lock().unwrap().quiet());
+    assert!(!server.shared.world(|world| world.blasts.quiet()));
     assert_eq!(next_order(&victim_stream, Duration::from_millis(300)), None);
 }
 
@@ -346,13 +346,13 @@ fn claims_past_the_rate_are_refused() {
     // longer than the second on a slow machine, which would let the window pass.
     let id = thrower.player_id;
     let now = Instant::now();
-    {
-        let mut book = server.shared.blasts.lock().unwrap();
+    server.shared.world(|world| {
+        let book = &mut world.blasts;
         for _ in 0..MAX_CLAIMS_PER_SECOND {
             book.claim(id, now);
         }
         assert!(!book.claim(id, now), "the second's claims are used up");
-    }
+    });
     let refused = (0..5)
         .filter(|_| {
             thrower

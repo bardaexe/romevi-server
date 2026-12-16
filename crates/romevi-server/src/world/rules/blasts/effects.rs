@@ -9,20 +9,20 @@ use romevi_script::Blast;
 use romevi_session::PlayerId;
 use serde_json::json;
 
-use super::{Boom, Moment};
-use crate::app::{Hub, Lobby};
+use super::{Boom, Timing};
 use crate::world::blasts::orders::{EXPLOSION, FIRE, event, id_or_null, id_or_zero};
-use crate::world::blasts::{Book, EXPLOSION_RANGE, FIRE_RANGE, Kind, distance};
+use crate::world::blasts::{EXPLOSION_RANGE, FIRE_RANGE, Kind, distance};
 use crate::world::decisions::Decisions;
 use crate::world::fights::{self, Death};
+use crate::world::roster::Sight;
+use crate::world::{Moment, World};
 
-impl Hub {
+impl<L: Sight> World<L> {
     /// The orders and the resources' event of a fire the server took. `by`: the claimer, whose
     /// game is not ordered, and the source the resources are told.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn fire_orders(
         &self,
-        lobby: &Lobby,
         decisions: &mut Decisions,
         (at, bucket): ([f32; 3], u32),
         owner: Option<PlayerId>,
@@ -30,8 +30,9 @@ impl Hub {
         vehicle: Option<u64>,
         weapon: u32,
         (except, source): (Option<PlayerId>, u64),
+        requires_spawn: bool,
     ) {
-        let audience = self.blast_audience(lobby, bucket, except, |place| {
+        let audience = self.blast_audience(bucket, except, requires_spawn, |place| {
             distance(place, at) <= FIRE_RANGE
         });
         if let Some(order) = event(
@@ -63,15 +64,14 @@ impl Hub {
     /// An explosion the server took: shown in the games in range but `except`'s, the damage
     /// to every player near it, and the resources told.
     pub(super) fn explode(
-        &self,
-        lobby: &mut Lobby,
-        book: &mut Book,
+        &mut self,
         decisions: &mut Decisions,
         boom: &Boom,
         except: Option<PlayerId>,
-        moment: Moment,
+        timing: Timing,
     ) {
-        let audience = self.blast_audience(lobby, boom.bucket, except, |place| {
+        let spawn = timing.moment.requires_spawn;
+        let audience = self.blast_audience(boom.bucket, except, spawn, |place| {
             distance(place, boom.at) <= EXPLOSION_RANGE
         });
         if let Some(order) = event(
@@ -102,40 +102,38 @@ impl Hub {
         ) {
             decisions.resources.push((id_or_zero(except), told));
         }
-        let kind = book.rules.kind(boom.kind);
+        let kind = self.blasts.rules.kind(boom.kind);
         if kind.burns {
-            book.add_fire_in(boom.at, boom.bucket, boom.attacker, boom.weapon, moment.now);
+            self.blasts.add_fire_in(
+                boom.at,
+                boom.bucket,
+                boom.attacker,
+                boom.weapon,
+                timing.moment.now,
+            );
         }
-        for (victim, points) in self.explosion_victims(lobby, boom, &kind, moment) {
+        for (victim, points) in self.explosion_victims(boom, &kind, timing) {
             self.blast_harm(
-                lobby,
                 decisions,
                 victim,
                 points,
                 (boom.attacker, boom.weapon),
                 "explosion",
-                moment.now,
+                (timing.moment.now, spawn),
             );
         }
     }
 
     /// The players an explosion hurts, and by how many points: each player alive in the world
     /// of its bucket, where the claimer saw them (within the rewind window).
-    fn explosion_victims(
-        &self,
-        lobby: &Lobby,
-        boom: &Boom,
-        kind: &Kind,
-        moment: Moment,
-    ) -> Vec<(PlayerId, f32)> {
-        let when = fights::rewound(boom.seen, moment.clock, moment.window);
-        lobby
-            .seats
+    fn explosion_victims(&self, boom: &Boom, kind: &Kind, timing: Timing) -> Vec<(PlayerId, f32)> {
+        let when = fights::rewound(boom.seen, timing.moment.clock, timing.window);
+        self.seats
             .iter()
             .filter(|(_, seat)| !seat.standing.dead())
-            .filter(|(id, _)| lobby.entities.routing.bucket_of(**id) == boom.bucket)
+            .filter(|(id, _)| self.entities.routing.bucket_of(**id) == boom.bucket)
             .filter_map(|(id, seat)| {
-                let now = self.blast_place(lobby, *id)?;
+                let now = self.blast_place(*id, timing.moment.requires_spawn)?;
                 let then = seat.standing.history.at(when).unwrap_or(now);
                 let points = kind.points(distance(then, boom.at), boom.scale);
                 (points > 0.0).then_some((*id, points))
@@ -145,13 +143,8 @@ impl Hub {
 
     /// Whether the resources' fight rules keep `victim`, at `place`, from `attacker`'s blast: a
     /// safe zone, or a teammate without friendly fire.
-    fn blast_spared(
-        lobby: &Lobby,
-        place: [f32; 3],
-        victim: PlayerId,
-        attacker: Option<PlayerId>,
-    ) -> bool {
-        let rules = &lobby.fight_rules;
+    fn blast_spared(&self, place: [f32; 3], victim: PlayerId, attacker: Option<PlayerId>) -> bool {
+        let rules = &self.fight_rules;
         rules.safe(place)
             || attacker.is_some_and(|attacker| {
                 attacker != victim && !rules.friendly_fire && rules.teammates(attacker, victim)
@@ -160,24 +153,22 @@ impl Hub {
 
     /// Take `points` (of a 100-point bar) from `victim` for an explosion or fire, under the
     /// resources' fight rules: ordered, and told to resources.
-    #[allow(clippy::too_many_arguments)]
     fn blast_harm(
-        &self,
-        lobby: &mut Lobby,
+        &mut self,
         decisions: &mut Decisions,
         victim: PlayerId,
         points: f32,
         (attacker, weapon): (Option<PlayerId>, u32),
         cause: &str,
-        now: Instant,
+        (now, requires_spawn): (Instant, bool),
     ) {
-        let Some(place) = self.blast_place(lobby, victim) else {
+        let Some(place) = self.blast_place(victim, requires_spawn) else {
             return;
         };
-        if Self::blast_spared(lobby, place, victim, attacker) {
+        if self.blast_spared(place, victim, attacker) {
             return;
         }
-        let Some(seat) = lobby.seats.get_mut(&victim) else {
+        let Some(seat) = self.seats.get_mut(&victim) else {
             return;
         };
         if seat.standing.dead() {
@@ -186,7 +177,7 @@ impl Hub {
         let (_, max) = seat.standing.health();
         let amount = points / 100.0 * max;
         let (health, killed) = seat.standing.harm(amount, attacker, weapon, now);
-        let watchers = lobby.watchers(victim, attacker.unwrap_or(victim));
+        let watchers = self.watchers(victim, attacker.unwrap_or(victim));
         if let Some(order) = event(
             fights::DAMAGE,
             json!({
@@ -230,81 +221,80 @@ impl Hub {
         }
     }
 
-    /// A resource's rule or order (`romevi_script::Blast`).
-    pub(crate) fn blast_order(&self, resource: &str, blast: Blast) {
-        let moment = self.blast_moment();
+    /// A resource's rule or order (`romevi_script::Blast`), `resource`'s.
+    pub(crate) fn blast_order(
+        &mut self,
+        resource: &str,
+        blast: Blast,
+        timing: Timing,
+    ) -> Decisions {
         let mut decisions = Decisions::default();
-        {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            let mut book = self.blasts.lock().unwrap_or_else(|e| e.into_inner());
-            let present = |lobby: &Lobby, id: Option<u64>| {
-                id.map(PlayerId::new)
-                    .filter(|id| lobby.seats.contains_key(id))
-            };
-            match blast {
-                Blast::Explode {
+        let present = |world: &Self, id: Option<u64>| {
+            id.map(PlayerId::new)
+                .filter(|id| world.seats.contains_key(id))
+        };
+        match blast {
+            Blast::Explode {
+                at,
+                kind,
+                scale,
+                owner,
+            } => {
+                let attacker = present(self, owner);
+                let boom = Boom {
                     at,
                     kind,
                     scale,
-                    owner,
-                } => {
-                    let attacker = present(&lobby, owner);
-                    let boom = Boom {
-                        at,
-                        kind,
-                        scale,
-                        attacker,
-                        weapon: 0,
-                        projectile: 0,
-                        vehicle: None,
-                        seen: moment.clock,
-                        // The owner's bucket; bucket 0 without one.
-                        bucket: Self::blast_bucket(&lobby, attacker),
-                    };
-                    self.explode(&mut lobby, &mut book, &mut decisions, &boom, None, moment);
-                }
-                Blast::Ignite { at, owner, player } => {
-                    let owner = present(&lobby, owner);
-                    let fire = (at, owner, player.map(PlayerId::new));
-                    self.resource_fire(&lobby, &mut book, &mut decisions, fire, moment.now);
-                }
-                rule => book.rules.change(resource, &rule),
+                    attacker,
+                    weapon: 0,
+                    projectile: 0,
+                    vehicle: None,
+                    seen: timing.moment.clock,
+                    // The owner's bucket; bucket 0 without one.
+                    bucket: self.blast_bucket(attacker),
+                };
+                self.explode(&mut decisions, &boom, None, timing);
             }
+            Blast::Ignite { at, owner, player } => {
+                let owner = present(self, owner);
+                let fire = (at, owner, player.map(PlayerId::new));
+                self.resource_fire(&mut decisions, fire, timing);
+            }
+            rule => self.blasts.rules.change(resource, &rule),
         }
-        self.dispatch(decisions);
+        decisions
     }
 
     /// A resource's fire: on `player` (only one in the world, alive, is set alight), or at `at`
     /// without one; `owner`'s.
     fn resource_fire(
-        &self,
-        lobby: &Lobby,
-        book: &mut Book,
+        &mut self,
         decisions: &mut Decisions,
         (at, owner, player): ([f32; 3], Option<PlayerId>, Option<PlayerId>),
-        now: Instant,
+        timing: Timing,
     ) {
+        let (now, spawn) = (timing.moment.now, timing.moment.requires_spawn);
         match player {
             Some(target) => {
-                if let Some(place) = self.blast_alive(lobby, target) {
-                    book.ignite(target, owner, 0, now);
+                if let Some(place) = self.blast_alive(target, spawn) {
+                    self.blasts.ignite(target, owner, 0, now);
+                    let bucket = self.blast_bucket(Some(target));
                     self.fire_orders(
-                        lobby,
                         decisions,
-                        (place, Self::blast_bucket(lobby, Some(target))),
+                        (place, bucket),
                         owner,
                         Some(target),
                         None,
                         0,
                         (None, 0),
+                        spawn,
                     );
                 }
             }
             None => {
-                let bucket = Self::blast_bucket(lobby, owner);
-                book.add_fire_in(at, bucket, owner, 0, now);
+                let bucket = self.blast_bucket(owner);
+                self.blasts.add_fire_in(at, bucket, owner, 0, now);
                 self.fire_orders(
-                    lobby,
                     decisions,
                     (at, bucket),
                     owner,
@@ -312,54 +302,50 @@ impl Hub {
                     None,
                     0,
                     (None, 0),
+                    spawn,
                 );
             }
         }
     }
 
-    /// After `player`'s sync: the fire near them and their burn. Nothing to do (and no lock of
-    /// the lobby) while no fire is kept and no one burns.
-    pub(crate) fn exposure(&self, player: PlayerId) {
-        if self.blasts.lock().map(|book| book.quiet()).unwrap_or(true) {
-            return;
-        }
-        let now = Instant::now();
+    /// After `player`'s sync: the fire near them and their burn. Nothing while no fire is kept
+    /// and no one burns.
+    pub(crate) fn exposure(&mut self, player: PlayerId, moment: Moment) -> Decisions {
         let mut decisions = Decisions::default();
-        {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            let mut book = self.blasts.lock().unwrap_or_else(|e| e.into_inner());
-            let place = self.blast_alive(&lobby, player);
-            let bucket = Self::blast_bucket(&lobby, Some(player));
-            let exposure = book.exposure_in(player, bucket, place, now);
-            if let (Some((owner, weapon)), Some(place)) = (exposure.caught, place) {
-                // Every game near shows them burning, their own too.
-                self.fire_orders(
-                    &lobby,
-                    &mut decisions,
-                    (place, bucket),
-                    owner,
-                    Some(player),
-                    None,
-                    weapon,
-                    (None, 0),
-                );
-            }
-            // A game without its hooks hurts its player with its own fire, the server's
-            // orders included: the server adds none.
-            if let Some((points, owner, weapon)) = exposure.damage
-                && book.hooks_on(player)
-            {
-                self.blast_harm(
-                    &mut lobby,
-                    &mut decisions,
-                    player,
-                    points,
-                    (owner, weapon),
-                    "fire",
-                    now,
-                );
-            }
+        if self.blasts.quiet() {
+            return decisions;
         }
-        self.dispatch(decisions);
+        let (now, spawn) = (moment.now, moment.requires_spawn);
+        let place = self.blast_alive(player, spawn);
+        let bucket = self.blast_bucket(Some(player));
+        let exposure = self.blasts.exposure_in(player, bucket, place, now);
+        if let (Some((owner, weapon)), Some(place)) = (exposure.caught, place) {
+            // Every game near shows them burning, their own too.
+            self.fire_orders(
+                &mut decisions,
+                (place, bucket),
+                owner,
+                Some(player),
+                None,
+                weapon,
+                (None, 0),
+                spawn,
+            );
+        }
+        // A game without its hooks hurts its player with its own fire, the server's orders
+        // included: the server adds none.
+        if let Some((points, owner, weapon)) = exposure.damage
+            && self.blasts.hooks_on(player)
+        {
+            self.blast_harm(
+                &mut decisions,
+                player,
+                points,
+                (owner, weapon),
+                "fire",
+                (now, spawn),
+            );
+        }
+        decisions
     }
 }

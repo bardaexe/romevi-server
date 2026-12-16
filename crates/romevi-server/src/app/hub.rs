@@ -82,7 +82,6 @@ pub(crate) struct Hub {
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// Explosions, projectiles and fires.
-    pub(crate) blasts: Mutex<world::blasts::Book>,
     /// The relationship groups.
     pub(crate) relations: Mutex<world::peds::Relations>,
     /// Models kept out of the streets, by resource.
@@ -263,6 +262,13 @@ impl Hub {
 
 #[cfg(test)]
 impl Hub {
+    /// A resource's blast order, carried out as the script host does: for the tests.
+    pub(crate) fn blast_order(&self, resource: &str, blast: romevi_script::Blast) {
+        let timing = self.blast_timing();
+        let decisions = self.world(|world| world.blast_order(resource, blast, timing));
+        self.dispatch(decisions);
+    }
+
     /// A resource's `player.Health`, carried out as the script host does: for the tests.
     pub(crate) fn set_player_health(
         &self,

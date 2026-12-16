@@ -117,10 +117,7 @@ impl Hub {
             }
         }
         lobby.entities.routing.put(player, bucket, zero, now);
-        self.blasts
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .moved(player);
+        lobby.blasts.moved(player);
         told(happenings, decisions);
         debug!(
             "player",
