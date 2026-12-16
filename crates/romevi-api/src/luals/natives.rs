@@ -64,74 +64,85 @@ pub(super) fn domains(out: &mut String, api: &Api) {
     names.sort_unstable();
     names.dedup();
     for domain in &names {
-        let _ = writeln!(
-            out,
-            "---The game's natives of its {} namespace.\n---@class romevi.native.domain.{domain}\nlocal Native_{domain} = {{}}\n",
-            domain.to_ascii_uppercase()
-        );
-        for native in callable.iter().filter(|n| n.domain == *domain) {
-            let _ = writeln!(
-                out,
-                "---{} `{}`. Name known: {}. [Reference]({})",
-                native.name, native.hash, native.confidence, native.docs_page
-            );
-            for example in &native.examples {
-                let _ = writeln!(out, "---\n---**{}**\n---```lua", one_line(&example.title));
-                comment(out, &example.lua);
-                out.push_str("---```\n");
-            }
-            let params = native_params(native);
-            for (name, kind, written) in &params {
-                let _ = writeln!(out, "---@param {name} {kind} {written}");
-            }
-            if native.returns != "void" {
-                let returns = native.returns.split('/').next().unwrap_or_default();
-                let _ = writeln!(
-                    out,
-                    "---@return {} # {}",
-                    new_result_type(returns),
-                    native.returns
-                );
-            }
-            let list: Vec<&str> = params.iter().map(|(name, _, _)| name.as_str()).collect();
-            let _ = writeln!(
-                out,
-                "function Native_{domain}.{}({}) end\n",
-                native.name,
-                list.join(", ")
-            );
-        }
-        let _ = writeln!(
-            out,
-            "---{} natives sent to a player's game: nothing comes back.\n---@class romevi.native.send.{domain}",
-            domain.to_ascii_uppercase()
-        );
-        for native in callable.iter().filter(|n| n.domain == *domain) {
-            let params: Vec<String> = native_params(native)
-                .into_iter()
-                .map(|(name, kind, _)| format!("{name}: {kind}"))
-                .collect();
-            let _ = writeln!(out, "---@field {} fun({})", native.name, params.join(", "));
-        }
-        out.push('\n');
+        domain_classes(out, domain, &callable);
     }
+    native_classes(out, &names);
+}
+
+/// A domain's two classes: its natives as typed functions, and the compact set sent to a
+/// player's game.
+fn domain_classes(out: &mut String, domain: &str, callable: &[&Native]) {
+    let _ = writeln!(
+        out,
+        "---The game's natives of its {} namespace.\n---@class romevi.native.domain.{domain}\nlocal Native_{domain} = {{}}\n",
+        domain.to_ascii_uppercase()
+    );
+    for native in callable.iter().filter(|n| n.domain == *domain) {
+        let _ = writeln!(
+            out,
+            "---{} `{}`. Name known: {}. [Reference]({})",
+            native.name, native.hash, native.confidence, native.docs_page
+        );
+        for example in &native.examples {
+            let _ = writeln!(out, "---\n---**{}**\n---```lua", one_line(&example.title));
+            comment(out, &example.lua);
+            out.push_str("---```\n");
+        }
+        let params = native_params(native);
+        for (name, kind, written) in &params {
+            let _ = writeln!(out, "---@param {name} {kind} {written}");
+        }
+        if native.returns != "void" {
+            let returns = native.returns.split('/').next().unwrap_or_default();
+            let _ = writeln!(
+                out,
+                "---@return {} # {}",
+                new_result_type(returns),
+                native.returns
+            );
+        }
+        let list: Vec<&str> = params.iter().map(|(name, _, _)| name.as_str()).collect();
+        let _ = writeln!(
+            out,
+            "function Native_{domain}.{}({}) end\n",
+            native.name,
+            list.join(", ")
+        );
+    }
+    let _ = writeln!(
+        out,
+        "---{} natives sent to a player's game: nothing comes back.\n---@class romevi.native.send.{domain}",
+        domain.to_ascii_uppercase()
+    );
+    for native in callable.iter().filter(|n| n.domain == *domain) {
+        let params: Vec<String> = native_params(native)
+            .into_iter()
+            .map(|(name, kind, _)| format!("{name}: {kind}"))
+            .collect();
+        let _ = writeln!(out, "---@field {} fun({})", native.name, params.join(", "));
+    }
+    out.push('\n');
+}
+
+/// `Native`, `romevi.native.Player` and `romevi.native.Await`: each domain's class as a field.
+fn native_classes(out: &mut String, names: &[&str]) {
     out.push_str(
         "---Every native, by domain: in an in-game function they run in that game, now.\n---@class Native\n",
     );
-    for domain in &names {
+    for domain in names {
         let _ = writeln!(out, "---@field {domain} romevi.native.domain.{domain}");
     }
     out.push_str(
         "\n---Natives run in this player's game: sent, and nothing comes back. `.Await` waits for the result.\n\
          ---@class romevi.native.Player\n---@field Await romevi.native.Await\n",
     );
-    for domain in &names {
+    for domain in names {
         let _ = writeln!(out, "---@field {domain} romevi.native.send.{domain}");
     }
     out.push_str(
         "\n---Natives run in this player's game, waiting in the thread for each result.\n---@class romevi.native.Await\n",
     );
-    for domain in &names {
+    for domain in names {
         let _ = writeln!(out, "---@field {domain} romevi.native.domain.{domain}");
     }
 }

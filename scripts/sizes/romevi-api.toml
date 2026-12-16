@@ -6,15 +6,3 @@
 
 exempt = [
 ]
-
-[[exception]]
-path = "crates/romevi-api/src/luals/class.rs"
-what = "fn new_class"
-size = 149
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/luals/natives.rs"
-what = "fn domains"
-size = 92
-reason = "today"
