@@ -8,7 +8,7 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-server/src/resources/api/player.rs"
+path = "crates/romevi-server/src/resources/api/player/money.rs"
 what = "fn money"
 size = 87
 reason = "today"
