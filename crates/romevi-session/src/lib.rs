@@ -296,6 +296,7 @@ impl Deltas {
     }
 
     /// Read a view's bytes. An older view than the newest is still read (its samples are history).
+    /// A view that cannot be read changes nothing.
     pub(crate) fn view(&mut self, bytes: &[u8]) -> Result<Update, Error> {
         let view = state::View::decode(bytes, |number| self.views.get(number))?;
         let before = (view.base != 0)
@@ -307,13 +308,6 @@ impl Deltas {
             .iter()
             .map(|(id, packed)| entity::Shared::read(*id, packed))
             .collect::<Result<Vec<_>, Error>>()?;
-        self.views.keep(view.number, seen);
-        if motion::newer(view.number, self.newest) || self.newest == 0 {
-            self.newest = view.number;
-        }
-        if view.ack != 0 && (self.acked == 0 || motion::newer(view.ack, self.acked)) {
-            self.acked = view.ack;
-        }
         let players = view
             .players
             .iter()
@@ -327,6 +321,13 @@ impl Deltas {
                 ))
             })
             .collect::<Result<Vec<_>, Error>>()?;
+        self.views.keep(view.number, seen);
+        if motion::newer(view.number, self.newest) || self.newest == 0 {
+            self.newest = view.number;
+        }
+        if view.ack != 0 && (self.acked == 0 || motion::newer(view.ack, self.acked)) {
+            self.acked = view.ack;
+        }
         Ok(Update {
             time: view.time,
             revision: view.revision,
@@ -334,6 +335,20 @@ impl Deltas {
             players,
             entities,
         })
+    }
+
+    /// Read the datagrams of views that came, oldest first. One that cannot be read (its
+    /// baseline is gone, or it carries what this side refuses) is left out and adds one to
+    /// `unread`.
+    pub(crate) fn read_all(&mut self, datagrams: Vec<Vec<u8>>, unread: &mut u64) -> Vec<Update> {
+        let mut updates = Vec::with_capacity(datagrams.len());
+        for bytes in datagrams {
+            match self.view(&bytes) {
+                Ok(update) => updates.push(update),
+                Err(_) => *unread = unread.saturating_add(1),
+            }
+        }
+        updates
     }
 
     /// The seat was taken back: the server kept none of this.
@@ -529,6 +544,8 @@ pub struct Connection {
     /// The `MOTION` lane of the connection's datagrams.
     lane: datagram::Lane,
     deltas: Deltas,
+    /// Views that came and could not be read, since the connection was made.
+    unread_views: u64,
     /// The seat's number, as the server gave it.
     pub player_id: PlayerId,
     address: SocketAddr,
@@ -649,7 +666,7 @@ impl Connection {
             wire,
             lane: datagram::Lane::new(Instant::now()),
             deltas: Deltas::default(),
-            skipped_views: 0,
+            unread_views: 0,
             player_id,
             address,
             trust,
@@ -825,13 +842,14 @@ impl Connection {
 
     /// The views that arrived since the last call, oldest first.
     fn views(&mut self) -> Vec<Update> {
-        read_views(&mut self.deltas, self.lane.take(), &mut self.skipped_views)
+        let datagrams = self.lane.take();
+        self.deltas.read_all(datagrams, &mut self.unread_views)
     }
 
-    /// How many views arrived and could not be read since the connection was made (a baseline
-    /// gone, or what the game refuses in one): the game says so in its log.
+    /// The views from the server that could not be read, in all, since this connection was
+    /// made; it only grows. The game's log reports them.
     pub fn skipped_views(&self) -> u64 {
-        self.skipped_views
+        self.unread_views
     }
 
     /// Tell the server the game is in the world of `world_epoch` in free roam, its story ended
@@ -994,27 +1012,46 @@ mod tests {
     }
 
     #[test]
-    fn a_view_that_cannot_be_read_is_counted() {
+    fn views_that_cannot_be_read_are_counted_and_change_nothing() {
         let mut deltas = Deltas::default();
-        let mut skipped = 0;
-        // Bytes that are no view, and an empty datagram.
-        let updates = read_views(&mut deltas, vec![vec![0xFF; 7], Vec::new()], &mut skipped);
-        assert!(updates.is_empty());
-        assert_eq!(skipped, 2);
-        // A view that reads is taken, and counts nothing.
-        let view = state::View {
-            number: 1,
-            time: 10,
+        let mut unread = 0u64;
+        let first = state::View {
+            number: 4,
+            time: 500,
             base: 0,
             ack: 0,
-            revision: 1,
-            epoch: 0,
+            revision: 2,
+            epoch: 1,
             players: Vec::new(),
             entities: Vec::new(),
         };
-        let updates = read_views(&mut deltas, vec![view.encode(None)], &mut skipped);
-        assert_eq!(updates.len(), 1);
-        assert_eq!(skipped, 2);
+        let read = deltas.read_all(vec![first.encode(None)], &mut unread);
+        assert_eq!(read.len(), 1);
+        assert_eq!(unread, 0);
+        assert_eq!((deltas.newest, deltas.acked), (4, 0));
+        // Garbage, nothing at all, and a delta on a view this side never had.
+        let orphan = state::View {
+            number: 6,
+            base: 5,
+            ..first.clone()
+        };
+        let known = state::Seen::default();
+        let junk = vec![vec![0xA5; 9], Vec::new(), orphan.encode(Some(&known))];
+        assert!(deltas.read_all(junk, &mut unread).is_empty());
+        assert_eq!(unread, 3);
+        assert_eq!((deltas.newest, deltas.acked), (4, 0));
+        assert!(deltas.views.get(6).is_none());
+        // The kept view is still a baseline: a delta on it reads, and adds nothing to the count.
+        let next = state::View {
+            number: 7,
+            base: 4,
+            ..first.clone()
+        };
+        let base = deltas.views.get(4);
+        let read = deltas.read_all(vec![next.encode(base.as_ref())], &mut unread);
+        assert_eq!(read.len(), 1);
+        assert_eq!(unread, 3);
+        assert_eq!(deltas.newest, 7);
     }
 
     #[test]

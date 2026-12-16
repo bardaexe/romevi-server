@@ -55,6 +55,22 @@ fn sync(epoch: u64, sequence: u32, x: f32) -> Vec<u8> {
     sync_with(epoch, sequence, x, None)
 }
 
+/// A full sync: a pose at `x` in `model`.
+fn sync_in(epoch: u64, sequence: u32, x: f32, model: u64) -> Vec<u8> {
+    let pose = romevi_session::Transform::new([x, 0.0, 0.0], 0.0)
+        .expect("pose")
+        .with_model(model);
+    romevi_session::state::Sync {
+        epoch,
+        sequence,
+        ack: 0,
+        base: 0,
+        sample: Some(romevi_session::state::Packed::pack(pose)),
+        reports: Vec::new(),
+    }
+    .encode(None)
+}
+
 /// Send a sync as `member`; the view it is answered with.
 fn send(shared: &Shared, member: &Member<'_>, bytes: &[u8]) -> romevi_session::state::View {
     let answer = shared
@@ -549,6 +565,74 @@ fn members_get_checked_motion_and_only_nearby_players() {
     let roster = parse_snapshot(&shared.state(None).unwrap()).unwrap();
     assert_eq!(roster.players.len(), 4);
     assert!(roster.players.iter().all(|player| player.motion.is_none()));
+}
+
+/// The pose `view` shows of `id`, if it shows one.
+fn pose_of(view: &romevi_session::state::View, id: PlayerId) -> Option<romevi_session::Transform> {
+    let (_, sample) = view.players.iter().find(|(listed, _)| *listed == id)?;
+    Some(sample.as_ref()?.unpack().expect("a sample that reads"))
+}
+
+#[test]
+fn a_spawned_player_is_first_shown_in_the_model_of_their_last_sample() {
+    const MODEL: u64 = 0x0000_7F3A_C0DE_0042;
+    let server = bind(4);
+    let shared = &server.shared;
+    let known = join(shared, &format!("JOIN {VERSION} guest known -")).expect("known");
+    let silent = join(shared, &format!("JOIN {VERSION} guest silent -")).expect("silent");
+    let viewer = join(shared, &format!("JOIN {VERSION} guest viewer -")).expect("viewer");
+    let epoch = parse_snapshot(&shared.state(None).unwrap())
+        .unwrap()
+        .world_epoch;
+    for member in [&known, &silent, &viewer] {
+        shared
+            .request(member, &format!("LOADED {epoch} {FREE_ROAM}"))
+            .expect("loaded");
+    }
+    // `known` plays in a model; `silent` never sends a sample.
+    send(shared, &known, &sync_in(epoch, 1, 0.0, MODEL));
+    let before = send(shared, &viewer, &sync(epoch, 1, 10.0));
+    assert_eq!(
+        pose_of(&before, known.id).map(|pose| pose.model()),
+        Some(MODEL)
+    );
+
+    // A resource spawns both: the server despawns them first, which clears their motion...
+    {
+        let mut lobby = shared.lobby.lock().unwrap();
+        for id in [known.id, silent.id] {
+            lobby.despawned(id);
+            assert!(lobby.players[&id].motion.is_none());
+            assert!(!lobby.seats[&id].spawned);
+        }
+        assert_eq!(
+            lobby.seats[&known.id].model, MODEL,
+            "the seat keeps the model"
+        );
+    }
+    let hidden = send(shared, &viewer, &sync(epoch, 2, 10.0));
+    assert!(pose_of(&hidden, known.id).is_none());
+    assert!(pose_of(&hidden, silent.id).is_none());
+
+    // ...then their games confirm the spawns, and the others get a first pose for each.
+    let at = |x: f32| romevi_session::Transform::new([x, 0.0, 0.0], 0.0).unwrap();
+    {
+        let mut lobby = shared.lobby.lock().unwrap();
+        assert!(lobby.placed(known.id, at(5.0)));
+        assert!(lobby.placed(silent.id, at(6.0)));
+    }
+    let after = send(shared, &viewer, &sync(epoch, 3, 10.0));
+    let first = pose_of(&after, known.id).expect("known is shown");
+    assert_eq!((first.model(), first.position()[0]), (MODEL, 5.0));
+    let first = pose_of(&after, silent.id).expect("silent is shown");
+    assert_eq!((first.model(), first.position()[0]), (0, 6.0));
+
+    // The next accepted sample is remembered in its turn.
+    send(shared, &known, &sync_in(epoch, 2, 5.0, MODEL + 1));
+    assert_eq!(
+        shared.lobby.lock().unwrap().seats[&known.id].model,
+        MODEL + 1
+    );
 }
 
 #[test]

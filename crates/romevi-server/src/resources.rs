@@ -554,16 +554,7 @@ fn apply(server: &Shared, host: &mut host::Host) {
                         confirmed.push((player, prepared));
                     }
                 }
-                WorldAction::Despawn(player) => {
-                    let id = PlayerId::new(player);
-                    if let Some(seat) = lobby.seats.get_mut(&id) {
-                        seat.spawned = false;
-                        seat.motion.restart();
-                    }
-                    if let Some(listed) = lobby.players.get_mut(&id) {
-                        listed.motion = None;
-                    }
-                }
+                WorldAction::Despawn(player) => lobby.despawned(PlayerId::new(player)),
                 WorldAction::Fight(resource, rule) => {
                     if let Ok(mut rules) = server.rules.lock() {
                         rules.change(&resource, rule);
@@ -645,26 +636,12 @@ fn enter(
         warn!("player", "{name} · #{player} was not spawned: {why}");
         return false;
     }
-    let spawn = prepared.pose();
-    let Some(seat) = lobby.seats.get_mut(&id) else {
+    if !lobby.placed(id, prepared.pose()) {
+        warn!(
+            "player",
+            "{name} · #{player} was not spawned: the movement check refused the place"
+        );
         return false;
-    };
-    if !seat.spawned {
-        if !seat.motion.authorize_teleport(spawn, Instant::now()) {
-            warn!(
-                "player",
-                "{name} · #{player} was not spawned: the movement check refused the place"
-            );
-            return false;
-        }
-        seat.spawned = true;
-        seat.standing.respawn();
-        if let Some(listed) = lobby.players.get_mut(&id) {
-            listed.motion = Some(romevi_session::Motion {
-                sequence: 0,
-                transform: Some(spawn),
-            });
-        }
     }
     true
 }

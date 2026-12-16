@@ -116,6 +116,9 @@ struct Seat {
     waiting: Instant,
     /// What judges the motion the game reports.
     motion: MotionCheck,
+    /// The model of the player's last accepted sample (0 before any): the first pose of a
+    /// spawn shows them in it.
+    model: u64,
     /// What this player is sent of the others: its own lock, so views are made side by side.
     viewer: Arc<Mutex<views::Viewer>>,
     /// Health as the server keeps it.
@@ -142,6 +145,7 @@ impl Seat {
             loaded: None,
             waiting: now,
             motion: MotionCheck::default(),
+            model: 0,
             viewer: Arc::default(),
             standing: Standing::default(),
             heard: None,
@@ -152,11 +156,12 @@ impl Seat {
     }
 
     /// The seat starts over on `connection` with `token`, as at `JOIN` save for what stays with
-    /// the player (lease, profile, account, health). The connection that held it until now
-    /// (0 for none) comes back.
+    /// the player (lease, profile, account, health, model). The connection that held it until
+    /// now (0 for none) comes back.
     fn restart(&mut self, token: String, connection: u64, now: Instant) -> u64 {
         let mut fresh = Seat::new(token, connection, self.launcher.take(), now);
         fresh.profile = self.profile;
+        fresh.model = self.model;
         fresh.account = self.account.take();
         fresh.standing = std::mem::take(&mut self.standing);
         // The checker keeps what it learned of the player, only starting its watch again.
@@ -1772,6 +1777,7 @@ impl Shared {
         if accepted {
             player.motion = Some(motion);
             if let Some(pose) = transform {
+                seat.model = pose.model();
                 death = seat.standing.observe(pose, now, clock);
             }
             let in_vehicle = transform
@@ -1859,6 +1865,44 @@ impl Lobby {
     /// The player's last accepted transform.
     fn pose(&self, id: PlayerId) -> Option<romevi_session::Transform> {
         self.players.get(&id)?.motion?.transform
+    }
+
+    /// A resource took `id` out of the world until their game confirms a spawn again: their
+    /// motion is gone and the movement check starts over. The seat keeps their model.
+    fn despawned(&mut self, id: PlayerId) {
+        if let Some(seat) = self.seats.get_mut(&id) {
+            seat.spawned = false;
+            seat.motion.restart();
+        }
+        if let Some(player) = self.players.get_mut(&id) {
+            player.motion = None;
+        }
+    }
+
+    /// A confirmed spawn puts `id` at `spawn` if they are out of the world: their first pose,
+    /// in the model of their last accepted sample, so the other games make them in it at once.
+    /// One already in the world stays where they are. False when the movement check refuses the
+    /// place or the seat is gone.
+    fn placed(&mut self, id: PlayerId, spawn: romevi_session::Transform) -> bool {
+        let Some(seat) = self.seats.get_mut(&id) else {
+            return false;
+        };
+        if seat.spawned {
+            return true;
+        }
+        if !seat.motion.authorize_teleport(spawn, Instant::now()) {
+            return false;
+        }
+        seat.spawned = true;
+        seat.standing.respawn();
+        let first = spawn.with_model(seat.model);
+        if let Some(player) = self.players.get_mut(&id) {
+            player.motion = Some(Motion {
+                sequence: 0,
+                transform: Some(first),
+            });
+        }
+        true
     }
 
     /// Free `id`'s seat: the seat, its routing bucket and its place on the roster.
