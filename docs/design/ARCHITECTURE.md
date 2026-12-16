@@ -506,6 +506,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/resources/tests.rs` (`Fixture`, `grant`, `SEEN`, `seen`, `seen_named`, `player`, `game_frame`) | stays: what the resources' tests share |
 | `romevi-server/src/resources/tests.rs` (the tests) | by subject: `src/resources/host/{lifecycle,commands,presence,players,frames,outbound}_tests.rs`, `src/resources/api/{vehicle,streets,ped,database}/tests.rs`, `api/player/health_tests.rs`, `api/bucket/calls_tests.rs`, `src/resources/thread_tests.rs` |
 | `romevi-server/src/surface.rs` (the typed tables and probes the reference reads) | `src/reference.rs` (`romevi_server::reference`) |
+| `romevi-server/src/world/streets/cells.rs` (`Cells`), `world/streets/mod.rs` (`POPULATE_RADIUS`, `KEEP_RADIUS`, `GRACE`, `relevant`) | `src/world/entities/cells.rs`: the registry keeps who populates each cell and its upkeep reads the grace, so they sit below the streets |
 | `romevi-server/src/datagrams.rs`, `src/datagrams/tests.rs` | `src/net/datagrams.rs`, `src/net/datagrams/tests.rs` |
 | `romevi-server/src/discovery.rs` (`romevi_server::discovery`, which named no item: the `Server` and `Hub` methods stay as they are) | `src/net/discovery.rs` |
 | `romevi-server/src/voice.rs`, `src/voice/relay.rs`, `src/voice/relay/tests.rs`, `src/voice/stream_tests.rs` | `src/net/voice.rs`, `src/net/voice/...` |

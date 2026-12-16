@@ -8,8 +8,8 @@
 //! map, so that two players standing together do not each bring a crowd of their own:
 //!
 //! - **Cells.** The map is cut into squares of [`CELL`] metres. Every cell within
-//!   [`POPULATE_RADIUS`] of a player in the world has one populator: the nearest player when it
-//!   was given, kept while within [`KEEP_RADIUS`] (so two players walking side by side do not
+//!   [`POPULATE_RADIUS`](crate::world::entities::cells::POPULATE_RADIUS) of a player in the world has one populator: the nearest player when it
+//!   was given, kept while within [`KEEP_RADIUS`](crate::world::entities::cells::KEEP_RADIUS) (so two players walking side by side do not
 //!   trade cells at every step). A game is told its cells, and the limits, with
 //!   `romevi:streets` `{on, empty, size, cells: [[x, y], ...], peds, vehicles}` whenever they
 //!   change. `on` false: the streets are not shared (both cell limits 0, whatever a routing
@@ -37,7 +37,7 @@
 //!   is refused as its car was when the car is. Parked and empty cars are proposed like any
 //!   other; a parked one carries `status::PARKED`.
 //! - **Cleanup.** The streets' own leave the world once no player in it has been within
-//!   [`relevant`] for [`GRACE`], and a dead pedestrian or a wreck after
+//!   [`relevant`](crate::world::entities::cells::relevant) for [`GRACE`](crate::world::entities::cells::GRACE), and a dead pedestrian or a wreck after
 //!   `ped_dead_remove_seconds`, as any dead ped. Resources hear of them when a player deals
 //!   with one (seats, deaths, wrecks), not of their coming and going.
 //! - **Taken from the streets.** A player who takes the wheel of a street car pulls its driver
@@ -48,38 +48,27 @@
 //!   none: its games are told it is empty, with no cells ([`Limits::CLOSED`]), so each removes
 //!   its own population. A bucket in `strict` lockdown takes no proposal.
 //!
-//! Here: who populates which cell (`cells`) and how a game's proposals are settled against the
+//! Here: who populates which cell (`world::entities::cells`, since who simulates an entity
+//! follows it) and how a game's proposals are settled against the
 //! registry (`settle`); the `World` methods that read the world and answer the games are
 //! `world::rules::streets`, and the resources are asked in `app/questions.rs`.
-mod cells;
 mod settle;
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
-
 use crate::config::{Setting, Takes, Value};
-use romevi_session::entity::Kind;
 use romevi_session::resource::Event;
 use serde_json::json;
 
 use crate::world::entities::limits::Limits;
 use crate::world::entities::{self, CELL};
 
-pub(crate) use cells::Cells;
 pub(crate) use settle::{Answer, Asked, appearances, settle, with_their_cars};
 
-/// A player's game populates the cells within this (from the player to the cell's nearest
-/// point).
-pub(crate) const POPULATE_RADIUS: f32 = 160.0;
-/// A populator keeps a cell while within this of it.
-pub(crate) const KEEP_RADIUS: f32 = 240.0;
 /// A game proposes what is within this of its player.
 pub(crate) const REACH: f32 = entities::SIMULATE_RADIUS;
 /// Another entity of the kind this near is the same one.
 pub(crate) const DUPLICATE: f32 = 2.0;
-/// The streets' own leave this long after nobody was near.
-pub(crate) const GRACE: Duration = Duration::from_secs(5);
 /// The most of the streets' own in the world.
 pub(crate) const MAX_STREETS: usize = entities::MAX_ENTITIES / 2;
 /// The limits when the owner sets none.
@@ -127,14 +116,6 @@ pub(crate) const ANSWER: &str = "romevi:street";
 /// To a game: how the streets' own it asked about look.
 pub(crate) const APPEARANCE: &str = "romevi:appearance";
 
-/// Within this of a player, one of the streets' own is still needed: a little past where the
-/// views stop showing it.
-pub(crate) const fn relevant(kind: Kind) -> f32 {
-    match kind {
-        Kind::Ped => 250.0,
-        Kind::Vehicle | Kind::Object => entities::RELEVANT_RADIUS,
-    }
-}
 /// `romevi:streets` for a game.
 pub(crate) fn populate_event(cells: &[(i32, i32)], limits: Limits) -> Option<Event> {
     Event::new(

@@ -1,14 +1,33 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Who populates which cell of which routing bucket, and what each game was told.
+//! Who populates which cell of which routing bucket, and what each game was told; how long the
+//! streets' own stay when nobody is near.
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use romevi_session::PlayerId;
+use romevi_session::entity::Kind;
 
-use super::{KEEP_RADIUS, POPULATE_RADIUS};
 use crate::world::entities::limits::Limits;
 use crate::world::entities::{self, CELL, Happening, Presence};
+
+/// A player's game populates the cells within this (from the player to the cell's nearest
+/// point).
+pub(crate) const POPULATE_RADIUS: f32 = 160.0;
+/// A populator keeps a cell while within this of it.
+pub(crate) const KEEP_RADIUS: f32 = 240.0;
+/// The streets' own leave this long after nobody was near.
+pub(crate) const GRACE: Duration = Duration::from_secs(5);
+
+/// Within this of a player, one of the streets' own is still needed: a little past where the
+/// views stop showing it.
+pub(crate) const fn relevant(kind: Kind) -> f32 {
+    match kind {
+        Kind::Ped => 250.0,
+        Kind::Vehicle | Kind::Object => entities::RELEVANT_RADIUS,
+    }
+}
 
 /// Who populates which cell of which routing bucket, and what each game was told.
 #[derive(Debug, Default)]

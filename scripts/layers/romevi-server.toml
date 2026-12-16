@@ -67,7 +67,6 @@ edges = [
     "resources -> app",
     "resources -> console",
     "store -> identity",
-    "world/entities -> world/streets",
 ]
 forbidden = [
 ]
