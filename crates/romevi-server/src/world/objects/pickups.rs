@@ -13,7 +13,7 @@ use crate::world::entities::Refusal;
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
 const PICKUP: &str = "romevi:pickup";
 pub(crate) const COLLECTED: &str = "romevi:pickupCollected";
-const RESPAWNED: &str = "romevi:pickupRespawned";
+pub(crate) const RESPAWNED: &str = "romevi:pickupRespawned";
 /// A player takes a pickup from within this of it, by the server's place for them.
 pub(crate) const PICKUP_REACH: f32 = 3.0;
 /// The longest a pickup takes to come back.

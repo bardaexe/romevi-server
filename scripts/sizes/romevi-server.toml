@@ -116,12 +116,6 @@ size = 96
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/hooks.rs"
-what = "fn translate"
-size = 139
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/host/commands.rs"
 what = "fn category"
 size = 91

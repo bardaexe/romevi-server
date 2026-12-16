@@ -27,4 +27,6 @@
 //! Here: the pickups' events and limits (`pickups`); the `World` methods are `world::rules::objects`.
 mod pickups;
 
-pub(crate) use pickups::{COLLECTED, MAX_RESPAWN, PICKING_UP, PICKUP_REACH, answer, respawned};
+pub(crate) use pickups::{
+    COLLECTED, MAX_RESPAWN, PICKING_UP, PICKUP_REACH, RESPAWNED, answer, respawned,
+};

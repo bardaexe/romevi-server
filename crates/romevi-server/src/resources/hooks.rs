@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The bridge that fires the entity classes' hooks (`Entity.OnCreated`, `Ped.OnDamaged`...) from
-//! what the server tells and asks the resources, with every entity as a reference
-//! `{ id, kind, model }` that stays readable after the entity is gone.
+//! what the server tells and asks the resources: each event read once into a [`Notice`], the
+//! notice turned into its hook's arguments, with every entity as a reference `{ id, kind, model }`
+//! that stays readable after the entity is gone.
 
 use super::api::entity::{entity, kind_word};
 use crate::app::Hub;
+use crate::world::{objects, peds, vehicles};
 use romevi_script::Runtime;
 use romevi_session::resource::Event;
 use serde_json::{Value as Json, json};
@@ -24,6 +26,228 @@ fn static_kind(kind: &str) -> Option<&'static str> {
     ["vehicle", "ped", "object", "pickup", "door"]
         .into_iter()
         .find(|known| *known == kind)
+}
+
+/// What the server tells or asks the resources about an entity, read from its event (the wire
+/// keeps the event; this is its shape inside the server). Ids a hook needs but the event lacks are
+/// none, and fields a hook hands over as they came are JSON (`null` when missing).
+#[derive(Debug, PartialEq)]
+enum Notice {
+    EntityCreated {
+        entity: u64,
+        kind: Option<&'static str>,
+        model: i64,
+        creator: Json,
+    },
+    EntityRemoved {
+        entity: u64,
+        reason: Json,
+    },
+    SimulatorChanged {
+        entity: Option<u64>,
+        simulator: Json,
+        previous: Json,
+    },
+    VehicleProposed {
+        model: Json,
+        position: Json,
+        heading: Json,
+    },
+    EnteringVehicle {
+        vehicle: Option<u64>,
+        seat: Json,
+    },
+    EnteredVehicle {
+        vehicle: Option<u64>,
+        seat: Json,
+        from: Json,
+    },
+    LeftVehicle {
+        vehicle: Option<u64>,
+        seat: Json,
+    },
+    PedLeftVehicle {
+        vehicle: Option<u64>,
+        ped: Option<u64>,
+        seat: Json,
+    },
+    VehicleDestroyed {
+        vehicle: Option<u64>,
+    },
+    PedDamaged {
+        ped: Option<u64>,
+        attacker: Option<u64>,
+        weapon: Json,
+        damage: Json,
+        health: Json,
+        bone: Json,
+        part: Json,
+    },
+    PedDied {
+        ped: Option<u64>,
+        killer: Option<u64>,
+        weapon: Json,
+        bone: Json,
+        part: Json,
+    },
+    PedTaskEnded {
+        ped: Option<u64>,
+        task: Json,
+        number: Json,
+    },
+    PickingUp {
+        pickup: Option<u64>,
+    },
+    PickupCollected {
+        pickup: Option<u64>,
+    },
+    PickupRespawned {
+        pickup: Option<u64>,
+    },
+}
+
+/// An event's first argument, read field by field.
+struct Body<'a>(&'a Json);
+
+impl Body<'_> {
+    fn id(&self, field: &str) -> Option<u64> {
+        self.0.get(field).and_then(Json::as_u64)
+    }
+
+    fn field(&self, field: &str) -> Json {
+        self.0.get(field).cloned().unwrap_or(Json::Null)
+    }
+}
+
+impl Notice {
+    /// The notice an event is; none for an event no entity hook hears, or one without a body.
+    fn read(event: &Event) -> Option<Self> {
+        let body = Body(event.args.first()?);
+        let name = event.name.as_str();
+        Self::lifetime(name, &body)
+            .or_else(|| Self::vehicle(name, &body))
+            .or_else(|| Self::ped(name, &body))
+            .or_else(|| Self::pickup(name, &body))
+    }
+
+    fn lifetime(name: &str, body: &Body) -> Option<Self> {
+        Some(match name {
+            vehicles::CREATED => Self::EntityCreated {
+                entity: body.id("entity")?,
+                kind: body
+                    .0
+                    .get("kind")
+                    .and_then(Json::as_str)
+                    .and_then(static_kind),
+                model: body.0.get("model").and_then(Json::as_i64).unwrap_or(0),
+                creator: match body.0.get("creator") {
+                    Some(Json::Number(player)) => json!(player),
+                    Some(Json::String(name)) => json!(name),
+                    _ => Json::Null,
+                },
+            },
+            vehicles::REMOVED => Self::EntityRemoved {
+                entity: body.id("entity")?,
+                reason: body.field("reason"),
+            },
+            vehicles::SIMULATOR => Self::SimulatorChanged {
+                entity: body.id("entity"),
+                simulator: body.field("simulator"),
+                previous: body.field("previous"),
+            },
+            _ => return None,
+        })
+    }
+
+    fn vehicle(name: &str, body: &Body) -> Option<Self> {
+        let vehicle = body.id("vehicle");
+        Some(match name {
+            vehicles::VEHICLE_PROPOSED => Self::VehicleProposed {
+                model: body.field("model"),
+                position: body.field("position"),
+                heading: body.field("heading"),
+            },
+            vehicles::ENTERING => Self::EnteringVehicle {
+                vehicle,
+                seat: body.field("seat"),
+            },
+            vehicles::ENTERED => Self::EnteredVehicle {
+                vehicle,
+                seat: body.field("seat"),
+                from: body.field("from"),
+            },
+            vehicles::LEFT => Self::LeftVehicle {
+                vehicle,
+                seat: body.field("seat"),
+            },
+            peds::PED_LEFT_VEHICLE => Self::PedLeftVehicle {
+                vehicle,
+                ped: body.id("ped"),
+                seat: body.field("seat"),
+            },
+            vehicles::DESTROYED => Self::VehicleDestroyed { vehicle },
+            _ => return None,
+        })
+    }
+
+    fn ped(name: &str, body: &Body) -> Option<Self> {
+        let ped = body.id("ped");
+        Some(match name {
+            peds::PED_DAMAGED => Self::PedDamaged {
+                ped,
+                attacker: body.id("attacker"),
+                weapon: body.field("weapon"),
+                damage: body.field("damage"),
+                health: body.field("health"),
+                bone: body.field("bone"),
+                part: body.field("part"),
+            },
+            peds::PED_DIED => Self::PedDied {
+                ped,
+                killer: body.id("killer"),
+                weapon: body.field("weapon"),
+                bone: body.field("bone"),
+                part: body.field("part"),
+            },
+            peds::TASK_ENDED => Self::PedTaskEnded {
+                ped,
+                task: body.field("task"),
+                number: body.field("number"),
+            },
+            _ => return None,
+        })
+    }
+
+    fn pickup(name: &str, body: &Body) -> Option<Self> {
+        let pickup = body.id("pickup");
+        Some(match name {
+            objects::PICKING_UP => Self::PickingUp { pickup },
+            objects::COLLECTED => Self::PickupCollected { pickup },
+            objects::RESPAWNED => Self::PickupRespawned { pickup },
+            _ => return None,
+        })
+    }
+
+    /// The hook the notice fires.
+    fn hook(&self) -> &'static str {
+        match self {
+            Self::EntityCreated { .. } => "Entity.OnCreated",
+            Self::EntityRemoved { .. } => "Entity.OnRemoved",
+            Self::SimulatorChanged { .. } => "Entity.OnSimulatorChanged",
+            Self::VehicleProposed { .. } => "Vehicle.OnProposed",
+            Self::EnteringVehicle { .. } => "Vehicle.OnEntering",
+            Self::EnteredVehicle { .. } => "Vehicle.OnEntered",
+            Self::LeftVehicle { .. } => "Vehicle.OnLeft",
+            Self::PedLeftVehicle { .. } => "Vehicle.OnPedLeft",
+            Self::VehicleDestroyed { .. } => "Vehicle.OnDestroyed",
+            Self::PedDamaged { .. } => "Ped.OnDamaged",
+            Self::PedDied { .. } => "Ped.OnDied",
+            Self::PedTaskEnded { .. } => "Ped.OnTaskEnded",
+            Self::PickingUp { .. } => "Pickup.OnPickingUp",
+            Self::PickupCollected { .. } => "Pickup.OnCollected",
+            Self::PickupRespawned { .. } => "Pickup.OnRespawned",
+        }
+    }
 }
 
 impl EntityHooks {
@@ -59,146 +283,143 @@ impl EntityHooks {
         }
     }
 
-    /// The hook an event is told to, and its arguments; none when it has none or it is about a
-    /// door. Keeps what it learns of entities.
+    /// The hook a notice is told to, and its arguments; none when it is about a door or an
+    /// entity it needs is not given. Keeps what it learns of entities.
     fn translate(
         &mut self,
         shared: Option<&Hub>,
-        event: &Event,
+        notice: Notice,
         source: u64,
     ) -> Option<(&'static str, Vec<Json>)> {
-        let body = event.args.first()?;
-        let number = |field: &str| body.get(field).and_then(Json::as_u64);
-        let field = |field: &str| body.get(field).cloned().unwrap_or(Json::Null);
         let player = if source == 0 {
             Json::Null
         } else {
             json!(source)
         };
-        let told = match event.name.as_str() {
-            "romevi:entityCreated" => {
-                let id = number("entity")?;
-                if let Some(kind) = body
-                    .get("kind")
-                    .and_then(Json::as_str)
-                    .and_then(static_kind)
-                {
-                    let model = body.get("model").and_then(Json::as_i64).unwrap_or(0);
-                    self.known.entry(id).or_insert((kind, model));
+        let hook = notice.hook();
+        let arguments = match notice {
+            Notice::EntityCreated { .. } | Notice::EntityRemoved { .. } => {
+                self.lifetime(shared, notice)?
+            }
+            Notice::SimulatorChanged {
+                entity,
+                simulator,
+                previous,
+            } => vec![self.reference(shared, entity)?, simulator, previous],
+            Notice::VehicleProposed {
+                model,
+                position,
+                heading,
+            } => vec![
+                player,
+                json!({"model": model, "position": position, "heading": heading}),
+            ],
+            Notice::EnteringVehicle { .. }
+            | Notice::EnteredVehicle { .. }
+            | Notice::LeftVehicle { .. }
+            | Notice::PedLeftVehicle { .. }
+            | Notice::VehicleDestroyed { .. } => self.vehicle(shared, notice, player)?,
+            Notice::PedDamaged { .. } | Notice::PedDied { .. } | Notice::PedTaskEnded { .. } => {
+                self.ped(shared, notice)?
+            }
+            Notice::PickingUp { pickup } | Notice::PickupCollected { pickup } => {
+                vec![self.reference(shared, pickup)?, player]
+            }
+            Notice::PickupRespawned { pickup } => vec![self.reference(shared, pickup)?],
+        };
+        Some((hook, arguments))
+    }
+
+    /// `Entity.OnCreated` and `Entity.OnRemoved`: the entity is learnt first, forgotten last.
+    fn lifetime(&mut self, shared: Option<&Hub>, notice: Notice) -> Option<Vec<Json>> {
+        match notice {
+            Notice::EntityCreated {
+                entity,
+                kind,
+                model,
+                creator,
+            } => {
+                if let Some(kind) = kind {
+                    self.known.entry(entity).or_insert((kind, model));
                 }
-                let entity = self.reference(shared, Some(id))?;
-                let creator = match body.get("creator") {
-                    Some(Json::Number(player)) => json!(player),
-                    Some(Json::String(name)) => json!(name),
-                    _ => Json::Null,
-                };
-                ("Entity.OnCreated", vec![entity, creator])
+                Some(vec![self.reference(shared, Some(entity))?, creator])
             }
-            "romevi:entityRemoved" => {
-                let id = number("entity")?;
-                let entity = self.reference(None, Some(id));
-                self.known.remove(&id);
-                ("Entity.OnRemoved", vec![entity?, field("reason")])
+            Notice::EntityRemoved { entity, reason } => {
+                let reference = self.reference(None, Some(entity));
+                self.known.remove(&entity);
+                Some(vec![reference?, reason])
             }
-            "romevi:entitySimulatorChanged" => (
-                "Entity.OnSimulatorChanged",
-                vec![
-                    self.reference(shared, number("entity"))?,
-                    field("simulator"),
-                    field("previous"),
-                ],
-            ),
-            "romevi:vehicleProposed" => (
-                "Vehicle.OnProposed",
-                vec![
-                    player,
-                    json!({"model": field("model"), "position": field("position"), "heading": field("heading")}),
-                ],
-            ),
-            "romevi:enteringVehicle" => (
-                "Vehicle.OnEntering",
-                vec![
-                    self.reference(shared, number("vehicle"))?,
-                    player,
-                    field("seat"),
-                ],
-            ),
-            "romevi:enteredVehicle" => (
-                "Vehicle.OnEntered",
-                vec![
-                    self.reference(shared, number("vehicle"))?,
-                    player,
-                    field("seat"),
-                    field("from"),
-                ],
-            ),
-            "romevi:leftVehicle" => (
-                "Vehicle.OnLeft",
-                vec![
-                    self.reference(shared, number("vehicle"))?,
-                    player,
-                    field("seat"),
-                ],
-            ),
-            "romevi:pedLeftVehicle" => (
-                "Vehicle.OnPedLeft",
-                vec![
-                    self.reference(shared, number("vehicle"))?,
-                    self.reference(shared, number("ped"))?,
-                    field("seat"),
-                ],
-            ),
-            "romevi:vehicleDestroyed" => (
-                "Vehicle.OnDestroyed",
-                vec![self.reference(shared, number("vehicle"))?],
-            ),
-            "romevi:pedDamaged" => {
-                let ped = self.reference(shared, number("ped"))?;
-                let attacker = self.someone(shared, number("attacker"));
+            _ => None,
+        }
+    }
+
+    /// The vehicles' hooks: the vehicle first, then who.
+    fn vehicle(&mut self, shared: Option<&Hub>, notice: Notice, player: Json) -> Option<Vec<Json>> {
+        Some(match notice {
+            Notice::EnteringVehicle { vehicle, seat } | Notice::LeftVehicle { vehicle, seat } => {
+                vec![self.reference(shared, vehicle)?, player, seat]
+            }
+            Notice::EnteredVehicle {
+                vehicle,
+                seat,
+                from,
+            } => vec![self.reference(shared, vehicle)?, player, seat, from],
+            Notice::PedLeftVehicle { vehicle, ped, seat } => vec![
+                self.reference(shared, vehicle)?,
+                self.reference(shared, ped)?,
+                seat,
+            ],
+            Notice::VehicleDestroyed { vehicle } => vec![self.reference(shared, vehicle)?],
+            _ => return None,
+        })
+    }
+
+    /// The peds' hooks: the ped, then what happened to it.
+    fn ped(&mut self, shared: Option<&Hub>, notice: Notice) -> Option<Vec<Json>> {
+        Some(match notice {
+            Notice::PedDamaged {
+                ped,
+                attacker,
+                weapon,
+                damage,
+                health,
+                bone,
+                part,
+            } => {
+                let ped = self.reference(shared, ped)?;
+                let attacker = self.someone(shared, attacker);
                 let hit = json!({
                     "attacker": attacker,
-                    "weapon": field("weapon"),
-                    "damage": field("damage"),
-                    "health": field("health"),
-                    "bone": field("bone"),
-                    "part": field("part"),
+                    "weapon": weapon,
+                    "damage": damage,
+                    "health": health,
+                    "bone": bone,
+                    "part": part,
                 });
-                ("Ped.OnDamaged", vec![ped, hit])
+                vec![ped, hit]
             }
-            "romevi:pedDied" => {
-                let ped = self.reference(shared, number("ped"))?;
-                let killer = self.someone(shared, number("killer"));
+            Notice::PedDied {
+                ped,
+                killer,
+                weapon,
+                bone,
+                part,
+            } => {
+                let ped = self.reference(shared, ped)?;
+                let killer = self.someone(shared, killer);
                 let death = json!({
                     "killer": killer,
-                    "weapon": field("weapon"),
-                    "bone": field("bone"),
-                    "part": field("part"),
+                    "weapon": weapon,
+                    "bone": bone,
+                    "part": part,
                 });
-                ("Ped.OnDied", vec![ped, death])
+                vec![ped, death]
             }
-            "romevi:pedTaskEnded" => (
-                "Ped.OnTaskEnded",
-                vec![
-                    self.reference(shared, number("ped"))?,
-                    field("task"),
-                    field("number"),
-                ],
-            ),
-            "romevi:pickingUp" => (
-                "Pickup.OnPickingUp",
-                vec![self.reference(shared, number("pickup"))?, player],
-            ),
-            "romevi:pickupCollected" => (
-                "Pickup.OnCollected",
-                vec![self.reference(shared, number("pickup"))?, player],
-            ),
-            "romevi:pickupRespawned" => (
-                "Pickup.OnRespawned",
-                vec![self.reference(shared, number("pickup"))?],
-            ),
+            Notice::PedTaskEnded { ped, task, number } => {
+                vec![self.reference(shared, ped)?, task, number]
+            }
             _ => return None,
-        };
-        Some(told)
+        })
     }
 
     /// The server told the resources `event` (with `source` the player concerned): fire its
@@ -210,7 +431,8 @@ impl EntityHooks {
         event: &Event,
         source: u64,
     ) {
-        if let Some((hook, args)) = self.translate(shared, event, source)
+        if let Some((hook, args)) =
+            Notice::read(event).and_then(|notice| self.translate(shared, notice, source))
             && runtime.listens_to(hook)
         {
             runtime.fire(hook, &args);
@@ -225,9 +447,12 @@ impl EntityHooks {
         event: &Event,
         source: u64,
     ) -> bool {
-        match self.translate(shared, event, source) {
+        match Notice::read(event).and_then(|notice| self.translate(shared, notice, source)) {
             Some((hook, args)) if runtime.listens_to(hook) => runtime.fire(hook, &args),
             _ => true,
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
