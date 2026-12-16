@@ -153,6 +153,44 @@ fn only_one_newer_sync_at_a_time_and_only_syncs_are_taken() {
     ));
 }
 
+/// A sync's bytes: the player at `x`, in full.
+fn sync_at(sequence: u32, x: f32) -> Vec<u8> {
+    Sync {
+        epoch: 0,
+        sequence,
+        ack: 0,
+        base: 0,
+        sample: Some(romevi_session::state::Packed::pack(pose(x))),
+        reports: Vec::new(),
+    }
+    .encode(None)
+}
+
+#[test]
+fn a_sync_takes_the_worlds_lock_once() {
+    use crate::app::hub::world_locks;
+    let server = server();
+    let (first, _second) = pair(&server);
+    let member = member(&server, &first);
+    let shared = &server.shared;
+    let start = Instant::now() + Duration::from_secs(1);
+    let answer = |bytes: &[u8], at: Duration| shared.datagram_answer(&member, bytes, start + at);
+    // The datagram's number, the launcher lease, the lobby's expiry and the sync: one lock.
+    let before = world_locks();
+    answer(&packet(1000, &sync(1000)), Duration::ZERO).unwrap();
+    assert_eq!(world_locks() - before, 1, "a sync without a pose");
+    let before = world_locks();
+    answer(&packet(1001, &sync_at(1001, 0.5)), GAP).unwrap();
+    assert_eq!(world_locks() - before, 1, "a sync with a pose");
+    // A sync refused for its number costs the same one lock.
+    let before = world_locks();
+    assert!(matches!(
+        answer(&packet(1001, &sync(1001)), GAP * 2),
+        Err(Error::Rate)
+    ));
+    assert_eq!(world_locks() - before, 1, "a refused sync");
+}
+
 #[test]
 fn a_view_comes_in_numbered_parts() {
     let server = server();

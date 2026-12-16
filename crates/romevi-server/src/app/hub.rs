@@ -102,9 +102,24 @@ pub(crate) fn wall_clock() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread took the world's lock through [`Hub::world`]: the tests count
+    /// what one sync costs with it.
+    static WORLD_LOCKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times this thread took the world's lock through [`Hub::world`] so far.
+#[cfg(test)]
+pub(crate) fn world_locks() -> usize {
+    WORLD_LOCKS.with(std::cell::Cell::get)
+}
+
 impl Hub {
     /// Run `rule` on the world under its one lock: what it gave back.
     pub(crate) fn world<T>(&self, rule: impl FnOnce(&mut Lobby) -> T) -> T {
+        #[cfg(test)]
+        WORLD_LOCKS.with(|count| count.set(count.get() + 1));
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         rule(&mut lobby)
     }

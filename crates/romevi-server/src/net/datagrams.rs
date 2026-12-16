@@ -5,13 +5,13 @@
 //! endpoint, answers a game's sync ([`Hub::sync`]) and sends the view back in up to nine
 //! parts. The connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS
 //! authenticates every datagram and QUIC stops replays, so only the sequence is checked here.
-use crate::app::{Hub, Requester};
+use crate::app::{Arrival, Hub, Requester};
 use romevi_session::{
     Error,
     datagram::{self, Packet},
 };
 use std::{
-    sync::{Arc, atomic::Ordering},
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -42,7 +42,7 @@ impl Default for Peer {
 impl Peer {
     /// Take a sync numbered `sequence` at `now`: only a newer one, and not sooner than [`GAP`]
     /// after the last.
-    fn take(&mut self, sequence: u32, now: Instant) -> Result<(), Error> {
+    pub(crate) fn take(&mut self, sequence: u32, now: Instant) -> Result<(), Error> {
         if self.last.is_some_and(|last| sequence <= last) || now < self.next {
             return Err(Error::Rate);
         }
@@ -119,25 +119,12 @@ impl Hub {
         {
             return Err(Error::BadFrame);
         }
-        {
-            let mut lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
-            let seat = lobby
-                .seats
-                .get_mut(&member.id)
-                .filter(|seat| seat.connection == member.connection && seat.left.is_none())
-                .ok_or(Error::Key)?;
-            if self.require_launcher.load(Ordering::Acquire)
-                && !seat
-                    .link
-                    .launcher
-                    .as_deref()
-                    .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
-            {
-                return Err(Error::Launcher);
-            }
-            seat.link.datagram.take(packet.sequence, now)?;
-        }
-        let view = self.sync(member, packet.payload)?;
+        // The sequence and the launcher lease are looked at in the sync's own lock.
+        let arrival = Arrival {
+            sequence: packet.sequence,
+            at: now,
+        };
+        let view = self.sync_arrived(member, packet.payload, Some(arrival))?;
         if view.len() > romevi_session::FRAME_LIMIT {
             return Err(Error::BadFrame);
         }
