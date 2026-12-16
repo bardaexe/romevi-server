@@ -4,7 +4,7 @@
 //! What every thread of the server shares ([`Hub`]), and who is asking ([`Requester`]).
 use crate::{
     app::{Lobby, Seat, catalog},
-    auth, features, launcher, moderation,
+    auth, launcher, moderation,
     net::{connection::Links, load::Load},
     profiles, resources, voice,
     world::{self, blasts, fights},
@@ -236,10 +236,10 @@ impl Hub {
     }
 
     /// What exists in every game (the map, the places), from the convars.
-    pub(crate) fn features(&self) -> features::Features {
+    pub(crate) fn features(&self) -> world::features::Features {
         self.convars
             .read()
-            .map(|convars| features::Features::from_convars(&convars))
+            .map(|convars| world::features::Features::from_convars(&convars))
             .unwrap_or_default()
     }
 }

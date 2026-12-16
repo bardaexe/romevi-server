@@ -342,3 +342,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/money.rs`: the `impl Hub` (`money`, `money_settings`, `money_seen`, `money_proposed`, `settle_money`) | `src/app/ops/money/mod.rs` |
 | `romevi-server/src/money.rs`: `command` | `src/app/ops/money/command.rs` |
 | `romevi-server/src/money/tests.rs` | `src/app/ops/money/tests.rs` |
+| `romevi-server/src/features.rs` | `src/world/features.rs` |

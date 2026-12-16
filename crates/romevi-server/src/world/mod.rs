@@ -8,6 +8,7 @@ pub(crate) mod blasts;
 pub(crate) mod buckets;
 pub(crate) mod decisions;
 pub(crate) mod entities;
+pub(crate) mod features;
 pub(crate) mod fights;
 pub(crate) mod gameui;
 pub(crate) mod money;

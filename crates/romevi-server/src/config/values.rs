@@ -148,7 +148,7 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
     ("street_cell_vehicles", Takes::Whole(0, 64, "")),
     ("street_player_peds", Takes::Whole(0, 256, "")),
     ("street_player_vehicles", Takes::Whole(0, 256, "")),
-    // The map and the places in every game (`crate::features`).
+    // The map and the places in every game (`crate::world::features`).
     ("map_revealed", Takes::Switch),
     ("map_idle_entry", Takes::Switch),
     ("gun_shops", Takes::Switch),

@@ -244,7 +244,7 @@ pub fn world_setting_default(name: &str) -> Option<String> {
         "money_start_cash" => money.start.cash.to_string(),
         "money_start_bank" => money.start.bank.to_string(),
         "money_from_game" => if money.from_game { "on" } else { "off" }.to_owned(),
-        _ => return crate::features::default_of(name),
+        _ => return crate::world::features::default_of(name),
     })
 }
 

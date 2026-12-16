@@ -28,7 +28,6 @@ pub mod auth;
 pub mod config;
 mod datagrams;
 pub mod discovery;
-mod features;
 mod launcher;
 mod moderation;
 pub mod names;
