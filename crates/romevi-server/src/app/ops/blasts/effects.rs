@@ -13,7 +13,7 @@ use super::{Boom, Moment};
 use crate::app::ops::fights::watchers;
 use crate::app::{Hub, Lobby};
 use crate::world::blasts::orders::{EXPLOSION, FIRE, event, id_or_null, id_or_zero};
-use crate::world::blasts::{Book, EXPLOSION_RANGE, FIRE_RANGE, distance};
+use crate::world::blasts::{Book, EXPLOSION_RANGE, FIRE_RANGE, Kind, distance};
 use crate::world::decisions::Decisions;
 use crate::world::fights::{self, Death};
 
@@ -107,22 +107,7 @@ impl Hub {
         if kind.burns {
             book.add_fire_in(boom.at, boom.bucket, boom.attacker, boom.weapon, moment.now);
         }
-        // Each player in the world of its bucket, where the claimer saw them (within the
-        // rewind window).
-        let when = fights::rewound(boom.seen, moment.clock, moment.window);
-        let victims: Vec<(PlayerId, f32)> = lobby
-            .seats
-            .iter()
-            .filter(|(_, seat)| !seat.standing.dead())
-            .filter(|(id, _)| lobby.entities.routing.bucket_of(**id) == boom.bucket)
-            .filter_map(|(id, seat)| {
-                let now = self.blast_place(lobby, *id)?;
-                let then = seat.standing.history.at(when).unwrap_or(now);
-                let points = kind.points(distance(then, boom.at), boom.scale);
-                (points > 0.0).then_some((*id, points))
-            })
-            .collect();
-        for (victim, points) in victims {
+        for (victim, points) in self.explosion_victims(lobby, boom, &kind, moment) {
             self.blast_harm(
                 lobby,
                 decisions,
@@ -133,6 +118,40 @@ impl Hub {
                 moment.now,
             );
         }
+    }
+
+    /// The players an explosion hurts, and by how many points: each player alive in the world
+    /// of its bucket, where the claimer saw them (within the rewind window).
+    fn explosion_victims(
+        &self,
+        lobby: &Lobby,
+        boom: &Boom,
+        kind: &Kind,
+        moment: Moment,
+    ) -> Vec<(PlayerId, f32)> {
+        let when = fights::rewound(boom.seen, moment.clock, moment.window);
+        lobby
+            .seats
+            .iter()
+            .filter(|(_, seat)| !seat.standing.dead())
+            .filter(|(id, _)| lobby.entities.routing.bucket_of(**id) == boom.bucket)
+            .filter_map(|(id, seat)| {
+                let now = self.blast_place(lobby, *id)?;
+                let then = seat.standing.history.at(when).unwrap_or(now);
+                let points = kind.points(distance(then, boom.at), boom.scale);
+                (points > 0.0).then_some((*id, points))
+            })
+            .collect()
+    }
+
+    /// Whether the resources' fight rules keep `victim`, at `place`, from `attacker`'s blast: a
+    /// safe zone, or a teammate without friendly fire.
+    fn blast_spared(&self, place: [f32; 3], victim: PlayerId, attacker: Option<PlayerId>) -> bool {
+        let rules = self.rules.lock().unwrap_or_else(|e| e.into_inner());
+        rules.safe(place)
+            || attacker.is_some_and(|attacker| {
+                attacker != victim && !rules.friendly_fire && rules.teammates(attacker, victim)
+            })
     }
 
     /// Take `points` (of a 100-point bar) from `victim` for an explosion or fire, under the
@@ -151,18 +170,8 @@ impl Hub {
         let Some(place) = self.blast_place(lobby, victim) else {
             return;
         };
-        {
-            let rules = self.rules.lock().unwrap_or_else(|e| e.into_inner());
-            if rules.safe(place) {
-                return;
-            }
-            if let Some(attacker) = attacker
-                && attacker != victim
-                && !rules.friendly_fire
-                && rules.teammates(attacker, victim)
-            {
-                return;
-            }
+        if self.blast_spared(place, victim, attacker) {
+            return;
         }
         let Some(seat) = lobby.seats.get_mut(&victim) else {
             return;
@@ -252,43 +261,56 @@ impl Hub {
                 }
                 Blast::Ignite { at, owner, player } => {
                     let owner = present(&lobby, owner);
-                    match player.map(PlayerId::new) {
-                        Some(target) => {
-                            // Only a player in the world, alive, is set alight.
-                            if let Some(place) = self.blast_alive(&lobby, target) {
-                                book.ignite(target, owner, 0, moment.now);
-                                self.fire_orders(
-                                    &lobby,
-                                    &mut decisions,
-                                    (place, Self::blast_bucket(&lobby, Some(target))),
-                                    owner,
-                                    Some(target),
-                                    None,
-                                    0,
-                                    (None, 0),
-                                );
-                            }
-                        }
-                        None => {
-                            let bucket = Self::blast_bucket(&lobby, owner);
-                            book.add_fire_in(at, bucket, owner, 0, moment.now);
-                            self.fire_orders(
-                                &lobby,
-                                &mut decisions,
-                                (at, bucket),
-                                owner,
-                                None,
-                                None,
-                                0,
-                                (None, 0),
-                            );
-                        }
-                    }
+                    let fire = (at, owner, player.map(PlayerId::new));
+                    self.resource_fire(&lobby, &mut book, &mut decisions, fire, moment.now);
                 }
                 rule => book.rules.change(resource, &rule),
             }
         }
         self.send(decisions);
+    }
+
+    /// A resource's fire: on `player` (only one in the world, alive, is set alight), or at `at`
+    /// without one; `owner`'s.
+    fn resource_fire(
+        &self,
+        lobby: &Lobby,
+        book: &mut Book,
+        decisions: &mut Decisions,
+        (at, owner, player): ([f32; 3], Option<PlayerId>, Option<PlayerId>),
+        now: Instant,
+    ) {
+        match player {
+            Some(target) => {
+                if let Some(place) = self.blast_alive(lobby, target) {
+                    book.ignite(target, owner, 0, now);
+                    self.fire_orders(
+                        lobby,
+                        decisions,
+                        (place, Self::blast_bucket(lobby, Some(target))),
+                        owner,
+                        Some(target),
+                        None,
+                        0,
+                        (None, 0),
+                    );
+                }
+            }
+            None => {
+                let bucket = Self::blast_bucket(lobby, owner);
+                book.add_fire_in(at, bucket, owner, 0, now);
+                self.fire_orders(
+                    lobby,
+                    decisions,
+                    (at, bucket),
+                    owner,
+                    None,
+                    None,
+                    0,
+                    (None, 0),
+                );
+            }
+        }
     }
 
     /// After `player`'s sync: the fire near them and their burn. Nothing to do (and no lock of

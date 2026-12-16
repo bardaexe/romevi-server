@@ -8,24 +8,6 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-server/src/app/ops/blasts/effects.rs"
-what = "fn blast_harm"
-size = 78
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/app/ops/blasts/effects.rs"
-what = "fn blast_order"
-size = 72
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/app/ops/blasts/effects.rs"
-what = "fn explode"
-size = 71
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/app/ops/sync.rs"
 what = "fn answer_sync"
 size = 134
