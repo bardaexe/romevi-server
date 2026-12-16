@@ -168,25 +168,11 @@ pub(super) fn turn(
     {
         // Another world: what the game brought into the old bucket's stays there.
         tracing::info!("in routing bucket {to} now");
-        crate::world::vehicles::moved();
-        crate::world::streets::moved();
+        crate::world::moved();
     }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
-    let before = romevi_session::features::current();
-    if let Err(error) = romevi_session::features::receive(events) {
-        tracing::warn!("the server's features were not understood: {error}");
-    }
-    crate::world::places::received(
-        before.as_ref(),
-        romevi_session::features::current().as_ref(),
-    );
-    crate::world::spawn::orders(events);
-    crate::combat::fight::orders(events);
-    crate::world::vehicles::orders(events);
-    crate::world::peds::orders(events);
-    crate::world::objects::orders(events);
-    crate::world::streets::orders(events);
-    crate::combat::blasts::orders(events);
+    crate::world::features(events);
+    crate::world::orders(events);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
@@ -200,12 +186,8 @@ pub(super) fn turn(
         }
     }
     // Seats and vehicles this game asks for, the peds' tasks that ended here, pickups.
-    let mut asked = crate::world::vehicles::requests();
-    asked.extend(crate::world::peds::requests());
-    asked.extend(crate::world::objects::requests());
-    asked.extend(crate::world::streets::requests());
-    // What the player did with the game's UI for resources.
-    asked.extend(crate::ui::requests());
+    // What the player did with the game's UI for resources among them.
+    let asked = crate::world::requests();
     if !asked.is_empty() {
         match connection.push_all(&asked) {
             Ok(_) => {}
@@ -213,7 +195,7 @@ pub(super) fn turn(
             Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
         }
     }
-    for answer in crate::world::spawn::answers() {
+    for answer in crate::world::answers() {
         match connection.send_event(&answer) {
             Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),

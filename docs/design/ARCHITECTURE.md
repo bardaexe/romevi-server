@@ -153,7 +153,7 @@ src/
 | `platform` | nothing of the crate |
 | `game` | `platform` |
 | `natives` | `platform`, `game`, `world::registry` |
-| `world` | `platform`, `game`; across its features only `registry` |
+| `world` | `platform`, `game`; across its features only `registry`; `mod.rs` (the session's lists) also the steps of `combat` and `gameui` it calls in their old order |
 | `combat` | `platform`, `game`, `world::registry` |
 | `ingame`, `gameui`, `prompts` | `platform`, `game`, `world::registry` |
 | `pages` | `platform`, `ingame`, `prompts` |

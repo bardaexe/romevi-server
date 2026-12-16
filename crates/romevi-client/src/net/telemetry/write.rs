@@ -9,6 +9,29 @@ use romevi_session::PlayerId;
 
 use crate::platform::telemetry::{Entity, Record};
 
+/// The record kinds of the batch format (`romevi-portal` `docs/telemetry.md`).
+const KIND_POSITION: u8 = 1;
+const KIND_ACTION: u8 = 2;
+const KIND_SHOT: u8 = 3;
+const KIND_HIT: u8 = 4;
+const KIND_DAMAGE: u8 = 5;
+const KIND_DEATH: u8 = 6;
+const KIND_DECISION: u8 = 7;
+
+fn put_f32(out: &mut Vec<u8>, value: f32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn put_vector(out: &mut Vec<u8>, value: [f32; 3]) {
+    value
+        .iter()
+        .for_each(|c| out.extend_from_slice(&c.to_le_bytes()))
+}
+
+fn put_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
 impl Record {
     fn players(&self) -> Option<PlayerId> {
         match self {
@@ -24,28 +47,28 @@ impl Record {
         }
     }
 
+    /// The record at `t` (milliseconds into the batch): its kind, its time, its fields.
     fn write(&self, t: u32, out: &mut Vec<u8>) {
-        let f = |out: &mut Vec<u8>, v: f32| out.extend_from_slice(&v.to_le_bytes());
-        let v3 = |out: &mut Vec<u8>, v: [f32; 3]| {
-            v.iter()
-                .for_each(|c| out.extend_from_slice(&c.to_le_bytes()))
-        };
-        let u32_ = |out: &mut Vec<u8>, v: u32| out.extend_from_slice(&v.to_le_bytes());
         let kind = match self {
-            Self::Position { .. } => 1,
-            Self::Action { .. } => 2,
-            Self::Shot { .. } => 3,
-            Self::Hit { .. } => 4,
-            Self::Damage { .. } => 5,
-            Self::Death { .. } => 6,
-            Self::Decision { .. } => 7,
+            Self::Position { .. } => KIND_POSITION,
+            Self::Action { .. } => KIND_ACTION,
+            Self::Shot { .. } => KIND_SHOT,
+            Self::Hit { .. } => KIND_HIT,
+            Self::Damage { .. } => KIND_DAMAGE,
+            Self::Death { .. } => KIND_DEATH,
+            Self::Decision { .. } => KIND_DECISION,
         };
         out.push(kind);
-        u32_(out, t);
+        put_u32(out, t);
+        self.write_fields(out);
+    }
+
+    /// The record's fields, as its kind lays them out.
+    fn write_fields(&self, out: &mut Vec<u8>) {
         match self {
             Self::Position { at, heading } => {
-                v3(out, *at);
-                f(out, *heading);
+                put_vector(out, *at);
+                put_f32(out, *heading);
             }
             Self::Action {
                 action,
@@ -54,9 +77,9 @@ impl Record {
                 arg,
             } => {
                 out.extend_from_slice(&action.to_le_bytes());
-                u32_(out, *weapon);
+                put_u32(out, *weapon);
                 out.push(entity.kind());
-                u32_(out, entity.id());
+                put_u32(out, entity.id());
                 out.extend_from_slice(&arg.to_le_bytes());
             }
             Self::Shot {
@@ -64,9 +87,9 @@ impl Record {
                 origin,
                 direction,
             } => {
-                u32_(out, *weapon);
-                v3(out, *origin);
-                v3(out, *direction);
+                put_u32(out, *weapon);
+                put_vector(out, *origin);
+                put_vector(out, *direction);
             }
             Self::Hit {
                 entity,
@@ -75,10 +98,10 @@ impl Record {
                 distance,
             } => {
                 out.push(entity.kind());
-                u32_(out, entity.id());
-                u32_(out, *weapon);
-                u32_(out, *bone);
-                f(out, *distance);
+                put_u32(out, entity.id());
+                put_u32(out, *weapon);
+                put_u32(out, *bone);
+                put_f32(out, *distance);
             }
             Self::Damage {
                 given,
@@ -91,11 +114,11 @@ impl Record {
             } => {
                 out.push(u8::from(*given));
                 out.push(entity.kind());
-                u32_(out, entity.id());
-                u32_(out, *weapon);
-                u32_(out, *bone);
-                f(out, *amount);
-                f(out, *health_after);
+                put_u32(out, entity.id());
+                put_u32(out, *weapon);
+                put_u32(out, *bone);
+                put_f32(out, *amount);
+                put_f32(out, *health_after);
                 out.push(u8::from(*fatal));
             }
             Self::Death {
@@ -104,9 +127,9 @@ impl Record {
                 bone,
             } => {
                 out.push(killer.kind());
-                u32_(out, killer.id());
-                u32_(out, *weapon);
-                u32_(out, *bone);
+                put_u32(out, killer.id());
+                put_u32(out, *weapon);
+                put_u32(out, *bone);
             }
             Self::Decision {
                 decision,
@@ -117,10 +140,10 @@ impl Record {
             } => {
                 out.extend_from_slice(&decision.to_le_bytes());
                 out.push(entity.kind());
-                u32_(out, entity.id());
-                u32_(out, *weapon);
-                f(out, *value);
-                u32_(out, *code);
+                put_u32(out, entity.id());
+                put_u32(out, *weapon);
+                put_f32(out, *value);
+                put_u32(out, *code);
             }
         }
     }

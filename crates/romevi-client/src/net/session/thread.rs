@@ -75,29 +75,7 @@ impl Session {
         let address = resolve(&server)
             .ok_or_else(|| format!("The server address {server} could not be found."))?;
 
-        // The launcher has to stay with the game: lose it, and the game goes offline.
-        let mut presence = link
-            .presence()
-            .map_err(|_| launcher::REQUIRED.to_string())?;
-        presence
-            .ping(None)
-            .map_err(|_| launcher::REQUIRED.to_string())?;
-        let launcher_lost = Arc::new(AtomicBool::new(false));
-        {
-            let (lost, stop) = (launcher_lost.clone(), self.stop.clone());
-            std::thread::Builder::new()
-                .name("romevi-launcher".into())
-                .spawn(move || {
-                    while !stop.load(Ordering::Relaxed) {
-                        std::thread::sleep(PING_EVERY);
-                        if presence.ping(None).is_err() {
-                            lost.store(true, Ordering::Relaxed);
-                            return;
-                        }
-                    }
-                })
-                .map_err(|_| "The session could not start.".to_string())?;
-        }
+        let launcher_lost = self.keep_launcher(&link)?;
 
         // Requests to the launcher are numbered, and the numbers only go up.
         let counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
@@ -141,6 +119,35 @@ impl Session {
         let lease = seat.lease.take();
         seat.give_back(lease);
         result
+    }
+
+    /// The launcher has to stay with the game: lose it, and the game goes offline. Its presence
+    /// is pinged every [`PING_EVERY`] on a thread of its own; what it gives says the launcher
+    /// was lost.
+    fn keep_launcher(&self, link: &Link) -> Result<Arc<AtomicBool>, String> {
+        let mut presence = link
+            .presence()
+            .map_err(|_| launcher::REQUIRED.to_string())?;
+        presence
+            .ping(None)
+            .map_err(|_| launcher::REQUIRED.to_string())?;
+        let launcher_lost = Arc::new(AtomicBool::new(false));
+        {
+            let (lost, stop) = (launcher_lost.clone(), self.stop.clone());
+            std::thread::Builder::new()
+                .name("romevi-launcher".into())
+                .spawn(move || {
+                    while !stop.load(Ordering::Relaxed) {
+                        std::thread::sleep(PING_EVERY);
+                        if presence.ping(None).is_err() {
+                            lost.store(true, Ordering::Relaxed);
+                            return;
+                        }
+                    }
+                })
+                .map_err(|_| "The session could not start.".to_string())?;
+        }
+        Ok(launcher_lost)
     }
 
     /// The connection to the server dropped: get back on within [`reconnect::WINDOW`], with the

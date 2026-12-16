@@ -10,7 +10,11 @@ uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi
 platform = []
 game = ["platform"]
 natives = ["platform", "game", "world/registry"]
-world = ["platform", "game", "world"]
+# world/mod.rs alone (every feature under it is its own unit): the session's lists (`orders`,
+# `requests`, `clear`) name the fight's, the blasts' and the game UI's steps among the world's
+# features, in the order they always ran. Calling them after the world's instead would change
+# that order; the exception keeps it.
+world = ["platform", "game", "world", "combat", "gameui"]
 "world/registry" = ["platform", "game"]
 "world/spawn" = ["platform", "game", "world/registry"]
 "world/others" = ["platform", "game", "world/registry"]
@@ -57,12 +61,6 @@ edges = [
     "ingame -> natives",
     "ingame -> pages",
     "net -> ingame",
-    "net -> world/objects",
-    "net -> world/peds",
-    "net -> world/places",
-    "net -> world/spawn",
-    "net -> world/streets",
-    "net -> world/vehicles",
     "pages -> gameui",
     "pages -> natives",
     "pages -> net",

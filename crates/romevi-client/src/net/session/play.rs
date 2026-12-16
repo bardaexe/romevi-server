@@ -23,6 +23,22 @@ const SYNC_EVERY: Duration = Duration::from_millis(50);
 /// How long after a push stream ended, or could not be opened, the game opens it again.
 const LISTEN_AGAIN: Duration = Duration::from_secs(1);
 
+/// What the play loop keeps from one synchronisation to the next.
+#[derive(Default)]
+struct Playing {
+    sequence: u32,
+    epoch: u64,
+    /// The world the server was last told this game is in free roam in.
+    reported: Option<u64>,
+    /// What the server sends this player on its own; opened again when it ends, at most once a
+    /// second.
+    listener: Option<Listener>,
+    listened: Option<Instant>,
+    /// The roster's revision as last read, and when.
+    roster: (u64, Option<Instant>),
+    views: ViewLog,
+}
+
 impl Session {
     pub(super) fn play(
         &self,
@@ -31,132 +47,142 @@ impl Session {
         launcher_lost: &AtomicBool,
         pages: &mut crate::pages::Pages,
     ) -> Result<(), String> {
-        let mut sequence = 0u32;
-        let mut epoch = 0u64;
-        // The world the server was last told this game is in free roam in.
-        let mut reported: Option<u64> = None;
-        // What the server sends this player on its own; opened again when it ends, at most
-        // once a second.
-        let mut listener: Option<Listener> = None;
-        let mut listened: Option<Instant> = None;
-        // The roster's revision as last read, and when.
-        let mut roster: (u64, Option<Instant>) = (0, None);
-        let mut views = ViewLog::default();
+        let mut playing = Playing::default();
         while !self.stop.load(Ordering::Relaxed) {
             if launcher_lost.load(Ordering::Relaxed) {
                 return Err(launcher::REQUIRED.to_string());
             }
-            if listener.is_none() && listened.is_none_or(|at| at.elapsed() >= LISTEN_AGAIN) {
-                listened = Some(Instant::now());
-                match connection.listen() {
-                    Ok(opened) => listener = Some(opened),
-                    Err(error) if final_error(&error) => return Err(error.to_string()),
-                    // The next synchronisation finds out whether the connection is gone.
-                    Err(error) => tracing::warn!("the server's push stream: {error}"),
-                }
-            }
-            // The server lets the player into its world only once the game's story is ended.
-            if self.story()? && reported != Some(epoch) {
-                match connection.report_loaded(epoch) {
-                    Ok(()) => {
-                        tracing::info!("in the server's world (epoch {epoch}) in free roam");
-                        reported = Some(epoch);
-                        self.set_in_world(true);
-                    }
-                    Err(error) if final_error(&error) => return Err(error.to_string()),
-                    Err(error) => tracing::warn!("reporting free roam failed: {error}"),
-                }
-            }
+            listen(connection, &mut playing)?;
+            self.report_free_roam(connection, &mut playing)?;
             let started = Instant::now();
-            sequence = sequence.wrapping_add(1);
+            playing.sequence = playing.sequence.wrapping_add(1);
             // The state is sent only once the game is in the server's world.
-            let pose = self.pose().filter(|_| reported == Some(epoch));
+            let pose = self
+                .pose()
+                .filter(|_| playing.reported == Some(playing.epoch));
             // With it, the state of the shared vehicles this game simulates.
-            let simulated = if pose.is_some() {
-                let mut reports = crate::world::vehicles::reports();
-                reports.extend(crate::world::peds::reports());
-                reports.extend(crate::world::objects::reports());
-                // A sync carries at most `MAX_REPORTS`: more take turns.
-                let limit = romevi_session::state::MAX_REPORTS;
-                if reports.len() > limit {
-                    let turn = (sequence as usize).wrapping_mul(limit) % reports.len();
-                    reports.rotate_left(turn);
-                }
-                reports
-            } else {
-                Vec::new()
-            };
-            match connection.synchronize_with(epoch, sequence, pose, &simulated) {
-                Ok(updates) => {
-                    if let Some(update) = updates.last()
-                        && update.world_epoch != epoch
-                    {
-                        epoch = update.world_epoch;
-                        self.set_in_world(false);
-                    }
-                    self.received(connection, updates, &mut roster, &mut views);
-                    // The resources' pages (NUI): their files, and their talk with the server.
-                    match pages.turn(connection) {
-                        Ok(()) => {}
-                        Err(error) if final_error(&error) => return Err(error.to_string()),
-                        // The next synchronisation finds out whether the connection is gone.
-                        Err(error) => tracing::warn!("pages (NUI): {error}"),
-                    }
-                    turn(connection, &[], self.shown_at())?;
-                }
+            let simulated = simulated(pose.is_some(), playing.sequence);
+            match connection.synchronize_with(playing.epoch, playing.sequence, pose, &simulated) {
+                Ok(updates) => self.synchronized(connection, updates, pages, &mut playing)?,
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
-                    tracing::warn!(
-                        "connection lost ({error}); taking the seat back within {} s",
-                        reconnect::WINDOW.as_secs()
-                    );
-                    self.set_status(Status::Connecting);
-                    self.set_in_world(false);
-                    (listener, listened) = (None, None);
-                    self.reconnect(connection, seat, launcher_lost)?;
-                    roster = (0, None);
-                    // A seat taken back starts outside the world again.
-                    reported = None;
-                    pages.reconnected();
-                    crate::world::spawn::clear();
-                    crate::combat::fight::clear();
-                    crate::world::vehicles::clear();
-                    crate::world::peds::clear();
-                    crate::world::objects::clear();
-                    crate::world::streets::clear();
-                    crate::ui::clear();
-                    crate::combat::blasts::clear();
-                    romevi_session::shared_world::clear();
-                    romevi_session::features::clear();
-                    crate::world::places::clear();
-                    self.set_status(Status::Online {
-                        player: connection.player_id.get(),
-                    });
+                    self.take_back(connection, seat, launcher_lost, pages, &mut playing, &error)?;
                 }
             }
-            // Until the next synchronisation: what the server pushes, as it arrives.
-            let next = started + SYNC_EVERY;
-            loop {
-                let left = next.saturating_duration_since(Instant::now());
-                let Some(stream) = &listener else {
-                    std::thread::sleep(left);
-                    break;
-                };
-                match stream.wait(left) {
-                    None => break,
-                    Some(Pushed::Events(events)) => turn(connection, &events, self.shown_at())?,
-                    Some(Pushed::Packets(packets)) => crate::pages::deliver(packets),
-                    // The server removed the player: the connection closed with why.
-                    Some(Pushed::Closed(error)) if final_error(&error) => {
-                        return Err(error.to_string());
-                    }
-                    Some(Pushed::Closed(error)) => {
-                        tracing::warn!("the server's push stream ended ({error})");
-                        listener = None;
-                    }
+            self.pushes(connection, &mut playing, started)?;
+        }
+        self.ending(connection)
+    }
+
+    /// The server lets the player into its world only once the game's story is ended.
+    fn report_free_roam(
+        &self,
+        connection: &mut Connection,
+        playing: &mut Playing,
+    ) -> Result<(), String> {
+        let epoch = playing.epoch;
+        if self.story()? && playing.reported != Some(epoch) {
+            match connection.report_loaded(epoch) {
+                Ok(()) => {
+                    tracing::info!("in the server's world (epoch {epoch}) in free roam");
+                    playing.reported = Some(epoch);
+                    self.set_in_world(true);
+                }
+                Err(error) if final_error(&error) => return Err(error.to_string()),
+                Err(error) => tracing::warn!("reporting free roam failed: {error}"),
+            }
+        }
+        Ok(())
+    }
+
+    /// A synchronisation answered: another world's epoch, the views, the pages' turn, and the
+    /// server's events for this player.
+    fn synchronized(
+        &self,
+        connection: &mut Connection,
+        updates: Vec<romevi_session::Update>,
+        pages: &mut crate::pages::Pages,
+        playing: &mut Playing,
+    ) -> Result<(), String> {
+        if let Some(update) = updates.last()
+            && update.world_epoch != playing.epoch
+        {
+            playing.epoch = update.world_epoch;
+            self.set_in_world(false);
+        }
+        self.received(connection, updates, &mut playing.roster, &mut playing.views);
+        // The resources' pages (NUI): their files, and their talk with the server.
+        match pages.turn(connection) {
+            Ok(()) => {}
+            Err(error) if final_error(&error) => return Err(error.to_string()),
+            // The next synchronisation finds out whether the connection is gone.
+            Err(error) => tracing::warn!("pages (NUI): {error}"),
+        }
+        turn(connection, &[], self.shown_at())
+    }
+
+    /// The connection was lost: take the seat back (or join again), and start outside the
+    /// world again, with what the server ordered before forgotten.
+    fn take_back(
+        &self,
+        connection: &mut Connection,
+        seat: &mut Seat,
+        launcher_lost: &AtomicBool,
+        pages: &mut crate::pages::Pages,
+        playing: &mut Playing,
+        error: &romevi_session::Error,
+    ) -> Result<(), String> {
+        tracing::warn!(
+            "connection lost ({error}); taking the seat back within {} s",
+            reconnect::WINDOW.as_secs()
+        );
+        self.set_status(Status::Connecting);
+        self.set_in_world(false);
+        (playing.listener, playing.listened) = (None, None);
+        self.reconnect(connection, seat, launcher_lost)?;
+        playing.roster = (0, None);
+        // A seat taken back starts outside the world again.
+        playing.reported = None;
+        pages.reconnected();
+        crate::world::clear();
+        self.set_status(Status::Online {
+            player: connection.player_id.get(),
+        });
+        Ok(())
+    }
+
+    /// Until the next synchronisation: what the server pushes, as it arrives.
+    fn pushes(
+        &self,
+        connection: &mut Connection,
+        playing: &mut Playing,
+        started: Instant,
+    ) -> Result<(), String> {
+        let next = started + SYNC_EVERY;
+        loop {
+            let left = next.saturating_duration_since(Instant::now());
+            let Some(stream) = &playing.listener else {
+                std::thread::sleep(left);
+                return Ok(());
+            };
+            match stream.wait(left) {
+                None => return Ok(()),
+                Some(Pushed::Events(events)) => turn(connection, &events, self.shown_at())?,
+                Some(Pushed::Packets(packets)) => crate::pages::deliver(packets),
+                // The server removed the player: the connection closed with why.
+                Some(Pushed::Closed(error)) if final_error(&error) => {
+                    return Err(error.to_string());
+                }
+                Some(Pushed::Closed(error)) => {
+                    tracing::warn!("the server's push stream ended ({error})");
+                    playing.listener = None;
                 }
             }
         }
+    }
+
+    /// The loop ended: when the game is ending itself, the server is told why first.
+    fn ending(&self, connection: &mut Connection) -> Result<(), String> {
         if let Some(notice) = self.take_ending() {
             let reason = match &notice {
                 ToServer::Ended { reason, .. } => reason.clone(),
@@ -168,6 +194,40 @@ impl Session {
             return Err(reason);
         }
         Ok(())
+    }
+}
+
+/// The server's push stream, opened again when it ended, at most once every [`LISTEN_AGAIN`].
+fn listen(connection: &mut Connection, playing: &mut Playing) -> Result<(), String> {
+    if playing.listener.is_none()
+        && playing
+            .listened
+            .is_none_or(|at| at.elapsed() >= LISTEN_AGAIN)
+    {
+        playing.listened = Some(Instant::now());
+        match connection.listen() {
+            Ok(opened) => playing.listener = Some(opened),
+            Err(error) if final_error(&error) => return Err(error.to_string()),
+            // The next synchronisation finds out whether the connection is gone.
+            Err(error) => tracing::warn!("the server's push stream: {error}"),
+        }
+    }
+    Ok(())
+}
+
+/// The state of the shared entities this game simulates, sent with the player's (`sending`). A
+/// sync carries at most `MAX_REPORTS`: more take turns, by `sequence`.
+fn simulated(sending: bool, sequence: u32) -> Vec<romevi_session::entity::Report> {
+    if sending {
+        let mut reports = crate::world::reports();
+        let limit = romevi_session::state::MAX_REPORTS;
+        if reports.len() > limit {
+            let turn = (sequence as usize).wrapping_mul(limit) % reports.len();
+            reports.rotate_left(turn);
+        }
+        reports
+    } else {
+        Vec::new()
     }
 }
 

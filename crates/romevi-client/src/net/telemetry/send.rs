@@ -247,25 +247,18 @@ fn take_records() -> Vec<(u64, Record)> {
         .unwrap_or_default()
 }
 
+/// How long one request to the portal may take.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+/// The thread's turn: it looks at the records, the queue and the consent this often.
+const TURN_EVERY: Duration = Duration::from_secs(1);
+/// The zstd level a batch is compressed at.
+const COMPRESSION_LEVEL: i32 = 3;
+/// Where a batch's header holds the server's id (`docs/telemetry.md`, section 2: after the
+/// magic and the version).
+const SERVER_ID: std::ops::Range<usize> = 8..24;
+
 fn run(link: Link, counter: Arc<AtomicU64>, mut header: Header, stop: &AtomicBool) {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(15)))
-        .http_status_as_error(false)
-        .user_agent("romevi-client")
-        .build()
-        .into();
-    let mut sender = Sender {
-        link,
-        counter,
-        token: None,
-        asked: None,
-        disabled: false,
-        consented: None,
-        queue: VecDeque::new(),
-        retry_at: None,
-        agent,
-        logged: false,
-    };
+    let mut sender = sender(link, counter);
     let mut batched = Instant::now();
     loop {
         let stopping = stop.load(Ordering::Relaxed);
@@ -282,75 +275,117 @@ fn run(link: Link, counter: Arc<AtomicU64>, mut header: Header, stop: &AtomicBoo
             if stopping {
                 return;
             }
-            std::thread::sleep(Duration::from_secs(1));
+            std::thread::sleep(TURN_EVERY);
             continue;
         }
-        let full = RECORDER
-            .lock()
-            .is_ok_and(|r| r.records.len() >= BATCH_RECORDS);
-        if stopping || full || batched.elapsed() >= BATCH_EVERY {
-            batched = Instant::now();
-            let records = take_records();
-            for chunk in split(records) {
-                let bytes = batch(&header, &chunk);
-                header.sequence = header.sequence.wrapping_add(1);
-                if sender.queue.len() == KEPT_BATCHES {
-                    sender.queue.pop_front();
-                }
-                // The server's id goes in when the batch is sent (it comes with the token).
-                sender.queue.push_back((bytes, 0));
-            }
-        }
-        if sender.retry_at.is_none_or(|at| Instant::now() >= at) {
-            sender.retry_at = None;
-            if let Some(server) = sender.token().map(|(_, _, server)| *server) {
-                // The player may have turned it off a moment ago: asked again before anything
-                // leaves.
-                if !sender.queue.is_empty() && !sender.consent(Duration::ZERO) {
-                    sender.queue.clear();
-                    take_records();
-                }
-                while let Some((mut bytes, tries)) = sender.queue.pop_front() {
-                    bytes[8..24].copy_from_slice(&server);
-                    let Ok(body) = zstd::bulk::compress(&bytes, 3) else {
-                        continue;
-                    };
-                    match sender.send(&body) {
-                        Sent::Done => {}
-                        Sent::Renew => {
-                            sender.token = None;
-                            sender.asked = None;
-                            if tries < BACKOFF.len() {
-                                sender.queue.push_front((bytes, tries + 1));
-                            }
-                            break;
-                        }
-                        Sent::Later(wait) => {
-                            if tries < BACKOFF.len() {
-                                let wait = wait.max(BACKOFF[tries]);
-                                sender.queue.push_front((bytes, tries + 1));
-                                sender.retry_at = Some(Instant::now() + wait);
-                            }
-                            break;
-                        }
-                        Sent::Disabled => {
-                            sender.disabled = true;
-                            break;
-                        }
-                        Sent::Drop(message) => {
-                            if !sender.logged {
-                                sender.logged = true;
-                                tracing::warn!("telemetry: the portal refused a batch: {message}");
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        queue_batches(&mut sender, &mut header, stopping, &mut batched);
+        send_due(&mut sender);
         if stopping {
             return;
         }
-        std::thread::sleep(Duration::from_secs(1));
+        std::thread::sleep(TURN_EVERY);
+    }
+}
+
+/// The sender with its HTTP agent, before any token.
+fn sender(link: Link, counter: Arc<AtomicU64>) -> Sender {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(REQUEST_TIMEOUT))
+        .http_status_as_error(false)
+        .user_agent("romevi-client")
+        .build()
+        .into();
+    Sender {
+        link,
+        counter,
+        token: None,
+        asked: None,
+        disabled: false,
+        consented: None,
+        queue: VecDeque::new(),
+        retry_at: None,
+        agent,
+        logged: false,
+    }
+}
+
+/// The records made into batches when the thread stops, when they are [`BATCH_RECORDS`] or
+/// every [`BATCH_EVERY`]; the oldest unsent batch goes past [`KEPT_BATCHES`].
+fn queue_batches(sender: &mut Sender, header: &mut Header, stopping: bool, batched: &mut Instant) {
+    let full = RECORDER
+        .lock()
+        .is_ok_and(|r| r.records.len() >= BATCH_RECORDS);
+    if stopping || full || batched.elapsed() >= BATCH_EVERY {
+        *batched = Instant::now();
+        let records = take_records();
+        for chunk in split(records) {
+            let bytes = batch(header, &chunk);
+            header.sequence = header.sequence.wrapping_add(1);
+            if sender.queue.len() == KEPT_BATCHES {
+                sender.queue.pop_front();
+            }
+            // The server's id goes in when the batch is sent (it comes with the token).
+            sender.queue.push_back((bytes, 0));
+        }
+    }
+}
+
+/// The queued batches sent, once a wait the portal asked for is over and a token is there.
+fn send_due(sender: &mut Sender) {
+    if sender.retry_at.is_none_or(|at| Instant::now() >= at) {
+        sender.retry_at = None;
+        if let Some(server) = sender.token().map(|(_, _, server)| *server) {
+            // The player may have turned it off a moment ago: asked again before anything
+            // leaves.
+            if !sender.queue.is_empty() && !sender.consent(Duration::ZERO) {
+                sender.queue.clear();
+                take_records();
+            }
+            while let Some((mut bytes, tries)) = sender.queue.pop_front() {
+                bytes[SERVER_ID].copy_from_slice(&server);
+                let Ok(body) = zstd::bulk::compress(&bytes, COMPRESSION_LEVEL) else {
+                    continue;
+                };
+                let answer = sender.send(&body);
+                if !sent(sender, answer, bytes, tries) {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// What the portal answered to one batch; whether the next may be sent now.
+fn sent(sender: &mut Sender, answer: Sent, bytes: Vec<u8>, tries: usize) -> bool {
+    match answer {
+        Sent::Done => true,
+        Sent::Renew => {
+            sender.token = None;
+            sender.asked = None;
+            if tries < BACKOFF.len() {
+                sender.queue.push_front((bytes, tries + 1));
+            }
+            false
+        }
+        Sent::Later(wait) => {
+            if tries < BACKOFF.len() {
+                let wait = wait.max(BACKOFF[tries]);
+                sender.queue.push_front((bytes, tries + 1));
+                sender.retry_at = Some(Instant::now() + wait);
+            }
+            false
+        }
+        Sent::Disabled => {
+            sender.disabled = true;
+            false
+        }
+        Sent::Drop(message) => {
+            if !sender.logged {
+                sender.logged = true;
+                tracing::warn!("telemetry: the portal refused a batch: {message}");
+            }
+            true
+        }
     }
 }
 
