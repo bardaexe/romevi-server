@@ -7,7 +7,7 @@ use romevi_session::PlayerId;
 use romevi_session::entity::{ObjectDetail, Role, object_flag};
 
 use super::*;
-use crate::entities::Happening;
+use crate::world::entities::Happening;
 use crate::{Server, ServerOptions};
 
 fn server() -> Server {

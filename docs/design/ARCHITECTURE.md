@@ -240,3 +240,17 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/buckets.rs`: `Routing`, `Bucket`, `Clock`, `Lockdown`, `Sky`, `Place` and the clock's constants | `src/world/routing.rs` (`Sky` sits with the routing that uses it, not in `world/buckets/`); their three pure tests `src/world/routing/tests.rs` |
 | `romevi-server/src/streets.rs`: `Limits` | `src/entities/limits.rs` (then `src/world/entities/limits.rs`) |
 | `romevi-server/src/entities.rs`: `Lifetimes` | `src/entities/limits.rs` (then `src/world/entities/limits.rs`) |
+| `romevi-server/src/entities.rs`: module documentation, the constants | `src/world/entities/mod.rs` |
+| `romevi-server/src/entities.rs`: `Orphan`, `Origin`, `Refusal`, `Removal`, `Life`, `Pickup`, `Entity`, `Happening`, `is_ped`, `holder` | `src/world/entities/entity.rs` |
+| `romevi-server/src/entities.rs`: `Registry`, `newer` and the registry's own methods (`create`, `create_with`, `change`, `remove`, `index`, ...) | `src/world/entities/registry.rs` |
+| `romevi-server/src/entities.rs`: `Sat`, `Occupant`, `Registry::{sit_ped, seat_of, sit, may_sit, leave, observe}` | `src/world/entities/seats.rs` |
+| `romevi-server/src/entities.rs`: `Load`, `Registry::{simulated_by, hand, report, destroyed, wreck_reported, choose}` | `src/world/entities/simulate.rs` |
+| `romevi-server/src/entities.rs`: `Presence`, `Registry::{due, maintain, take_out}` | `src/world/entities/upkeep.rs` |
+| `romevi-server/src/entities.rs`: `Placed`, `Nearby`, `cell_of`, `cell`, `distance`, `Registry::{in_cell, near}` | `src/world/entities/grid.rs` |
+| `romevi-server/src/entities/limits.rs`, `entities/tests.rs` | `src/world/entities/limits.rs`, `src/world/entities/tests.rs` |
+| `romevi-server/src/views.rs`: module documentation, the radii constants | `src/world/views/mod.rs` |
+| `romevi-server/src/views.rs`: `radii`, `budget` | `src/world/views/budget.rs` |
+| `romevi-server/src/views.rs`: `Candidate`, `candidates` | `src/world/views/candidates.rs` |
+| `romevi-server/src/views.rs`: `Viewer`, `Header`, `distance` | `src/world/views/viewer.rs` |
+| `romevi-server/src/views.rs`: `mod tests` | `src/world/views/tests.rs` |
+| `romevi-server/src/validate.rs` | `src/world/motion.rs` |

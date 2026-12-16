@@ -1775,7 +1775,7 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
             4660,
             [100.0, 200.0, 30.0],
             true,
-            crate::entities::Orphan::Keep
+            crate::world::entities::Orphan::Keep
         )
     );
     let event = |name: &str, body: serde_json::Value| Event::new(name, vec![body]).unwrap();

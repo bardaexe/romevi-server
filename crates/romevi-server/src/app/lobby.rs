@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Everyone on the server: the roster, the seats behind it and the shared world ([`Lobby`]).
-use crate::{datagrams, entities, fights::Standing, validate::MotionCheck, views};
+use crate::{
+    datagrams,
+    fights::Standing,
+    world::{entities, motion::MotionCheck, views},
+};
 use romevi_session::{Motion, Player, PlayerId};
 use std::{
     collections::BTreeMap,

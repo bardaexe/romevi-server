@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Peds that resources create (phase 4 of `docs/design/SERVER-AUTHORITY.md`), the server's side.
-//! They are registry entities (`crate::entities`), simulated by a nearby player's game; what the
+//! They are registry entities (`crate::world::entities`), simulated by a nearby player's game; what the
 //! server decides of them travels in the views ([`PedDetail`]): weapon, relationship group,
 //! invincibility, and the task a resource gave, which the simulating game runs.
 //!
@@ -43,8 +43,8 @@ use romevi_session::{Error, PlayerId};
 use serde_json::{Value, json};
 
 use crate::app::{Hub, Lobby, Requester};
-use crate::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
 use crate::fights::{self, Fighter};
+use crate::world::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
 use crate::{referee, world::decisions::Decisions};
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";

@@ -6,7 +6,7 @@
 //! the server's entities, their hooks fired from the server's events by `EntityHooks`, and the
 //! runtime ticked by hand so handlers that wait go on.
 use super::{entity_api::EntityHooks, storage};
-use crate::entities::Removal;
+use crate::world::entities::Removal;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::{
     PlayerId,

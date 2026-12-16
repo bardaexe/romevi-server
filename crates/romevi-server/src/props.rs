@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Objects that resources create (phase 4 of `docs/design/SERVER-AUTHORITY.md`): props, doors
-//! and pickups, the server's side. They are registry entities (`crate::entities`) of kind
+//! and pickups, the server's side. They are registry entities (`crate::world::entities`) of kind
 //! object, whose detail ([`ObjectDetail`]) says what they are for.
 //!
 //! - **Props.** Physical, simulated by a nearby game like a vehicle nobody drives, or frozen
@@ -33,8 +33,8 @@ use serde_json::json;
 
 use crate::app::{Hub, Lobby, Requester};
 use crate::driving::Pending;
-use crate::entities::{self, Refusal};
 use crate::world::decisions::Decisions;
+use crate::world::entities::{self, Refusal};
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
 const PICKUP: &str = "romevi:pickup";

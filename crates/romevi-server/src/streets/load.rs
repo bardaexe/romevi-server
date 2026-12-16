@@ -15,7 +15,7 @@ use romevi_session::entity::{Kind, PackedBody, Report, status};
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS, ToServer};
 use romevi_session::{Connection, DRIVER, Listener, PlayerId, Transform};
 
-use crate::entities;
+use crate::world::entities;
 
 const TICK: Duration = Duration::from_millis(50);
 /// Threads driving the games.

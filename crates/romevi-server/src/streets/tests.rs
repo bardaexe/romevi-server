@@ -4,7 +4,7 @@
 use super::*;
 use std::time::Instant;
 
-use crate::entities::{Lifetimes, Removal};
+use crate::world::entities::{Lifetimes, Removal};
 
 const LIMITS: Limits = Limits {
     cell_peds: 4,

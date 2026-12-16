@@ -128,36 +128,6 @@ size = 677
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "file"
-size = 1227
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn choose"
-size = 154
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn create_with"
-size = 81
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn maintain"
-size = 127
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/entities.rs"
-what = "fn sit"
-size = 75
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/money.rs"
 what = "fn command"
 size = 85
@@ -386,7 +356,31 @@ size = 938
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/views.rs"
+path = "crates/romevi-server/src/world/entities/registry.rs"
+what = "fn create_with"
+size = 81
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/entities/seats.rs"
+what = "fn sit"
+size = 75
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/entities/simulate.rs"
+what = "fn choose"
+size = 154
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/entities/upkeep.rs"
+what = "fn maintain"
+size = 127
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/world/views/viewer.rs"
 what = "fn entities"
 size = 98
 reason = "today"

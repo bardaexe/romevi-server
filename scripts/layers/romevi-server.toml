@@ -50,7 +50,6 @@ buckets = "world/buckets"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
 driving = "world/vehicles"
-entities = "world/entities"
 features = "world/features"
 fights = "world/fights"
 launcher = "identity/launcher"
@@ -66,8 +65,6 @@ surface = "reference"
 ticket = "identity/ticket"
 token = "identity/token"
 ui = "world/gameui"
-validate = "world/motion"
-views = "world/views"
 voice = "net/voice"
 
 # The world's rules are pure: no locks, threads, clocks or sockets; time is an argument.
@@ -120,6 +117,7 @@ edges = [
     "world/vehicles -> world/streets",
 ]
 forbidden = [
+    "src/world/entities/seats.rs: Instant::now",
     "src/world/service.rs: SystemTime::now",
 ]
 stems = [

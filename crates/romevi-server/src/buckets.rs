@@ -41,8 +41,8 @@ use romevi_session::resource::Event;
 use serde_json::json;
 
 use crate::app::{Hub, Lobby};
-use crate::entities::{Happening, Refusal, Removal};
 use crate::world::decisions::Decisions;
+use crate::world::entities::{Happening, Refusal, Removal};
 use crate::world::routing::{Lockdown, Place, Sky};
 
 /// How long a bucket nobody is in stays open, unless the owner sets
@@ -181,7 +181,7 @@ impl Hub {
             let happenings = lobby.entities.move_entity(id, bucket)?;
             for happening in &happenings {
                 if let Happening::Left { player, entity, .. } = happening
-                    && !crate::entities::is_ped(*player)
+                    && !crate::world::entities::is_ped(*player)
                     && let Some(order) = crate::driving::seat_order(*entity, None)
                 {
                     decisions.order([*player], &order);

@@ -44,7 +44,7 @@ movement is gone. Where the text below says TCP, read a QUIC stream.
 | UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
 | Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
 | Orders | `romevi-client/src/world.rs`, `natives.rs` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
-| Motion checks | `romevi-server/src/validate.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
+| Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
 | Health and wanted level | `romevi-server/src/fights.rs` (`Standing`) | Kept by the server from each game's own report |
 | Clock and weather | `romevi-server/src/world/service.rs` (`Service::event`) | The server's clock and weather, sent as `romevi:world` when a stream opens and every minute |
 
@@ -109,7 +109,7 @@ movement.
 
 The game fills the parts of the motion it leaves empty today (`Action`, `Ride`, `Combat`), and
 draws each other player the server sends as a stand-in ped: placed by interpolation, with its
-gait, aim, weapon and seat. The server relays; the motion checks in `validate.rs` stay as they
+gait, aim, weapon and seat. The server relays; the motion checks in `world/motion.rs` stay as they
 are.
 
 To verify in the game before fighting is built: a stand-in must not hurt the local player by
@@ -302,7 +302,7 @@ Scope and order only. Each phase is playable by itself.
 
 **Built.** Phase 0, as protocol 14: the game's full state (`romevi-client/src/local.rs`),
 binary views with deltas and interest (`romevi-session/src/state.rs`,
-`romevi-server/src/views.rs`; players enter at 250 m and leave at 275 m, pair by pair),
+`romevi-server/src/world/views/`; players enter at 250 m and leave at 275 m, pair by pair),
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
 creation natives (`romevi-game/src/spawn.rs`, `romevi-client/src/others.rs`), clock, weather,
 population convars and police off (`romevi-client/src/world.rs`), and telemetry to the portal
@@ -319,13 +319,13 @@ the respawn resurrects (`romevi-client/src/fight.rs`). The game's hit reports co
 engine hooks (`romevi-client/src/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
 reports none.
 
-Phase 2, as protocol 15: the registry (`romevi-server/src/entities.rs`: ids from `1 << 20`,
+Phase 2, as protocol 15: the registry (`romevi-server/src/world/entities/`: ids from `1 << 20`,
 never reused while the server runs; generations; the simulating player; seats; a grid of
 128 m cells for interest; abandonment with `vehicle_abandon_seconds` and FiveM's orphan
 modes), the decisions (`driving.rs`: proposals and seats checked, put to the resources as
 cancellable events, checked again and settled; hand-overs and given-up seats every 100 ms;
 the answers and orders on the push streams), entities in views (`romevi-session/src/state.rs`
-and `entity.rs`, `romevi-server/src/views.rs`: an entity at rest costs nothing, a change only
+and `entity.rs`, `romevi-server/src/world/views/`: an entity at rest costs nothing, a change only
 its changed parts; a view keeps to one datagram, the viewer's own vehicles first, then the
 nearest weighted by how long each waited; the simulator is not sent its own motion), the
 simulating game's reports in its syncs, the script interface (`resources/vehicles.rs`, in
@@ -374,13 +374,13 @@ game's own damage and the server orders no burn damage to them; ordered explosio
 there at scale 0, so their damage stays the server's.
 
 Phase 4, also protocol 15 (additive: vehicles' bytes are unchanged). Peds and objects are
-registry entities (`entities.rs`) with a detail the views carry (part bit 6, which vehicles use
+registry entities (`world/entities/`) with a detail the views carry (part bit 6, which vehicles use
 for their seats): a ped's weapon, relationship group, maximum health, flags (invincible, frozen,
 task ended) and task with a number; an object's role (prop, door, pickup) and flags (frozen,
 locked, hidden). The simulator rule extends phase 2's: a vehicle a ped drives goes with that
 ped's simulator, a seated ped with its vehicle, other peds to the nearest player within 150 m,
 kept within 80 m; physical props as vehicles nobody drives; frozen props, doors and pickups to
-nobody. Views have radii and budgets per kind (`views.rs`: 250/200/150 m; 40/35/25 % of a full
+nobody. Views have radii and budgets per kind (`world/views/budget.rs`: 250/200/150 m; 40/35/25 % of a full
 view). A ped's health is the server's: reports only lower it (`Registry::report`), the server's
 own word (`SetEntityHealth`) raises a generation. Hits on peds and by peds (a game claims for the
 peds it simulates, `fight.shot` with `shooter`) go through phase 1's `judge`, generalised to
@@ -543,7 +543,7 @@ phases above stay small:
 
 - **Walls**: a raycast check of whether a wall stood between shooter and target (the table
   has `START_SHAPE_TEST_LOS_PROBE`), run in players' games since no game runs on a server.
-- **Plausibility checks** beyond today's `validate.rs`: speed by mode and vehicle class, rate
+- **Plausibility checks** beyond today's `world/motion.rs`: speed by mode and vehicle class, rate
   of fire, ammunition, a shooter's aim against their shot, an entity's speed and jumps.
 - **Witness checks**: asking other players' games to confirm what one game reported.
 - **Rate checks** beyond basic sanity.

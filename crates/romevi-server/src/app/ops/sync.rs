@@ -4,8 +4,8 @@
 //! A game's sync, answered with its view (the hub's side; the pure part goes to `world::sync`).
 use crate::{
     app::{Hub, Requester},
-    driving, entities, npcs, validate, views,
-    world::decisions::Decisions,
+    driving, npcs,
+    world::{decisions::Decisions, entities, motion, views},
 };
 use romevi_session::{Error, Motion, PlayerId};
 use std::{sync::Arc, time::Instant};
@@ -68,7 +68,7 @@ impl Hub {
             .sample
             .map(|sample| sample.unpack())
             .transpose()?
-            .map(validate::sanitize);
+            .map(motion::sanitize);
         let motion = Motion {
             sequence: sync.sequence,
             transform,

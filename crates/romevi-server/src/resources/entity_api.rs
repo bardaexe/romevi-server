@@ -28,7 +28,7 @@ use romevi_session::resource::Event;
 use serde_json::{Value as Json, json};
 
 use crate::app::Hub;
-use crate::entities::{self, Entity, Orphan, Refusal};
+use crate::world::entities::{self, Entity, Orphan, Refusal};
 
 /// The server, while it runs.
 pub(super) fn server(world: &Weak<Hub>) -> mlua::Result<Arc<Hub>> {

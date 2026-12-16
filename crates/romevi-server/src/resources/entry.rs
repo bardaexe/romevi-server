@@ -58,7 +58,7 @@ pub(super) fn pose(position: [f32; 3], heading: f32) -> Option<Transform> {
         .iter()
         .all(|c| c.is_finite() && c.abs() <= MAX_COORDINATE);
     let turned = heading.is_finite() && heading.abs() <= std::f32::consts::TAU;
-    if !on_map || !turned || !crate::validate::HEIGHT.contains(&position[2]) {
+    if !on_map || !turned || !crate::world::motion::HEIGHT.contains(&position[2]) {
         return None;
     }
     Transform::new(position, heading).ok()
