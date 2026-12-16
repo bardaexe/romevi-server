@@ -230,3 +230,13 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/features.rs` (`guests`) | `romevi-client/src/platform/settings.rs` (`guests`) |
 | `romevi-client/src/ingame.rs` (`keys_log`) | `romevi-client/src/platform/settings.rs` (`keys_log`) |
 | `romevi-client/src/nui.rs` (`strict_handles`) | `romevi-client/src/platform/settings.rs` (`pages_strict_handles`) |
+| `romevi-client/src/natives.rs` (`Game`, `FAILED`, `failed`, `vector`, `entity`) | `romevi-client/src/game/calls.rs` (`crate::game::{Game, entity}`) |
+| `romevi-client/src/local.rs` | `romevi-client/src/game/local.rs` |
+| `romevi-client/src/census.rs` | `romevi-client/src/game/census.rs` |
+| `romevi-client/src/natives.rs` (module doc) | `romevi-client/src/natives/mod.rs` (re-exports what other modules call) |
+| `romevi-client/src/natives.rs` (`QUEUED`, `PER_FRAME`, `ANSWERS`, `SERVER`, `Request`, `QUEUE`, `ANSWERED`, `answer`, `request`, `answers`, `unsent`, `clear`, `find`, `tick`) | `romevi-client/src/natives/requests.rs` |
+| `romevi-client/src/natives.rs` (`FRAMEWORK`, `Failed`, `ending`, `execute_in`, `execute`, `run`, `check_lock`) | `romevi-client/src/natives/execute.rs` |
+| `romevi-client/src/natives.rs` (`Memory`, `MEMORY`, `with_memory`) | `romevi-client/src/natives/memory.rs` |
+| `romevi-client/src/natives.rs` (`RUNNING_NAMES`, `RUNNING`, `CALLING`, `running_name`, `running`, `native_fault`, `described`, `fault_ending`, `faulted`) | `romevi-client/src/natives/fault.rs` |
+| `romevi-client/src/natives.rs` (`Trace`, `TRACE`) | `romevi-client/src/natives/trace.rs` |
+| `romevi-client/src/natives.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/natives/handles.rs` |

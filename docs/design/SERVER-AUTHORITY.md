@@ -43,7 +43,7 @@ movement is gone. Where the text below says TCP, read a QUIC stream.
 | Request/answer connection | `romevi-session/src/lib.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/lib.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
 | UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
 | Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
-| Orders | `romevi-client/src/world.rs`, `natives.rs` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
+| Orders | `romevi-client/src/world.rs`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/validate.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
 | Health and wanted level | `romevi-server/src/fights.rs` (`Standing`) | Kept by the server from each game's own report |
 | Clock and weather | `romevi-server/src/world.rs` (`Service::event`) | The server's clock and weather, sent as `romevi:world` when a stream opens and every minute |
@@ -300,7 +300,7 @@ Scope and order only. Each phase is playable by itself.
 | 4. Resource-created NPCs and objects | Meet NPCs and objects that resources create | Peds with tasks, simulated by the nearest game; objects, doors, pickups | Yes |
 | 5. Shared streets and scaling | See the same pedestrians and traffic; play with more players | Ambient population as registry entities; a grid for interest; raising `MAX_PLAYERS` (built: `sv_maxclients` up to 128) | Yes, most of all |
 
-**Built.** Phase 0, as protocol 14: the game's full state (`romevi-client/src/local.rs`),
+**Built.** Phase 0, as protocol 14: the game's full state (`romevi-client/src/game/local.rs`),
 binary views with deltas and interest (`romevi-session/src/state.rs`,
 `romevi-server/src/views.rs`; players enter at 250 m and leave at 275 m, pair by pair),
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async

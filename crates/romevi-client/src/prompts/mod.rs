@@ -37,7 +37,7 @@ use romevi_prompts::rules::{self, Runtime, Situation};
 use romevi_prompts::watch::{self, Watch};
 use romevi_session::{DRIVER, Ride};
 
-use crate::natives::Game;
+use crate::game::Game;
 
 /// The file the launcher writes the player's keys to.
 const BINDINGS: &str = "LARP_MNK_BINDINGS";

@@ -1,0 +1,11 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The game as the framework reads and changes it: the `Game` facade over the game's natives,
+//! the local player's reading, and the census of the game's own population.
+
+pub(crate) mod calls;
+pub(crate) mod census;
+pub(crate) mod local;
+
+pub(crate) use calls::{Game, entity};

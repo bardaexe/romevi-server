@@ -23,7 +23,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use romevi_session::{PlayerId, action};
 
-use crate::local::Reading;
+use crate::game::local::Reading;
 use crate::platform::launcher::{self, Link, Request};
 use crate::session::Session;
 

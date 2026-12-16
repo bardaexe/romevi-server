@@ -6,14 +6,13 @@
 pub use romevi_abi as abi;
 pub mod attach;
 mod blasts;
-mod census;
 pub mod compose;
 mod fight;
 mod frame;
+mod game;
 mod hits;
 mod indoors;
 mod ingame;
-mod local;
 mod natives;
 mod notice;
 pub mod nui;

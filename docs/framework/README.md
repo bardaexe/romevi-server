@@ -126,7 +126,7 @@ for the next frame.
 
 ## Other players
 
-Each frame the DLL reads its own player with the game's natives (`romevi-client/src/local.rs`):
+Each frame the DLL reads its own player with the game's natives (`romevi-client/src/game/local.rs`):
 position and heading, velocity, gait (still, walk, run, sprint), what they are doing (jumping,
 falling, swimming, ragdoll, dead, aiming, shooting, in melee, reloading, climbing), their
 character's model, the vehicle and seat they are in (with the vehicle's model, place, rotation
@@ -664,7 +664,7 @@ sent.
 A server script's `player.Native.<Domain>.<NAME>(...)` (or
 `player.Native.Await.<Domain>.<NAME>(...)`, which waits for the answer) reaches the game as a
 packet (`ToClient::Native`, the native by its hash, with the resource that asked). The session
-thread queues it (`romevi-client/src/natives.rs`); the frame tick runs the queue inside the
+thread queues it (`romevi-client/src/natives/requests.rs`); the frame tick runs the queue inside the
 framework's script scope, at most 256 a frame: the native is looked up in the build's table
 (`romevi_session::natives`, the same file the server checked the call against), refused if the
 table refuses it (a native with no name there, one known to crash, or one that takes a script

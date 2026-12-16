@@ -7,7 +7,7 @@
 //! - **Cells.** The server tells this game which cells of the map it populates
 //!   (`romevi:streets`). Until it does, or while it says the streets are not shared (`on`
 //!   false), the game's population is its own, as before phase 5.
-//! - **Finding the population.** Every census of the game's pools (`crate::census`, every
+//! - **Finding the population.** Every census of the game's pools (`crate::game::census`, every
 //!   250 ms) lists the game's live vehicles and peds, read from memory. Only the game's own
 //!   ambient population is considered: population types 2 to 5 (`romevi_game::pools::ambient`),
 //!   never the player's ped, car or last car, the cars the player kept, the copies of shared
@@ -71,9 +71,9 @@ use romevi_session::resource::Event;
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 use serde_json::{Value, json};
 
-use crate::census::Population;
-use crate::local::Reading;
-use crate::natives::{Game, entity as handle};
+use crate::game::census::Population;
+use crate::game::local::Reading;
+use crate::game::{Game, entity as handle};
 
 /// An entity as natives take it.
 fn handle_value(guid: u128) -> Value {
@@ -425,7 +425,7 @@ pub(crate) fn tick(
     if streets.on {
         dealt(game, streets, reading, &listed);
     }
-    // Nothing is done with a census that is not trusted (`crate::census` says why).
+    // Nothing is done with a census that is not trusted (`crate::game::census` says why).
     let (Ok(vehicles), Ok(peds)) = (&population.vehicles, &population.peds) else {
         streets.seen.clear();
         return;

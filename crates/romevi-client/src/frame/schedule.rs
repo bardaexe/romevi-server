@@ -6,7 +6,7 @@
 use std::sync::OnceLock;
 use std::time::Instant;
 
-use crate::natives::Game;
+use crate::game::Game;
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 
@@ -35,12 +35,12 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
-    let reading = crate::local::read(&game);
+    let reading = crate::game::local::read(&game);
     crate::prompts::ride(
         &game,
         reading.as_ref().and_then(|reading| reading.ride.as_ref()),
     );
-    session.publish(reading.as_ref().and_then(crate::local::transform));
+    session.publish(reading.as_ref().and_then(crate::game::local::transform));
     free_roam(image, verified, owner, session);
     // SAFETY: as above.
     unsafe { crate::world::tick(image, session.in_world()) };
@@ -58,7 +58,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // seats), then peds (which sit in the vehicles' copies) and objects.
     let entities = session.entities();
     // The game's own population, read from its pools.
-    let population = crate::census::tick(&game, session.in_world(), reading.as_ref());
+    let population = crate::game::census::tick(&game, session.in_world(), reading.as_ref());
     // The streets first: what this game's population gave is adopted before copies are made.
     crate::streets::tick(
         &game,

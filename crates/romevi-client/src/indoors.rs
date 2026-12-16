@@ -26,8 +26,8 @@ use std::time::{Duration, Instant};
 use romevi_game::image::Image;
 use serde_json::{Value, json};
 
-use crate::local::Reading;
-use crate::natives::Game;
+use crate::game::Game;
+use crate::game::local::Reading;
 
 /// A ped config flag: where its record is in the game's table of their names
 /// (`ePedScriptConfigFlags`, records of a case-kept joaat of the name, the value, and a zero),

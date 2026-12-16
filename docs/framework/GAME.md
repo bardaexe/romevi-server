@@ -195,7 +195,7 @@ says `this script program has no create task type`. A fault inside the create na
 (were the frame not enough) ends the game, as any native's fault does, naming the native.
 
 Stand-ins are deleted with `DELETE_ENTITY`, which takes the entity by address: the DLL passes it
-the address of its own 16 bytes holding the entity (`natives.rs`, `Game::delete`). The one
+the address of its own 16 bytes holding the entity (`game/calls.rs`, `Game::delete`). The one
 animation native, `PLAY_ENTITY_SCRIPTED_ANIM(entity, &block)`, is called the same way, with
 the framework's own 0x90-byte block (`spawn::ScriptedAnim`; its fields are in
 [NATIVES-TRACED.md](../design/NATIVES-TRACED.md#the-animation-block)).
@@ -274,7 +274,7 @@ the game left unset); a nonzero tag with `part` nil is a bone missing from the t
 ## The entity pools and seats
 
 The shared streets find the game's own population by reading its entity pools directly, with
-guarded reads, no native and no game lock (`pools.rs`, `census.rs` in the client). Read on
+guarded reads, no native and no game lock (`pools.rs`, `game/census.rs` in the client). Read on
 2026-12-14 with a disassembler:
 
 - **The pool table** at `+0xABBE7C0` holds a pointer per entity type (2 vehicles, 3 peds). The

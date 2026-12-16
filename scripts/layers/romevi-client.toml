@@ -33,12 +33,10 @@ attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", 
 [plan]
 lib = "attach"
 blasts = "combat/blasts"
-census = "game/census"
 compose = "pages/compose"
 fight = "combat/fight"
 hits = "combat/hits"
 indoors = "world/indoors"
-local = "game/local"
 notice = "pages/notice"
 nui = "pages/host"
 objects = "world/objects"
@@ -65,7 +63,6 @@ words = ["env::var", "env::var_os"]
 crates = [
 ]
 edges = [
-    "combat -> natives",
     "combat -> net",
     "combat -> world/others",
     "combat -> world/peds",
@@ -96,15 +93,10 @@ edges = [
     "platform -> frame",
     "platform -> gameui",
     "platform -> net",
-    "prompts -> natives",
-    "world/indoors -> natives",
-    "world/objects -> natives",
     "world/objects -> net",
     "world/objects -> world/others",
-    "world/others -> natives",
     "world/others -> world/indoors",
     "world/others -> world/vehicles",
-    "world/peds -> natives",
     "world/peds -> net",
     "world/peds -> world/others",
     "world/peds -> world/vehicles",
@@ -115,12 +107,10 @@ edges = [
     "world/spawn -> natives",
     "world/spawn -> net",
     "world/spawn -> world/streets",
-    "world/streets -> natives",
     "world/streets -> net",
     "world/streets -> world/others",
     "world/streets -> world/peds",
     "world/streets -> world/vehicles",
-    "world/vehicles -> natives",
     "world/vehicles -> net",
     "world/vehicles -> world/others",
 ]

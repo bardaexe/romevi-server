@@ -21,7 +21,7 @@ use romevi_session::packet::{Hit, ToServer};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
-use crate::natives::Game;
+use crate::game::Game;
 use crate::telemetry::{self, Entity, Record};
 
 const DAMAGE: &str = "romevi:damage";
@@ -208,7 +208,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                         Some(ped) => crate::peds::local(ped),
                         None => crate::others::stand_in(attacker),
                     })
-                    .map_or(Value::Null, crate::natives::entity);
+                    .map_or(Value::Null, crate::game::entity);
                 if let Some(ped) = EntityId::new(target.get()) {
                     // A shared ped: its health in this game's copy.
                     crate::peds::damaged(game, ped, health, dead, &killer);

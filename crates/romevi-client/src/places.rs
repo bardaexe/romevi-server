@@ -40,7 +40,7 @@ use romevi_game::script;
 use romevi_session::features::Features;
 use serde_json::{Value, json};
 
-use crate::natives::Game;
+use crate::game::Game;
 
 /// How often the idle entry's byte is checked, and the radar's flag set again while revealed.
 const CHECK_EVERY: Duration = Duration::from_secs(1);

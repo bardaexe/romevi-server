@@ -13,7 +13,7 @@ exempt = [
 [[exception]]
 path = "crates/romevi-client/src/attach/setup.rs"
 what = "fn attach"
-size = 110
+size = 105
 reason = "today"
 
 [[exception]]
@@ -65,33 +65,27 @@ size = 119
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/frame/schedule.rs"
-what = "fn tick"
-size = 83
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/fight.rs"
 what = "fn tick"
 size = 102
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/hits.rs"
+path = "crates/romevi-client/src/frame/schedule.rs"
 what = "fn tick"
-size = 124
+size = 83
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/local.rs"
+path = "crates/romevi-client/src/game/local.rs"
 what = "fn read"
 size = 82
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/natives.rs"
-what = "file"
-size = 526
+path = "crates/romevi-client/src/hits.rs"
+what = "fn tick"
+size = 124
 reason = "today"
 
 [[exception]]
@@ -103,7 +97,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-client/src/nui.rs"
 what = "file"
-size = 1229
+size = 1226
 reason = "today"
 
 [[exception]]
@@ -205,7 +199,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-client/src/session.rs"
 what = "fn run"
-size = 75
+size = 74
 reason = "today"
 
 [[exception]]
@@ -241,7 +235,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-client/src/telemetry.rs"
 what = "file"
-size = 780
+size = 779
 reason = "today"
 
 [[exception]]

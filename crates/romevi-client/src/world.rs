@@ -401,7 +401,7 @@ pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration) -> u32 {
 }
 
 /// Carry the server's world settings out; once a frame. Nothing before the server sent them.
-pub(crate) fn environment(game: &crate::natives::Game) {
+pub(crate) fn environment(game: &crate::game::Game) {
     let Some(world) = romevi_session::shared_world::current() else {
         if let Ok(mut received) = RECEIVED.lock() {
             *received = None;

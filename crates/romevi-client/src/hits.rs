@@ -40,7 +40,7 @@ use romevi_session::entity::EntityId;
 use romevi_session::packet::Hit;
 
 use crate::fight::{self, Report};
-use crate::local::Reading;
+use crate::game::local::Reading;
 
 /// Frames a pass for an order's damage waits.
 const PASS_FRAMES: u64 = 30;
