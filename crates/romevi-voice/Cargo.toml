@@ -1,20 +1,17 @@
-[package]
-name = "romevi-voice"
-description = "Bounded proximity voice transport and local companion speech"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-license = "LicenseRef-ROMEVI-1.0"
-publish.workspace = true
-
-[dependencies]
-base64 = "0.22"
-opus-pure.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_System_Threading", "Win32_Security"] }
-
-[lints]
-workspace = true
+[package] # B-h stub
+name = "romevi-voice" # B-h stub
+description = "Voice: temporary stub until the rewrite" # B-h stub
+version.workspace = true # B-h stub
+edition.workspace = true # B-h stub
+rust-version.workspace = true # B-h stub
+license = "LicenseRef-ROMEVI-1.0" # B-h stub
+publish.workspace = true # B-h stub
+[dependencies] # B-h stub
+base64 = "0.22" # B-h stub
+opus-pure.workspace = true # B-h stub
+thiserror.workspace = true # B-h stub
+tracing.workspace = true # B-h stub
+[target.'cfg(windows)'.dependencies] # B-h stub
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_System_Threading", "Win32_Security"] } # B-h stub
+[lints] # B-h stub
+workspace = true # B-h stub
