@@ -22,7 +22,8 @@ use romevi_session::quic::{Fingerprint, Trust};
 use romevi_session::remote::Remotes;
 use romevi_session::{Connection, Listener, PLAYER_ROLE, PlayerId, Pushed, Snapshot, Transform};
 
-use crate::launcher::{self, Joined, Link, Request};
+use crate::platform::launcher::{self, Joined, Link, Request};
+use crate::platform::settings;
 use crate::reconnect::{self, Next, Way, Window};
 
 /// How often the game sends its player's state and reads everyone else's.
@@ -283,8 +284,8 @@ impl Session {
 
     fn run(&self) -> Result<(), String> {
         let link = Link::from_env().map_err(|_| launcher::REQUIRED.to_string())?;
-        let server = std::env::var("ROMEVI_SERVER")
-            .map_err(|_| "No server was chosen in the launcher.".to_string())?;
+        let server = settings::server()
+            .ok_or_else(|| "No server was chosen in the launcher.".to_string())?;
         let address = resolve(&server)
             .ok_or_else(|| format!("The server address {server} could not be found."))?;
 
@@ -343,8 +344,7 @@ impl Session {
         let telemetry = crate::telemetry::start(link.clone(), counter.clone());
         // A server's profile prompts, shown here as the launcher shows them.
         let prompts = crate::profile_prompt::start(link.clone(), counter.clone());
-        let mut pages =
-            crate::pages::Pages::new(crate::settings::home().as_deref(), &address.to_string());
+        let mut pages = crate::pages::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::scripts::register_logger();
         let result = self.play(&mut connection, &mut seat, &launcher_lost, &mut pages);
         reconnect::hide();

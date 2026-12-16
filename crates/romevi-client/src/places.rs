@@ -40,7 +40,7 @@ use romevi_game::script;
 use romevi_session::features::Features;
 use serde_json::{Value, json};
 
-use crate::natives::Game;
+use crate::game::Game;
 
 /// How often the idle entry's byte is checked, and the radar's flag set again while revealed.
 const CHECK_EVERY: Duration = Duration::from_secs(1);
@@ -635,7 +635,7 @@ pub(crate) unsafe fn holds(image: &Image) {
     let Some(features) = romevi_session::features::current() else {
         return;
     };
-    if !crate::features::session().is_some_and(crate::session::Session::in_world) {
+    if !crate::frame::session().is_some_and(crate::session::Session::in_world) {
         return;
     }
     let Ok(mut state) = HOLDS.lock() else {

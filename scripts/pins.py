@@ -39,7 +39,7 @@ PINS = ROOT / "docs" / "design" / "refactor" / "pins"
 CLIENT = ROOT / "crates" / "romevi-client"
 GAME = ROOT / "crates" / "romevi-game"
 # Where the client's per-frame schedule lives, first found wins, and its function.
-FRAME = [("src/frame/schedule.rs", "tick"), ("src/features.rs", "tick")]
+FRAME = [("src/frame/schedule.rs", "tick")]
 
 NATIVE = re.compile(r'"(_?[A-Z][A-Z0-9_]{2,})"')
 CALL = re.compile(

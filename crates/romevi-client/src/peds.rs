@@ -39,7 +39,7 @@ use romevi_session::packet::ToServer;
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
-use crate::natives::{Game, entity as handle};
+use crate::game::{Game, entity as handle};
 use crate::others::{self, Body};
 use crate::telemetry::{self, Entity, Record, decision};
 

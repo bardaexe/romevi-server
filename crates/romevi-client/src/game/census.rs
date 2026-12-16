@@ -26,8 +26,8 @@ use romevi_game::image::Image;
 use romevi_game::pools::{self, Census, PED, Untrusted, VEHICLE};
 use serde_json::json;
 
-use crate::local::Reading;
-use crate::natives::Game;
+use crate::game::Game;
+use crate::game::local::Reading;
 
 /// How often the pools are read.
 pub(crate) const LOOK_EVERY: Duration = Duration::from_millis(250);

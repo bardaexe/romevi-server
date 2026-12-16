@@ -18,7 +18,6 @@ mod devices;
 mod font;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering};
 use std::time::Duration;
@@ -38,7 +37,7 @@ use romevi_prompts::rules::{self, Runtime, Situation};
 use romevi_prompts::watch::{self, Watch};
 use romevi_session::{DRIVER, Ride};
 
-use crate::natives::Game;
+use crate::game::Game;
 
 /// The file the launcher writes the player's keys to.
 const BINDINGS: &str = "LARP_MNK_BINDINGS";
@@ -306,7 +305,7 @@ impl Prompts for Handler {
 static HANDLER: Handler = Handler;
 
 fn switch(name: &str) -> bool {
-    std::env::var(name).as_deref() == Ok("1")
+    crate::platform::settings::switch(name)
 }
 
 /// Places the hooks, when the switches ask for them, and starts following the bindings file
@@ -314,7 +313,7 @@ fn switch(name: &str) -> bool {
 /// runtime's prompts.
 pub fn install(image: &Image) {
     let trace = switch(hooks::TRACE);
-    let on = switch(crate::settings::KEY_PROMPTS);
+    let on = switch(crate::platform::settings::KEY_PROMPTS);
     if !on && !trace {
         tracing::info!("prompts: off (ROMEVI_KEY_PROMPTS=0); the runtime's prompts stay");
         return;
@@ -338,7 +337,7 @@ pub fn install(image: &Image) {
     if !on {
         return;
     }
-    let Some(path) = std::env::var_os(BINDINGS).map(PathBuf::from) else {
+    let Some(path) = crate::platform::settings::path(BINDINGS) else {
         tracing::info!("prompts: no bindings file named ({BINDINGS}); the runtime's prompts stay");
         return;
     };
@@ -355,7 +354,9 @@ pub fn install(image: &Image) {
 
 /// Reads the bindings file again and again; a text two reads agree on is applied.
 fn follow(path: &std::path::Path) {
-    let style = std::env::var(STYLE).ok().as_deref().and_then(Shown::parse);
+    let style = crate::platform::settings::text(STYLE)
+        .as_deref()
+        .and_then(Shown::parse);
     let mut watch = Watch::new();
     loop {
         if let Some(Some(text)) = watch.step(watch::read(path)) {

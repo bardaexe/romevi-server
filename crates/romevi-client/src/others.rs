@@ -31,8 +31,8 @@ use romevi_game::spawn::{Creation, Progress};
 use romevi_session::{Action, DRIVER, Gait, PlayerId, Transform, action};
 use serde_json::{Value, json};
 
-use crate::census::Population;
-use crate::natives::{Game, entity};
+use crate::game::census::Population;
+use crate::game::{Game, entity};
 
 /// The story player's model: the stand-in of a player whose model did not load.
 pub(crate) const FALLBACK_MODEL: u64 = 0x6B13_B6B4_3F95_9856;
@@ -677,11 +677,11 @@ fn check(
     let population = match seen.population {
         Some(population) => population,
         None => {
-            taken = crate::census::take(game.image());
+            taken = crate::game::census::take(game.image());
             &taken
         }
     };
-    let census = crate::census::check(game, population, &ped, &stand_in.name(player));
+    let census = crate::game::census::check(game, population, &ped, &stand_in.name(player));
     let readings = Readings {
         wanted: pose.position(),
         at: game.vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)]),

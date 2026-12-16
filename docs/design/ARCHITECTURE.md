@@ -216,4 +216,27 @@ Filled in as code moves; parked branches are ported by it.
 
 | Old | New |
 |---|---|
-| (nothing moved yet) | |
+| `romevi-client/src/attach.rs` (the four entry points) | `romevi-client/src/attach/exports.rs` |
+| `romevi-client/src/attach.rs` (`attach`, `dll_dir`) | `romevi-client/src/attach/setup.rs` |
+| `romevi-client/src/attach.rs` (`Tick`, `TICK`, `tick`) | `romevi-client/src/attach/tick.rs` |
+| `romevi-client/src/settings.rs` | `romevi-client/src/platform/settings.rs` (`romevi_client::settings` kept) |
+| `romevi-client/src/storage.rs` | `romevi-client/src/platform/storage.rs` (`romevi_client::storage` kept) |
+| `romevi-client/src/launcher.rs` | `romevi-client/src/platform/launcher.rs` (`romevi_client::launcher` kept) |
+| `romevi-client/src/log.rs` | `romevi-client/src/platform/log.rs` |
+| `romevi-client/src/fatal.rs` | `romevi-client/src/platform/fatal.rs` |
+| `romevi-client/src/features.rs` (`SESSION`, `tick`, `session`) | `romevi-client/src/frame/schedule.rs` (`crate::frame::{tick, session}`) |
+| `romevi-client/src/features.rs` (`FreeRoam`, `FREE_ROAM`, `free_roam`) | `romevi-client/src/frame/free_roam.rs` |
+| `romevi-client/src/features.rs` (`probe_log`) | `romevi-client/src/frame/probe.rs` |
+| `romevi-client/src/features.rs` (`guests`) | `romevi-client/src/platform/settings.rs` (`guests`) |
+| `romevi-client/src/ingame.rs` (`keys_log`) | `romevi-client/src/platform/settings.rs` (`keys_log`) |
+| `romevi-client/src/nui.rs` (`strict_handles`) | `romevi-client/src/platform/settings.rs` (`pages_strict_handles`) |
+| `romevi-client/src/natives.rs` (`Game`, `FAILED`, `failed`, `vector`, `entity`) | `romevi-client/src/game/calls.rs` (`crate::game::{Game, entity}`) |
+| `romevi-client/src/local.rs` | `romevi-client/src/game/local.rs` |
+| `romevi-client/src/census.rs` | `romevi-client/src/game/census.rs` |
+| `romevi-client/src/natives.rs` (module doc) | `romevi-client/src/natives/mod.rs` (re-exports what other modules call) |
+| `romevi-client/src/natives.rs` (`QUEUED`, `PER_FRAME`, `ANSWERS`, `SERVER`, `Request`, `QUEUE`, `ANSWERED`, `answer`, `request`, `answers`, `unsent`, `clear`, `find`, `tick`) | `romevi-client/src/natives/requests.rs` |
+| `romevi-client/src/natives.rs` (`FRAMEWORK`, `Failed`, `ending`, `execute_in`, `execute`, `run`, `check_lock`) | `romevi-client/src/natives/execute.rs` |
+| `romevi-client/src/natives.rs` (`Memory`, `MEMORY`, `with_memory`) | `romevi-client/src/natives/memory.rs` |
+| `romevi-client/src/natives.rs` (`RUNNING_NAMES`, `RUNNING`, `CALLING`, `running_name`, `running`, `native_fault`, `described`, `fault_ending`, `faulted`) | `romevi-client/src/natives/fault.rs` |
+| `romevi-client/src/natives.rs` (`Trace`, `TRACE`) | `romevi-client/src/natives/trace.rs` |
+| `romevi-client/src/natives.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/natives/handles.rs` |

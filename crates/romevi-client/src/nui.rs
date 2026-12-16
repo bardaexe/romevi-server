@@ -596,11 +596,6 @@ struct Nui {
     released: Mutex<Vec<String>>,
 }
 
-/// Whether the host keeps strict handle checks: the player's switch, on unless it says `0`.
-fn strict_handles() -> bool {
-    std::env::var(crate::settings::PAGES_STRICT_HANDLES).as_deref() != Ok("0")
-}
-
 // SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
 unsafe impl Sync for Nui {}
 
@@ -665,10 +660,10 @@ fn follow_sound() {
 }
 
 fn host_path() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("ROMEVI_NUI_HOST") {
-        return Some(PathBuf::from(path));
+    if let Some(path) = crate::platform::settings::nui_host() {
+        return Some(path);
     }
-    let dll = PathBuf::from(std::env::var_os("ROMEVI_CLIENT_DLL")?);
+    let dll = crate::platform::settings::client_dll()?;
     let framework = dll.parent()?;
     let path = framework.join(HOST_FOLDER).join(HOST);
     Some(if path.is_file() {
@@ -744,7 +739,7 @@ fn supervise(
         run += 1;
         // The player's choice, read at each start. (A fallback for a driver that cannot start
         // with the checks on would be decided here, from the `Failure::EarlyExit`s below.)
-        let strict = strict_handles();
+        let strict = crate::platform::settings::pages_strict_handles();
         let started = Instant::now();
         let ended = nui.run(program, outbox, &mut backlog, called, run, strict);
         backoff.ended(started.elapsed());
@@ -1498,7 +1493,7 @@ pub unsafe fn input(input: *const Input) -> u32 {
         nui.send(message);
     }
     let kept = kept_from_game(&mut polled, focus.0, keys) && input.flags == 0;
-    if kept && !polled.told_kept && crate::ingame::keys_log() {
+    if kept && !polled.told_kept && crate::platform::settings::keys_log() {
         tracing::info!(
             "keys: the page let go of the keyboard; the game gets it once {} {} let go",
             polled

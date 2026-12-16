@@ -35,8 +35,8 @@ use romevi_session::resource::Event;
 use romevi_session::{DRIVER, PlayerId};
 use serde_json::{Value, json};
 
-use crate::local::Reading;
-use crate::natives::{Game, entity as handle};
+use crate::game::local::Reading;
+use crate::game::{Game, entity as handle};
 use crate::others::{self, Body};
 use crate::telemetry::{self, Entity, Record, decision};
 

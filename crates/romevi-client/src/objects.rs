@@ -29,8 +29,8 @@ use romevi_session::packet::ToServer;
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
-use crate::local::Reading;
-use crate::natives::{Game, entity as handle};
+use crate::game::local::Reading;
+use crate::game::{Game, entity as handle};
 use crate::others;
 use crate::telemetry::{self, Entity, Record, act, decision};
 

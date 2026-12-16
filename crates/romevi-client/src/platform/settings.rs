@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// Feature switches and their defaults.
 pub const SWITCHES: [(&str, &str); 12] = [
@@ -43,7 +44,7 @@ pub const PAGES_STRICT_HANDLES: &str = "ROMEVI_PAGES_STRICT_HANDLES";
 /// The switch that has the framework draw the game's key prompts (`crate::prompts`).
 pub const KEY_PROMPTS: &str = "ROMEVI_KEY_PROMPTS";
 
-/// `1` logs the keys in-game functions see and the reports they send (`crate::ingame::keys_log`).
+/// `1` logs the keys in-game functions see and the reports they send ([`keys_log`]).
 pub const KEYS_LOG: &str = "ROMEVI_KEYS_LOG";
 
 /// Local voice settings `client-settings.json` may hold.
@@ -132,6 +133,63 @@ pub fn home() -> Option<PathBuf> {
     std::env::var_os("ROMEVI_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
+}
+
+// Every other module reads the environment through the functions below. Each reads when it is
+// called, as the module did before; the ones that keep what they read say so.
+
+/// A setting's value, when it is set (and is text).
+pub fn text(name: &str) -> Option<String> {
+    std::env::var(name).ok()
+}
+
+/// A switch that is on only when it says `1`.
+pub fn switch(name: &str) -> bool {
+    std::env::var(name).as_deref() == Ok("1")
+}
+
+/// A setting that names a file.
+pub fn path(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).map(PathBuf::from)
+}
+
+/// This DLL, as the runtime that loaded it names it.
+pub fn client_dll() -> Option<PathBuf> {
+    std::env::var_os("ROMEVI_CLIENT_DLL").map(PathBuf::from)
+}
+
+/// The page host (`romevi-nui.exe`) to start instead of the one beside this DLL.
+pub fn nui_host() -> Option<PathBuf> {
+    std::env::var_os("ROMEVI_NUI_HOST").map(PathBuf::from)
+}
+
+/// The server the launcher chose.
+pub fn server() -> Option<String> {
+    std::env::var("ROMEVI_SERVER").ok()
+}
+
+/// The world of the server the launcher chose, when it names one.
+pub fn server_world() -> Option<String> {
+    std::env::var("ROMEVI_SERVER_WORLD").ok()
+}
+
+/// Whether other players are drawn (`ROMEVI_COOP_GUEST_ACTORS`, on unless `0`). Read once.
+pub fn guests() -> bool {
+    static GUESTS: OnceLock<bool> = OnceLock::new();
+    *GUESTS.get_or_init(|| std::env::var("ROMEVI_COOP_GUEST_ACTORS").map_or(true, |v| v != "0"))
+}
+
+/// Whether the keys log is on (`ROMEVI_KEYS_LOG=1`): each key going down or up as the input poll
+/// sees it, each report an in-game function sends the server, and the keys a page let go of.
+/// Read once.
+pub fn keys_log() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| switch(KEYS_LOG))
+}
+
+/// Whether the page host keeps strict handle checks: the player's switch, on unless it says `0`.
+pub fn pages_strict_handles() -> bool {
+    std::env::var(PAGES_STRICT_HANDLES).as_deref() != Ok("0")
 }
 
 #[cfg(test)]

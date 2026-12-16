@@ -1,0 +1,127 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Attaching: the log, the environment the framework's parts read, the frame driver and the
+//! hooks, all settled before the game starts.
+
+use std::path::PathBuf;
+
+use romevi_abi::HostV1;
+use romevi_game::frame;
+use romevi_game::image::Image;
+use romevi_game::natives::Verified;
+
+use crate::platform::settings;
+
+use super::tick::{TICK, Tick, tick};
+
+pub(super) fn attach(host: &HostV1) -> Result<(), String> {
+    let home = settings::home();
+    if let Some(home) = &home {
+        crate::platform::log::init(home);
+    }
+    let image = Image::attach(host).map_err(|e| e.to_string())?;
+
+    let voice = match home.as_deref().map(settings::voice_settings) {
+        Some(Ok(voice)) => voice,
+        Some(Err(error)) => {
+            tracing::warn!("ignoring local voice settings: {error}");
+            Default::default()
+        }
+        None => Default::default(),
+    };
+    let values = settings::resolve(settings::text, &voice, dll_dir().as_deref());
+    for (name, value) in &values {
+        // SAFETY: the runtime attaches the framework before any game thread starts, and this DLL
+        // has started none: nothing else reads or writes the environment now.
+        unsafe { std::env::set_var(name, value) };
+    }
+
+    let verified = Verified::check(image);
+    let missing = verified.missing();
+    if !missing.is_empty() {
+        tracing::warn!(
+            "script natives missing in this game: {missing:?}; the features that use them stay off"
+        );
+    }
+    *TICK.lock().map_err(|_| "tick state poisoned")? = Some(Tick {
+        verified,
+        owner: None,
+        failed: false,
+        waited: None,
+        frames: 0,
+    });
+    frame::install(image, tick).map_err(|e| e.to_string())?;
+    // A native that faults may hold the game's native lock: the game ends, naming it.
+    romevi_game::natives::on_fault(crate::natives::native_fault);
+    // The game's own bug a resource's `GET_CLOSEST_VEHICLE` would reach is repaired, hooks or not.
+    match romevi_game::repair::install(image) {
+        0 => tracing::info!("GET_CLOSEST_VEHICLE is repaired for vehicles without seats"),
+        code => tracing::warn!(
+            "GET_CLOSEST_VEHICLE could not be repaired (the runtime answered {code}): it can end the game near a vehicle without seats"
+        ),
+    }
+    // The development probe (never on for players): settled before the start hook is in place.
+    let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
+    if probe.on() {
+        tracing::warn!(
+            "world probe on ({}): starts logged {}, saves counted {}, scripts allowed in free roam: {}",
+            romevi_game::probe::ENV,
+            probe.starts,
+            probe.saves,
+            if probe.allowed.is_empty() {
+                "none".to_owned()
+            } else {
+                probe
+                    .allowed
+                    .iter()
+                    .map(|h| format!("{h:08X}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        );
+    }
+    if !probe.ignored.is_empty() {
+        tracing::warn!(
+            "world probe: ignored {:?} in {}",
+            probe.ignored,
+            romevi_game::probe::ENV
+        );
+    }
+    if let Some(codes) = romevi_game::probe::install(image) {
+        for (native, code) in codes {
+            match code {
+                0 => tracing::info!("world probe: {native} requests are counted"),
+                code => tracing::warn!(
+                    "world probe: {native} cannot be counted on this build (the runtime answered {code})"
+                ),
+            }
+        }
+    }
+    // Free roam refuses the game's later script starts, hooks or not.
+    match romevi_game::hooks::starts::install(image) {
+        0 => tracing::info!(
+            "free roam: the game's script starts are watched (only the story script starts once free roam begins)"
+        ),
+        code => tracing::warn!(
+            "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
+        ),
+    }
+    // The key prompts show the player's own keys, unless the switch is off.
+    crate::prompts::install(image);
+    // The game hooks only when the switch says so; without them the game runs unpatched.
+    if settings::switch(settings::GAME_HOOKS) {
+        crate::hits::install(image);
+    }
+    tracing::info!(
+        "ROME VI attached: game {:#x} ({} bytes)",
+        image.base,
+        image.size
+    );
+    Ok(())
+}
+
+/// The folder this DLL was loaded from.
+fn dll_dir() -> Option<PathBuf> {
+    settings::client_dll().and_then(|p| p.parent().map(PathBuf::from))
+}

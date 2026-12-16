@@ -61,8 +61,10 @@ impl std::fmt::Debug for Link {
 
 impl Link {
     pub fn from_env() -> Result<Self, Error> {
-        let endpoint = std::env::var("ROMEVI_LAUNCHER_PIPE").map_err(|_| Error::Missing)?;
-        let secret = std::env::var("ROMEVI_LAUNCHER_SECRET").map_err(|_| Error::Missing)?;
+        let endpoint =
+            crate::platform::settings::text("ROMEVI_LAUNCHER_PIPE").ok_or(Error::Missing)?;
+        let secret =
+            crate::platform::settings::text("ROMEVI_LAUNCHER_SECRET").ok_or(Error::Missing)?;
         Self::new(endpoint, &secret)
     }
 
@@ -169,7 +171,7 @@ pub enum Request {
     /// `{telemetry: bool}`. An older launcher does not know it and refuses.
     TelemetryConsent,
     /// The game is not on the server, and closes (it could not join or lost the server, or it
-    /// ended itself: `crate::fatal`): why, in words for the player, for the launcher to show.
+    /// ended itself: `crate::platform::fatal`): why, in words for the player, for the launcher to show.
     /// The game's last request. An older launcher does not know it and refuses; the game
     /// closes all the same.
     Offline { reason: String },

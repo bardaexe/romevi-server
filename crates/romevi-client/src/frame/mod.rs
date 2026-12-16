@@ -1,0 +1,10 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The frame: what runs once per frame inside the framework's script scope, in its order.
+
+mod free_roam;
+mod probe;
+mod schedule;
+
+pub(crate) use schedule::{session, tick};

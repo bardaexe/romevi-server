@@ -28,7 +28,7 @@ use romevi_session::packet::{ToClient, ToServer};
 use romevi_session::ui::{Interaction, Support, Target};
 use serde_json::{Value, json};
 
-use crate::natives::Game;
+use crate::game::Game;
 use interactions::{Backend, Handle, Interactions, Located, Near};
 use menu::{Menus, Owner, Screen};
 use runner::{Button, Shown};
@@ -129,7 +129,7 @@ fn support(image: &Image) -> Support {
 
 fn position_prompts() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var(POSITION_PROMPTS).is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| crate::platform::settings::switch(POSITION_PROMPTS))
 }
 
 /// Once a frame on the game's thread, after the shared entities and the other players.
@@ -137,7 +137,7 @@ pub(crate) fn tick(
     game: &Game,
     online: bool,
     in_world: bool,
-    reading: Option<&crate::local::Reading>,
+    reading: Option<&crate::game::local::Reading>,
 ) {
     let image = game.image();
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -315,7 +315,7 @@ impl Backend for Live<'_, '_> {
         }
         let position = self.game.vector(
             "GET_ENTITY_COORDS",
-            &[crate::natives::entity(entity), json!(true)],
+            &[crate::game::entity(entity), json!(true)],
         )?;
         Some(Located {
             position,
@@ -345,7 +345,7 @@ impl Backend for Live<'_, '_> {
         let (position, entity, offset) = match (&item.target, at.entity) {
             (Target::Position(position), _) => (*position, Value::Null, [0.0; 3]),
             (Target::Entity { offset, .. } | Target::Player { offset, .. }, Some(entity)) => {
-                ([0.0; 3], crate::natives::entity(entity), *offset)
+                ([0.0; 3], crate::game::entity(entity), *offset)
             }
             _ => return None,
         };

@@ -33,16 +33,10 @@ attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", 
 [plan]
 lib = "attach"
 blasts = "combat/blasts"
-census = "game/census"
 compose = "pages/compose"
-fatal = "platform/fatal"
-features = "frame/schedule"
 fight = "combat/fight"
 hits = "combat/hits"
 indoors = "world/indoors"
-launcher = "platform/launcher"
-local = "game/local"
-log = "platform/log"
 notice = "pages/notice"
 nui = "pages/host"
 objects = "world/objects"
@@ -53,8 +47,6 @@ profile_prompt = "pages/profile_prompt"
 reconnect = "net/reconnect"
 scripts = "ingame/scripts"
 session = "net/session"
-settings = "platform/settings"
-storage = "platform/storage"
 streets = "world/streets"
 telemetry = "net/telemetry"
 ui = "gameui"
@@ -64,14 +56,13 @@ world = "world/spawn"
 # The environment is read in one place.
 [[forbidden]]
 paths = ["src/**"]
-except = ["src/platform/settings.rs", "src/platform/launcher.rs", "src/attach/*", "src/settings.rs", "src/launcher.rs", "src/attach.rs"]
+except = ["src/platform/settings.rs", "src/platform/launcher.rs", "src/attach/*"]
 words = ["env::var", "env::var_os"]
 
 [known]
 crates = [
 ]
 edges = [
-    "combat -> natives",
     "combat -> net",
     "combat -> world/others",
     "combat -> world/peds",
@@ -102,15 +93,10 @@ edges = [
     "platform -> frame",
     "platform -> gameui",
     "platform -> net",
-    "prompts -> natives",
-    "world/indoors -> natives",
-    "world/objects -> natives",
     "world/objects -> net",
     "world/objects -> world/others",
-    "world/others -> natives",
     "world/others -> world/indoors",
     "world/others -> world/vehicles",
-    "world/peds -> natives",
     "world/peds -> net",
     "world/peds -> world/others",
     "world/peds -> world/vehicles",
@@ -121,25 +107,14 @@ edges = [
     "world/spawn -> natives",
     "world/spawn -> net",
     "world/spawn -> world/streets",
-    "world/streets -> natives",
     "world/streets -> net",
     "world/streets -> world/others",
     "world/streets -> world/peds",
     "world/streets -> world/vehicles",
-    "world/vehicles -> natives",
     "world/vehicles -> net",
     "world/vehicles -> world/others",
 ]
 forbidden = [
-    "src/features.rs: env::var",
-    "src/ingame.rs: env::var",
-    "src/nui.rs: env::var",
-    "src/nui.rs: env::var_os",
-    "src/prompts/mod.rs: env::var",
-    "src/prompts/mod.rs: env::var_os",
-    "src/session.rs: env::var",
-    "src/telemetry.rs: env::var",
-    "src/ui/mod.rs: env::var",
 ]
 stems = [
 ]

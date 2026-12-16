@@ -106,7 +106,7 @@ past the end of the arena faults on that page and the guard catches it. If the a
 ran out anyway, or could not be had, that would be a bug in ROME VI, and the game does not go
 on dropping calls: it logs the reason, tells the server which resource and native it was
 running (`game.ended`, if the connection allows), leaves the server, and closes with exit
-code 70 (`romevi-client/src/fatal.rs`).
+code 70 (`romevi-client/src/platform/fatal.rs`).
 
 What this does not cover:
 

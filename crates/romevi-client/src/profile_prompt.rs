@@ -18,8 +18,8 @@
 //! profile value passes here: only the server's name, the fields' names and the words.
 
 use crate::{
-    launcher::{self, Link, Request},
     nui::Builtin,
+    platform::launcher::{self, Link, Request},
 };
 use romevi_session::packet::{ToClient, ToServer};
 use serde::{Deserialize, Serialize};

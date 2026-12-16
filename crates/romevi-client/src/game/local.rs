@@ -9,7 +9,7 @@
 use romevi_session::{Action, Combat, DRIVER, Gait, MAX_SEAT, Ride, Transform, action};
 use serde_json::{Value, json};
 
-use crate::natives::Game;
+use crate::game::Game;
 
 /// The rotation order the framework reads and sets rotations in (`GET_ENTITY_ROTATION`).
 pub(crate) const ROTATION_ORDER: i64 = 2;

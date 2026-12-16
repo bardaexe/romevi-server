@@ -23,8 +23,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use romevi_session::{PlayerId, action};
 
-use crate::launcher::{self, Link, Request};
-use crate::local::Reading;
+use crate::game::local::Reading;
+use crate::platform::launcher::{self, Link, Request};
 use crate::session::Session;
 
 /// A batch is made this often...
@@ -706,8 +706,7 @@ impl Sender {
                 Ok(value) => match serde_json::from_value::<Token>(value) {
                     // The launcher's token is always for the server the game was started
                     // with: `ROMEVI_SERVER_WORLD` names it; the token's own claim otherwise.
-                    Ok(token) => match std::env::var("ROMEVI_SERVER_WORLD")
-                        .ok()
+                    Ok(token) => match crate::platform::settings::server_world()
                         .and_then(|id| parse_uuid(&id))
                         .or_else(|| token_server(&token.token))
                     {
@@ -767,7 +766,7 @@ pub(crate) fn start(link: Link, counter: Arc<AtomicU64>) -> Stop {
     let stop = Arc::new(AtomicBool::new(false));
     let joined = Instant::now();
     // The player's choice in the launcher, before the first frame records anything.
-    let player = player_allows(std::env::var(PLAYER_VARIABLE).ok().as_deref());
+    let player = player_allows(crate::platform::settings::text(PLAYER_VARIABLE).as_deref());
     PLAYER.store(player, Ordering::Release);
     if !player {
         tracing::info!("telemetry: off, the player turned it off in the launcher");

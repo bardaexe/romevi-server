@@ -109,7 +109,7 @@ There is no single player and no in-game server browser: the game only ever star
 A game that is not on its server (the join failed, or the server or the launcher was lost for
 good) does not go on alone: at its next frame it tells the launcher why
 (`{"op":"offline","reason":…}`, the game's last request on the pipe), which shows it, and closes
-with exit code 69 (`romevi-client/src/fatal.rs`).
+with exit code 69 (`romevi-client/src/platform/fatal.rs`).
 
 The server owns the session: it orders, the game carries out and answers, and the game never
 asks the server to run anything. A server is not trusted with the player's computer. Both
@@ -126,7 +126,7 @@ for the next frame.
 
 ## Other players
 
-Each frame the DLL reads its own player with the game's natives (`romevi-client/src/local.rs`):
+Each frame the DLL reads its own player with the game's natives (`romevi-client/src/game/local.rs`):
 position and heading, velocity, gait (still, walk, run, sprint), what they are doing (jumping,
 falling, swimming, ragdoll, dead, aiming, shooting, in melee, reloading, climbing), their
 character's model, the vehicle and seat they are in (with the vehicle's model, place, rotation
@@ -531,9 +531,9 @@ entities dealt with). The server sends the new bucket's cells.
 
 A feature of the DLL itself, on every server, with no key bindings, no settings, no toggles and
 no server setting: servers cannot turn it off. It runs on the game's main thread every frame the
-player is in the server's world (`features.rs` calls `indoors::tick` after the stand-ins), with
-the game's own natives: no memory patch, no hook. It has no server part, packet or protocol
-change. **Launch single-player** starts the plain game with no framework, so it is not there.
+player is in the server's world (`romevi-client/src/frame/schedule.rs` calls `indoors::tick`
+after the stand-ins), with the game's own natives: no memory patch, no hook. It has no server
+part, packet or protocol change. **Launch single-player** starts the plain game with no framework, so it is not there.
 
 **Sprint indoors** (`romevi-client/src/indoors.rs`). The game holds a ped to a walk indoors with
 two ped config flags: `PCF_CanSprintInInterior` (535) is kept on and
@@ -664,7 +664,7 @@ sent.
 A server script's `player.Native.<Domain>.<NAME>(...)` (or
 `player.Native.Await.<Domain>.<NAME>(...)`, which waits for the answer) reaches the game as a
 packet (`ToClient::Native`, the native by its hash, with the resource that asked). The session
-thread queues it (`romevi-client/src/natives.rs`); the frame tick runs the queue inside the
+thread queues it (`romevi-client/src/natives/requests.rs`); the frame tick runs the queue inside the
 framework's script scope, at most 256 a frame: the native is looked up in the build's table
 (`romevi_session::natives`, the same file the server checked the call against), refused if the
 table refuses it (a native with no name there, one known to crash, or one that takes a script
@@ -690,7 +690,7 @@ there itself. Each call, the server's, the in-game functions' and the framework'
 out in one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
 (`romevi_session::natives::Scratch`); it fits the largest call the table allows. Should it run
 out anyway, the game tells the server which resource and native it was running (`game.ended`),
-leaves, and closes with exit code 70, rather than drop calls (`romevi-client/src/fatal.rs`).
+leaves, and closes with exit code 70, rather than drop calls (`romevi-client/src/platform/fatal.rs`).
 
 ## In-game functions
 

@@ -45,7 +45,7 @@ use romevi_session::packet::ToServer;
 use romevi_session::resource::Event as Pushed;
 use serde_json::{Value, json};
 
-use crate::natives::Game;
+use crate::game::Game;
 use crate::telemetry::{self, Entity, Record};
 
 const EXPLOSION: &str = "romevi:explosion";
@@ -859,7 +859,7 @@ fn explode(
 ) {
     let stand_in = owner
         .and_then(crate::others::stand_in)
-        .map(crate::natives::entity);
+        .map(crate::game::entity);
     // Without the hooks the local player's share of it could not be withheld: it is only shown,
     // and the server's damage orders are all the harm it does.
     let scale = if hooks::installed() { scale } else { 0.0 };
@@ -882,7 +882,7 @@ fn explode(
     if !others && let Some(stand_in) = crate::others::stand_in(copy.owner) {
         game.run(
             "_REMOVE_ALL_PROJECTILES_OWNED_BY_PED",
-            &[crate::natives::entity(stand_in)],
+            &[crate::game::entity(stand_in)],
         );
     }
 }
@@ -903,7 +903,7 @@ fn fly(
     };
     game.run(
         "SHOOT_SINGLE_BULLET_BETWEEN_COORDS",
-        &copy_args(&crate::natives::entity(stand_in), weapon, at, velocity),
+        &copy_args(&crate::game::entity(stand_in), weapon, at, velocity),
     );
     if let Ok(mut local) = LOCAL.lock() {
         if local.copies.len() == LAUNCHES {
@@ -929,8 +929,8 @@ fn ignite(
 ) {
     let entity = match (player, vehicle) {
         (Some(player), _) if Some(player) == me => game.ped(),
-        (Some(player), _) => crate::others::stand_in(player).map(crate::natives::entity),
-        (None, Some(vehicle)) => crate::vehicles::local(vehicle).map(crate::natives::entity),
+        (Some(player), _) => crate::others::stand_in(player).map(crate::game::entity),
+        (None, Some(vehicle)) => crate::vehicles::local(vehicle).map(crate::game::entity),
         (None, None) => None,
     };
     match entity {
@@ -1398,7 +1398,7 @@ mod tests {
             romevi_session::natives::prepare(native, args)
                 .unwrap_or_else(|error| panic!("{name}: {error}"));
         };
-        let ped = crate::natives::entity(0xA1);
+        let ped = crate::game::entity(0xA1);
         let (name, args) = explosion_args(Some(&ped), 4, [1.0, 2.0, 3.0], 1.0);
         check(name, &args);
         assert_eq!(name, "ADD_OWNED_EXPLOSION");
@@ -1429,7 +1429,7 @@ mod tests {
         check("IS_ENTITY_ON_FIRE", std::slice::from_ref(&ped));
         check("EXPLODE_VEHICLE", &[ped, json!(false), json!(true)]);
         // The copy flies the way the launch went, at its speed.
-        let args = copy_args(&crate::natives::entity(1), 7, [0.0; 3], [0.0, 30.0, 40.0]);
+        let args = copy_args(&crate::game::entity(1), 7, [0.0; 3], [0.0, 30.0, 40.0]);
         assert_eq!(args[1], vector([0.0, COPY_RANGE * 0.6, COPY_RANGE * 0.8]));
         assert_eq!(args[7], json!(50.0));
     }
