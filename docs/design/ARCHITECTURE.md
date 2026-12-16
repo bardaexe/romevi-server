@@ -265,3 +265,10 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-session/src/natives.rs` (`prepare`, `prepare_exact`, `model`, `MAX_TEXT`) | `romevi-session/src/natives/prepare.rs` |
 | `romevi-session/src/natives.rs` (`Call`, `marshal`, `Failure`, `CALL_CELLS`, `RESULT_CELLS`) | `romevi-session/src/natives/call.rs` |
 | `romevi-session/src/natives.rs` (`resolve_entities`, `resolve_handles`, `resolve_arguments`, `reserved`, `ARG_*`, `PLAYER`) | `romevi-session/src/native_args.rs` (`romevi_session::natives::*` kept) |
+| `romevi-quic/src/endpoint.rs` (module doc, the constants, `Endpoint`, `Owner`, `lock`, `deadline_passed`) | `romevi-quic/src/endpoint/mod.rs` |
+| `romevi-quic/src/endpoint.rs` (`Shared`, `Command`, `Slot`, `Entry`, `PerIp`, `Blocked`, `State`, `State::{entry, touch, mark, close, remove}`) | `romevi-quic/src/endpoint/state.rs` |
+| `romevi-quic/src/endpoint.rs` (`Endpoint::{server, server_on, client, client_for, client_on, start, shared}`, `run`) | `romevi-quic/src/endpoint/start.rs` |
+| `romevi-quic/src/endpoint.rs` (`Endpoint::{local_addr, connections, connect, accept, recv_datagram, close, wait_idle, rebind, release, close_connection, peek, wait}`, `wait_on`) | `romevi-quic/src/endpoint/commands.rs` |
+| `romevi-quic/src/endpoint.rs` (`Endpoint::{insert, adopt}`, `State::{incoming, refuse, forget_ip, expire}`) | `romevi-quic/src/endpoint/accept.rs` |
+| `romevi-quic/src/endpoint.rs` (`State::{rebind, timeout, send, send_transmit, watch_writable, retry_blocked, receive, datagram}`) | `romevi-quic/src/endpoint/socket.rs` |
+| `romevi-quic/src/endpoint.rs` (`State::{drive, drive_one, transmit_all, endpoint_events, events}`) | `romevi-quic/src/endpoint/drive.rs` |
