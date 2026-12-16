@@ -43,9 +43,13 @@ mod health_tests;
 mod money;
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
+mod combat_tests;
+#[cfg(test)]
 mod money_tests;
 #[cfg(test)]
 mod seat_tests;
+#[cfg(test)]
+mod server_tests;
 #[cfg(test)]
 mod start_tests;
 #[cfg(test)]

@@ -708,3 +708,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/identity/names.rs` | `src/store/names.rs` (still `romevi_server::identity::names`): the profile store gives the names out, and `store` may not use `identity` |
 | `romevi-server/src/app/catalog.rs` (`Catalog`, `ResourceState`, `State`) | `src/resources/listing.rs` (`app::catalog` and `console` re-export them): the script host publishes them, and `resources` no longer names `console` for them |
 | `romevi-server/src/resources/api/player.rs` (`money`, `money_change`, `money_changed`, `money_asked`) | `src/resources/api/player/money.rs` (`player::{money_changed, money_asked}` re-exported) |
+| `romevi-server/src/resources/api/player/tests.rs` (the hurt, fight and blast tests, and health) | `src/resources/api/player/combat_tests.rs`; the streets, command reply and settings tests `player/server_tests.rs`; the fixture stays |
