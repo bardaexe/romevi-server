@@ -8,48 +8,6 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-api/src/example_check/check.rs"
-what = "fn field"
-size = 108
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/example_check/check.rs"
-what = "fn name"
-size = 76
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/example_check/lex.rs"
-what = "fn lex"
-size = 84
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/example_check/load.rs"
-what = "fn entries"
-size = 104
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/example_check/load.rs"
-what = "fn new"
-size = 79
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/example_check/run.rs"
-what = "fn check"
-size = 79
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/example_check/run.rs"
-what = "fn check_one"
-size = 101
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-api/src/luals/class.rs"
 what = "fn new_class"
 size = 149
