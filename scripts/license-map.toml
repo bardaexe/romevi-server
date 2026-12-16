@@ -15,6 +15,9 @@ headers = ["rs", "lua", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css", "html"
 # Code ported, taken or copied from these projects (GPL-3.0-or-later) may live only in the GPL
 # paths below.
 gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode"]
+# The early outside contributor's code (AutumnSoftwares, GPL-3.0-or-later) was replaced by a
+# clean-room rewrite in December 2026 (docs/design/rewrite/), so no path is held under the GPL
+# for it any more.
 
 # The key-prompt code: ported from VODKA, larp and Darner. Phase C of the licensing plan
 # gathers all of it in crates/romevi-prompts.

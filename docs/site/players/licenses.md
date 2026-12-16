@@ -59,7 +59,7 @@ official builds only.
 | VODKA, by skuza and contributors, a fork of larp | The game client runtime, and the key-prompt code | GPL |
 | larp, and Darner by tyr0nsur (TrustNo1) and contributors | Parts of the key-prompt code, by way of VODKA | GPL |
 | VILauncher by the VIPortLive team, and Mandyhub by Zettrox and the Mandyhub contributors | The launcher ROME VI's launcher grew from | GPL |
-| AutumnSoftwares | The first version of the server, the session protocol, the script runtime and the voice code; parts of it still live in the framework and stay GPL until they are replaced | GPL |
+| AutumnSoftwares | The first version of the server, the session protocol, the script runtime and the voice code. It was replaced in December 2026 by code written anew; builds published before then held it and stay GPL for those versions | GPL (earlier builds only) |
 | vicehook, by Ethan Aldrich | The layouts of the object and weapon requests, and the weapon list | MIT |
 | Sprint Indoors & Hotel Fast Travel contributors | The flags for sprinting indoors and running in shops | MIT |
 | ScriptHook VI contributors | The native reference data: "NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors", reduced to the columns ROME VI uses, with names added from VISE and gta6-hash-database | CC BY 4.0 |
