@@ -11,6 +11,7 @@
 pub mod callhook;
 pub mod frame;
 pub mod guard;
+pub mod holds;
 pub mod hooks;
 pub mod image;
 pub mod lock;
