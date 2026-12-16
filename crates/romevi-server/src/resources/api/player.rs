@@ -190,72 +190,112 @@ pub(in crate::resources) fn install(
     });
 }
 
+/// A player id from a script's number; 0 (no player) when it is not one.
+fn player_id(value: i64) -> u64 {
+    u64::try_from(value).unwrap_or(0)
+}
+
 fn primitives(
     name: &str,
     lua: &mlua::Lua,
     players: &Players,
     world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
-    let p = romevi_script::primitives(lua)?;
-    let id = |value: i64| u64::try_from(value).unwrap_or(0);
-    let shared = Arc::clone(players);
-    p.set(
+    let primitives = romevi_script::primitives(lua)?;
+    team_primitives(name, lua, &primitives, players)?;
+    kit_primitives(lua, &primitives, players)?;
+    let world = world.cloned();
+    seats(lua, &primitives, world.as_ref())?;
+    money::money(lua, &primitives, world.as_ref())?;
+    let server = world.clone();
+    primitives.set(
+        "setPlayerHealth",
+        lua.create_function(move |_, (player, health): (i64, f32)| {
+            let Some(shared) = server.as_ref().and_then(Weak::upgrade) else {
+                return Ok((false, Some("gone")));
+            };
+            Ok(set_health(&shared, player_id(player), health))
+        })?,
+    )?;
+    Ok(())
+}
+
+/// Whether a player is in the world, and their team.
+fn team_primitives(
+    name: &str,
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    players: &Players,
+) -> mlua::Result<()> {
+    let book_of = Arc::clone(players);
+    primitives.set(
         "playerSpawned",
-        lua.create_function(move |_, player: i64| Ok(book(&shared).spawned.contains(&id(player))))?,
+        lua.create_function(move |_, player: i64| {
+            Ok(book(&book_of).spawned.contains(&player_id(player)))
+        })?,
     )?;
     // A spawn or a despawn ordered: not in the world until their game confirms (at once, not
     // only once the order went out).
-    let shared = Arc::clone(players);
-    p.set(
+    let book_of = Arc::clone(players);
+    primitives.set(
         "playerOut",
         lua.create_function(move |_, player: i64| {
-            book(&shared).spawned.remove(&id(player));
+            book(&book_of).spawned.remove(&player_id(player));
             Ok(())
         })?,
     )?;
-    let shared = Arc::clone(players);
-    p.set(
+    let book_of = Arc::clone(players);
+    primitives.set(
         "playerTeam",
         lua.create_function(move |_, player: i64| {
-            Ok(book(&shared)
+            Ok(book(&book_of)
                 .teams
-                .get(&id(player))
+                .get(&player_id(player))
                 .map(|(team, _)| team.clone()))
         })?,
     )?;
-    let (shared, owner) = (Arc::clone(players), name.to_owned());
-    p.set(
+    let (book_of, owner) = (Arc::clone(players), name.to_owned());
+    primitives.set(
         "setPlayerTeam",
         lua.create_function(move |_, (player, team): (i64, Option<String>)| {
             rule(
-                &shared,
+                &book_of,
                 &owner,
                 &romevi_script::FightRule::Team {
-                    player: id(player),
+                    player: player_id(player),
                     team,
                 },
             );
             Ok(())
         })?,
     )?;
-    let shared = Arc::clone(players);
-    p.set(
+    Ok(())
+}
+
+/// The weapon and armour the server gives a player.
+fn kit_primitives(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    players: &Players,
+) -> mlua::Result<()> {
+    let book_of = Arc::clone(players);
+    primitives.set(
         "playerKit",
         lua.create_function(move |_, player: i64| {
-            let kit = book(&shared)
+            let kit = book(&book_of)
                 .kits
-                .get(&id(player))
+                .get(&player_id(player))
                 .copied()
                 .unwrap_or_default();
             Ok((kit.weapon, kit.armour))
         })?,
     )?;
-    let shared = Arc::clone(players);
-    p.set(
+    let book_of = Arc::clone(players);
+    primitives.set(
         "setPlayerWeapon",
         lua.create_function(move |_, (player, weapon): (i64, Option<i64>)| {
-            let (player, weapon) = (id(player), weapon.map(|key| key as u32));
-            let mut book = book(&shared);
+            let (player, weapon) = (player_id(player), weapon.map(|key| key as u32));
+            let mut book = book(&book_of);
             book.kits.entry(player).or_default().weapon = weapon;
             // Taken: the server no longer gives it. This build of the game has no way to
             // take one weapon from a ped, so the game keeps what it was given.
@@ -265,40 +305,23 @@ fn primitives(
             Ok(())
         })?,
     )?;
-    let shared = Arc::clone(players);
-    p.set(
+    let book_of = Arc::clone(players);
+    primitives.set(
         "setPlayerArmour",
         lua.create_function(move |_, (player, armour): (i64, i64)| {
-            let (player, armour) = (id(player), armour.clamp(0, MAX_ARMOUR));
-            let mut book = book(&shared);
+            let (player, armour) = (player_id(player), armour.clamp(0, MAX_ARMOUR));
+            let mut book = book(&book_of);
             book.kits.entry(player).or_default().armour = armour;
             book.order(player, ARMOUR, json!(armour));
             Ok(())
         })?,
     )?;
-    let world = world.cloned();
-    seats(lua, &p, world.as_ref())?;
-    money::money(lua, &p, world.as_ref())?;
-    let server = world.clone();
-    p.set(
-        "setPlayerHealth",
-        lua.create_function(move |_, (player, health): (i64, f32)| {
-            let Some(shared) = server.as_ref().and_then(Weak::upgrade) else {
-                return Ok((false, Some("gone")));
-            };
-            Ok(set_health(&shared, id(player), health))
-        })?,
-    )?;
     Ok(())
 }
 
-/// A player's seat, from the server's own seats, and the orders `player:PutInVehicle` and
-/// `player:LeaveVehicle` give: `P.playerSeat(id)` (the vehicle's id and the seat, or
-/// nothing), `P.putPlayerIn(id, vehicle, seat)` (`true`, or `false` and a reason) and
-/// `P.takePlayerOut(id)` (whether they sat in one). Only with the server's world.
 fn seats(
     lua: &mlua::Lua,
-    p: &mlua::Table,
+    primitives: &mlua::Table,
     world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
     use romevi_session::PlayerId;
@@ -311,12 +334,12 @@ fn seats(
             .filter(|id| *id != 0)
             .map(PlayerId::new)
     };
-    let w = world.clone();
-    p.set(
+    let hub = world.clone();
+    primitives.set(
         "playerSeat",
         lua.create_function(move |_, id: i64| {
             let seat = player(id)
-                .zip(w.upgrade())
+                .zip(hub.upgrade())
                 .and_then(|(id, shared)| shared.vehicle_of(id));
             Ok((
                 seat.map(|(vehicle, _)| u64::from(vehicle.get())),
@@ -324,15 +347,15 @@ fn seats(
             ))
         })?,
     )?;
-    let w = world.clone();
-    p.set(
+    let hub = world.clone();
+    primitives.set(
         "putPlayerIn",
         lua.create_function(move |_, (id, vehicle, seat): (i64, i64, i8)| {
             let gone = (false, Some("gone"));
             let (Some(id), Some(vehicle), Some(shared)) = (
                 player(id),
                 u64::try_from(vehicle).ok().and_then(super::entity::entity),
-                w.upgrade(),
+                hub.upgrade(),
             ) else {
                 return Ok(gone);
             };
@@ -342,11 +365,11 @@ fn seats(
             })))
         })?,
     )?;
-    let w = world.clone();
-    p.set(
+    let hub = world.clone();
+    primitives.set(
         "takePlayerOut",
         lua.create_function(move |_, id: i64| {
-            let Some((id, shared)) = player(id).zip(w.upgrade()) else {
+            let Some((id, shared)) = player(id).zip(hub.upgrade()) else {
                 return Ok(false);
             };
             Ok(shared.vehicle_of(id).is_some_and(|(vehicle, _)| {

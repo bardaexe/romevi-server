@@ -5,7 +5,7 @@
 use super::hook;
 use romevi_script::{Runtime, mlua};
 use serde_json::{Value, json};
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 
 /// The money of portal accounts (`crate::world::money`), each named as `player.Account` gives it:
 /// `P.money(account)` its cash and bank (nothing when the server never saw it),
@@ -17,24 +17,17 @@ use std::sync::Weak;
 /// world.
 pub(super) fn money(
     lua: &mlua::Lua,
-    p: &mlua::Table,
+    primitives: &mlua::Table,
     world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
-    use crate::world::money::{Balances, Cause, Change, Purse, account_key};
     let Some(world) = world else {
         return Ok(());
     };
-    // The server and the account's key, or the reason there are none.
-    let open = |world: &Weak<crate::app::Hub>, account: &str| {
-        let shared = world.upgrade().ok_or("gone")?;
-        let key = account_key(account).ok_or("gone")?.to_owned();
-        Ok::<_, &'static str>((shared, key))
-    };
-    let w = world.clone();
-    p.set(
+    let hub = world.clone();
+    primitives.set(
         "money",
         lua.create_function(move |_, account: String| {
-            let (shared, key) = match open(&w, &account) {
+            let (shared, key) = match money_account(&hub, &account) {
                 Ok(found) => found,
                 Err(why) => return Ok((None, None, Some(why))),
             };
@@ -45,11 +38,11 @@ pub(super) fn money(
             })
         })?,
     )?;
-    let w = world.clone();
-    p.set(
+    let hub = world.clone();
+    primitives.set(
         "playerMoney",
         lua.create_function(move |_, account: String| {
-            let (shared, key) = match open(&w, &account) {
+            let (shared, key) = match money_account(&hub, &account) {
                 Ok(found) => found,
                 Err(why) => return Ok((None, None, Some(why))),
             };
@@ -60,8 +53,30 @@ pub(super) fn money(
             })
         })?,
     )?;
-    let w = world.clone();
-    p.set(
+    change_money(lua, primitives, world)
+}
+
+/// The server and the account's key, or the reason there are none.
+fn money_account(
+    hub: &Weak<crate::app::Hub>,
+    account: &str,
+) -> Result<(Arc<crate::app::Hub>, String), &'static str> {
+    let shared = hub.upgrade().ok_or("gone")?;
+    let key = crate::world::money::account_key(account)
+        .ok_or("gone")?
+        .to_owned();
+    Ok((shared, key))
+}
+
+/// `P.changeMoney(account, change, purse, amount, second, player)`.
+fn change_money(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    world: &Weak<crate::app::Hub>,
+) -> mlua::Result<()> {
+    use crate::world::money::{Cause, Purse};
+    let hub = world.clone();
+    primitives.set(
         "changeMoney",
         lua.create_function(
             move |_,
@@ -73,23 +88,12 @@ pub(super) fn money(
                 Option<i64>,
                 bool,
             )| {
-                let (shared, key) = match open(&w, &account) {
+                let (shared, key) = match money_account(&hub, &account) {
                     Ok(found) => found,
                     Err(why) => return Ok((false, Some(why))),
                 };
                 let purse = purse.as_deref().and_then(Purse::parse);
-                let change = match (change.as_str(), purse) {
-                    ("set", Some(purse)) => Change::Set(purse, amount),
-                    ("add", Some(purse)) => Change::Add(purse, amount),
-                    ("remove", Some(purse)) => Change::Remove(purse, amount),
-                    ("deposit", _) => Change::Deposit(amount),
-                    ("withdraw", _) => Change::Withdraw(amount),
-                    ("both", _) => Change::Both(Balances {
-                        cash: amount,
-                        bank: second.unwrap_or(0),
-                    }),
-                    _ => return Err(mlua::Error::runtime("changeMoney: no such change")),
-                };
+                let change = money_change_of(&change, purse, amount, second)?;
                 let start = player.then(|| shared.money_settings().start);
                 Ok(
                     match shared.money().change(&key, start, change, Cause::Script) {
@@ -99,8 +103,29 @@ pub(super) fn money(
                 )
             },
         )?,
-    )?;
-    Ok(())
+    )
+}
+
+/// The change `P.changeMoney` names.
+fn money_change_of(
+    change: &str,
+    purse: Option<crate::world::money::Purse>,
+    amount: i64,
+    second: Option<i64>,
+) -> mlua::Result<crate::world::money::Change> {
+    use crate::world::money::{Balances, Change};
+    Ok(match (change, purse) {
+        ("set", Some(purse)) => Change::Set(purse, amount),
+        ("add", Some(purse)) => Change::Add(purse, amount),
+        ("remove", Some(purse)) => Change::Remove(purse, amount),
+        ("deposit", _) => Change::Deposit(amount),
+        ("withdraw", _) => Change::Withdraw(amount),
+        ("both", _) => Change::Both(Balances {
+            cash: amount,
+            bank: second.unwrap_or(0),
+        }),
+        _ => return Err(mlua::Error::runtime("changeMoney: no such change")),
+    })
 }
 
 /// What `Player.OnMoneyChanged` and `Player.OnMoneyChanging` hand over about one balance.
