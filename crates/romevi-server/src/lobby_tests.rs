@@ -4,9 +4,20 @@
 use super::*;
 use romevi_session::parse_snapshot;
 
-fn bind(capacity: usize) -> Server { todo!("B-b §11.1 bind") }
+/// An open server on this PC (no accounts, no key) with `capacity` slots.
+fn bind(capacity: usize) -> Server {
+    Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity,
+        key: String::new(),
+    })
+    .unwrap_or_else(|error| panic!("a server of {capacity}: {error}"))
+}
 
-fn join<'a>(shared: &'a Shared, frame: &str) -> Result<Member<'a>, Error> { todo!("B-b §11.2 join") }
+/// `JOIN`, keeping only the seat (not its token).
+fn join<'a>(shared: &'a Shared, frame: &str) -> Result<Member<'a>, Error> {
+    shared.join(frame).map(|(member, _)| member)
+}
 
 /// A full sync: a pose at `x`, with `combat` when given.
 fn sync_with(epoch: u64, sequence: u32, x: f32, combat: Option<(u16, u16)>) -> Vec<u8> {
@@ -39,7 +50,10 @@ fn sync_with(epoch: u64, sequence: u32, x: f32, combat: Option<(u16, u16)>) -> V
     .encode(None)
 }
 
-fn sync(epoch: u64, sequence: u32, x: f32) -> Vec<u8> { todo!("B-b §11.3 sync") }
+/// A full sync: a pose at `x`, out of any fight.
+fn sync(epoch: u64, sequence: u32, x: f32) -> Vec<u8> {
+    sync_with(epoch, sequence, x, None)
+}
 
 /// Send a sync as `member`; the view it is answered with.
 fn send(shared: &Shared, member: &Member<'_>, bytes: &[u8]) -> romevi_session::state::View {
@@ -347,4 +361,455 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
     heard_one(&listener, "romevi:armour");
     drop(listener);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn other_protocol_versions_roles_and_story_frames_are_refused() {
+    let server = bind(4);
+    let shared = &server.shared;
+    let member = join(shared, &format!("JOIN {VERSION} guest first -")).expect("first");
+    for version in (3..=17).chain([19]) {
+        assert!(
+            matches!(
+                join(shared, &format!("JOIN {version} guest other -")),
+                Err(Error::Version)
+            ),
+            "{version}"
+        );
+    }
+    let token = "0123456789abcdef".repeat(2);
+    assert!(matches!(
+        shared.resume(&format!("RESUME 4 {token}")),
+        Err(Error::Version)
+    ));
+    assert!(matches!(
+        join(shared, &format!("JOIN {VERSION} host other -")),
+        Err(Error::BadFrame)
+    ));
+    // The story requests of old protocols are gone.
+    for frame in ["STORY duo 32 4", "OBSERVE 1 jason", "PROGRESS 1 1"] {
+        assert!(
+            matches!(shared.request(&member, frame), Err(Error::BadFrame)),
+            "{frame}"
+        );
+    }
+    let roster = shared.state(None).expect("roster");
+    assert!(roster.starts_with("STATE free-roam "), "{roster}");
+    assert_eq!(parse_snapshot(&roster).expect("parsed").capacity, 4);
+}
+
+#[test]
+fn a_seat_survives_a_dropped_connection_for_the_grace_time() {
+    let server = bind(4);
+    let shared = &server.shared;
+    let (first, token) = shared
+        .join(&format!("JOIN {VERSION} guest first -"))
+        .expect("first");
+    let other = join(shared, &format!("JOIN {VERSION} guest other -")).expect("other");
+    let before = parse_snapshot(&shared.state(None).unwrap()).unwrap();
+    let listed = |id: PlayerId| {
+        parse_snapshot(&shared.state(None).unwrap())
+            .unwrap()
+            .players
+            .iter()
+            .any(|player| player.id == id)
+    };
+    let id = first.id;
+    drop(first);
+    assert!(listed(id));
+
+    // Only the seat's own token takes it back, and only in this protocol.
+    let unknown = "f".repeat(32);
+    assert!(matches!(
+        shared.resume(&format!("RESUME {VERSION} {unknown}")),
+        Err(Error::Key)
+    ));
+    assert!(matches!(
+        shared.resume(&format!("RESUME {VERSION} not-a-token")),
+        Err(Error::BadFrame)
+    ));
+    assert!(matches!(
+        shared.resume(&format!("RESUME 4 {token}")),
+        Err(Error::Version)
+    ));
+    let (back, renewed) = shared
+        .resume(&format!("RESUME {VERSION} {token}"))
+        .expect("taken back");
+    assert_eq!(back.id, id);
+    assert_ne!(renewed, token);
+    assert_eq!(
+        parse_snapshot(&shared.state(None).unwrap())
+            .unwrap()
+            .world_epoch,
+        before.world_epoch
+    );
+    assert!(matches!(
+        shared.resume(&format!("RESUME {VERSION} {token}")),
+        Err(Error::Key)
+    ));
+
+    // Taken over while the previous member still holds it.
+    let (newest, _) = shared
+        .resume(&format!("RESUME {VERSION} {renewed}"))
+        .expect("taken over");
+    let holder = || shared.lobby.lock().unwrap().seats[&id].connection;
+    assert_ne!(holder(), back.connection);
+    assert_eq!(holder(), newest.connection);
+    drop(back);
+    assert!(listed(id));
+
+    // Gone past the grace time: the next request's look at the lobby frees the seat.
+    drop(newest);
+    shared.lobby.lock().unwrap().rewind_departures(GRACE);
+    shared.request(&other, "POLL").expect("poll");
+    assert!(!listed(id));
+
+    // And the resource thread's tick does the same.
+    let other_id = other.id;
+    drop(other);
+    assert!(listed(other_id));
+    {
+        let mut lobby = shared.lobby.lock().unwrap();
+        lobby.rewind_departures(GRACE);
+        lobby.expire(Instant::now());
+    }
+    assert!(!listed(other_id));
+}
+
+#[test]
+fn a_dropped_seat_is_kept_for_the_whole_reconnect_window() {
+    assert_eq!(GRACE, romevi_session::RECONNECT_WINDOW);
+    let server = bind(2);
+    let shared = &server.shared;
+    let (member, token) = shared
+        .join(&format!("JOIN {VERSION} guest player -"))
+        .expect("joined");
+    let id = member.id;
+    drop(member);
+    shared
+        .lobby
+        .lock()
+        .unwrap()
+        .rewind_departures(romevi_session::RECONNECT_WINDOW - Duration::from_secs(1));
+    let (back, token) = shared
+        .resume(&format!("RESUME {VERSION} {token}"))
+        .expect("within the window");
+    assert_eq!(back.id, id);
+    drop(back);
+    shared
+        .lobby
+        .lock()
+        .unwrap()
+        .rewind_departures(romevi_session::RECONNECT_WINDOW);
+    assert!(matches!(
+        shared.resume(&format!("RESUME {VERSION} {token}")),
+        Err(Error::Key)
+    ));
+}
+
+#[test]
+fn members_get_checked_motion_and_only_nearby_players() {
+    let server = bind(4);
+    let shared = &server.shared;
+    let near = join(shared, &format!("JOIN {VERSION} guest near -")).expect("near");
+    let far = join(shared, &format!("JOIN {VERSION} guest far -")).expect("far");
+    let other = join(shared, &format!("JOIN {VERSION} guest other -")).expect("other");
+    let epoch = parse_snapshot(&shared.state(None).unwrap())
+        .unwrap()
+        .world_epoch;
+    for (member, x) in [(&near, 0.0), (&far, 500.0), (&other, 50.0)] {
+        shared
+            .request(member, &format!("LOADED {epoch} {FREE_ROAM}"))
+            .expect("loaded");
+        send(shared, member, &sync(epoch, 1, x));
+    }
+    // Whom a view shows with a pose, by name.
+    let names = |view: romevi_session::state::View| -> Vec<String> {
+        let lobby = shared.lobby.lock().unwrap();
+        view.players
+            .iter()
+            .filter(|(_, sample)| sample.is_some())
+            .map(|(id, _)| lobby.players[id].name.clone())
+            .collect()
+    };
+    let seen = |member: &Member<'_>, x: f32| names(send(shared, member, &sync(epoch, 2, x)));
+    assert_eq!(seen(&near, 0.0), ["other"]);
+    assert!(seen(&far, 500.0).is_empty());
+    assert_eq!(seen(&other, 50.0), ["near"]);
+
+    // An impossible jump is not kept.
+    send(shared, &near, &sync(epoch, 3, 5000.0));
+    assert_eq!(positions(shared), [0.0, 500.0, 50.0]);
+
+    // A game that has not reported the world sees nobody.
+    let late = join(shared, &format!("JOIN {VERSION} guest late -")).expect("late");
+    assert!(send(shared, &late, &sync(epoch, 1, 0.0)).players.is_empty());
+
+    // The roster names everyone and carries no state.
+    let roster = parse_snapshot(&shared.state(None).unwrap()).unwrap();
+    assert_eq!(roster.players.len(), 4);
+    assert!(roster.players.iter().all(|player| player.motion.is_none()));
+}
+
+#[test]
+fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
+    let server = bind(4);
+    let shared = &server.shared;
+    // Without accounts a ticket proves nothing and is not looked at.
+    let _early = join(shared, &format!("JOIN {VERSION} guest early - t1.1.1.00"))
+        .expect("not checked without accounts");
+    server.set_accounts(
+        auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys())
+            .expect("accounts"),
+    );
+    let store = shared.accounts.get().expect("accounts on").store();
+    let profile = store
+        .sign_in("account-autumn", "Autumn Leaf", 0)
+        .expect("profile");
+    let key = store.ticket_key().expect("key");
+    let member = join(
+        shared,
+        &format!(
+            "JOIN {VERSION} guest framed - {}",
+            key.issue(profile.id, u64::MAX / 2)
+        ),
+    )
+    .expect("signed in");
+    {
+        let lobby = shared.lobby.lock().unwrap();
+        assert_eq!(lobby.players[&member.id].name, "Autumn_Leaf");
+        assert_eq!(lobby.seats[&member.id].profile, Some(profile.id));
+    }
+    let expired = key.issue(profile.id, 1);
+    for ticket in [expired.as_str(), "t1.4d.ffffffff.00", "nonsense"] {
+        assert!(
+            matches!(
+                join(shared, &format!("JOIN {VERSION} guest late - {ticket}")),
+                Err(Error::Ticket)
+            ),
+            "{ticket}"
+        );
+    }
+    join(shared, &format!("JOIN {VERSION} guest plain -")).expect("no ticket");
+}
+
+#[test]
+fn keys_match_only_when_every_byte_does() {
+    assert!(key_matches("a-key-of-sixteen", "a-key-of-sixteen"));
+    assert!(key_matches("", ""));
+    for other in ["b-key-of-sixteen", "a-key-oF-sixteen", "a-key-of-sixteeN"] {
+        assert!(!key_matches("a-key-of-sixteen", other), "{other}");
+    }
+    assert!(!key_matches("a-key-of-sixteen", "a-key-of-sixtee"));
+    assert!(!key_matches("a-key-of-sixteen", "a-key-of-sixteen!"));
+    assert!(!key_matches("", "x"));
+}
+
+#[test]
+fn a_dropped_seat_without_a_live_lease_is_freed_at_once() {
+    let server = bind(4);
+    server.require_launcher();
+    let shared = &server.shared;
+    let leased = |name: &str| {
+        let lease = shared.launchers.issue(None).expect("a lease");
+        join(shared, &format!("JOIN {VERSION} guest {name} - {lease}")).expect(name)
+    };
+    let kept = leased("kept");
+    let gone = leased("gone");
+    let (kept_id, gone_id) = (kept.id, gone.id);
+    // Its launcher's lease is no longer one the server knows.
+    shared
+        .lobby
+        .lock()
+        .unwrap()
+        .seats
+        .get_mut(&gone_id)
+        .unwrap()
+        .launcher = Some(format!("l1.{}", "0".repeat(64)));
+    drop(gone);
+    drop(kept);
+    let lobby = shared.lobby.lock().unwrap();
+    assert!(!lobby.seats.contains_key(&gone_id));
+    assert!(!lobby.players.contains_key(&gone_id));
+    let seat = &lobby.seats[&kept_id];
+    assert!(seat.left.is_some());
+    assert_eq!(seat.connection, 0);
+}
+
+#[test]
+fn a_join_takes_a_lease_alone_or_after_a_ticket_and_nothing_more() {
+    let server = bind(4);
+    server.require_launcher();
+    let shared = &server.shared;
+    let lease = || shared.launchers.issue(None).expect("a lease");
+    let first = lease();
+    assert!(first.starts_with("l1."), "{first}");
+    let alone =
+        join(shared, &format!("JOIN {VERSION} guest alone - {first}")).expect("a lease alone");
+    let second = lease();
+    let after = join(
+        shared,
+        &format!("JOIN {VERSION} guest after - t1.1.1.00 {second}"),
+    )
+    .expect("a ticket, then a lease");
+    {
+        let lobby = shared.lobby.lock().unwrap();
+        assert_eq!(
+            lobby.seats[&alone.id].launcher.as_deref(),
+            Some(first.as_str())
+        );
+        assert_eq!(
+            lobby.seats[&after.id].launcher.as_deref(),
+            Some(second.as_str())
+        );
+    }
+    let third = lease();
+    for frame in [
+        format!("JOIN {VERSION} guest extra - t1.1.1.00 {third} more"),
+        format!("JOIN {VERSION} guest extra - {third} more"),
+    ] {
+        assert!(
+            matches!(join(shared, &frame), Err(Error::BadFrame)),
+            "{frame}"
+        );
+    }
+    // No lease, no seat.
+    assert!(matches!(
+        join(shared, &format!("JOIN {VERSION} guest bare -")),
+        Err(Error::Launcher)
+    ));
+}
+
+#[test]
+fn a_join_needs_the_key_a_profile_of_its_own_and_room() {
+    let key = "a-key-of-sixteen";
+    let server = Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 2,
+        key: key.into(),
+    })
+    .expect("a server with a key");
+    let shared = &server.shared;
+    for wrong in ["-", "a-key-of-sixteeN"] {
+        assert!(
+            matches!(
+                join(shared, &format!("JOIN {VERSION} guest a {wrong}")),
+                Err(Error::Key)
+            ),
+            "{wrong}"
+        );
+    }
+    // One seat a profile.
+    server.set_accounts(
+        auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys())
+            .expect("accounts"),
+    );
+    let store = shared.accounts.get().expect("accounts on").store();
+    let profile = store.sign_in("account-twice", "Twice", 0).expect("profile");
+    let ticket = store
+        .ticket_key()
+        .expect("key")
+        .issue(profile.id, u64::MAX / 2);
+    let first = join(shared, &format!("JOIN {VERSION} guest a {key} {ticket}")).expect("the key");
+    assert!(matches!(
+        join(shared, &format!("JOIN {VERSION} guest b {key} {ticket}")),
+        Err(Error::Ticket)
+    ));
+    let second = join(shared, &format!("JOIN {VERSION} guest b {key}")).expect("room for two");
+    assert_eq!((first.id.get(), second.id.get()), (1, 2));
+    // A full server refuses before an id is used.
+    assert!(matches!(
+        join(shared, &format!("JOIN {VERSION} guest c {key}")),
+        Err(Error::Full)
+    ));
+    let freed = second.id;
+    drop(second);
+    shared.lobby.lock().unwrap().remove(freed);
+    let third = join(shared, &format!("JOIN {VERSION} guest c {key}")).expect("a free seat");
+    assert_eq!(third.id.get(), 3);
+}
+
+#[test]
+fn a_report_of_an_older_world_is_answered_and_changes_nothing() {
+    let server = bind(2);
+    let shared = &server.shared;
+    let member = join(shared, &format!("JOIN {VERSION} guest player -")).expect("joined");
+    shared.lobby.lock().unwrap().world_epoch = 2;
+    let loaded = || shared.lobby.lock().unwrap().seats[&member.id].loaded;
+    assert_eq!(
+        shared
+            .request(&member, &format!("LOADED 1 {FREE_ROAM}"))
+            .expect("an older world"),
+        "OK"
+    );
+    assert_eq!(loaded(), None);
+    assert_eq!(
+        shared
+            .request(&member, &format!("LOADED 2 {FREE_ROAM}"))
+            .expect("this world"),
+        "OK"
+    );
+    assert_eq!(loaded(), Some(2));
+}
+
+#[test]
+fn the_roster_lists_everyone_in_id_order_with_the_slots_now() {
+    let server = bind(3);
+    let shared = &server.shared;
+    let a = join(shared, &format!("JOIN {VERSION} guest a -")).expect("a");
+    let b = join(shared, &format!("JOIN {VERSION} guest b -")).expect("b");
+    let _c = join(shared, &format!("JOIN {VERSION} guest c -")).expect("c");
+    // b's connection drops: still listed, in its place.
+    drop(b);
+    assert_eq!(
+        shared.state(None).unwrap(),
+        "STATE free-roam 4 0 3 1:guest:a 2:guest:b 3:guest:c"
+    );
+    shared.capacity.store(5, Ordering::Release);
+    assert_eq!(
+        shared.state(Some(a.id)).unwrap(),
+        "STATE free-roam 4 0 5 1:guest:a 2:guest:b 3:guest:c"
+    );
+}
+
+/// A stream of `link` to the server, served on a thread of its own.
+fn open(
+    server: &Server,
+    link: &Arc<Link>,
+) -> (
+    Wire<romevi_session::memory::Pipe>,
+    thread::JoinHandle<Result<(), Error>>,
+) {
+    let (ours, theirs) = romevi_session::memory::pipe();
+    let (shared, link) = (Arc::clone(&server.shared), Arc::clone(link));
+    let side = thread::spawn(move || shared.serve_wire(Wire::over(theirs)?, &link));
+    (Wire::over(ours).unwrap(), side)
+}
+
+#[test]
+fn a_blob_piece_starts_at_most_at_the_end_of_its_file() {
+    let server = bind(2);
+    let link = Arc::new(Link::new(None));
+    let (mut control, _session) = open(&server, &link);
+    control
+        .write(&format!("JOIN {VERSION} {PLAYER_ROLE} reader -"))
+        .unwrap();
+    assert!(control.read().unwrap().starts_with("JOINED "));
+    let bytes = vec![7u8; 100];
+    let name = romevi_session::resource::hash(&bytes);
+    {
+        let mut blobs = server.shared.blobs.write().unwrap();
+        let mut all = (**blobs).clone();
+        all.insert(name.clone(), Arc::new(bytes));
+        *blobs = Arc::new(all);
+    }
+    let (mut files, _serving) = open(&server, &link);
+    files.write(&format!("FILES {VERSION}")).unwrap();
+    assert_eq!(files.read().unwrap(), "FILES");
+    files.write(&format!("BLOB {name} 101")).unwrap();
+    assert_eq!(files.read().unwrap(), "ERROR frame");
+    files.write(&format!("BLOB {name} 100")).unwrap();
+    assert_eq!(files.read().unwrap(), "DATA 0");
+    files.write(&format!("BLOB {name} 90")).unwrap();
+    assert_eq!(files.read_data().unwrap(), [7u8; 10]);
 }
