@@ -8,24 +8,6 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-api/src/classes/check.rs"
-what = "fn check_classes"
-size = 139
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/classes/check.rs"
-what = "fn check_record"
-size = 131
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-api/src/classes/members.rs"
-what = "fn add_members"
-size = 114
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-api/src/example_check/check.rs"
 what = "fn field"
 size = 108
