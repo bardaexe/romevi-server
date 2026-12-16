@@ -9,7 +9,18 @@ use romevi_session::resource::{ResourceInfo, cache::CachedResource};
 use serde_json::json;
 use std::time::Duration;
 
-fn bundle(name: &str, script: &str) -> CachedResource { todo!("B-g §10.1 bundle") }
+fn bundle(name: &str, script: &str) -> CachedResource {
+    CachedResource {
+        info: ResourceInfo {
+            name: name.into(),
+            version_hash: String::new(),
+        },
+        files: BTreeMap::from([
+            ("manifest.lua".to_owned(), b"script 'server.lua'".to_vec()),
+            ("server.lua".to_owned(), script.as_bytes().to_vec()),
+        ]),
+    }
+}
 
 /// A game whose natives answer from a list (`PLAYER_PED_ID` is entity 7, `GET_ENTITY_HEALTH` 150,
 /// every model is valid and loaded) and which notes what was called.

@@ -1,17 +1,19 @@
-[package] # B-g stub
+[package]
 name = "romevi-script"
 description = "Sandboxed Lua 5.4 resources for ROME VI clients and servers"
-version.workspace = true # B-g stub
-edition.workspace = true # B-g stub
-rust-version.workspace = true # B-g stub
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 license = "LicenseRef-ROMEVI-1.0"
-publish.workspace = true # B-g stub
-[dependencies] # B-g stub
+publish.workspace = true
+
+[dependencies]
 romevi-session = { path = "../romevi-session" }
-mlua = { version = "0.11", features = ["lua54", "vendored", "serialize", "send"] } # B-g stub
-serde = { version = "1", features = ["derive"] } # B-g stub
-serde_json = "1" # B-g stub
-thiserror.workspace = true # B-g stub
+mlua = { version = "0.11", features = ["lua54", "vendored", "serialize", "send"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror.workspace = true
 ureq = "3"
-[lints] # B-g stub
-workspace = true # B-g stub
+
+[lints]
+workspace = true

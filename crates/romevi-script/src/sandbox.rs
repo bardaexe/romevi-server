@@ -1,17 +1,143 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState}; // B-g stub
+//! The Lua state every resource runs in: Lua 5.4 with its safe libraries only, a memory limit,
+//! and an instruction budget no script can get around.
+use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
-pub const MEMORY_LIMIT: usize = 16 << 20; // B-g §2.1 MEMORY_LIMIT
-pub const INSTRUCTIONS: usize = 100000; // B-g §2.1 INSTRUCTIONS
-#[derive(Clone)] pub struct Sandbox { pub lua: Lua, budget: Arc<AtomicUsize>, exhausted: Option<Arc<AtomicBool>> } // B-g §2.2 Sandbox
-impl Sandbox { // B-g stub
-    pub fn new() -> mlua::Result<Self> { todo!("B-g §2.3 new") }
-    pub fn with_budget(budget: Arc<AtomicUsize>) -> mlua::Result<Self> { todo!("B-g §2.4 with_budget") }
+
+/// The memory one resource's Lua state may use.
+pub const MEMORY_LIMIT: usize = 16 * 1024 * 1024;
+/// The Lua instructions one run of a thread (one resume) may execute.
+pub const INSTRUCTIONS: usize = 100_000;
+
+/// The budget is charged this many instructions at a time; a counter below it is spent.
+const STEP: usize = 1000;
+
+/// What a run that used its whole budget fails with. `ingame/mod.rs`, `failure.rs`,
+/// `manifest.rs` and `exports.rs` look for these words.
+const LIMIT: &str = "resource instruction limit";
+
+/// The globals of Lua's base library a resource must not have: they load code, or reach the
+/// collector.
+const REMOVED: [&str; 8] = [
+    "io",
+    "debug",
+    "package",
+    "require",
+    "dofile",
+    "loadfile",
+    "load",
+    "collectgarbage",
+];
+
+/// Once a run is out of instructions, a script must not catch that and go on. The hook raises
+/// an error wherever the script is (a forced yield is lost where Lua cannot yield, inside a
+/// callback of a C function such as `table.sort`'s comparator, and the loop would go on), and
+/// these wrappers take over from anything that catches errors: while the budget is spent they
+/// yield the coroutine where it can yield, else raise the error again, so the run unwinds to
+/// the host whatever the script wrapped around it.
+const GUARDS: &str = r#"
+local spent, error, isyieldable, yield, pcall, xpcall, resume, close, wrap = ...
+local function guard(...)
+    if spent() then
+        if isyieldable() then yield() end
+        error('resource instruction limit', 0)
+    end
+    return ...
+end
+_G.pcall = function(...) return guard(pcall(...)) end
+_G.xpcall = function(...) return guard(xpcall(...)) end
+coroutine.resume = function(...) return guard(resume(...)) end
+coroutine.close = function(...) return guard(close(...)) end
+coroutine.wrap = function(...)
+    local wrapped = wrap(...)
+    return function(...) return guard(wrapped(...)) end
+end
+"#;
+
+#[derive(Clone)]
+pub struct Sandbox {
+    pub lua: Lua,
+    /// What is left of the current run's instructions; shared by every resource of a runtime.
+    budget: Arc<AtomicUsize>,
+    /// Set in a player's game only ([`Sandbox::for_game`]): the state ran out of memory.
+    exhausted: Option<Arc<AtomicBool>>,
+}
+
+impl Sandbox {
+    /// A sandbox on an instruction budget of its own.
+    pub fn new() -> mlua::Result<Self> {
+        Self::with_budget(Arc::new(AtomicUsize::new(INSTRUCTIONS)))
+    }
+
+    /// The sandbox of a server resource, charging `budget`.
+    pub fn with_budget(budget: Arc<AtomicUsize>) -> mlua::Result<Self> {
+        let libs = StdLib::TABLE
+            | StdLib::STRING
+            | StdLib::MATH
+            | StdLib::UTF8
+            | StdLib::COROUTINE
+            | StdLib::OS;
+        let lua = Lua::new_with(libs, LuaOptions::new())?;
+        lua.set_memory_limit(MEMORY_LIMIT)?;
+        let globals = lua.globals();
+
+        // `os` keeps the clock and nothing that reaches the machine.
+        let os: mlua::Table = globals.get("os")?;
+        let clock = lua.create_table()?;
+        for name in ["time", "clock", "date", "difftime"] {
+            clock.set(name, os.get::<mlua::Function>(name)?)?;
+        }
+        globals.set("os", clock)?;
+        for name in REMOVED {
+            globals.set(name, mlua::Nil)?;
+        }
+        globals
+            .get::<mlua::Table>("string")?
+            .set("dump", mlua::Nil)?;
+
+        let counter = Arc::clone(&budget);
+        let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
+        let coroutine: mlua::Table = globals.get("coroutine")?;
+        lua.load(GUARDS).set_name("=api/sandbox").call::<()>((
+            spent,
+            globals.get::<mlua::Function>("error")?,
+            coroutine.get::<mlua::Function>("isyieldable")?,
+            coroutine.get::<mlua::Function>("yield")?,
+            globals.get::<mlua::Function>("pcall")?,
+            globals.get::<mlua::Function>("xpcall")?,
+            coroutine.get::<mlua::Function>("resume")?,
+            coroutine.get::<mlua::Function>("close")?,
+            coroutine.get::<mlua::Function>("wrap")?,
+        ))?;
+
+        // Every thread made afterwards, and every coroutine those make, inherits the hook.
+        let counter = Arc::clone(&budget);
+        lua.set_global_hook(
+            HookTriggers::new().every_nth_instruction(STEP as u32),
+            move |_, _| {
+                let charged = counter
+                    .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                        left.checked_sub(STEP)
+                    })
+                    .is_ok();
+                if charged {
+                    Ok(VmState::Continue)
+                } else {
+                    Err(mlua::Error::runtime(LIMIT))
+                }
+            },
+        )?;
+        Ok(Self {
+            lua,
+            budget,
+            exhausted: None,
+        })
+    }
     /// The sandbox for a server's code in a player's game. Servers are not trusted there:
     /// on top of [`Sandbox::with_budget`] it has no `os` at all; string patterns are matched by
     /// a matcher whose every step counts against the instruction budget (`crate::pattern`),
@@ -67,9 +193,46 @@ impl Sandbox { // B-g stub
         Ok(sandbox)
     }
 
-    pub fn resume(&self, thread: &Thread, args: mlua::MultiValue) -> mlua::Result<mlua::MultiValue> { todo!("B-g §2.5 resume") }
-    pub fn exec(&self, bytes: &[u8], name: &str) -> mlua::Result<()> { todo!("B-g §2.6 exec") }
-} // B-g stub
+    /// One run of `thread`, on a full instruction budget.
+    pub fn resume(
+        &self,
+        thread: &Thread,
+        args: mlua::MultiValue,
+    ) -> mlua::Result<mlua::MultiValue> {
+        self.budget.store(INSTRUCTIONS, Ordering::Relaxed);
+        let result = thread.resume::<mlua::MultiValue>(args);
+        // Whatever the thread made of it (it may have caught the error), a spent budget ends it.
+        if self.budget.load(Ordering::Relaxed) < STEP {
+            return Err(mlua::Error::runtime(LIMIT));
+        }
+        if let Some(exhausted) = &self.exhausted
+            && exhausted.swap(false, Ordering::Relaxed)
+        {
+            // The thread is not resumed again: what it held can go now.
+            self.lua.gc_collect()?;
+            return Err(mlua::Error::MemoryError(
+                "the resource used all of its memory".to_owned(),
+            ));
+        }
+        result
+    }
+
+    /// Run `bytes` (Lua source; bytecode is refused) to the end as a new thread.
+    pub fn exec(&self, bytes: &[u8], name: &str) -> mlua::Result<()> {
+        let function = self
+            .lua
+            .load(bytes)
+            .set_mode(mlua::ChunkMode::Text)
+            .set_name(name)
+            .into_function()?;
+        let thread = self.lua.create_thread(function)?;
+        self.resume(&thread, mlua::MultiValue::new())?;
+        if thread.status() == mlua::ThreadStatus::Resumable {
+            return Err(mlua::Error::runtime("top-level code cannot yield"));
+        }
+        Ok(())
+    }
+}
 
 #[cfg(test)]
 mod tests {

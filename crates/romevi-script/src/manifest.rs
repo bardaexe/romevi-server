@@ -4,7 +4,8 @@
 //! `manifest.lua`: a resource's scripts, files, dependencies and page, and words about it for
 //! people. Eight keys (docs/design/SCRIPT-API.md, 6); any other is an error that names it and its
 //! line.
-use crate::sandbox::Sandbox; // B-g stub
+use crate::sandbox::Sandbox;
+use mlua::{Lua, Value};
 use romevi_session::resource::{check_name, check_path, ui};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -15,7 +16,41 @@ use std::{
 /// The file every resource has.
 pub const FILE: &str = "manifest.lua";
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)] pub struct Manifest { pub scripts: Vec<String>, pub files: Vec<String>, pub dependencies: Vec<String>, #[serde(default)] pub ui_page: Option<String>, #[serde(default)] pub ui_files: Vec<String>, #[serde(default)] pub ui_sites: Vec<String>, #[serde(default)] pub description: Option<String>, #[serde(default)] pub author: Option<String>, #[serde(default)] pub version: Option<String>, #[serde(default, skip)] pub notes: Vec<String> } // B-g §5.1 Manifest
+/// What a resource's `manifest.lua` lists.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Manifest {
+    /// Lua scripts, run on the server in this order when the resource starts.
+    pub scripts: Vec<String>,
+    /// Data files the scripts may read.
+    pub files: Vec<String>,
+    /// Resources that must run first.
+    pub dependencies: Vec<String>,
+    /// The page (NUI): an HTML file shown over the game.
+    #[serde(default)]
+    pub ui_page: Option<String>,
+    /// With a page: every `files` entry as written, patterns included; the server expands them.
+    #[serde(default)]
+    pub ui_files: Vec<String>,
+    /// With a page: the sites on the web it may reach, as `ui::check_site` keeps them.
+    #[serde(default)]
+    pub ui_sites: Vec<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub version: Option<String>,
+    /// Lines that were read but do nothing, each saying where and why.
+    #[serde(default, skip)]
+    pub notes: Vec<String>,
+}
+
+/// The most entries one call of a list key takes.
+const ENTRIES: usize = 64;
+/// The most scripts and data files of a resource; the manifest is the 64th file.
+const FILES: usize = 63;
+/// The longest description, author or version, in characters.
+const TEXT: usize = 200;
 
 /// Why a manifest cannot be used: the line, when known, and what is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -209,8 +244,246 @@ fn located(error: &mlua::Error) -> ManifestError {
         return ManifestError::new(Some(line), message);
     }
     ManifestError::new(None, text)
-} // B-g stub
-impl Manifest { // B-g stub
+}
+
+/// The reading the key functions of one manifest share.
+type Shared = Arc<Mutex<Reading>>;
+
+fn locked(reading: &Shared) -> mlua::Result<std::sync::MutexGuard<'_, Reading>> {
+    reading
+        .lock()
+        .map_err(|error| mlua::Error::runtime(error.to_string()))
+}
+
+/// Record `message` at `line` as why the manifest cannot be used (the first such stays), and
+/// give the error that stops the chunk there.
+fn refuse(reading: &Shared, line: Option<usize>, message: String) -> mlua::Error {
+    let error = ManifestError::new(line, message);
+    let raised = mlua::Error::runtime(error.to_string());
+    if let Ok(mut reading) = reading.lock() {
+        reading.failure.get_or_insert(error);
+    }
+    raised
+}
+
+/// The entries of a table's sequence: 1, 2, ... up to the first nil.
+fn sequence(table: &mlua::Table) -> mlua::Result<Vec<Value>> {
+    let mut entries = Vec::new();
+    for index in 1.. {
+        let entry: Value = table.raw_get(index)?;
+        if entry.is_nil() {
+            break;
+        }
+        entries.push(entry);
+    }
+    Ok(entries)
+}
+
+/// One key function of the manifest: `check` turns its argument into a change of the reading,
+/// or the words of a refusal.
+fn key(
+    lua: &Lua,
+    reading: &Shared,
+    name: &'static str,
+    check: impl Fn(&mut Reading, Option<usize>, &Value) -> mlua::Result<Result<(), String>>
+    + Send
+    + 'static,
+) -> mlua::Result<()> {
+    let shared = Arc::clone(reading);
+    let function = lua.create_function(move |lua, value: Value| {
+        let at = line(lua);
+        let outcome = check(&mut *locked(&shared)?, at, &value)?;
+        outcome.map_err(|message| refuse(&shared, at, message))
+    })?;
+    lua.globals().set(name, function)
+}
+
+/// A list key's entries: one name, or a table of names.
+fn names(plural: &str, singular: &str, value: &Value) -> mlua::Result<Result<Vec<String>, String>> {
+    let entries = match value {
+        Value::String(text) => return Ok(Ok(vec![text.to_string_lossy()])),
+        Value::Table(table) => sequence(table)?,
+        other => {
+            let example = if plural == "dependencies" {
+                "other"
+            } else {
+                "file.lua"
+            };
+            return Ok(Err(format!(
+                "`{singular}` takes a quoted name ('{example}') or a list ({{ 'a', 'b' }}), not {}",
+                kind(other)
+            )));
+        }
+    };
+    if entries.len() > ENTRIES {
+        return Ok(Err(format!(
+            "`{plural}` lists {} entries at once; at most {ENTRIES}",
+            entries.len()
+        )));
+    }
+    let mut names = Vec::with_capacity(entries.len());
+    for (index, entry) in entries.iter().enumerate() {
+        match entry {
+            Value::String(text) => names.push(text.to_string_lossy()),
+            other => {
+                return Ok(Err(format!(
+                    "`{plural}` entry {} is {}, not a quoted name",
+                    index + 1,
+                    kind(other)
+                )));
+            }
+        }
+    }
+    Ok(Ok(names))
+}
+
+/// The key functions, and an error for every other name the manifest reads.
+fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    for (plural, singular) in LISTS {
+        for name in [plural, singular] {
+            key(lua, reading, name, move |reading, at, value| {
+                let entries = match names(plural, singular, value)? {
+                    Ok(entries) => entries,
+                    Err(why) => return Ok(Err(why)),
+                };
+                for entry in entries {
+                    if plural == "files" {
+                        // Every entry may be a page's file; only some are the scripts' data.
+                        if let Err(why) = check_page_file(&entry) {
+                            return Ok(Err(why));
+                        }
+                        reading.ui_files.push(entry.clone());
+                        if let Err(why) = check(plural, &entry) {
+                            reading
+                                .page_only
+                                .get_or_insert_with(|| ManifestError::new(at, why));
+                            continue;
+                        }
+                    } else if let Err(why) = check(plural, &entry) {
+                        return Ok(Err(why));
+                    }
+                    reading.lists.entry(plural).or_default().push(entry);
+                }
+                Ok(Ok(()))
+            })?;
+        }
+    }
+    for name in TEXTS {
+        key(lua, reading, name, move |reading, _, value| {
+            let Value::String(text) = value else {
+                return Ok(Err(format!(
+                    "`{name}` takes quoted text ('...'), not {}",
+                    kind(value)
+                )));
+            };
+            let text = text.to_string_lossy();
+            if text.chars().count() > TEXT || text.chars().any(char::is_control) {
+                return Ok(Err(format!(
+                    "`{name}` is one line of at most {TEXT} characters"
+                )));
+            }
+            reading.texts.insert(name, text);
+            Ok(Ok(()))
+        })?;
+    }
+    key(lua, reading, "ui_page", |reading, at, value| {
+        let Value::String(path) = value else {
+            return Ok(Err(format!(
+                "`ui_page` takes a quoted file name ('ui/index.html'), not {}",
+                kind(value)
+            )));
+        };
+        let path = path.to_string_lossy();
+        if path.contains("://") {
+            return Ok(Err(format!(
+                "`ui_page` is `{path}`: a page on the web cannot be a resource's page; ship the \
+                 page's files with the resource"
+            )));
+        }
+        if reading.page.is_some() {
+            return Ok(Err(
+                "`ui_page` is set twice; a resource has one page".to_owned()
+            ));
+        }
+        if let Err(why) = ui::check_path(&path) {
+            return Ok(Err(format!("in `ui_page`, {why}")));
+        }
+        reading.page = Some((path, at));
+        Ok(Ok(()))
+    })?;
+    for name in ["ui_sites", "ui_site"] {
+        key(lua, reading, name, move |reading, at, value| {
+            let given = match value {
+                Value::String(site) => vec![site.to_string_lossy()],
+                Value::Table(table) => {
+                    let mut sites = Vec::new();
+                    for entry in sequence(table)? {
+                        match entry {
+                            Value::String(site) => sites.push(site.to_string_lossy()),
+                            other => {
+                                return Ok(Err(format!(
+                                    "`{name}` lists sites in quotes, not {}",
+                                    kind(&other)
+                                )));
+                            }
+                        }
+                    }
+                    sites
+                }
+                other => {
+                    return Ok(Err(format!(
+                        "`{name}` takes sites in quotes ({{ 'https://cdn.example.com' }}), not {}",
+                        kind(other)
+                    )));
+                }
+            };
+            let mut sites = Vec::with_capacity(given.len());
+            for site in given {
+                match ui::check_site(&site) {
+                    Ok(site) => sites.push(site),
+                    Err(why) => return Ok(Err(format!("in `{name}`, {why}"))),
+                }
+            }
+            if reading.sites.len() + sites.len() > ui::MAX_SITES {
+                return Ok(Err(format!(
+                    "a page reaches at most {} sites",
+                    ui::MAX_SITES
+                )));
+            }
+            if reading.sites_at.is_none() {
+                reading.sites_at = at;
+            }
+            for site in sites {
+                if !reading.sites.contains(&site) {
+                    reading.sites.push(site);
+                }
+            }
+            Ok(Ok(()))
+        })?;
+    }
+    // Lua's own functions are globals already; any other name read is not a key.
+    let shared = Arc::clone(reading);
+    let unknown =
+        lua.create_function(move |lua, (_, name): (Value, Value)| -> mlua::Result<()> {
+            let at = line(lua);
+            let message = match &name {
+                Value::String(text) => {
+                    let key = text.to_string_lossy();
+                    gone(&key).unwrap_or_else(|| match near(&key, KEYS) {
+                        Some(close) => format!("unknown key '{key}' (did you mean '{close}'?)"),
+                        None => format!("unknown key '{key}'"),
+                    })
+                }
+                other => format!("unknown key '{}'", kind(other)),
+            };
+            Err(refuse(&shared, at, message))
+        })?;
+    let meta = lua.create_table()?;
+    meta.set("__index", unknown)?;
+    lua.globals().set_metatable(Some(meta))
+}
+
+impl Manifest {
     pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
         Self::read(bytes).map_err(|error| match error {
             Read::Manifest(error) => error,
@@ -220,8 +493,61 @@ impl Manifest { // B-g stub
         })
     }
 
-    fn read(bytes: &[u8]) -> Result<Self, Read> { todo!("B-g §5.3 read") }
-} // B-g stub
+    fn read(bytes: &[u8]) -> Result<Self, Read> {
+        let sandbox = Sandbox::new()?;
+        let shared: Shared = Arc::default();
+        install(&sandbox.lua, &shared)?;
+        let run = sandbox.exec(bytes, "@manifest.lua");
+        let mut reading = std::mem::take(&mut *locked(&shared)?);
+        drop(sandbox);
+        if let Some(failure) = reading.failure.take() {
+            return Err(Read::Manifest(failure));
+        }
+        if let Err(error) = run {
+            return Err(Read::Manifest(located(&error)));
+        }
+        let (ui_page, ui_files, ui_sites) = match reading.page.take() {
+            Some((page, _)) => (Some(page), reading.ui_files, reading.sites),
+            None => {
+                if let Some(refusal) = reading.page_only.take() {
+                    return Err(Read::Manifest(refusal));
+                }
+                if !reading.sites.is_empty() {
+                    reading.notes.push(note(
+                        reading.sites_at,
+                        "`ui_sites` does nothing without `ui_page`; ignored".to_owned(),
+                    ));
+                }
+                (None, Vec::new(), Vec::new())
+            }
+        };
+        let mut list = |name: &str| reading.lists.remove(name).unwrap_or_default();
+        let (scripts, files, dependencies) = (list("scripts"), list("files"), list("dependencies"));
+        let listed = scripts.len() + files.len();
+        if listed > FILES {
+            return Err(Read::Manifest(ManifestError::new(
+                None,
+                format!(
+                    "it lists {listed} files; a resource has at most {FILES} (the manifest is the 64th)"
+                ),
+            )));
+        }
+        let mut text = |name: &str| reading.texts.remove(name);
+        let (description, author, version) = (text("description"), text("author"), text("version"));
+        Ok(Self {
+            scripts,
+            files,
+            dependencies,
+            ui_page,
+            ui_files,
+            ui_sites,
+            description,
+            author,
+            version,
+            notes: reading.notes,
+        })
+    }
+}
 
 enum Read {
     Manifest(ManifestError),

@@ -232,7 +232,22 @@ mod tests {
     use serde_json::json;
     use std::{collections::BTreeMap, time::Duration};
 
-    fn started(script: &str) -> Runtime { todo!("B-g §10.1 started") }
+    fn started(script: &str) -> Runtime {
+        let files = BTreeMap::from([
+            ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+            ("main.lua".to_owned(), script.as_bytes().to_vec()),
+        ]);
+        let bundle = CachedResource {
+            info: ResourceInfo {
+                name: "profiles".into(),
+                version_hash: version_hash(&files),
+            },
+            files,
+        };
+        let mut runtime = Runtime::new();
+        runtime.start(&bundle).unwrap();
+        runtime
+    }
 
     /// Player `id` is here, for the running resources' `Player.Get`; then the console runs `go`.
     fn go(runtime: &mut Runtime, id: u64) {

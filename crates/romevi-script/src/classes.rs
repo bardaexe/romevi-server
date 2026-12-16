@@ -144,9 +144,37 @@ pub(crate) fn waitable(lua: &Lua, thread: &Thread) -> mlua::Result<()> {
         .raw_set(thread, true)
 }
 
-pub(crate) fn delay(values: &MultiValue) -> Option<u64> { todo!("B-g §3.3 delay") }
+/// The milliseconds a thread asked to wait, from the first value it yielded: none or nil is no
+/// wait; anything but a whole number from 0 up is no valid wait.
+pub(crate) fn delay(values: &MultiValue) -> Option<u64> {
+    match values.front() {
+        None | Some(Value::Nil) => Some(0),
+        Some(Value::Integer(ms)) => u64::try_from(*ms).ok(),
+        Some(Value::Number(ms)) if *ms >= 0.0 && ms.fract() == 0.0 && *ms < u64::MAX as f64 => {
+            Some(*ms as u64)
+        }
+        _ => None,
+    }
+}
 
-pub(crate) fn keep_waiting(state: &Arc<Mutex<State>>, thread: Thread, values: &MultiValue) -> mlua::Result<()> { todo!("B-g §3.4 keep_waiting") }
+/// A thread that yielded `values` waits as a task of the resource.
+pub(crate) fn keep_waiting(
+    state: &Arc<Mutex<State>>,
+    thread: Thread,
+    values: &MultiValue,
+) -> mlua::Result<()> {
+    let ms = delay(values)
+        .ok_or_else(|| mlua::Error::runtime("Wait requires nonnegative integer milliseconds"))?;
+    let mut state = lock(state)?;
+    if state.tasks.len() >= THREADS {
+        return Err(mlua::Error::runtime(
+            "thread limit: a resource has at most 128 threads, waiting handlers and timers included",
+        ));
+    }
+    let due = state.now.saturating_add(Duration::from_millis(ms));
+    state.tasks.push(Task { thread, due });
+    Ok(())
+}
 
 /// Where a script called an API function from: the first frame that is not one of the API's own
 /// files, as `resource/file.lua:3: `; empty when there is none.

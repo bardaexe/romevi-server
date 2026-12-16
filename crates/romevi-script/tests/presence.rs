@@ -6,7 +6,19 @@ use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::resource::{self, cache::CachedResource};
 use std::collections::BTreeMap;
 
-fn server(name: &str, script: &str) -> CachedResource { todo!("B-g §10.1 server") }
+fn server(name: &str, script: &str) -> CachedResource {
+    let files = BTreeMap::from([
+        ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+        ("main.lua".to_owned(), script.as_bytes().to_vec()),
+    ]);
+    CachedResource {
+        info: resource::ResourceInfo {
+            name: name.into(),
+            version_hash: resource::cache::version_hash(&files),
+        },
+        files,
+    }
+}
 
 fn player(id: u64) -> ScriptPlayer {
     ScriptPlayer {

@@ -1,11 +1,70 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::runtime::Resource; // B-g stub
-use mlua::{MultiValue, Thread, ThreadStatus, Value};
+//! Threads that wait (`Thread.Wait`, a handler or a timer that waits, a top level that waits):
+//! each goes on once the runtime's clock reaches the time it asked for.
+use crate::runtime::Resource;
+use mlua::{MultiValue, Thread, ThreadStatus};
 use std::time::{Duration, Instant};
-pub(crate) struct Task { pub thread: Thread, pub due: Duration } // B-g §3.1 Task
-pub(crate) fn tick(resource: &Resource, clock: (Duration, Instant)) -> Vec<mlua::Error> { todo!("B-g §3.2 tick") }
+
+/// A resource's thread, waiting until the runtime's clock reaches `due`.
+pub(crate) struct Task {
+    pub thread: Thread,
+    pub due: Duration,
+}
+
+/// Resume the threads of `resource` that are due, once each, while the wall clock is before
+/// the deadline. `clock` is the runtime's time and that deadline. The errors of threads that
+/// failed, in order.
+pub(crate) fn tick(resource: &Resource, (now, deadline): (Duration, Instant)) -> Vec<mlua::Error> {
+    let poisoned = |error: String| vec![mlua::Error::runtime(error)];
+    // Taken out: the threads run without the lock, and may add threads or output themselves.
+    let tasks = match resource.state.lock() {
+        Ok(mut state) => {
+            state.now = now;
+            std::mem::take(&mut state.tasks)
+        }
+        Err(error) => return poisoned(error.to_string()),
+    };
+    let mut errors = Vec::new();
+    let mut left = Vec::new();
+    let mut again = Vec::new();
+    for task in tasks {
+        if task.due > now || Instant::now() >= deadline {
+            left.push(task);
+            continue;
+        }
+        match resource.vm.resume(&task.thread, MultiValue::new()) {
+            Ok(values) if task.thread.status() == ThreadStatus::Resumable => {
+                match crate::classes::delay(&values) {
+                    Some(ms) => again.push(Task {
+                        thread: task.thread,
+                        due: now.saturating_add(Duration::from_millis(ms)),
+                    }),
+                    None => errors.push(mlua::Error::runtime(
+                        "Wait requires nonnegative integer milliseconds",
+                    )),
+                }
+            }
+            Ok(_) => {}
+            Err(error) => errors.push(error),
+        }
+    }
+    match resource.state.lock() {
+        Ok(mut state) => {
+            let created = std::mem::take(&mut state.tasks);
+            left.append(&mut again);
+            left.extend(created);
+            if left.len() > crate::classes::THREADS {
+                left.truncate(crate::classes::THREADS);
+                errors.push(mlua::Error::runtime("thread limit"));
+            }
+            state.tasks = left;
+        }
+        Err(error) => errors.extend(poisoned(error.to_string())),
+    }
+    errors
+}
 
 #[cfg(test)]
 mod tests {
@@ -13,7 +72,22 @@ mod tests {
     use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
     use std::{collections::BTreeMap, time::Duration};
 
-    fn started(script: &str) -> Runtime { todo!("B-g §10.1 started") }
+    fn started(script: &str) -> Runtime {
+        let files = BTreeMap::from([
+            ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+            ("main.lua".to_owned(), script.as_bytes().to_vec()),
+        ]);
+        let bundle = CachedResource {
+            info: ResourceInfo {
+                name: "promises".into(),
+                version_hash: version_hash(&files),
+            },
+            files,
+        };
+        let mut runtime = Runtime::new();
+        runtime.start(&bundle).unwrap();
+        runtime
+    }
 
     fn printed(runtime: &mut Runtime) -> Vec<String> {
         runtime

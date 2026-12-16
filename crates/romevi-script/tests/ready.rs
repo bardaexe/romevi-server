@@ -10,7 +10,19 @@ use romevi_session::resource::{self, cache::CachedResource};
 use serde_json::json;
 use std::{collections::BTreeMap, time::Duration};
 
-fn bundle(script: &str) -> CachedResource { todo!("B-g §10.1 bundle") }
+fn bundle(script: &str) -> CachedResource {
+    let files = BTreeMap::from([
+        ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+        ("main.lua".to_owned(), script.as_bytes().to_vec()),
+    ]);
+    CachedResource {
+        info: resource::ResourceInfo {
+            name: "hud".into(),
+            version_hash: resource::cache::version_hash(&files),
+        },
+        files,
+    }
+}
 
 fn listed(ids: &[u64]) -> Vec<ScriptPlayer> {
     ids.iter()

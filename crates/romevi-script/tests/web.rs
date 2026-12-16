@@ -17,7 +17,19 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn bundle(name: &str, script: &str) -> CachedResource { todo!("B-g §10.1 bundle") }
+fn bundle(name: &str, script: &str) -> CachedResource {
+    let files = BTreeMap::from([
+        ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+        ("main.lua".to_owned(), script.as_bytes().to_vec()),
+    ]);
+    CachedResource {
+        info: resource::ResourceInfo {
+            name: name.into(),
+            version_hash: resource::cache::version_hash(&files),
+        },
+        files,
+    }
+}
 
 fn started(scripts: &[(&str, &str)]) -> Runtime {
     let mut runtime = Runtime::new();

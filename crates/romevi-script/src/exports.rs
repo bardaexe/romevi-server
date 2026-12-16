@@ -1,7 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::runtime::Resource; // B-g stub
+//! Calls between resources (`Resource.Export`, `Resource.Import`): each resource's exports in
+//! one registry, and values copied from one resource's Lua state into another's. Nothing here
+//! keeps another resource's state alive: a stopped resource's state is freed, and whatever of it
+//! others still hold refuses to run.
+use crate::runtime::Resource;
 use mlua::{Function, Lua, MultiValue, Table, Thread, ThreadStatus, Value, WeakLua};
 use std::{
     collections::BTreeMap,
@@ -10,10 +14,35 @@ use std::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
-struct Endpoint { lua: WeakLua, functions: BTreeMap<String, Function>, alive: Arc<AtomicBool>, waiting: BTreeMap<u64, Thread>, next: u64 } // B-g §4.1 Endpoint
-#[derive(Clone, Default)] pub(crate) struct ExportRegistry(Arc<Mutex<BTreeMap<String, Endpoint>>>); // B-g §4.2 ExportRegistry
-impl ExportRegistry { // B-g stub
-    fn lock(&self) -> mlua::Result<MutexGuard<'_, BTreeMap<String, Endpoint>>> { todo!("B-g §4.2 lock") }
+
+/// How deep a value crossing between resources may nest; deeper (a table that holds itself)
+/// is refused.
+const DEPTH: usize = 16;
+
+/// One running resource in the registry.
+struct Endpoint {
+    /// Its state, held weakly.
+    lua: WeakLua,
+    /// Its exports by name.
+    functions: BTreeMap<String, Function>,
+    /// True while it runs: proxies of its functions and calls of its exports check it.
+    alive: Arc<AtomicBool>,
+    /// Calls of its exports that wait, by id.
+    waiting: BTreeMap<u64, Thread>,
+    /// The last id given to a waiting call.
+    next: u64,
+}
+
+/// Every running resource's exports; clones share one map.
+#[derive(Clone, Default)]
+pub(crate) struct ExportRegistry(Arc<Mutex<BTreeMap<String, Endpoint>>>);
+
+impl ExportRegistry {
+    fn lock(&self) -> mlua::Result<MutexGuard<'_, BTreeMap<String, Endpoint>>> {
+        self.0
+            .lock()
+            .map_err(|error| mlua::Error::runtime(error.to_string()))
+    }
 
     /// Whether resource `name` is running: the flag its exports and callbacks check.
     pub fn alive(&self, name: &str) -> Option<Arc<AtomicBool>> {
@@ -23,12 +52,50 @@ impl ExportRegistry { // B-g stub
             .map(|endpoint| Arc::clone(&endpoint.alive))
     }
 
-    pub fn remove(&self, name: &str) -> mlua::Result<()> { todo!("B-g §4.3 remove") }
-} // B-g stub
-pub(crate) fn register(resource: &Resource, name: &str, registry: &ExportRegistry) -> mlua::Result<()> { todo!("B-g §4.4 register") }
-pub(crate) struct Transfer<'a> { pub origin: &'a Lua, pub target: &'a Lua, pub alive: Arc<AtomicBool> } // B-g §4.5 Transfer
-impl Transfer<'_> { // B-g stub
-    pub fn values(&self, values: MultiValue) -> mlua::Result<MultiValue> { todo!("B-g §4.6 values") }
+    /// Resource `name` stopped: whatever of it others hold refuses from now on.
+    pub fn remove(&self, name: &str) -> mlua::Result<()> {
+        // Taken out first: its functions and threads go after the lock is let go.
+        let endpoint = self.lock()?.remove(name);
+        if let Some(endpoint) = endpoint {
+            endpoint.alive.store(false, Ordering::Relaxed);
+        }
+        Ok(())
+    }
+}
+
+/// Resource `name` starts: it gets a fresh entry, with no exports yet.
+pub(crate) fn register(
+    resource: &Resource,
+    name: &str,
+    registry: &ExportRegistry,
+) -> mlua::Result<()> {
+    let endpoint = Endpoint {
+        lua: resource.vm.lua.weak(),
+        functions: BTreeMap::new(),
+        alive: Arc::new(AtomicBool::new(true)),
+        waiting: BTreeMap::new(),
+        next: 0,
+    };
+    let replaced = registry.lock()?.insert(name.to_owned(), endpoint);
+    drop(replaced);
+    Ok(())
+}
+
+/// Values crossing from `origin`'s state into `target`'s. The functions among them become
+/// proxies that check `alive`.
+pub(crate) struct Transfer<'a> {
+    pub origin: &'a Lua,
+    pub target: &'a Lua,
+    pub alive: Arc<AtomicBool>,
+}
+
+impl Transfer<'_> {
+    pub fn values(&self, values: MultiValue) -> mlua::Result<MultiValue> {
+        values
+            .into_iter()
+            .map(|value| self.value(value, 0))
+            .collect()
+    }
 
     /// An object of the API: its class gives plain values, the other side makes its own.
     fn object(&self, object: Table, depth: usize) -> mlua::Result<Value> {
@@ -45,8 +112,64 @@ impl Transfer<'_> { // B-g stub
         }
     }
 
-    fn value(&self, value: Value, depth: usize) -> mlua::Result<Value> { todo!("B-g §4.7 value") }
-} // B-g stub
+    /// One value as the target's own.
+    fn value(&self, value: Value, depth: usize) -> mlua::Result<Value> {
+        if depth > DEPTH {
+            return Err(mlua::Error::runtime("export value nesting limit"));
+        }
+        match value {
+            Value::Nil | Value::Boolean(_) | Value::Integer(_) | Value::Number(_) => Ok(value),
+            Value::LightUserData(pointer) if pointer.0.is_null() => Ok(Value::Nil),
+            Value::String(text) => Ok(Value::String(self.target.create_string(text.as_bytes())?)),
+            Value::Table(table) => {
+                let object = table
+                    .metatable()
+                    .map(|meta| meta.raw_get::<Value>("__class"))
+                    .transpose()?
+                    .is_some_and(|class| matches!(class, Value::String(_)));
+                if object {
+                    return self.object(table, depth);
+                }
+                let copy = self.target.create_table()?;
+                table.for_each::<Value, Value>(|key, value| {
+                    copy.raw_set(self.value(key, depth + 1)?, self.value(value, depth + 1)?)
+                })?;
+                Ok(Value::Table(copy))
+            }
+            Value::Function(function) => Ok(Value::Function(self.proxy(function)?)),
+            _ => Err(mlua::Error::runtime("unsupported export value")),
+        }
+    }
+
+    /// A function of the target's that calls `function` in the origin's state, while the
+    /// resource `alive` stands for runs.
+    fn proxy(&self, function: Function) -> mlua::Result<Function> {
+        let origin = self.origin.weak();
+        let alive = Arc::clone(&self.alive);
+        self.target
+            .create_function(move |caller, args: MultiValue| {
+                if !alive.load(Ordering::Relaxed) {
+                    return Err(mlua::Error::runtime("export resource stopped"));
+                }
+                let Some(origin) = origin.try_upgrade() else {
+                    return Err(mlua::Error::runtime("export callback resource stopped"));
+                };
+                let args = Transfer {
+                    origin: caller,
+                    target: &origin,
+                    alive: Arc::clone(&alive),
+                }
+                .values(args)?;
+                let results: MultiValue = function.call(args)?;
+                Transfer {
+                    origin: &origin,
+                    target: caller,
+                    alive: Arc::clone(&alive),
+                }
+                .values(results)
+            })
+    }
+}
 
 /// The most calls of one resource's exports that wait at once.
 const WAITING: usize = 128;
