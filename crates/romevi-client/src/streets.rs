@@ -406,7 +406,7 @@ pub(crate) fn tick(
             // This game's own looks as it did.
             streets.dressing.dressed.insert(id, own.guid);
             match own.kind {
-                Kind::Vehicle => crate::vehicles::adopt(game, id, own.guid, own.model),
+                Kind::Vehicle => crate::world::vehicles::adopt(game, id, own.guid, own.model),
                 _ => crate::peds::adopt(game, id, own.guid, own.model),
             };
         } else if now.saturating_duration_since(own.since) > LISTED_WITHIN {
@@ -1014,9 +1014,9 @@ impl Look<'_> {
         }
         let (position, rotation, velocity, engine, body, flags) = match kind {
             Kind::Vehicle => {
-                let state = crate::vehicles::state(game, &entity, 0)?;
+                let state = crate::world::vehicles::state(game, &entity, 0)?;
                 let mut flags = state.flags;
-                if crate::vehicles::parked(game, &entity, flags, state.velocity) {
+                if crate::world::vehicles::parked(game, &entity, flags, state.velocity) {
                     flags |= status::PARKED;
                 }
                 (

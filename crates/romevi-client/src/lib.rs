@@ -29,7 +29,6 @@ pub mod session;
 mod streets;
 mod telemetry;
 mod ui;
-mod vehicles;
 mod world;
 
 // The public paths of the modules that moved into `platform`.

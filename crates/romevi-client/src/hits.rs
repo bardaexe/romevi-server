@@ -8,7 +8,7 @@
 //!
 //! - the stand-ins' addresses become the policy's stand-ins: they take no damage in this game
 //!   and deal none (their shots are for show). The copies of shared vehicles this game does not
-//!   simulate (`crate::vehicles`) become its vehicle copies: they take no damage and catch no
+//!   simulate (`crate::world::vehicles`) become its vehicle copies: they take no damage and catch no
 //!   fire here, their health being their simulating game's word, but still hit what they run
 //!   into;
 //! - the local player's shots (`CWeapon::Fire`) and the damage they did to stand-ins (the damage

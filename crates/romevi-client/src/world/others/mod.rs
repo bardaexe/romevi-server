@@ -11,7 +11,7 @@
 //! has, far from it (or in a vehicle) it is put there.
 //!
 //! Vehicles: a stand-in whose player sits in a shared vehicle (phase 2) sits in this game's copy
-//! of it (`crate::vehicles`). In a vehicle that is not shared (one the server refused, or
+//! of it (`crate::world::vehicles`). In a vehicle that is not shared (one the server refused, or
 //! while a proposal is pending) a stand-in that drives gets a private copy of its vehicle, put
 //! where the driver's game has it each frame; one that rides along sits in the copy of a driver
 //! within [`follow::PASSENGER_REACH`], or stands at its seat's place when there is none.

@@ -1,0 +1,125 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! A vehicle's state as the game has it, and a copy put where the views have it, taken up or
+//! wrecked.
+
+use romevi_session::entity::{Body as State, EntityId, status};
+use serde_json::{Value, json};
+
+use crate::game::{Game, motion};
+use crate::telemetry::{self, Entity, Record};
+
+/// A vehicle's state as the game has it. `known` is what the server has: a wreck stays one, and
+/// a parked car stays parked while nobody drives it, its engine is off and it is at rest.
+pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
+    let position = game.vector("GET_ENTITY_COORDS", &[vehicle.clone(), json!(true)])?;
+    let rotation = game
+        .vector("GET_ENTITY_ROTATION", &[vehicle.clone(), json!(2)])
+        .unwrap_or_default();
+    let velocity = game
+        .vector("GET_ENTITY_SPEED_VECTOR", &[vehicle.clone(), json!(false)])
+        .unwrap_or_default();
+    let engine = game
+        .float("GET_VEHICLE_ENGINE_HEALTH", std::slice::from_ref(vehicle))
+        .unwrap_or(1000.0)
+        .clamp(-4000.0, 1000.0);
+    let body = game
+        .float("GET_VEHICLE_BODY_HEALTH", std::slice::from_ref(vehicle))
+        .unwrap_or(1000.0)
+        .clamp(0.0, 1000.0);
+    let mut flags = known & status::DESTROYED;
+    if game.bool(
+        "GET_IS_VEHICLE_ENGINE_RUNNING",
+        std::slice::from_ref(vehicle),
+    ) {
+        flags |= status::ENGINE;
+    }
+    if game.bool("IS_VEHICLE_SIREN_ON", std::slice::from_ref(vehicle)) {
+        flags |= status::SIREN;
+    }
+    if engine <= -4000.0 {
+        flags |= status::DESTROYED;
+    }
+    if known & status::PARKED != 0 && parked(game, vehicle, flags, velocity) {
+        flags |= status::PARKED;
+    }
+    let state = State {
+        position,
+        rotation,
+        velocity,
+        engine,
+        body,
+        flags,
+    };
+    state.valid().then_some(state)
+}
+
+/// The most a parked car moves, in metres a second.
+pub(super) const AT_REST: f32 = 0.5;
+
+/// Whether a car is parked: its engine off (`flags` as read), at rest, and nobody at the wheel.
+pub(crate) fn parked(game: &Game, vehicle: &Value, flags: u16, velocity: [f32; 3]) -> bool {
+    flags & status::ENGINE == 0
+        && velocity.iter().map(|v| v * v).sum::<f32>().sqrt() < AT_REST
+        && game
+            .entity(
+                "GET_PED_IN_VEHICLE_SEAT",
+                &[vehicle.clone(), json!(romevi_session::DRIVER)],
+            )
+            .is_none()
+}
+
+/// Put a copy where the server has it.
+pub(super) fn place(game: &Game, vehicle: &Value, state: &State) {
+    motion::put(game, vehicle, state.position, state.heading());
+    game.run(
+        "SET_ENTITY_VELOCITY",
+        &[vehicle.clone(), motion::vector(state.velocity)],
+    );
+}
+
+/// Take the server's state up: where it is, and its health.
+pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State) {
+    place(game, vehicle, state);
+    game.run(
+        "SET_VEHICLE_ENGINE_HEALTH",
+        &[vehicle.clone(), json!(state.engine)],
+    );
+    game.run(
+        "SET_VEHICLE_BODY_HEALTH",
+        &[vehicle.clone(), json!(state.body)],
+    );
+    let on = state.flags & status::ENGINE != 0;
+    game.run(
+        "SET_VEHICLE_ENGINE_ON",
+        &[vehicle.clone(), json!(on), json!(true), json!(!on)],
+    );
+}
+
+/// A copy of a vehicle the server has as a wreck is wrecked here too, by an explosion neither
+/// seen nor heard (what is seen and heard of it came as the explosion's own order), run as an
+/// order so no one claims it. Only with the hooks, which withhold its blast from the local
+/// player; without them the copy stays as it was.
+pub(super) fn wreck(game: &Game, vehicle: &Value) {
+    if !romevi_game::hooks::installed() {
+        return;
+    }
+    romevi_game::hooks::ordered(|| {
+        game.run("SET_ENTITY_INVINCIBLE", &[vehicle.clone(), json!(false)]);
+        game.run(
+            "EXPLODE_VEHICLE",
+            &[vehicle.clone(), json!(false), json!(true)],
+        );
+    });
+}
+
+pub(super) fn record(decision: u16, id: EntityId, value: f32, code: u32) {
+    telemetry::record(Record::Decision {
+        decision,
+        entity: Entity::Vehicle(id.get()),
+        weapon: 0,
+        value,
+        code,
+    });
+}

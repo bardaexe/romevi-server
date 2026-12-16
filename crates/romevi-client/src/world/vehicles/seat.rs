@@ -1,0 +1,126 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The local player's seat: getting into a shared vehicle, or moving within it, asked; out of one
+//! the server still seats them in, said; a car at the wheel proposed.
+
+use std::time::{Duration, Instant};
+
+use romevi_session::entity::{self};
+use romevi_session::packet::ToServer;
+use romevi_session::{DRIVER, PlayerId};
+use serde_json::json;
+
+use crate::game::local::Reading;
+use crate::game::{Game, entity as handle};
+
+use super::body::state;
+use super::copies::{Vehicles, guid};
+
+/// A seat asked for and not answered is asked again after this.
+pub(super) const ASK_AGAIN: Duration = Duration::from_secs(1);
+
+/// Out of a vehicle the server still seats the player in this long: the server is told.
+pub(super) const OUT_FOR: Duration = Duration::from_millis(500);
+
+/// The local player's seat: ask for the one the game puts them in, bring a car from traffic in,
+/// and say when they are out.
+pub(super) fn seat(
+    game: &Game,
+    vehicles: &mut Vehicles,
+    me: PlayerId,
+    entities: &[entity::Shared],
+    reading: &Reading,
+) {
+    let now = Instant::now();
+    let given = entities.iter().find_map(|shared| {
+        shared
+            .seats
+            .iter()
+            .find(|(_, player)| *player == me)
+            .map(|(seat, _)| (shared.id, *seat))
+    });
+    // In a vehicle, or getting into one: which, and the seat.
+    let inside = reading
+        .vehicle
+        .as_ref()
+        .and_then(guid)
+        .zip(reading.ride.map(|ride| ride.seat));
+    let entering = || {
+        let vehicle = game.entity(
+            "GET_VEHICLE_PED_IS_ENTERING",
+            &[reading.ped.clone(), json!(false)],
+        )?;
+        let seat = game.int(
+            "GET_SEAT_PED_IS_TRYING_TO_ENTER",
+            std::slice::from_ref(&reading.ped),
+        )?;
+        Some((guid(&vehicle)?, i8::try_from(seat).ok()?))
+    };
+    let Some((car, seat)) = inside.or_else(entering) else {
+        // Out of every vehicle: the server is told, once, if it still seats the player.
+        match given {
+            Some((id, _)) => {
+                let (since, told) = vehicles.out.get_or_insert((now, false));
+                if !*told && now.saturating_duration_since(*since) >= OUT_FOR {
+                    vehicles.outgoing.push(ToServer::Leave { entity: id.get() });
+                    *told = true;
+                }
+            }
+            None => vehicles.out = None,
+        }
+        return;
+    };
+    vehicles.out = None;
+    let shared = vehicles
+        .copies
+        .iter()
+        .find(|(_, copy)| copy.body.live() == Some(car))
+        .map(|(id, _)| *id);
+    match shared {
+        Some(id) => {
+            let asked_now = vehicles.asked.is_some_and(|(asked, at, when)| {
+                (asked, at) == (id, seat) && now.saturating_duration_since(when) < ASK_AGAIN
+            });
+            if given != Some((id, seat)) && !asked_now {
+                vehicles.outgoing.push(ToServer::Seat {
+                    entity: id.get(),
+                    seat,
+                });
+                vehicles.asked = Some((id, seat, now));
+            }
+        }
+        // At the wheel of a car that is not shared: propose it.
+        None if inside.is_some() && seat == DRIVER && !vehicles.kept.contains(&car) => {
+            let waiting = vehicles
+                .proposal
+                .is_some_and(|(.., when)| now.saturating_duration_since(when) < PROPOSE_AGAIN);
+            if waiting {
+                return;
+            }
+            let Some(ride) = reading.ride else { return };
+            let vehicle = handle(car);
+            let Some(state) = state(game, &vehicle, 0) else {
+                return;
+            };
+            vehicles.references = vehicles.references.wrapping_add(1).max(1);
+            let reference = vehicles.references;
+            vehicles.outgoing.push(ToServer::Propose {
+                reference,
+                model: ride.model,
+                position: state.position,
+                rotation: state.rotation,
+                velocity: state.velocity,
+                engine: state.engine,
+                body: state.body,
+                flags: state.flags,
+                seat: DRIVER,
+            });
+            vehicles.proposal = Some((reference, car, ride.model, now));
+        }
+        None => {}
+    }
+}
+
+/// A proposal not answered is made again after this.
+pub(super) const PROPOSE_AGAIN: Duration = Duration::from_secs(5);

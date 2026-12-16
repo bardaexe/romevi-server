@@ -331,7 +331,7 @@ its changed parts; a view keeps to one datagram, the viewer's own vehicles first
 nearest weighted by how long each waited; the simulator is not sent its own motion), the
 simulating game's reports in its syncs, the script interface (`resources/vehicles.rs`, in
 `docs/HOSTING.md`), native calls naming a shared entity by id, and the game's side
-(`romevi-client/src/vehicles.rs`: copies, reports, seats asked, cars proposed). Not tried in
+(`romevi-client/src/world/vehicles/`: copies, reports, seats asked, cars proposed). Not tried in
 the game yet; `docs/framework/README.md` lists what is unverified. Two differences from
 section 6: creations, removals, hand-overs and seat changes do not travel as TCP events but in
 the views, whose deltas are repeated until the game confirms a view that has them (on UDP

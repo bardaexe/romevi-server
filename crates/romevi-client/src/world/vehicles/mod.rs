@@ -1,0 +1,40 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Shared vehicles, this game's side (phase 2). The server decides (`romevi-server`
+//! `driving.rs`); this game shows, asks and, for the vehicles it simulates, reports.
+//!
+//! - **Copies.** Every shared vehicle the server's views list gets a copy in this game, made
+//!   with the game's own vehicle creation. A copy this game does not simulate is put where the
+//!   views have it (interpolated) each frame, and cannot be hurt here: it is invincible, and with
+//!   the game hooks also a stand-in of the hooks' policy (`crate::hits`), which withholds damage
+//!   and fire on it except by the server's order. Its health and wreck are the simulating game's,
+//!   from that game's reports: a copy the server has as a wreck is wrecked here (with the
+//!   hooks). The copy of a vehicle this game simulates is left to the game's physics and damage,
+//!   and its state is reported with each sync; an explosion of it is claimed (`crate::blasts`).
+//!   When the server raises a vehicle's generation (a hand-over, or a resource changed it), the
+//!   simulating game takes the server's state up once.
+//! - **Bringing a car in.** At the wheel of a car that is not shared (a car from traffic), the
+//!   game proposes it (`vehicle.propose`); the server answers `romevi:proposal`. Accepted, the
+//!   car itself becomes the shared vehicle's copy here; refused, it stays this game's own and is
+//!   not proposed again.
+//! - **Seats.** Getting into a shared vehicle, or moving within it, is asked
+//!   (`vehicle.seat`); the server answers `romevi:seat`. Refused, the local player is stopped or
+//!   taken out. Out of a vehicle the server still seats them in, the game says so
+//!   (`vehicle.leave`). A resource's `romevi:seatOrder` puts the player in a seat, or out.
+//! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
+//!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
+
+mod body;
+mod copies;
+mod orders;
+mod seat;
+mod tick;
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) use body::{parked, state};
+pub(crate) use copies::{adopt, telemetry_entity};
+pub(crate) use orders::{clear, moved, orders, reports, requests};
+pub(crate) use tick::tick;

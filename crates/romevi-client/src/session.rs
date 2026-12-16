@@ -406,7 +406,7 @@ impl Session {
             let pose = self.pose().filter(|_| reported == Some(epoch));
             // With it, the state of the shared vehicles this game simulates.
             let simulated = if pose.is_some() {
-                let mut reports = crate::vehicles::reports();
+                let mut reports = crate::world::vehicles::reports();
                 reports.extend(crate::peds::reports());
                 reports.extend(crate::objects::reports());
                 // A sync carries at most `MAX_REPORTS`: more take turns.
@@ -453,7 +453,7 @@ impl Session {
                     pages.reconnected();
                     crate::world::spawn::clear();
                     crate::fight::clear();
-                    crate::vehicles::clear();
+                    crate::world::vehicles::clear();
                     crate::peds::clear();
                     crate::objects::clear();
                     crate::streets::clear();
@@ -610,7 +610,7 @@ fn turn(
     {
         // Another world: what the game brought into the old bucket's stays there.
         tracing::info!("in routing bucket {to} now");
-        crate::vehicles::moved();
+        crate::world::vehicles::moved();
         crate::streets::moved();
     }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
@@ -624,7 +624,7 @@ fn turn(
     );
     crate::world::spawn::orders(events);
     crate::fight::orders(events);
-    crate::vehicles::orders(events);
+    crate::world::vehicles::orders(events);
     crate::peds::orders(events);
     crate::objects::orders(events);
     crate::streets::orders(events);
@@ -642,7 +642,7 @@ fn turn(
         }
     }
     // Seats and vehicles this game asks for, the peds' tasks that ended here, pickups.
-    let mut asked = crate::vehicles::requests();
+    let mut asked = crate::world::vehicles::requests();
     asked.extend(crate::peds::requests());
     asked.extend(crate::objects::requests());
     asked.extend(crate::streets::requests());

@@ -252,6 +252,13 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/others.rs` (`PASSENGER_REACH`, `follow`, `opening`) | `romevi-client/src/world/others/follow.rs` |
 | `romevi-client/src/others.rs` (`Seen`, `tick`, `Presence`, `presence`, `worth_telling`) | `romevi-client/src/world/others/tick.rs` |
 | `romevi-client/src/others.rs` (tests) | `romevi-client/src/world/others/tests.rs`; the making's and motion's tests in `game/making.rs`, `game/motion.rs` |
+| `romevi-client/src/vehicles.rs` (module doc) | `romevi-client/src/world/vehicles/mod.rs` (`crate::world::vehicles::{tick, orders, requests, reports, clear, moved, adopt, state, parked, telemetry_entity}`) |
+| `romevi-client/src/vehicles.rs` (`PROPOSAL`, `SEAT`, `SEAT_ORDER`, `KEPT`, `Order`, `read`, `orders`, `requests`, `reports`, `clear`, `moved`) | `romevi-client/src/world/vehicles/orders.rs` |
+| `romevi-client/src/vehicles.rs` (`Copy`, `Vehicles`, `VEHICLES`, `publish`, `shared`, `telemetry_entity`, `adopt`, `guid`) | `romevi-client/src/world/vehicles/copies.rs` |
+| `romevi-client/src/vehicles.rs` (`state`, `AT_REST`, `parked`, `place`, `take_up`, `wreck`, `record`) | `romevi-client/src/world/vehicles/body.rs` |
+| `romevi-client/src/vehicles.rs` (`RELEASED_WITHIN`, `tick`, `advance`, `leave_bucket`, `left_behind`, `carry_out`) | `romevi-client/src/world/vehicles/tick.rs` |
+| `romevi-client/src/vehicles.rs` (`PROPOSE_AGAIN`, `ASK_AGAIN`, `OUT_FOR`, `seat`) | `romevi-client/src/world/vehicles/seat.rs` |
+| `romevi-client/src/vehicles.rs` (tests) | `romevi-client/src/world/vehicles/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

@@ -245,30 +245,6 @@ size = 95
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
-what = "file"
-size = 701
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
-what = "fn advance"
-size = 164
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
-what = "fn carry_out"
-size = 135
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
-what = "fn seat"
-size = 96
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/world/others/follow.rs"
 what = "fn follow"
 size = 129
@@ -278,4 +254,22 @@ reason = "today"
 path = "crates/romevi-client/src/world/spawn.rs"
 what = "fn environment"
 size = 86
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/vehicles/seat.rs"
+what = "fn seat"
+size = 96
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/vehicles/tick.rs"
+what = "fn advance"
+size = 164
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/vehicles/tick.rs"
+what = "fn carry_out"
+size = 135
 reason = "today"
