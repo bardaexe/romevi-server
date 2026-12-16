@@ -179,79 +179,109 @@ impl Pages {
 
     /// What the pages and the natives the server ran have to say to the server.
     pub fn talk(&mut self, connection: &mut Connection) -> Result<(), Error> {
-        for callback in crate::pages::host::callbacks() {
-            let ToServer::NuiCallback { id, .. } = &callback else {
-                continue;
-            };
-            // One that code in this game took is answered here, as is the profile prompt's.
-            if crate::pages::profile_prompt::take_callback(&callback)
-                || crate::ingame::take_callback(&callback)
-            {
-                continue;
-            }
-            let id = *id;
-            match connection.push(&callback) {
-                Ok(()) => {}
-                Err(Error::Rate) => crate::pages::host::fail(id, 429, "too many callbacks at once"),
-                Err(Error::Resource | Error::BadFrame) => {
-                    crate::pages::host::fail(id, 404, "the resource is not running")
-                }
-                Err(error) => {
-                    crate::pages::host::fail(id, 503, "the connection to the server was lost");
-                    return Err(error);
-                }
-            }
-        }
-        // The pages the player took the keyboard and mouse back from (Escape held): their
-        // resources hear it. A server that does not know the word, or a resource that stopped,
-        // has nobody to tell.
-        for resource in crate::pages::host::released() {
-            match connection.push(&ToServer::NuiReleased { resource }) {
-                Ok(()) | Err(Error::Rate | Error::Resource | Error::BadFrame) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        // What in-game functions gave back.
-        let mut answers = crate::ingame::answers();
-        while !answers.is_empty() {
-            match connection.push_all(&answers) {
-                Ok(sent) => {
-                    let sent = sent.max(1);
-                    if crate::platform::settings::keys_log() {
-                        log_reports(&answers[..sent.min(answers.len())], "sent");
-                    }
-                    answers.drain(..sent);
-                }
-                // An answer the server no longer waits for is nobody's loss.
-                Err(error @ (Error::Rate | Error::Resource | Error::BadFrame)) => {
-                    if crate::platform::settings::keys_log() {
-                        log_reports(&answers, &format!("refused by the server ({error})"));
-                    }
-                    break;
-                }
-                Err(error) => {
-                    crate::ingame::unsent(answers);
-                    return Err(error);
-                }
-            }
-        }
-        // What the natives the server ran gave back.
-        let mut answers = crate::natives::answers();
-        while !answers.is_empty() {
-            match connection.push_all(&answers) {
-                Ok(sent) => {
-                    answers.drain(..sent.max(1));
-                }
-                // An answer the server no longer waits for is nobody's loss.
-                Err(Error::Rate | Error::Resource | Error::BadFrame) => break,
-                Err(error) => {
-                    crate::natives::unsent(answers);
-                    return Err(error);
-                }
-            }
-        }
-        Ok(())
+        push_callbacks(connection)?;
+        push_released(connection)?;
+        push_function_answers(connection)?;
+        push_native_answers(connection)
     }
+}
+
+/// The answer to a page whose callback the server refused for its rate (HTTP's "too many
+/// requests").
+const TOO_MANY: u16 = 429;
+/// The answer to a page whose resource is not running (HTTP's "not found").
+const NOT_RUNNING: u16 = 404;
+/// The answer to a page whose callback could not be sent (HTTP's "service unavailable").
+const LOST: u16 = 503;
+
+/// The pages' callbacks, to the server (but those code in this game takes).
+fn push_callbacks(connection: &mut Connection) -> Result<(), Error> {
+    for callback in crate::pages::host::callbacks() {
+        let ToServer::NuiCallback { id, .. } = &callback else {
+            continue;
+        };
+        // One that code in this game took is answered here, as is the profile prompt's.
+        if crate::pages::profile_prompt::take_callback(&callback)
+            || crate::ingame::take_callback(&callback)
+        {
+            continue;
+        }
+        let id = *id;
+        match connection.push(&callback) {
+            Ok(()) => {}
+            Err(Error::Rate) => {
+                crate::pages::host::fail(id, TOO_MANY, "too many callbacks at once")
+            }
+            Err(Error::Resource | Error::BadFrame) => {
+                crate::pages::host::fail(id, NOT_RUNNING, "the resource is not running")
+            }
+            Err(error) => {
+                crate::pages::host::fail(id, LOST, "the connection to the server was lost");
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The pages the player took the keyboard and mouse back from (Escape held): their resources
+/// hear it. A server that does not know the word, or a resource that stopped, has nobody to
+/// tell.
+fn push_released(connection: &mut Connection) -> Result<(), Error> {
+    for resource in crate::pages::host::released() {
+        match connection.push(&ToServer::NuiReleased { resource }) {
+            Ok(()) | Err(Error::Rate | Error::Resource | Error::BadFrame) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+/// What in-game functions gave back.
+fn push_function_answers(connection: &mut Connection) -> Result<(), Error> {
+    let mut answers = crate::ingame::answers();
+    while !answers.is_empty() {
+        match connection.push_all(&answers) {
+            Ok(sent) => {
+                let sent = sent.max(1);
+                if crate::platform::settings::keys_log() {
+                    log_reports(&answers[..sent.min(answers.len())], "sent");
+                }
+                answers.drain(..sent);
+            }
+            // An answer the server no longer waits for is nobody's loss.
+            Err(error @ (Error::Rate | Error::Resource | Error::BadFrame)) => {
+                if crate::platform::settings::keys_log() {
+                    log_reports(&answers, &format!("refused by the server ({error})"));
+                }
+                break;
+            }
+            Err(error) => {
+                crate::ingame::unsent(answers);
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What the natives the server ran gave back.
+fn push_native_answers(connection: &mut Connection) -> Result<(), Error> {
+    let mut answers = crate::natives::answers();
+    while !answers.is_empty() {
+        match connection.push_all(&answers) {
+            Ok(sent) => {
+                answers.drain(..sent.max(1));
+            }
+            // An answer the server no longer waits for is nobody's loss.
+            Err(Error::Rate | Error::Resource | Error::BadFrame) => break,
+            Err(error) => {
+                crate::natives::unsent(answers);
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A page to bring up to date: the resource, and the version of its page shown now.

@@ -39,6 +39,7 @@ mod process;
 mod talk;
 #[cfg(test)]
 mod tests;
+mod turn;
 mod watchdog;
 
 pub use builtin::{Builtin, remove_builtin, show_builtin};

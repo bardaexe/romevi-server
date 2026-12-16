@@ -25,10 +25,8 @@ use romevi_session::{packet::ToServer, resource::ui_cache::Page};
 
 use super::builtin::Builtin;
 use super::input::Polled;
-use super::watchdog::{
-    Arrivals, Ended, Failure, Health, Heard, QUIT, SLOW, SLOW_EVERY, judge, restart_for_network,
-    seconds, supervise,
-};
+use super::turn::{Carried, WAIT_FOR_WORDS, WAIT_WHILE_ARRIVING, Watch};
+use super::watchdog::{Ended, Failure, Heard, supervise};
 use super::{HOST, HOST_FOLDER};
 
 /// What the supervisor ([`supervise`]) does with the host.
@@ -36,7 +34,7 @@ pub(super) enum Out {
     Say(ToHost),
     /// That resource's page was added or changed (it is in `Nui::pages` already): shown by the
     /// host running, or, when it lists sites and that host was started without the network,
-    /// by the next one, started once the pages stop arriving ([`Arrivals`]).
+    /// by the next one, started once the pages stop arriving ([`super::watchdog::Arrivals`]).
     Page(String),
     /// A file host `run` asked for, read here. One for an earlier host is dropped.
     File {
@@ -193,7 +191,7 @@ fn launch() -> Result<Nui, String> {
 
 impl Nui {
     /// Whether a page shown lists sites: the host needs the network.
-    fn wants_network(&self) -> bool {
+    pub(super) fn wants_network(&self) -> bool {
         self.pages.lock().is_ok_and(|pages| {
             pages
                 .values()
@@ -213,80 +211,83 @@ impl Nui {
         strict: bool,
     ) -> Ended {
         let network = self.wants_network();
-        let size = self
-            .polled
-            .lock()
-            .map(|polled| polled.size)
-            .unwrap_or_default();
-        let options = launch::Options {
-            network,
-            width: if size.0 == 0 { 1920 } else { size.0 },
-            height: if size.1 == 0 { 1080 } else { size.1 },
-            limits: launch::Limits::default(),
-            strict_handles: strict,
-            priority: launch::Priority::AboveNormal,
-        };
+        let options = self.options(network, strict);
         let host = match launch::start(program, &self.picture, &options) {
             Ok(host) => host,
             // Not a host that failed: one that cannot start. Nothing to retry.
             Err(reason) => return Ended::Off(reason),
         };
-        let priority = match &host.priority {
-            Ok(priority) => priority.name(),
-            Err(error) => {
-                tracing::warn!(
-                    "pages (NUI): the host's priority could not be raised ({error}): it runs at \
-                     normal priority, and its pages may lag or stop while the game is busy"
-                );
-                "normal (not raised)"
-            }
-        };
-        match host.isolation {
-            launch::Isolation::Container => tracing::info!(
-                "pages (NUI): {} started in its sandbox{}, strict handle checks {}, priority {priority}",
-                program.display(),
-                if network {
-                    ", with the sites pages list"
-                } else {
-                    ", without network"
-                },
-                if options.strict_handles {
-                    "on"
-                } else {
-                    "off (the player turned them off)"
-                }
-            ),
-            launch::Isolation::Wine => tracing::warn!(
-                "pages (NUI): {} started without Windows's sandbox (Wine or Proton enforces none \
-                 of it): only the engine's own limits hold; priority {priority}",
-                program.display()
-            ),
-        }
+        log_started(&host, program, &options);
         let started = Instant::now();
         // What it says (`listen`), for `judge`.
         let heard = Arc::new(Mutex::new(Heard::default()));
-        let reader = match host.from_host.try_clone() {
-            Ok(reader) => reader,
-            Err(error) => {
-                return Ended::Failed(Failure::Other(format!("the host's pipe: {error}")));
-            }
-        };
-        let (hearing, called) = (Arc::clone(&heard), called.clone());
-        let listening = std::thread::Builder::new()
-            .name("romevi-nui-in".into())
-            .spawn(move || listen(reader, &hearing, started, &called, run));
-        if let Err(error) = listening {
-            return Ended::Failed(Failure::Other(format!("the host's pipe: {error}")));
+        if let Err(ended) = hear(&host, &heard, started, called, run) {
+            return ended;
         }
         let up = || heard.lock().is_ok_and(|heard| heard.up.is_some());
         // Its pipe broke: it ended (with its code, if it has by now), or it stopped reading.
-        let stopped = || match host.wait(Duration::from_millis(500)) {
+        let stopped = || match host.wait(PIPE_BROKEN_WAIT) {
             Some(code) => Ended::Failed(Failure::exited(code, up(), started.elapsed())),
             None => Ended::Failed(Failure::Other(
                 "the host stopped reading the game's words".into(),
             )),
         };
         let mut output = std::io::BufWriter::new(&host.to_host);
+        if self.show_pages(&mut output).is_err() {
+            return stopped();
+        }
+        let mut watch = Watch::new(network);
+        loop {
+            let next = match backlog.pop_front() {
+                Some(out) => Ok(out),
+                // Sooner while a start for the network waits.
+                None => outbox.recv_timeout(if watch.arrivals.waiting() {
+                    WAIT_WHILE_ARRIVING
+                } else {
+                    WAIT_FOR_WORDS
+                }),
+            };
+            match self.carry(next, &mut output, &mut watch, run) {
+                Carried::On => {}
+                Carried::Broken => return stopped(),
+                Carried::Ended(ended) => return ended,
+            }
+            let _ = output.flush();
+            if let Some(code) = host.ended() {
+                return Ended::Failed(Failure::exited(code, up(), started.elapsed()));
+            }
+            let now = heard.lock().map(|heard| heard.clone()).unwrap_or_default();
+            if let Some(ended) = watch.judged(&host, &now, started) {
+                return ended;
+            }
+            if let Some(ended) =
+                self.restart_for_pages(&host, &mut output, &mut watch, &now, started)
+            {
+                return ended;
+            }
+        }
+    }
+
+    /// How the host starts: with the network or without, at the game's size (or
+    /// [`FIRST_SIZE`] before the first poll).
+    fn options(&self, network: bool, strict: bool) -> launch::Options {
+        let size = self
+            .polled
+            .lock()
+            .map(|polled| polled.size)
+            .unwrap_or_default();
+        launch::Options {
+            network,
+            width: if size.0 == 0 { FIRST_SIZE.0 } else { size.0 },
+            height: if size.1 == 0 { FIRST_SIZE.1 } else { size.1 },
+            limits: launch::Limits::default(),
+            strict_handles: strict,
+            priority: launch::Priority::AboveNormal,
+        }
+    }
+
+    /// The pages shown (not left out) and the framework's own, to a host just started.
+    fn show_pages(&self, output: &mut impl Write) -> std::io::Result<()> {
         let mut shown: Vec<ToHost> = self
             .pages
             .lock()
@@ -302,151 +303,77 @@ impl Nui {
             shown.extend(builtins.values().map(|page| page.message()));
         }
         for message in shown {
-            if ipc::write(&mut output, &message).is_err() {
-                return stopped();
-            }
+            ipc::write(output, &message)?;
         }
-        // Pages that list sites, come while this host has no network.
-        let mut arrivals = Arrivals::default();
-        // Whether its first turn was told, and since when its loop is slow (and the longest it
-        // went without a turn meanwhile, and when that was last told).
-        let mut told_up = false;
-        let mut slow: Option<(Duration, Instant)> = None;
-        loop {
-            let next = match backlog.pop_front() {
-                Some(out) => Ok(out),
-                // Sooner while a start for the network waits.
-                None => outbox.recv_timeout(Duration::from_millis(if arrivals.waiting() {
-                    50
-                } else {
-                    250
-                })),
-            };
-            match next {
-                Ok(Out::Say(message)) => {
-                    if ipc::write(&mut output, &message).is_err() {
-                        return stopped();
-                    }
-                }
-                Ok(Out::Page(resource)) => {
-                    let page = self.pages.lock().ok().and_then(|pages| {
-                        pages
-                            .get(&resource)
-                            .filter(|shown| !shown.held)
-                            .map(|shown| (shown.message(), !shown.page.index.sites.is_empty()))
-                    });
-                    match page {
-                        // It needs the network this host was started without: the next host
-                        // shows it, started once the pages stop arriving.
-                        Some((_, true)) if !network => arrivals.arrived(Instant::now()),
-                        Some((message, _)) if ipc::write(&mut output, &message).is_err() => {
-                            return stopped();
-                        }
-                        Some(_) => {}
-                        // Unloaded since, or left out.
-                        None => {}
-                    }
-                }
-                Ok(Out::File {
-                    run: asked,
-                    id,
-                    bytes,
-                }) if asked == run => {
-                    let size = bytes.as_ref().map(|bytes| bytes.len() as u64);
-                    let written =
-                        ipc::write(&mut output, &ToHost::File { id, size }).and_then(|()| {
-                            bytes.map_or(Ok(()), |bytes| ipc::write_bytes(&mut output, &bytes))
-                        });
-                    if written.is_err() {
-                        return stopped();
-                    }
-                }
-                Ok(Out::Hung {
-                    run: hung,
-                    resource,
-                }) if hung == run => {
-                    let held = self.pages.lock().is_ok_and(|mut pages| {
-                        pages
-                            .get_mut(&resource)
-                            .is_some_and(|shown| !std::mem::replace(&mut shown.held, true))
-                    });
-                    if held {
-                        return Ended::Failed(Failure::Other(format!(
-                            "the page of {resource} stopped answering (its script does not \
-                             return); it is left out until its resource sends it again"
-                        )));
-                    }
-                }
-                // An earlier host's: its file or its hung page are nothing to this one.
-                Ok(Out::File { .. } | Out::Hung { .. }) => {}
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                Err(mpsc::RecvTimeoutError::Disconnected) => return Ended::Closed,
-            }
-            let _ = output.flush();
-            if let Some(code) = host.ended() {
-                return Ended::Failed(Failure::exited(code, up(), started.elapsed()));
-            }
-            let now = heard.lock().map(|heard| heard.clone()).unwrap_or_default();
-            match judge(&now, started.elapsed()) {
-                Health::Starting => {}
-                Health::Stopped(reason) => {
-                    host.kill();
-                    return Ended::Failed(Failure::Other(reason));
-                }
-                Health::Running { age } => {
-                    if !told_up && let Some(up) = now.up {
-                        told_up = true;
-                        tracing::info!(
-                            "pages (NUI): the host is up: its main loop turned {} s after its start",
-                            seconds(up)
-                        );
-                    }
-                    if age > SLOW {
-                        let longest = slow.map_or(age, |(longest, _)| longest.max(age));
-                        let due = slow.is_none_or(|(_, told)| told.elapsed() >= SLOW_EVERY);
-                        let told = if due {
-                            tracing::warn!(
-                                "pages (NUI): the host's main loop has not turned for {} s (step \
-                                 {}); it still speaks, so it waits for processor time or is stuck \
-                                 in that step",
-                                seconds(age),
-                                now.step()
-                            );
-                            Instant::now()
-                        } else {
-                            slow.map_or_else(Instant::now, |(_, told)| told)
-                        };
-                        slow = Some((longest, told));
-                    } else if let Some((longest, _)) = slow.take() {
-                        tracing::info!(
-                            "pages (NUI): the host's main loop turns again (it went up to {} s \
-                             without a turn)",
-                            seconds(longest)
-                        );
-                    }
-                }
-            }
-            if arrivals.waiting() {
-                if !self.wants_network() {
-                    // The pages that wanted it went.
-                    arrivals = Arrivals::default();
-                } else if restart_for_network(
-                    true,
-                    network,
-                    &arrivals,
-                    now.up.is_some(),
-                    started.elapsed(),
-                    Instant::now(),
-                ) {
-                    // Asked to quit; ended if it does not (when `host` goes).
-                    if ipc::write(&mut output, &ToHost::Quit).is_ok() && output.flush().is_ok() {
-                        host.wait(QUIT);
-                    }
-                    return Ended::Restart;
-                }
-            }
-        }
+        Ok(())
     }
+}
+
+/// The size a host starts at before the game's first poll said its size.
+const FIRST_SIZE: (u32, u32) = (1920, 1080);
+/// How long a host whose pipe broke is given to end, for its exit code.
+const PIPE_BROKEN_WAIT: Duration = Duration::from_millis(500);
+/// The host started: its priority and its sandbox, in the log.
+fn log_started(host: &launch::Host, program: &std::path::Path, options: &launch::Options) {
+    let priority = match &host.priority {
+        Ok(priority) => priority.name(),
+        Err(error) => {
+            tracing::warn!(
+                "pages (NUI): the host's priority could not be raised ({error}): it runs at \
+                 normal priority, and its pages may lag or stop while the game is busy"
+            );
+            "normal (not raised)"
+        }
+    };
+    match host.isolation {
+        launch::Isolation::Container => tracing::info!(
+            "pages (NUI): {} started in its sandbox{}, strict handle checks {}, priority {priority}",
+            program.display(),
+            if options.network {
+                ", with the sites pages list"
+            } else {
+                ", without network"
+            },
+            if options.strict_handles {
+                "on"
+            } else {
+                "off (the player turned them off)"
+            }
+        ),
+        launch::Isolation::Wine => tracing::warn!(
+            "pages (NUI): {} started without Windows's sandbox (Wine or Proton enforces none \
+             of it): only the engine's own limits hold; priority {priority}",
+            program.display()
+        ),
+    }
+}
+
+/// What host `run` says, heard on a thread of its own ([`listen`]).
+fn hear(
+    host: &launch::Host,
+    heard: &Arc<Mutex<Heard>>,
+    started: Instant,
+    called: &mpsc::Sender<ToServer>,
+    run: u64,
+) -> Result<(), Ended> {
+    let reader = match host.from_host.try_clone() {
+        Ok(reader) => reader,
+        Err(error) => {
+            return Err(Ended::Failed(Failure::Other(format!(
+                "the host's pipe: {error}"
+            ))));
+        }
+    };
+    let (hearing, called) = (Arc::clone(heard), called.clone());
+    let listening = std::thread::Builder::new()
+        .name("romevi-nui-in".into())
+        .spawn(move || listen(reader, &hearing, started, &called, run));
+    if let Err(error) = listening {
+        return Err(Ended::Failed(Failure::Other(format!(
+            "the host's pipe: {error}"
+        ))));
+    }
+    Ok(())
 }
 
 /// The words of host `run`, as they come: callbacks for the server, files to read, the log,
@@ -499,32 +426,36 @@ fn listen(
                 }
             }
             FromHost::Read { id, resource, path } => {
-                // Only a file of a page shown, as its index lists it, checked against its hash;
-                // the framework's own pages' from this DLL.
-                let builtin = nui
-                    .builtins
-                    .lock()
-                    .ok()
-                    .and_then(|builtins| builtins.get(resource.as_str()).copied());
-                let bytes = match builtin {
-                    Some(page) => page.read(&path),
-                    None => nui
-                        .pages
-                        .lock()
-                        .ok()
-                        .and_then(|pages| {
-                            pages
-                                .get(&resource)
-                                .filter(|shown| !shown.held)
-                                .map(|shown| shown.page.clone())
-                        })
-                        .and_then(|page| page.read(&path)),
-                };
+                let bytes = read(nui, &resource, &path);
                 nui.out(Out::File { run, id, bytes });
             }
             FromHost::Hung { resource } => nui.out(Out::Hung { run, resource }),
             FromHost::Log { text } => tracing::info!("page: {text}"),
         }
+    }
+}
+
+/// A file the host asked for: only a file of a page shown, as its index lists it, checked
+/// against its hash; the framework's own pages' from this DLL.
+fn read(nui: &Nui, resource: &str, path: &str) -> Option<Vec<u8>> {
+    let builtin = nui
+        .builtins
+        .lock()
+        .ok()
+        .and_then(|builtins| builtins.get(resource).copied());
+    match builtin {
+        Some(page) => page.read(path),
+        None => nui
+            .pages
+            .lock()
+            .ok()
+            .and_then(|pages| {
+                pages
+                    .get(resource)
+                    .filter(|shown| !shown.held)
+                    .map(|shown| shown.page.clone())
+            })
+            .and_then(|page| page.read(path)),
     }
 }
 
