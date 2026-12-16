@@ -88,6 +88,23 @@ fn interest(writable: bool) -> Interest {
 }
 
 const SOCKET_BUFFER: usize = 2 * 1024 * 1024;
+/// The smallest receive slot: room for the largest datagram UDP can carry (64 KiB).
+const MIN_RECEIVE_SLOT: usize = 64 * 1024;
+/// The port after which a memory network hands out fresh ports.
+const FIRST_MEMORY_PORT: u16 = 40_000;
+/// The lowest port a memory network hands out once its ports wrap: the well-known ports
+/// below it are skipped.
+const LOWEST_MEMORY_PORT: u16 = 1024;
+/// Datagrams a memory link takes in one receive call.
+const MEMORY_SEGMENTS: usize = 10;
+/// splitmix64's increment (the golden ratio's 64-bit fraction), also mixed into the seed.
+const SPLITMIX_GAMMA: u64 = 0x9e37_79b9_7f4a_7c15;
+/// splitmix64's first multiplier.
+const SPLITMIX_FIRST: u64 = 0xbf58_476d_1ce4_e5b9;
+/// splitmix64's second multiplier.
+const SPLITMIX_SECOND: u64 = 0x94d0_49bb_1331_11eb;
+/// The bits of an `f64`'s significand: a draw keeps this many of its top bits.
+const F64_SIGNIFICAND_BITS: u32 = 53;
 
 impl UdpLink {
     pub(crate) fn bind(address: SocketAddr) -> io::Result<Self> {
@@ -97,7 +114,7 @@ impl UdpLink {
         let _ = state.set_recv_buffer_size((&socket).into(), SOCKET_BUFFER);
         let _ = state.set_send_buffer_size((&socket).into(), SOCKET_BUFFER);
         let slot = usize::from(MAX_UDP_PAYLOAD) * state.gro_segments().max(1);
-        let slot = slot.max(64 * 1024);
+        let slot = slot.max(MIN_RECEIVE_SLOT);
         Ok(Self {
             socket: mio::net::UdpSocket::from_std(socket),
             buffers: vec![0; slot * quinn_udp::BATCH_SIZE],
@@ -299,8 +316,8 @@ impl MemoryNetwork {
         Self {
             inner: Arc::new(Mutex::new(Network {
                 conditions: Conditions::default(),
-                random: seed ^ 0x9e37_79b9_7f4a_7c15,
-                next_port: 40_000,
+                random: seed ^ SPLITMIX_GAMMA,
+                next_port: FIRST_MEMORY_PORT,
                 nodes: HashMap::new(),
                 traffic: Traffic::default(),
                 order: 0,
@@ -338,7 +355,7 @@ impl Network {
     fn claim(&mut self, mut address: SocketAddr) -> SocketAddr {
         if address.port() == 0 {
             loop {
-                self.next_port = self.next_port.wrapping_add(1).max(1024);
+                self.next_port = self.next_port.wrapping_add(1).max(LOWEST_MEMORY_PORT);
                 address.set_port(self.next_port);
                 if !self.nodes.contains_key(&address) {
                     break;
@@ -351,12 +368,12 @@ impl Network {
 
     /// splitmix64 mapped to [0, 1).
     fn chance(&mut self) -> f64 {
-        self.random = self.random.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        self.random = self.random.wrapping_add(SPLITMIX_GAMMA);
         let mut z = self.random;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z = (z ^ (z >> 30)).wrapping_mul(SPLITMIX_FIRST);
+        z = (z ^ (z >> 27)).wrapping_mul(SPLITMIX_SECOND);
         z ^= z >> 31;
-        (z >> 11) as f64 / (1u64 << 53) as f64
+        (z >> (u64::BITS - F64_SIGNIFICAND_BITS)) as f64 / (1u64 << F64_SIGNIFICAND_BITS) as f64
     }
 
     fn deliver(&mut self, source: SocketAddr, destination: SocketAddr, data: &[u8]) {
@@ -457,7 +474,7 @@ impl Link for MemoryLink {
     }
 
     fn max_segments(&self) -> usize {
-        10
+        MEMORY_SEGMENTS
     }
 
     fn next_delivery(&self) -> Option<Instant> {

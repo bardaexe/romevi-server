@@ -70,10 +70,10 @@ impl State {
             let Some(entry) = self.entries.get_mut(&handle) else {
                 return true;
             };
-            let mut buf = std::mem::take(&mut self.transmit);
-            buf.clear();
-            let transmit = entry.conn.poll_transmit(now, segments, &mut buf);
-            self.transmit = buf;
+            let mut buffer = std::mem::take(&mut self.transmit);
+            buffer.clear();
+            let transmit = entry.conn.poll_transmit(now, segments, &mut buffer);
+            self.transmit = buffer;
             let Some(transmit) = transmit else {
                 return true;
             };

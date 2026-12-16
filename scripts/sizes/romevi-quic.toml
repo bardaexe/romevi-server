@@ -6,15 +6,3 @@
 
 exempt = [
 ]
-
-[[exception]]
-path = "crates/romevi-quic/src/endpoint/start.rs"
-what = "fn run"
-size = 81
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-quic/src/endpoint/start.rs"
-what = "fn start"
-size = 80
-reason = "today"

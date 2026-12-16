@@ -160,17 +160,17 @@ impl State {
     }
 
     pub(super) fn datagram(&mut self, now: Instant, datagram: Received) {
-        let mut buf = std::mem::take(&mut self.transmit);
-        buf.clear();
+        let mut buffer = std::mem::take(&mut self.transmit);
+        buffer.clear();
         let event = self.endpoint.handle(
             now,
             datagram.source,
             datagram.destination,
             datagram.ecn.and_then(EcnCodepoint::from_bits),
             datagram.data,
-            &mut buf,
+            &mut buffer,
         );
-        self.transmit = buf;
+        self.transmit = buffer;
         match event {
             Some(DatagramEvent::ConnectionEvent(handle, event)) => {
                 if let Some(entry) = self.entries.get_mut(&handle.0) {

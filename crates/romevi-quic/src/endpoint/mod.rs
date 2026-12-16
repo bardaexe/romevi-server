@@ -34,6 +34,10 @@ const WAKE: Token = Token(1);
 
 /// Datagrams read per pass before the connections are driven.
 const RECEIVE_BATCH: usize = 64;
+/// Datagrams of the largest size the transmit buffer has room for before it grows.
+const TRANSMIT_DATAGRAMS: usize = 10;
+/// Readiness events one poll takes.
+const POLL_EVENTS: usize = 64;
 
 /// Batches read per pass.
 const RECEIVE_PASSES: usize = 4;
