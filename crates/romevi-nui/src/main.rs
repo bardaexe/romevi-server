@@ -11,6 +11,12 @@
 //! ```
 //!
 //! It ends when the game closes the pipes.
+//!
+//! One thread (`main`) does everything the player sees: the engine's turns, the game's words
+//! and input, the pictures. Another (`romevi-nui-alive`) tells the game once a second how long
+//! ago that loop last finished a turn and which step it is in ([`FromHost::Alive`]), so a host
+//! that gets no processor time is told from one whose loop is stuck. A panic in any thread is
+//! written to the game's log before the program ends.
 use romevi_nui::{
     audio,
     ipc::{self, FromHost, ToHost},
@@ -33,12 +39,136 @@ use std::{
     io::{BufReader, Write},
     os::windows::io::{FromRawHandle, RawHandle},
     rc::Rc,
-    sync::mpsc,
+    sync::{
+        Mutex, OnceLock, PoisonError, TryLockError,
+        atomic::{AtomicU64, AtomicUsize, Ordering},
+        mpsc,
+    },
     time::{Duration, Instant},
 };
 
 /// How long a page waits for the server's answer to a callback.
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The pipe to the game: the main loop's words, the heartbeat's and a panic's, a line each.
+static OUTPUT: OnceLock<Mutex<File>> = OnceLock::new();
+/// When this program started: what [`TURNED`] counts from.
+static BORN: OnceLock<Instant> = OnceLock::new();
+/// When the main loop last finished a turn, in milliseconds since [`BORN`]; 0: not yet.
+static TURNED: AtomicU64 = AtomicU64::new(0);
+/// The step of a turn the main loop is in ([`Phase`]).
+static PHASE: AtomicUsize = AtomicUsize::new(Phase::Start as usize);
+
+/// The steps of a turn of the main loop, in the order of `ipc::PHASES`, which names them.
+#[derive(Clone, Copy)]
+enum Phase {
+    Start,
+    Spin,
+    Serve,
+    Messages,
+    Write,
+    Paint,
+    Read,
+    Rest,
+}
+
+/// The main loop is at `phase`.
+fn phase(phase: Phase) {
+    PHASE.store(phase as usize, Ordering::Relaxed);
+}
+
+fn since_born() -> u64 {
+    BORN.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// Write `message` to the game; an error when it is gone.
+fn say(message: &FromHost) -> std::io::Result<()> {
+    let output = OUTPUT
+        .get()
+        .ok_or_else(|| std::io::Error::other("no pipe to the game"))?;
+    let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
+    ipc::write(&mut *output, message)
+}
+
+/// What the heartbeat says now: how long ago the main loop finished a turn, and where it is.
+/// Until its first turn is done, the program's age and `start`.
+fn heartbeat_word() -> FromHost {
+    let now = since_born();
+    let turned = TURNED.load(Ordering::Acquire);
+    let phase = if turned == 0 {
+        ipc::PHASES[Phase::Start as usize]
+    } else {
+        ipc::PHASES
+            .get(PHASE.load(Ordering::Relaxed))
+            .copied()
+            .unwrap_or("rest")
+    };
+    FromHost::Alive {
+        turned_ms: now.saturating_sub(turned),
+        phase: phase.to_owned(),
+    }
+}
+
+/// Once a second, on a thread of its own: [`heartbeat_word`] to the game. It stops when the
+/// game is gone.
+fn heartbeat() {
+    let spawned = std::thread::Builder::new()
+        .name("romevi-nui-alive".into())
+        .spawn(|| {
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                if say(&heartbeat_word()).is_err() {
+                    return;
+                }
+            }
+        });
+    if let Err(error) = spawned {
+        eprintln!("romevi-nui: no heartbeat: {error}");
+    }
+}
+
+/// A panic in any thread (the engine's included) is written to the game's log, one line with
+/// the thread, the place and the message, before the program goes on as it would (Rust's own
+/// report goes to a standard error nobody reads).
+fn report_panics() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current();
+        let place = info
+            .location()
+            .map_or_else(String::new, |at| format!(" at {}:{}", at.file(), at.line()));
+        let mut message = info.payload_as_str().unwrap_or("(no message)").to_owned();
+        if message.len() > 2000 {
+            let mut end = 2000;
+            while !message.is_char_boundary(end) {
+                end -= 1;
+            }
+            message.truncate(end);
+            message.push_str("...");
+        }
+        let text = format!(
+            "the host panicked in thread {}{place}: {message}",
+            thread.name().unwrap_or("(unnamed)")
+        );
+        if let Some(output) = OUTPUT.get() {
+            // Not `lock`: the thread that panicked may be the one holding it.
+            for _ in 0..50 {
+                match output.try_lock() {
+                    Ok(mut output) => {
+                        let _ = ipc::write(&mut *output, &FromHost::Log { text });
+                        break;
+                    }
+                    Err(TryLockError::Poisoned(poisoned)) => {
+                        let _ = ipc::write(&mut *poisoned.into_inner(), &FromHost::Log { text });
+                        break;
+                    }
+                    Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(2)),
+                }
+            }
+        }
+        previous(info);
+    }));
+}
 
 #[derive(Clone)]
 struct Waker;
@@ -486,9 +616,9 @@ impl Host {
         }
     }
 
-    /// Once a second: say the loop runs, and ask which pages stopped answering.
+    /// Once a second: ask which pages stopped answering. (That the host runs, the heartbeat
+    /// says: [`heartbeat`].)
     fn tick(&mut self) {
-        self.outbox.push(FromHost::Alive);
         for resource in self.delegate.hung.borrow_mut().drain(..) {
             if self.versions.contains_key(&resource) {
                 self.outbox.push(FromHost::Hung { resource });
@@ -656,8 +786,10 @@ impl Host {
             return;
         }
         let started = Instant::now();
+        phase(Phase::Paint);
         self.webview.paint();
         let painted = Instant::now();
+        phase(Phase::Read);
         if let Some((drawn, written)) = self.read_direct() {
             if let Some(stats) = &mut self.stats {
                 stats.pictures += 1;
@@ -901,7 +1033,27 @@ fn prepare_media() {
     romevi_nui::ogg::register();
 }
 
+/// The game's words that came since the last look, handed to the host. `false` when the game
+/// said to quit or is gone.
+fn take(host: &mut Host, messages: &mpsc::Receiver<Option<(ToHost, Option<Vec<u8>>)>>) -> bool {
+    loop {
+        match messages.try_recv() {
+            Ok(Some((ToHost::File { id, size }, bytes))) => {
+                host.file(id, if size.is_some() { bytes } else { None });
+            }
+            Ok(Some((message, _))) => {
+                if !host.handle(message) {
+                    return false;
+                }
+            }
+            Ok(None) | Err(mpsc::TryRecvError::Disconnected) => return false,
+            Err(mpsc::TryRecvError::Empty) => return true,
+        }
+    }
+}
+
 fn main() {
+    BORN.get_or_init(Instant::now);
     #[cfg(feature = "media")]
     prepare_media();
     let Some(arguments) = arguments() else {
@@ -917,12 +1069,15 @@ fn main() {
     let picture =
         Shared::from_handle(arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
     // SAFETY: the game handed this process these two pipe ends, for it alone.
-    let (input, mut output) = unsafe {
+    let (input, output) = unsafe {
         (
             File::from_raw_handle(arguments.input as RawHandle),
             File::from_raw_handle(arguments.output as RawHandle),
         )
     };
+    let _ = OUTPUT.set(Mutex::new(output));
+    report_panics();
+    heartbeat();
 
     // The game's messages, read on a thread of their own (a file's bytes with its line);
     // `None` when it is gone.
@@ -1027,23 +1182,16 @@ fn main() {
     };
     let mut ticked = Instant::now();
     'run: loop {
+        phase(Phase::Spin);
         servo.spin_event_loop();
+        phase(Phase::Serve);
         host.serve();
         host.flush();
-        loop {
-            match messages.try_recv() {
-                Ok(Some((ToHost::File { id, size }, bytes))) => {
-                    host.file(id, if size.is_some() { bytes } else { None });
-                }
-                Ok(Some((message, _))) => {
-                    if !host.handle(message) {
-                        break 'run;
-                    }
-                }
-                Ok(None) | Err(mpsc::TryRecvError::Disconnected) => break 'run,
-                Err(mpsc::TryRecvError::Empty) => break,
-            }
+        phase(Phase::Messages);
+        if !take(&mut host, &messages) {
+            break 'run;
         }
+        phase(Phase::Write);
         if ticked.elapsed() >= Duration::from_secs(1) {
             ticked = Instant::now();
             host.tick();
@@ -1060,13 +1208,30 @@ fn main() {
                 .into_iter()
                 .map(|text| FromHost::Log { text }),
         );
-        for message in std::mem::take(&mut host.outbox) {
-            if ipc::write(&mut output, &message).is_err() {
+        let outbox = std::mem::take(&mut host.outbox);
+        if !outbox.is_empty() {
+            let Some(output) = OUTPUT.get() else {
                 break 'run;
+            };
+            let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
+            for message in outbox {
+                if ipc::write(&mut *output, &message).is_err() {
+                    break 'run;
+                }
             }
+            let _ = output.flush();
         }
-        let _ = output.flush();
         host.publish();
+        // A click or key that came while the picture was made reaches the page in this turn,
+        // not after the pause and another picture.
+        phase(Phase::Messages);
+        if !take(&mut host, &messages) {
+            break 'run;
+        }
+        phase(Phase::Spin);
+        servo.spin_event_loop();
+        TURNED.store(since_born().max(1), Ordering::Release);
+        phase(Phase::Rest);
         std::thread::sleep(Duration::from_millis(2));
     }
     // The engine's threads do not all end by themselves; the game is gone, so is this.

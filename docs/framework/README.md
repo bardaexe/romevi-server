@@ -710,8 +710,27 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    server: the engine asks the host about every request (`romevi-nui/src/web.rs`), the host asks
    the DLL for a page's file (`FromHost::Read`), and the DLL reads it from the cache if the page
    lists it, checked against its hash. Every other address is refused but for the sites a
-   page's manifest lists (`ui_sites`). The DLL restarts a host that stops saying it runs, ends,
-   or has a page that stopped answering (left out until its resource sends it again).
+   page's manifest lists (`ui_sites`). The host runs in the above-normal priority class
+   (`launch::Priority`, set before its first instruction; a failure to set it is logged and
+   it runs at normal): it is a background process without a window, and beside a game that
+   fills every core it got no processor time at normal priority, so pages lagged and the
+   watchdog took it for hung. The job's processor cap stays: priority decides who runs first,
+   the cap how much the host may take in all.
+   **Watchdog.** A thread of the host (`romevi-nui-alive`) says `FromHost::Alive { turned_ms,
+   phase }` once a second: how long ago its main loop last finished a turn, and the step it is
+   in (`start` until its first turn is done, then `spin`, `serve`, `messages`, `write`,
+   `paint`, `read`, `rest`; `ipc::PHASES`). The DLL ends the host when no word came for 60 s
+   after its start or its loop did not turn in that time, when no word at all came for 45 s
+   ("got no processor time or froze"), or when words come but the loop has not turned for
+   20 s ("the host's main loop stopped for N s while <step>"). A loop that has not turned for
+   3 s is logged every 10 s with its step, and once it turns again, so a starved host can be
+   told from a stuck one. A panic in any thread of the host reaches `framework.log` as a
+   `page:` line. The DLL also restarts a host that ends (an exit before its loop's first turn
+   is logged as a failed start, with its code named) or has a page that stopped answering
+   (left out until its resource sends it again). Failures never turn the pages off for the
+   game: after five in ten minutes the next start waits 60 s, each failure after that twice as
+   long, up to 5 minutes, and a host that runs 5 minutes clears the count (`nui.rs`,
+   `Backoff`). Only a host that cannot be started at all turns them off.
    Pages arrive one after another as they download, so a start waits until none has come for
    300 ms (3 s at most) and shows them all at once. The host has the network only when a page
    lists sites, and that is fixed when it starts: a page that lists sites, arriving while the
@@ -730,7 +749,9 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    once a frame on both of its present paths (with frame generation too), hands over the
    Direct3D 12 device, its open command list and the back buffer (a render target), after the
    game's picture and before the runtime's own panels: `compose.rs` copies the newest picture
-   into a texture when it changed and blends it over the whole frame (premultiplied alpha; on
+   into a texture when it changed (through a ring of four upload buffers of the picture's size,
+   each written again only four pictures later, instead of a new one per picture) and blends it
+   over the whole frame (premultiplied alpha; on
    HDR10 converted to PQ at the runtime's paper white). It draws nothing when every page is
    transparent and none has the focus, and the objects the list uses go to the runtime's `keep`,
    which holds them until the list has run. `romevi_input_v1`, on every input poll, gives the
@@ -746,7 +767,8 @@ checks for server pages") is read when the DLL starts a host and passed to
 `romevi_nui::launch::start` (`Options::strict_handles`); `0` adds
 `STRICT_HANDLE_CHECKS_ALWAYS_OFF` to the host's mitigations. Some graphics drivers (seen with
 NVIDIA's OpenGL driver) use an event handle they already closed while they set up OpenGL, which
-with the checks on crashes the host, often enough that pages are turned off for the game. Off,
+with the checks on crashes the host as it starts, often enough that its starts wait (the
+back-off above) and pages are gone for minutes at a time. Off,
 that call fails as in any other program and the pages go on; what is given up is one layer of
 defence in depth (a stale handle use is no longer stopped on the spot), and the rest of the
 sandbox is unchanged. Turn it off only when pages keep crashing with `0xc0000008` in
@@ -755,7 +777,15 @@ sandbox is unchanged. Turn it off only when pages keep crashing with `0xc0000008
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
 transparent background. Everything outside `romevi-nui`'s `main.rs` is engine-neutral (files,
 callbacks, messages, picture, input, sound level), so another engine is a change to that one
-file.
+file. Its main thread does a turn every few milliseconds: the engine runs what it has, the
+pages' loads are answered, the game's words (input among them) are handed over, its own words
+written, and a new picture painted, read back and handed to the game when the engine has one;
+then the game's words that came meanwhile are handed over and the engine runs once more before
+the 2 ms pause, so a click that came during a paint reaches its page in the same turn.
+`ROMEVI_NUI_STATS=1` makes it log, every 5 seconds, the pictures a second and where their time
+went (painting, reading back, handing over). `cargo run -p romevi-nui --example drive` drives
+it without the game; `--load 8` keeps 8 threads busy beside it (as a game that fills the
+processor) and `--priority normal` starts it the old way, for comparison.
 
 **Sound and video.** Built with the `media` feature, Servo plays `<audio>`, `<video>` and
 WebAudio through GStreamer 1.26, inside `romevi-nui.exe`: nothing of it runs in the game. The

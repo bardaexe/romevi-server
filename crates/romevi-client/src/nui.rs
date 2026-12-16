@@ -13,9 +13,13 @@
 //!
 //! The host runs locked down ([`romevi_nui::launch`]) and reads nothing of the player's: the
 //! files of a page are read here, from the cache, when the host asks for one of a page it
-//! shows. A host that stops answering, crashes, or has a page whose script never returns is
-//! ended and started again (without that page, until its resource sends it again); five
-//! times in ten minutes and the pages are off for the rest of the game. Pages come one after
+//! shows. It runs above normal priority, so a game that fills the processor does not starve it.
+//! It says once a second how long ago its main loop last turned and in which step
+//! ([`FromHost::Alive`]); a host that goes silent (no processor time, or frozen), whose loop
+//! stops, that crashes, or has a page whose script never returns is ended and started again
+//! (without that page, until its resource sends it again). Five failures in ten minutes make
+//! the next start wait a minute, then longer, up to five ([`Backoff`]); a host that runs five
+//! minutes clears them. Pages come one after
 //! another as they download: a start waits until they stop coming, and a host started without
 //! the network a page's sites need is started again once for all of them ([`Arrivals`]). One
 //! host runs at a time.
@@ -41,7 +45,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex, OnceLock,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
         mpsc,
     },
     time::{Duration, Instant},
@@ -228,12 +232,24 @@ impl Builtin {
     }
 }
 
-/// Restarts allowed in [`RESTART_WINDOW`] before the pages are off for the game.
+/// Failures in [`RESTART_WINDOW`] after which the next start waits ([`Backoff`]).
 const RESTARTS: usize = 5;
 const RESTART_WINDOW: Duration = Duration::from_secs(600);
-/// How long a host may take to say it runs, then go without saying it.
+/// The first wait, doubled with each failure after it, up to [`BACKOFF_MOST`].
+const BACKOFF_FIRST: Duration = Duration::from_secs(60);
+const BACKOFF_MOST: Duration = Duration::from_secs(300);
+/// A host that ran this long clears the failures and the wait.
+const CLEARS: Duration = Duration::from_secs(300);
+/// How long a host may take to say its first word, and to finish its loop's first turn.
 const FIRST_ALIVE: Duration = Duration::from_secs(60);
-const ALIVE: Duration = Duration::from_secs(15);
+/// No word at all for this long: the host gets no processor time, or all of it froze.
+const SILENT: Duration = Duration::from_secs(45);
+/// Words come, but the host's main loop has not turned for this long: it is stuck.
+const STALLED: Duration = Duration::from_secs(20);
+/// A loop that has not turned for this long is slow: a line in the log every [`SLOW_EVERY`],
+/// with its step, so a starved host can be told from a stuck one.
+const SLOW: Duration = Duration::from_secs(3);
+const SLOW_EVERY: Duration = Duration::from_secs(10);
 /// Pages arrive one after another as they download (one a turn of the session): the host is
 /// started, or started again for the network, once none has come for [`SETTLE`], or after
 /// [`SETTLE_MOST`] of them, so that a server's pages make one start, not one each.
@@ -313,6 +329,250 @@ fn settle(
         match outbox.recv_timeout(Duration::from_millis(50)) {
             Ok(Out::Page(_)) => arrivals.arrived(Instant::now()),
             Ok(other) => backlog.push_back(other),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return false,
+        }
+    }
+}
+
+/// What the supervisor heard from a host, for [`judge`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Heard {
+    /// When its last "alive" came, counted from its start; `None`: none yet.
+    word: Option<Duration>,
+    /// How long ago its main loop had last finished a turn, as of that word.
+    turned: Duration,
+    /// The step its loop was in: `start` until its first turn is done; empty from an older
+    /// host, whose word is itself a turn.
+    step: String,
+    /// When the first word after its loop's first turn came, counted from its start.
+    up: Option<Duration>,
+    /// Why its words can no longer be read, if so.
+    broken: Option<String>,
+}
+
+impl Heard {
+    /// An "alive" `at` this long after the start.
+    fn alive(&mut self, at: Duration, turned_ms: u64, phase: String) {
+        self.word = Some(at);
+        self.turned = Duration::from_millis(turned_ms);
+        if phase != "start" && self.up.is_none() {
+            self.up = Some(at);
+        }
+        self.step = phase;
+    }
+
+    /// The step, as the log says it.
+    fn step(&self) -> &str {
+        if self.step.is_empty() {
+            "(not said: an older host)"
+        } else {
+            &self.step
+        }
+    }
+}
+
+/// How a host is doing, by [`judge`].
+#[derive(Debug, PartialEq, Eq)]
+enum Health {
+    /// Not yet up, within its time.
+    Starting,
+    /// Up; its main loop last turned `age` ago (as of its last word).
+    Running { age: Duration },
+    /// To be ended, for this reason.
+    Stopped(String),
+}
+
+/// Seconds with one decimal, for the log.
+fn seconds(time: Duration) -> String {
+    format!("{:.1}", time.as_secs_f64())
+}
+
+/// How a host that has `running` since its start is doing, by what was `heard`. The two
+/// silences are told apart: no word at all ([`SILENT`]) is a host that gets no processor time
+/// or froze whole; words with a loop that has not turned ([`STALLED`]) is a host whose main
+/// loop is stuck in a step. A host has [`FIRST_ALIVE`] for its first word and its first turn.
+fn judge(heard: &Heard, running: Duration) -> Health {
+    if let Some(why) = &heard.broken {
+        return Health::Stopped(format!("the host's words cannot be read ({why})"));
+    }
+    let Some(word) = heard.word else {
+        return if running > FIRST_ALIVE {
+            Health::Stopped(format!(
+                "the host said nothing in the {} s after its start: it got no processor time or \
+                 froze while starting",
+                FIRST_ALIVE.as_secs()
+            ))
+        } else {
+            Health::Starting
+        };
+    };
+    let silent = running.saturating_sub(word);
+    if silent > SILENT {
+        return Health::Stopped(format!(
+            "the host got no processor time or froze: no word from it for {} s (its main loop \
+             was last in step {})",
+            seconds(silent),
+            heard.step()
+        ));
+    }
+    if heard.up.is_none() {
+        return if heard.turned > FIRST_ALIVE {
+            Health::Stopped(format!(
+                "the host did not finish starting in {} s: it speaks, but its main loop never \
+                 turned (step start)",
+                seconds(heard.turned)
+            ))
+        } else {
+            Health::Starting
+        };
+    }
+    if heard.turned > STALLED {
+        return Health::Stopped(format!(
+            "the host's main loop stopped for {} s while {}",
+            seconds(heard.turned),
+            heard.step()
+        ));
+    }
+    Health::Running { age: heard.turned }
+}
+
+/// Why a host failed: counted for the [`Backoff`]. Exits are told apart by when they came, as a
+/// driver that cannot start the engine in the sandbox ends it while it starts, again and again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Failure {
+    /// It ended with `code` `after` its start, before its main loop's first turn.
+    EarlyExit { code: u32, after: Duration },
+    /// It ended with `code` while it ran.
+    Exit { code: u32 },
+    /// Anything else: it stopped answering, a page hung, its pipe broke.
+    Other(String),
+}
+
+impl Failure {
+    /// A host that ended with `code`, `after` its start; `up`: its loop had turned.
+    fn exited(code: u32, up: bool, after: Duration) -> Failure {
+        if up {
+            Failure::Exit { code }
+        } else {
+            Failure::EarlyExit { code, after }
+        }
+    }
+
+    /// As the log says it.
+    fn describe(&self) -> String {
+        let code = |code: u32| match exit_name(code) {
+            Some(name) => format!("code {code:#x}: {name}"),
+            None => format!("code {code:#x}"),
+        };
+        match self {
+            Failure::EarlyExit { code: c, after } => format!(
+                "the host failed to start: it ended ({}) {} s after its start, before its first \
+                 turn",
+                code(*c),
+                seconds(*after)
+            ),
+            Failure::Exit { code: c } => format!("the host ended ({})", code(*c)),
+            Failure::Other(reason) => reason.clone(),
+        }
+    }
+}
+
+/// What an exit code of the host says, when it is one worth naming.
+fn exit_name(code: u32) -> Option<&'static str> {
+    Some(match code {
+        0xc000_0008 => {
+            "a closed handle was used, which strict handle checks end the host for (seen with \
+             NVIDIA's OpenGL driver while it starts)"
+        }
+        0xc000_0005 => "an access violation",
+        0xc000_0017 | 0xc000_012d => "out of memory (the host may commit 2 GiB)",
+        0xc000_00fd => "a stack overflow",
+        0xc000_0409 => "the host stopped itself (a fail-fast, or a panic that aborts)",
+        0xc000_013a => "it was interrupted",
+        _ => return None,
+    })
+}
+
+/// The failures that make the next start wait: [`RESTARTS`] in [`RESTART_WINDOW`] wait
+/// [`BACKOFF_FIRST`], each failure after that twice as long, up to [`BACKOFF_MOST`]. A host that
+/// ran [`CLEARS`] clears both. The pages are never off for good this way (only a host that
+/// cannot be started at all is).
+#[derive(Debug, Default)]
+struct Backoff {
+    failures: VecDeque<Instant>,
+    /// The last wait given, while it holds.
+    wait: Option<Duration>,
+}
+
+impl Backoff {
+    /// A host ended after running `ran`, whatever the reason.
+    fn ended(&mut self, ran: Duration) {
+        if ran >= CLEARS {
+            self.failures.clear();
+            self.wait = None;
+        }
+    }
+
+    /// A host failed at `now`: how long to wait before the next start (`None`: start at once).
+    fn failed(&mut self, now: Instant) -> Option<Duration> {
+        self.failures
+            .retain(|at| now.saturating_duration_since(*at) < RESTART_WINDOW);
+        self.failures.push_back(now);
+        if self.failures.len() < RESTARTS {
+            return None;
+        }
+        let wait = self
+            .wait
+            .map_or(BACKOFF_FIRST, |wait| (wait * 2).min(BACKOFF_MOST));
+        self.wait = Some(wait);
+        Some(wait)
+    }
+
+    /// The failures counted now (in the window as of the last failure).
+    fn count(&self) -> usize {
+        self.failures.len()
+    }
+}
+
+/// Whether a word for the host is input (pointer, buttons, wheel, keys): worth nothing to a
+/// host started later.
+fn is_input(message: &ToHost) -> bool {
+    matches!(
+        message,
+        ToHost::MouseMove { .. }
+            | ToHost::MouseButton { .. }
+            | ToHost::Wheel { .. }
+            | ToHost::Key { .. }
+    )
+}
+
+/// Wait `time` before the next start, keeping the words for the host in `backlog` (but input,
+/// and what an earlier host asked for). `false`: the game closed the pages.
+fn rest(outbox: &mpsc::Receiver<Out>, backlog: &mut VecDeque<Out>, time: Duration) -> bool {
+    let until = Instant::now() + time;
+    backlog.retain(|out| !matches!(out, Out::Say(message) if is_input(message)));
+    let keep = |out: Out, backlog: &mut VecDeque<Out>| match out {
+        // In `Nui::pages` already: the next start shows it.
+        Out::Page(_) | Out::File { .. } | Out::Hung { .. } => {}
+        Out::Say(message) if is_input(&message) => {}
+        other => backlog.push_back(other),
+    };
+    loop {
+        // What is queued already first, however short the wait.
+        loop {
+            match outbox.try_recv() {
+                Ok(out) => keep(out, backlog),
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => return false,
+            }
+        }
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return true;
+        }
+        match outbox.recv_timeout(left) {
+            Ok(out) => keep(out, backlog),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return false,
         }
@@ -449,7 +709,7 @@ enum Ended {
     /// To start one with the network a page needs: not counted.
     Restart,
     /// It crashed, hung or had a page that did: counted.
-    Failed(String),
+    Failed(Failure),
     /// It cannot be started here.
     Off(String),
     /// The game closed the pages.
@@ -469,7 +729,7 @@ fn supervise(
         }
         std::thread::sleep(Duration::from_millis(10));
     };
-    let mut failures: VecDeque<Instant> = VecDeque::new();
+    let mut backoff = Backoff::default();
     // Words for the host that came while none ran.
     let mut backlog: VecDeque<Out> = VecDeque::new();
     // The first page started the pages: more are likely on their way.
@@ -482,7 +742,12 @@ fn supervise(
             return;
         }
         run += 1;
-        let ended = nui.run(program, outbox, &mut backlog, called, run);
+        // The player's choice, read at each start. (A fallback for a driver that cannot start
+        // with the checks on would be decided here, from the `Failure::EarlyExit`s below.)
+        let strict = strict_handles();
+        let started = Instant::now();
+        let ended = nui.run(program, outbox, &mut backlog, called, run, strict);
+        backoff.ended(started.elapsed());
         // Whatever the pages showed and held goes with the host (ended by now: see
         // `launch::Host`'s Drop).
         nui.picture.write(1, 1, false, &[0; 4]);
@@ -497,16 +762,22 @@ fn supervise(
                 tracing::warn!("pages (NUI) are off: {reason}");
                 return;
             }
-            Ended::Failed(reason) => {
-                tracing::warn!("pages (NUI): {reason}; starting them again");
-                let now = Instant::now();
-                failures.retain(|at| now.duration_since(*at) < RESTART_WINDOW);
-                failures.push_back(now);
-                if failures.len() >= RESTARTS {
-                    tracing::warn!(
-                        "pages (NUI) are off for this game: they failed {RESTARTS} times in ten minutes"
-                    );
-                    return;
+            Ended::Failed(failure) => {
+                let reason = failure.describe();
+                match backoff.failed(Instant::now()) {
+                    None => tracing::warn!("pages (NUI): {reason}; starting them again"),
+                    Some(wait) => {
+                        tracing::warn!(
+                            "pages (NUI): {reason}; they failed {} times in ten minutes, so the \
+                             next try is in {} s (a host that then runs five minutes clears this)",
+                            backoff.count(),
+                            wait.as_secs()
+                        );
+                        if !rest(outbox, &mut backlog, wait) {
+                            return;
+                        }
+                        tracing::info!("pages (NUI): trying again after the wait");
+                    }
                 }
             }
         }
@@ -532,6 +803,7 @@ impl Nui {
         backlog: &mut VecDeque<Out>,
         called: &mpsc::Sender<ToServer>,
         run: u64,
+        strict: bool,
     ) -> Ended {
         let network = self.wants_network();
         let size = self
@@ -544,16 +816,27 @@ impl Nui {
             width: if size.0 == 0 { 1920 } else { size.0 },
             height: if size.1 == 0 { 1080 } else { size.1 },
             limits: launch::Limits::default(),
-            strict_handles: strict_handles(),
+            strict_handles: strict,
+            priority: launch::Priority::AboveNormal,
         };
         let host = match launch::start(program, &self.picture, &options) {
             Ok(host) => host,
             // Not a host that failed: one that cannot start. Nothing to retry.
             Err(reason) => return Ended::Off(reason),
         };
+        let priority = match &host.priority {
+            Ok(priority) => priority.name(),
+            Err(error) => {
+                tracing::warn!(
+                    "pages (NUI): the host's priority could not be raised ({error}): it runs at \
+                     normal priority, and its pages may lag or stop while the game is busy"
+                );
+                "normal (not raised)"
+            }
+        };
         match host.isolation {
             launch::Isolation::Container => tracing::info!(
-                "pages (NUI): {} started in its sandbox{}, strict handle checks {}",
+                "pages (NUI): {} started in its sandbox{}, strict handle checks {}, priority {priority}",
                 program.display(),
                 if network {
                     ", with the sites pages list"
@@ -568,24 +851,34 @@ impl Nui {
             ),
             launch::Isolation::Wine => tracing::warn!(
                 "pages (NUI): {} started without Windows's sandbox (Wine or Proton enforces none \
-                 of it): only the engine's own limits hold",
+                 of it): only the engine's own limits hold; priority {priority}",
                 program.display()
             ),
         }
         let started = Instant::now();
-        // Milliseconds since `started` when it last said it runs; 0: not yet.
-        let alive = Arc::new(AtomicU64::new(0));
+        // What it says (`listen`), for `judge`.
+        let heard = Arc::new(Mutex::new(Heard::default()));
         let reader = match host.from_host.try_clone() {
             Ok(reader) => reader,
-            Err(error) => return Ended::Failed(format!("the host's pipe: {error}")),
+            Err(error) => {
+                return Ended::Failed(Failure::Other(format!("the host's pipe: {error}")));
+            }
         };
-        let (heard, called) = (Arc::clone(&alive), called.clone());
+        let (hearing, called) = (Arc::clone(&heard), called.clone());
         let listening = std::thread::Builder::new()
             .name("romevi-nui-in".into())
-            .spawn(move || listen(reader, &heard, started, &called, run));
+            .spawn(move || listen(reader, &hearing, started, &called, run));
         if let Err(error) = listening {
-            return Ended::Failed(format!("the host's pipe: {error}"));
+            return Ended::Failed(Failure::Other(format!("the host's pipe: {error}")));
         }
+        let up = || heard.lock().is_ok_and(|heard| heard.up.is_some());
+        // Its pipe broke: it ended (with its code, if it has by now), or it stopped reading.
+        let stopped = || match host.wait(Duration::from_millis(500)) {
+            Some(code) => Ended::Failed(Failure::exited(code, up(), started.elapsed())),
+            None => Ended::Failed(Failure::Other(
+                "the host stopped reading the game's words".into(),
+            )),
+        };
         let mut output = std::io::BufWriter::new(&host.to_host);
         let mut shown: Vec<ToHost> = self
             .pages
@@ -603,11 +896,15 @@ impl Nui {
         }
         for message in shown {
             if ipc::write(&mut output, &message).is_err() {
-                return Ended::Failed("the host stopped".into());
+                return stopped();
             }
         }
         // Pages that list sites, come while this host has no network.
         let mut arrivals = Arrivals::default();
+        // Whether its first turn was told, and since when its loop is slow (and the longest it
+        // went without a turn meanwhile, and when that was last told).
+        let mut told_up = false;
+        let mut slow: Option<(Duration, Instant)> = None;
         loop {
             let next = match backlog.pop_front() {
                 Some(out) => Ok(out),
@@ -621,7 +918,7 @@ impl Nui {
             match next {
                 Ok(Out::Say(message)) => {
                     if ipc::write(&mut output, &message).is_err() {
-                        return Ended::Failed("the host stopped".into());
+                        return stopped();
                     }
                 }
                 Ok(Out::Page(resource)) => {
@@ -636,7 +933,7 @@ impl Nui {
                         // shows it, started once the pages stop arriving.
                         Some((_, true)) if !network => arrivals.arrived(Instant::now()),
                         Some((message, _)) if ipc::write(&mut output, &message).is_err() => {
-                            return Ended::Failed("the host stopped".into());
+                            return stopped();
                         }
                         Some(_) => {}
                         // Unloaded since, or left out.
@@ -654,7 +951,7 @@ impl Nui {
                             bytes.map_or(Ok(()), |bytes| ipc::write_bytes(&mut output, &bytes))
                         });
                     if written.is_err() {
-                        return Ended::Failed("the host stopped".into());
+                        return stopped();
                     }
                 }
                 Ok(Out::Hung {
@@ -667,10 +964,10 @@ impl Nui {
                             .is_some_and(|shown| !std::mem::replace(&mut shown.held, true))
                     });
                     if held {
-                        return Ended::Failed(format!(
+                        return Ended::Failed(Failure::Other(format!(
                             "the page of {resource} stopped answering (its script does not \
                              return); it is left out until its resource sends it again"
-                        ));
+                        )));
                     }
                 }
                 // An earlier host's: its file or its hung page are nothing to this one.
@@ -680,20 +977,47 @@ impl Nui {
             }
             let _ = output.flush();
             if let Some(code) = host.ended() {
-                return Ended::Failed(format!("the host ended (code {code:#x})"));
+                return Ended::Failed(Failure::exited(code, up(), started.elapsed()));
             }
-            let last = alive.load(Ordering::Acquire);
-            let silent = if last == 0 {
-                started.elapsed() > FIRST_ALIVE
-            } else {
-                started
-                    .elapsed()
-                    .saturating_sub(Duration::from_millis(last))
-                    > ALIVE
-            };
-            if silent {
-                host.kill();
-                return Ended::Failed("the host stopped answering".into());
+            let now = heard.lock().map(|heard| heard.clone()).unwrap_or_default();
+            match judge(&now, started.elapsed()) {
+                Health::Starting => {}
+                Health::Stopped(reason) => {
+                    host.kill();
+                    return Ended::Failed(Failure::Other(reason));
+                }
+                Health::Running { age } => {
+                    if !told_up && let Some(up) = now.up {
+                        told_up = true;
+                        tracing::info!(
+                            "pages (NUI): the host is up: its main loop turned {} s after its start",
+                            seconds(up)
+                        );
+                    }
+                    if age > SLOW {
+                        let longest = slow.map_or(age, |(longest, _)| longest.max(age));
+                        let due = slow.is_none_or(|(_, told)| told.elapsed() >= SLOW_EVERY);
+                        let told = if due {
+                            tracing::warn!(
+                                "pages (NUI): the host's main loop has not turned for {} s (step \
+                                 {}); it still speaks, so it waits for processor time or is stuck \
+                                 in that step",
+                                seconds(age),
+                                now.step()
+                            );
+                            Instant::now()
+                        } else {
+                            slow.map_or_else(Instant::now, |(_, told)| told)
+                        };
+                        slow = Some((longest, told));
+                    } else if let Some((longest, _)) = slow.take() {
+                        tracing::info!(
+                            "pages (NUI): the host's main loop turns again (it went up to {} s \
+                             without a turn)",
+                            seconds(longest)
+                        );
+                    }
+                }
             }
             if arrivals.waiting() {
                 if !self.wants_network() {
@@ -703,7 +1027,7 @@ impl Nui {
                     true,
                     network,
                     &arrivals,
-                    last != 0,
+                    now.up.is_some(),
                     started.elapsed(),
                     Instant::now(),
                 ) {
@@ -722,18 +1046,34 @@ impl Nui {
 /// and whether it runs.
 fn listen(
     reader: std::fs::File,
-    alive: &AtomicU64,
+    heard: &Mutex<Heard>,
     started: Instant,
     called: &mpsc::Sender<ToServer>,
     run: u64,
 ) {
     let mut input = BufReader::new(reader);
-    while let Ok(Some(message)) = ipc::read::<FromHost>(&mut input) {
+    loop {
+        let message = match ipc::read::<FromHost>(&mut input) {
+            Ok(Some(message)) => message,
+            // The host closed its end: it ended.
+            Ok(None) => return,
+            Err(error) => {
+                tracing::warn!(
+                    "pages (NUI): a line from the host cannot be read ({error}); it is not \
+                     listened to any more, and is ended"
+                );
+                if let Ok(mut heard) = heard.lock() {
+                    heard.broken = Some(error.to_string());
+                }
+                return;
+            }
+        };
         let Some(nui) = nui() else { return };
         match message {
-            FromHost::Alive => {
-                let since = started.elapsed().as_millis().max(1) as u64;
-                alive.store(since, Ordering::Release);
+            FromHost::Alive { turned_ms, phase } => {
+                if let Ok(mut heard) = heard.lock() {
+                    heard.alive(started.elapsed(), turned_ms, phase);
+                }
             }
             FromHost::Callback {
                 resource,
@@ -1477,6 +1817,163 @@ mod tests {
         // The game closed the pages.
         drop(out);
         assert!(!settle(&outbox, &mut backlog, Arrivals::default()));
+    }
+
+    fn secs(seconds: u64) -> Duration {
+        Duration::from_secs(seconds)
+    }
+
+    /// What a host said: its last word `at` seconds after its start, its loop's last turn
+    /// `turned` seconds before that word, in `step`.
+    fn heard(words: &[(u64, u64, &str)]) -> Heard {
+        let mut heard = Heard::default();
+        for (at, turned, step) in words {
+            heard.alive(secs(*at), turned * 1000, (*step).to_owned());
+        }
+        heard
+    }
+
+    #[test]
+    fn a_silent_host_and_a_stuck_loop_are_told_apart() {
+        // Nothing yet: it has a minute.
+        let quiet = Heard::default();
+        assert_eq!(judge(&quiet, secs(59)), Health::Starting);
+        assert!(
+            matches!(judge(&quiet, secs(61)), Health::Stopped(why) if why.contains("said nothing"))
+        );
+        // It speaks, but its loop has not turned yet: a minute for that too.
+        let starting = heard(&[(30, 30, "start")]);
+        assert_eq!(judge(&starting, secs(30)), Health::Starting);
+        let never = heard(&[(62, 62, "start")]);
+        assert!(
+            matches!(judge(&never, secs(62)), Health::Stopped(why) if why.contains("did not finish starting"))
+        );
+        // Up and turning.
+        let running = heard(&[(1, 1, "start"), (2, 0, "rest")]);
+        assert_eq!(running.up, Some(secs(2)));
+        assert_eq!(
+            judge(&running, secs(3)),
+            Health::Running {
+                age: Duration::ZERO
+            }
+        );
+        // Words come, the loop is slow: still running, its age said (the log tells it).
+        let slow = heard(&[(1, 1, "start"), (2, 0, "rest"), (10, 8, "paint")]);
+        assert_eq!(judge(&slow, secs(10)), Health::Running { age: secs(8) });
+        // Words come, the loop has not turned for over 20 s: stuck, in that step.
+        let stuck = heard(&[(1, 1, "start"), (2, 0, "rest"), (23, 21, "read")]);
+        assert_eq!(
+            judge(&stuck, secs(23)),
+            Health::Stopped("the host's main loop stopped for 21.0 s while read".into())
+        );
+        // No word at all for over 45 s: no processor time, or frozen whole; 44 s is not yet.
+        let silent = heard(&[(1, 1, "start"), (2, 0, "spin")]);
+        assert_eq!(
+            judge(&silent, secs(46)),
+            Health::Running {
+                age: Duration::ZERO
+            }
+        );
+        assert!(
+            matches!(judge(&silent, secs(48)), Health::Stopped(why) if why.contains("no processor time") && why.contains("spin"))
+        );
+        // An older host says no step: its word is a turn, and only silence ends it.
+        let older = heard(&[(1, 0, "")]);
+        assert!(older.up.is_some());
+        assert_eq!(
+            judge(&older, secs(40)),
+            Health::Running {
+                age: Duration::ZERO
+            }
+        );
+        // Words that cannot be read end it at once.
+        let mut broken = running.clone();
+        broken.broken = Some("line too long".into());
+        assert!(
+            matches!(judge(&broken, secs(3)), Health::Stopped(why) if why.contains("cannot be read"))
+        );
+    }
+
+    #[test]
+    fn an_exit_before_the_first_turn_is_a_failed_start() {
+        let early = Failure::exited(0xc000_0008, false, Duration::from_millis(1400));
+        assert_eq!(
+            early,
+            Failure::EarlyExit {
+                code: 0xc000_0008,
+                after: Duration::from_millis(1400)
+            }
+        );
+        let said = early.describe();
+        assert!(said.starts_with("the host failed to start: it ended (code 0xc0000008: "));
+        assert!(said.ends_with("1.4 s after its start, before its first turn"));
+        assert_eq!(
+            Failure::exited(0xc000_0005, true, secs(600)),
+            Failure::Exit { code: 0xc000_0005 }
+        );
+        assert_eq!(
+            Failure::Exit { code: 3 }.describe(),
+            "the host ended (code 0x3)"
+        );
+    }
+
+    #[test]
+    fn failures_make_the_next_start_wait_longer_and_a_long_run_clears_them() {
+        let start = Instant::now();
+        let at = |seconds: u64| start + secs(seconds);
+        let mut backoff = Backoff::default();
+        // Four failures: started again at once.
+        for second in [0, 10, 20, 30] {
+            assert_eq!(backoff.failed(at(second)), None);
+        }
+        // The fifth in ten minutes: a minute, then twice as long each time, up to five.
+        assert_eq!(backoff.failed(at(40)), Some(secs(60)));
+        assert_eq!(backoff.failed(at(110)), Some(secs(120)));
+        assert_eq!(backoff.failed(at(240)), Some(secs(240)));
+        assert_eq!(backoff.failed(at(490)), Some(secs(300)));
+        // After the long waits the early failures are out of the window: started again at
+        // once, until there are five in ten minutes again, which wait the longest.
+        assert_eq!(backoff.failed(at(800)), None);
+        assert_eq!(backoff.failed(at(810)), None);
+        assert_eq!(backoff.failed(at(820)), Some(secs(300)));
+        // A host that ran less than five minutes changes nothing ...
+        backoff.ended(secs(299));
+        assert_eq!(backoff.failed(at(1000)), Some(secs(300)));
+        // ... one that ran five clears it all.
+        backoff.ended(secs(300));
+        assert_eq!(backoff.count(), 0);
+        assert_eq!(backoff.failed(at(1400)), None);
+        // Failures far apart never add up to a wait.
+        let mut backoff = Backoff::default();
+        for second in (0..20).map(|n| n * 200) {
+            assert_eq!(backoff.failed(at(second)), None);
+        }
+    }
+
+    #[test]
+    fn a_wait_keeps_the_words_for_the_pages_but_not_input() {
+        let (out, outbox) = mpsc::channel();
+        let mut backlog = VecDeque::from([Out::Say(ToHost::MouseMove { x: 1.0, y: 1.0 })]);
+        out.send(Out::Say(ToHost::Key {
+            key: 65,
+            down: true,
+            text: None,
+        }))
+        .unwrap();
+        out.send(Out::Say(ToHost::Message {
+            resource: "hud".into(),
+            data: serde_json::json!({"health": 100}),
+        }))
+        .unwrap();
+        out.send(Out::Page("hud".into())).unwrap();
+        assert!(rest(&outbox, &mut backlog, Duration::ZERO));
+        assert_eq!(backlog.len(), 1);
+        assert!(matches!(
+            backlog.front(),
+            Some(Out::Say(ToHost::Message { resource, .. })) if resource == "hud"
+        ));
+        drop(out);
+        assert!(!rest(&outbox, &mut backlog, secs(60)));
     }
 
     #[test]

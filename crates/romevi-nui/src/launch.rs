@@ -13,6 +13,9 @@
 //! - A **job**: one process (no child), memory and processor capped ([`Limits`]), no
 //!   clipboard, no desktop or display changes, no other process's windows; it ends with
 //!   the game (the job closes with the game's handle to it).
+//! - **Above-normal priority** ([`Priority`]): a window-less background process at normal
+//!   priority gets next to no processor time beside a game that fills every core, and the
+//!   pages then lag or stop. The job's processor cap still holds it to its share.
 //! - **Mitigations**: no extension points (no DLL that Windows would inject), no DLL from the
 //!   network or written by a low process, heap corruption ends the process. Strict handle
 //!   checks stay on as the AppContainer gives them, unless the player turned them off
@@ -74,11 +77,12 @@ use windows::Win32::{
         LibraryLoader::{GetModuleHandleW, GetProcAddress},
         Pipes::CreatePipe,
         Threading::{
-            CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessAsUserW, CreateProcessW,
-            DETACHED_PROCESS, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
-            GetCurrentProcess, GetExitCodeProcess, InitializeProcThreadAttributeList,
-            LPPROC_THREAD_ATTRIBUTE_LIST, OpenProcessToken, PROCESS_INFORMATION, ResumeThread,
-            STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
+            ABOVE_NORMAL_PRIORITY_CLASS, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT,
+            CreateProcessAsUserW, CreateProcessW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
+            EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess,
+            InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST, OpenProcessToken,
+            PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+            SetPriorityClass, UpdateProcThreadAttribute, WaitForSingleObject,
         },
     },
 };
@@ -98,6 +102,10 @@ pub struct Limits {
 
 impl Default for Limits {
     /// 2 GiB, and two processors' worth (or a quarter of the PC, if that is more).
+    ///
+    /// The processor cap stays with the host's raised [`Priority`]: the priority decides who
+    /// runs first when both want a processor, the cap how much the host may take in all, so a
+    /// page that spins its script still cannot take more than its share from the game.
     fn default() -> Self {
         let count = std::thread::available_parallelism().map_or(4, |count| count.get());
         Self {
@@ -120,6 +128,33 @@ pub struct Options {
     /// one while they set up. The player's choice (`ROMEVI_PAGES_STRICT_HANDLES`, which the
     /// framework reads).
     pub strict_handles: bool,
+    /// The host's priority class. The game uses [`Priority::AboveNormal`]; `Normal` is for
+    /// measuring what the raise is worth (`drive --priority normal`).
+    pub priority: Priority,
+}
+
+/// The priority class the host runs in.
+///
+/// The host is a background process without a window, beside a game in front that fills every
+/// core (and raises some of its own threads above normal). At normal priority its one thread
+/// that does everything for the player (the engine's turns, input, pictures, "alive") then
+/// waits seconds for a processor: pages lag, and the game takes the silence for a hang. Above
+/// normal it runs when it has something to do; the job's processor cap ([`Limits`]) still
+/// holds it to its share.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Priority {
+    Normal,
+    AboveNormal,
+}
+
+impl Priority {
+    /// As the log says it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Priority::Normal => "normal",
+            Priority::AboveNormal => "above normal",
+        }
+    }
 }
 
 /// How the host is held.
@@ -141,6 +176,9 @@ pub struct Host {
     pub from_host: File,
     pub isolation: Isolation,
     pub id: u32,
+    /// The priority class it runs in, or why the one asked for could not be set (it then runs
+    /// at normal priority, which is not a reason not to run).
+    pub priority: Result<Priority, String>,
 }
 
 impl Host {
@@ -814,6 +852,17 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
         };
         return Err(error("the job", e));
     }
+    // Before its first instruction: the engine's threads inherit the class as they start.
+    let priority = match options.priority {
+        Priority::Normal => Ok(Priority::Normal),
+        Priority::AboveNormal => {
+            // SAFETY: the suspended process is ours, with every access.
+            let set =
+                unsafe { SetPriorityClass(handle(&process_handle), ABOVE_NORMAL_PRIORITY_CLASS) };
+            set.map(|()| Priority::AboveNormal)
+                .map_err(|e| e.to_string())
+        }
+    };
     // SAFETY: the process's first thread, ours, started once.
     unsafe { ResumeThread(handle(&thread)) };
     drop((host_input, host_output, frame, thread));
@@ -828,5 +877,6 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
             Isolation::Container
         },
         id: process.dwProcessId,
+        priority,
     })
 }

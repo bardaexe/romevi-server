@@ -259,8 +259,8 @@ else is refused:
 | Use the camera, the microphone, the player's position, notifications, gamepads, Bluetooth, WebRTC, WebXR, WebGPU, service or shared workers | Turned off in the engine; any permission asked is refused; the AppContainer has no device capability |
 | Read the player's clipboard | The pages have a clipboard of their own, in memory; the job refuses the system clipboard |
 | Read another resource's page, storage or callbacks | Each is a site of its own; a callback needs that page's secret |
-| Take all the PC's memory or processors | The job caps the program at 2 GiB and two processors' worth (or a quarter of the PC, if more); each page's JavaScript at 256 MiB |
-| Hang the pages | The holder asks each page every second whether it answers; one that does not for 10 seconds (30 while it loads) is left out and the program started again without it, since a script that never returns cannot be stopped otherwise. A program that stops answering, crashes or runs out of memory is started again. Five times in ten minutes and pages are off for the rest of the game |
+| Take all the PC's memory or processors | The job caps the program at 2 GiB and two processors' worth (or a quarter of the PC, if more); each page's JavaScript at 256 MiB. The program runs above normal priority (so the game, which fills every core, does not starve it), and the cap is what still holds it to its share |
+| Hang the pages | The holder asks each page every second whether it answers; one that does not for 10 seconds (30 while it loads) is left out and the program started again without it, since a script that never returns cannot be stopped otherwise. A program that stops answering (no word for 45 seconds, or its main loop stuck for 20), crashes or runs out of memory is started again. After five times in ten minutes each next start waits, from a minute up to five; a program that runs five minutes clears that |
 
 The program itself is held by Windows (`romevi-nui/src/launch.rs`):
 
@@ -272,7 +272,8 @@ The program itself is held by Windows (`romevi-nui/src/launch.rs`):
 - a **job**: one process (no child: GStreamer is told to look at its plugins in the
   process, and could not start a helper anyway), the memory and processor caps above, no
   clipboard, no changes to the desktop or the display, no other process's windows; it
-  ends with the game;
+  ends with the game. The program itself is in the above-normal priority class: a page
+  that spins its script gets the processor sooner, but never more of it than the cap;
 - **mitigations**: no extension points (DLLs Windows would inject), no image loaded from
   the network or written by a low process, heap corruption ends it. Strict handle checks,
   which an AppContainer has on by default, stay on: any use of a handle that was closed ends
@@ -282,7 +283,8 @@ The program itself is held by Windows (`romevi-nui/src/launch.rs`):
 for server pages"; the framework switch `ROMEVI_PAGES_STRICT_HANDLES`, default `1`). Some
 graphics drivers (seen with NVIDIA's OpenGL driver) use a handle they closed themselves while
 they set up OpenGL in the program; with the checks on that ends the program, so server pages
-keep crashing and, after five times in ten minutes, are off for the game. With `0` the program
+keep crashing and, after five times in ten minutes, are gone for minutes at a time while each
+next start waits. With `0` the program
 is started with `STRICT_HANDLE_CHECKS_ALWAYS_OFF` added to its mitigations: such a call fails,
 as in any other program, and the pages go on. What is given up is one layer of defence in depth:
 a page that broke into the engine and reached a stale handle by mistake is no longer stopped on
