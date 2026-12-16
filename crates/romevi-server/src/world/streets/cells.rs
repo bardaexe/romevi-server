@@ -79,25 +79,8 @@ impl Cells {
                 })
         });
         for (_, bucket, at) in &active {
-            if !limits_in(*bucket).populates() {
-                continue;
-            }
-            for cell in cells_within(*at, POPULATE_RADIUS) {
-                if self.owners.contains_key(&(*bucket, cell)) {
-                    continue;
-                }
-                // The nearest player of the bucket (the lower id when as near).
-                if let Some((owner, _, _)) = active
-                    .iter()
-                    .filter(|(_, theirs, _)| theirs == bucket)
-                    .min_by(|a, b| {
-                        reach(cell, a.2)
-                            .total_cmp(&reach(cell, b.2))
-                            .then(a.0.cmp(&b.0))
-                    })
-                {
-                    self.owners.insert((*bucket, cell), *owner);
-                }
+            if limits_in(*bucket).populates() {
+                self.give_out(&active, *bucket, *at);
             }
         }
         let mut cells: BTreeMap<PlayerId, Vec<(i32, i32)>> = BTreeMap::new();
@@ -127,5 +110,26 @@ impl Cells {
             });
         }
         happenings
+    }
+
+    /// Give each cell around `at` that nobody populates in `bucket` to the bucket's nearest
+    /// player (the lower id when as near).
+    fn give_out(&mut self, active: &[(PlayerId, u32, [f32; 3])], bucket: u32, at: [f32; 3]) {
+        for cell in cells_within(at, POPULATE_RADIUS) {
+            if self.owners.contains_key(&(bucket, cell)) {
+                continue;
+            }
+            if let Some((owner, _, _)) = active
+                .iter()
+                .filter(|(_, theirs, _)| *theirs == bucket)
+                .min_by(|a, b| {
+                    reach(cell, a.2)
+                        .total_cmp(&reach(cell, b.2))
+                        .then(a.0.cmp(&b.0))
+                })
+            {
+                self.owners.insert((bucket, cell), *owner);
+            }
+        }
     }
 }
