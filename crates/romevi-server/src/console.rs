@@ -20,6 +20,8 @@ use std::{
 };
 
 mod editor;
+#[cfg(test)]
+mod help_pins;
 
 pub use crate::app::catalog::{Catalog, ResourceState, State};
 

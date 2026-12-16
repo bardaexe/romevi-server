@@ -1,0 +1,207 @@
+Settings {
+    hostname: Some(
+        "My ROME VI server",
+    ),
+    tcp: None,
+    udp: Some(
+        127.0.0.1:46060,
+    ),
+    capacity: Some(
+        8,
+    ),
+    config_directory: "<config>/",
+    resources: "<config>/resources",
+    starts: [],
+    accounts: "<config>/db/profiles.redb",
+    script_database: "<config>/db/framework.sqlite",
+    world_database: "<config>/db/world.sqlite",
+    world_weather: None,
+    voice_radius: Some(
+        30.0,
+    ),
+    blocked_names: [],
+    license_key: None,
+    permissions: Permissions {
+        aces: {
+            Ace {
+                principal: "group.admin",
+                object: "command",
+                allow: true,
+            },
+        },
+        parents: {},
+        owner: None,
+    },
+    convars: [
+        (
+            "hit_rewind_ms",
+            "200",
+        ),
+        (
+            "population_crowd",
+            "1",
+        ),
+        (
+            "population_traffic",
+            "1",
+        ),
+        (
+            "street_cell_peds",
+            "12",
+        ),
+        (
+            "street_cell_vehicles",
+            "8",
+        ),
+        (
+            "street_player_peds",
+            "48",
+        ),
+        (
+            "street_player_vehicles",
+            "32",
+        ),
+        (
+            "ped_dead_remove_seconds",
+            "60",
+        ),
+        (
+            "vehicle_abandon_seconds",
+            "600",
+        ),
+        (
+            "routing_bucket_idle_seconds",
+            "300",
+        ),
+        (
+            "map_revealed",
+            "on",
+        ),
+        (
+            "map_idle_entry",
+            "off",
+        ),
+        (
+            "gun_shops",
+            "on",
+        ),
+        (
+            "clothing_shops",
+            "on",
+        ),
+        (
+            "barbers",
+            "on",
+        ),
+        (
+            "tattoo_shops",
+            "on",
+        ),
+        (
+            "pawn_shops",
+            "on",
+        ),
+        (
+            "jewelry_stores",
+            "on",
+        ),
+        (
+            "convenience_stores",
+            "on",
+        ),
+        (
+            "liquor_stores",
+            "on",
+        ),
+        (
+            "restaurants",
+            "on",
+        ),
+        (
+            "bars",
+            "on",
+        ),
+        (
+            "mod_shops",
+            "on",
+        ),
+        (
+            "pay_and_spray",
+            "on",
+        ),
+        (
+            "car_washes",
+            "on",
+        ),
+        (
+            "gas_stations",
+            "on",
+        ),
+        (
+            "clubs",
+            "on",
+        ),
+        (
+            "banks",
+            "on",
+        ),
+        (
+            "atms",
+            "on",
+        ),
+        (
+            "safehouses",
+            "on",
+        ),
+        (
+            "garages",
+            "on",
+        ),
+        (
+            "real_estate",
+            "off",
+        ),
+        (
+            "activities",
+            "off",
+        ),
+        (
+            "world_events",
+            "off",
+        ),
+        (
+            "money_start_cash",
+            "0",
+        ),
+        (
+            "money_start_bank",
+            "0",
+        ),
+        (
+            "money_from_game",
+            "on",
+        ),
+        (
+            "resource_entity_limit",
+            "1024",
+        ),
+        (
+            "resource_ped_limit",
+            "128",
+        ),
+        (
+            "interaction_limit",
+            "2048",
+        ),
+        (
+            "interaction_resource_limit",
+            "256",
+        ),
+        (
+            "telemetry",
+            "on",
+        ),
+    ],
+}
+listen: 127.0.0.1:46060
+listen warning: None

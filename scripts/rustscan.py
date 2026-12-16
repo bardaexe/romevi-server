@@ -8,7 +8,8 @@ pins.py). No build is needed.
   lengths are kept), so braces and words found afterwards are code.
 - `test_spans(masked)` finds `#[cfg(test)]` items (inline test modules and functions).
 - `functions(masked)` finds every `fn` with a body: its name and its first and last line.
-- `is_test_file(path)` says whether a file only holds tests by its name.
+- `is_test_file(path)` says whether a file only holds tests by its name (`tests.rs`,
+  `*_tests.rs`, `*_pins.rs`, anything under `tests/`).
 """
 
 from __future__ import annotations
@@ -226,6 +227,7 @@ def is_test_file(path: Path) -> bool:
     return (
         name == "tests.rs"
         or name.endswith("_tests.rs")
+        or name.endswith("_pins.rs")
         or "tests" in parts[:-1]
         or "benches" in parts[:-1]
         or "examples" in parts[:-1]
