@@ -53,7 +53,7 @@ src/
   config/             server.cfg: registry.rs (what a command and a setting are, the
                       Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
                       retired.rs
-  store/              what is on disk: accounts, bans, world, scripts (the money store
+  store/              what is on disk: accounts, bans, names, world, scripts (the money store
                       stays in app/money: it keeps world::money's types, and store may not
                       use world)
   world/              the rules. Pure: no locks, threads, clocks, sockets
@@ -67,7 +67,7 @@ src/
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/
-  identity/           who may join and act: auth, tickets, tokens, names, launcher, moderation,
+  identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
@@ -704,3 +704,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-api/src/luals.rs` (`new_class`) | `romevi-api/src/luals/class.rs` |
 | `romevi-api/src/luals.rs` (`SIDE_TITLES`, `side`, `lua_type`) | `romevi-api/src/luals/side.rs` |
 | `romevi-api/src/luals.rs` (`natives`, `new_param_type`, `new_result_type`, `domains`, `native_params`) | `romevi-api/src/luals/natives.rs` |
+| `romevi-server/src/identity/names.rs` | `src/store/names.rs` (still `romevi_server::identity::names`): the profile store gives the names out, and `store` may not use `identity` |

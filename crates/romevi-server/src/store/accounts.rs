@@ -16,7 +16,7 @@ use std::path::Path;
 use anyhow::{Context, anyhow, bail};
 use redb::{Database, ReadableTable, TableDefinition, WriteTransaction};
 
-use crate::identity::names::{NameError, Rules, key, numbered};
+use crate::store::names::{NameError, Rules, key, numbered};
 use crate::identity::ticket::Key;
 
 use super::bans;
