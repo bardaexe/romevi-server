@@ -3,36 +3,26 @@
 
 //! Stable C ABI around the Lua VMs of in-game functions in a player's game. No server
 //! dependency or network access.
+use request::{Log, Output, Request};
 use romevi_script::ingame::Runner;
-use romevi_session::packet::{Function, Keys, Page, ToServer};
-use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     sync::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
 };
 mod native;
+mod request;
 pub use native::NativeBridge;
 /// 4: in-game functions only (`define` to `frame`, `callback`); `logs`, `errors`, `packets` and
 /// `pages` out; a handle's calls may come from any thread, one at a time. 3 held each handle to
 /// the thread that made it; 2 also ran client scripts (`start`, `stop`, `event`, `tick`).
 pub const ABI_VERSION: u32 = 4;
-/// `print` in an in-game function.
-#[derive(Serialize)]
-struct Log {
-    resource: String,
-    message: String,
-}
-
 /// The largest request taken.
 const MAX_PACKET: usize = 64 * 1024 * 1024;
 /// The most instances alive at once.
 const MAX_INSTANCES: usize = 16;
-/// The time all in-game functions of one frame may take together.
-const FRAME_BUDGET: Duration = Duration::from_millis(2);
 /// [`romevi_script_request`]'s answer: the request was applied.
 const REQUEST_APPLIED: i32 = 0;
 /// [`romevi_script_request`]'s answer: the request could not be read or applied.
@@ -187,85 +177,6 @@ pub extern "C" fn romevi_script_destroy(handle: u64) {
     };
     // Its Lua states go after the lock is let go.
     drop(removed);
-}
-
-/// What the host asks of an instance.
-#[derive(Deserialize)]
-#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
-enum Request {
-    Define {
-        resource: String,
-        function: Function,
-    },
-    Forget {
-        resource: String,
-    },
-    Run {
-        resource: String,
-        task: u64,
-        function: String,
-        args: Vec<serde_json::Value>,
-    },
-    Send {
-        resource: String,
-        task: u64,
-        data: serde_json::Value,
-    },
-    Cancel {
-        resource: String,
-        task: u64,
-    },
-    Frame {
-        milliseconds: u64,
-        keys: Keys,
-    },
-    Callback {
-        resource: String,
-        name: String,
-        id: u64,
-        body: serde_json::Value,
-    },
-}
-
-impl Instance {
-    /// Hand the request to the runner; it reports problems in its turn.
-    fn apply(&mut self, request: Request) {
-        let runner = &mut self.runner;
-        match request {
-            Request::Define { resource, function } => runner.define(&resource, &function),
-            Request::Forget { resource } => runner.forget(&resource),
-            Request::Run {
-                resource,
-                task,
-                function,
-                args,
-            } => runner.run(&resource, task, &function, args),
-            Request::Send {
-                resource,
-                task,
-                data,
-            } => runner.send(&resource, task, data),
-            Request::Cancel { resource, task } => runner.cancel(&resource, task),
-            Request::Frame { milliseconds, keys } => {
-                runner.frame(Duration::from_millis(milliseconds), keys, FRAME_BUDGET);
-            }
-            Request::Callback {
-                resource,
-                name,
-                id,
-                body,
-            } => runner.callback(&resource, &name, id, &body),
-        }
-    }
-}
-
-/// The reply to one request.
-#[derive(Serialize)]
-struct Output {
-    logs: Vec<Log>,
-    errors: Vec<String>,
-    packets: Vec<ToServer>,
-    pages: Vec<Page>,
 }
 
 #[cfg(test)]
