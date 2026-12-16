@@ -71,14 +71,16 @@ impl Default for Rules {
 
 impl Rules {
     /// The rules with the words of `text` added, one a line (`#` starts a comment).
-    pub fn with_words(mut self, text: &str) -> Self {
-        for line in text.lines() {
-            let word = folded(line.split('#').next().unwrap_or_default().trim());
-            if !word.is_empty() && !self.words.contains(&word) {
-                self.words.push(word);
-            }
-        }
-        self
+    pub fn with_words(self, text: &str) -> Self {
+        text.lines()
+            .map(|line| folded(uncommented(line).trim()))
+            .filter(|word| !word.is_empty())
+            .fold(self, |mut rules, word| {
+                if !rules.words.contains(&word) {
+                    rules.words.push(word);
+                }
+                rules
+            })
     }
 
     /// Whether `name` may be used at all (not whether someone has it).
@@ -116,6 +118,11 @@ impl Rules {
             FALLBACK.to_owned()
         }
     }
+}
+
+/// A line of `add_blocked_name` words without its comment.
+fn uncommented(line: &str) -> &str {
+    line.find('#').map_or(line, |hash| &line[..hash])
 }
 
 /// What two names clash on: the name in ASCII lower case.
@@ -160,12 +167,20 @@ mod tests {
 
     #[test]
     fn names_follow_the_wire_rule() {
+        let too_long = "a".repeat(MAX_LEN + 1);
+        let cases = [
+            ("Jesse_99", Ok(())),
+            ("", Err(NameError::Length)),
+            (too_long.as_str(), Err(NameError::Length)),
+            ("two words", Err(NameError::Characters)),
+            ("ä", Err(NameError::Characters)),
+        ];
         let rules = Rules::default();
-        assert_eq!(rules.check("Jesse_99"), Ok(()));
-        assert_eq!(rules.check(""), Err(NameError::Length));
-        assert_eq!(rules.check(&"a".repeat(21)), Err(NameError::Length));
-        assert_eq!(rules.check("two words"), Err(NameError::Characters));
-        assert_eq!(rules.check("ä"), Err(NameError::Characters));
+        for (name, expected) in cases {
+            assert_eq!(rules.check(name), expected, "{name:?}");
+        }
+        // The longest allowed name is exactly the limit.
+        assert_eq!(rules.check(&too_long[1..]), Ok(()));
     }
 
     #[test]

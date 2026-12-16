@@ -47,6 +47,17 @@ struct Lease {
 }
 
 impl Lease {
+    /// A new lease for `profile`, not yet bound, with no prompts.
+    fn new(profile: Option<u64>, expires: Instant) -> Self {
+        Self {
+            profile,
+            expires,
+            bound: None,
+            banned: false,
+            prompts: false,
+        }
+    }
+
     fn live(&self, now: Instant) -> bool {
         !self.banned && self.expires > now
     }
@@ -62,26 +73,22 @@ pub(crate) struct Registry(Mutex<BTreeMap<String, Lease>>);
 impl Registry {
     /// A new lease for `profile`, live for [`LIFE`].
     pub(super) fn issue(&self, profile: Option<u64>) -> Result<String, Error> {
-        let mut leases = self.0.lock().map_err(|_| Error::Launcher)?;
+        let mut leases = self.leases()?;
         let now = Instant::now();
         leases.retain(|_, lease| lease.expires > now);
-        if leases.len() >= MAX_LEASES {
-            return Err(Error::Launcher);
-        }
-        let mut secret = [0u8; 32];
-        getrandom::fill(&mut secret).map_err(|_| Error::Launcher)?;
-        let token = format!("{TOKEN_FORM}{}", hex(&secret));
-        leases.insert(
-            token.clone(),
-            Lease {
-                profile,
-                expires: now + LIFE,
-                bound: None,
-                banned: false,
-                prompts: false,
-            },
-        );
+        let room = leases.len() < MAX_LEASES;
+        let token = room
+            .then(random::<32>)
+            .transpose()?
+            .map(|secret| format!("{TOKEN_FORM}{}", hex(&secret)))
+            .ok_or(Error::Launcher)?;
+        leases.insert(token.clone(), Lease::new(profile, now + LIFE));
         Ok(token)
+    }
+
+    /// The leases, locked (a poisoned lock refuses, as the launcher's own failure).
+    fn leases(&self) -> Result<std::sync::MutexGuard<'_, BTreeMap<String, Lease>>, Error> {
+        self.0.lock().map_err(|_| Error::Launcher)
     }
 
     /// Whether the lease `token` is live and was opened for exactly `profile`.
@@ -127,17 +134,16 @@ impl Registry {
 
     /// Renew the lease `token` for another [`LIFE`].
     fn ping(&self, token: &str) -> Result<(), Error> {
-        let mut leases = self.0.lock().map_err(|_| Error::Launcher)?;
         let now = Instant::now();
-        let lease = leases
-            .get_mut(token)
-            .filter(|lease| lease.expires > now)
-            .ok_or(Error::Launcher)?;
-        if lease.banned {
-            return Err(Error::Banned);
+        match self.leases()?.get_mut(token) {
+            Some(lease) if lease.expires <= now => Err(Error::Launcher),
+            Some(lease) if lease.banned => Err(Error::Banned),
+            Some(lease) => {
+                lease.expires = now + LIFE;
+                Ok(())
+            }
+            None => Err(Error::Launcher),
         }
-        lease.expires = now + LIFE;
-        Ok(())
     }
 
     /// The account `profile` was banned: its leases end now, and their next ping hears why.
@@ -407,12 +413,19 @@ fn banned() -> Value {
 
 /// `reply` sealed under a fresh nonce: the `LEASE` line.
 fn seal(cipher: &ChaCha20Poly1305, reply: &Value) -> Result<String, Error> {
-    let mut nonce = [0u8; 12];
-    getrandom::fill(&mut nonce).map_err(|_| Error::Launcher)?;
-    let sealed = cipher
-        .encrypt(Nonce::from_slice(&nonce), reply.to_string().as_bytes())
-        .map_err(|_| Error::Launcher)?;
-    Ok(format!("LEASE {} {}", hex(&nonce), hex(&sealed)))
+    let text = serde_json::to_vec(reply).map_err(|_| Error::Launcher)?;
+    let nonce = random::<12>()?;
+    cipher
+        .encrypt(&Nonce::from(nonce), text.as_slice())
+        .map(|sealed| format!("LEASE {} {}", hex(&nonce), hex(&sealed)))
+        .map_err(|_| Error::Launcher)
+}
+
+/// `N` bytes from the operating system's random source.
+fn random<const N: usize>() -> Result<[u8; N], Error> {
+    let mut bytes = [0u8; N];
+    getrandom::fill(&mut bytes).map_err(|_| Error::Launcher)?;
+    Ok(bytes)
 }
 
 /// Lowercase hex.

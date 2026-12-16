@@ -5,7 +5,7 @@
 //! player, so they outlive restarts.
 
 use anyhow::{Context, bail};
-use redb::{ReadableTable, TableDefinition, WriteTransaction};
+use redb::{ReadOnlyTable, ReadableTable, Table, TableDefinition, WriteTransaction};
 
 use super::{PROFILES, Store};
 
@@ -22,9 +22,13 @@ pub(crate) struct Reason(String);
 
 impl Reason {
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        let text = text.trim();
-        let fits = !text.is_empty() && text.len() <= MAX_REASON;
-        (fits && !text.chars().any(char::is_control)).then(|| Self(text.to_owned()))
+        let kept = text.trim();
+        match kept.len() {
+            0 => None,
+            bytes if bytes > MAX_REASON => None,
+            _ if kept.contains(char::is_control) => None,
+            _ => Some(Self(kept.into())),
+        }
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -41,9 +45,26 @@ pub(super) fn ready(txn: &WriteTransaction) -> anyhow::Result<()> {
 impl Store {
     /// Whether the profile `account` is banned here.
     pub(crate) fn is_banned(&self, account: u64) -> anyhow::Result<bool> {
-        let txn = self.db.begin_read()?;
-        let bans = txn.open_table(BANS)?;
-        Ok(bans.get(account)?.is_some())
+        let record = self.bans()?.get(account)?;
+        Ok(record.is_some())
+    }
+
+    /// The bans as they stand now.
+    fn bans(&self) -> anyhow::Result<ReadOnlyTable<u64, &'static str>> {
+        Ok(self.db.begin_read()?.open_table(BANS)?)
+    }
+
+    /// Change the bans in one transaction, committed (with `context` on failure) before this
+    /// returns.
+    fn change_bans<T>(
+        &self,
+        context: &'static str,
+        change: impl FnOnce(&mut Table<'_, u64, &'static str>) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let txn = self.db.begin_write()?;
+        let outcome = change(&mut txn.open_table(BANS)?)?;
+        txn.commit().context(context)?;
+        Ok(outcome)
     }
 
     /// Ban the profile `account`, by `administrator` (a profile id, or 0 for the console). The
@@ -76,10 +97,10 @@ impl Store {
 
     /// Lift the ban on `account`: whether there was one.
     pub(crate) fn unban_account(&self, account: u64) -> anyhow::Result<bool> {
-        let txn = self.db.begin_write()?;
-        let removed = txn.open_table(BANS)?.remove(account)?.is_some();
-        txn.commit().context("removing account ban")?;
-        Ok(removed)
+        self.change_bans("removing account ban", |bans| {
+            let lifted = bans.remove(account)?;
+            Ok(lifted.is_some())
+        })
     }
 }
 

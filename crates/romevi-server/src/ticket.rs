@@ -51,27 +51,42 @@ impl Key {
 
     /// The profile `ticket` names, if this key made it and it still holds at `now`.
     pub fn check(&self, ticket: &str, now: u64) -> Result<u64, TicketError> {
+        let parts = Parts::read(ticket).ok_or(TicketError::Malformed)?;
+        let mut signer = self.signer();
+        signer.update(parts.signed.as_bytes());
+        match signer.verify_slice(&parts.mac) {
+            Err(_) => Err(TicketError::Forged),
+            Ok(()) if parts.expiry <= now => Err(TicketError::Expired),
+            Ok(()) => Ok(parts.profile),
+        }
+    }
+}
+
+/// A ticket's parts, read but not yet trusted.
+struct Parts<'t> {
+    /// Everything before the last dot, exactly as it came: what the mac covers.
+    signed: &'t str,
+    profile: u64,
+    expiry: u64,
+    mac: [u8; 32],
+}
+
+impl<'t> Parts<'t> {
+    /// `t1.<profile>.<expiry>.<mac>`, at most [`MAX_TICKET`] bytes; anything else is none.
+    fn read(ticket: &'t str) -> Option<Self> {
         if ticket.len() > MAX_TICKET {
-            return Err(TicketError::Malformed);
+            return None;
         }
-        let (body, mac) = ticket.rsplit_once('.').ok_or(TicketError::Malformed)?;
-        let mut fields = body.split('.');
-        let (Some(FORM), Some(profile), Some(expiry), None) =
-            (fields.next(), fields.next(), fields.next(), fields.next())
-        else {
-            return Err(TicketError::Malformed);
-        };
-        let profile = number(profile).ok_or(TicketError::Malformed)?;
-        let expiry = number(expiry).ok_or(TicketError::Malformed)?;
-        let mac = unhex32(mac).ok_or(TicketError::Malformed)?;
-        self.signer()
-            .chain_update(body.as_bytes())
-            .verify_slice(&mac)
-            .map_err(|_| TicketError::Forged)?;
-        if now >= expiry {
-            return Err(TicketError::Expired);
-        }
-        Ok(profile)
+        let last_dot = ticket.rfind('.')?;
+        let signed = &ticket[..last_dot];
+        let numbers = signed.strip_prefix(FORM)?.strip_prefix('.')?;
+        let (profile, expiry) = numbers.split_once('.')?;
+        Some(Self {
+            signed,
+            profile: number(profile)?,
+            expiry: number(expiry)?,
+            mac: unhex32(&ticket[last_dot + 1..])?,
+        })
     }
 }
 
@@ -115,29 +130,42 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
+    /// The key the tests sign with: 32 bytes of `fill`.
+    fn filled(fill: u8) -> Key {
+        Key::from_bytes([fill; 32])
+    }
+
     #[test]
     fn a_ticket_names_its_profile_until_it_expires() {
-        let key = Key::from_bytes([7; 32]);
-        let profile = 1_578_705_993_343_176_724;
-        let ticket = key.issue(profile, 1000);
-        assert_eq!(key.check(&ticket, 999), Ok(profile));
-        assert_eq!(key.check(&ticket, 1000), Err(TicketError::Expired));
+        const PROFILE: u64 = 1_578_705_993_343_176_724;
+        const EXPIRY: u64 = 1000;
+        let ticket = filled(7).issue(PROFILE, EXPIRY);
+        let at = |now| filled(7).check(&ticket, now);
+        assert_eq!(at(0), Ok(PROFILE));
+        assert_eq!(at(EXPIRY - 1), Ok(PROFILE));
+        assert_eq!(at(EXPIRY), Err(TicketError::Expired));
+        assert_eq!(at(u64::MAX), Err(TicketError::Expired));
     }
 
     #[test]
     fn a_changed_or_foreign_ticket_is_refused() {
-        let key = Key::from_bytes([7; 32]);
-        let ticket = key.issue(42, 1000);
-        assert_eq!(
-            Key::from_bytes([8; 32]).check(&ticket, 0),
-            Err(TicketError::Forged)
-        );
-        let later = ticket.replace(".3e8.", ".fffffff.");
-        assert_eq!(key.check(&later, 0), Err(TicketError::Forged));
-        let other = ticket.replace("t1.2a.", "t1.2b.");
-        assert_eq!(key.check(&other, 0), Err(TicketError::Forged));
-        assert_eq!(key.check("t1.2a.3e8.zz", 0), Err(TicketError::Malformed));
-        assert_eq!(key.check("hello", 0), Err(TicketError::Malformed));
+        let ours = filled(7);
+        let ticket = ours.issue(42, 1000);
+        // Signed with another key, or changed after signing: forged.
+        assert_eq!(filled(8).check(&ticket, 0), Err(TicketError::Forged));
+        for (from, to) in [(".3e8.", ".fffffff."), ("t1.2a.", "t1.2b.")] {
+            let changed = ticket.replace(from, to);
+            assert_ne!(changed, ticket);
+            assert_eq!(
+                ours.check(&changed, 0),
+                Err(TicketError::Forged),
+                "{changed}"
+            );
+        }
+        // Not a ticket at all.
+        for text in ["t1.2a.3e8.zz", "hello", "", "t2.2a.3e8.00", "t1.2a.3e8"] {
+            assert_eq!(ours.check(text, 0), Err(TicketError::Malformed), "{text}");
+        }
     }
 
     #[test]
