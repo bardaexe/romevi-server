@@ -568,3 +568,158 @@ fn baselines_keep_the_last_ones() {
     assert_eq!(kept.get(8), None);
     assert_eq!(kept.latest(), Some(&(40, 80)));
 }
+
+/// SplitMix64's step and mixing constants (Steele, Lea and Flood, "Fast splittable
+/// pseudorandom number generators", 2014).
+const SPLITMIX_GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
+const SPLITMIX_MIX_FIRST: u64 = 0xBF58_476D_1CE4_E5B9;
+const SPLITMIX_MIX_SECOND: u64 = 0x94D0_49BB_1331_11EB;
+/// The seed of the random views: any fixed number.
+const RANDOM_VIEWS_SEED: u64 = 0x0005_E551_0115;
+/// Random coordinates lie within this many metres of the origin, in centimetres.
+const COORDINATE_REACH_CM: u64 = 40_000;
+/// Centimetres in a metre.
+const CENTIMETRES_PER_METRE: f32 = 100.0;
+/// Random headings are whole thousandths of a turn either way.
+const HEADING_STEPS: u64 = 1000;
+/// The most players a random view lists beyond what one view carries.
+const PLAYERS_PAST_LIMIT: u64 = 8;
+/// Random player ids are below this.
+const RANDOM_PLAYERS: u64 = 90;
+/// The most entities a random view carries, and how many entity ids they share.
+const RANDOM_ENTITIES: u64 = 40;
+const RANDOM_ENTITY_IDS: u64 = 30;
+/// One in this many random players has no pose, and one in this many entities is forgotten.
+const ONE_IN_WITHOUT_POSE: u64 = 4;
+const ONE_IN_FORGOTTEN: u64 = 5;
+/// Random cars stand at one of this many places, so many match their baseline.
+const CAR_PLACES: u64 = 4;
+/// One in this many random views is sent in full rather than as a delta.
+const ONE_IN_FULL: u64 = 3;
+/// Random epochs are below this.
+const RANDOM_EPOCHS: u64 = 3;
+
+/// A seeded generator of test values (SplitMix64): the same numbers on every run, no clock.
+struct Seeded(u64);
+
+impl Seeded {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(SPLITMIX_GAMMA);
+        let mut mixed = self.0;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(SPLITMIX_MIX_FIRST);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(SPLITMIX_MIX_SECOND);
+        mixed ^ (mixed >> 31)
+    }
+
+    /// A number in `0..below`.
+    fn below(&mut self, below: u64) -> u64 {
+        self.next() % below
+    }
+
+    /// One time in `one_in`.
+    fn one_in(&mut self, one_in: u64) -> bool {
+        self.below(one_in) == 0
+    }
+
+    /// A coordinate within [`COORDINATE_REACH_CM`] of the origin.
+    fn coordinate(&mut self) -> f32 {
+        let centimetres = self.below(2 * COORDINATE_REACH_CM + 1) as f32;
+        (centimetres - COORDINATE_REACH_CM as f32) / CENTIMETRES_PER_METRE
+    }
+
+    /// A heading within one turn either way.
+    fn heading(&mut self) -> f32 {
+        let steps = self.below(2 * HEADING_STEPS + 1) as f32;
+        (steps / HEADING_STEPS as f32 - 1.0) * std::f32::consts::TAU
+    }
+}
+
+/// [`View::encode`] as it was before the players' part and the entities were written in two
+/// steps: kept to prove the bytes equal.
+fn encode_whole_reference(view: &View, base: Option<&Seen>) -> Vec<u8> {
+    let mut out = Writer::default();
+    out.u8(sync::VIEW_TAG);
+    out.u32(view.number);
+    out.u32(view.time);
+    out.u32(if base.is_some() { view.base } else { 0 });
+    out.u32(view.ack);
+    out.u64(view.revision);
+    out.u64(view.epoch);
+    out.u8(view.players.len().min(MAX_VIEW) as u8);
+    for (id, sample) in view.players.iter().take(MAX_VIEW) {
+        out.varint(id.get());
+        let before = base
+            .and_then(|base| base.players.get(id))
+            .and_then(Option::as_ref);
+        write_sample(&mut out, sample.as_ref(), before);
+    }
+    let count_at = out.0.len();
+    out.u16(0);
+    let mut count = 0u16;
+    for (id, entity) in view.entities.iter().take(MAX_VIEW_ENTITIES) {
+        let before = base.and_then(|base| base.entities.get(id));
+        let length = out.0.len();
+        write_entity(&mut out, *id, entity.as_ref(), before);
+        if out.0.len() > length {
+            count += 1;
+        }
+    }
+    out.0[count_at..count_at + 2].copy_from_slice(&count.to_le_bytes());
+    out.0
+}
+
+/// A view of random players and entities: more players than a view lists at times, and many
+/// entities as their baseline had them.
+fn random_view(random: &mut Seeded, number: u32) -> View {
+    let players = (0..random.below(MAX_VIEW as u64 + PLAYERS_PAST_LIMIT))
+        .map(|_| {
+            let pose = (!random.one_in(ONE_IN_WITHOUT_POSE)).then(|| {
+                let at = [
+                    random.coordinate(),
+                    random.coordinate(),
+                    random.coordinate(),
+                ];
+                Packed::pack(Transform::new(at, random.heading()).unwrap())
+            });
+            (PlayerId::new(1 + random.below(RANDOM_PLAYERS)), pose)
+        })
+        .collect();
+    let entities = (0..random.below(RANDOM_ENTITIES))
+        .map(|_| {
+            let offset = random.below(RANDOM_ENTITY_IDS);
+            let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + offset).unwrap();
+            let state =
+                (!random.one_in(ONE_IN_FORGOTTEN)).then(|| car(random.below(CAR_PLACES) as f32));
+            (id, state)
+        })
+        .collect();
+    View {
+        number,
+        time: random.next() as u32,
+        base: number.saturating_sub(1),
+        ack: random.next() as u32,
+        revision: random.next(),
+        epoch: random.below(RANDOM_EPOCHS),
+        players,
+        entities,
+    }
+}
+
+#[test]
+fn a_view_written_in_two_steps_is_byte_equal_to_the_old_encoding() {
+    /// Views encoded; each against the last as its baseline, or in full.
+    const VIEWS: u32 = 2000;
+    let mut random = Seeded(RANDOM_VIEWS_SEED);
+    let mut known: Option<Seen> = None;
+    for number in 1..=VIEWS {
+        let view = random_view(&mut random, number);
+        let full = random.one_in(ONE_IN_FULL);
+        let base = known.as_ref().filter(|_| !full);
+        let mut two_steps = view.encode_players(base);
+        view.append_entities(&mut two_steps, base);
+        let whole = encode_whole_reference(&view, base);
+        assert_eq!(two_steps, whole, "view {number}");
+        assert_eq!(view.encode(base), whole, "view {number}");
+        known = Some(view.seen(base));
+    }
+}
