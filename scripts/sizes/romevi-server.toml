@@ -56,12 +56,6 @@ size = 77
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/catalog.rs"
-what = "fn load_with_assets"
-size = 96
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/host/commands.rs"
 what = "fn category"
 size = 91

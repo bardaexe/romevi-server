@@ -177,6 +177,27 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
         failed: BTreeMap::new(),
         chain: Vec::new(),
     };
+    let wanted = wanted(&mut loader, root, names);
+    for name in &wanted {
+        if let Err(error) = loader.visit(name) {
+            loader
+                .failed
+                .entry(name.clone())
+                .or_insert_with(|| error.to_string());
+        }
+    }
+    let Loader {
+        bundles,
+        order,
+        failed,
+        ..
+    } = loader;
+    take_in_order(bundles, order, failed)
+}
+
+/// The resources `names` asks for, each once, its categories' members in their place; a
+/// category that does not exist goes to the loader's failures.
+fn wanted(loader: &mut Loader<'_>, root: &Path, names: &[String]) -> Vec<String> {
     let mut wanted: Vec<String> = Vec::new();
     for name in names {
         if !is_category(name) {
@@ -202,20 +223,16 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
             }
         }
     }
-    for name in &wanted {
-        if let Err(error) = loader.visit(name) {
-            loader
-                .failed
-                .entry(name.clone())
-                .or_insert_with(|| error.to_string());
-        }
-    }
-    let Loader {
-        mut bundles,
-        order,
-        mut failed,
-        ..
-    } = loader;
+    wanted
+}
+
+/// The loaded bundles in start order, each taken once its dependencies were and while all
+/// pages together stay within what players download; the rest fail, with why.
+fn take_in_order(
+    mut bundles: BTreeMap<String, Bundle>,
+    order: Vec<String>,
+    mut failed: BTreeMap<String, String>,
+) -> Loaded {
     let mut taken: Vec<Bundle> = Vec::new();
     let mut pages = 0usize;
     for name in order {
@@ -226,7 +243,7 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
             .manifest
             .dependencies
             .iter()
-            .find(|dependency| !taken.iter().any(|b| b.info.name == **dependency))
+            .find(|dependency| !taken.iter().any(|loaded| loaded.info.name == **dependency))
         {
             failed.insert(
                 name,
@@ -377,8 +394,13 @@ impl Loader<'_> {
         Ok(())
     }
 }
+
+/// Bytes in a MiB, for the sizes a resource's owner is told.
+const BYTES_IN_MIB: f64 = 1024.0 * 1024.0;
+
+/// `bytes` in MiB, one decimal.
 fn mebibytes(bytes: usize) -> String {
-    format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
+    format!("{:.1} MiB", bytes as f64 / BYTES_IN_MIB)
 }
 
 pub(crate) use crate::config::is_category;
