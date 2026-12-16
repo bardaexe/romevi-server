@@ -8,7 +8,7 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-server/src/auth/portal.rs"
+path = "crates/romevi-server/src/identity/auth/portal.rs"
 what = "fn verify"
 size = 89
 reason = "today"

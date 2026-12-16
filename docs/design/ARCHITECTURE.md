@@ -397,6 +397,12 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/resources/catalog.rs`: `is_category` | `src/config/values.rs` (still `crate::resources::catalog::is_category`) |
 | `romevi-server/src/surface.rs`: `world_setting_default` (a match) | `world::default_of`, from each setting's `default` |
 | `romevi-api/src/facts.rs`: `match_arms` (read `fn directive(` and `fn setting(` from the source) | `romevi_server::surface::{directives, server_settings}` |
+| `romevi-server/src/auth.rs`, `auth/portal.rs` | `src/identity/auth/mod.rs`, `src/identity/auth/portal.rs` (`romevi_server::identity::auth`) |
+| `romevi-server/src/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` | `src/identity/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` (`romevi_server::identity::{ticket, names}`) |
+| `romevi-server/src/launcher.rs` (`Lease`, `Registry`, `Owner`, `LIFE`, `MAX_LEASES`, `TOKEN_FORM`) | `src/identity/launcher/leases.rs` |
+| `romevi-server/src/launcher.rs` (`Stream`, `impl Hub`, `MAX_REQUEST`, `ttl_ms`, `banned`) | `src/identity/launcher/stream.rs` |
+| `romevi-server/src/launcher.rs` (`seal`, `random`, `hex`, `decode`, `digit`, `MAX_HEX`) | `src/identity/launcher/seal.rs` |
+| `romevi-server/src/launcher.rs` (tests) | `src/identity/launcher/tests.rs` |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

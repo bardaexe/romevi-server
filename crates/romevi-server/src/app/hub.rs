@@ -5,7 +5,7 @@
 //! ([`Hub::world`]).
 use crate::{
     app::{Lobby, Seat, catalog},
-    auth, launcher, moderation,
+    identity::{auth, launcher, moderation},
     net::{connection::Links, load::Load},
     profiles, resources, voice,
     world::{self, Moment},

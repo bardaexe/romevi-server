@@ -140,7 +140,7 @@ pub fn console_commands() -> Vec<ConsoleCommand> {
 /// The server's own commands a player may run, when an ACE allows them (`command.<name>`);
 /// the rest are the console's and resources'.
 pub fn player_commands() -> Vec<&'static str> {
-    let mut commands = crate::moderation::PLAYER_COMMANDS.to_vec();
+    let mut commands = crate::identity::moderation::PLAYER_COMMANDS.to_vec();
     commands.push("money");
     commands
 }

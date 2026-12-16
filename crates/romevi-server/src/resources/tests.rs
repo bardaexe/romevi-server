@@ -2658,9 +2658,9 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
         .set_world(&fixture.0.join("world.sqlite"), None)
         .unwrap();
     server.set_accounts(
-        crate::auth::Auth::new(
+        crate::identity::auth::Auth::new(
             crate::accounts::Store::in_memory(),
-            crate::auth::portal::testing::keys(),
+            crate::identity::auth::portal::testing::keys(),
         )
         .unwrap(),
     );

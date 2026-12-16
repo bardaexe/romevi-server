@@ -3,7 +3,7 @@
 
 use super::{
     catalog::{self, Bundle},
-    entry, players, storage,
+    entry, moderation, players, storage,
 };
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer, ace};
@@ -75,7 +75,7 @@ pub(super) struct Host {
 
 /// What the host asks of the world (`resources::apply`).
 pub(super) enum WorldAction {
-    Moderate(crate::moderation::Command),
+    Moderate(moderation::Command),
     /// A game confirmed its spawn, on `connection` (0 when none was recorded).
     Enter {
         player: u64,
@@ -1207,13 +1207,13 @@ impl Host {
         };
         players::kicked(&self.book, player);
         self.actions
-            .push(WorldAction::Moderate(crate::moderation::Command {
+            .push(WorldAction::Moderate(moderation::Command {
                 source: 0,
                 connection: 0,
-                action: crate::moderation::Action::Remove {
+                action: moderation::Action::Remove {
                     target: player,
                     connection,
-                    removal: crate::moderation::Removal::Kick,
+                    removal: moderation::Removal::Kick,
                     reason,
                 },
             }));
@@ -1286,7 +1286,7 @@ impl Host {
     /// One console line (also what a resource forwards): moderation, the commands on
     /// resources, `refresh`, or a resource's command run as the console.
     pub fn console(&mut self, line: &str) -> anyhow::Result<()> {
-        if let Some(parsed) = crate::moderation::parse(line, 0, &self.connections) {
+        if let Some(parsed) = moderation::parse(line, 0, &self.connections) {
             let command = parsed.map_err(|why| anyhow::anyhow!("{why}"))?;
             self.moderate(command);
             return Ok(());
@@ -1515,7 +1515,7 @@ impl Host {
             self.money_command(source, command, authorized);
             return;
         }
-        if let Some(parsed) = crate::moderation::parse(command, source, &self.connections) {
+        if let Some(parsed) = moderation::parse(command, source, &self.connections) {
             if !authorized {
                 self.reply(source, NOT_PERMITTED);
                 return;
@@ -1755,8 +1755,8 @@ impl Host {
     }
 
     /// A kick, a ban or an unban to carry out; a player removed leaves as `'kicked'`.
-    fn moderate(&mut self, command: crate::moderation::Command) {
-        if let crate::moderation::Action::Remove { target, .. } = &command.action {
+    fn moderate(&mut self, command: moderation::Command) {
+        if let moderation::Action::Remove { target, .. } = &command.action {
             players::kicked(&self.book, *target);
         }
         self.actions.push(WorldAction::Moderate(command));

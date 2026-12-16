@@ -4,7 +4,8 @@
 //! The server: how it is started ([`ServerOptions`]), bound, run and closed ([`Closer`]).
 use crate::{
     app::{Hub, Lobby},
-    auth, datagrams,
+    datagrams,
+    identity::auth,
     net::{accept::accept, connection::word, load::Load},
     world,
 };

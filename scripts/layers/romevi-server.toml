@@ -44,16 +44,10 @@ reference = ["log", "config", "store", "world", "identity", "portal", "resources
 [plan]
 lib = "app"
 accounts = "store/accounts"
-auth = "identity/auth"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
-launcher = "identity/launcher"
-moderation = "identity/moderation"
-names = "identity/names"
 profiles = "portal/profiles"
 surface = "reference"
-ticket = "identity/ticket"
-token = "identity/token"
 voice = "net/voice"
 
 # The world's rules are pure: no locks, threads, clocks or sockets; time is an argument.

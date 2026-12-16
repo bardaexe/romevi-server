@@ -4,7 +4,7 @@
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
 use romevi_quic::{Fingerprint, Trust};
-use romevi_server::auth::{Auth, PortalKeys, portal::DEFAULT_PORTAL};
+use romevi_server::identity::auth::{Auth, PortalKeys, portal::DEFAULT_PORTAL};
 use romevi_server::{Server, ServerOptions, error, info, portal, warn};
 use romevi_server::{config::Settings, debug};
 use romevi_session::{DEFAULT_ADDRESS, MODE};
@@ -295,7 +295,7 @@ fn inspect(server: SocketAddr, key: Option<Fingerprint>) -> Result<()> {
 /// The profile store with sign-in. `blocked`: server.cfg's extra name words. Without a portal
 /// (the tools that only read the store) no portal keys are fetched.
 fn open_accounts(path: &Path, blocked: &[String], portal: Option<&str>) -> Result<Auth> {
-    let rules = romevi_server::names::Rules::default().with_words(&blocked.join("\n"));
+    let rules = romevi_server::identity::names::Rules::default().with_words(&blocked.join("\n"));
     let store = romevi_server::accounts::Store::open(path, rules)
         .with_context(|| format!("opening {}", path.display()))?;
     let keys = match portal {

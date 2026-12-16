@@ -40,7 +40,7 @@ impl Hub {
             password: !self.key.is_empty() && !self.account_only.load(Ordering::Acquire),
             sign_in: accounts.is_some(),
             launcher: self.require_launcher.load(Ordering::Acquire),
-            public_key: accounts.map(crate::auth::Auth::public_key),
+            public_key: accounts.map(crate::identity::auth::Auth::public_key),
             id: self
                 .portal_id
                 .read()

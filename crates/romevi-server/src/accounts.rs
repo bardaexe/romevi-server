@@ -16,8 +16,8 @@ use std::path::Path;
 use anyhow::{Context, anyhow, bail};
 use redb::{Database, ReadableTable, TableDefinition, WriteTransaction};
 
-use crate::names::{NameError, Rules, key, numbered};
-use crate::ticket::Key;
+use crate::identity::names::{NameError, Rules, key, numbered};
+use crate::identity::ticket::Key;
 
 pub(crate) mod moderation;
 
