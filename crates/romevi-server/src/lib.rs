@@ -150,6 +150,30 @@ impl Seat {
             token,
         }
     }
+
+    /// The seat starts over on `connection` with `token`, as at `JOIN` save for what stays with
+    /// the player (lease, profile, account, health). The connection that held it until now
+    /// (0 for none) comes back.
+    fn restart(&mut self, token: String, connection: u64, now: Instant) -> u64 {
+        let mut fresh = Seat::new(token, connection, self.launcher.take(), now);
+        fresh.profile = self.profile;
+        fresh.account = self.account.take();
+        fresh.standing = std::mem::take(&mut self.standing);
+        // The checker keeps what it learned of the player, only starting its watch again.
+        fresh.motion = std::mem::take(&mut self.motion);
+        fresh.motion.restart();
+        // The old viewer goes with the old seat: a view still being made for the old
+        // connection is made with it, not with this one.
+        let old = std::mem::replace(self, fresh);
+        old.connection
+    }
+}
+
+/// A seat changing hands at `RESUME`: whose, and the connection numbers it goes from and to.
+struct Handover {
+    id: PlayerId,
+    from: u64,
+    to: u64,
 }
 
 /// Everyone on the server: the roster every game sees, the seats behind it, and the shared world.
@@ -978,23 +1002,16 @@ impl Shared {
 
     /// `INSPECT <version> <key>`: may this stream read the roster? (`-` is the empty key.)
     fn authenticate(&self, frame: &str) -> Result<(), Error> {
-        let mut fields = frame.split_whitespace();
-        if fields.next() != Some("INSPECT") {
-            return Err(Error::BadFrame);
-        }
-        if fields.next() != Some(VERSION) {
-            return Err(Error::Version);
-        }
-        let key = fields.next().ok_or(Error::BadFrame)?;
-        if fields.next().is_some() {
-            return Err(Error::BadFrame);
-        }
-        let key = if key == "-" { "" } else { key };
-        if key_matches(&self.key, key) {
-            Ok(())
-        } else {
-            Err(Error::Key)
-        }
+        let words: Vec<&str> = frame.split_whitespace().collect();
+        let presented = match words.as_slice() {
+            ["INSPECT", ours, key] if *ours == VERSION => *key,
+            ["INSPECT", ours, ..] if *ours == VERSION => return Err(Error::BadFrame),
+            ["INSPECT", ..] => return Err(Error::Version),
+            _ => return Err(Error::BadFrame),
+        };
+        key_matches(&self.key, unspelled(presented))
+            .then_some(())
+            .ok_or(Error::Key)
     }
 
     /// A game's control stream: `JOIN` or `RESUME` first, then its requests until it ends.
@@ -1649,76 +1666,39 @@ impl Shared {
     /// `RESUME <version> <token>`: the seat the token names, taken back on a new connection.
     /// The player id stays; the token is replaced.
     fn resume(&self, frame: &str) -> Result<(Member<'_>, String), Error> {
-        let mut fields = frame.split_whitespace();
-        if fields.next() != Some("RESUME") {
-            return Err(Error::BadFrame);
-        }
-        if fields.next() != Some(VERSION) {
-            return Err(Error::Version);
-        }
-        let supplied = fields.next().ok_or(Error::BadFrame)?;
-        token::validate(supplied)?;
-        if fields.next().is_some() {
-            return Err(Error::BadFrame);
-        }
-        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        self.expire_lobby(&mut lobby);
-        // Every seat's token is compared, each in constant time, so the time taken does not
-        // tell which seat matched, if any.
-        let mut found = None;
-        for (id, seat) in &lobby.seats {
-            let matched = key_matches(&seat.token, supplied);
-            found = if matched { Some(*id) } else { found };
-        }
-        let id = found.ok_or(Error::Key)?;
-        if self.requires_launcher()
-            && !lobby
+        let presented = resume_token(frame)?;
+        let (handover, renewed) = {
+            let mut guard = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            self.expire_lobby(&mut guard);
+            let lobby = &mut *guard;
+            let id = seat_by_token(lobby, presented).ok_or(Error::Key)?;
+            let lease_ok = lobby
                 .seats
                 .get(&id)
-                .is_some_and(|seat| self.lease_live(seat))
-        {
-            return Err(Error::Launcher);
+                .is_some_and(|seat| !self.requires_launcher() || self.lease_live(seat));
+            if !lease_ok {
+                return Err(Error::Launcher);
+            }
+            let renewed = token::issue();
+            let to = lobby.connect();
+            let from = lobby
+                .seats
+                .get_mut(&id)
+                .map_or(0, |seat| seat.restart(renewed.clone(), to, Instant::now()));
+            let handover = Handover { id, from, to };
+            lobby.retake(&handover);
+            (handover, renewed)
+        };
+        // The connection that still held it (if any) is let go once the lobby is free again.
+        if handover.from != 0 {
+            self.hang_up(handover.from, Close::Replaced);
         }
-        let token = token::issue();
-        let connection = lobby.connect();
-        let now = Instant::now();
-        let mut replaced = 0;
-        if let Some(seat) = lobby.seats.get_mut(&id) {
-            replaced = seat.connection;
-            seat.token = token.clone();
-            seat.connection = connection;
-            seat.left = None;
-            seat.spawned = false;
-            seat.loaded = None;
-            seat.waiting = now;
-            seat.motion.restart();
-            // A view still being made for the old connection goes to the old viewer.
-            seat.viewer = Arc::default();
-            seat.heard = None;
-            seat.datagram = Default::default();
-        }
-        if let Some(player) = lobby.players.get_mut(&id) {
-            player.motion = None;
-        }
-        lobby.revision += 1;
-        info!(
-            "player",
-            "{} took player {}'s seat back",
-            lobby.name(id),
-            id.get()
-        );
-        drop(lobby);
-        if replaced != 0 {
-            self.hang_up(replaced, Close::Replaced);
-        }
-        Ok((
-            Member {
-                shared: self,
-                id,
-                connection,
-            },
-            token,
-        ))
+        let member = Member {
+            shared: self,
+            id: handover.id,
+            connection: handover.to,
+        };
+        Ok((member, renewed))
     }
 
     /// The server's clock, in milliseconds since it started (wrapping): what views carry.
@@ -1912,12 +1892,56 @@ impl Lobby {
         }
     }
 
+    /// The roster side of a `RESUME`: the player's old motion no longer counts, and who holds
+    /// the seat changed.
+    fn retake(&mut self, handover: &Handover) {
+        if let Some(player) = self.players.get_mut(&handover.id) {
+            player.motion = None;
+        }
+        self.revision += 1;
+        info!(
+            "player",
+            "player {} ({}) is back, on connection {}",
+            handover.id.get(),
+            self.name(handover.id),
+            handover.to
+        );
+    }
+
     /// The player's name, for the log.
     fn name(&self, id: PlayerId) -> String {
         self.players
             .get(&id)
             .map_or_else(|| format!("player {}", id.get()), |p| p.name.clone())
     }
+}
+
+/// A key as a frame spells it: `-` stands for the empty key.
+fn unspelled(field: &str) -> &str {
+    match field {
+        "-" => "",
+        key => key,
+    }
+}
+
+/// The token a `RESUME <version> <token>` frame carries, once the frame is well formed.
+fn resume_token(frame: &str) -> Result<&str, Error> {
+    let words: Vec<&str> = frame.split_whitespace().collect();
+    match words.as_slice() {
+        ["RESUME", ours, given] if *ours == VERSION => token::validate(given).map(|()| *given),
+        ["RESUME", ours, ..] if *ours == VERSION => Err(Error::BadFrame),
+        ["RESUME", ..] => Err(Error::Version),
+        _ => Err(Error::BadFrame),
+    }
+}
+
+/// The seat whose token is `presented`. Every seat's token is compared, each in constant time,
+/// and nothing stops at a match: the time taken tells nobody which seat it was, or whether any.
+fn seat_by_token(lobby: &Lobby, presented: &str) -> Option<PlayerId> {
+    lobby.seats.iter().fold(None, |hit, (id, seat)| {
+        let same = key_matches(&seat.token, presented);
+        hit.or(same.then_some(*id))
+    })
 }
 
 /// Whether `supplied` is `expected`, byte for byte. For equal lengths the time taken does not
