@@ -1,23 +1,45 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use std::{io, net::SocketAddr, str::FromStr, time::{Duration, Instant}};
+//! ROME VI's private session protocol, the client side.
+//!
+//! This crate holds the messages a game and a server exchange, their text and binary forms,
+//! and the game's [`Connection`] to one server. The client only reports what its game observes
+//! and applies what the server decides; it decides nothing on its own.
+//!
+//! The dedicated server and every rule it enforces live in `romevi-server`, which depends on
+//! this crate (never the other way round). The format functions here are public so the server
+//! can share them; they only check that a message is well formed, not whether it is allowed.
+
 /// The transport: QUIC connections, streams and datagrams, the server's key and how a game
 /// trusts it.
 pub use romevi_quic as quic;
 use romevi_quic::{Close, Reason, Trust};
+use std::{
+    io,
+    net::SocketAddr,
+    str::FromStr,
+    time::{Duration, Instant},
+};
 
 pub mod blast;
 pub mod bones;
-pub mod resource; // B-a stub
-mod inspect; // B-a stub
-pub use inspect::inspect; // B-a stub
+mod inspect;
+pub mod resource;
+pub use inspect::inspect;
 pub mod entity;
-mod motion; // B-a stub
+mod motion;
 pub use motion::{Action, Combat, DRIVER, Gait, MAX_SEAT, Motion, Ride, Transform, action};
 pub mod remote;
 pub mod state;
-pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060"; // B-a §1.2 DEFAULT_ADDRESS
+
+/// Where a server listens when its owner sets no address.
+pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
+
+/// The version of the session protocol. It is the second word of `JOIN`, `RESUME`, `INSPECT`,
+/// `LISTEN` and `FILES`, and the `protocol` a server lists; a game and a server whose versions
+/// differ do not talk.
+///
 /// Everything travels over one QUIC connection a game makes to the server's UDP port (ALPN
 /// `romevi/1`, TLS 1.3, the server's key pinned: [`quic::Trust`]). Each conversation is a
 /// bidirectional stream the game opens, and its first line says what it is:
@@ -124,8 +146,8 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060"; // B-a §1.2 DEFAULT_ADDRES
 /// The push stream also carries `romevi:features` beside `romevi:world` ([`features`]); a game
 /// that does not know it ignores it, and one that does applies nothing without it.
 pub const VERSION: &str = "18";
-pub mod datagram; // B-a stub
-pub mod discovery; // B-a stub
+pub mod datagram;
+pub mod discovery;
 pub mod features;
 pub mod files;
 pub use files::{Files, FilesLink};
@@ -138,9 +160,11 @@ mod wire;
 pub use wire::{Duplex, Wire};
 pub mod shared_world;
 pub mod ui;
-pub const FRAME_LIMIT: usize = 8192; // B-a §1.2 FRAME_LIMIT
+
+/// The longest text frame, in bytes, its newline not counted.
+pub const FRAME_LIMIT: usize = 8192;
 /// The most players a server holds unless its owner raises it (`set max_players`, phase 5).
-pub const MAX_PLAYERS: usize = 8; // B-a §1.2 MAX_PLAYERS
+pub const MAX_PLAYERS: usize = 8;
 /// The most players the protocol carries: what a server's owner may raise `max_players` to,
 /// and the most slots a game accepts in a roster or a server's listing.
 pub const PLAYER_CEILING: usize = 128;
@@ -152,17 +176,49 @@ pub const FREE_ROAM: &str = "free-roam";
 /// gives up and closes. The server keeps the dropped seat as long (its grace time), so a game
 /// that comes back within it takes the same seat back ([`Connection::resume`]).
 pub const RECONNECT_WINDOW: Duration = Duration::from_secs(60);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(3); // B-a §1.2 CONNECT_TIMEOUT
-const FRAME_TIMEOUT: Duration = Duration::from_secs(5); // B-a §1.2 FRAME_TIMEOUT
+/// How long opening a stream on a connection may take (control, files, push, voice, inspect).
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long one whole frame may take to arrive, and how long a write on a [`Wire`] may wait.
+const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 /// The only game mode: the word `STATE`, the server list and the portal use.
 pub const MODE: &str = "free-roam";
 /// The role word every player carries in `JOIN` and `STATE`. Protocol 10
 /// keeps the field; there is no other role.
 pub const PLAYER_ROLE: &str = "guest";
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)] pub struct PlayerId(u64); // B-a §1.3 PlayerId
-impl PlayerId { pub const fn new(value: u64) -> Self { Self(value) /* B-a §1.3 PlayerId::new (const items call it) */ } pub const fn get(self) -> u64 { panic!("B-a §1.3 PlayerId::get") } }
-impl std::fmt::Display for PlayerId { fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { let _ = out; todo!("B-a §1.3 PlayerId::fmt") } }
-#[derive(Clone, Debug, PartialEq)] pub struct Player { pub id: PlayerId, pub name: String, pub motion: Option<Motion>, } // B-a §1.4 Player
+
+/// A player's number. The server hands it out; a game only reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PlayerId(u64);
+
+impl PlayerId {
+    /// The player numbered `value`.
+    pub const fn new(value: u64) -> Self {
+        Self(value)
+    }
+
+    /// The number itself.
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+/// The number in decimal, as it appears on the wire (`JOINED`, `STATE`).
+impl std::fmt::Display for PlayerId {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "{}", self.0)
+    }
+}
+
+/// One entry of a roster.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Player {
+    pub id: PlayerId,
+    pub name: String,
+    /// The player's latest motion as the server keeps it. A roster read from `STATE` never has
+    /// one: players' state travels in views.
+    pub motion: Option<Motion>,
+}
+
 /// One view from the server, read: when it was made (the server's milliseconds), the roster's
 /// revision, the world, every player in range with their state, and every shared entity the
 /// game knows of now.
@@ -286,8 +342,56 @@ impl Deltas {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)] pub struct Snapshot { pub revision: u64, pub world_epoch: u64, pub capacity: usize, pub players: Vec<Player>, } // B-a §1.5 Snapshot
-#[derive(Debug, thiserror::Error)] pub enum Error { #[error(transparent)] Io(io::Error), #[error("invalid session message")] BadFrame, #[error("incompatible session protocol")] Version, #[error("invalid player name (1–20 letters, digits, hyphens or underscores)")] Name, #[error("invalid session key")] Key, #[error("Keep launcher open to play online.")] Launcher, #[error("You were removed from this server by an administrator.")] Kicked, #[error("This account is banned from this server.")] Banned, #[error("the server is full")] Full, #[error("the sign-in ticket is not valid or has expired")] Ticket, #[error("script event rate exceeded")] Rate, #[error("script resource is unavailable")] Resource, #[error("Your game did not leave the story for free roam. Restart it from the launcher.")] Story, #[error("This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner.")] Identity, } // B-a §1.6 Error
+/// The roster as `STATE` carries it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Snapshot {
+    /// Grows each time someone joins or leaves.
+    pub revision: u64,
+    pub world_epoch: u64,
+    /// The server's seats.
+    pub capacity: usize,
+    /// In the order the frame lists them.
+    pub players: Vec<Player>,
+}
+
+/// What can go wrong in a session. Each kind but [`Error::Io`] has a fixed message that players
+/// and owners see (the owner's guides quote them), and a word on the wire ([`Error::code`]).
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// The transport failed; one that a server closed with a known code reads as that code's
+    /// kind instead (see the `From<io::Error>` conversion).
+    #[error(transparent)]
+    Io(io::Error),
+    #[error("invalid session message")]
+    BadFrame,
+    #[error("incompatible session protocol")]
+    Version,
+    #[error("invalid player name (1–20 letters, digits, hyphens or underscores)")]
+    Name,
+    #[error("invalid session key")]
+    Key,
+    #[error("Keep launcher open to play online.")]
+    Launcher,
+    #[error("You were removed from this server by an administrator.")]
+    Kicked,
+    #[error("This account is banned from this server.")]
+    Banned,
+    #[error("the server is full")]
+    Full,
+    #[error("the sign-in ticket is not valid or has expired")]
+    Ticket,
+    #[error("script event rate exceeded")]
+    Rate,
+    #[error("script resource is unavailable")]
+    Resource,
+    #[error("Your game did not leave the story for free roam. Restart it from the launcher.")]
+    Story,
+    #[error(
+        "This server's identity does not match what the ROME VI portal lists. You were not \
+         connected. Try again in a minute; if it stays, tell the server's owner."
+    )]
+    Identity,
+}
 
 /// An I/O error; one that ended a QUIC connection reads as what ended it: the server's close
 /// code (a kick, a ban, the story, the launcher, too many connections), the server's key not
@@ -314,18 +418,127 @@ impl From<Reason> for Error {
     fn from(reason: Reason) -> Self {
         io::Error::from(reason).into()
     }
-} // B-a stub
-impl Error { pub const fn code(&self) -> &'static str { panic!("B-a §1.7 code") } pub fn from_code(value: &str) -> Self { let _ = value; todo!("B-a §1.8 from_code") } }
-pub fn validate_name(value: &str) -> Result<(), Error> { let _ = value; todo!("B-a §1.9 validate_name") }
-pub fn validate_ticket(value: &str) -> Result<(), Error> { let _ = value; todo!("B-a §1.10 validate_ticket") }
-pub fn validate_key(value: &str) -> Result<(), Error> { let _ = value; todo!("B-a §1.11 validate_key") }
+}
+
+impl Error {
+    /// The word that follows `ERROR` on the wire for this kind. A transport failure has no word
+    /// of its own and goes as `frame`.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::Io(_) | Self::BadFrame => "frame",
+            Self::Version => "version",
+            Self::Name => "name",
+            Self::Key => "key",
+            Self::Launcher => "launcher",
+            Self::Kicked => "kicked",
+            Self::Banned => "banned",
+            Self::Full => "full",
+            Self::Ticket => "ticket",
+            Self::Rate => "rate",
+            Self::Resource => "resource",
+            Self::Story => "story",
+            Self::Identity => "identity",
+        }
+    }
+
+    /// The kind an `ERROR` word names. A word this side does not know, in any case, reads as
+    /// [`Error::BadFrame`].
+    pub fn from_code(value: &str) -> Self {
+        match value {
+            "version" => Self::Version,
+            "name" => Self::Name,
+            "key" => Self::Key,
+            "launcher" => Self::Launcher,
+            "kicked" => Self::Kicked,
+            "banned" => Self::Banned,
+            "full" => Self::Full,
+            "ticket" => Self::Ticket,
+            "rate" => Self::Rate,
+            "resource" => Self::Resource,
+            "story" => Self::Story,
+            "identity" => Self::Identity,
+            _ => Self::BadFrame,
+        }
+    }
+}
+
+/// Whether `value` is `min` to `max` bytes, each an ASCII letter, a digit or one of `extra`.
+fn word(value: &str, min: usize, max: usize, extra: &[u8]) -> bool {
+    (min..=max).contains(&value.len())
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || extra.contains(&byte))
+}
+
+/// A player name: 1 to 20 ASCII letters, digits, `-` or `_`.
+pub fn validate_name(value: &str) -> Result<(), Error> {
+    if word(value, 1, 20, b"-_") {
+        Ok(())
+    } else {
+        Err(Error::Name)
+    }
+}
+
+/// A launcher sign-in ticket as the game passes it on: 1 to 128 ASCII letters, digits or `.`.
+/// Only the server reads what is inside.
+pub fn validate_ticket(value: &str) -> Result<(), Error> {
+    if word(value, 1, 128, b".") {
+        Ok(())
+    } else {
+        Err(Error::Ticket)
+    }
+}
+
+/// A server's guest key: empty for an open server, otherwise 16 to 64 ASCII letters, digits,
+/// `-` or `_`.
+pub fn validate_key(value: &str) -> Result<(), Error> {
+    if value.is_empty() || word(value, 16, 64, b"-_") {
+        Ok(())
+    } else {
+        Err(Error::Key)
+    }
+}
+
+/// A key as a request carries it: `-` stands for none.
+pub(crate) fn key_word(key: &str) -> &str {
+    if key.is_empty() { "-" } else { key }
+}
+
+/// A launcher lease: `l1.` and 64 hex digits.
+fn check_lease(value: &str) -> Result<(), Error> {
+    match value.strip_prefix("l1.") {
+        Some(digits) if digits.len() == 64 && digits.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            Ok(())
+        }
+        _ => Err(Error::Launcher),
+    }
+}
 /// The most raw bytes one frame may be followed by: a blob chunk or a packet.
 pub const MAX_DATA: usize = if resource::ui::BLOB_CHUNK > packet::MAX_PACKET {
     resource::ui::BLOB_CHUNK
 } else {
     packet::MAX_PACKET
 };
-pub struct Connection { quic: romevi_quic::Connection, wire: Wire, lane: datagram::Lane, deltas: Deltas, pub player_id: PlayerId, address: SocketAddr, trust: Trust, token: String, } // B-a §1.14 Connection
+
+/// A game's seat on one server: the QUIC connection, its control stream, the datagram lane of
+/// players' state and what the deltas of that state build on.
+pub struct Connection {
+    quic: romevi_quic::Connection,
+    /// The control stream: requests and their answers, one at a time.
+    wire: Wire,
+    /// The `MOTION` lane of the connection's datagrams.
+    lane: datagram::Lane,
+    deltas: Deltas,
+    /// The seat's number, as the server gave it.
+    pub player_id: PlayerId,
+    address: SocketAddr,
+    /// How the server was trusted, so that [`Connection::resume`] trusts the same key again.
+    trust: Trust,
+    /// What takes the seat back after the connection is lost. Secret: it goes only to this
+    /// server, in `RESUME`, and is never logged or shown.
+    token: String,
+}
+
 /// A new QUIC connection to `address` (its own endpoint, a socket of the server's address
 /// family), trusted as `trust` says.
 pub fn connect(address: SocketAddr, trust: Trust) -> Result<romevi_quic::Connection, Error> {
@@ -340,14 +553,142 @@ fn control(address: SocketAddr, trust: Trust) -> Result<(romevi_quic::Connection
     Ok((quic, wire))
 }
 
-fn check_token(value: &str) -> Result<(), Error> { let _ = value; todo!("B-a §1.12 check_token") }
-fn parse_joined(frame: &str) -> Result<(PlayerId, String), Error> { let _ = frame; todo!("B-a §1.13 parse_joined") }
-impl Connection { // B-a stub
-    pub fn join(address: SocketAddr, name: &str, key: &str) -> Result<Self, Error> { let _ = (address, name, key); todo!("B-a §1.15 join") }
-    pub fn join_as(address: SocketAddr, name: &str, key: &str, ticket: Option<&str>) -> Result<Self, Error> { let _ = (address, name, key, ticket); todo!("B-a §1.16 join_as") }
-    pub fn join_with_launcher(address: SocketAddr, trust: Trust, name: &str, key: &str, ticket: Option<&str>, launcher: Option<&str>) -> Result<Self, Error> { let _ = (address, trust, name, key, ticket, launcher); todo!("B-a §1.17 join_with_launcher") }
-    pub fn resume(&mut self) -> Result<(), Error> { todo!("B-a §1.18 resume") }
-    pub fn join_over(quic: romevi_quic::Connection, name: &str, key: &str) -> Result<Self, Error> { let _ = (quic, name, key); todo!("B-a §1.19 join_over") }
+/// A session token as the game keeps it: opaque, one word of 1 to 64 ASCII letters, digits,
+/// `-` or `_`, sent back exactly as it came.
+fn check_token(value: &str) -> Result<(), Error> {
+    if word(value, 1, 64, b"-_") {
+        Ok(())
+    } else {
+        Err(Error::BadFrame)
+    }
+}
+
+/// The server's answer to `JOIN` or `RESUME`: `JOINED <id> <token>`, or the `ERROR` that
+/// refuses the seat.
+fn parse_joined(frame: &str) -> Result<(PlayerId, String), Error> {
+    let mut fields = frame.split_whitespace();
+    match fields.next() {
+        Some("ERROR") => Err(fields.next().map_or(Error::BadFrame, Error::from_code)),
+        Some("JOINED") => {
+            let id = PlayerId::new(parse_field(fields.next())?);
+            let token = fields.next().ok_or(Error::BadFrame)?;
+            check_token(token)?;
+            if fields.next().is_some() {
+                return Err(Error::BadFrame);
+            }
+            Ok((id, token.to_owned()))
+        }
+        _ => Err(Error::BadFrame),
+    }
+}
+
+/// Write a request on a control stream and read the server's answer to it.
+fn ask(wire: &mut Wire, request: &str) -> Result<String, Error> {
+    wire.write(request)?;
+    wire.read()
+}
+
+impl Connection {
+    /// Join a server on this PC (a test, or a tool beside the server), with no ticket.
+    pub fn join(address: SocketAddr, name: &str, key: &str) -> Result<Self, Error> {
+        Self::join_as(address, name, key, None)
+    }
+
+    /// Join a server on this PC with an optional sign-in ticket. The server's key is taken as it
+    /// comes ([`Trust::Loopback`], which the transport allows on loopback addresses only).
+    pub fn join_as(
+        address: SocketAddr,
+        name: &str,
+        key: &str,
+        ticket: Option<&str>,
+    ) -> Result<Self, Error> {
+        Self::join_with_launcher(address, Trust::Loopback, name, key, ticket, None)
+    }
+
+    /// Join the server at `address`, trusted as `trust` says, as `name` with the guest `key`,
+    /// an optional sign-in `ticket` and an optional launcher lease (`l1.` and 64 hex digits).
+    /// Everything is checked before anything is connected.
+    pub fn join_with_launcher(
+        address: SocketAddr,
+        trust: Trust,
+        name: &str,
+        key: &str,
+        ticket: Option<&str>,
+        launcher: Option<&str>,
+    ) -> Result<Self, Error> {
+        validate_name(name)?;
+        validate_key(key)?;
+        if let Some(ticket) = ticket {
+            validate_ticket(ticket)?;
+        }
+        if let Some(lease) = launcher {
+            check_lease(lease)?;
+        }
+        let (quic, mut wire) = control(address, trust)?;
+        let mut request = format!("JOIN {VERSION} {PLAYER_ROLE} {name} {}", key_word(key));
+        // The server tells a lease from a ticket by its `l1.` prefix.
+        for extra in [ticket, launcher].into_iter().flatten() {
+            request.push(' ');
+            request.push_str(extra);
+        }
+        let (player_id, token) = parse_joined(&ask(&mut wire, &request)?)?;
+        Ok(Self::seated(quic, wire, player_id, address, trust, token))
+    }
+
+    /// A connection that just took its seat.
+    fn seated(
+        quic: romevi_quic::Connection,
+        wire: Wire,
+        player_id: PlayerId,
+        address: SocketAddr,
+        trust: Trust,
+        token: String,
+    ) -> Self {
+        Self {
+            quic,
+            wire,
+            lane: datagram::Lane::new(Instant::now()),
+            deltas: Deltas::default(),
+            player_id,
+            address,
+            trust,
+            token,
+        }
+    }
+
+    /// Take the same seat back on a new connection after this one was lost. The server keeps a
+    /// dropped seat for [`RECONNECT_WINDOW`]; after that this fails and the game joins again.
+    /// On failure the connection is left as it was. Streams of the old connection (push,
+    /// files) are their owners' to open again.
+    pub fn resume(&mut self) -> Result<(), Error> {
+        let (quic, mut wire) = control(self.address, self.trust)?;
+        let answer = ask(&mut wire, &format!("RESUME {VERSION} {}", self.token))?;
+        let (player_id, token) = parse_joined(&answer)?;
+        if player_id != self.player_id {
+            return Err(Error::BadFrame);
+        }
+        // Every resume gives a new token; the old one is spent.
+        self.quic = quic;
+        self.wire = wire;
+        self.token = token;
+        self.lane = datagram::Lane::new(Instant::now());
+        self.deltas.clear();
+        Ok(())
+    }
+
+    /// Join on a QUIC connection the caller made (a tool's own endpoint, a test's lossy link),
+    /// with no ticket and no lease. A later [`Connection::resume`] trusts the key this
+    /// connection proved.
+    pub fn join_over(quic: romevi_quic::Connection, name: &str, key: &str) -> Result<Self, Error> {
+        validate_name(name)?;
+        validate_key(key)?;
+        let address = quic.remote_address().ok_or(Error::Identity)?;
+        let trust = quic.server_key().map_or(Trust::Loopback, Trust::Key);
+        let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)?;
+        let request = format!("JOIN {VERSION} {PLAYER_ROLE} {name} {}", key_word(key));
+        let (player_id, token) = parse_joined(&ask(&mut wire, &request)?)?;
+        Ok(Self::seated(quic, wire, player_id, address, trust, token))
+    }
 
     /// Move the connection to a new local port (a new network, a router that forgot it): the
     /// server checks the new path and the seat stays the connection's.
@@ -391,7 +732,11 @@ impl Connection { // B-a stub
         Ok(())
     }
 
-    pub fn snapshot(&mut self) -> Result<Snapshot, Error> { todo!("B-a §1.20 snapshot") }
+    /// The roster as the server has it now (`POLL`, answered `STATE`).
+    pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
+        parse_snapshot(&ask(&mut self.wire, "POLL")?)
+    }
+
     /// Send this game's player's state (`pose`, numbered `sequence`, in the world of
     /// `world_epoch`) and read the players near it: the views that arrived since the last call,
     /// oldest first. Datagrams carry both, so an answer arrives later: a call may return none.
@@ -485,10 +830,19 @@ impl Connection { // B-a stub
             if let Ok(update) = self.deltas.view(&payload) {
                 updates.push(update);
             }
-        } // B-a stub
+        }
         updates
-    } // B-a stub
-    pub fn report_loaded(&mut self, world_epoch: u64) -> Result<(), Error> { let _ = world_epoch; todo!("B-a §1.21 report_loaded") }
+    }
+
+    /// Tell the server the game is in the world of `world_epoch` in free roam, its story ended
+    /// (`LOADED <epoch> free-roam`). Until a game says so, the server sends it no other player
+    /// and ignores its state.
+    pub fn report_loaded(&mut self, world_epoch: u64) -> Result<(), Error> {
+        self.wire
+            .write(&format!("LOADED {world_epoch} {FREE_ROAM}"))?;
+        self.acknowledged()
+    }
+
     /// Open the push stream: what the server sends this player on its own (events, packets)
     /// arrives on the [`Listener`] as soon as the server has it. Open it again after
     /// [`Connection::resume`]: a stream ends when its seat is taken back.
@@ -524,14 +878,78 @@ impl Connection { // B-a stub
         self.acknowledged().map(|()| sent)
     }
 
-    fn acknowledged(&mut self) -> Result<(), Error> { todo!("B-a §1.22 acknowledged") }
-} // B-a stub
-pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> { let _ = frame; todo!("B-a §1.23 parse_snapshot") }
-pub fn parse_field<T: FromStr>(field: Option<&str>) -> Result<T, Error> { let _ = field; todo!("B-a §1.24 parse_field") }
-#[cfg(test)] // B-a stub
-mod tests { // B-a stub
-    use super::*; // B-a stub
-    #[test] // B-a stub
+    /// The server's answer to a request that is either done or refused: `OK`, or `ERROR <code>`.
+    fn acknowledged(&mut self) -> Result<(), Error> {
+        let frame = self.wire.read()?;
+        if frame == "OK" {
+            return Ok(());
+        }
+        // A code followed by more words is not a code this side knows.
+        Err(frame
+            .strip_prefix("ERROR ")
+            .map_or(Error::BadFrame, Error::from_code))
+    }
+}
+
+/// Read a `STATE` frame (the answer to `POLL` and `INSPECT`), or the `ERROR` sent instead:
+/// `STATE free-roam <revision> <world_epoch> <capacity> [<id>:guest:<name>]...`.
+pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
+    let mut fields = frame.split_whitespace();
+    match fields.next() {
+        Some("STATE") => {}
+        Some("ERROR") => return Err(fields.next().map_or(Error::BadFrame, Error::from_code)),
+        _ => return Err(Error::BadFrame),
+    }
+    if fields.next() != Some(MODE) {
+        return Err(Error::BadFrame);
+    }
+    let revision = parse_field(fields.next())?;
+    let world_epoch = parse_field(fields.next())?;
+    let capacity: usize = parse_field(fields.next())?;
+    let mut players: Vec<Player> = Vec::new();
+    for field in fields {
+        if players.len() == PLAYER_CEILING {
+            return Err(Error::BadFrame);
+        }
+        let mut parts = field.split(':');
+        let id = PlayerId::new(parse_field(parts.next())?);
+        if parts.next() != Some(PLAYER_ROLE) {
+            return Err(Error::BadFrame);
+        }
+        let name = parts.next().ok_or(Error::BadFrame)?;
+        if parts.next().is_some() || players.iter().any(|player| player.id == id) {
+            return Err(Error::BadFrame);
+        }
+        validate_name(name)?;
+        players.push(Player {
+            id,
+            name: name.to_owned(),
+            motion: None,
+        });
+    }
+    if !(2..=PLAYER_CEILING).contains(&capacity) || players.len() > capacity {
+        return Err(Error::BadFrame);
+    }
+    Ok(Snapshot {
+        revision,
+        world_epoch,
+        capacity,
+        players,
+    })
+}
+
+/// One field of a frame: missing or unreadable as `T`, the frame is malformed.
+pub fn parse_field<T: FromStr>(field: Option<&str>) -> Result<T, Error> {
+    field
+        .and_then(|field| field.parse().ok())
+        .ok_or(Error::BadFrame)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
     fn state_carries_only_the_players() {
         let snapshot = parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha").unwrap();
         assert_eq!(snapshot.players.len(), 1);
@@ -585,4 +1003,174 @@ mod tests { // B-a stub
             assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
         }
     }
-} // B-a stub
+
+    #[test]
+    fn joined_carries_an_opaque_token() {
+        let token = "0123456789abcdef0123456789ABCDEF";
+        let (id, kept) = parse_joined(&format!("JOINED 7 {token}")).unwrap();
+        assert_eq!((id, kept.as_str()), (PlayerId::new(7), token));
+        // Whatever word the server picks is sent back as it is.
+        let (_, kept) = parse_joined("JOINED 7 some_Token-2").unwrap();
+        assert_eq!(kept, "some_Token-2");
+        for bad in [
+            "JOINED 7".to_string(),
+            "JOINED 7 a/b".to_string(),
+            format!("JOINED 7 {}", "a".repeat(65)),
+            format!("JOINED 7 {token} extra"),
+            "JOINED x token".to_string(),
+            "WELCOME 7 token".to_string(),
+            String::new(),
+        ] {
+            assert!(matches!(parse_joined(&bad), Err(Error::BadFrame)), "{bad}");
+        }
+        assert!(matches!(parse_joined("ERROR full"), Err(Error::Full)));
+        assert!(matches!(
+            parse_joined("ERROR host-present"),
+            Err(Error::BadFrame)
+        ));
+        assert!(matches!(parse_joined("ERROR"), Err(Error::BadFrame)));
+        assert_eq!(PlayerId::new(42).to_string(), "42");
+        assert_eq!(PlayerId::new(42).get(), 42);
+    }
+
+    #[test]
+    fn names_keys_and_tickets_are_checked_at_their_bounds() {
+        assert!(validate_name(&"a".repeat(20)).is_ok());
+        assert!(validate_name("Ana_b-1").is_ok());
+        for bad in [
+            "a".repeat(21),
+            String::new(),
+            "two words".into(),
+            "é".into(),
+        ] {
+            assert!(matches!(validate_name(&bad), Err(Error::Name)), "{bad}");
+        }
+        for good in [
+            String::new(),
+            "k".repeat(16),
+            "k".repeat(64),
+            "key-of_16-chars-".into(),
+        ] {
+            assert!(validate_key(&good).is_ok(), "{good}");
+        }
+        for bad in [
+            "k".repeat(15),
+            "k".repeat(65),
+            format!("{}.", "k".repeat(16)),
+        ] {
+            assert!(matches!(validate_key(&bad), Err(Error::Key)), "{bad}");
+        }
+        assert!(validate_ticket(&"t".repeat(128)).is_ok());
+        assert!(validate_ticket("t1.12.1700000000.abcDEF").is_ok());
+        for bad in ["t".repeat(129), String::new(), "t1-12".into()] {
+            assert!(matches!(validate_ticket(&bad), Err(Error::Ticket)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn error_words_go_both_ways() {
+        let kinds = [
+            Error::Version,
+            Error::Name,
+            Error::Key,
+            Error::Launcher,
+            Error::Kicked,
+            Error::Banned,
+            Error::Full,
+            Error::Ticket,
+            Error::Rate,
+            Error::Resource,
+            Error::Story,
+            Error::Identity,
+        ];
+        for kind in kinds {
+            let back = Error::from_code(kind.code());
+            assert_eq!(
+                std::mem::discriminant(&back),
+                std::mem::discriminant(&kind),
+                "{}",
+                kind.code()
+            );
+        }
+        for word in [
+            "frame",
+            "bad-frame",
+            "accounts-off",
+            "host-present",
+            "",
+            "FULL",
+        ] {
+            assert!(matches!(Error::from_code(word), Error::BadFrame), "{word}");
+        }
+        assert_eq!(Error::BadFrame.code(), "frame");
+        assert_eq!(Error::Io(io::ErrorKind::Other.into()).code(), "frame");
+    }
+
+    #[test]
+    fn a_roster_is_bounded() {
+        let roster = |capacity: usize, players: &str| {
+            parse_snapshot(&format!("STATE free-roam 1 2 {capacity} {players}"))
+        };
+        let snapshot = roster(128, "5:guest:b 3:guest:a").unwrap();
+        assert_eq!(
+            (snapshot.revision, snapshot.world_epoch, snapshot.capacity),
+            (1, 2, 128)
+        );
+        let ids: Vec<u64> = snapshot.players.iter().map(|p| p.id.get()).collect();
+        assert_eq!(ids, [5, 3]);
+        assert!(snapshot.players.iter().all(|p| p.motion.is_none()));
+        assert!(roster(2, "").unwrap().players.is_empty());
+        for (capacity, players) in [
+            (1, ""),
+            (129, ""),
+            (2, "1:guest:a 2:guest:b 3:guest:c"),
+            (4, "1:guest:a 1:guest:b"),
+            (4, "1:guest:a:x"),
+            (4, "1:guest"),
+            (4, "x:guest:a"),
+        ] {
+            assert!(
+                matches!(roster(capacity, players), Err(Error::BadFrame)),
+                "{capacity} {players}"
+            );
+        }
+        let many: Vec<String> = (1..=129).map(|id| format!("{id}:guest:p{id}")).collect();
+        assert!(matches!(roster(128, &many.join(" ")), Err(Error::BadFrame)));
+        assert!(roster(128, &many[..128].join(" ")).is_ok());
+        assert!(matches!(roster(4, "1:guest:bad!name"), Err(Error::Name)));
+        assert!(matches!(parse_snapshot("ERROR banned"), Err(Error::Banned)));
+        assert!(matches!(parse_snapshot(""), Err(Error::BadFrame)));
+        assert!(matches!(
+            parse_snapshot("STATE free-roam 1 2"),
+            Err(Error::BadFrame)
+        ));
+    }
+
+    #[test]
+    fn a_malformed_lease_is_refused_before_connecting() {
+        // Nothing listens there: a connection attempt would fail with `Io`.
+        let nowhere: SocketAddr = "127.0.0.1:9".parse().unwrap();
+        for lease in [
+            format!("l1.{}", "a".repeat(63)),
+            format!("l1.{}", "g".repeat(64)),
+            format!("l2.{}", "a".repeat(64)),
+            format!("l1.{}", "a".repeat(65)),
+        ] {
+            let joined = Connection::join_with_launcher(
+                nowhere,
+                Trust::Loopback,
+                "ana",
+                "",
+                None,
+                Some(&lease),
+            );
+            assert!(matches!(joined, Err(Error::Launcher)), "{lease}");
+        }
+        let bad_name = Connection::join_with_launcher(nowhere, Trust::Loopback, "", "", None, None);
+        assert!(matches!(bad_name, Err(Error::Name)));
+        let bad_ticket =
+            Connection::join_with_launcher(nowhere, Trust::Loopback, "ana", "", Some("a-b"), None);
+        assert!(matches!(bad_ticket, Err(Error::Ticket)));
+        assert!(check_lease(&format!("l1.{}", "aB3".repeat(21) + "f")).is_ok());
+    }
+}

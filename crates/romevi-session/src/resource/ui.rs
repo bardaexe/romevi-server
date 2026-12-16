@@ -8,7 +8,7 @@
 //! and each file's path, size and BLAKE3 hash) and sends the index and the files as blobs,
 //! each named by its hash (`UI`, `BLOB`, on the connection's files stream: [`crate::files`]). A
 //! game keeps them by hash and downloads only what it does not have.
-use super::{PathProblem, hash, validate_hash};
+use super::{PathProblem, hash, is_device, validate_hash};
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -135,7 +135,39 @@ pub struct UiEntry {
 
 /// Why a page's file path is refused. Looser than a script's path: pages come from web
 /// tooling, whose file names have capitals, spaces and other punctuation.
-pub fn check_path(path: &str) -> Result<(), PathProblem> { let _ = path; todo!("B-a §6.1 check_path") }
+pub fn check_path(path: &str) -> Result<(), PathProblem> {
+    let problem = |make: fn(String) -> PathProblem| Err(make(path.to_owned()));
+    if path.len() > 192 {
+        return problem(PathProblem::TooLong);
+    }
+    if path.starts_with('@') {
+        return problem(PathProblem::OtherResource);
+    }
+    // What no file system on a player's machine stores in a name.
+    let refused = |c: &char| c.is_control() || matches!(c, '\\' | ':' | '"' | '<' | '>' | '|');
+    if let Some(c) = path.chars().find(|c| refused(c) || matches!(c, '*' | '?')) {
+        return match c {
+            '*' | '?' => problem(PathProblem::Wildcard),
+            c => Err(PathProblem::Character(path.to_owned(), c)),
+        };
+    }
+    for part in path.split('/') {
+        if part.is_empty() {
+            return problem(PathProblem::Empty);
+        }
+        if part == "." || part == ".." {
+            return problem(PathProblem::Dots);
+        }
+        // Windows drops a trailing dot or space, so two names would be one file.
+        if part.ends_with(['.', ' ']) {
+            return problem(PathProblem::TrailingDot);
+        }
+        if is_device(part) {
+            return problem(PathProblem::Device);
+        }
+    }
+    Ok(())
+}
 
 impl UiIndex {
     /// The index of `files` (path → bytes) shown through `page`.
@@ -157,7 +189,14 @@ impl UiIndex {
     }
 
     /// The bytes sent to players; their hash names this version of the page.
-    pub fn encode(&self) -> Result<Vec<u8>, Error> { todo!("B-a §6.2 encode") }
+    /// The bytes are the index's compact JSON, so the same index always gives the same bytes.
+    pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        let bytes = serde_json::to_vec(self).map_err(|_| Error::BadFrame)?;
+        if bytes.len() > MAX_INDEX {
+            return Err(Error::BadFrame);
+        }
+        Ok(bytes)
+    }
 
     /// Read an index a server sent, refusing anything out of bounds.
     pub fn parse(bytes: &[u8]) -> Result<Self, Error> {
@@ -354,6 +393,46 @@ mod tests {
             "ui/a.",
         ] {
             assert!(check_path(path).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn page_paths_say_what_is_wrong() {
+        for (path, c) in [
+            ("ui/a\"b.js", '"'),
+            ("ui/a<b.js", '<'),
+            ("ui/a>b.js", '>'),
+            ("ui/a|b.js", '|'),
+            ("ui/a\tb.js", '\t'),
+        ] {
+            assert_eq!(
+                check_path(path),
+                Err(PathProblem::Character(path.into(), c))
+            );
+        }
+        assert_eq!(
+            check_path("ui/x?.js"),
+            Err(PathProblem::Wildcard("ui/x?.js".into()))
+        );
+        assert_eq!(
+            check_path("ui/old /a.js"),
+            Err(PathProblem::TrailingDot("ui/old /a.js".into()))
+        );
+        assert_eq!(
+            check_path("ui/com9.png"),
+            Err(PathProblem::Device("ui/com9.png".into()))
+        );
+        assert_eq!(
+            check_path(&"a".repeat(193)),
+            Err(PathProblem::TooLong("a".repeat(193)))
+        );
+        for path in [
+            "ui/com0.png",
+            "ui/console.js",
+            "ui/a b/c.d.png",
+            "ui/lpt10.js",
+        ] {
+            assert!(check_path(path).is_ok(), "{path}");
         }
     }
 

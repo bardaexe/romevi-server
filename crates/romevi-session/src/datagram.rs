@@ -19,33 +19,256 @@
 //! The connection is the seat and TLS authenticates every byte, so the header names no player
 //! and carries no MAC. The sequence stays: the server drops a sync not newer than the last, and
 //! the game matches answers to what it sent.
-use crate::Error;
+use crate::{Error, FRAME_LIMIT};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     time::{Duration, Instant},
 };
-pub const CHUNK: usize = 1000; // B-a §10.1
-pub const MAX_PARTS: u8 = 9; // B-a §10.1
+/// The most payload bytes one datagram carries.
+pub const CHUNK: usize = 1000;
+/// The most datagrams one answer is split into.
+pub const MAX_PARTS: u8 = 9;
 /// The header's size.
 pub const HEADER: usize = 8;
 /// The largest datagram of the lane: what a 1200-byte QUIC packet carries.
 pub const MAX_DATAGRAM: usize = HEADER + CHUNK;
-pub const MOTION: u8 = 0; // B-a §10.1
+/// The lane of players' state, the only one.
+pub const MOTION: u8 = 0;
 const RESPONSE: u8 = 1;
-#[derive(Debug, PartialEq, Eq)] pub struct Packet<'a> { pub lane: u8, pub response: bool, pub sequence: u32, pub part: u8, pub count: u8, pub payload: &'a [u8], } // B-a §10.2 Packet
-pub fn encode(packet: &Packet<'_>) -> Result<Vec<u8>, Error> { let _ = packet; todo!("B-a §10.3 encode") }
-pub fn decode(bytes: &[u8]) -> Result<Packet<'_>, Error> { let _ = bytes; todo!("B-a §10.4 decode") }
-pub(crate) struct Lane { _todo: () } // B-a §10.6 Lane
-impl Lane { // B-a stub
-    pub(crate) fn new(now: Instant) -> Self { let _ = now; todo!("B-a §10.6 new") }
-    pub(crate) fn take(&mut self) -> Vec<Vec<u8>> { todo!("B-a §10.6 take") }
-    pub(crate) fn outgoing(&mut self, lane: u8, frame: &[u8], now: Instant) -> Result<Option<(u32, Vec<u8>)>, Error> { let _ = (lane, frame, now); todo!("B-a §10.6 outgoing") }
-    pub(crate) fn sent(&mut self, lane: u8, sequence: u32, delivered: bool, now: Instant) { let _ = (lane, sequence, delivered, now); todo!("B-a §10.6 sent") }
-    pub(crate) fn incoming(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> { let _ = (bytes, now); todo!("B-a §10.6 incoming") }
-} // B-a stub
+
+/// The shortest and longest spacing between two syncs.
+const MIN_SPACING: Duration = Duration::from_millis(50);
+const MAX_SPACING: Duration = Duration::from_millis(500);
+/// Heard nothing for longer than this, the game sends at the slowest pace.
+const SILENCE: Duration = Duration::from_millis(500);
+/// How long a sync waits for its answer.
+const ANSWER_WAIT: Duration = Duration::from_secs(3);
+/// How long the parts of an answer are kept waiting for the rest.
+const PARTIAL_LIFETIME: Duration = Duration::from_secs(1);
+/// The most answers put together at once.
+const MAX_PARTIAL: usize = 8;
+/// The most whole answers kept until taken.
+const MAX_READY: usize = 64;
+
+/// One datagram of the lane.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Packet<'a> {
+    pub lane: u8,
+    /// An answer, server to game.
+    pub response: bool,
+    /// From 1; an answer carries the number of the sync it answers.
+    pub sequence: u32,
+    pub part: u8,
+    pub count: u8,
+    pub payload: &'a [u8],
+}
+
+impl Packet<'_> {
+    fn well_formed(&self) -> bool {
+        self.lane == MOTION
+            && self.sequence != 0
+            && (1..=MAX_PARTS).contains(&self.count)
+            && self.part < self.count
+            && self.payload.len() <= CHUNK
+    }
+}
+
+/// The bytes of a datagram: the header, then the payload.
+pub fn encode(packet: &Packet<'_>) -> Result<Vec<u8>, Error> {
+    if !packet.well_formed() {
+        return Err(Error::BadFrame);
+    }
+    let mut bytes = Vec::with_capacity(HEADER + packet.payload.len());
+    bytes.push(packet.lane);
+    bytes.push(if packet.response { RESPONSE } else { 0 });
+    bytes.extend_from_slice(&packet.sequence.to_le_bytes());
+    bytes.push(packet.part);
+    bytes.push(packet.count);
+    bytes.extend_from_slice(packet.payload);
+    Ok(bytes)
+}
+
+/// Read a datagram; anything out of the layout's bounds is refused.
+pub fn decode(bytes: &[u8]) -> Result<Packet<'_>, Error> {
+    if !(HEADER..=MAX_DATAGRAM).contains(&bytes.len()) || bytes[1] > RESPONSE {
+        return Err(Error::BadFrame);
+    }
+    let packet = Packet {
+        lane: bytes[0],
+        response: bytes[1] == RESPONSE,
+        sequence: u32::from_le_bytes([bytes[2], bytes[3], bytes[4], bytes[5]]),
+        part: bytes[6],
+        count: bytes[7],
+        payload: &bytes[HEADER..],
+    };
+    if !packet.well_formed() {
+        return Err(Error::BadFrame);
+    }
+    Ok(packet)
+}
+
+/// The parts of one answer that arrived so far.
+struct Partial {
+    count: u8,
+    /// When its first part arrived.
+    since: Instant,
+    parts: Vec<Option<Vec<u8>>>,
+}
+
+/// Answers put together from their parts. Once one is whole, nothing as old or older is ever
+/// given out again, so loss, reordering and replay cannot bring back older state.
+#[derive(Default)]
+struct Answers {
+    partial: BTreeMap<u32, Partial>,
+    /// The newest answer given out whole.
+    newest: Option<u32>,
+}
+
+impl Answers {
+    /// Add one part; the answer's bytes once it is whole.
+    fn put(&mut self, packet: &Packet<'_>, now: Instant) -> Result<Option<Vec<u8>>, Error> {
+        self.partial
+            .retain(|_, partial| now.saturating_duration_since(partial.since) < PARTIAL_LIFETIME);
+        if self.newest.is_some_and(|newest| packet.sequence <= newest) {
+            return Ok(None);
+        }
+        if !self.partial.contains_key(&packet.sequence) && self.partial.len() >= MAX_PARTIAL {
+            self.partial.pop_first();
+        }
+        let partial = self
+            .partial
+            .entry(packet.sequence)
+            .or_insert_with(|| Partial {
+                count: packet.count,
+                since: now,
+                parts: vec![None; usize::from(packet.count)],
+            });
+        if partial.count != packet.count {
+            return Err(Error::BadFrame);
+        }
+        partial.parts[usize::from(packet.part)] = Some(packet.payload.to_vec());
+        if partial.parts.iter().any(Option::is_none) {
+            return Ok(None);
+        }
+        let parts = self
+            .partial
+            .remove(&packet.sequence)
+            .map(|partial| partial.parts)
+            .unwrap_or_default();
+        let length: usize = parts.iter().flatten().map(Vec::len).sum();
+        if length > FRAME_LIMIT {
+            return Err(Error::BadFrame);
+        }
+        self.newest = Some(packet.sequence);
+        self.partial
+            .retain(|&sequence, _| sequence > packet.sequence);
+        Ok(Some(parts.into_iter().flatten().flatten().collect()))
+    }
+}
+
+/// The game's side of the lane: it numbers and spaces the syncs it sends, matches the answers to
+/// them, puts the answers together and keeps them until taken.
+pub(crate) struct Lane {
+    /// The number of the last sync sent; 0 before the first.
+    sequence: u32,
+    /// When the next sync may go.
+    next: Instant,
+    spacing: Duration,
+    /// When an answer last came whole.
+    heard: Instant,
+    /// The syncs that went out and wait for their answer, with when they went.
+    waiting: BTreeMap<u32, Instant>,
+    answers: Answers,
+    ready: VecDeque<Vec<u8>>,
+}
+
+impl Lane {
+    pub(crate) fn new(now: Instant) -> Self {
+        Self {
+            sequence: 0,
+            next: now,
+            spacing: MIN_SPACING,
+            heard: now,
+            waiting: BTreeMap::new(),
+            answers: Answers::default(),
+            ready: VecDeque::new(),
+        }
+    }
+
+    /// The whole answers that came, oldest first.
+    pub(crate) fn take(&mut self) -> Vec<Vec<u8>> {
+        self.ready.drain(..).collect()
+    }
+
+    /// A sync carrying `frame`, numbered, when the spacing allows one now.
+    pub(crate) fn outgoing(
+        &mut self,
+        lane: u8,
+        frame: &[u8],
+        now: Instant,
+    ) -> Result<Option<(u32, Vec<u8>)>, Error> {
+        if lane != MOTION || frame.len() > CHUNK {
+            return Err(Error::BadFrame);
+        }
+        if now < self.next {
+            return Ok(None);
+        }
+        let sequence = self.sequence.checked_add(1).ok_or(Error::BadFrame)?;
+        // A server that went quiet is not flooded.
+        if now.saturating_duration_since(self.heard) > SILENCE {
+            self.spacing = MAX_SPACING;
+        }
+        let bytes = encode(&Packet {
+            lane,
+            response: false,
+            sequence,
+            part: 0,
+            count: 1,
+            payload: frame,
+        })?;
+        self.next = now + self.spacing;
+        self.sequence = sequence;
+        Ok(Some((sequence, bytes)))
+    }
+
+    /// Sync `sequence` went out (`delivered`) and waits for its answer, or did not.
+    pub(crate) fn sent(&mut self, lane: u8, sequence: u32, delivered: bool, now: Instant) {
+        if lane == MOTION && delivered {
+            self.waiting.insert(sequence, now);
+        }
+        self.waiting
+            .retain(|_, since| now.saturating_duration_since(*since) <= ANSWER_WAIT);
+    }
+
+    /// A datagram that arrived. One that is not an answer to a sync still waiting is ignored.
+    pub(crate) fn incoming(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> {
+        let Ok(packet) = decode(bytes) else {
+            return Ok(());
+        };
+        if !packet.response {
+            return Ok(());
+        }
+        let Some(&since) = self.waiting.get(&packet.sequence) else {
+            return Ok(());
+        };
+        let Some(answer) = self.answers.put(&packet, now)? else {
+            return Ok(());
+        };
+        self.waiting.remove(&packet.sequence);
+        self.heard = now;
+        let round_trip = now.saturating_duration_since(since);
+        self.spacing = (round_trip * 2).clamp(MIN_SPACING, MAX_SPACING);
+        if self.ready.len() == MAX_READY {
+            self.ready.pop_front();
+        }
+        self.ready.push_back(answer);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*; // B-a stub
+    use super::*;
     #[test]
     fn the_header_is_eight_bytes_and_every_field_is_checked() {
         let bytes = encode(&Packet {
@@ -237,4 +460,103 @@ mod tests {
         assert!(newest > 0);
         assert!(network.traffic().dropped > 0);
     }
-} // B-a stub
+
+    fn part(sequence: u32, part: u8, count: u8, payload: &[u8]) -> Packet<'_> {
+        Packet {
+            lane: MOTION,
+            response: true,
+            sequence,
+            part,
+            count,
+            payload,
+        }
+    }
+
+    #[test]
+    fn loss_reordering_and_replay_cannot_replace_newer_complete_state() {
+        let now = Instant::now();
+        let mut answers = Answers::default();
+        assert_eq!(answers.put(&part(1, 1, 2, b"old"), now).unwrap(), None);
+        assert_eq!(answers.put(&part(2, 1, 2, b"new"), now).unwrap(), None);
+        assert_eq!(
+            answers.put(&part(2, 0, 2, b"the "), now).unwrap(),
+            Some(b"the new".to_vec())
+        );
+        // The older answer completes too late, and the newer one comes again: neither is given.
+        assert_eq!(answers.put(&part(1, 0, 2, b"the "), now).unwrap(), None);
+        assert_eq!(answers.put(&part(2, 0, 2, b"the "), now).unwrap(), None);
+        assert_eq!(answers.put(&part(2, 1, 2, b"new"), now).unwrap(), None);
+    }
+
+    #[test]
+    fn parts_are_bounded_in_count_time_and_size() {
+        let start = Instant::now();
+        let mut answers = Answers::default();
+        // A part that disagrees with the count of its answer.
+        answers.put(&part(1, 0, 2, b"a"), start).unwrap();
+        assert!(answers.put(&part(1, 1, 3, b"b"), start).is_err());
+        // An answer left incomplete for a second is gone: its late part alone does not finish it.
+        let late = start + PARTIAL_LIFETIME;
+        assert_eq!(answers.put(&part(1, 1, 2, b"b"), late).unwrap(), None);
+        assert_eq!(
+            answers.put(&part(1, 0, 2, b"a"), late).unwrap(),
+            Some(b"ab".to_vec())
+        );
+
+        // A ninth incomplete answer drops the lowest.
+        let mut answers = Answers::default();
+        for sequence in 10..=18 {
+            answers.put(&part(sequence, 1, 2, b"y"), start).unwrap();
+        }
+        let held: Vec<u32> = answers.partial.keys().copied().collect();
+        assert_eq!(held, (11..=18).collect::<Vec<_>>());
+        assert_eq!(
+            answers.put(&part(11, 0, 2, b"x"), start).unwrap(),
+            Some(b"xy".to_vec())
+        );
+
+        // Whole, but longer than a frame.
+        let mut answers = Answers::default();
+        let chunk = [b'v'; CHUNK];
+        for index in 0..8 {
+            answers.put(&part(1, index, 9, &chunk), start).unwrap();
+        }
+        assert!(answers.put(&part(1, 8, 9, &chunk[..200]), start).is_err());
+    }
+
+    #[test]
+    fn the_lane_spaces_its_syncs_by_what_it_hears() {
+        let start = Instant::now();
+        let mut lane = Lane::new(start);
+        assert!(lane.outgoing(1, b"sync", start).is_err());
+        assert!(lane.outgoing(MOTION, &[0; CHUNK + 1], start).is_err());
+        let (first, _) = lane.outgoing(MOTION, b"sync", start).unwrap().unwrap();
+        lane.sent(MOTION, first, true, start);
+        assert!(
+            lane.outgoing(MOTION, b"sync", start + Duration::from_millis(49))
+                .unwrap()
+                .is_none()
+        );
+        // An answer after 200 ms: the next sync waits twice that.
+        let heard = start + Duration::from_millis(200);
+        let answer = encode(&part(first, 0, 1, b"view")).unwrap();
+        lane.incoming(&answer, heard).unwrap();
+        let (second, _) = lane.outgoing(MOTION, b"sync", heard).unwrap().unwrap();
+        assert_eq!(second, first + 1);
+        lane.sent(MOTION, second, true, heard);
+        let soon = heard + Duration::from_millis(399);
+        assert!(lane.outgoing(MOTION, b"sync", soon).unwrap().is_none());
+        // Silence: the slowest pace.
+        let quiet = heard + SILENCE + Duration::from_millis(100);
+        lane.outgoing(MOTION, b"sync", quiet).unwrap().unwrap();
+        let later = quiet + Duration::from_millis(499);
+        assert!(lane.outgoing(MOTION, b"sync", later).unwrap().is_none());
+        // A send waits at most three seconds for its answer.
+        let gone = heard + ANSWER_WAIT + Duration::from_millis(1);
+        lane.sent(MOTION, 99, false, gone);
+        lane.incoming(&encode(&part(second, 0, 1, b"late")).unwrap(), gone)
+            .unwrap();
+        assert_eq!(lane.take(), vec![b"view".to_vec()]);
+        assert!(lane.take().is_empty());
+    }
+}

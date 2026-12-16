@@ -67,7 +67,13 @@ pub struct Download {
 }
 
 impl UiCache {
-    pub fn new(home: &Path, server: &str) -> Result<Self, Error> { let _ = (home, server); todo!("B-a §7.1 new") }
+    /// The pages cache of `server` under the player's `home`: `server-pages/<hash of server>`,
+    /// made if it is missing. It is a folder of its own, beside any other cache.
+    pub fn new(home: &Path, server: &str) -> Result<Self, Error> {
+        let root = home.join("server-pages").join(hash(server.as_bytes()));
+        fs::create_dir_all(&root)?;
+        Ok(Self { root })
+    }
 
     fn blob(&self, hash_: &str, size: usize) -> Option<Vec<u8>> {
         let path = self.root.join(hash_);
@@ -216,4 +222,36 @@ impl Download {
 /// Every byte a page would download: for a progress line.
 pub fn size(index: &UiIndex) -> usize {
     ui::UiIndex::size(index)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_server_has_a_folder_of_its_own() {
+        let home = std::env::temp_dir().join(format!(
+            "romevi-ui-cache-{}-{:?}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let one = UiCache::new(&home, "127.0.0.1:46060").unwrap();
+        let two = UiCache::new(&home, "play.example.com:46060").unwrap();
+        let expected = home
+            .join("server-pages")
+            .join(hash("127.0.0.1:46060".as_bytes()));
+        assert_eq!(one.root, expected);
+        assert!(expected.is_dir());
+        assert!(two.root.is_dir());
+        assert_ne!(one.root, two.root);
+        // Opening it again keeps the same folder.
+        assert_eq!(
+            UiCache::new(&home, "127.0.0.1:46060").unwrap().root,
+            expected
+        );
+        fs::remove_dir_all(&home).unwrap();
+    }
 }

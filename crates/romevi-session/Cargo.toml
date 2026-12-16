@@ -1,20 +1,26 @@
-[package] # B-a stub
+[package]
 name = "romevi-session"
 description = "Private multiplayer sessions: protocol and client (the server is romevi-server)"
-version.workspace = true # B-a stub
-edition.workspace = true # B-a stub
-rust-version.workspace = true # B-a stub
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 license = "LicenseRef-ROMEVI-1.0 AND CC-BY-4.0"
-publish.workspace = true # B-a stub
-[dependencies] # B-a stub
+publish.workspace = true
+
+[dependencies]
+# The transport: QUIC connections, streams and datagrams.
 romevi-quic.workspace = true
-thiserror.workspace = true # B-a stub
-base64 = "0.22" # B-a stub
-blake3 = { version = "1", features = ["pure"] } # B-a stub
-serde = { version = "1", features = ["derive"] } # B-a stub
-serde_json = "1" # B-a stub
-[lints] # B-a stub
-workspace = true # B-a stub
+thiserror.workspace = true
+# Event tokens (padded) and discovery answers (unpadded), standard alphabet.
+base64 = "0.22"
+# The pure-Rust build needs no C compiler or assembler on the build machines.
+blake3 = { version = "1", features = ["pure"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
 [dev-dependencies]
 # A server certificate for the tests' own QUIC servers.
 romevi-quic = { workspace = true, features = ["server"] }
+
+[lints]
+workspace = true

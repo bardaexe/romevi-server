@@ -385,6 +385,7 @@ pub const MAP_LIMIT: f32 = 30_000.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     pub position: [f32; 3],
+    /// Degrees: pitch, roll and yaw, as the game's script commands take them (rotation order 2).
     pub rotation: [f32; 3],
     /// World velocity in metres a second.
     pub velocity: [f32; 3],
@@ -408,7 +409,15 @@ impl Body {
     }
 
     /// Finite, and on the map.
-    pub fn valid(&self) -> bool { todo!("B-a §16.2 valid") }
+    pub fn valid(&self) -> bool {
+        let finite = |values: &[f32]| values.iter().all(|value| value.is_finite());
+        self.position
+            .iter()
+            .all(|coordinate| coordinate.is_finite() && coordinate.abs() <= MAP_LIMIT)
+            && finite(&self.rotation)
+            && finite(&self.velocity)
+            && finite(&[self.engine, self.body])
+    }
 
     /// The heading, in degrees.
     pub fn heading(&self) -> f32 {
@@ -624,5 +633,43 @@ mod tests {
         ] {
             assert!(PackedBody::pack(&bad).is_err());
         }
+    }
+
+    #[test]
+    fn a_body_is_valid_on_the_map_and_finite() {
+        let body = Body::at([MAP_LIMIT, -MAP_LIMIT, 0.0], 90.0);
+        assert!(body.valid());
+        for axis in 0..3 {
+            let mut off = body;
+            off.position = [0.0; 3];
+            off.position[axis] = 30_000.5;
+            assert!(!off.valid(), "{axis}");
+        }
+        let nan = f32::NAN;
+        for bad in [
+            Body {
+                rotation: [0.0, nan, 0.0],
+                ..body
+            },
+            Body {
+                velocity: [0.0, 0.0, nan],
+                ..body
+            },
+            Body {
+                engine: nan,
+                ..body
+            },
+            Body { body: nan, ..body },
+        ] {
+            assert!(!bad.valid(), "{bad:?}");
+        }
+        // Flags are not looked at.
+        assert!(
+            Body {
+                flags: 0xFFFF,
+                ..body
+            }
+            .valid()
+        );
     }
 }

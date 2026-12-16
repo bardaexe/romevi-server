@@ -1,6 +1,23 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use std::net::SocketAddr; // B-a stub
-use crate::{Error, Snapshot}; // B-a stub
-pub fn inspect(address: SocketAddr, trust: romevi_quic::Trust, key: &str) -> Result<Snapshot, Error> { let _ = (address, trust, key); todo!("B-a §12.1 inspect") }
+//! Reading a server's roster without taking a seat, with its guest key (`INSPECT`). Whether the
+//! request is allowed is the server's to check (`romevi-server`).
+use crate::{
+    CONNECT_TIMEOUT, Error, Snapshot, VERSION, Wire, key_word, parse_snapshot, validate_key,
+};
+use std::{net::SocketAddr, time::Instant};
+
+/// The roster of the server at `address`, trusted as `trust` says, read with the guest `key`.
+/// Nobody joins and the roster's revision does not change.
+pub fn inspect(
+    address: SocketAddr,
+    trust: romevi_quic::Trust,
+    key: &str,
+) -> Result<Snapshot, Error> {
+    validate_key(key)?;
+    let quic = crate::connect(address, trust)?;
+    let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)?;
+    wire.write(&format!("INSPECT {VERSION} {}", key_word(key)))?;
+    parse_snapshot(&wire.read()?)
+}

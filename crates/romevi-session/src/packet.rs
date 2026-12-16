@@ -467,7 +467,15 @@ fn full_health() -> f32 {
     1000.0
 }
 
-fn encode<T: Serialize>(packet: &T) -> Result<Vec<u8>, Error> { let _ = packet; todo!("B-a §15.1 encode") }
+/// A packet's compact JSON. It never holds a newline byte (one in a string is escaped), so
+/// packets can go one a line.
+fn encode<T: Serialize>(packet: &T) -> Result<Vec<u8>, Error> {
+    let bytes = serde_json::to_vec(packet).map_err(|_| Error::BadFrame)?;
+    if bytes.is_empty() || bytes.len() > MAX_PACKET {
+        return Err(Error::BadFrame);
+    }
+    Ok(bytes)
+}
 
 fn decode<T: for<'a> Deserialize<'a>>(bytes: &[u8]) -> Result<T, Error> {
     if bytes.is_empty() || bytes.len() > MAX_PACKET {

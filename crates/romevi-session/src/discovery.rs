@@ -1,15 +1,51 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::{Error, MODE, PLAYER_CEILING};
+//! What anyone may learn about a server, for the server list and the launcher: `PUBLIC 1` on a
+//! stream of a new connection, answered `SERVER 1 <base64 of JSON>` ([`Info`]).
+//!
+//! It is public metadata only: never a key, a ticket or the roster. The server's own key is not
+//! in it either, because a key a server states about itself proves nothing; the portal is what
+//! vouches for servers' keys.
+use crate::{Error, FRAME_LIMIT, MODE, PLAYER_CEILING};
+use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use romevi_quic::Trust;
-use serde::{Deserialize, Serialize}; // B-a stub
+use serde::{Deserialize, Serialize};
 use std::{
+    io,
     net::SocketAddr,
     time::{Duration, Instant},
 };
-pub const TIMEOUT: Duration = Duration::from_secs(2); // B-a §11.1 TIMEOUT
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)] #[serde(deny_unknown_fields)] pub struct Info { pub name: String, pub protocol: String, pub mode: String, pub players: usize, pub capacity: usize, pub password: bool, pub sign_in: bool, pub launcher: bool, pub public_key: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] pub id: Option<String>, } // B-a §11.2 Info
+
+/// The longest one [`exchange`] may take, connecting included.
+pub const TIMEOUT: Duration = Duration::from_secs(2);
+
+/// What a server says about itself. A key this side does not know is refused.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Info {
+    pub name: String,
+    /// The protocol version, in digits.
+    pub protocol: String,
+    /// `free-roam`.
+    pub mode: String,
+    /// The players on it now.
+    pub players: usize,
+    /// Its seats.
+    pub capacity: usize,
+    /// A guest key is needed.
+    pub password: bool,
+    /// Players sign in (profiles).
+    pub sign_in: bool,
+    /// The launcher must stay open while playing.
+    pub launcher: bool,
+    /// The key players sign in to, as 64 hex digits; written as `null` when there is none.
+    pub public_key: Option<String>,
+    /// The server's portal id: left out until the server knows it, and by older servers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+}
+
 /// A portal server id as the portal writes it: a UUID, lowercase.
 pub fn portal_id(text: &str) -> bool {
     text.len() == 36
@@ -18,13 +54,82 @@ pub fn portal_id(text: &str) -> bool {
             _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
         })
 }
-impl Info { pub fn valid(&self) -> bool { todo!("B-a §11.3 valid") } }
-pub fn encode<T: Serialize>(value: &T) -> Result<String, Error> { let _ = value; todo!("B-a §11.4 encode") }
-pub fn decode<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, Error> { let _ = value; todo!("B-a §11.5 decode") }
-pub fn exchange(address: SocketAddr, trust: Trust, line: &str) -> Result<String, Error> { let _ = (address, trust, line); todo!("B-a §11.6 exchange") }
+
+impl Info {
+    /// Whether everything in it is within bounds and agrees with itself.
+    pub fn valid(&self) -> bool {
+        let name = !self.name.is_empty()
+            && self.name.chars().count() <= 64
+            && !self.name.chars().any(char::is_control);
+        let protocol = (1..=8).contains(&self.protocol.len())
+            && self.protocol.bytes().all(|b| b.is_ascii_digit());
+        let seats = (2..=PLAYER_CEILING).contains(&self.capacity) && self.players <= self.capacity;
+        let key = !self.sign_in
+            || self
+                .public_key
+                .as_deref()
+                .is_some_and(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()));
+        let id = self.id.as_deref().is_none_or(portal_id);
+        name && protocol && self.mode == MODE && seats && key && id
+    }
+}
+
+/// `value` as one word: its compact JSON in unpadded standard base64, short enough that
+/// `SERVER 1 ` and the word fit one frame.
+pub fn encode<T: Serialize>(value: &T) -> Result<String, Error> {
+    let json = serde_json::to_vec(value).map_err(|_| Error::BadFrame)?;
+    let text = STANDARD_NO_PAD.encode(json);
+    if text.len() > FRAME_LIMIT - 32 {
+        return Err(Error::BadFrame);
+    }
+    Ok(text)
+}
+
+/// The value [`encode`] wrote. Padded base64 is refused.
+pub fn decode<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, Error> {
+    if value.len() > FRAME_LIMIT {
+        return Err(Error::BadFrame);
+    }
+    let json = STANDARD_NO_PAD.decode(value).map_err(|_| Error::BadFrame)?;
+    serde_json::from_slice(&json).map_err(|_| Error::BadFrame)
+}
+
+/// Ask a server one question on a new connection and read its one-line answer, all within
+/// [`TIMEOUT`]. The answer comes without its newline.
+pub fn exchange(address: SocketAddr, trust: Trust, line: &str) -> Result<String, Error> {
+    if line.len() > FRAME_LIMIT || !line.is_ascii() || line.contains(['\n', '\r']) {
+        return Err(Error::BadFrame);
+    }
+    let deadline = Instant::now() + TIMEOUT;
+    let mut config = romevi_quic::Config::game();
+    config.connect_timeout = TIMEOUT;
+    let endpoint = romevi_quic::Endpoint::client_for(address, config)?;
+    let quic = endpoint.connect(address, trust)?;
+    let stream = quic.open_bi(Some(deadline))?;
+    stream.write_all(format!("{line}\n").as_bytes(), Some(deadline))?;
+    let mut answer = Vec::new();
+    let mut buffer = [0u8; 2048];
+    loop {
+        let read = stream.read(&mut buffer, Some(deadline))?;
+        if read == 0 {
+            return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
+        }
+        let chunk = &buffer[..read];
+        let end = chunk.iter().position(|&byte| byte == b'\n');
+        answer.extend_from_slice(&chunk[..end.unwrap_or(read)]);
+        if answer.len() > FRAME_LIMIT || !answer.is_ascii() {
+            return Err(Error::BadFrame);
+        }
+        if end.is_some() {
+            break;
+        }
+    }
+    String::from_utf8(answer).map_err(|_| Error::BadFrame)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*; // B-a stub
+    use super::*;
     #[test]
     fn the_portal_id_is_sent_only_once_known() {
         let mut info = Info {
@@ -62,4 +167,121 @@ mod tests {
             assert!(!info.valid(), "{bad}");
         }
     }
-} // B-a stub
+
+    fn listed() -> Info {
+        Info {
+            name: "Café № 5".into(),
+            protocol: "18".into(),
+            mode: "free-roam".into(),
+            players: 3,
+            capacity: 8,
+            password: true,
+            sign_in: true,
+            launcher: false,
+            public_key: Some("Ab".repeat(32)),
+            id: None,
+        }
+    }
+
+    #[test]
+    fn metadata_is_bounded_and_contains_no_session_secrets() {
+        let info = listed();
+        assert!(info.valid());
+        let text = encode(&info).unwrap();
+        assert!(text.is_ascii() && !text.contains('='));
+        assert_eq!(decode::<Info>(&text).unwrap(), info);
+        // `public_key` goes as `null` when there is none, and may be left out when read.
+        let open = Info {
+            sign_in: false,
+            public_key: None,
+            ..listed()
+        };
+        assert!(open.valid());
+        assert!(serde_json::to_value(&open).unwrap()["public_key"].is_null());
+        let mut json = serde_json::to_value(&open).unwrap();
+        json.as_object_mut().unwrap().remove("public_key");
+        assert_eq!(decode::<Info>(&encode(&json).unwrap()).unwrap(), open);
+
+        for bad in [
+            Info {
+                players: 9,
+                ..listed()
+            },
+            Info {
+                name: "two\nlines".into(),
+                ..listed()
+            },
+            Info {
+                name: "n".repeat(65),
+                ..listed()
+            },
+            Info {
+                name: String::new(),
+                ..listed()
+            },
+            Info {
+                protocol: "18a".into(),
+                ..listed()
+            },
+            Info {
+                protocol: "123456789".into(),
+                ..listed()
+            },
+            Info {
+                mode: "story".into(),
+                ..listed()
+            },
+            Info {
+                capacity: 1,
+                players: 0,
+                ..listed()
+            },
+            Info {
+                capacity: 129,
+                ..listed()
+            },
+            Info {
+                public_key: None,
+                ..listed()
+            },
+            Info {
+                public_key: Some("a".repeat(63)),
+                ..listed()
+            },
+            Info {
+                public_key: Some("g".repeat(64)),
+                ..listed()
+            },
+        ] {
+            assert!(!bad.valid(), "{bad:?}");
+        }
+        assert!(
+            Info {
+                name: "n".repeat(64),
+                capacity: 128,
+                ..listed()
+            }
+            .valid()
+        );
+
+        let mut extra = serde_json::to_value(&info).unwrap();
+        extra["ticket"] = "t1.1.2.3".into();
+        assert!(decode::<Info>(&encode(&extra).unwrap()).is_err());
+        let padded = base64::engine::general_purpose::STANDARD.encode(b"{\"a\":1}");
+        assert!(padded.ends_with('='));
+        assert!(decode::<serde_json::Value>(&padded).is_err());
+        assert!(encode(&"x".repeat(FRAME_LIMIT)).is_err());
+
+        // A line that is not one line is refused before anything is connected.
+        let nowhere: SocketAddr = "127.0.0.1:9".parse().unwrap();
+        for line in ["PUBLIC 1\r", "PUBLIC\n1", "PUBLIC ü"] {
+            assert!(
+                matches!(
+                    exchange(nowhere, Trust::Loopback, line),
+                    Err(Error::BadFrame)
+                ),
+                "{line:?}"
+            );
+        }
+    }
+}

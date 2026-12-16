@@ -53,6 +53,10 @@ impl<D: Duplex + ?Sized> Duplex for Box<D> {
     }
 }
 
+/// Text frames over a stream, the same on the game's side and the server's: ASCII lines ended
+/// by a newline, at most [`FRAME_LIMIT`] bytes each, some followed by raw bytes. Reading a frame,
+/// reading the bytes after a `DATA` head and writing each have [`FRAME_TIMEOUT`]; only
+/// [`Wire::read_next`] may wait without end, for a request or push that has not come yet.
 pub struct Wire<S = romevi_quic::Stream>(BufReader<S>);
 
 impl<S: Duplex> Wire<S> {
@@ -62,7 +66,11 @@ impl<S: Duplex> Wire<S> {
         Ok(Self(BufReader::new(stream)))
     }
 
-    pub fn into_inner(self) -> S { todo!("B-a §13.2 into_inner") }
+    /// The stream itself, to hand on. Bytes already read ahead and not yet returned are lost,
+    /// so the stream is no longer fit for frames.
+    pub fn into_inner(self) -> S {
+        self.0.into_inner()
+    }
 
     /// Where this stream's bytes go among the others of its connection ([`Duplex::set_priority`]).
     pub fn set_priority(&mut self, priority: i32) {
@@ -83,9 +91,48 @@ impl<S: Duplex> Wire<S> {
     }
 
     /// The next frame, which must arrive whole within `FRAME_TIMEOUT`: an answer.
-    pub fn read(&mut self) -> Result<String, Error> { todo!("B-a §13.3 read") }
+    pub fn read(&mut self) -> Result<String, Error> {
+        let deadline = Instant::now() + FRAME_TIMEOUT;
+        let mut frame = Vec::new();
+        loop {
+            if self.0.buffer().is_empty() {
+                let left = deadline.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    return Err(io::Error::from(io::ErrorKind::TimedOut).into());
+                }
+                let left = left.max(Duration::from_millis(1));
+                self.0.get_mut().set_read_timeout(Some(left))?;
+            }
+            let available = self.0.fill_buf()?;
+            if available.is_empty() {
+                return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
+            }
+            let end = available.iter().position(|&byte| byte == b'\n');
+            let taken = end.unwrap_or(available.len());
+            frame.extend_from_slice(&available[..taken]);
+            self.0.consume(taken + usize::from(end.is_some()));
+            // Refused as soon as it shows, without waiting for the rest.
+            if frame.len() > FRAME_LIMIT || !frame.is_ascii() {
+                return Err(Error::BadFrame);
+            }
+            if end.is_some() {
+                return String::from_utf8(frame).map_err(|_| Error::BadFrame);
+            }
+        }
+    }
 
-    pub fn write(&mut self, frame: &str) -> Result<(), Error> { let _ = frame; todo!("B-a §13.4 write") }
+    /// Write one frame and its newline. One that is too long, not ASCII or holds a newline is
+    /// refused, and nothing is written.
+    pub fn write(&mut self, frame: &str) -> Result<(), Error> {
+        if frame.len() > FRAME_LIMIT || !frame.is_ascii() || frame.contains('\n') {
+            return Err(Error::BadFrame);
+        }
+        let mut line = Vec::with_capacity(frame.len() + 1);
+        line.extend_from_slice(frame.as_bytes());
+        line.push(b'\n');
+        self.0.get_mut().write_all(&line)?;
+        Ok(())
+    }
 
     /// Read the `length` raw bytes that follow a `DATA` or `PUSH` frame.
     pub fn read_bytes(&mut self, length: usize) -> Result<Vec<u8>, Error> {
@@ -109,7 +156,21 @@ impl<S: Duplex> Wire<S> {
     }
 
     /// Read `DATA <length>` and its bytes (or the `ERROR` sent instead).
-    pub fn read_data(&mut self) -> Result<Vec<u8>, Error> { todo!("B-a §13.5 read_data") }
+    pub fn read_data(&mut self) -> Result<Vec<u8>, Error> {
+        let frame = self.read()?;
+        let mut fields = frame.split_whitespace();
+        match fields.next() {
+            Some("DATA") => {
+                let length = parse_field(fields.next())?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                self.read_bytes(length)
+            }
+            Some("ERROR") => Err(fields.next().map_or(Error::BadFrame, Error::from_code)),
+            _ => Err(Error::BadFrame),
+        }
+    }
 }
 
 #[cfg(test)]

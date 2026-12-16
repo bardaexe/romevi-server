@@ -12,7 +12,7 @@
 use crate::{Error, resource::Event};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The event's name.
 pub const EVENT: &str = "romevi:features";
@@ -43,7 +43,19 @@ pub struct Features {
 }
 
 impl Features {
-    pub fn parse(value: &serde_json::Value) -> Result<Self, Error> { let _ = value; todo!("B-a §9.1 parse") }
+    /// Read the event's argument. Fields and place types this game does not know are ignored;
+    /// the ones it knows must have their types, and the schema must be [`SCHEMA`].
+    pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
+        let features = Self::deserialize(value).map_err(|_| Error::BadFrame)?;
+        let named = |name: &String| (1..=MAX_NAME).contains(&name.len());
+        if features.schema != SCHEMA
+            || features.places.len() > MAX_PLACES
+            || !features.places.keys().all(named)
+        {
+            return Err(Error::BadFrame);
+        }
+        Ok(features)
+    }
 
     /// Whether place type `name` is on: off when the server did not name it.
     pub fn place(&self, name: &str) -> bool {
@@ -64,15 +76,37 @@ impl Features {
 
 static FEATURES: Mutex<Option<Features>> = Mutex::new(None);
 
+/// The features held. A thread that panicked while holding them left a whole value (updates
+/// only replace it), so a poisoned lock is taken as it is.
+fn held() -> MutexGuard<'static, Option<Features>> {
+    FEATURES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The session ended: the next server says again.
-pub fn clear() { todo!("B-a §9.2 clear") }
+pub fn clear() {
+    *held() = None;
+}
 
 /// What the server last said; none before it said anything (an older server never does).
-pub fn current() -> Option<Features> { todo!("B-a §9.2 current") }
+pub fn current() -> Option<Features> {
+    held().clone()
+}
 
 /// Take the server's `romevi:features` of one synchronisation; an older revision than the one
 /// held is dropped.
-pub fn receive(events: &[Event]) -> Result<(), Error> { let _ = events; todo!("B-a §9.2 receive") }
+pub fn receive(events: &[Event]) -> Result<(), Error> {
+    for event in events.iter().filter(|event| event.name == EVENT) {
+        let features = Features::parse(event.args.first().ok_or(Error::BadFrame)?)?;
+        let mut held = held();
+        if held
+            .as_ref()
+            .is_none_or(|old| features.revision >= old.revision)
+        {
+            *held = Some(features);
+        }
+    }
+    Ok(())
+}
 
 #[cfg(test)]
 mod tests {
