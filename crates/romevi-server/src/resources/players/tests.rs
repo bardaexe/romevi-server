@@ -919,7 +919,7 @@ fn the_shared_world_s_settings_read_as_the_server_uses_them() {
     host.players(vec![player(1)]);
     turn(&mut host);
     run(&mut host, "settings");
-    let rewind = crate::fights::DEFAULT_REWIND_MS;
+    let rewind = crate::world::fights::DEFAULT_REWIND_MS;
     assert_eq!(
         seen(&mut host),
         [vec![

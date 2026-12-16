@@ -4,9 +4,10 @@
 //! What every thread of the server shares ([`Hub`]), and who is asking ([`Requester`]).
 use crate::{
     app::{Lobby, Seat, catalog},
-    auth, blasts, features, fights, launcher, moderation, money,
+    auth, blasts, features, launcher, moderation, money,
     net::{connection::Links, load::Load},
-    npcs, profiles, resources, voice, world,
+    npcs, profiles, resources, voice,
+    world::{self, fights},
 };
 use romevi_quic::{Close, Endpoint, Fingerprint};
 use romevi_session::{FREE_ROAM_WITHIN, PlayerId};

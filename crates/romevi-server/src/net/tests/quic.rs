@@ -70,7 +70,9 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
     let until = Instant::now() + WAIT;
     loop {
         if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && events.iter().any(|event| event.name == referee::DAMAGE)
+            && events
+                .iter()
+                .any(|event| event.name == world::fights::DAMAGE)
         {
             break;
         }
@@ -434,7 +436,9 @@ fn waits(
         loop {
             match pushed.wait(WAIT) {
                 Some(Pushed::Events(events))
-                    if events.iter().any(|event| event.name == referee::DAMAGE) =>
+                    if events
+                        .iter()
+                        .any(|event| event.name == world::fights::DAMAGE) =>
                 {
                     break;
                 }

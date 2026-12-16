@@ -55,7 +55,7 @@ pub(crate) use kinds::Kind;
 /// Claims a game may make in a second, all kinds together.
 pub(crate) const MAX_CLAIMS_PER_SECOND: u32 = 20;
 /// A claimed explosion or fire is this near its claimer (no weapon reaches farther).
-pub(crate) const CLAIM_REACH: f32 = crate::fights::MAX_RANGE;
+pub(crate) const CLAIM_REACH: f32 = crate::world::fights::MAX_RANGE;
 /// A launch leaves this near its claimer (the player may be in a fast vehicle).
 pub(crate) const LAUNCH_SLACK: f32 = 25.0;
 /// No projectile flies faster, in metres a second.
@@ -154,7 +154,7 @@ pub(crate) struct Rules {
     pub fire_allowed: bool,
     pub zones: BTreeMap<String, Zone>,
     /// The resource that set each; its rules go when it stops.
-    owners: crate::fights::Owners<Owned>,
+    owners: crate::world::fights::Owners<Owned>,
 }
 
 impl Default for Rules {
@@ -167,7 +167,7 @@ impl Default for Rules {
             projectiles: BTreeMap::new(),
             fire_allowed: true,
             zones: BTreeMap::new(),
-            owners: crate::fights::Owners::default(),
+            owners: crate::world::fights::Owners::default(),
         }
     }
 }

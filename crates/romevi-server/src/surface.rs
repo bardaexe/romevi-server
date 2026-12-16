@@ -229,7 +229,7 @@ pub fn world_setting_default(name: &str) -> Option<String> {
         "population_crowd" => world.crowd.to_string(),
         "population_traffic" => world.traffic.to_string(),
         "telemetry" => if world.telemetry { "on" } else { "off" }.to_owned(),
-        "hit_rewind_ms" => crate::fights::DEFAULT_REWIND_MS.to_string(),
+        "hit_rewind_ms" => crate::world::fights::DEFAULT_REWIND_MS.to_string(),
         "vehicle_abandon_seconds" => seconds(crate::world::entities::DEFAULT_ABANDON),
         "ped_dead_remove_seconds" => seconds(crate::world::entities::DEFAULT_DEAD),
         "routing_bucket_idle_seconds" => seconds(crate::buckets::DEFAULT_IDLE),

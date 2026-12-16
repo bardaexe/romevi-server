@@ -19,7 +19,7 @@
 //!   unless it ended. Getting into a vehicle takes the seat at once (the server's decision);
 //!   getting out gives it up.
 //! - **Hits.** A player's hit on a ped, and a ped's hit (claimed by the game that simulates it)
-//!   on a player or a ped, are judged by phase 1's rule (`crate::referee`), the ped's own
+//!   on a player or a ped, are judged by phase 1's rule (`crate::world::fights`), the ped's own
 //!   positions kept by the server's clock. The damage is the weapon table's share of the ped's
 //!   maximum health. The server lowers the health it keeps and orders the simulating game, the
 //!   claimant's and every game that has the ped in view (`romevi:damage` with the ped's id as
@@ -42,9 +42,9 @@ use romevi_session::{Error, PlayerId, resource::Event};
 use serde_json::{Value, json};
 
 use crate::app::{Hub, Lobby, Requester};
-use crate::fights::{self, Fighter};
+use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Life, Origin, Refusal, Registry, Removal, holder};
-use crate::{referee, world::decisions::Decisions};
+use crate::world::fights::{self, Fighter};
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";
 pub(crate) const PED_DIED: &str = "romevi:pedDied";
@@ -179,7 +179,7 @@ pub(crate) fn died_event(
             "killer": killer,
             "weapon": weapon,
             "bone": bone,
-            "part": referee::part(bone),
+            "part": fights::part(bone),
         })],
     )
     .ok()
@@ -210,7 +210,7 @@ pub(crate) fn hurt(
     });
     let watchers = watchers(lobby, id, blow.claimant);
     if let Ok(event) = Event::new(
-        referee::DAMAGE,
+        fights::DAMAGE,
         vec![json!({
             "target": id.get(),
             "attacker": blow.attacker,
@@ -232,7 +232,7 @@ pub(crate) fn hurt(
             "damage": amount,
             "health": left,
             "bone": blow.bone,
-            "part": referee::part(blow.bone),
+            "part": fights::part(blow.bone),
         })],
     ) {
         decisions.resources.push((source(blow.attacker), event));

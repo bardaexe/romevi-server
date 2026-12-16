@@ -12,7 +12,7 @@ use romevi_session::entity::{
 };
 use romevi_session::{DRIVER, PlayerId};
 
-use crate::fights::History;
+use crate::world::fights::History;
 
 /// What becomes of an entity nobody uses (`entity:SetLifetime`'s modes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

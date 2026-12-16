@@ -391,7 +391,7 @@ getter and the setter go through different ped components).
 
 ## Fights
 
-The server is the referee (`romevi-server/src/fights.rs`, `referee.rs`). The DLL's side is
+The server is the referee (`romevi-server/src/world/fights/`, with the hub's side in `app/ops/fights.rs`). The DLL's side is
 `romevi-client/src/fight.rs`:
 
 - **Hits.** `fight::report` queues a shot of the local player's (weapon, ray, and the player and

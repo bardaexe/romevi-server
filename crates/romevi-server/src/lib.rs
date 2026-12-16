@@ -8,7 +8,7 @@
 //! wire and reports what its game observes; the decisions are made here: who
 //! may take a seat, which motion is accepted, who sees whom. The server speaks
 //! exactly one protocol version (`romevi_session::VERSION`) and refuses any other.
-//! It keeps every player's health (`fights`), sends each player the others
+//! It keeps every player's health (`world::fights`), sends each player the others
 //! near them as binary deltas (`views`), and pushes what it sends a player on
 //! its own (events, packets) over that player's push stream (`LISTEN`, `push`).
 //! The dependency only goes one way: nothing in the client may depend on this crate.
@@ -32,7 +32,6 @@ mod datagrams;
 pub mod discovery;
 mod driving;
 mod features;
-mod fights;
 mod launcher;
 mod moderation;
 mod money;
@@ -41,7 +40,6 @@ mod npcs;
 pub mod portal;
 mod profiles;
 mod props;
-mod referee;
 mod streets;
 #[doc(hidden)]
 pub mod surface;

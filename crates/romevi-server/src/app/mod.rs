@@ -4,6 +4,7 @@
 //! The composition root: the server, what every thread shares and the lobby. `ops` holds the
 //! hub's operations that become the world's rules later.
 pub(crate) mod catalog;
+mod dispatch;
 pub(crate) mod hub;
 pub(crate) mod lobby;
 pub(crate) mod ops;

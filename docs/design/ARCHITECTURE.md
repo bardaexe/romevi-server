@@ -101,8 +101,8 @@ that list.
 | `console` | `log`, `config`, `app` |
 | `reference`, `bin` | everything |
 
-Inside `world`: `decisions`, `routing`, `motion` and `fights` use none of the others; `entities`
-uses `routing` and `fights`; `happening` and `views` use `entities`; the features (`vehicles`,
+Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
+`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the features (`vehicles`,
 `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use those and never each
 other; `sync` and `mod.rs` use all of them. No file under `world/` names `Mutex`, `RwLock`,
 `thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app` or
@@ -278,3 +278,13 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/views.rs`: `Viewer`, `Header`, `distance` | `src/world/views/viewer.rs` |
 | `romevi-server/src/views.rs`: `mod tests` | `src/world/views/tests.rs` |
 | `romevi-server/src/validate.rs` | `src/world/motion.rs` |
+| `romevi-server/src/fights.rs`: module documentation, the constants | `src/world/fights/mod.rs` |
+| `romevi-server/src/fights.rs`: `History` | `src/world/fights/history.rs` |
+| `romevi-server/src/fights.rs`: `Death`, `Standing` | `src/world/fights/standing.rs` |
+| `romevi-server/src/fights.rs`: `Zone`, `Owners`, `Owned`, `Rules` | `src/world/fights/rules.rs` |
+| `romevi-server/src/fights.rs`: `Refusal`, `Fighter`, `distance`, `rewound`, `Shot`, `judge` | `src/world/fights/shot.rs` |
+| `romevi-server/src/fights.rs`: `mod tests` | `src/world/fights/tests.rs` |
+| `romevi-server/src/fights/weapons.rs` | `src/world/fights/weapons.rs` |
+| `romevi-server/src/referee.rs`: `DAMAGE`, `REFUSED`, `PLAYER_DAMAGED`, `PLAYER_DIED`, `part`, `died` (and their two tests) | `src/world/fights/orders.rs` |
+| `romevi-server/src/referee.rs`: `Hub::{rewind_window, shot, judge_shot, set_player_health, reported_death}`, `watchers` | `src/app/ops/fights.rs`; its server tests `src/app/ops/fights/tests.rs` |
+| `romevi-server/src/referee.rs`: `Hub::send` | `src/app/dispatch.rs` |

@@ -14,6 +14,12 @@ size = 134
 reason = "today"
 
 [[exception]]
+path = "crates/romevi-server/src/app/ops/fights.rs"
+what = "fn judge_shot"
+size = 172
+reason = "today"
+
+[[exception]]
 path = "crates/romevi-server/src/auth/portal.rs"
 what = "fn verify"
 size = 89
@@ -155,12 +161,6 @@ reason = "today"
 path = "crates/romevi-server/src/profiles.rs"
 what = "fn send"
 size = 71
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/referee.rs"
-what = "fn judge_shot"
-size = 172
 reason = "today"
 
 [[exception]]

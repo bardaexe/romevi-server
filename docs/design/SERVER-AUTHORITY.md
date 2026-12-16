@@ -45,7 +45,7 @@ movement is gone. Where the text below says TCP, read a QUIC stream.
 | Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
 | Orders | `romevi-client/src/world.rs`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
-| Health and wanted level | `romevi-server/src/fights.rs` (`Standing`) | Kept by the server from each game's own report |
+| Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
 | Clock and weather | `romevi-server/src/world/service.rs` (`Service::event`) | The server's clock and weather, sent as `romevi:world` when a stream opens and every minute |
 
 Findings that matter for this page:
@@ -197,7 +197,7 @@ depends most of all on the game-network study.
 The game's police are **off and not shared**: the framework keeps them from appearing in
 every game. The wanted level is **the resources' business**: a resource decides what stars
 mean and shows them on one player, some, or all, with natives. The server keeps no wanted
-level of its own; the one in `Standing` (`fights.rs`), and its spreading to nearby players,
+level of its own; the one in `Standing` (`world/fights/standing.rs`), and its spreading to nearby players,
 goes.
 
 ### 3.8 Created NPCs, objects, doors, pickups
@@ -311,10 +311,10 @@ the game: see `docs/framework/README.md` and GAME.md.
 
 Phase 1, server side: position history by the server's clock (which every view carries, so a
 game's report names what it was showing), the shot packet (`fight.shot`), the hit-rewind rule
-with `hit_rewind_ms`, the weapon table (`romevi-server/src/fights/weapons.rs`), the resources'
+with `hit_rewind_ms`, the weapon table (`romevi-server/src/world/fights/weapons.rs`), the resources'
 rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`),
 damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
-`romevi:playerDied` (`fights.rs`, `referee.rs`). In the game: the orders are carried out and
+`romevi:playerDied` (`world/fights/`, `app/ops/fights.rs`). In the game: the orders are carried out and
 the respawn resurrects (`romevi-client/src/fight.rs`). The game's hit reports come from the
 engine hooks (`romevi-client/src/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
 reports none.

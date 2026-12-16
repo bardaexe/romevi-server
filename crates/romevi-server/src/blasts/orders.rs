@@ -19,7 +19,7 @@
 //! - `romevi:blastRefused` `{claim, code, id}`: to the claimer, a claim the server did not take
 //!   (`claim`: `explosion`, `projectile` or `fire`, a burn its game reported included; `code`:
 //!   [`Refusal`]; `id`: the launch's number, for a projectile).
-//! - The damage is phase 1's `romevi:damage` (`crate::referee`), with `cause` `explosion` or
+//! - The damage is phase 1's `romevi:damage` (`crate::world::fights`), with `cause` `explosion` or
 //!   `fire`.
 //!
 //! Events for resources, with the claimer as `source` (0 for the server's own):
@@ -41,8 +41,8 @@ use super::{
     Book, EXPLOSION_RANGE, FIRE_RANGE, MAX_CLAIM_SCALE, PROJECTILE_RANGE, distance, path_distance,
 };
 use crate::app::{Hub, Lobby, Requester};
-use crate::fights::{self, Death};
-use crate::{referee, world::decisions::Decisions};
+use crate::world::fights::{self, Death};
+use crate::{app::ops::fights::watchers, world::decisions::Decisions};
 
 pub(crate) const EXPLOSION: &str = "romevi:explosion";
 pub(crate) const PROJECTILE: &str = "romevi:projectile";
@@ -552,9 +552,9 @@ impl Hub {
         let (_, max) = seat.standing.health();
         let amount = points / 100.0 * max;
         let (health, killed) = seat.standing.harm(amount, attacker, weapon, now);
-        let watchers = referee::watchers(lobby, victim, attacker.unwrap_or(victim));
+        let watchers = watchers(lobby, victim, attacker.unwrap_or(victim));
         if let Some(order) = event(
-            referee::DAMAGE,
+            fights::DAMAGE,
             json!({
                 "target": victim.get(),
                 "attacker": id_or_zero(attacker),
@@ -569,7 +569,7 @@ impl Hub {
             decisions.order(watchers, &order);
         }
         if let Some(told) = event(
-            referee::PLAYER_DAMAGED,
+            fights::PLAYER_DAMAGED,
             json!({
                 "attacker": id_or_null(attacker),
                 "weapon": weapon,
@@ -583,7 +583,7 @@ impl Hub {
             decisions.resources.push((victim.get(), told));
         }
         if killed {
-            referee::died(
+            fights::died(
                 decisions,
                 victim,
                 Death {

@@ -12,7 +12,7 @@ use romevi_session::{Action, Combat, Connection, DRIVER, PlayerId, Pushed, Trans
 
 use super::orders::{EXPLOSION, FIRE, PROJECTILE, REFUSED};
 use super::*;
-use crate::{Server, ServerOptions};
+use crate::{Server, ServerOptions, world::fights::DAMAGE};
 
 const ROCKET: u32 = 4;
 const MOLOTOV: u32 = 3;
@@ -491,7 +491,7 @@ fn two_games(server: &Server) -> (Connection, Connection) {
     (thrower, victim)
 }
 
-const ORDERS: [&str; 5] = [EXPLOSION, PROJECTILE, FIRE, REFUSED, crate::referee::DAMAGE];
+const ORDERS: [&str; 5] = [EXPLOSION, PROJECTILE, FIRE, REFUSED, DAMAGE];
 
 /// The next blast or damage order on a push stream, if one comes within `wait`.
 fn next_order(
@@ -545,7 +545,7 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
     assert_eq!(shown["weapon"], LAUNCHER, "the launch names the weapon");
     for stream in [&victim_stream, &thrower_stream] {
         let (name, damage) = order(stream);
-        assert_eq!(name, crate::referee::DAMAGE);
+        assert_eq!(name, DAMAGE);
         assert_eq!(damage["target"], victim_id);
         assert_eq!(damage["attacker"], thrower_id);
         assert_eq!(damage["cause"], "explosion");
@@ -580,7 +580,7 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
     let (_, shown) = order(&victim_stream);
     assert_eq!(shown["kind"], ROCKET);
     let (name, damage) = order(&victim_stream);
-    assert_eq!(name, crate::referee::DAMAGE);
+    assert_eq!(name, DAMAGE);
     assert_eq!(damage["health"], 0.0);
     assert_eq!(damage["dead"], true);
     // The thrower's game was told of the damage and the death, never ordered to show its own
@@ -593,7 +593,7 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
     assert!(
         thrower_saw
             .iter()
-            .any(|(name, body)| name == crate::referee::DAMAGE && body["dead"] == true)
+            .any(|(name, body)| name == DAMAGE && body["dead"] == true)
     );
     // Dead, the victim takes no more.
     let mut again = explosion([10.0, 0.0, 0.0]);
@@ -648,7 +648,7 @@ fn a_fire_burns_the_player_who_comes_near_it_and_is_shown_to_the_others() {
                     assert_eq!(body["player"], victim_id);
                     caught = true;
                 }
-                crate::referee::DAMAGE => {
+                DAMAGE => {
                     assert_eq!(body["cause"], "fire");
                     assert_eq!(body["attacker"], thrower.player_id.get());
                     let left = body["health"].as_f64().unwrap();
@@ -671,7 +671,7 @@ fn a_fire_burns_the_player_who_comes_near_it_and_is_shown_to_the_others() {
             .iter()
             .any(|(name, body)| name == FIRE && body["player"] == victim_id)
     );
-    assert!(heard.iter().any(|(name, _)| name == crate::referee::DAMAGE));
+    assert!(heard.iter().any(|(name, _)| name == DAMAGE));
 }
 
 #[test]
@@ -698,7 +698,7 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
     }
     // A car: 80 points at the centre, at half scale 40 of 200.
     let (name, damage) = order(&victim_stream);
-    assert_eq!(name, crate::referee::DAMAGE);
+    assert_eq!(name, DAMAGE);
     assert_eq!(damage["health"], 120.0);
     assert_eq!(damage["attacker"], 0);
     // Rockets forbidden: the thrower's claim is refused and no one else hears of it.
@@ -791,7 +791,7 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
             )
             .unwrap();
         for (name, body) in orders_within(&victim_stream, Duration::from_millis(60)) {
-            if name == crate::referee::DAMAGE {
+            if name == DAMAGE {
                 assert_eq!(body["cause"], "fire");
                 assert_eq!(body["attacker"], 0);
                 health = body["health"].as_f64().unwrap();
@@ -830,7 +830,7 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     assert!(
         orders_within(&victim_stream, Duration::from_millis(200))
             .iter()
-            .all(|(name, _)| name != crate::referee::DAMAGE)
+            .all(|(name, _)| name != DAMAGE)
     );
 
     // A game without hooks hurts its player with its own fire: the server's fire is shown
@@ -864,7 +864,7 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     assert!(
         orders_within(&victim_stream, Duration::from_millis(200))
             .iter()
-            .all(|(name, _)| name != crate::referee::DAMAGE)
+            .all(|(name, _)| name != DAMAGE)
     );
     // Fire forbidden: a game's word that its player burns is refused like a fire.
     server
@@ -1078,6 +1078,6 @@ fn an_explosion_reaches_only_its_routing_bucket() {
     let (name, _) = order(&victim_stream);
     assert_eq!(name, EXPLOSION);
     let (name, damage) = order(&victim_stream);
-    assert_eq!(name, crate::referee::DAMAGE);
+    assert_eq!(name, DAMAGE);
     assert_eq!(damage["target"], victim_id.get());
 }
