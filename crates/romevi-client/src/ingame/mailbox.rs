@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! In-game functions: the server's `fn.*` packets, carried from the session thread to the
-//! framework's tick, where the Lua runtime runs them once a frame (`crate::scripts::tick`), and
-//! their answers back.
-//! Also the pages' calls that code in this game took (`Nui.OnCallback` in an in-game function),
-//! and the keys in-game functions read.
+//! framework's tick, where the Lua runtime runs them once a frame (`crate::ingame::scripts::tick`),
+//! and their answers back. Also the pages' calls that code in this game took (`Nui.OnCallback` in
+//! an in-game function), and the keys in-game functions read.
 //!
 //! The runtime (`romevi-lua.dll`) is loaded with the first packet, for any resource.
 

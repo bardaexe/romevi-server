@@ -12,8 +12,8 @@ the game's decoded script programs (kept outside the repository; the scripts tha
 arguments are in `tools/framework-re/ui/`).
 
 Code taken from SixM lives only in the GPL paths of the root `LICENSE`: `crates/romevi-game/src/ui/`
-and `crates/romevi-client/src/ui/mod.rs`. The rest of the feature (the server, the protocol, the
-client's menu and interaction logic in `crates/romevi-client/src/ui/`) is ROME VI's own.
+and `crates/romevi-client/src/gameui/mod.rs`. The rest of the feature (the server, the protocol, the
+client's menu and interaction logic in `crates/romevi-client/src/gameui/`) is ROME VI's own.
 
 ## 1. The rule
 
@@ -143,7 +143,7 @@ up past the first turns it back. A row of a category opens it; back returns to t
 the list closes the menu (`'back'`). Disabled rows are greyed (`_UPDATE_LIST_MENU_ITEM_STATE`) and
 accept does nothing on them. While a menu is open, attack, aim, enter vehicle, melee, the phone
 and the use button are disabled each frame (the weapon wheel's action was not found in the
-table). The code: `crates/romevi-client/src/ui/` (`runner.rs` the pages and buttons, `menu.rs`
+table). The code: `crates/romevi-client/src/gameui/` (`runner.rs` the pages and buttons, `menu.rs`
 the reports, `interactions.rs` making and taking away, `mod.rs` the game's side).
 
 ### 5.3 Notices

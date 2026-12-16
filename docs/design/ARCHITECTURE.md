@@ -352,6 +352,10 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/pages.rs` | `romevi-client/src/pages/files.rs` (`crate::pages::files::{Pages, deliver}`) |
 | `romevi-client/src/notice.rs` | `romevi-client/src/pages/notice.rs` |
 | `romevi-client/src/profile_prompt.rs` | `romevi-client/src/pages/profile_prompt.rs` |
+| `romevi-client/src/ui/mod.rs` (GPL) | `romevi-client/src/gameui/mod.rs` (whole, unchanged; GPL paths in `LICENSE`, `NOTICE.md`, `CONTRIBUTING.md`, `scripts/license-map.toml`) |
+| `romevi-client/src/ui/menu.rs`, `runner.rs`, `interactions.rs` | `romevi-client/src/gameui/menu.rs`, `runner.rs`, `interactions.rs` |
+| `romevi-client/src/ingame.rs` | `romevi-client/src/ingame/mailbox.rs` (`crate::ingame::mailbox`) |
+| `romevi-client/src/scripts.rs` | `romevi-client/src/ingame/scripts.rs` (`crate::ingame::scripts`) |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

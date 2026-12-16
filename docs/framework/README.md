@@ -12,7 +12,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
 | `crates/romevi-prompts` | library | The key prompts, with no game: the framework's copy of the game's icon movie (a key cap for every key, PlayStation symbols, live icons), the bindings file read as the launcher writes it, and which key each pad button shows in menus, on foot and in vehicles. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
-| `crates/romevi-script-plugin` | `romevi-lua.dll` | The Lua runtime of in-game functions (C ABI 4, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
+| `crates/romevi-script-plugin` | `romevi-lua.dll` | The Lua runtime of in-game functions (C ABI 4, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function (`crates/romevi-client/src/ingame/scripts.rs`, `ingame.rs`). |
 | `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, started locked down (`launch.rs`), what its pages may load (`web.rs`), the picture it shares with the game, and the level of their sound. |
 
 `GAME.md` describes the game build and every address the framework uses; `natives.md` lists the
@@ -703,7 +703,7 @@ hold it, and a hash of the three. The server takes the text out of the script an
 compiled on its own it must make the same code, and a function that uses a local variable of the
 server script is refused with the variable's name. A run (`fn.run`, from `fn:Run(player, ...)` or
 `fn:RunForAll(...)`: the hash, a task id, the arguments as JSON) is queued by the session thread
-(`romevi-client/src/ingame.rs`) for the frame tick, which turns the API objects among the
+(`romevi-client/src/ingame/mailbox.rs`) for the frame tick, which turns the API objects among the
 arguments into this game's handles for them (`romevi_session::natives::resolve_arguments`; nil
 when the game does not have one) and hands everything to `romevi-lua.dll` through
 `romevi-script-loader` (`functions.rs`). There each resource has a Lua state of its own

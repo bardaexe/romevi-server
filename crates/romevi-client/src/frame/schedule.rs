@@ -45,7 +45,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
     // SAFETY: as above.
-    unsafe { crate::scripts::tick(image) };
+    unsafe { crate::ingame::scripts::tick(image) };
     let me = match session.status() {
         Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
         _ => None,
@@ -88,7 +88,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     );
     crate::world::indoors::tick(&game, session.in_world(), reading.as_ref());
     // Resources' interactions, menus and notices.
-    crate::ui::tick(&game, me.is_some(), session.in_world(), reading.as_ref());
+    crate::gameui::tick(&game, me.is_some(), session.in_world(), reading.as_ref());
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
     unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };

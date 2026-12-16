@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Lua in this game: the in-game functions servers send (`crate::ingame`).
+//! Lua in this game: the in-game functions servers send (`crate::ingame::mailbox`).
 //!
 //! The Lua runtime (`romevi-lua.dll`) is loaded when the server first sends an in-game
 //! function. The framework's tick runs it once per frame (`tick`), and its natives run at
@@ -42,7 +42,7 @@ thread_local! {
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub unsafe fn tick(image: &Image) {
-    let mut frame = crate::ingame::frame();
+    let mut frame = crate::ingame::mailbox::frame();
     // The API objects a run is given are this game's handles for them.
     for packet in &mut frame.packets {
         if let romevi_session::packet::ToClient::Run { args, .. } = packet {
@@ -59,7 +59,7 @@ pub unsafe fn tick(image: &Image) {
     for error in &turn.errors {
         tracing::warn!("in-game function: {error}");
     }
-    crate::ingame::said(turn.packets, turn.pages);
+    crate::ingame::mailbox::said(turn.packets, turn.pages);
 }
 
 /// One frame of `functions`, whichever thread calls: the runtime starts over first when the

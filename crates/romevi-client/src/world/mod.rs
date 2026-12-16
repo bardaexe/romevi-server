@@ -45,7 +45,7 @@ pub(crate) fn requests() -> Vec<ToServer> {
     asked.extend(peds::requests());
     asked.extend(objects::requests());
     asked.extend(streets::requests());
-    asked.extend(crate::ui::requests());
+    asked.extend(crate::gameui::requests());
     asked
 }
 
@@ -66,7 +66,7 @@ pub(crate) fn clear() {
     peds::clear();
     objects::clear();
     streets::clear();
-    crate::ui::clear();
+    crate::gameui::clear();
     crate::combat::blasts::clear();
     romevi_session::shared_world::clear();
     romevi_session::features::clear();

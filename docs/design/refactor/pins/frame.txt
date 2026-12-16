@@ -16,7 +16,7 @@ peds::tick
 objects::tick
 others::tick
 indoors::tick
-ui::tick
+gameui::tick
 hits::tick
 hooks::ordered
 fight::tick

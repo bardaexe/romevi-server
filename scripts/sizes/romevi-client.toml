@@ -6,7 +6,6 @@
 
 exempt = [
     "crates/romevi-client/src/prompts/**",
-    "crates/romevi-client/src/ui/mod.rs",
     "crates/romevi-client/src/gameui/mod.rs",
 ]
 
@@ -30,6 +29,12 @@ reason = "today"
 
 [[exception]]
 path = "crates/romevi-client/src/game/making.rs"
+what = "fn step"
+size = 95
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/gameui/interactions.rs"
 what = "fn step"
 size = 95
 reason = "today"
@@ -62,12 +67,6 @@ reason = "today"
 path = "crates/romevi-client/src/pages/notice.rs"
 what = "fn paint"
 size = 83
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/ui/interactions.rs"
-what = "fn step"
-size = 95
 reason = "today"
 
 [[exception]]

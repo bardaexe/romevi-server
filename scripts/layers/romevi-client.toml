@@ -36,8 +36,6 @@ attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", 
 # Where today's modules go (plan section 2.4). An entry leaves when its module has moved.
 [plan]
 lib = "attach"
-scripts = "ingame/scripts"
-ui = "gameui"
 
 # The environment is read in one place.
 [[forbidden]]

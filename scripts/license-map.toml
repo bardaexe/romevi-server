@@ -31,7 +31,7 @@ match = [
     # The game's own UI for server resources: ported from SixM (with VISE's and vise-skate's
     # MIT recipes), until it moves into a GPL crate of its own beside romevi-prompts.
     "crates/romevi-game/src/ui/**",
-    "crates/romevi-client/src/ui/mod.rs",
+    "crates/romevi-client/src/gameui/mod.rs",
 ]
 
 # Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions.

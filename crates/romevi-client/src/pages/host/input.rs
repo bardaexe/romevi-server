@@ -168,7 +168,7 @@ pub(super) fn changes(
     out
 }
 
-/// The keys of the runtime's poll, for in-game functions (`crate::ingame`): none while the
+/// The keys of the runtime's poll, for in-game functions (`crate::ingame::mailbox`): none while the
 /// game is not in front or its menu is open, or a page has the keyboard (`taken`, what
 /// [`input`] answered).
 ///
@@ -189,7 +189,7 @@ pub unsafe fn keys_for_functions(input: *const Input, taken: u32) {
         // SAFETY: the caller's contract; at most 512 are read.
         unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
     };
-    crate::ingame::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
+    crate::ingame::mailbox::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
     crate::prompts::keys_used(keys, input.x, input.y, input.wheel);
 }
 

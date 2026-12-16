@@ -8,14 +8,13 @@ pub mod attach;
 mod combat;
 mod frame;
 mod game;
+mod gameui;
 mod ingame;
 mod natives;
 mod net;
 mod pages;
 pub mod platform;
 mod prompts;
-mod scripts;
-mod ui;
 mod world;
 
 // The public paths of the modules that moved into `platform`.

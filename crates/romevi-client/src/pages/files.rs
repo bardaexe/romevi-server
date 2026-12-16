@@ -63,7 +63,7 @@ impl Pages {
     pub fn reconnected(&mut self) {
         crate::pages::host::release_focus();
         crate::natives::clear();
-        crate::ingame::reconnected();
+        crate::ingame::mailbox::reconnected();
         self.restart();
         self.started = None;
     }
@@ -72,7 +72,7 @@ impl Pages {
     pub fn close(&mut self) {
         self.files = None;
         crate::natives::clear();
-        crate::ingame::reconnected();
+        crate::ingame::mailbox::reconnected();
         for resource in crate::pages::host::pages().into_keys() {
             crate::pages::host::unload(&resource);
         }
@@ -202,7 +202,7 @@ fn push_callbacks(connection: &mut Connection) -> Result<(), Error> {
         };
         // One that code in this game took is answered here, as is the profile prompt's.
         if crate::pages::profile_prompt::take_callback(&callback)
-            || crate::ingame::take_callback(&callback)
+            || crate::ingame::mailbox::take_callback(&callback)
         {
             continue;
         }
@@ -239,7 +239,7 @@ fn push_released(connection: &mut Connection) -> Result<(), Error> {
 
 /// What in-game functions gave back.
 fn push_function_answers(connection: &mut Connection) -> Result<(), Error> {
-    let mut answers = crate::ingame::answers();
+    let mut answers = crate::ingame::mailbox::answers();
     while !answers.is_empty() {
         match connection.push_all(&answers) {
             Ok(sent) => {
@@ -257,7 +257,7 @@ fn push_function_answers(connection: &mut Connection) -> Result<(), Error> {
                 break;
             }
             Err(error) => {
-                crate::ingame::unsent(answers);
+                crate::ingame::mailbox::unsent(answers);
                 return Err(error);
             }
         }
@@ -445,9 +445,9 @@ pub fn deliver(packets: Vec<ToClient>) {
             | ToClient::Forget { .. }
             | ToClient::Run { .. }
             | ToClient::Send { .. }
-            | ToClient::Cancel { .. }) => crate::ingame::deliver(packet),
+            | ToClient::Cancel { .. }) => crate::ingame::mailbox::deliver(packet),
             packet => {
-                let Some(packet) = crate::ui::deliver(packet) else {
+                let Some(packet) = crate::gameui::deliver(packet) else {
                     continue;
                 };
                 if !crate::pages::host::deliver(packet) {

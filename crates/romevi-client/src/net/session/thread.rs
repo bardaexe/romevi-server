@@ -110,7 +110,7 @@ impl Session {
         let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
-        crate::scripts::register_logger();
+        crate::ingame::scripts::register_logger();
         let result = self.play(&mut connection, &mut seat, &launcher_lost, &mut pages);
         reconnect::hide();
         pages.close();
