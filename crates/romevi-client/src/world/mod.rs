@@ -1,0 +1,10 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The shared world in this game: the server's orders for the local player and its world
+//! settings ([`spawn`]), and the shared entities' copies by feature.
+
+pub(crate) mod spawn;
+
+// The frame's steps keep their names (`frame/schedule.rs`, pinned).
+pub(crate) use spawn::{environment, tick};

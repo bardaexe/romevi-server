@@ -51,7 +51,6 @@ streets = "world/streets"
 telemetry = "net/telemetry"
 ui = "gameui"
 vehicles = "world/vehicles"
-world = "world/spawn"
 
 # The environment is read in one place.
 [[forbidden]]

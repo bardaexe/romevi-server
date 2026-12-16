@@ -33,7 +33,7 @@
 //!   (`SetStreetModelAllowed`, `romevi:streetEntity`) is deleted; one refused for another
 //!   reason stays this game's own, and is not proposed again for a while. One the census no
 //!   longer finds is forgotten.
-//! - **An empty routing bucket** (`empty`): the game spawns nothing (`crate::world`), and every
+//! - **An empty routing bucket** (`empty`): the game spawns nothing (`crate::world::spawn`), and every
 //!   census sweeps away what its own population had made, by the same rules: only what is
 //!   proven the game's ambient population, never what the server, a resource or the framework
 //!   made, nor anything shared.
@@ -286,7 +286,7 @@ pub(crate) fn orders(events: &[Event]) {
 }
 
 /// Whether the server said the player's routing bucket has no population: the game spawns
-/// none (`crate::world` holds every density at 0).
+/// none (`crate::world::spawn` holds every density at 0).
 pub(crate) fn empty() -> bool {
     STATE.lock().is_ok_and(|streets| streets.empty)
 }
