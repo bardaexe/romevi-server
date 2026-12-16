@@ -403,6 +403,12 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/launcher.rs` (`Stream`, `impl Hub`, `MAX_REQUEST`, `ttl_ms`, `banned`) | `src/identity/launcher/stream.rs` |
 | `romevi-server/src/launcher.rs` (`seal`, `random`, `hex`, `decode`, `digit`, `MAX_HEX`) | `src/identity/launcher/seal.rs` |
 | `romevi-server/src/launcher.rs` (tests) | `src/identity/launcher/tests.rs` |
+| `romevi-server/src/portal.rs` (`PortalError`, `Report`, `AssignedAsset`, `Portal`, `reply`, `refusal`, `unexpected`, `instance_id`, `hex`, `loopback`, `MAX_REPLY`, `MAX_PACKAGE`) | `src/portal/client.rs` |
+| `romevi-server/src/portal.rs` (`Lease`, `lease`, `open_lease`, `Server::keep_lease`) | `src/portal/lease.rs` |
+| `romevi-server/src/portal.rs` (`load_assets`, `unpack`, `MAX_ASSET_FILES`) | `src/portal/assets.rs` |
+| `romevi-server/src/portal.rs` (`Server::ask_profiles_of`) | `src/portal/profiles.rs` |
+| `romevi-server/src/portal.rs` (tests) | `src/portal/tests.rs` |
+| `romevi-server/src/profiles.rs` | `src/portal/profiles.rs` (it uses `portal/client.rs`; the `portal <-> profiles` cycle is gone) |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

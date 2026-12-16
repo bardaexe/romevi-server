@@ -29,7 +29,7 @@ mod datagrams;
 pub mod discovery;
 pub mod identity;
 pub mod portal;
-mod profiles;
+
 #[doc(hidden)]
 pub mod surface;
 mod voice;

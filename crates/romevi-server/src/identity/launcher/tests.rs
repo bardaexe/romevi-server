@@ -122,7 +122,7 @@ impl LeaseClient {
 #[test]
 fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
     use crate::portal::PortalError;
-    use crate::profiles::{Call, POLL_EVERY, Source};
+    use crate::portal::profiles::{Call, POLL_EVERY, Source};
     /// The portal: every call opens request `aa-<account>`, and every poll says it is done.
     struct Portal;
     impl Source for Portal {

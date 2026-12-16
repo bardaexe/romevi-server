@@ -46,7 +46,6 @@ lib = "app"
 accounts = "store/accounts"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
-profiles = "portal/profiles"
 surface = "reference"
 voice = "net/voice"
 

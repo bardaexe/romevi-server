@@ -1,35 +1,21 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The ROME VI portal: the license lease that lets this server run and puts it in the server
-//! list, and the assets assigned to it.
-//!
-//! A license key runs one server at a time. On start the server opens a lease with a random
-//! instance id, renews it every `heartbeat_seconds` with its player count, and releases it on
-//! shutdown. A lease that is not renewed expires after `lease_seconds`; a server that loses its
-//! lease to another instance stops. Assets are checked against their SHA-256 and unpacked in
-//! memory; they are never written to disk.
-use std::{
-    collections::BTreeMap,
-    io::Read,
-    net::IpAddr,
-    sync::Arc,
-    thread,
-    time::{Duration, Instant},
-};
+//! The portal's HTTP client: the license's requests and the portal's answers and refusals.
+use std::{collections::BTreeMap, net::IpAddr, time::Duration};
 
 use anyhow::{Context, bail};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::{Server, config::LICENSE_PREFIX, resources::Assets};
+use super::assets::unpack;
+use super::lease::{Lease, lease};
+use crate::config::LICENSE_PREFIX;
 
-pub(crate) mod lease;
 /// Responses other than packages are small; packages are capped like portal uploads.
 const MAX_REPLY: u64 = 1 << 20;
-const MAX_PACKAGE: u64 = 64 << 20;
-const MAX_ASSET_FILES: usize = 2000;
+pub(super) const MAX_PACKAGE: u64 = 64 << 20;
 
 /// What the portal said no to, when it answered.
 #[derive(Debug)]
@@ -76,20 +62,6 @@ pub struct Report {
     /// presents. The portal lists it, probes with it pinned, and gives it to the launchers that
     /// join.
     pub key: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct Lease {
-    pub lease: Duration,
-    pub heartbeat: Duration,
-    /// The most players the owner's plan allows.
-    pub max_players: usize,
-    /// The portal account that owns the license: always an admin on this server. Older
-    /// portals do not say.
-    pub owner: Option<String>,
-    /// The server's id on the portal (a lowercase UUID): `PUBLIC 1` names it, so the launcher on
-    /// the same PC can show the server's page. Older portals do not say.
-    pub server_id: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -343,7 +315,7 @@ fn reply(
     }
 }
 
-fn refusal(status: u16, body: &[u8]) -> PortalError {
+pub(super) fn refusal(status: u16, body: &[u8]) -> PortalError {
     let error = serde_json::from_slice::<Value>(body)
         .ok()
         .and_then(|v| v.get("error").cloned())
@@ -371,181 +343,12 @@ fn refusal(status: u16, body: &[u8]) -> PortalError {
     }
 }
 
-fn unexpected(what: &str) -> PortalError {
+pub(super) fn unexpected(what: &str) -> PortalError {
     PortalError::Unavailable(format!("unexpected reply from the portal ({what})"))
 }
 
-fn lease(reply: &Value) -> Result<Lease, PortalError> {
-    let seconds = |key: &str, default: u64| {
-        reply
-            .get(key)
-            .and_then(Value::as_u64)
-            .unwrap_or(default)
-            .clamp(5, 3600)
-    };
-    let heartbeat = seconds("heartbeat_seconds", 30);
-    Ok(Lease {
-        lease: Duration::from_secs(seconds("lease_seconds", 90)),
-        heartbeat: Duration::from_secs(heartbeat),
-        max_players: reply
-            .get("max_players")
-            .and_then(Value::as_u64)
-            .and_then(|n| usize::try_from(n).ok())
-            .ok_or_else(|| unexpected("lease"))?,
-        owner: reply
-            .get("owner_id")
-            .and_then(Value::as_str)
-            .filter(|id| {
-                !id.is_empty()
-                    && id.len() <= 64
-                    && id
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-            })
-            .map(str::to_owned),
-        server_id: reply
-            .get("server_id")
-            .and_then(Value::as_str)
-            .map(str::to_ascii_lowercase)
-            .filter(|id| romevi_session::discovery::portal_id(id)),
-    })
-}
-
-/// Opens the lease at startup. A previous run of this server that stopped without releasing it
-/// holds the key until its lease expires, so `InUse` is retried for one lease period.
-pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
-    let started = Instant::now();
-    let mut attempts = 0u32;
-    loop {
-        match portal.start(report, 0) {
-            Ok(lease) => return Ok(lease),
-            Err(PortalError::InUse) if started.elapsed() < Duration::from_secs(100) => {
-                if attempts == 0 {
-                    warn!(
-                        "portal",
-                        "this license key is in use. If that was this server's last run and it did not close cleanly, its lease ends within 90 seconds; waiting..."
-                    );
-                }
-            }
-            Err(PortalError::Unavailable(why)) if attempts < 5 => {
-                warn!("portal", "the portal is unreachable ({why}); retrying")
-            }
-            Err(error) => return Err(error.into()),
-        }
-        attempts += 1;
-        thread::sleep(Duration::from_secs(5));
-    }
-}
-
-/// Fetches every asset assigned to this server, by resource name.
-pub fn load_assets(portal: &Portal) -> anyhow::Result<Assets> {
-    let mut assets = Assets::new();
-    for asset in portal.assets()? {
-        romevi_session::resource::validate_name(&asset.name)
-            .with_context(|| format!("asset name {}", asset.name))?;
-        let files = portal
-            .fetch(&asset)
-            .with_context(|| format!("asset {}", asset.name))?;
-        info!(
-            "portal",
-            "asset {} v{} · {} files",
-            asset.name,
-            asset.version,
-            files.len()
-        );
-        assets.insert(asset.name, files);
-    }
-    Ok(assets)
-}
-
-impl Server {
-    /// Renews the lease until this server is dropped. A lease lost to an outage is reopened;
-    /// one taken by another server ends this process, since a key runs one server at a time.
-    pub fn keep_lease(
-        &self,
-        portal: Arc<Portal>,
-        report: Report,
-        lease: Lease,
-    ) -> std::io::Result<()> {
-        let weak = Arc::downgrade(&self.shared);
-        self.ask_profiles_of(Arc::clone(&portal))?;
-        thread::Builder::new().name("romevi-portal-lease".into()).spawn(move || {
-            let mut lease = lease;
-            let mut renewed = Instant::now();
-            let mut next = Instant::now() + lease.heartbeat;
-            loop {
-                thread::sleep(Duration::from_millis(250));
-                let Some(shared) = weak.upgrade() else { break };
-                if Instant::now() < next {
-                    continue;
-                }
-                let (players, capacity) = match shared.public_info() {
-                    Ok(info) => (info.players, info.capacity),
-                    Err(_) => (0, report.max_players),
-                };
-                let accounts = shared.playing_accounts();
-                drop(shared);
-                let result = match portal.heartbeat(players, capacity, &accounts) {
-                    Err(PortalError::LeaseLost) => {
-                        warn!("portal", "the license lease was lost; reopening it");
-                        portal.start(&report, players)
-                    }
-                    other => other,
-                };
-                match result {
-                    Ok(fresh) => {
-                        if let Some(shared) = weak.upgrade() {
-                            shared.set_portal_id(fresh.server_id.clone());
-                        }
-                        debug!(
-                            "portal",
-                            "heartbeat · {players}/{capacity} players · {} signed in",
-                            accounts.len()
-                        );
-                        lease = fresh;
-                        renewed = Instant::now();
-                        next = renewed + lease.heartbeat;
-                    }
-                    Err(PortalError::InUse) => {
-                        error!("portal", "another server is running on this license key; stopping");
-                        crate::console::restore_terminal();
-                        std::process::exit(3);
-                    }
-                    Err(error) => {
-                        warn!("portal", "heartbeat failed: {error}");
-                        if renewed.elapsed() > lease.lease {
-                            warn!("portal", "the lease has expired; this server is not listed until the portal answers");
-                        }
-                        next = Instant::now() + Duration::from_secs(10).min(lease.heartbeat);
-                    }
-                }
-            }
-        })?;
-        Ok(())
-    }
-}
-
-impl Server {
-    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (crate::profiles), on a
-    /// worker of their own until this server is dropped.
-    pub(crate) fn ask_profiles_of(&self, portal: Arc<Portal>) -> std::io::Result<()> {
-        self.shared.profiles.go_online();
-        let weak = Arc::downgrade(&self.shared);
-        thread::Builder::new()
-            .name("romevi-profiles".into())
-            .spawn(move || {
-                loop {
-                    thread::sleep(Duration::from_millis(200));
-                    let Some(shared) = weak.upgrade() else { break };
-                    shared.profiles.step(&*portal, Instant::now());
-                }
-            })?;
-        Ok(())
-    }
-}
-
 /// A random UUID (version 4) for this run of the server.
-fn instance_id() -> String {
+pub(super) fn instance_id() -> String {
     let mut b = [0u8; 16];
     getrandom::fill(&mut b).expect("the operating system's random source");
     b[6] = (b[6] & 0x0f) | 0x40;
@@ -561,11 +364,11 @@ fn instance_id() -> String {
     )
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(super) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn loopback(host: &str) -> bool {
+pub(super) fn loopback(host: &str) -> bool {
     let name = host
         .rsplit_once(':')
         .filter(|(_, port)| port.bytes().all(|b| b.is_ascii_digit()))
@@ -573,130 +376,4 @@ fn loopback(host: &str) -> bool {
     let name = name.trim_start_matches('[').trim_end_matches(']');
     name.eq_ignore_ascii_case("localhost")
         || name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
-}
-
-/// The resource's files from the package zip, with the same limits the resource loader applies.
-fn unpack(zip: &[u8]) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
-    let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(zip)).context("reading the asset package")?;
-    if archive.len() > MAX_ASSET_FILES {
-        bail!("the asset has too many files");
-    }
-    let mut files = BTreeMap::new();
-    let mut total = 0usize;
-    for index in 0..archive.len() {
-        let mut entry = archive.by_index(index)?;
-        if entry.is_dir() {
-            continue;
-        }
-        let path = entry
-            .enclosed_name()
-            .context("an asset path leaves its folder")?;
-        let path = path
-            .to_str()
-            .context("asset path is not UTF-8")?
-            .replace('\\', "/");
-        romevi_session::resource::validate_path(&path)
-            .with_context(|| format!("asset file {path}"))?;
-        let mut bytes = Vec::new();
-        let limit = romevi_session::resource::MAX_FILE as u64 + 1;
-        (&mut entry).take(limit).read_to_end(&mut bytes)?;
-        if bytes.len() > romevi_session::resource::MAX_FILE {
-            bail!("asset file {path} exceeds 1 MiB");
-        }
-        total += bytes.len();
-        if total > MAX_PACKAGE as usize {
-            bail!("the asset is too large");
-        }
-        files.insert(path, bytes);
-    }
-    if !files.contains_key("manifest.lua") {
-        bail!("the asset has no manifest.lua");
-    }
-    Ok(files)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn configuration_is_checked() {
-        assert!(Portal::new("https://portal.example.com/", "romevi_sk_abc").is_ok());
-        assert!(Portal::new("http://127.0.0.1:8080", "romevi_sk_abc").is_ok());
-        assert!(Portal::new("http://portal.example.com", "romevi_sk_abc").is_err());
-        assert!(Portal::new("ftp://portal.example.com", "romevi_sk_abc").is_err());
-        assert!(Portal::new("https://portal.example.com", "not-a-key").is_err());
-    }
-
-    #[test]
-    fn refusals_are_classified() {
-        assert!(matches!(
-            refusal(409, br#"{"error":{"code":"license_in_use","message":"x"}}"#),
-            PortalError::InUse
-        ));
-        assert!(matches!(
-            refusal(409, br#"{"error":{"code":"lease_lost","message":"x"}}"#),
-            PortalError::LeaseLost
-        ));
-        assert!(matches!(
-            refusal(503, b"gateway"),
-            PortalError::Unavailable(_)
-        ));
-        assert!(matches!(
-            refusal(
-                401,
-                br#"{"error":{"code":"license_invalid","message":"x"}}"#
-            ),
-            PortalError::Refused { status: 401, .. }
-        ));
-    }
-
-    #[test]
-    fn the_lease_names_the_server_id_when_it_is_one() {
-        let base = json!({ "max_players": 8, "owner_id": "0193b3f2-7c1a-7d2e-9f00-1234567890ab" });
-        let with = |id: Value| {
-            let mut reply = base.clone();
-            reply["server_id"] = id;
-            lease(&reply).unwrap().server_id
-        };
-        assert_eq!(lease(&base).unwrap().server_id, None);
-        assert_eq!(
-            with(json!("0193B3F2-7C1A-7D2E-9F00-1234567890AB")).as_deref(),
-            Some("0193b3f2-7c1a-7d2e-9f00-1234567890ab")
-        );
-        for bad in [json!("not-a-uuid"), json!(""), json!(7), json!(null)] {
-            assert_eq!(with(bad.clone()), None, "{bad}");
-        }
-    }
-
-    #[test]
-    fn instance_ids_are_uuids() {
-        let id = instance_id();
-        assert_eq!(id.len(), 36);
-        assert_eq!(&id[14..15], "4");
-        assert_ne!(id, instance_id());
-    }
-
-    #[test]
-    fn packages_unpack_within_limits() {
-        use std::io::Write;
-        let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        let options = zip::write::SimpleFileOptions::default();
-        out.start_file("manifest.lua", options).unwrap();
-        out.write_all(b"script 'server.lua'").unwrap();
-        out.start_file("server.lua", options).unwrap();
-        out.write_all(b"print(1)").unwrap();
-        let zip = out.finish().unwrap().into_inner();
-        let files = unpack(&zip).unwrap();
-        assert_eq!(
-            files.keys().collect::<Vec<_>>(),
-            ["manifest.lua", "server.lua"]
-        );
-
-        let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        out.start_file("../escape.lua", options).unwrap();
-        out.write_all(b"x").unwrap();
-        assert!(unpack(&out.finish().unwrap().into_inner()).is_err());
-    }
 }
