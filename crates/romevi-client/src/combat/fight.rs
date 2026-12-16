@@ -7,7 +7,7 @@
 //!
 //! - **Reports.** [`report`] queues a shot of the local player's, with what it hit; the session
 //!   thread sends it (`fight.shot`) with the server's time of what the game was showing. The game
-//!   hooks feed it (`crate::hits`), when `ROMEVI_GAME_HOOKS` is on.
+//!   hooks feed it (`crate::combat::hits`), when `ROMEVI_GAME_HOOKS` is on.
 //! - **Orders.** `romevi:damage` sets a player's health: the local player's own with
 //!   `SET_ENTITY_HEALTH`; a stand-in, which this game cannot hurt, dies when the order says so.
 //!   `romevi:refused` says a hit was not taken. Both are recorded for telemetry.
@@ -202,7 +202,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                 dead,
                 bone,
             } => {
-                crate::hits::expect(game.image(), target, me);
+                crate::combat::hits::expect(game.image(), target, me);
                 let killer = attacker
                     .and_then(|attacker| match EntityId::new(attacker.get()) {
                         Some(ped) => crate::world::registry::ped(ped),

@@ -17,7 +17,7 @@
 //!   is never sent; the server decides it, and names the body part from the bone;
 //! - [`expect`] lets the damage of a server order through (`fight::tick` runs inside
 //!   `hooks::ordered`, and a pass covers damage the game applies a little later);
-//! - explosions, fires and projectile set-ups go to [`crate::blasts`], which claims the ones
+//! - explosions, fires and projectile set-ups go to [`crate::combat::blasts`], which claims the ones
 //!   that started here, naming the shared vehicles this game simulates by the server's id; the
 //!   local player's explosion and fire damage is withheld, the server's to decide (phase 3).
 //!
@@ -39,7 +39,7 @@ use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use romevi_session::packet::Hit;
 
-use crate::fight::{self, Report};
+use crate::combat::fight::{self, Report};
 use crate::game::local::Reading;
 
 /// Frames a pass for an order's damage waits.
@@ -233,7 +233,7 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
         let [x, y, z] = me.position;
         Some(([x, y, z + 1.0], direction))
     });
-    crate::blasts::observe(image, &blasts, local, me, fallback, &simulated);
+    crate::combat::blasts::observe(image, &blasts, local, me, fallback, &simulated);
     if let Ok(mut stand_ins) = STAND_INS.lock() {
         *stand_ins = known;
     }

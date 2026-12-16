@@ -275,7 +275,7 @@ in the door system).
   A ped seated by the server is put in the vehicle's copy (`SET_PED_INTO_VEHICLE`).
 - **Hits.** The hooks' policy knows the peds this game simulates: the local player's damage to
   one, and one's damage to the local player, a stand-in or another shared ped, is blocked and
-  claimed (`crate::hits`); a ped's claim goes out as `fight.shot` with `shooter`, from where the
+  claimed (`crate::combat::hits`); a ped's claim goes out as `fight.shot` with `shooter`, from where the
   ped was. A `romevi:damage` whose target is a ped's id sets that ped's health here, or kills it.
 - **Objects.** A prop's copy is made with the game's object creation (`VI_CREATE_OBJECT_ASYNC`
   through `romevi-game/src/entities/spawn/`, as stand-ins are); a physical one this game simulates is
@@ -392,12 +392,12 @@ getter and the setter go through different ped components).
 ## Fights
 
 The server is the referee (`romevi-server/src/world/fights/`, with its `World` methods in `world/rules/fights.rs`). The DLL's side is
-`romevi-client/src/fight.rs`:
+`romevi-client/src/combat/fight.rs`:
 
 - **Hits.** `fight::report` queues a shot of the local player's (weapon, ray, and the player and
   point it hit, as the game saw it); the session thread sends it (`PUSH`, `fight.shot`) with the
   server's time of what the game was showing (`Session::shown_at`, from the views). The game
-  hooks feed it (`romevi-client/src/hits.rs`, below) when `ROMEVI_GAME_HOOKS` is `1`. The game
+  hooks feed it (`romevi-client/src/combat/hits.rs`, below) when `ROMEVI_GAME_HOOKS` is `1`. The game
   never names an amount.
 - **Orders.** `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}` comes on
   the push stream to the target's game, the attacker's and every game that has the target in
@@ -427,11 +427,11 @@ ordered. Copies of shared vehicles that another game simulates take no damage an
 fire unless ordered, but still hit what they run into. The server's orders go through
 `hooks::ordered` and per-victim passes.
 
-`hits.rs` is the fight's use of the hooks:
+`combat/hits.rs` is the fight's use of the hooks:
 
 - each frame it makes the stand-ins the policy's stand-ins, and the copies of shared vehicles
   this game does not simulate its vehicle copies (each resolved to its address through the
-  game's own entity lookup); the vehicles this game simulates go, by address, to `blasts.rs`,
+  game's own entity lookup); the vehicles this game simulates go, by address, to `combat/blasts/`,
   which names them in its claims;
 - it turns the local player's shots, and the damage they did to stand-ins, into
   `fight::report`s;
@@ -445,7 +445,7 @@ deaths, and the server's decisions (damage, death, refused hits).
 ## Explosions, projectiles and fire
 
 The server decides them (`romevi-server/src/world/blasts/`, with the hub's side in
-`world/rules/blasts/`); the DLL's side is `romevi-client/src/blasts.rs`, fed by the game hooks (so
+`world/rules/blasts/`); the DLL's side is `romevi-client/src/combat/blasts/`, fed by the game hooks (so
 only with `ROMEVI_GAME_HOOKS=1`):
 
 - **Claims.** An explosion the hooks see that was not a server order and not a stand-in's is

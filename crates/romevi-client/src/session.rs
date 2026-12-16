@@ -452,13 +452,13 @@ impl Session {
                     reported = None;
                     pages.reconnected();
                     crate::world::spawn::clear();
-                    crate::fight::clear();
+                    crate::combat::fight::clear();
                     crate::world::vehicles::clear();
                     crate::world::peds::clear();
                     crate::world::objects::clear();
                     crate::world::streets::clear();
                     crate::ui::clear();
-                    crate::blasts::clear();
+                    crate::combat::blasts::clear();
                     romevi_session::shared_world::clear();
                     romevi_session::features::clear();
                     crate::world::places::clear();
@@ -623,17 +623,17 @@ fn turn(
         romevi_session::features::current().as_ref(),
     );
     crate::world::spawn::orders(events);
-    crate::fight::orders(events);
+    crate::combat::fight::orders(events);
     crate::world::vehicles::orders(events);
     crate::world::peds::orders(events);
     crate::world::objects::orders(events);
     crate::world::streets::orders(events);
-    crate::blasts::orders(events);
+    crate::combat::blasts::orders(events);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
-    let mut shots: Vec<_> = crate::blasts::hooks_status().into_iter().collect();
-    shots.extend(crate::fight::reports(seen.unwrap_or(0)));
-    shots.extend(crate::blasts::claims(seen.unwrap_or(0)));
+    let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
+    shots.extend(crate::combat::fight::reports(seen.unwrap_or(0)));
+    shots.extend(crate::combat::blasts::claims(seen.unwrap_or(0)));
     if !shots.is_empty() {
         match connection.push_all(&shots) {
             Ok(_) => {}

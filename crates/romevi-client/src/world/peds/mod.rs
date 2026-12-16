@@ -15,7 +15,7 @@
 //!   state on each new generation (place, health, armour), runs the task the server's detail
 //!   names (each new task number once), says when a task that ends has ended (`ped.task`),
 //!   and reports position, heading, speed, health and death with each sync. Its fights with
-//!   players and shared peds go through the hooks' policy as claims (`crate::hits`).
+//!   players and shared peds go through the hooks' policy as claims (`crate::combat::hits`).
 //! - **Detail.** Weapon, relationship group, maximum health, invincibility and freezing are the
 //!   server's word, applied to every copy. A weapon is given with the game's own give task
 //!   (`romevi_game::spawn`, `VI_GIVE_ITEM_TO_PED_ASYNC`), then selected.

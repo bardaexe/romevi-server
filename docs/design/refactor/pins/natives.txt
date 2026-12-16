@@ -1,9 +1,9 @@
-src/blasts.rs::tick: IS_ENTITY_ON_FIRE/1
-src/blasts.rs::explosion_args: ADD_OWNED_EXPLOSION ADD_EXPLOSION
-src/blasts.rs::explode: _REMOVE_ALL_PROJECTILES_OWNED_BY_PED/1
-src/blasts.rs::fly: SHOOT_SINGLE_BULLET_BETWEEN_COORDS
-src/blasts.rs::ignite: START_ENTITY_FIRE/4 START_SCRIPT_FIRE/5
-src/fight.rs::tick: SET_ENTITY_HEALTH/5
+src/combat/blasts/tick.rs::tick: IS_ENTITY_ON_FIRE/1
+src/combat/blasts/tick.rs::explosion_args: ADD_OWNED_EXPLOSION ADD_EXPLOSION
+src/combat/blasts/tick.rs::explode: _REMOVE_ALL_PROJECTILES_OWNED_BY_PED/1
+src/combat/blasts/tick.rs::fly: SHOOT_SINGLE_BULLET_BETWEEN_COORDS
+src/combat/blasts/tick.rs::ignite: START_ENTITY_FIRE/4 START_SCRIPT_FIRE/5
+src/combat/fight.rs::tick: SET_ENTITY_HEALTH/5
 src/game/calls.rs::ped: PLAYER_PED_ID/0
 src/game/calls.rs::delete: DELETE_ENTITY
 src/game/census.rs::check: GET_ENTITY_COORDS/2

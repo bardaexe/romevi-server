@@ -111,7 +111,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     crate::prompts::install(image);
     // The game hooks only when the switch says so; without them the game runs unpatched.
     if settings::switch(settings::GAME_HOOKS) {
-        crate::hits::install(image);
+        crate::combat::hits::install(image);
     }
     tracing::info!(
         "ROME VI attached: game {:#x} ({} bytes)",

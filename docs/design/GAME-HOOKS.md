@@ -4,7 +4,7 @@ What the game executable does when something is hurt, explodes, is launched or b
 framework hooks it, and what is proven so far. One more hook lives beside them, free roam's
 refusal of later script starts (`hooks/starts.rs`, section 6). Code:
 `crates/romevi-game/src/hooks/` (addresses in `sites.rs`, decoding in `decode.rs`, the policy in
-`policy.rs`) and `crates/romevi-client/src/hits.rs` (the fight's use of them).
+`policy.rs`) and `crates/romevi-client/src/combat/hits.rs` (the fight's use of them).
 
 Build: `game_scarlett_master.exe`, Xbox Series build 1.0.2.1 (the one `image::SUPPORTED_BLAKE3`
 names). Offsets are from the image base (`0x140000000` in the file). Every function was found in
@@ -240,14 +240,14 @@ Where things happen:
   while holding it.
 - A panic in a hook is caught, and the call goes ahead.
 
-**In the client** (`hits.rs`), with `ROMEVI_GAME_HOOKS=1` (default `0`: nothing is patched):
+**In the client** (`combat/hits.rs`), with `ROMEVI_GAME_HOOKS=1` (default `0`: nothing is patched):
 
 - the policy observes damage, shots, explosions, fires and projectiles, and withholds the local
   player's explosion and fire damage (`withhold_blasts`);
 - each frame the stand-ins' addresses become the policy's stand-ins, and the copies of shared
   vehicles this game does not simulate its vehicle copies (no damage, no fire, but their
   collisions stay the game's: a vehicle copy is not a harmless inflictor); the vehicles this
-  game simulates are handed to `blasts.rs` by address, which names them in its claims;
+  game simulates are handed to `combat/blasts/` by address, which names them in its claims;
 - while the local player is on fire the game tells the server when it starts and stops
   (`blast.burning`), and once a session whether the hooks are on (`game.hooks`): without them
   the server adds no burn damage, the game's own fire damage being withheld from nobody;

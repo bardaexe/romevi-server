@@ -95,11 +95,11 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::ui::tick(&game, me.is_some(), session.in_world(), reading.as_ref());
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
-    unsafe { crate::hits::tick(image, reading.as_ref(), me) };
+    unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };
     // The orders' damage, explosions and fires go through the game hooks' policy.
     romevi_game::hooks::ordered(|| {
-        crate::fight::tick(&game, me);
-        crate::blasts::tick(&game, me);
+        crate::combat::fight::tick(&game, me);
+        crate::combat::blasts::tick(&game, me);
     });
     crate::telemetry::frame(session, reading.as_ref());
 }

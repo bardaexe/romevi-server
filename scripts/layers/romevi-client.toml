@@ -32,10 +32,7 @@ attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", 
 # Where today's modules go (plan section 2.4). An entry leaves when its module has moved.
 [plan]
 lib = "attach"
-blasts = "combat/blasts"
 compose = "pages/compose"
-fight = "combat/fight"
-hits = "combat/hits"
 notice = "pages/notice"
 nui = "pages/host"
 profile_prompt = "pages/profile_prompt"

@@ -312,6 +312,14 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/world/spawn.rs` (`steps`, `select`, `guid`, `give`, `giving`, `waits`, `keep`, `tick`, `decided`) | `romevi-client/src/world/spawn/tick.rs` |
 | `romevi-client/src/world/spawn.rs` (`RECEIVED`, `Reading`, `reading`, `time_of_day`, `SET_AT`, `SET_EVERY`, `CLOCK_RATE`, `clock`, `environment`) | `romevi-client/src/world/spawn/environment.rs` |
 | `romevi-client/src/world/spawn.rs` (tests) | `romevi-client/src/world/spawn/tests.rs` |
+| `romevi-client/src/fight.rs` | `romevi-client/src/combat/fight.rs` |
+| `romevi-client/src/hits.rs` | `romevi-client/src/combat/hits.rs` |
+| `romevi-client/src/blasts.rs` (module doc) | `romevi-client/src/combat/blasts/mod.rs` (`crate::combat::blasts::{tick, observe, orders, claims, hooks_status, clear}`) |
+| `romevi-client/src/blasts.rs` (`EXPLOSION`, `PROJECTILE`, `FIRE`, `REFUSED`, `KEPT`, `Order`, `Claim`, `Pending`, `ORDERS`, `CLAIMS`, `HOOKS_TOLD`, `vec3`, `read`, `orders`, `claim`, `claims`, `hooks_status`, `clear`) | `romevi-client/src/combat/blasts/orders.rs` |
+| `romevi-client/src/blasts.rs` (`LAUNCHES`, `MEASURE_FRAMES`, `ASSUMED_SPEED`, `LAUNCH_LIFE`, `SPREAD_REACH`, `SPREAD_TIME`, `CHAIN_REACH`, `CHAIN_TIME`, `KNOWN`, `LOCAL`, `BURNING`, `distance`, `length`, `Followed`, `Flying`, `Local`) | `romevi-client/src/combat/blasts/local.rs` |
+| `romevi-client/src/blasts.rs` (`Sighting`, `sightings`, `decide`, `measure`, `observe`, `claimed_vehicle`, `record_claim`, `burning_code`) | `romevi-client/src/combat/blasts/claims.rs` |
+| `romevi-client/src/blasts.rs` (`COPY_RANGE`, `COPY_LIFE`, `vector`, `entity_of`, `tick`, `explosion_args`, `copy_args`, `explode`, `fly`, `ignite`) | `romevi-client/src/combat/blasts/tick.rs` |
+| `romevi-client/src/blasts.rs` (tests) | `romevi-client/src/combat/blasts/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

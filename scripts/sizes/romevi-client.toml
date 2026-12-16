@@ -17,21 +17,27 @@ size = 105
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/blasts.rs"
-what = "file"
-size = 816
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/blasts.rs"
+path = "crates/romevi-client/src/combat/blasts/claims.rs"
 what = "fn decide"
 size = 102
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/blasts.rs"
+path = "crates/romevi-client/src/combat/blasts/tick.rs"
 what = "fn tick"
 size = 89
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/combat/fight.rs"
+what = "fn tick"
+size = 102
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/combat/hits.rs"
+what = "fn tick"
+size = 124
 reason = "today"
 
 [[exception]]
@@ -65,12 +71,6 @@ size = 119
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/fight.rs"
-what = "fn tick"
-size = 102
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/frame/schedule.rs"
 what = "fn tick"
 size = 83
@@ -86,12 +86,6 @@ reason = "today"
 path = "crates/romevi-client/src/game/making.rs"
 what = "fn step"
 size = 95
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/hits.rs"
-what = "fn tick"
-size = 124
 reason = "today"
 
 [[exception]]
