@@ -14,6 +14,18 @@ pub(crate) use wave::{Microphone, Speakers};
 /// How long a call waits for the device.
 #[cfg_attr(not(windows), allow(dead_code))]
 const DEVICE_WAIT_MS: u32 = 500;
+/// Bytes of one microphone frame: one channel of 16-bit samples.
+#[cfg_attr(not(windows), allow(dead_code))]
+const MICROPHONE_FRAME_BYTES: u16 = 2;
+/// Bits of one microphone sample.
+#[cfg_attr(not(windows), allow(dead_code))]
+const MICROPHONE_SAMPLE_BITS: u16 = 16;
+/// Bytes of one speaker frame: two channels of 32-bit float samples.
+#[cfg_attr(not(windows), allow(dead_code))]
+const SPEAKER_FRAME_BYTES: u16 = 8;
+/// Bits of one speaker sample.
+#[cfg_attr(not(windows), allow(dead_code))]
+const SPEAKER_SAMPLE_BITS: u16 = 32;
 
 #[cfg(windows)]
 mod wave {
@@ -40,7 +52,10 @@ mod wave {
         core::PCWSTR,
     };
 
-    use super::DEVICE_WAIT_MS;
+    use super::{
+        DEVICE_WAIT_MS, MICROPHONE_FRAME_BYTES, MICROPHONE_SAMPLE_BITS, SPEAKER_FRAME_BYTES,
+        SPEAKER_SAMPLE_BITS,
+    };
     use crate::{FRAME_SAMPLES, SAMPLE_RATE, VoiceError};
 
     /// IEEE float samples (`mmreg.h`); not among the features this crate turns on.
@@ -185,9 +200,9 @@ mod wave {
                 wFormatTag: WAVE_FORMAT_PCM as u16,
                 nChannels: 1,
                 nSamplesPerSec: SAMPLE_RATE,
-                nAvgBytesPerSec: SAMPLE_RATE * 2,
-                nBlockAlign: 2,
-                wBitsPerSample: 16,
+                nAvgBytesPerSec: SAMPLE_RATE * u32::from(MICROPHONE_FRAME_BYTES),
+                nBlockAlign: MICROPHONE_FRAME_BYTES,
+                wBitsPerSample: MICROPHONE_SAMPLE_BITS,
                 cbSize: 0,
             };
             let mut device = HWAVEIN::default();
@@ -312,9 +327,9 @@ mod wave {
                 wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
                 nChannels: 2,
                 nSamplesPerSec: SAMPLE_RATE,
-                nAvgBytesPerSec: SAMPLE_RATE * 8,
-                nBlockAlign: 8,
-                wBitsPerSample: 32,
+                nAvgBytesPerSec: SAMPLE_RATE * u32::from(SPEAKER_FRAME_BYTES),
+                nBlockAlign: SPEAKER_FRAME_BYTES,
+                wBitsPerSample: SPEAKER_SAMPLE_BITS,
                 cbSize: 0,
             };
             let mut device = HWAVEOUT::default();

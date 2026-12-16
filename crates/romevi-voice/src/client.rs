@@ -14,6 +14,9 @@ use crate::{
     packet::{MAX_LINE, Packet, Received, decimal, parse_reply},
 };
 
+/// The most digits a voice protocol version may have.
+const MAX_VERSION_DIGITS: usize = 8;
+
 /// A voice channel over a stream that already reaches the server. How long a read or write
 /// may wait is the stream's own business.
 pub struct Client<S> {
@@ -27,7 +30,10 @@ impl<S: Read + Write> Client<S> {
     ///
     /// A `version` that is not 1 to 8 digits is refused before anything is written.
     pub fn attach_over(stream: S, version: &str) -> Result<Self, VoiceError> {
-        if version.is_empty() || version.len() > 8 || !version.bytes().all(|b| b.is_ascii_digit()) {
+        if version.is_empty()
+            || version.len() > MAX_VERSION_DIGITS
+            || !version.bytes().all(|b| b.is_ascii_digit())
+        {
             return Err(VoiceError::Protocol);
         }
         let mut stream = BufReader::new(stream);
