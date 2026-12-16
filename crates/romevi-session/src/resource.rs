@@ -17,7 +17,6 @@ pub const MAX_RESOURCES: usize = 64; // B-a §3.2 limits
 pub const MAX_FILES: usize = 64; // B-a §3.2 limits
 #[derive(Clone, Debug, PartialEq, Eq)] pub struct ResourceInfo { pub name: String, pub version_hash: String, } // B-a §3.3 ResourceInfo
 pub fn validate_name(name: &str) -> Result<(), Error> { let _ = name; todo!("B-a §3.4 validate_name") }
-
 pub fn validate_path(path: &str) -> Result<(), Error> { let _ = path; todo!("B-a §3.5 validate_path") }
 
 /// The extensions of a resource's scripts and their data. A page's files (`ui_page`) are sent
