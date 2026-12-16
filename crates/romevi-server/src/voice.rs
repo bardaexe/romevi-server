@@ -23,15 +23,27 @@ const RADIUS_RANGE: &str = "the voice radius is 1 to 100 metres";
 impl Server {
     /// Turns voice on at start-up: voices carry `radius` metres (1 to 100).
     pub fn set_voice(&self, radius: f32) -> anyhow::Result<()> {
-        let relay = Relay::new(radius).map_err(|_| anyhow::anyhow!(RADIUS_RANGE))?;
-        self.shared
-            .voice
-            .set(Mutex::new(relay))
-            .map_err(|_| anyhow::anyhow!("voice is already configured"))
+        const TAKEN: &str = "voice is already configured";
+        if self.shared.voice.get().is_some() {
+            anyhow::bail!(TAKEN);
+        }
+        self.shared.switch_voice_on(radius, TAKEN)
     }
 }
 
 impl Shared {
+    /// Starts the relay at `radius`. `taken` is what to say when another caller turned voice
+    /// on first.
+    fn switch_voice_on(&self, radius: f32, taken: &str) -> anyhow::Result<()> {
+        match Relay::new(radius) {
+            Err(_) => anyhow::bail!(RADIUS_RANGE),
+            Ok(relay) => match self.voice.set(Mutex::new(relay)) {
+                Ok(()) => Ok(()),
+                Err(_) => anyhow::bail!("{taken}"),
+            },
+        }
+    }
+
     /// How far voices carry; none while voice is off.
     pub(crate) fn voice_radius(&self) -> Option<f32> {
         self.voice
@@ -49,10 +61,7 @@ impl Shared {
                 .set_radius(radius)
                 .map_err(|_| anyhow::anyhow!(RADIUS_RANGE));
         }
-        let relay = Relay::new(radius).map_err(|_| anyhow::anyhow!(RADIUS_RANGE))?;
-        self.voice
-            .set(Mutex::new(relay))
-            .map_err(|_| anyhow::anyhow!("voice was just turned on; try again"))
+        self.switch_voice_on(radius, "voice was just turned on; try again")
     }
 
     /// One voice stream for the seat `link` holds: `VOICEJOINED <id>`, then one answer to each
