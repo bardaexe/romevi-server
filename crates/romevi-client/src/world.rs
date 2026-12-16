@@ -341,7 +341,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
 /// Telemetry: the server decided `decision` about this player.
 fn decided(decision: u16) {
     use crate::telemetry::{Entity, Record};
-    let player = crate::features::session().and_then(|session| match session.status() {
+    let player = crate::frame::session().and_then(|session| match session.status() {
         crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
         _ => None,
     });

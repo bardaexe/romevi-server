@@ -65,7 +65,7 @@ size = 119
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/features.rs"
+path = "crates/romevi-client/src/frame/schedule.rs"
 what = "fn tick"
 size = 83
 reason = "today"

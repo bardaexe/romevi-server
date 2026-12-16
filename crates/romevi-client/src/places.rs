@@ -635,7 +635,7 @@ pub(crate) unsafe fn holds(image: &Image) {
     let Some(features) = romevi_session::features::current() else {
         return;
     };
-    if !crate::features::session().is_some_and(crate::session::Session::in_world) {
+    if !crate::frame::session().is_some_and(crate::session::Session::in_world) {
         return;
     }
     let Ok(mut state) = HOLDS.lock() else {

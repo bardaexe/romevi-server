@@ -224,3 +224,9 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/launcher.rs` | `romevi-client/src/platform/launcher.rs` (`romevi_client::launcher` kept) |
 | `romevi-client/src/log.rs` | `romevi-client/src/platform/log.rs` |
 | `romevi-client/src/fatal.rs` | `romevi-client/src/platform/fatal.rs` |
+| `romevi-client/src/features.rs` (`SESSION`, `tick`, `session`) | `romevi-client/src/frame/schedule.rs` (`crate::frame::{tick, session}`) |
+| `romevi-client/src/features.rs` (`FreeRoam`, `FREE_ROAM`, `free_roam`) | `romevi-client/src/frame/free_roam.rs` |
+| `romevi-client/src/features.rs` (`probe_log`) | `romevi-client/src/frame/probe.rs` |
+| `romevi-client/src/features.rs` (`guests`) | `romevi-client/src/platform/settings.rs` (`guests`) |
+| `romevi-client/src/ingame.rs` (`keys_log`) | `romevi-client/src/platform/settings.rs` (`keys_log`) |
+| `romevi-client/src/nui.rs` (`strict_handles`) | `romevi-client/src/platform/settings.rs` (`pages_strict_handles`) |

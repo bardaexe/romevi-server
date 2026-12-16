@@ -3,32 +3,20 @@
 
 //! The online features, run once per frame inside the framework's script scope.
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 use std::time::Instant;
 
 use crate::natives::Game;
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
-use romevi_game::story::{self, Isolation};
 
 use crate::platform::settings;
 use crate::session::Session;
 
+use super::free_roam::free_roam;
+
 /// The session starts with the first tick: the player is in the world by then.
 static SESSION: OnceLock<Session> = OnceLock::new();
-
-/// Free roam: where ending the game's story is, and whether it can no longer be done.
-struct FreeRoam {
-    isolation: Isolation,
-    isolated: bool,
-    failed: bool,
-}
-
-static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam {
-    isolation: Isolation::new(),
-    isolated: false,
-    failed: false,
-});
 
 /// Run every feature's per-frame step. `owner` is the framework's script thread, whose scope this
 /// runs in.
@@ -114,89 +102,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::blasts::tick(&game, me);
     });
     crate::telemetry::frame(session, reading.as_ref());
-}
-
-/// End the game's story and keep it ended; tell the session when it is.
-fn free_roam(image: &Image, verified: Verified, owner: u32, session: &Session) {
-    let Ok(mut state) = FREE_ROAM.lock() else {
-        return;
-    };
-    if state.failed {
-        return;
-    }
-    // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
-    match unsafe { story::tick(image, verified, owner, &mut state.isolation, Instant::now()) } {
-        Ok(pass) => {
-            for hash in &pass.asked {
-                tracing::info!("free roam: script {hash:08X} asked to exit");
-            }
-            for hash in &pass.left {
-                tracing::info!("free roam: script {hash:08X} left when asked");
-            }
-            for hash in &pass.ended {
-                tracing::warn!("free roam: script {hash:08X} did not leave when asked; ended");
-            }
-            for hash in &pass.unasked {
-                tracing::warn!(
-                    "free roam: script {hash:08X} could not be asked to exit; ended at once"
-                );
-            }
-            probe_log();
-            for hash in romevi_game::hooks::starts::refused() {
-                tracing::info!(
-                    "free roam: start of script {hash:08X} refused ({} refused so far)",
-                    romevi_game::hooks::starts::refused_count()
-                );
-            }
-            if pass.isolated != state.isolated {
-                state.isolated = pass.isolated;
-                if pass.isolated {
-                    tracing::info!("free roam: the game's story is ended");
-                } else {
-                    tracing::info!("free roam: a game script came back; ending it");
-                }
-                session.free_roam(pass.isolated);
-            }
-        }
-        Err(error) => {
-            tracing::error!("free roam is not possible: {error}");
-            state.failed = true;
-            session.free_roam_failed(
-                "This game build cannot leave the story for free roam, so it cannot play online."
-                    .into(),
-            );
-        }
-    }
-}
-
-/// The development probe's lines (`romevi_game::probe`; nothing unless it is on): each start
-/// asked in free roam, and the save requests when their count changes.
-fn probe_log() {
-    static SAVES: Mutex<(u64, u64)> = Mutex::new((0, 0));
-    let (starts, dropped) = romevi_game::probe::starts();
-    for start in starts {
-        tracing::info!(
-            "world probe: start of script {:08X} {}{}",
-            start.hash,
-            if start.allowed { "allowed" } else { "refused" },
-            if dropped > 0 {
-                format!(" ({dropped} not logged so far)")
-            } else {
-                String::new()
-            }
-        );
-    }
-    let now = romevi_game::probe::saves();
-    if let Ok(mut seen) = SAVES.lock()
-        && *seen != now
-    {
-        *seen = now;
-        tracing::warn!(
-            "world probe: save requests so far: {} autosave, {} script save",
-            now.0,
-            now.1
-        );
-    }
 }
 
 /// The running session, if the game got far enough to start one.

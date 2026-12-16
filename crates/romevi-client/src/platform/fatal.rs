@@ -40,7 +40,7 @@ pub(crate) struct Ending {
 /// [`GOODBYE`] has passed.
 pub(crate) fn end(ending: Ending) -> ! {
     tracing::error!("ending the game: {}", ending.reason);
-    if let Some(session) = crate::features::session() {
+    if let Some(session) = crate::frame::session() {
         session.end(ToServer::Ended {
             reason: ending.reason.clone(),
             resource: Some(ending.resource.clone()),

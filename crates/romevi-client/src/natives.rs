@@ -688,7 +688,7 @@ pub(crate) fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128>
 
 /// This player's id on the server, while online.
 fn me() -> Option<romevi_session::PlayerId> {
-    match crate::features::session()?.status() {
+    match crate::frame::session()?.status() {
         crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
         _ => None,
     }

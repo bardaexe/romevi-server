@@ -69,7 +69,7 @@ no lock and no allocation on the UI runtime's thread.
   the client's `prompts/devices.rs` reads XInput and raw HID game pads, `nui::keys_for_functions`
   the keyboard and mouse).
 - **Situation**: menu and map from the host's `native_ui` bits each frame (`attach/tick.rs`); the
-  vehicle and seat from the local player's reading (`features.rs`), the vehicle's kind from
+  vehicle and seat from the local player's reading (`frame/schedule.rs`), the vehicle's kind from
   `IS_THIS_MODEL_A_BOAT` / `_HELI` / `_PLANE`, asked once per model.
 - **Table** (`romevi_prompts::rules`): for each situation and pad control the first key with a
   cap. Menus and the map: the control's keys without mouse buttons and wheel, menu keys (Enter,

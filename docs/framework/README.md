@@ -531,9 +531,9 @@ entities dealt with). The server sends the new bucket's cells.
 
 A feature of the DLL itself, on every server, with no key bindings, no settings, no toggles and
 no server setting: servers cannot turn it off. It runs on the game's main thread every frame the
-player is in the server's world (`features.rs` calls `indoors::tick` after the stand-ins), with
-the game's own natives: no memory patch, no hook. It has no server part, packet or protocol
-change. **Launch single-player** starts the plain game with no framework, so it is not there.
+player is in the server's world (`romevi-client/src/frame/schedule.rs` calls `indoors::tick`
+after the stand-ins), with the game's own natives: no memory patch, no hook. It has no server
+part, packet or protocol change. **Launch single-player** starts the plain game with no framework, so it is not there.
 
 **Sprint indoors** (`romevi-client/src/indoors.rs`). The game holds a ped to a walk indoors with
 two ped config flags: `PCF_CanSprintInInterior` (535) is kept on and

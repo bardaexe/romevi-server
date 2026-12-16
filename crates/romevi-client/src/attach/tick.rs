@@ -109,7 +109,7 @@ pub(super) fn tick() {
         owner.tick(image, || {
             // Before the first native: whether the lock reads true on this build.
             crate::natives::check_lock(image);
-            crate::features::tick(image, verified, owner.id)
+            crate::frame::tick(image, verified, owner.id)
         })
     } {
         tracing::error!("framework tick stopped: {error}");

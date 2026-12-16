@@ -1,4 +1,4 @@
-src/features.rs::tick
+src/frame/schedule.rs::tick
 Status::Offline
 local::read
 prompts::ride
