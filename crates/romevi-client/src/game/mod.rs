@@ -9,5 +9,6 @@ pub(crate) mod census;
 pub(crate) mod local;
 pub(crate) mod making;
 pub(crate) mod motion;
+pub(crate) mod ped_flags;
 
 pub(crate) use calls::{Game, entity};

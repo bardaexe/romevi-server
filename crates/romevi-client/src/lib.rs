@@ -11,7 +11,6 @@ mod fight;
 mod frame;
 mod game;
 mod hits;
-mod indoors;
 mod ingame;
 mod natives;
 mod notice;

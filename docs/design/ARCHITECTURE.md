@@ -117,7 +117,7 @@ src/
   platform/     settings.rs (every environment read), storage, log, fatal, launcher
   frame/        schedule.rs (the per-frame order, in one place), snapshot, free_roam, probe
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
-                motion (put or walked after a pose)
+                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
   natives/      natives the server runs in this game
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn, others/,
@@ -288,6 +288,8 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/places.rs` (`HOLDS_EVERY`, `HOLD`, `ATMS`, `SHOPS`, `REAL_ESTATE`, `NAMED`, `SHOP_TYPES`, `category`, `Decision`, `decide`, `Found`, `Holding`, `held_line`, `Holds`, `HOLDS`, `holds`) | `romevi-client/src/world/places/holds.rs` |
 | `romevi-client/src/places.rs` (`CHECK_EVERY`, `Done`, `DONE`, `received`, `describe`, `wanted_entry`, `entry_line`, `tick`, `clear`) | `romevi-client/src/world/places/tick.rs` |
 | `romevi-client/src/places.rs` (tests) | `romevi-client/src/world/places/tests.rs` |
+| `romevi-client/src/indoors.rs` (module doc, `EVERY`, `wanted`, `due`, `LAST`, `tick`, their tests) | `romevi-client/src/world/indoors.rs` (`crate::world::indoors::tick`) |
+| `romevi-client/src/indoors.rs` (`Flag`, `CAN_SPRINT_IN_INTERIOR`, `SHOP_SPEED_RESTRICTIONS`, `record_matches`, `known`, `flags`, `get`, `set`, `free`, their tests) | `romevi-client/src/game/ped_flags.rs` (the stand-ins call `crate::game::ped_flags::free`) |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

@@ -180,7 +180,7 @@ pub(super) fn own(game: &Game, ped: &Value) {
     // Shown, whatever the creation left it as (harmless when it was).
     game.run("SET_ENTITY_VISIBLE", &[ped.clone(), json!(true)]);
     game.run("RESET_ENTITY_ALPHA", std::slice::from_ref(ped));
-    crate::indoors::free(game, ped);
+    crate::game::ped_flags::free(game, ped);
 }
 
 /// The number of `player`'s next making.

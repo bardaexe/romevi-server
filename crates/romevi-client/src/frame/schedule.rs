@@ -90,7 +90,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
             now: Instant::now(),
         },
     );
-    crate::indoors::tick(&game, session.in_world(), reading.as_ref());
+    crate::world::indoors::tick(&game, session.in_world(), reading.as_ref());
     // Resources' interactions, menus and notices.
     crate::ui::tick(&game, me.is_some(), session.in_world(), reading.as_ref());
     // The local player's shots and hits, and the server's fight orders: health, deaths.

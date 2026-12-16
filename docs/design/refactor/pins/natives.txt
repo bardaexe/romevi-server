@@ -13,8 +13,8 @@ src/game/local.rs::ride: GET_VEHICLE_PED_IS_USING/2 GET_VEHICLE_MAX_NUMBER_OF_PA
 src/game/making.rs::step: REQUEST_MODEL/2 HAS_MODEL_LOADED/1
 src/game/motion.rs::put: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_HEADING/2
 src/game/motion.rs::walk: GET_ENTITY_COORDS/2 SET_ENTITY_HEADING/2 TASK_GO_STRAIGHT_TO_COORD/12 TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD/10
-src/indoors.rs::get: GET_PED_CONFIG_FLAG/2
-src/indoors.rs::set: SET_PED_CONFIG_FLAG/3
+src/game/ped_flags.rs::get: GET_PED_CONFIG_FLAG/2
+src/game/ped_flags.rs::set: SET_PED_CONFIG_FLAG/3
 src/natives/handles.rs::player_ped: PLAYER_PED_ID
 src/platform/launcher.rs::from_env: ROMEVI_LAUNCHER_PIPE ROMEVI_LAUNCHER_SECRET
 src/platform/launcher.rs::request: RESPONSE

@@ -36,7 +36,6 @@ blasts = "combat/blasts"
 compose = "pages/compose"
 fight = "combat/fight"
 hits = "combat/hits"
-indoors = "world/indoors"
 notice = "pages/notice"
 nui = "pages/host"
 profile_prompt = "pages/profile_prompt"
@@ -81,7 +80,6 @@ edges = [
     "platform -> gameui",
     "platform -> net",
     "world/objects -> net",
-    "world/others -> world/indoors",
     "world/peds -> net",
     "world/places -> frame",
     "world/places -> natives",

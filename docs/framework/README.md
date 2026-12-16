@@ -8,7 +8,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 
 | Crate | Builds | What it does |
 | --- | --- | --- |
-| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI, and lets the player sprint indoors (`indoors.rs`). |
+| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI, and lets the player sprint indoors (`world/indoors.rs`). |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
 | `crates/romevi-prompts` | library | The key prompts, with no game: the framework's copy of the game's icon movie (a key cap for every key, PlayStation symbols, live icons), the bindings file read as the launcher writes it, and which key each pad button shows in menus, on foot and in vehicles. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
@@ -532,11 +532,11 @@ entities dealt with). The server sends the new bucket's cells.
 
 A feature of the DLL itself, on every server, with no key bindings, no settings, no toggles and
 no server setting: servers cannot turn it off. It runs on the game's main thread every frame the
-player is in the server's world (`romevi-client/src/frame/schedule.rs` calls `indoors::tick`
+player is in the server's world (`romevi-client/src/frame/schedule.rs` calls `world::indoors::tick`
 after the stand-ins), with the game's own natives: no memory patch, no hook. It has no server
 part, packet or protocol change. **Launch single-player** starts the plain game with no framework, so it is not there.
 
-**Sprint indoors** (`romevi-client/src/indoors.rs`). The game holds a ped to a walk indoors with
+**Sprint indoors** (`romevi-client/src/world/indoors.rs`, the flags in `game/ped_flags.rs`). The game holds a ped to a walk indoors with
 two ped config flags: `PCF_CanSprintInInterior` (535) is kept on and
 `PCF_EnableShopSpeedRestrictions` (507) off on the local player's ped. Four times a second
 (250 ms) the DLL reads each with `GET_PED_CONFIG_FLAG` and sets it with `SET_PED_CONFIG_FLAG`
