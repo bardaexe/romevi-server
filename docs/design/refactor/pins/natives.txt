@@ -82,5 +82,6 @@ src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
-src/world/vehicles/tick.rs::advance: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2 SET_PED_INTO_VEHICLE/3
+src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
+src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::carry_out: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3 SET_PED_INTO_VEHICLE/3 TASK_LEAVE_VEHICLE/7

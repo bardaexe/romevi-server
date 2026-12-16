@@ -264,12 +264,6 @@ reason = "today"
 
 [[exception]]
 path = "crates/romevi-client/src/world/vehicles/tick.rs"
-what = "fn advance"
-size = 164
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/world/vehicles/tick.rs"
 what = "fn carry_out"
 size = 135
 reason = "today"

@@ -44,8 +44,8 @@ pub(crate) fn tick(
     }
 }
 
-/// The frame's work of [`tick`].
-pub(super) fn advance(
+/// The frame's work of [`tick`], in its steps.
+fn advance(
     game: &Game,
     me: Option<PlayerId>,
     shown: bool,
@@ -57,20 +57,7 @@ pub(super) fn advance(
     };
     let vehicles = &mut *guard;
     if !shown || vehicles.reset {
-        for (_, copy) in std::mem::take(&mut vehicles.copies) {
-            if let Some(guid) = copy.body.live() {
-                if copy.adopted {
-                    vehicles.kept.insert(guid);
-                } else {
-                    game.delete(guid);
-                }
-            }
-        }
-        vehicles.riders.clear();
-        vehicles.reports.clear();
-        (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
-        vehicles.reset = false;
-        vehicles.released.clear();
+        drop_copies(game, vehicles);
         if !shown {
             return;
         }
@@ -80,7 +67,49 @@ pub(super) fn advance(
     }
     let ped = reading.map(|reading| reading.ped.clone());
     carry_out(game, vehicles, ped.as_ref(), reading);
-    // Copies of what left this game's view go.
+    drop_gone(game, vehicles, entities);
+    let mut starts = 0;
+    let mut reports = Vec::new();
+    let mut riders = BTreeMap::new();
+    for shared in entities {
+        show(
+            game,
+            vehicles,
+            me,
+            shared,
+            &mut starts,
+            &mut reports,
+            &mut riders,
+        );
+    }
+    vehicles.reports = reports;
+    vehicles.riders = riders;
+    if let (Some(me), Some(reading)) = (me, reading) {
+        seat(game, vehicles, me, entities, reading);
+    }
+}
+
+/// Every copy goes (the session ended, or the player is not in the server's world); the cars
+/// the player brought in are kept.
+fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
+    for (_, copy) in std::mem::take(&mut vehicles.copies) {
+        if let Some(guid) = copy.body.live() {
+            if copy.adopted {
+                vehicles.kept.insert(guid);
+            } else {
+                game.delete(guid);
+            }
+        }
+    }
+    vehicles.riders.clear();
+    vehicles.reports.clear();
+    (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
+    vehicles.reset = false;
+    vehicles.released.clear();
+}
+
+/// Copies of what left this game's view go.
+fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) {
     let listed: BTreeSet<EntityId> = entities.iter().map(|entity| entity.id).collect();
     let gone: Vec<EntityId> = vehicles
         .copies
@@ -103,110 +132,140 @@ pub(super) fn advance(
             }
         }
     }
-    let mut starts = 0;
-    let mut reports = Vec::new();
-    let mut riders = BTreeMap::new();
-    for shared in entities {
-        let copy = vehicles.copies.entry(shared.id).or_insert_with(|| Copy {
+}
+
+/// One shared vehicle's copy this frame: made, simulated here or put where the views have it,
+/// and the other players in it seated.
+fn show(
+    game: &Game,
+    vehicles: &mut Vehicles,
+    me: Option<PlayerId>,
+    shared: &entity::Shared,
+    starts: &mut usize,
+    reports: &mut Vec<Report>,
+    riders: &mut BTreeMap<PlayerId, (u128, i8)>,
+) {
+    let copy = vehicles.copies.entry(shared.id).or_insert_with(|| Copy {
+        model: shared.model,
+        body: making::Body::Loading {
             model: shared.model,
-            body: making::Body::Loading {
-                model: shared.model,
-                frames: 0,
-            },
-            place: shared.body.position,
-            adopted: false,
-            simulating: None,
-            generation: 0,
-            wrecked: false,
-        });
-        copy.place = shared.body.position;
-        if matches!(copy.body, making::Body::Resting(0)) {
-            copy.body = making::Body::Loading {
-                model: copy.model,
-                frames: 0,
-            };
-        }
-        making::step(
-            game,
-            &mut copy.body,
-            shared.body.position,
-            shared.body.heading(),
-            true,
-            &mut starts,
-            &|| format!("shared vehicle {}", shared.id.get()),
-        );
-        let Some(guid) = copy.body.live() else {
-            continue;
+            frames: 0,
+        },
+        place: shared.body.position,
+        adopted: false,
+        simulating: None,
+        generation: 0,
+        wrecked: false,
+    });
+    copy.place = shared.body.position;
+    if matches!(copy.body, making::Body::Resting(0)) {
+        copy.body = making::Body::Loading {
+            model: copy.model,
+            frames: 0,
         };
-        let vehicle = handle(guid);
-        let simulating = me.is_some() && shared.simulator == me;
-        if copy.simulating != Some(simulating) {
-            game.run(
-                "SET_ENTITY_AS_MISSION_ENTITY",
-                &[vehicle.clone(), json!(true), json!(true)],
+    }
+    making::step(
+        game,
+        &mut copy.body,
+        shared.body.position,
+        shared.body.heading(),
+        true,
+        starts,
+        &|| format!("shared vehicle {}", shared.id.get()),
+    );
+    let Some(guid) = copy.body.live() else {
+        return;
+    };
+    let vehicle = handle(guid);
+    let simulating = me.is_some() && shared.simulator == me;
+    simulate_or_follow(game, copy, &vehicle, shared, simulating, reports);
+    seat_riders(game, &vehicles.riders, me, shared, guid, &vehicle, riders);
+}
+
+/// A copy this game simulates is its own to drive and damage: a new generation is taken up
+/// once, and its state read back for the report. Any other is put where the views have it, and
+/// wrecked with the server's.
+fn simulate_or_follow(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    simulating: bool,
+    reports: &mut Vec<Report>,
+) {
+    if copy.simulating != Some(simulating) {
+        game.run(
+            "SET_ENTITY_AS_MISSION_ENTITY",
+            &[vehicle.clone(), json!(true), json!(true)],
+        );
+        // This game's own to drive and damage, or a copy only the server moves.
+        game.run(
+            "SET_ENTITY_INVINCIBLE",
+            &[vehicle.clone(), json!(!simulating)],
+        );
+        if copy.simulating.is_some() {
+            record(
+                decision::SIMULATION,
+                shared.id,
+                if simulating { 1.0 } else { 0.0 },
+                0,
             );
-            // This game's own to drive and damage, or a copy only the server moves.
-            game.run(
-                "SET_ENTITY_INVINCIBLE",
-                &[vehicle.clone(), json!(!simulating)],
-            );
-            if copy.simulating.is_some() {
-                record(
-                    decision::SIMULATION,
-                    shared.id,
-                    if simulating { 1.0 } else { 0.0 },
-                    0,
-                );
-            }
-            copy.simulating = Some(simulating);
         }
-        if simulating {
-            // A new generation (a hand-over, or a resource's change) is taken up once; the
-            // car this game brought in is where it is.
-            if copy.generation != shared.generation {
-                if copy.generation != 0 || !copy.adopted {
-                    take_up(game, &vehicle, &shared.body);
-                }
-                copy.generation = shared.generation;
+        copy.simulating = Some(simulating);
+    }
+    if simulating {
+        // A new generation (a hand-over, or a resource's change) is taken up once; the
+        // car this game brought in is where it is.
+        if copy.generation != shared.generation {
+            if copy.generation != 0 || !copy.adopted {
+                take_up(game, vehicle, &shared.body);
             }
-            if let Some(state) = state(game, &vehicle, shared.body.flags)
-                && let Ok(body) = PackedBody::pack(&state)
-            {
-                reports.push(Report {
-                    id: shared.id,
-                    generation: shared.generation,
-                    body,
-                });
-            }
-        } else {
             copy.generation = shared.generation;
-            place(game, &vehicle, &shared.body);
-            if shared.body.flags & status::DESTROYED != 0 && !copy.wrecked {
-                copy.wrecked = true;
-                wreck(game, &vehicle);
-            }
         }
-        // The other players in it.
-        for (seat, player) in &shared.seats {
-            if Some(*player) == me {
-                continue;
-            }
-            let Some(stand_in) = registry::stand_in(*player) else {
-                continue;
-            };
-            if vehicles.riders.get(player) != Some(&(guid, *seat)) {
-                game.run(
-                    "SET_PED_INTO_VEHICLE",
-                    &[handle(stand_in), vehicle.clone(), json!(seat)],
-                );
-            }
-            riders.insert(*player, (guid, *seat));
+        if let Some(state) = state(game, vehicle, shared.body.flags)
+            && let Ok(body) = PackedBody::pack(&state)
+        {
+            reports.push(Report {
+                id: shared.id,
+                generation: shared.generation,
+                body,
+            });
+        }
+    } else {
+        copy.generation = shared.generation;
+        place(game, vehicle, &shared.body);
+        if shared.body.flags & status::DESTROYED != 0 && !copy.wrecked {
+            copy.wrecked = true;
+            wreck(game, vehicle);
         }
     }
-    vehicles.reports = reports;
-    vehicles.riders = riders;
-    if let (Some(me), Some(reading)) = (me, reading) {
-        seat(game, vehicles, me, entities, reading);
+}
+
+/// The other players in it: their stand-ins seated in the copy (`seated`: where they sat last
+/// frame), and listed in `riders`.
+fn seat_riders(
+    game: &Game,
+    seated: &BTreeMap<PlayerId, (u128, i8)>,
+    me: Option<PlayerId>,
+    shared: &entity::Shared,
+    guid: u128,
+    vehicle: &Value,
+    riders: &mut BTreeMap<PlayerId, (u128, i8)>,
+) {
+    for (seat, player) in &shared.seats {
+        if Some(*player) == me {
+            continue;
+        }
+        let Some(stand_in) = registry::stand_in(*player) else {
+            continue;
+        };
+        if seated.get(player) != Some(&(guid, *seat)) {
+            game.run(
+                "SET_PED_INTO_VEHICLE",
+                &[handle(stand_in), vehicle.clone(), json!(seat)],
+            );
+        }
+        riders.insert(*player, (guid, *seat));
     }
 }
 
