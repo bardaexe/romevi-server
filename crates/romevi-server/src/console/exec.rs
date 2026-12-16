@@ -106,13 +106,18 @@ pub(crate) fn command_names(shared: &Hub) -> Vec<(String, Option<String>, bool)>
     names
 }
 
+/// A mistyped name at most this many edits from a command's name is close to it.
+const CLOSE_EDITS: usize = 2;
+/// A longer name is close at one edit for every this many of its letters.
+const LETTERS_PER_EDIT: usize = 4;
+
 /// The nearest command name to a mistyped one, if any is close.
 fn closest(shared: &Hub, typed: &str) -> Option<String> {
     let typed = typed.to_ascii_lowercase();
     command_names(shared)
         .into_iter()
         .map(|(name, _, _)| (distance(&typed, &name), name))
-        .filter(|(d, name)| *d <= 2.max(name.len() / 4))
+        .filter(|(edits, name)| *edits <= CLOSE_EDITS.max(name.len() / LETTERS_PER_EDIT))
         .min()
         .map(|(_, name)| name)
 }

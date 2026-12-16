@@ -21,6 +21,8 @@ use std::{
 
 /// Where `help` lists these.
 const GROUP: &str = "Server";
+/// The width of the topic column in `verbosity`.
+const TOPIC_COLUMN: usize = 10;
 
 /// The commands of this group.
 pub(super) const TABLE: Table = Table {
@@ -389,7 +391,7 @@ pub(super) fn verbosity(args: &[&str]) {
                 log::level().describe()
             ));
             for (topic, level) in log::topic_levels() {
-                say(&format!("  {topic:<10} {}", level.name()));
+                say(&format!("  {topic:<TOPIC_COLUMN$} {}", level.name()));
             }
             say(&paint(
                 DIM,

@@ -65,52 +65,17 @@ impl Complete {
         let Some(shared) = self.0.upgrade() else {
             return Vec::new();
         };
-        let t = typing(line, pos);
-        let span = Span::new(t.start, pos);
-        let suggest =
-            |value: String, display: Option<String>, description: Option<String>| Suggestion {
-                value,
-                display_override: display,
-                description,
-                span,
-                append_whitespace: true,
-                ..Default::default()
-            };
-        // The command itself.
-        let Some(command) = t.before.first() else {
-            let word = t.word.trim_start_matches('/');
-            let mut list: Vec<Suggestion> = command_names(&shared)
-                .into_iter()
-                .filter(|(name, _, _)| matches(name, word))
-                .map(|(name, help, _)| suggest(name, None, help))
-                .collect();
-            list.sort_by(|a, b| a.value.cmp(&b.value));
-            return list;
+        let typed = typing(line, pos);
+        let span = Span::new(typed.start, pos);
+        let Some(command) = typed.before.first() else {
+            return command_suggestions(&shared, typed.word, span);
         };
         let Some((name, spec)) = spec_of(&shared, command) else {
             return Vec::new();
         };
-        let args = &t.before[1..];
-        let unused_options = || {
-            spec.options
-                .iter()
-                .filter(|o| {
-                    !args.iter().any(|w| {
-                        w.trim_start_matches("--").split('=').next() == Some(o.name.as_str())
-                    })
-                })
-                .filter(|o| matches(&format!("--{}", o.name), t.word))
-                .map(|o| {
-                    suggest(
-                        format!("--{}", o.name),
-                        o.value.as_ref().map(|v| format!("--{} <{v}>", o.name)),
-                        o.help.clone(),
-                    )
-                })
-                .collect::<Vec<_>>()
-        };
-        if t.word.starts_with('-') {
-            return unused_options();
+        let args = &typed.before[1..];
+        if typed.word.starts_with('-') {
+            return unused_options(&spec, args, typed.word, span);
         }
         let Some(index) = param_index(&spec, args) else {
             return Vec::new();
@@ -122,16 +87,74 @@ impl Complete {
         let mut list = match param {
             Some(param) => values(&shared, &name, param, args)
                 .into_iter()
-                .filter(|(value, _, _)| matches(value, t.word))
-                .map(|(value, display, description)| suggest(value, display, description))
+                .filter(|(value, _, _)| matches(value, typed.word))
+                .map(|(value, display, description)| suggestion(span, value, display, description))
                 .collect(),
             None => Vec::new(),
         };
-        if t.word.is_empty() {
-            list.extend(unused_options());
+        if typed.word.is_empty() {
+            list.extend(unused_options(&spec, args, typed.word, span));
         }
         list
     }
+}
+
+/// One suggestion over `span`, followed by a space when taken.
+fn suggestion(
+    span: Span,
+    value: String,
+    display: Option<String>,
+    description: Option<String>,
+) -> Suggestion {
+    Suggestion {
+        value,
+        display_override: display,
+        description,
+        span,
+        append_whitespace: true,
+        ..Default::default()
+    }
+}
+
+/// The commands whose name starts with `word`, by name.
+fn command_suggestions(shared: &Hub, word: &str, span: Span) -> Vec<Suggestion> {
+    let word = word.trim_start_matches('/');
+    let mut list: Vec<Suggestion> = command_names(shared)
+        .into_iter()
+        .filter(|(name, _, _)| matches(name, word))
+        .map(|(name, help, _)| suggestion(span, name, None, help))
+        .collect();
+    list.sort_by(|a, b| a.value.cmp(&b.value));
+    list
+}
+
+/// The options of `spec` not given in `args` yet that start with `word`.
+fn unused_options(
+    spec: &romevi_script::CommandSpec,
+    args: &[&str],
+    word: &str,
+    span: Span,
+) -> Vec<Suggestion> {
+    spec.options
+        .iter()
+        .filter(|option| {
+            !args.iter().any(|arg| {
+                arg.trim_start_matches("--").split('=').next() == Some(option.name.as_str())
+            })
+        })
+        .filter(|option| matches(&format!("--{}", option.name), word))
+        .map(|option| {
+            suggestion(
+                span,
+                format!("--{}", option.name),
+                option
+                    .value
+                    .as_ref()
+                    .map(|value| format!("--{} <{value}>", option.name)),
+                option.help.clone(),
+            )
+        })
+        .collect()
 }
 
 /// One value a param can be: (value, how the menu shows it, a description).

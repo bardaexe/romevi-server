@@ -11,6 +11,10 @@ use romevi_script::{ParamKind, ace};
 
 /// Where `help` lists these.
 const GROUP: &str = "Permissions";
+/// The width of the principal column in the lists.
+const PRINCIPAL_COLUMN: usize = 36;
+/// The width of the object column in the list of ACEs.
+const OBJECT_COLUMN: usize = 28;
 
 /// The commands of this group.
 pub(super) const TABLE: Table = Table {
@@ -156,7 +160,7 @@ pub(super) fn list_aces(shared: &Hub) {
             paint(RED, "deny")
         };
         say(&format!(
-            "  {:<36} {:<28} {decision}",
+            "  {:<PRINCIPAL_COLUMN$} {:<OBJECT_COLUMN$} {decision}",
             ace.principal, ace.object
         ));
     }
@@ -166,7 +170,7 @@ pub(super) fn list_principals(shared: &Hub) {
     let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
     if let Some(owner) = permissions.owner() {
         say(&format!(
-            "  {:<36} {}  {}",
+            "  {:<PRINCIPAL_COLUMN$} {}  {}",
             format!("identifier.account:{owner}"),
             ace::ADMINS,
             paint(DIM, "owner (from the license)")
@@ -174,7 +178,7 @@ pub(super) fn list_principals(shared: &Hub) {
     }
     let mut any = permissions.owner().is_some();
     for (child, parent) in permissions.links() {
-        say(&format!("  {child:<36} {parent}"));
+        say(&format!("  {child:<PRINCIPAL_COLUMN$} {parent}"));
         any = true;
     }
     if !any {
