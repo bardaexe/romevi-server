@@ -8,7 +8,34 @@ use romevi_session::{
     Error,
     packet::{self, ToClient, ToServer},
 };
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
+
+/// How far back the rates of a game's callbacks and reports count.
+const RATE_WINDOW: Duration = Duration::from_secs(1);
+/// The most characters of a resource's or a native's name a game's last words are logged with.
+const ENDED_NAME_CHARS: usize = 64;
+/// The most characters of the reason a game's last words are logged with.
+const ENDED_REASON_CHARS: usize = 512;
+
+/// `times` without what is older than [`RATE_WINDOW`] before `now`.
+fn forget_old(times: &mut VecDeque<Instant>, now: Instant) {
+    while times
+        .front()
+        .is_some_and(|at| now.duration_since(*at) >= RATE_WINDOW)
+    {
+        times.pop_front();
+    }
+}
+
+/// `text` (`unknown` when none) without control characters, at most `length` of them.
+fn short(text: Option<&str>, length: usize) -> String {
+    text.unwrap_or("unknown")
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(length)
+        .collect()
+}
 
 impl Host {
     /// Packets from `source`'s game, one a line (`PUSH`).
@@ -17,174 +44,163 @@ impl Host {
             return Err(Error::BadFrame);
         }
         for line in packet::lines(bytes) {
-            match ToServer::decode(line)? {
-                ToServer::NuiCallback {
-                    resource,
-                    name,
-                    id,
-                    body,
-                } => {
-                    let now = Instant::now();
-                    let rate = self.pushes.entry(source).or_default();
-                    while rate
-                        .front()
-                        .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
-                    {
-                        rate.pop_front();
-                    }
-                    if rate.len() >= packet::MAX_PER_SECOND {
-                        return Err(Error::Rate);
-                    }
-                    rate.push_back(now);
-                    // Only a running resource's own page calls it back.
-                    if self.bundle(&resource)?.ui.is_none() {
-                        return Err(Error::Resource);
-                    }
-                    self.runtime
-                        .nui_callback(&resource, &name, (source, id), &body);
-                }
-                // The player took the keyboard and mouse back from a running resource's page
-                // (held Escape): the resource hears it. Within the callbacks' rate; past it, or
-                // for a resource without a page, it is dropped.
-                ToServer::NuiReleased { resource } => {
-                    if !self
-                        .bundle(&resource)
-                        .is_ok_and(|bundle| bundle.ui.is_some())
-                    {
-                        continue;
-                    }
-                    let now = Instant::now();
-                    let rate = self.pushes.entry(source).or_default();
-                    while rate
-                        .front()
-                        .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
-                    {
-                        rate.pop_front();
-                    }
-                    if rate.len() >= packet::MAX_PER_SECOND {
-                        continue;
-                    }
-                    rate.push_back(now);
-                    self.runtime.nui_released(&resource, source);
-                }
-                // Only an answer a script waits for, from the game it asked, is taken: a game
-                // cannot make one up, answer for another player, or answer twice.
-                ToServer::NativeResult { id, error, results } => {
-                    self.runtime
-                        .native_result(source, id, error.as_deref(), &results);
-                }
-                // Likewise a run's end: only for a run of this player's game that is going.
-                ToServer::Done { task, results } => {
-                    self.runtime.function_done(source, task, &results);
-                }
-                ToServer::Failed { task, error } => {
-                    self.runtime.function_failed(source, task, &error);
-                }
-                // The player's word, for the script to weigh; over the rate or the size it is
-                // dropped.
-                ToServer::Report { task, data } => {
-                    let now = Instant::now();
-                    let rate = self.reports.entry(source).or_default();
-                    while rate
-                        .front()
-                        .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
-                    {
-                        rate.pop_front();
-                    }
-                    let size = serde_json::to_vec(&data).map_or(usize::MAX, |b| b.len());
-                    if rate.len() >= packet::MAX_REPORTS_PER_SECOND || size > packet::MAX_REPORT {
-                        continue;
-                    }
-                    rate.push_back(now);
-                    self.runtime.function_report(source, task, &data);
-                }
-                // The game is closing itself (a native faulted, or its memory for natives ran
-                // out): the player's word, logged; the player leaves as any player does.
-                ToServer::Ended {
-                    reason,
-                    resource,
-                    native,
-                } => {
-                    let who = self
-                        .players
-                        .get(&source)
-                        .map_or("a player", |player| player.name.as_str());
-                    let short = |text: Option<&str>, length: usize| {
-                        text.unwrap_or("unknown")
-                            .chars()
-                            .filter(|c| !c.is_control())
-                            .take(length)
-                            .collect::<String>()
-                    };
-                    warn!(
-                        "resource",
-                        "{who} · #{source}'s game is ending itself (resource {}, native {}): {}",
-                        short(resource.as_deref(), 64),
-                        short(native.as_deref(), 64),
-                        short(Some(&reason), 512)
-                    );
-                }
-                // The game's own UI: what the player used, chose, answered; the registry decides
-                // whether it counts (`crate::world::gameui`).
-                ToServer::UiUsed { id } => {
-                    self.ui_report(|registry, live, now| {
-                        registry.used(live, now, source, id);
-                    });
-                }
-                ToServer::UiMenuSelected { serial, row } => {
-                    self.ui_report(|registry, _, _| {
-                        registry.selected(source, serial, row);
-                    });
-                }
-                ToServer::UiMenuHighlighted { serial, row } => {
-                    self.ui_report(|registry, _, now| {
-                        registry.highlighted(now, source, serial, row);
-                    });
-                }
-                ToServer::UiMenuClosed { serial, reason } => {
-                    self.ui_report(|registry, _, _| {
-                        registry.game_closed(source, serial, reason);
-                    });
-                }
-                ToServer::UiDialogAnswer { id, choice } => {
-                    self.ui_report(|registry, _, _| {
-                        registry.answered(source, id, choice);
-                    });
-                }
-                ToServer::UiSupport(support) => {
-                    if support != romevi_session::ui::Support::ALL {
-                        info!(
-                            "resource",
-                            "#{source}'s game cannot show all of the game's own UI (interactions {}, menus {}, notices {}, objective {}): resources are told 'unsupported' for what it cannot",
-                            support.interactions,
-                            support.menu,
-                            support.notices,
-                            support.objective
-                        );
-                    }
-                    crate::resources::gameui::lock(&self.ui)
-                        .registry
-                        .support(source, support);
-                }
-                // The server takes shots, vehicles', peds', pickups' and the streets' packets,
-                // explosions, projectiles, fire and the games' word on burning and hooks before
-                // the resources see them.
-                ToServer::Shot { .. }
-                | ToServer::Propose { .. }
-                | ToServer::Street { .. }
-                | ToServer::Appearance { .. }
-                | ToServer::Seat { .. }
-                | ToServer::Leave { .. }
-                | ToServer::TaskEnded { .. }
-                | ToServer::Take { .. }
-                | ToServer::Explosion(_)
-                | ToServer::Projectile(_)
-                | ToServer::Fire(_)
-                | ToServer::Burning { .. }
-                | ToServer::Hooks { .. } => {}
-            }
+            self.take(source, ToServer::decode(line)?)?;
         }
         Ok(())
+    }
+
+    /// One packet from `source`'s game.
+    fn take(&mut self, source: u64, packet: ToServer) -> Result<(), Error> {
+        match packet {
+            ToServer::NuiCallback {
+                resource,
+                name,
+                id,
+                body,
+            } => self.nui_callback(source, &resource, &name, id, &body)?,
+            ToServer::NuiReleased { resource } => self.nui_released(source, &resource),
+            // Only an answer a script waits for, from the game it asked, is taken: a game
+            // cannot make one up, answer for another player, or answer twice.
+            ToServer::NativeResult { id, error, results } => {
+                self.runtime
+                    .native_result(source, id, error.as_deref(), &results);
+            }
+            // Likewise a run's end: only for a run of this player's game that is going.
+            ToServer::Done { task, results } => self.runtime.function_done(source, task, &results),
+            ToServer::Failed { task, error } => self.runtime.function_failed(source, task, &error),
+            ToServer::Report { task, data } => self.report(source, task, &data),
+            ToServer::Ended {
+                reason,
+                resource,
+                native,
+            } => self.ended(source, &reason, resource.as_deref(), native.as_deref()),
+            // The game's own UI: what the player used, chose, answered; the registry decides
+            // whether it counts (`crate::world::gameui`).
+            ToServer::UiUsed { id } => self.ui_report(|registry, live, now| {
+                registry.used(live, now, source, id);
+            }),
+            ToServer::UiMenuSelected { serial, row } => self.ui_report(|registry, _, _| {
+                registry.selected(source, serial, row);
+            }),
+            ToServer::UiMenuHighlighted { serial, row } => self.ui_report(|registry, _, now| {
+                registry.highlighted(now, source, serial, row);
+            }),
+            ToServer::UiMenuClosed { serial, reason } => self.ui_report(|registry, _, _| {
+                registry.game_closed(source, serial, reason);
+            }),
+            ToServer::UiDialogAnswer { id, choice } => self.ui_report(|registry, _, _| {
+                registry.answered(source, id, choice);
+            }),
+            ToServer::UiSupport(support) => self.ui_support(source, support),
+            // The server takes shots, vehicles', peds', pickups' and the streets' packets,
+            // explosions, projectiles, fire and the games' word on burning and hooks before
+            // the resources see them.
+            ToServer::Shot { .. }
+            | ToServer::Propose { .. }
+            | ToServer::Street { .. }
+            | ToServer::Appearance { .. }
+            | ToServer::Seat { .. }
+            | ToServer::Leave { .. }
+            | ToServer::TaskEnded { .. }
+            | ToServer::Take { .. }
+            | ToServer::Explosion(_)
+            | ToServer::Projectile(_)
+            | ToServer::Fire(_)
+            | ToServer::Burning { .. }
+            | ToServer::Hooks { .. } => {}
+        }
+        Ok(())
+    }
+
+    /// A page's callback, within the callbacks' rate. Only a running resource's own page calls
+    /// it back.
+    fn nui_callback(
+        &mut self,
+        source: u64,
+        resource: &str,
+        name: &str,
+        id: u64,
+        body: &serde_json::Value,
+    ) -> Result<(), Error> {
+        let now = Instant::now();
+        let rate = self.pushes.entry(source).or_default();
+        forget_old(rate, now);
+        if rate.len() >= packet::MAX_PER_SECOND {
+            return Err(Error::Rate);
+        }
+        rate.push_back(now);
+        if self.bundle(resource)?.ui.is_none() {
+            return Err(Error::Resource);
+        }
+        self.runtime
+            .nui_callback(resource, name, (source, id), body);
+        Ok(())
+    }
+
+    /// The player took the keyboard and mouse back from a running resource's page (held
+    /// Escape): the resource hears it. Within the callbacks' rate; past it, or for a resource
+    /// without a page, it is dropped.
+    fn nui_released(&mut self, source: u64, resource: &str) {
+        if !self
+            .bundle(resource)
+            .is_ok_and(|bundle| bundle.ui.is_some())
+        {
+            return;
+        }
+        let now = Instant::now();
+        let rate = self.pushes.entry(source).or_default();
+        forget_old(rate, now);
+        if rate.len() >= packet::MAX_PER_SECOND {
+            return;
+        }
+        rate.push_back(now);
+        self.runtime.nui_released(resource, source);
+    }
+
+    /// The player's word, for the script to weigh; over the rate or the size it is dropped.
+    fn report(&mut self, source: u64, task: u64, data: &serde_json::Value) {
+        let now = Instant::now();
+        let rate = self.reports.entry(source).or_default();
+        forget_old(rate, now);
+        let size = serde_json::to_vec(data).map_or(usize::MAX, |bytes| bytes.len());
+        if rate.len() >= packet::MAX_REPORTS_PER_SECOND || size > packet::MAX_REPORT {
+            return;
+        }
+        rate.push_back(now);
+        self.runtime.function_report(source, task, data);
+    }
+
+    /// The game is closing itself (a native faulted, or its memory for natives ran out): the
+    /// player's word, logged; the player leaves as any player does.
+    fn ended(&self, source: u64, reason: &str, resource: Option<&str>, native: Option<&str>) {
+        let who = self
+            .players
+            .get(&source)
+            .map_or("a player", |player| player.name.as_str());
+        warn!(
+            "resource",
+            "{who} · #{source}'s game is ending itself (resource {}, native {}): {}",
+            short(resource, ENDED_NAME_CHARS),
+            short(native, ENDED_NAME_CHARS),
+            short(Some(reason), ENDED_REASON_CHARS)
+        );
+    }
+
+    /// What of the game's own UI `source`'s game can show.
+    fn ui_support(&mut self, source: u64, support: romevi_session::ui::Support) {
+        if support != romevi_session::ui::Support::ALL {
+            info!(
+                "resource",
+                "#{source}'s game cannot show all of the game's own UI (interactions {}, menus {}, notices {}, objective {}): resources are told 'unsupported' for what it cannot",
+                support.interactions,
+                support.menu,
+                support.notices,
+                support.objective
+            );
+        }
+        crate::resources::gameui::lock(&self.ui)
+            .registry
+            .support(source, support);
     }
 
     /// Queue `packet` for `target`'s game (-1: every player's).

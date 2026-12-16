@@ -86,18 +86,6 @@ size = 73
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/host/outbound.rs"
-what = "fn carry"
-size = 195
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/host/packets.rs"
-what = "fn push"
-size = 174
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/thread.rs"
 what = "fn handle"
 size = 87
