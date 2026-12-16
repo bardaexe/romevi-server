@@ -14,7 +14,7 @@ size = 173
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/build/assemble.rs"
+path = "crates/romevi-api/src/build/commands.rs"
 what = "fn commands"
 size = 146
 reason = "today"

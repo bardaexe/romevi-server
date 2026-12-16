@@ -9,7 +9,7 @@ use crate::{
     facts::Facts,
     model::{self},
 };
-use romevi_server::reference;
+use romevi_server::reference::{self, Takes};
 
 pub(super) fn settings(
     facts: &Facts,
@@ -198,4 +198,33 @@ pub(super) fn permissions(
     }
     principals.sort_by(|a, b| a.id.cmp(&b.id));
     (aces, principals)
+}
+
+pub(super) fn takes_text(takes: Takes) -> (String, String, Option<model::Range>) {
+    match takes {
+        Takes::Number(min, max, unit) => (
+            "number".into(),
+            format!("a number from {min} to {max}{unit}"),
+            Some(model::Range {
+                min,
+                max,
+                unit: (!unit.is_empty()).then(|| unit.trim().to_owned()),
+            }),
+        ),
+        Takes::Whole(min, max, unit) => (
+            "whole".into(),
+            format!("a whole number from {min} to {max}{unit}"),
+            Some(model::Range {
+                min: min as f64,
+                max: max as f64,
+                unit: (!unit.is_empty()).then(|| unit.trim().to_owned()),
+            }),
+        ),
+        Takes::Switch => (
+            "switch".into(),
+            "on or off (also 1/0, true/false, yes/no)".into(),
+            None,
+        ),
+        Takes::Text => ("text".into(), "text".into(), None),
+    }
 }

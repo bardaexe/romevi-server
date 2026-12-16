@@ -695,9 +695,10 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-api/src/classes.rs` (tests) | `romevi-api/src/classes/tests.rs` |
 | `romevi-api/src/build.rs` (module doc, `SIDES`, `Problems`, `internal`, `Reference`, `build`, `reference`) | `romevi-api/src/build/mod.rs` |
 | `romevi-api/src/build.rs` (`id_kinds`) | `romevi-api/src/build/ids.rs` |
-| `romevi-api/src/build.rs` (`assemble`, `surface`, `command_params`, `directive_params`, `directive_usage`, `commands`, `directive_default`, `takes_text`) | `romevi-api/src/build/assemble.rs` |
+| `romevi-api/src/build.rs` (`assemble`, `surface`) | `romevi-api/src/build/assemble.rs` |
+| `romevi-api/src/build.rs` (`command_params`, `directive_params`, `directive_usage`, `commands`, `directive_default`) | `romevi-api/src/build/commands.rs` |
 | `romevi-api/src/build.rs` (`events`) | `romevi-api/src/build/events.rs` |
-| `romevi-api/src/build.rs` (`settings`, `permissions`) | `romevi-api/src/build/settings.rs` |
+| `romevi-api/src/build.rs` (`settings`, `permissions`, `takes_text`) | `romevi-api/src/build/settings.rs` |
 | `romevi-api/src/build.rs` (`manifest`) | `romevi-api/src/build/manifest.rs` |
 | `romevi-api/src/build.rs` (tests) | `romevi-api/src/build/tests.rs` |
 | `romevi-api/src/luals.rs` (module doc) | `romevi-api/src/luals/mod.rs` |
