@@ -5,7 +5,11 @@
 //! both build on.
 
 use super::Connection;
-use crate::{Error, PlayerId, Transform, datagram, entity, motion, state};
+use crate::{
+    Error, PlayerId, Transform, datagram, entity,
+    error::{closed, transport},
+    motion, state,
+};
 use romevi_quic::Reason;
 use std::{
     io,
@@ -158,7 +162,7 @@ impl Deltas {
 impl Connection {
     /// The datagrams that arrived: answers to this game's syncs, kept until taken.
     fn receive(&mut self, now: Instant) -> Result<(), Error> {
-        while let Some(bytes) = self.quic.try_recv_datagram()? {
+        while let Some(bytes) = self.quic.try_recv_datagram().map_err(transport)? {
             self.lane.incoming(&bytes, now)?;
         }
         Ok(())
@@ -222,7 +226,7 @@ impl Connection {
                 Ok(bytes) => self.lane.incoming(&bytes, Instant::now())?,
                 Err(error)
                     if error.kind() == io::ErrorKind::TimedOut && Reason::of(&error).is_none() => {}
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(transport(error).into()),
             }
         }
     }
@@ -236,7 +240,7 @@ impl Connection {
         simulated: &[entity::Report],
     ) -> Result<bool, Error> {
         if let Some(reason) = self.quic.closed() {
-            return Err(reason.into());
+            return Err(closed(reason));
         }
         let bytes = self.deltas.sync(world_epoch, sequence, pose, simulated);
         let now = Instant::now();
@@ -244,7 +248,7 @@ impl Connection {
         let Some((number, datagram)) = self.lane.outgoing(datagram::MOTION, &bytes, now)? else {
             return Ok(false);
         };
-        self.quic.send_datagram(&datagram)?;
+        self.quic.send_datagram(&datagram).map_err(transport)?;
         self.lane.sent(datagram::MOTION, number, true, now);
         Ok(true)
     }

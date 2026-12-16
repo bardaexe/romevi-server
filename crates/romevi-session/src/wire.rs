@@ -3,7 +3,7 @@
 
 //! The frames both ends speak, over any byte stream: newline-terminated ASCII lines of at most
 //! [`FRAME_LIMIT`] bytes, some followed by raw bytes (at most [`MAX_DATA`]). A [`Wire`] runs over
-//! anything that is a [`Duplex`]: a QUIC stream ([`romevi_quic::Stream`]), an in-memory pipe in
+//! anything that is a [`Duplex`]: a QUIC stream ([`crate::Stream`]), an in-memory pipe in
 //! tests ([`crate::memory`]).
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
@@ -25,22 +25,6 @@ pub trait Duplex: Read + Write {
     fn set_priority(&mut self, _priority: i32) {}
 }
 
-/// A QUIC stream: a read that waited its time fails with `TimedOut`; one whose connection ended
-/// fails with the connection's [`romevi_quic::Reason`] inside the error.
-impl Duplex for romevi_quic::Stream {
-    fn set_read_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
-        romevi_quic::Stream::set_read_timeout(self, timeout);
-        Ok(())
-    }
-    fn set_write_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
-        romevi_quic::Stream::set_write_timeout(self, timeout);
-        Ok(())
-    }
-    fn set_priority(&mut self, priority: i32) {
-        romevi_quic::Stream::set_priority(self, priority);
-    }
-}
-
 impl<D: Duplex + ?Sized> Duplex for Box<D> {
     fn set_read_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
         (**self).set_read_timeout(timeout)
@@ -57,7 +41,7 @@ impl<D: Duplex + ?Sized> Duplex for Box<D> {
 /// by a newline, at most [`FRAME_LIMIT`] bytes each, some followed by raw bytes. Reading a frame,
 /// reading the bytes after a `DATA` head and writing each have [`FRAME_TIMEOUT`]; only
 /// [`Wire::read_next`] may wait without end, for a request or push that has not come yet.
-pub struct Wire<S = romevi_quic::Stream>(BufReader<S>);
+pub struct Wire<S>(BufReader<S>);
 
 impl<S: Duplex> Wire<S> {
     /// Frames over `stream`.

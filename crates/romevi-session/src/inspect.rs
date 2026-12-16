@@ -4,7 +4,8 @@
 //! Reading a server's roster without taking a seat, with its guest key (`INSPECT`). Whether the
 //! request is allowed is the server's to check (`romevi-server`).
 use crate::{
-    CONNECT_TIMEOUT, Error, Snapshot, VERSION, Wire, key_word, parse_snapshot, validate_key,
+    CONNECT_TIMEOUT, Error, Snapshot, Stream, VERSION, Wire, error::transport, key_word,
+    parse_snapshot, validate_key,
 };
 use std::{net::SocketAddr, time::Instant};
 
@@ -17,7 +18,10 @@ pub fn inspect(
 ) -> Result<Snapshot, Error> {
     validate_key(key)?;
     let quic = crate::connect(address, trust)?;
-    let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)?;
+    let stream = quic
+        .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
+        .map_err(transport)?;
+    let mut wire = Wire::over(Stream::from(stream))?;
     wire.write(&format!("INSPECT {VERSION} {}", key_word(key)))?;
     parse_snapshot(&wire.read()?)
 }

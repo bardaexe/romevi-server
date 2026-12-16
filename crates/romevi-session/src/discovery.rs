@@ -7,7 +7,10 @@
 //! It is public metadata only: never a key, a ticket or the roster. The server's own key is not
 //! in it either, because a key a server states about itself proves nothing; the portal is what
 //! vouches for servers' keys.
-use crate::{Error, FRAME_LIMIT, MODE, PLAYER_CEILING};
+use crate::{
+    Error, FRAME_LIMIT, MODE, PLAYER_CEILING,
+    error::{closed, transport},
+};
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use romevi_quic::Trust;
 use serde::{Deserialize, Serialize};
@@ -120,14 +123,18 @@ pub fn exchange(address: SocketAddr, trust: Trust, line: &str) -> Result<String,
     let deadline = Instant::now() + TIMEOUT;
     let mut config = romevi_quic::Config::game();
     config.connect_timeout = TIMEOUT;
-    let endpoint = romevi_quic::Endpoint::client_for(address, config)?;
-    let quic = endpoint.connect(address, trust)?;
-    let stream = quic.open_bi(Some(deadline))?;
-    stream.write_all(format!("{line}\n").as_bytes(), Some(deadline))?;
+    let endpoint = romevi_quic::Endpoint::client_for(address, config).map_err(transport)?;
+    let quic = endpoint.connect(address, trust).map_err(closed)?;
+    let stream = quic.open_bi(Some(deadline)).map_err(transport)?;
+    stream
+        .write_all(format!("{line}\n").as_bytes(), Some(deadline))
+        .map_err(transport)?;
     let mut answer = Vec::new();
     let mut buffer = [0u8; READ_BUFFER];
     loop {
-        let read = stream.read(&mut buffer, Some(deadline))?;
+        let read = stream
+            .read(&mut buffer, Some(deadline))
+            .map_err(transport)?;
         if read == 0 {
             return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
         }

@@ -45,31 +45,43 @@ pub enum Error {
     Identity,
 }
 
-/// An I/O error; one that ended a QUIC connection reads as what ended it: the server's close
-/// code (a kick, a ban, the story, the launcher, too many connections), the server's key not
-/// being the pinned one, or no common protocol. Anything else stays [`Error::Io`].
+/// An I/O error. One a transport raised as a session error ([`transport`] puts it there) reads
+/// as that error; anything else stays [`Error::Io`].
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {
-        let known = Reason::of(&error).and_then(|reason| match reason {
-            Reason::Identity => Some(Self::Identity),
-            Reason::Version => Some(Self::Version),
-            reason => match reason.close()? {
-                Close::Kicked => Some(Self::Kicked),
-                Close::Banned => Some(Self::Banned),
-                Close::Story => Some(Self::Story),
-                Close::Launcher => Some(Self::Launcher),
-                Close::Full => Some(Self::Full),
-                Close::Left | Close::Replaced | Close::Stopping => None,
-            },
-        });
-        known.unwrap_or(Self::Io(error))
+        match error.downcast::<Self>() {
+            Ok(known) => known,
+            Err(error) => Self::Io(error),
+        }
     }
 }
 
-impl From<Reason> for Error {
-    fn from(reason: Reason) -> Self {
-        io::Error::from(reason).into()
+/// An I/O error of the QUIC transport, as the session reads it: one that ended the connection
+/// with a known reason carries the session's kind for it (the server's close code: a kick, a
+/// ban, the story, the launcher, too many connections; the server's key not being the pinned
+/// one; no common protocol), which [`Error::from`] reads out. Anything else is left as it is.
+pub fn transport(error: io::Error) -> io::Error {
+    let known = Reason::of(&error).and_then(|reason| match reason {
+        Reason::Identity => Some(Error::Identity),
+        Reason::Version => Some(Error::Version),
+        reason => match reason.close()? {
+            Close::Kicked => Some(Error::Kicked),
+            Close::Banned => Some(Error::Banned),
+            Close::Story => Some(Error::Story),
+            Close::Launcher => Some(Error::Launcher),
+            Close::Full => Some(Error::Full),
+            Close::Left | Close::Replaced | Close::Stopping => None,
+        },
+    });
+    match known {
+        Some(kind) => io::Error::other(kind),
+        None => error,
     }
+}
+
+/// What the end of a QUIC connection, for `reason`, means for the session ([`transport`]).
+pub fn closed(reason: Reason) -> Error {
+    transport(io::Error::from(reason)).into()
 }
 
 impl Error {
@@ -120,26 +132,26 @@ mod tests {
 
     #[test]
     fn a_closed_connection_reads_as_what_closed_it() {
-        let closed = |code: Close| {
-            Error::from(Reason::Closed {
+        let closed_with = |code: Close| {
+            closed(Reason::Closed {
                 code: code.code().into(),
                 reason: String::new(),
             })
         };
-        assert!(matches!(closed(Close::Kicked), Error::Kicked));
-        assert!(matches!(closed(Close::Banned), Error::Banned));
-        assert!(matches!(closed(Close::Story), Error::Story));
-        assert!(matches!(closed(Close::Launcher), Error::Launcher));
-        assert!(matches!(closed(Close::Full), Error::Full));
-        assert!(matches!(Error::from(Reason::Refused), Error::Full));
-        assert!(matches!(Error::from(Reason::Identity), Error::Identity));
-        assert!(matches!(Error::from(Reason::Version), Error::Version));
+        assert!(matches!(closed_with(Close::Kicked), Error::Kicked));
+        assert!(matches!(closed_with(Close::Banned), Error::Banned));
+        assert!(matches!(closed_with(Close::Story), Error::Story));
+        assert!(matches!(closed_with(Close::Launcher), Error::Launcher));
+        assert!(matches!(closed_with(Close::Full), Error::Full));
+        assert!(matches!(closed(Reason::Refused), Error::Full));
+        assert!(matches!(closed(Reason::Identity), Error::Identity));
+        assert!(matches!(closed(Reason::Version), Error::Version));
         // Left, taken back elsewhere, the server stopping, silence: the connection was lost.
         for code in [Close::Left, Close::Replaced, Close::Stopping] {
-            assert!(matches!(closed(code), Error::Io(_)), "{code:?}");
+            assert!(matches!(closed_with(code), Error::Io(_)), "{code:?}");
         }
         assert!(matches!(
-            Error::from(Reason::TimedOut),
+            closed(Reason::TimedOut),
             Error::Io(error) if error.kind() == io::ErrorKind::TimedOut
         ));
         assert_eq!(Error::Identity.code(), "identity");

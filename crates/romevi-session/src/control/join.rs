@@ -7,8 +7,9 @@ use super::requests::ask;
 use super::sync::Deltas;
 use crate::validate::{check_lease, check_token};
 use crate::{
-    CONNECT_TIMEOUT, Error, PLAYER_ROLE, PlayerId, VERSION, Wire, datagram, key_word, parse_field,
-    validate_key, validate_name, validate_ticket,
+    CONNECT_TIMEOUT, Error, PLAYER_ROLE, PlayerId, Stream, VERSION, Wire, datagram,
+    error::{closed, transport},
+    key_word, parse_field, validate_key, validate_name, validate_ticket,
 };
 use romevi_quic::Trust;
 use std::{net::SocketAddr, time::Instant};
@@ -18,7 +19,7 @@ use std::{net::SocketAddr, time::Instant};
 pub struct Connection {
     pub(super) quic: romevi_quic::Connection,
     /// The control stream: requests and their answers, one at a time.
-    pub(crate) wire: Wire,
+    pub(crate) wire: Wire<Stream>,
     /// The `MOTION` lane of the connection's datagrams.
     pub(super) lane: datagram::Lane,
     pub(super) deltas: Deltas,
@@ -37,14 +38,21 @@ pub struct Connection {
 /// A new QUIC connection to `address` (its own endpoint, a socket of the server's address
 /// family), trusted as `trust` says.
 pub fn connect(address: SocketAddr, trust: Trust) -> Result<romevi_quic::Connection, Error> {
-    let endpoint = romevi_quic::Endpoint::client_for(address, romevi_quic::Config::game())?;
-    Ok(endpoint.connect(address, trust)?)
+    let endpoint = romevi_quic::Endpoint::client_for(address, romevi_quic::Config::game())
+        .map_err(transport)?;
+    endpoint.connect(address, trust).map_err(closed)
 }
 
 /// A connection and its control stream.
-fn control(address: SocketAddr, trust: Trust) -> Result<(romevi_quic::Connection, Wire), Error> {
+fn control(
+    address: SocketAddr,
+    trust: Trust,
+) -> Result<(romevi_quic::Connection, Wire<Stream>), Error> {
     let quic = connect(address, trust)?;
-    let wire = Wire::over(quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)?;
+    let stream = quic
+        .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
+        .map_err(transport)?;
+    let wire = Wire::over(Stream::from(stream))?;
     Ok((quic, wire))
 }
 
@@ -117,7 +125,7 @@ impl Connection {
     /// A connection that just took its seat.
     fn seated(
         quic: romevi_quic::Connection,
-        wire: Wire,
+        wire: Wire<Stream>,
         player_id: PlayerId,
         address: SocketAddr,
         trust: Trust,
@@ -164,7 +172,10 @@ impl Connection {
         validate_key(key)?;
         let address = quic.remote_address().ok_or(Error::Identity)?;
         let trust = quic.server_key().map_or(Trust::Loopback, Trust::Key);
-        let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)?;
+        let stream = quic
+            .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
+            .map_err(transport)?;
+        let mut wire = Wire::over(Stream::from(stream))?;
         let request = format!("JOIN {VERSION} {PLAYER_ROLE} {name} {}", key_word(key));
         let (player_id, token) = parse_joined(&ask(&mut wire, &request)?)?;
         Ok(Self::seated(quic, wire, player_id, address, trust, token))

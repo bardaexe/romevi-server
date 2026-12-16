@@ -6,7 +6,9 @@
 //! (a lower send priority, [`PRIORITY`], on both ends), so a large page never holds up a
 //! request's answer, a push or the players' state.
 use crate::{
-    CONNECT_TIMEOUT, Duplex, Error, VERSION, Wire, parse_field,
+    CONNECT_TIMEOUT, Duplex, Error, Stream, VERSION, Wire,
+    error::transport,
+    parse_field,
     resource::{hash, ui, validate_hash, validate_name},
 };
 use std::time::Instant;
@@ -16,7 +18,7 @@ use std::time::Instant;
 pub const PRIORITY: i32 = -1;
 
 /// A files stream: `UI` and `BLOB`, request and answer, one at a time.
-pub struct Files<S = romevi_quic::Stream> {
+pub struct Files<S> {
     wire: Wire<S>,
 }
 
@@ -27,10 +29,13 @@ pub struct FilesLink(pub(crate) romevi_quic::Connection);
 
 impl FilesLink {
     /// A new stream on the connection, asking for the files of its seat's pages (`FILES`).
-    pub fn open(&self) -> Result<Files, Error> {
-        let stream = self.0.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?;
+    pub fn open(&self) -> Result<Files<Stream>, Error> {
+        let stream = self
+            .0
+            .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
+            .map_err(transport)?;
         stream.set_priority(PRIORITY);
-        Files::over(Wire::over(stream)?)
+        Files::over(Wire::over(Stream::from(stream))?)
     }
 }
 

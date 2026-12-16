@@ -146,13 +146,15 @@ pub mod native_args;
 pub mod packet;
 pub mod push;
 pub use push::{Listener, Pushed};
+mod stream;
 mod wire;
+pub use stream::Stream;
 pub use wire::{Duplex, Wire};
 pub mod shared_world;
 pub mod ui;
 
 mod control;
-mod error;
+pub mod error;
 mod ids;
 mod limits;
 mod validate;

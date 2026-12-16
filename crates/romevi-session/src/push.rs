@@ -4,7 +4,9 @@
 //! The push stream: what the server sends a player on its own (resource events, packets for
 //! its pages and its natives), as soon as the server has it, on a stream of its own beside the
 //! request/answer one, on the same connection. Nothing is polled for.
-use crate::{CONNECT_TIMEOUT, Duplex, Error, VERSION, Wire, packet, parse_field, resource};
+use crate::{
+    CONNECT_TIMEOUT, Duplex, Error, VERSION, Wire, error::transport, packet, parse_field, resource,
+};
 use std::{
     io,
     sync::{Arc, mpsc},
@@ -41,13 +43,13 @@ struct Shared(Arc<romevi_quic::Stream>);
 
 impl io::Read for Shared {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        io::Read::read(&mut &*self.0, buffer)
+        io::Read::read(&mut &*self.0, buffer).map_err(transport)
     }
 }
 
 impl io::Write for Shared {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        io::Write::write(&mut &*self.0, bytes)
+        io::Write::write(&mut &*self.0, bytes).map_err(transport)
     }
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
@@ -68,7 +70,11 @@ impl Duplex for Shared {
 impl Listener {
     /// A new stream on the game's connection, asking for its seat's pushes.
     pub(crate) fn open(connection: &romevi_quic::Connection) -> Result<Self, Error> {
-        let stream = Arc::new(connection.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?);
+        let stream = Arc::new(
+            connection
+                .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
+                .map_err(transport)?,
+        );
         let closer = Arc::clone(&stream);
         Self::over(Wire::over(Shared(stream))?, move || closer.stop(0))
     }

@@ -127,7 +127,7 @@ fn another_version_and_a_full_server_are_refused() {
     let server = serve(2);
     let address = server.local_addr().unwrap();
     let quic = romevi_session::connect(address, Trust::Loopback).unwrap();
-    let mut wire = Wire::over(quic.open_bi(None).unwrap()).unwrap();
+    let mut wire = Wire::over(romevi_session::Stream::from(quic.open_bi(None).unwrap())).unwrap();
     wire.write(&format!("JOIN 16 {PLAYER_ROLE} old -")).unwrap();
     assert_eq!(wire.read().unwrap(), "ERROR version");
     let _a = Connection::join(address, "a", "").unwrap();
@@ -382,7 +382,10 @@ fn a_launcher_asks_signs_in_and_holds_its_lease_on_one_connection() {
     )
     .unwrap();
     let ask = |line: &str| {
-        let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap();
+        let mut wire = Wire::over(romevi_session::Stream::from(
+            quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
+        ))
+        .unwrap();
         wire.write(line).unwrap();
         (wire.read().unwrap(), wire)
     };
@@ -526,14 +529,20 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
     let stranger = romevi_session::connect(address, Trust::Loopback).unwrap();
     let open = |quic: &romevi_quic::Connection| {
         romevi_session::Files::over(
-            Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap(),
+            Wire::over(romevi_session::Stream::from(
+                quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
+            ))
+            .unwrap(),
         )
     };
     assert!(matches!(open(&stranger), Err(Error::Key)));
 
     // A game's control stream, by hand: page files are not asked for there any more.
     let quic = romevi_session::connect(address, Trust::Loopback).unwrap();
-    let mut control = Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap();
+    let mut control = Wire::over(romevi_session::Stream::from(
+        quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
+    ))
+    .unwrap();
     control
         .write(&format!("JOIN {VERSION} {PLAYER_ROLE} player -"))
         .unwrap();
@@ -549,7 +558,10 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
         ("FILES 16", "ERROR version"),
         ("FILES 18 x", "ERROR bad-frame"),
     ] {
-        let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap();
+        let mut wire = Wire::over(romevi_session::Stream::from(
+            quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
+        ))
+        .unwrap();
         wire.write(line).unwrap();
         assert_eq!(wire.read().unwrap(), answer);
     }
