@@ -1,15 +1,98 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::Shared; use romevi_quic::Close; use romevi_session::{Duplex, Error, PlayerId, Wire}; // B-c stub
-use serde_json::Value; use std::{collections::BTreeMap, sync::Mutex, time::Instant}; // B-c stub
-struct Lease { expires: Instant, bound: Option<PlayerId>, prompts: bool } // B-c §7.2 Lease
+//! The launcher's lease: while a player plays, their launcher keeps a lease open on an encrypted
+//! stream of its own and renews it. The game joins with the lease (`JOIN ... <ticket> <lease>`);
+//! when the lease ends (closed, expired, its stream lost, or the account banned) the game on it
+//! is closed with [`Close::Launcher`] and asks its launcher to join again.
+//!
+//! Each request is `LAUNCHER 1 <launcher key> <nonce> <sealed JSON>` and each answer
+//! `LEASE <nonce> <sealed JSON>` or `ERROR launcher`, sealed with a key derived as for `AUTH`
+//! (info `romevi-launcher-presence-1`).
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use chacha20poly1305::aead::Aead;
+use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+use romevi_quic::Close;
+use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
+use serde_json::{Value, json};
+
+use crate::Shared;
+
+/// How long a lease holds after it opened or was last renewed (the launcher pings every 2 s).
+const LIFE: Duration = Duration::from_secs(8);
+/// The most leases live at once.
+const MAX_LEASES: usize = 128;
+/// What every lease token starts with (`JOIN` tells a lease from a ticket by it).
+const TOKEN_FORM: &str = "l1.";
+/// The longest request taken, in bytes, once opened.
+const MAX_REQUEST: usize = 2048;
+/// The longest hex field taken.
+const MAX_HEX: usize = 6144;
+
+struct Lease {
+    /// The profile it was opened for; none for a launcher without a ticket.
+    profile: Option<u64>,
+    expires: Instant,
+    /// The player its game joined as.
+    bound: Option<PlayerId>,
+    /// The account was banned since it opened.
+    banned: bool,
+    /// Its launcher shows profile prompts.
+    prompts: bool,
+}
+
+impl Lease {
+    fn live(&self, now: Instant) -> bool {
+        !self.banned && self.expires > now
+    }
+}
+
 /// What a launcher that shows profile prompts says it has, opening its lease.
 pub(crate) const PROFILE_ASK: &str = "profile-ask";
-#[derive(Default)] pub(crate) struct Registry(Mutex<BTreeMap<String, Lease>>); // B-c §7.3 Registry
-impl Registry { // B-c stub
-    pub(super) fn issue(&self, profile: Option<u64>) -> Result<String, Error> { todo!("B-c §7.4 Registry::issue") }
-    pub(crate) fn valid(&self, token: &str, profile: Option<u64>) -> bool { todo!("B-c §7.5 valid") }
+
+/// The leases, by token.
+#[derive(Default)]
+pub(crate) struct Registry(Mutex<BTreeMap<String, Lease>>);
+
+impl Registry {
+    /// A new lease for `profile`, live for [`LIFE`].
+    pub(super) fn issue(&self, profile: Option<u64>) -> Result<String, Error> {
+        let mut leases = self.0.lock().map_err(|_| Error::Launcher)?;
+        let now = Instant::now();
+        leases.retain(|_, lease| lease.expires > now);
+        if leases.len() >= MAX_LEASES {
+            return Err(Error::Launcher);
+        }
+        let mut secret = [0u8; 32];
+        getrandom::fill(&mut secret).map_err(|_| Error::Launcher)?;
+        let token = format!("{TOKEN_FORM}{}", hex(&secret));
+        leases.insert(
+            token.clone(),
+            Lease {
+                profile,
+                expires: now + LIFE,
+                bound: None,
+                banned: false,
+                prompts: false,
+            },
+        );
+        Ok(token)
+    }
+
+    /// Whether the lease `token` is live and was opened for exactly `profile`.
+    pub(crate) fn valid(&self, token: &str, profile: Option<u64>) -> bool {
+        self.0.lock().is_ok_and(|leases| {
+            leases
+                .get(token)
+                .is_some_and(|lease| lease.live(Instant::now()) && lease.profile == profile)
+        })
+    }
+
     /// The lease's launcher shows profile prompts.
     fn allow_prompts(&self, token: &str) {
         if let Ok(mut leases) = self.0.lock()
@@ -30,10 +113,95 @@ impl Registry { // B-c stub
     fn bound(&self, token: &str) -> Option<PlayerId> {
         self.0.lock().ok()?.get(token)?.bound
     }
-    pub(crate) fn bind(&self, token: &str, id: PlayerId) -> Result<(), Error> { todo!("B-c §7.6 bind") }
-} // B-c stub
-impl Shared { // B-c stub
-    pub(super) fn authorize_profile(&self, profile: Option<u64>) -> Result<(), Error> { todo!("B-c §7.10 authorize_profile") }
+    /// The lease's game joined as `id`: one game a lease.
+    pub(crate) fn bind(&self, token: &str, id: PlayerId) -> Result<(), Error> {
+        let mut leases = self.0.lock().map_err(|_| Error::Launcher)?;
+        match leases.get_mut(token) {
+            Some(lease) if lease.live(Instant::now()) && lease.bound.is_none() => {
+                lease.bound = Some(id);
+                Ok(())
+            }
+            _ => Err(Error::Launcher),
+        }
+    }
+
+    /// Renew the lease `token` for another [`LIFE`].
+    fn ping(&self, token: &str) -> Result<(), Error> {
+        let mut leases = self.0.lock().map_err(|_| Error::Launcher)?;
+        let now = Instant::now();
+        let lease = leases
+            .get_mut(token)
+            .filter(|lease| lease.expires > now)
+            .ok_or(Error::Launcher)?;
+        if lease.banned {
+            return Err(Error::Banned);
+        }
+        lease.expires = now + LIFE;
+        Ok(())
+    }
+
+    /// The account `profile` was banned: its leases end now, and their next ping hears why.
+    pub(crate) fn revoke_profile(&self, profile: u64) {
+        match self.0.lock() {
+            Ok(mut leases) => leases
+                .values_mut()
+                .filter(|lease| lease.profile == Some(profile))
+                .for_each(|lease| lease.banned = true),
+            Err(error) => {
+                warn!(
+                    "admin",
+                    "revoking a banned player's launcher session failed: {error}"
+                );
+            }
+        }
+    }
+}
+
+/// A lease stream's hold on its lease: dropped (the stream closed the lease, ended, failed or
+/// was refused), the lease is gone at once.
+struct Owner<'a> {
+    registry: &'a Registry,
+    token: String,
+}
+
+impl Drop for Owner<'_> {
+    fn drop(&mut self) {
+        match self.registry.0.lock() {
+            Ok(mut leases) => {
+                leases.remove(&self.token);
+            }
+            Err(error) => debug!("player", "cleaning up launcher sessions failed: {error}"),
+        }
+    }
+}
+
+/// Where one lease stream is.
+struct Stream<'a> {
+    /// The launcher's key, from its first request: every later one must carry the same.
+    peer: Option<[u8; 32]>,
+    lease: Option<Owner<'a>>,
+    /// The last ping sequence taken.
+    sequence: u64,
+}
+
+impl Shared {
+    /// Whether `profile` (or a player without one) may play here.
+    pub(super) fn authorize_profile(&self, profile: Option<u64>) -> Result<(), Error> {
+        if let Some(profile) = profile
+            && let Some(accounts) = self.accounts.get()
+        {
+            match accounts.store().is_banned(profile) {
+                Err(_) => return Err(Error::Ticket),
+                Ok(true) => return Err(Error::Banned),
+                Ok(false) => {}
+            }
+        }
+        if self.account_only.load(Ordering::Acquire) && profile.is_none() {
+            return Err(Error::Ticket);
+        }
+        Ok(())
+    }
+
     /// A launcher's lease stream, from its first line to its end. When the lease ends (closed,
     /// expired, or its stream lost), the game on it is closed with [`Close::Launcher`]: it asks
     /// its launcher to join again.
@@ -66,7 +234,140 @@ impl Shared { // B-c stub
             self.hang_up(connection, Close::Launcher);
         }
     }
-    fn lease_stream<S: Duplex>(&self, wire: Wire<S>, first: &str, opened: &mut Option<String>) -> Result<(), Error> { todo!("B-c §7.11 lease_stream") }
+    /// One launcher stream, from its first line (`first`) to its end. Each answer is written
+    /// before the next request is read. A refusal is the plain `ERROR launcher` and ends the
+    /// stream; so does the end of the stream's lease. `opened` is the lease once it opened.
+    fn lease_stream<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        first: &str,
+        opened: &mut Option<String>,
+    ) -> Result<(), Error> {
+        let mut stream = Stream {
+            peer: None,
+            lease: None,
+            sequence: 0,
+        };
+        let mut line = first.to_owned();
+        loop {
+            let Ok(answer) = self.lease_answer(&line, &mut stream, opened) else {
+                return wire.write("ERROR launcher");
+            };
+            wire.write(&answer)?;
+            if stream.lease.is_none() {
+                return Ok(());
+            }
+            line = wire.read()?;
+        }
+    }
+
+    /// The sealed answer to one request line; `Err` is a refusal.
+    fn lease_answer<'a>(
+        &'a self,
+        line: &str,
+        stream: &mut Stream<'a>,
+        opened: &mut Option<String>,
+    ) -> Result<String, Error> {
+        let (theirs, cipher, request) = self.open_launcher(line)?;
+        if *stream.peer.get_or_insert(theirs) != theirs {
+            return Err(Error::Launcher);
+        }
+        let reply = match request["op"].as_str() {
+            Some("open") if stream.lease.is_none() => self.open_lease(&request, stream, opened)?,
+            Some("ping") => {
+                let sequence = request["sequence"]
+                    .as_u64()
+                    .filter(|sequence| *sequence > stream.sequence)
+                    .ok_or(Error::Launcher)?;
+                let token = &stream.lease.as_ref().ok_or(Error::Launcher)?.token;
+                match self.launchers.ping(token) {
+                    Ok(()) => {
+                        stream.sequence = sequence;
+                        let mut reply = json!({ "sequence": sequence, "ttl_ms": ttl_ms() });
+                        self.lease_news(token, &mut reply);
+                        reply
+                    }
+                    // The stream stays open: every later ping hears the same.
+                    Err(Error::Banned) => banned(),
+                    Err(error) => return Err(error),
+                }
+            }
+            Some("close") if stream.lease.is_some() => {
+                stream.lease = None;
+                json!({ "closed": true })
+            }
+            _ => return Err(Error::Launcher),
+        };
+        seal(&cipher, &reply)
+    }
+
+    /// `open`: a lease for the ticket's profile, or for a launcher that knows the join key.
+    fn open_lease<'a>(
+        &'a self,
+        request: &Value,
+        stream: &mut Stream<'a>,
+        opened: &mut Option<String>,
+    ) -> Result<Value, Error> {
+        let ticket = request["ticket"]
+            .as_str()
+            .filter(|ticket| !ticket.is_empty());
+        let allowed = self.signed_in(ticket).and_then(|signed| {
+            let profile = signed.map(|(profile, ..)| profile);
+            self.authorize_profile(profile).map(|()| profile)
+        });
+        let profile = match allowed {
+            Ok(profile) => profile,
+            // Told as such (the launcher says so), and the stream ends with no lease open.
+            Err(Error::Banned) => return Ok(banned()),
+            Err(error) => return Err(error),
+        };
+        if profile.is_none() {
+            let key = request["key"].as_str().unwrap_or_default();
+            if self.key.is_empty() || !crate::key_matches(&self.key, key) {
+                return Err(Error::Launcher);
+            }
+        }
+        let token = self.launchers.issue(profile)?;
+        stream.lease = Some(Owner {
+            registry: &self.launchers,
+            token: token.clone(),
+        });
+        let features = request["features"].as_array();
+        if features.is_some_and(|list| list.iter().any(|f| f.as_str() == Some(PROFILE_ASK))) {
+            self.launchers.allow_prompts(&token);
+        }
+        *opened = Some(token.clone());
+        Ok(json!({
+            "lease": token,
+            "ttl_ms": ttl_ms(),
+            "protocol": VERSION.parse::<u64>().unwrap_or(0),
+        }))
+    }
+
+    /// A request line opened: the launcher's key, the stream's cipher, and the request.
+    fn open_launcher(&self, line: &str) -> Result<([u8; 32], ChaCha20Poly1305, Value), Error> {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let ["LAUNCHER", "1", theirs, nonce, sealed] = fields[..] else {
+            return Err(Error::Launcher);
+        };
+        let theirs: [u8; 32] = decode(theirs)?.try_into().map_err(|_| Error::Launcher)?;
+        let nonce: [u8; 12] = decode(nonce)?.try_into().map_err(|_| Error::Launcher)?;
+        let sealed = decode(sealed)?;
+        let cipher = self
+            .accounts
+            .get()
+            .ok_or(Error::Launcher)?
+            .launcher_cipher(theirs)?;
+        let clear = cipher
+            .decrypt(Nonce::from_slice(&nonce), sealed.as_slice())
+            .map_err(|_| Error::Launcher)?;
+        if clear.len() > MAX_REQUEST {
+            return Err(Error::Launcher);
+        }
+        let request = serde_json::from_slice(&clear).map_err(|_| Error::Launcher)?;
+        Ok((theirs, cipher, request))
+    }
+
     /// What the launcher shows on the player's Discord (its discord.rs): the player count, the
     /// slots, and the presence the resources set for the lease's player. For a launcher that
     /// shows profile prompts, the portal's requests its player is being asked about now
@@ -92,11 +393,55 @@ impl Shared { // B-c stub
             reply["presence"] = presence;
         }
     }
-} // B-c stub
-fn hex(bytes: &[u8]) -> String { todo!("B-c §7.14 hex") }
-fn decode(text: &str) -> Result<Vec<u8>, Error> { todo!("B-c §7.15 decode") }
-#[cfg(test)] mod tests { // B-c stub
-    use super::*; use chacha20poly1305::{aead::Aead, ChaCha20Poly1305, Nonce}; // B-c stub
+}
+
+/// The lease's life as the launcher is told it.
+fn ttl_ms() -> u64 {
+    LIFE.as_millis() as u64
+}
+
+/// The reply that tells a launcher its account is banned here.
+fn banned() -> Value {
+    json!({ "error": "banned" })
+}
+
+/// `reply` sealed under a fresh nonce: the `LEASE` line.
+fn seal(cipher: &ChaCha20Poly1305, reply: &Value) -> Result<String, Error> {
+    let mut nonce = [0u8; 12];
+    getrandom::fill(&mut nonce).map_err(|_| Error::Launcher)?;
+    let sealed = cipher
+        .encrypt(Nonce::from_slice(&nonce), reply.to_string().as_bytes())
+        .map_err(|_| Error::Launcher)?;
+    Ok(format!("LEASE {} {}", hex(&nonce), hex(&sealed)))
+}
+
+/// Lowercase hex.
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Hex (either case) to bytes.
+fn decode(text: &str) -> Result<Vec<u8>, Error> {
+    if text.len() > MAX_HEX || !text.len().is_multiple_of(2) {
+        return Err(Error::Launcher);
+    }
+    let (pairs, _) = text.as_bytes().as_chunks::<2>();
+    pairs
+        .iter()
+        .map(|&[high, low]| {
+            let (high, low) = digit(high).zip(digit(low)).ok_or(Error::Launcher)?;
+            Ok((high << 4) | low)
+        })
+        .collect()
+}
+
+fn digit(byte: u8) -> Option<u8> {
+    char::from(byte).to_digit(16).map(|value| value as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
     use romevi_session::VERSION;
     fn account_server(store: crate::accounts::Store) -> crate::Server {
         let server = crate::Server::bind_accounts(crate::ServerOptions {
@@ -110,7 +455,7 @@ fn decode(text: &str) -> Result<Vec<u8>, Error> { todo!("B-c §7.15 decode") }
         );
         server
     }
-    #[test] // B-c stub
+    #[test]
     fn a_ping_tells_the_launcher_the_count_and_its_players_presence() {
         let server = account_server(crate::accounts::Store::in_memory());
         let token = server.shared.launchers.issue(Some(7)).unwrap();
@@ -289,4 +634,280 @@ fn decode(text: &str) -> Result<Vec<u8>, Error> { todo!("B-c §7.15 decode") }
         new.call(serde_json::json!({ "op": "close" }));
         old.call(serde_json::json!({ "op": "close" }));
     }
-} // B-c stub
+
+    impl LeaseClient {
+        /// The answer line to `request` as it came, sealed or not.
+        fn raw(&mut self, request: Value) -> String {
+            use std::io::{BufRead, Write};
+            let nonce = [5u8; 12];
+            let body = self
+                .cipher
+                .encrypt(Nonce::from_slice(&nonce), request.to_string().as_bytes())
+                .unwrap();
+            let frame = format!(
+                "LAUNCHER 1 {} {} {}\n",
+                hex(&self.ours),
+                hex(&nonce),
+                hex(&body)
+            );
+            self.stream.get_mut().write_all(frame.as_bytes()).unwrap();
+            let mut answer = String::new();
+            self.stream.read_line(&mut answer).unwrap();
+            answer.trim_end().to_owned()
+        }
+    }
+
+    /// An account server with one signed-in profile for each name: its id and a ticket.
+    fn players_server(names: &[&str]) -> (crate::Server, Vec<(u64, String)>) {
+        let store = crate::accounts::Store::in_memory();
+        let key = store.ticket_key().unwrap();
+        let players = names
+            .iter()
+            .map(|name| {
+                let profile = store.sign_in(&format!("account-{name}"), name, 1).unwrap();
+                (profile.id, key.issue(profile.id, u64::MAX / 2))
+            })
+            .collect();
+        (account_server(store), players)
+    }
+
+    fn set_expiry(registry: &Registry, token: &str, expires: Instant) {
+        registry.0.lock().unwrap().get_mut(token).unwrap().expires = expires;
+    }
+
+    fn a_second_ago() -> Instant {
+        Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("a clock a second old")
+    }
+
+    #[test]
+    fn a_ban_ends_that_accounts_leases_only() {
+        let registry = Registry::default();
+        let (seven, eight) = (
+            registry.issue(Some(7)).unwrap(),
+            registry.issue(Some(8)).unwrap(),
+        );
+        registry.revoke_profile(7);
+        assert!(!registry.valid(&seven, Some(7)));
+        assert!(matches!(registry.ping(&seven), Err(Error::Banned)));
+        assert!(registry.valid(&eight, Some(8)));
+        assert!(registry.ping(&eight).is_ok());
+    }
+
+    #[test]
+    fn account_access_needs_a_real_profile_and_a_live_lease() {
+        let (server, players) = players_server(&["testplayer"]);
+        let shared = &server.shared;
+        let (profile, ticket) = &players[0];
+        assert!(matches!(
+            shared.join(&format!("JOIN {VERSION} guest testplayer -")),
+            Err(Error::Ticket)
+        ));
+        assert!(matches!(
+            shared.join(&format!("JOIN {VERSION} guest testplayer - {ticket}")),
+            Err(Error::Launcher)
+        ));
+        assert!(shared.authorize_profile(Some(*profile)).is_ok());
+        assert!(matches!(shared.authorize_profile(None), Err(Error::Ticket)));
+        let lease = shared.launchers.issue(Some(*profile)).unwrap();
+        // Joined, and the game's stream gone at once (the member dropped).
+        let _ = shared
+            .join(&format!(
+                "JOIN {VERSION} guest testplayer - {ticket} {lease}"
+            ))
+            .expect("joined with a ticket and a lease");
+        shared.launchers.0.lock().unwrap().remove(&lease);
+        let lease = shared.launchers.issue(Some(*profile)).unwrap();
+        assert!(
+            shared
+                .join(&format!(
+                    "JOIN {VERSION} guest testplayer - {ticket} {lease}"
+                ))
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn a_game_whose_lease_ended_joins_again_with_a_new_one() {
+        let (server, players) = players_server(&["returning"]);
+        server.require_launcher();
+        let shared = &server.shared;
+        let (profile, ticket) = &players[0];
+        let lease = shared.launchers.issue(Some(*profile)).unwrap();
+        // Joined, and the game's stream gone at once (the member dropped).
+        let (_, token) = shared
+            .join(&format!(
+                "JOIN {VERSION} guest returning - {ticket} {lease}"
+            ))
+            .expect("joined");
+        shared.launchers.0.lock().unwrap().remove(&lease);
+        assert!(matches!(
+            shared.resume(&format!("RESUME {VERSION} {token}")),
+            Err(Error::Key)
+        ));
+        let lease = shared.launchers.issue(Some(*profile)).unwrap();
+        assert!(
+            shared
+                .join(&format!(
+                    "JOIN {VERSION} guest returning - {ticket} {lease}"
+                ))
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn every_player_joins_alike_and_no_one_hosts() {
+        let names = ["first", "second"];
+        let (server, players) = players_server(&names);
+        let shared = &server.shared;
+        let leases: Vec<String> = players
+            .iter()
+            .map(|(profile, _)| shared.launchers.issue(Some(*profile)).unwrap())
+            .collect();
+        assert!(matches!(
+            shared.join(&format!(
+                "JOIN {VERSION} host first - {} {}",
+                players[0].1, leases[0]
+            )),
+            Err(Error::BadFrame)
+        ));
+        let members: Vec<_> = names
+            .iter()
+            .zip(&players)
+            .zip(&leases)
+            .map(|((name, (_, ticket)), lease)| {
+                shared
+                    .join(&format!("JOIN {VERSION} guest {name} - {ticket} {lease}"))
+                    .expect("joined as a guest")
+                    .0
+            })
+            .collect();
+        assert_ne!(members[0].id, members[1].id);
+    }
+
+    #[test]
+    fn a_lease_is_bound_to_its_profile() {
+        let registry = Registry::default();
+        let token = registry.issue(Some(7)).unwrap();
+        assert!(token.starts_with("l1."));
+        assert_eq!(token.len(), 3 + 64);
+        assert!(registry.valid(&token, Some(7)));
+        assert!(!registry.valid(&token, Some(8)));
+        assert!(!registry.valid(&token, None));
+        let anonymous = registry.issue(None).unwrap();
+        assert!(registry.valid(&anonymous, None));
+        assert!(!registry.valid(&anonymous, Some(7)));
+        assert!(!registry.valid("l1.unknown", None));
+    }
+
+    #[test]
+    fn a_closed_launchers_lease_is_gone() {
+        let registry = Registry::default();
+        let token = registry.issue(Some(7)).unwrap();
+        let owner = Owner {
+            registry: &registry,
+            token: token.clone(),
+        };
+        assert!(registry.valid(&token, Some(7)));
+        drop(owner);
+        assert!(!registry.valid(&token, Some(7)));
+        assert!(registry.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_expired_lease_cannot_be_renewed() {
+        let registry = Registry::default();
+        let token = registry.issue(Some(7)).unwrap();
+        assert!(registry.ping(&token).is_ok());
+        set_expiry(&registry, &token, a_second_ago());
+        assert!(!registry.valid(&token, Some(7)));
+        assert!(matches!(registry.ping(&token), Err(Error::Launcher)));
+        assert!(matches!(
+            registry.bind(&token, PlayerId::new(1)),
+            Err(Error::Launcher)
+        ));
+    }
+
+    #[test]
+    fn at_most_128_leases_live_at_once() {
+        let registry = Registry::default();
+        let tokens: Vec<String> = (0..128).map(|n| registry.issue(Some(n)).unwrap()).collect();
+        assert!(matches!(registry.issue(Some(999)), Err(Error::Launcher)));
+        // An expired one no longer counts.
+        set_expiry(&registry, &tokens[0], a_second_ago());
+        assert!(registry.issue(Some(999)).is_ok());
+        assert!(matches!(registry.issue(Some(1000)), Err(Error::Launcher)));
+    }
+
+    #[test]
+    fn a_lease_carries_one_game() {
+        let registry = Registry::default();
+        let token = registry.issue(Some(7)).unwrap();
+        assert!(registry.bind(&token, PlayerId::new(4)).is_ok());
+        assert!(matches!(
+            registry.bind(&token, PlayerId::new(5)),
+            Err(Error::Launcher)
+        ));
+        assert_eq!(registry.bound(&token), Some(PlayerId::new(4)));
+        assert!(matches!(
+            registry.bind("l1.unknown", PlayerId::new(6)),
+            Err(Error::Launcher)
+        ));
+    }
+
+    #[test]
+    fn hex_reads_back_in_either_case_and_bad_hex_is_refused() {
+        assert_eq!(hex(&[0, 0xab, 0x7f]), "00ab7f");
+        assert_eq!(decode("00AB7f").unwrap(), [0, 0xab, 0x7f]);
+        for bad in ["0", "zz", "é", &"00".repeat(3073)] {
+            assert!(matches!(decode(bad), Err(Error::Launcher)), "{bad}");
+        }
+        assert_eq!(decode(&"00".repeat(3072)).unwrap().len(), 3072);
+    }
+
+    #[test]
+    fn a_ping_must_count_up_or_the_stream_ends() {
+        let (server, players) = players_server(&["pinger"]);
+        let (profile, ticket) = players[0].clone();
+        let key = server.shared.accounts.get().unwrap().public_key();
+        server.serve_in_background();
+        let mut launcher = LeaseClient::connect(server.local_addr().unwrap(), &key, 3);
+        let opened = launcher.call(json!({ "op": "open", "ticket": ticket }));
+        assert_eq!(opened["ttl_ms"], 8000);
+        assert_eq!(opened["protocol"], VERSION.parse::<u64>().unwrap());
+        let token = opened["lease"].as_str().unwrap().to_owned();
+        assert!(server.shared.launchers.valid(&token, Some(profile)));
+        let ping = launcher.call(json!({ "op": "ping", "sequence": 1 }));
+        assert_eq!(ping["sequence"], 1);
+        assert_eq!(ping["ttl_ms"], 8000);
+        assert_eq!(
+            launcher.raw(json!({ "op": "ping", "sequence": 1 })),
+            "ERROR launcher"
+        );
+        // The stream ended, and its lease with it.
+        let until = Instant::now() + Duration::from_secs(2);
+        while server.shared.launchers.valid(&token, Some(profile)) {
+            assert!(Instant::now() < until, "the lease outlived its stream");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn a_banned_accounts_launcher_is_told_so() {
+        let (server, players) = players_server(&["outlaw"]);
+        let (profile, ticket) = players[0].clone();
+        let accounts = server.shared.accounts.get().unwrap();
+        let reason = crate::accounts::moderation::Reason::parse("cheating").unwrap();
+        accounts
+            .store()
+            .ban_account(profile, 0, &reason, 1)
+            .unwrap();
+        let key = accounts.public_key();
+        server.serve_in_background();
+        let mut launcher = LeaseClient::connect(server.local_addr().unwrap(), &key, 4);
+        let reply = launcher.call(json!({ "op": "open", "ticket": ticket }));
+        assert_eq!(reply, json!({ "error": "banned" }));
+        assert!(server.shared.launchers.0.lock().unwrap().is_empty());
+    }
+}
