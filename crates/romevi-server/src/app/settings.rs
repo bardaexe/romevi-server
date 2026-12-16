@@ -1,0 +1,105 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What the world's rules are given of the owner's settings (the convars), read for each call.
+use std::time::Duration;
+
+use crate::app::Hub;
+use crate::world::buckets::DEFAULT_IDLE;
+use crate::world::entities::{self, limits::Limits};
+use crate::world::fights;
+use crate::world::rules::blasts::Timing;
+use crate::world::rules::peds::ResourceLimits;
+use crate::world::streets::{
+    DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
+};
+
+impl Hub {
+    /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
+    pub(crate) fn rewind_window(&self) -> u32 {
+        self.convars
+            .read()
+            .ok()
+            .and_then(|convars| convars.get("hit_rewind_ms")?.trim().parse::<u32>().ok())
+            .map_or(fights::DEFAULT_REWIND_MS, |ms| {
+                ms.min(fights::MAX_REWIND_MS)
+            })
+    }
+
+    /// When a blast is judged: now, and the hit-rewind window a burn's history is read with.
+    pub(crate) fn blast_timing(&self) -> Timing {
+        Timing {
+            moment: self.moment(),
+            window: self.rewind_window(),
+        }
+    }
+
+    /// A time the owner sets in seconds with convar `name` (0: for ever), `default` when not
+    /// set.
+    pub(crate) fn seconds(&self, name: &str, default: Duration) -> Option<Duration> {
+        let set = self
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| convars.get(name)?.trim().parse::<u64>().ok());
+        match set {
+            Some(0) => None,
+            Some(seconds) => Some(Duration::from_secs(seconds)),
+            None => Some(default),
+        }
+    }
+
+    /// How long an abandoned vehicle stays (`vehicle_abandon_seconds`, 600 when not set) and a
+    /// dead ped (`ped_dead_remove_seconds`, 60); 0 for ever.
+    pub(crate) fn lifetimes(&self) -> entities::Lifetimes {
+        entities::Lifetimes {
+            abandon: self.seconds("vehicle_abandon_seconds", entities::DEFAULT_ABANDON),
+            dead: self.seconds("ped_dead_remove_seconds", entities::DEFAULT_DEAD),
+            streets: self.street_limits(),
+        }
+    }
+
+    /// How many entities, and peds, one resource may have in the world:
+    /// `resource_entity_limit` and `resource_ped_limit`.
+    pub(crate) fn resource_limits(&self) -> ResourceLimits {
+        let read = |name: &str| {
+            self.convars
+                .read()
+                .ok()
+                .and_then(|convars| convars.get(name)?.trim().parse::<usize>().ok())
+        };
+        ResourceLimits {
+            entities: read("resource_entity_limit").unwrap_or(entities::DEFAULT_RESOURCE_LIMIT),
+            peds: read("resource_ped_limit").unwrap_or(entities::DEFAULT_RESOURCE_PEDS),
+        }
+    }
+
+    /// How full the streets may be: the owner's limits, scaled by the population they set.
+    pub(crate) fn street_limits(&self) -> Limits {
+        let world = self.world_settings();
+        let read = |name: &str, default: u16| {
+            self.convars
+                .read()
+                .ok()
+                .and_then(|convars| convars.get(name)?.trim().parse::<u16>().ok())
+                .unwrap_or(default)
+        };
+        let scaled = |n: u16, by: f32| (f32::from(n) * by).round() as u16;
+        Limits {
+            cell_peds: scaled(read("street_cell_peds", DEFAULT_CELL_PEDS), world.crowd),
+            cell_vehicles: scaled(
+                read("street_cell_vehicles", DEFAULT_CELL_VEHICLES),
+                world.traffic,
+            ),
+            player_peds: read("street_player_peds", DEFAULT_PLAYER_PEDS),
+            player_vehicles: read("street_player_vehicles", DEFAULT_PLAYER_VEHICLES),
+            closed: false,
+        }
+    }
+
+    /// How long a bucket nobody is in stays open: `routing_bucket_idle_seconds`, 300 when not
+    /// set; none (0) for ever.
+    pub(crate) fn bucket_idle(&self) -> Option<Duration> {
+        self.seconds("routing_bucket_idle_seconds", DEFAULT_IDLE)
+    }
+}

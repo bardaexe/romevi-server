@@ -12,6 +12,7 @@ use romevi_session::{Connection, DRIVER, PlayerId, Pushed, Transform, Update};
 use serde_json::{Value, json};
 
 use super::*;
+use crate::world::buckets::DEFAULT_IDLE;
 use crate::world::decisions::Decisions;
 use crate::{Server, ServerOptions};
 

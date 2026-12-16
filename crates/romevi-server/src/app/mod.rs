@@ -3,15 +3,20 @@
 
 //! The composition root: the server, what every thread shares and the lobby. `ops` holds the
 //! hub's operations that become the world's rules later.
+mod buckets;
 pub(crate) mod catalog;
 mod dispatch;
 mod entities;
 pub(crate) mod hub;
 pub(crate) mod lobby;
-pub(crate) mod ops;
+pub(crate) mod money;
 mod questions;
 pub(crate) mod server;
+mod settings;
 mod sync;
+
+#[cfg(test)]
+mod tests;
 pub(crate) use crate::world::roster::Requester;
 pub(crate) use hub::Hub;
 pub(crate) use lobby::{Lobby, Seat, SeatLink};

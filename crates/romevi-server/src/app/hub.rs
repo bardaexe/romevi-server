@@ -33,7 +33,7 @@ pub(crate) struct Hub {
     /// The world database, once set.
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
-    pub(crate) money: std::sync::OnceLock<crate::app::ops::money::Store>,
+    pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// Every seat needs a live launcher lease. Never turned off once on.
     pub(crate) require_launcher: AtomicBool,
     /// The launchers' leases.

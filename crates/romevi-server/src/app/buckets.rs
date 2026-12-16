@@ -4,13 +4,12 @@
 //! Routing buckets, the server's side (`world::buckets` and `world::routing` hold the rules, and
 //! the `World` methods in `world::rules::buckets` decide): each call is given bucket 0's sky,
 //! which the world database keeps, and the time.
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 
 use crate::app::Hub;
-use crate::world::buckets::DEFAULT_IDLE;
 use crate::world::entities::Refusal;
 use crate::world::routing::{Lockdown, Place, Sky};
 
@@ -21,12 +20,6 @@ impl Hub {
         self.world_store
             .get()
             .map_or(Sky::NOON, |store| store.sky(wall))
-    }
-
-    /// How long a bucket nobody is in stays open: `routing_bucket_idle_seconds`, 300 when not
-    /// set; none (0) for ever.
-    pub(crate) fn bucket_idle(&self) -> Option<Duration> {
-        self.seconds("routing_bucket_idle_seconds", DEFAULT_IDLE)
     }
 
     /// Bucket 0's sky and the time: what a bucket's rule is given.

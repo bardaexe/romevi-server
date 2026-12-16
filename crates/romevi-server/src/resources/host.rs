@@ -1571,7 +1571,7 @@ impl Host {
         );
         let args: Vec<&str> = command.split_whitespace().skip(1).collect();
         info!("command", "{by} ran {command}");
-        let answer = crate::app::ops::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
+        let answer = crate::app::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
         self.reply(source, &answer);
     }
 

@@ -161,7 +161,7 @@ impl Server {
         if self.shared.world_store.set(world).is_err() {
             anyhow::bail!("the shared world is already configured");
         }
-        let money = crate::app::ops::money::Store::open(path)?;
+        let money = crate::app::money::Store::open(path)?;
         if self.shared.money.set(money).is_err() {
             anyhow::bail!("the money store is already configured");
         }
