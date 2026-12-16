@@ -433,7 +433,7 @@ pub(crate) fn environment(game: &crate::game::Game) {
     }
     // The streets, every frame: these natives last one frame. A routing bucket the server says
     // has no population spawns none, whatever the settings say.
-    let (crowd, traffic) = if crate::streets::empty() {
+    let (crowd, traffic) = if crate::world::streets::empty() {
         (0.0, 0.0)
     } else {
         world.population()

@@ -3,7 +3,7 @@
 
 //! The game's own population, read from its pools (`romevi_game::pools`): every live vehicle and
 //! ped, with no native called and no game lock taken. The shared streets find their population
-//! here (`crate::streets`).
+//! here (`crate::world::streets`).
 //!
 //! A census that does not add up (the pool's count against the slots marked in use, the kind
 //! and handle each entity holds) is not trusted: nothing is done with it, and the log says why,

@@ -86,7 +86,7 @@ pub(super) fn publish(peds: &Peds) {
 }
 
 /// A pedestrian of this game's own population the server took for the shared streets (phase 5,
-/// `crate::streets`): it becomes the copy of shared ped `id`. When a copy was already being made
+/// `crate::world::streets`): it becomes the copy of shared ped `id`. When a copy was already being made
 /// for it, the game's own pedestrian goes instead. False: it went.
 pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     let Ok(mut peds) = PEDS.lock() else {

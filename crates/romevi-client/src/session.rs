@@ -456,7 +456,7 @@ impl Session {
                     crate::world::vehicles::clear();
                     crate::world::peds::clear();
                     crate::world::objects::clear();
-                    crate::streets::clear();
+                    crate::world::streets::clear();
                     crate::ui::clear();
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
@@ -611,7 +611,7 @@ fn turn(
         // Another world: what the game brought into the old bucket's stays there.
         tracing::info!("in routing bucket {to} now");
         crate::world::vehicles::moved();
-        crate::streets::moved();
+        crate::world::streets::moved();
     }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
     let before = romevi_session::features::current();
@@ -627,7 +627,7 @@ fn turn(
     crate::world::vehicles::orders(events);
     crate::world::peds::orders(events);
     crate::world::objects::orders(events);
-    crate::streets::orders(events);
+    crate::world::streets::orders(events);
     crate::blasts::orders(events);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
@@ -645,7 +645,7 @@ fn turn(
     let mut asked = crate::world::vehicles::requests();
     asked.extend(crate::world::peds::requests());
     asked.extend(crate::world::objects::requests());
-    asked.extend(crate::streets::requests());
+    asked.extend(crate::world::streets::requests());
     // What the player did with the game's UI for resources.
     asked.extend(crate::ui::requests());
     if !asked.is_empty() {

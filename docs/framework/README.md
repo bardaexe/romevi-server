@@ -309,7 +309,7 @@ hiding pickups.
 
 ## Shared streets
 
-Phase 5 (`romevi-client/src/streets.rs`, `census.rs`; `romevi-game/src/entities/pools.rs`; the server's
+Phase 5 (`romevi-client/src/world/streets/`, `game/census.rs`; `romevi-game/src/entities/pools.rs`; the server's
 `world/streets/`). The game's own population fills the streets, and the server shares it: two
 players together see one crowd.
 

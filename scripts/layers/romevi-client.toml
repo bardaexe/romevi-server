@@ -44,7 +44,6 @@ profile_prompt = "pages/profile_prompt"
 reconnect = "net/reconnect"
 scripts = "ingame/scripts"
 session = "net/session"
-streets = "world/streets"
 telemetry = "net/telemetry"
 ui = "gameui"
 

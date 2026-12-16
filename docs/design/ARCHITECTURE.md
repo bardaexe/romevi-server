@@ -272,6 +272,15 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/objects.rs` (`OPENED`, `DOOR_NEAR`, `DOOR_SEARCH`, `distance`, `door`) | `romevi-client/src/world/objects/doors.rs` |
 | `romevi-client/src/objects.rs` (`REACH`, `CLAIM_AGAIN`, `tick`, `advance`) | `romevi-client/src/world/objects/tick.rs` |
 | `romevi-client/src/objects.rs` (tests) | `romevi-client/src/world/objects/tests.rs` |
+| `romevi-client/src/streets.rs` (module doc) | `romevi-client/src/world/streets/mod.rs` (`crate::world::streets::{tick, orders, requests, clear, moved, empty}`) |
+| `romevi-client/src/streets.rs` (`STREETS`, `ANSWER`, `APPEARANCE`, `KEPT`, `Order`, `read`, `orders`, `empty`, `requests`, `clear`, `moved`, `forget_bucket`) | `romevi-client/src/world/streets/orders.rs` |
+| `romevi-client/src/streets.rs` (`handle_value`, `Proposed`, `Deleting`, `Deletions`, `Streets`, `Dressing`, `STATE`, `cell_of`, `distance`, `guid`) | `romevi-client/src/world/streets/state.rs` |
+| `romevi-client/src/streets.rs` (`LISTED_WITHIN`, `KEEP_OWN`, `MAKING_REACH`, `tick`, `Census`, `forget_gone`, `framework_known`, `making`, `near_making`, `Framework`) | `romevi-client/src/world/streets/tick.rs` |
+| `romevi-client/src/streets.rs` (`CHECK_DELETION`, `Next`, `second_try`, `delete`, `check_deletions`, `deletes`) | `romevi-client/src/world/streets/deletions.rs` |
+| `romevi-client/src/streets.rs` (`ASK_AGAIN`, `appearance`, `dress`, `put_on`) | `romevi-client/src/world/streets/appearance.rs` |
+| `romevi-client/src/streets.rs` (`REACH`, `Look`, `Occupant`) | `romevi-client/src/world/streets/look.rs` |
+| `romevi-client/src/streets.rs` (`WANDER_SPEED`, `WANDER_STYLE`, `answered`, `drive`, `dealt`) | `romevi-client/src/world/streets/answers.rs` |
+| `romevi-client/src/streets.rs` (tests) | `romevi-client/src/world/streets/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

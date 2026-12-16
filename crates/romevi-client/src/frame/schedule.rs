@@ -60,7 +60,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The game's own population, read from its pools.
     let population = crate::game::census::tick(&game, session.in_world(), reading.as_ref());
     // The streets first: what this game's population gave is adopted before copies are made.
-    crate::streets::tick(
+    crate::world::streets::tick(
         &game,
         me,
         session.in_world(),

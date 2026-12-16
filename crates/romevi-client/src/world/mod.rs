@@ -9,6 +9,7 @@ pub(crate) mod others;
 pub(crate) mod peds;
 pub(crate) mod registry;
 pub(crate) mod spawn;
+pub(crate) mod streets;
 pub(crate) mod vehicles;
 
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).

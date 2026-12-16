@@ -167,30 +167,6 @@ size = 74
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "file"
-size = 1028
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "fn discover"
-size = 94
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "fn propose"
-size = 71
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "fn tick"
-size = 135
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/telemetry.rs"
 what = "file"
 size = 779
@@ -236,6 +212,24 @@ reason = "today"
 path = "crates/romevi-client/src/world/spawn.rs"
 what = "fn environment"
 size = 86
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/streets/look.rs"
+what = "fn discover"
+size = 94
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/streets/look.rs"
+what = "fn propose"
+size = 71
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/streets/tick.rs"
+what = "fn tick"
+size = 135
 reason = "today"
 
 [[exception]]

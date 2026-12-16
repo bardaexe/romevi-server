@@ -24,7 +24,6 @@ mod prompts;
 mod reconnect;
 mod scripts;
 pub mod session;
-mod streets;
 mod telemetry;
 mod ui;
 mod world;

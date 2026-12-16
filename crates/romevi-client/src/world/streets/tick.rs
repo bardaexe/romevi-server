@@ -1,0 +1,266 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The streets' frame: answers taken up, the accepted adopted, and this game's population dealt
+//! with at each census.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::time::{Duration, Instant};
+
+use romevi_game::pools;
+use romevi_session::PlayerId;
+use romevi_session::entity::{self, EntityId, Kind};
+use romevi_session::packet::ToServer;
+
+use crate::game::Game;
+use crate::game::census::Population;
+use crate::game::local::Reading;
+use crate::telemetry::{self, Entity, Record, decision};
+use crate::world::registry;
+
+use super::answers::{answered, dealt, drive};
+use super::appearance::dress;
+use super::deletions::{check_deletions, delete};
+use super::look::Look;
+use super::orders::Order;
+use super::state::{STATE, Streets, distance, guid};
+
+/// An accepted one the views do not list within this is let go.
+pub(super) const LISTED_WITHIN: Duration = Duration::from_secs(2);
+
+/// A refused one is not proposed again for this long.
+pub(super) const KEEP_OWN: Duration = Duration::from_secs(30);
+
+/// Nothing this near (over the ground) a stand-in or copy being made is swept or deleted: the
+/// game may already have its entity, and it is not the framework's yet.
+pub(super) const MAKING_REACH: f32 = 5.0;
+
+/// Once a frame, before the copies are made: answers taken up, this game's population dealt
+/// with when a census was taken (`population`), street drivers given their drive. `entities`
+/// are the shared ones near the player.
+pub(crate) fn tick(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    reading: Option<&Reading>,
+    population: Option<&Population>,
+) {
+    let Ok(mut guard) = STATE.lock() else {
+        return;
+    };
+    let streets = &mut *guard;
+    if !shown || streets.reset {
+        let orders = std::mem::take(&mut streets.orders);
+        *streets = Streets {
+            orders: if streets.reset {
+                VecDeque::new()
+            } else {
+                orders
+            },
+            ..Streets::default()
+        };
+        if !shown {
+            return;
+        }
+    }
+    let now = Instant::now();
+    while let Some(order) = streets.orders.pop_front() {
+        match order {
+            Order::Cells {
+                on,
+                empty,
+                size,
+                cells,
+            } => {
+                telemetry::record(Record::Decision {
+                    decision: decision::STREET_CELLS,
+                    entity: Entity::None,
+                    weapon: 0,
+                    value: cells.len() as f32,
+                    code: u32::from(on),
+                });
+                (streets.on, streets.empty, streets.size, streets.cells) = (on, empty, size, cells);
+            }
+            Order::Answer { accepted, refused } => {
+                answered(game, streets, &accepted, &refused, now);
+            }
+            Order::Appearance(looks) => {
+                for (id, appearance) in looks {
+                    streets.dressing.asked.remove(&id);
+                    streets.dressing.known.insert(id, appearance);
+                }
+            }
+        }
+    }
+    // Accepted ones become copies once listed; those never listed go.
+    let listed: BTreeMap<EntityId, &entity::Shared> =
+        entities.iter().map(|shared| (shared.id, shared)).collect();
+    let mut waiting = Vec::new();
+    for (id, own) in std::mem::take(&mut streets.accepted) {
+        if listed.contains_key(&id) {
+            // This game's own looks as it did.
+            streets.dressing.dressed.insert(id, own.guid);
+            match own.kind {
+                Kind::Vehicle => crate::world::vehicles::adopt(game, id, own.guid, own.model),
+                _ => crate::world::peds::adopt(game, id, own.guid, own.model),
+            };
+        } else if now.saturating_duration_since(own.since) > LISTED_WITHIN {
+            delete(game, streets, own.handle, own.guid, now);
+        } else {
+            waiting.push((id, own));
+        }
+    }
+    streets.accepted = waiting;
+    if let Some(ask) = dress(game, &mut streets.dressing, &listed, now) {
+        streets.outgoing.push(ask);
+    }
+    drive(game, streets, me, entities);
+    let (Some(reading), Some(population)) = (reading, population) else {
+        return;
+    };
+    if streets.on {
+        dealt(game, streets, reading, &listed);
+    }
+    // Nothing is done with a census that is not trusted (`crate::game::census` says why).
+    let (Ok(vehicles), Ok(peds)) = (&population.vehicles, &population.peds) else {
+        streets.seen.clear();
+        return;
+    };
+    if !streets.on && !streets.empty {
+        streets.seen.clear();
+        return;
+    }
+    let census = Census { vehicles, peds };
+    forget_gone(streets, &census);
+    // What is the framework's, or near what it is making, is never deleted.
+    let known = framework_known(game, reading);
+    let making = making();
+    check_deletions(
+        game,
+        streets,
+        &census,
+        &Framework {
+            known: &known,
+            making: &making,
+        },
+        now,
+    );
+    streets
+        .own
+        .retain(|_, since| now.saturating_duration_since(*since) < KEEP_OWN);
+    let seen: BTreeSet<u32> = census.ambient().map(|(_, found)| found.handle).collect();
+    let agreed: BTreeSet<u32> = seen.intersection(&streets.seen).copied().collect();
+    streets.seen = seen;
+    let mut look = Look {
+        game,
+        streets,
+        census: &census,
+        known: &known,
+        making: &making,
+        agreed: &agreed,
+        reading,
+        now,
+    };
+    if look.streets.empty {
+        look.sweep();
+    } else {
+        let proposals = look.discover();
+        if !proposals.is_empty() {
+            streets.outgoing.push(ToServer::Street {
+                entities: proposals,
+            });
+        }
+    }
+}
+
+/// Both pools of one census, trusted.
+pub(super) struct Census<'a> {
+    pub(super) vehicles: &'a pools::Census,
+    pub(super) peds: &'a pools::Census,
+}
+
+impl Census<'_> {
+    /// Whether the census found the entity whose pool handle is `handle`.
+    pub(super) fn has(&self, handle: u32) -> bool {
+        self.find(handle).is_some()
+    }
+
+    /// The entity whose pool handle is `handle`, if the census found it.
+    pub(super) fn find(&self, handle: u32) -> Option<&pools::Found> {
+        self.vehicles
+            .by_handle(handle)
+            .or_else(|| self.peds.by_handle(handle))
+    }
+
+    /// The game's ambient population it found, vehicles first.
+    pub(super) fn ambient(&self) -> impl Iterator<Item = (Kind, &pools::Found)> {
+        self.vehicles
+            .found
+            .iter()
+            .map(|found| (Kind::Vehicle, found))
+            .chain(self.peds.found.iter().map(|found| (Kind::Ped, found)))
+            .filter(|(_, found)| pools::ambient(found.population))
+    }
+}
+
+/// What the census no longer finds is forgotten.
+pub(super) fn forget_gone(streets: &mut Streets, census: &Census) {
+    streets.proposed.retain(|_, own| census.has(own.handle));
+    streets.accepted.retain(|(_, own)| census.has(own.handle));
+    streets.own.retain(|handle, _| census.has(*handle));
+    streets.stuck.retain(|handle| census.has(*handle));
+}
+
+/// The addresses of what is never the streets': the player's ped, car and last car, the cars
+/// the player kept, every copy of a shared vehicle or ped, other players' stand-ins.
+pub(super) fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
+    let image = game.image();
+    let mut values: Vec<u128> = Vec::new();
+    values.extend(guid(&reading.ped));
+    values.extend(reading.vehicle.as_ref().and_then(guid));
+    values.extend(
+        game.entity("GET_PLAYERS_LAST_VEHICLE", &[])
+            .as_ref()
+            .and_then(guid),
+    );
+    values.extend(registry::kept_cars());
+    values.extend(registry::vehicles().into_iter().map(|(_, guid, _)| guid));
+    values.extend(registry::peds().into_iter().map(|(_, guid, _)| guid));
+    values.extend(registry::stand_ins().into_iter().map(|(_, guid)| guid));
+    values
+        .into_iter()
+        // SAFETY: from the features' tick, inside the framework's script scope on the game's
+        // main thread (`Game::new`'s promise).
+        .filter_map(|value| unsafe { romevi_game::hooks::entity_address(image, value) })
+        .collect()
+}
+
+/// The places of the stand-ins and copies being made (`Body::making`).
+pub(super) fn making() -> Vec<[f32; 3]> {
+    let mut places = registry::stand_ins_making();
+    places.extend(registry::peds_making());
+    places.extend(registry::vehicles_making());
+    places
+}
+
+/// Whether `position` is within [`MAKING_REACH`] of a place where the framework makes
+/// something.
+pub(super) fn near_making(position: [f32; 3], making: &[[f32; 3]]) -> bool {
+    making
+        .iter()
+        .any(|place| distance(*place, position) <= MAKING_REACH)
+}
+
+/// What is the framework's: the addresses [`framework_known`] gives, and the places it makes
+/// something at.
+pub(super) struct Framework<'a> {
+    pub(super) known: &'a BTreeSet<u64>,
+    pub(super) making: &'a [[f32; 3]],
+}
+
+impl Framework<'_> {
+    pub(super) fn has(&self, found: &pools::Found) -> bool {
+        self.known.contains(&found.address) || near_making(found.position, self.making)
+    }
+}
