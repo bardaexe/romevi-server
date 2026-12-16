@@ -107,7 +107,7 @@ impl Runtime {
         };
         let error: String = error
             .chars()
-            .take(1024)
+            .take(crate::ingame::SHOWN_CHARS)
             .map(|c| if c.is_control() { ' ' } else { c })
             .collect();
         self.record(format!(
@@ -230,8 +230,8 @@ impl Runtime {
         };
         let lua = &resource.vm.lua;
         let result = (|| {
-            let p = crate::classes::primitives(lua)?;
-            let Some(settle) = p.get::<Option<Function>>("fnSettle")? else {
+            let primitives = crate::classes::primitives(lua)?;
+            let Some(settle) = primitives.get::<Option<Function>>("fnSettle")? else {
                 return Ok(());
             };
             let mut args = MultiValue::from_iter([
@@ -269,8 +269,8 @@ impl Runtime {
         let lua = &resource.vm.lua;
         let mut errors = Vec::new();
         let result = (|| {
-            let p = crate::classes::primitives(lua)?;
-            let Some(report) = p.get::<Option<Function>>("fnReport")? else {
+            let primitives = crate::classes::primitives(lua)?;
+            let Some(report) = primitives.get::<Option<Function>>("fnReport")? else {
                 return Ok(());
             };
             let thread = lua.create_thread(report)?;

@@ -75,8 +75,48 @@ pub(crate) struct Interactions {
 }
 
 fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    let difference = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    (difference[0] * difference[0] + difference[1] * difference[1] + difference[2] * difference[2])
+        .sqrt()
+}
+
+/// Whether the player is within `item`'s reach of where it is (`located`); one already `made`
+/// stays a little farther.
+fn in_reach(item: &Interaction, located: Option<Located>, near: Near, made: bool) -> bool {
+    let slack = if made { HYSTERESIS } else { 0.0 };
+    match (located, near.position) {
+        (Some(at), Some(position)) => {
+            distance(at.position, position) <= item.radius + slack
+                && !(item.on_foot && near.in_vehicle)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `made`'s button was held long enough this frame, reported once a hold.
+fn held_long_enough(
+    game: &mut dyn Backend,
+    made: &mut Made,
+    item: &Interaction,
+    now: Instant,
+) -> bool {
+    if game.down(made.handle) {
+        let since = *made.down_since.get_or_insert(now);
+        // The interaction manager keeps the hold itself (its hold timing); a button
+        // prompt's is measured here.
+        let hold = match made.handle {
+            Handle::Prompt(_) => Duration::from_millis(u64::from(item.hold)),
+            Handle::Interaction(_) => Duration::ZERO,
+        };
+        if !made.reported && now.saturating_duration_since(since) >= hold {
+            made.reported = true;
+            return true;
+        }
+    } else {
+        made.down_since = None;
+        made.reported = false;
+    }
+    false
 }
 
 impl Interactions {
@@ -105,33 +145,11 @@ impl Interactions {
         now: Instant,
         prompts: bool,
     ) -> Vec<u32> {
-        // Gone from the server's list: taken away.
-        let gone: Vec<u32> = self
-            .made
-            .keys()
-            .filter(|id| !self.wanted.contains_key(id))
-            .copied()
-            .collect();
-        for id in gone {
-            if let Some(made) = self.made.remove(&id) {
-                game.remove(made.handle);
-            }
-        }
+        self.take_away_gone(game);
         let mut used = Vec::new();
         for (id, item) in &self.wanted {
             let located = game.locate(&item.target);
-            let slack = if self.made.contains_key(id) {
-                HYSTERESIS
-            } else {
-                0.0
-            };
-            let in_reach = match (located, near.position) {
-                (Some(at), Some(position)) => {
-                    distance(at.position, position) <= item.radius + slack
-                        && !(item.on_foot && near.in_vehicle)
-                }
-                _ => false,
-            };
+            let in_reach = in_reach(item, located, near, self.made.contains_key(id));
             // Changed by the server, or lost by the game: taken away, made again below.
             let stale = self.made.get_mut(id).is_some_and(|made| {
                 if made.item != *item {
@@ -174,24 +192,26 @@ impl Interactions {
             let Some(made) = self.made.get_mut(id) else {
                 continue;
             };
-            if game.down(made.handle) {
-                let since = *made.down_since.get_or_insert(now);
-                // The interaction manager keeps the hold itself (its hold timing); a button
-                // prompt's is measured here.
-                let hold = match made.handle {
-                    Handle::Prompt(_) => Duration::from_millis(u64::from(item.hold)),
-                    Handle::Interaction(_) => Duration::ZERO,
-                };
-                if !made.reported && now.saturating_duration_since(since) >= hold {
-                    made.reported = true;
-                    used.push(*id);
-                }
-            } else {
-                made.down_since = None;
-                made.reported = false;
+            if held_long_enough(game, made, item, now) {
+                used.push(*id);
             }
         }
         used
+    }
+
+    /// Those gone from the server's list: taken away.
+    fn take_away_gone(&mut self, game: &mut dyn Backend) {
+        let gone: Vec<u32> = self
+            .made
+            .keys()
+            .filter(|id| !self.wanted.contains_key(id))
+            .copied()
+            .collect();
+        for id in gone {
+            if let Some(made) = self.made.remove(&id) {
+                game.remove(made.handle);
+            }
+        }
     }
 
     /// Take everything away (the session ended, or the game cannot show them).

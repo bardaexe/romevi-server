@@ -26,36 +26,38 @@ pub(super) const IN_GAME_API: &str = include_str!("../ingame/api.lua");
 /// helper needs, JSON, hashes and natives' names. `ingame/game.rs` adds the game's own.
 pub(crate) fn install_game(resource: &Resource, name: &str) -> mlua::Result<Table> {
     let lua = &resource.vm.lua;
-    let p = lua.create_table()?;
-    lua.set_named_registry_value(PRIMITIVES, &p)?;
+    let primitives = lua.create_table()?;
+    lua.set_named_registry_value(PRIMITIVES, &primitives)?;
     // Every thread of an in-game function may wait; a handler that does is stopped there.
     let waiting = lua.create_table()?;
     let always = lua.create_table()?;
     always.set("__index", lua.create_function(|_, _: MultiValue| Ok(true))?)?;
     waiting.set_metatable(Some(always))?;
-    p.set("waiting", waiting)?;
+    primitives.set("waiting", waiting)?;
     let mark = lua.create_table()?;
     lua.set_named_registry_value(MARK, &mark)?;
-    p.set("mark", mark)?;
+    primitives.set("mark", mark)?;
     let hooks = lua.create_table()?;
     lua.set_named_registry_value(HOOKS, &hooks)?;
-    p.set("hooks", hooks)?;
-    p.set("name", name)?;
-    p.set("stopping", false)?;
-    p.set("quiet", crate::failure::QUIET)?;
-    p.set("where", lua.create_function(caller)?)?;
-    p.set("transfer", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
-    p.set("listen", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
+    primitives.set("hooks", hooks)?;
+    primitives.set("name", name)?;
+    primitives.set("stopping", false)?;
+    primitives.set("quiet", crate::failure::QUIET)?;
+    primitives.set("where", lua.create_function(caller)?)?;
+    primitives.set("transfer", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
+    primitives.set("listen", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "now",
         lua.create_function(move |_, ()| {
             i64::try_from(lock(&state)?.now.as_millis()).map_err(mlua::Error::external)
         })?,
     )?;
-    part(lua, "the core's JSON and hashes", || pure(lua, &p))?;
-    part(lua, "natives.rs", || crate::natives::common(lua, &p))?;
-    Ok(p)
+    part(lua, "the core's JSON and hashes", || pure(lua, &primitives))?;
+    part(lua, "natives.rs", || {
+        crate::natives::common(lua, &primitives)
+    })?;
+    Ok(primitives)
 }
 
 /// Run the in-game API's files in a game's Lua state, then the helper's `finish`.

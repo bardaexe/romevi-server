@@ -11,10 +11,13 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+/// The longest name of a page's callback.
+const MAX_CALLBACK_NAME: usize = 64;
+
 /// A callback's name as it appears in the page's URL.
 pub(crate) fn callback_name(name: &str) -> mlua::Result<()> {
     if name.is_empty()
-        || name.len() > 64
+        || name.len() > MAX_CALLBACK_NAME
         || !name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':' | b'/'))
@@ -42,11 +45,17 @@ pub(crate) fn here(state: &State, id: i64) -> bool {
 ///   player is not here.
 ///
 /// A page's call reaches `Nui.OnCallback` through [`Runtime::nui_hook`].
-pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
+pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    nui_send(resource, primitives)?;
+    nui_focus(resource, primitives)
+}
+
+/// `nuiSend`.
+fn nui_send(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
-    let owner: String = p.get("name")?;
+    let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "nuiSend",
         lua.create_function(move |_, (target, text): (i64, String)| {
             let data: serde_json::Value = match serde_json::from_str(&text) {
@@ -62,7 +71,7 @@ pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
                     false,
                     Some(format!(
                         "the data is too large: at most {} KiB as JSON",
-                        MAX_PACKET / 1024
+                        MAX_PACKET / crate::KIB
                     )),
                 ));
             }
@@ -75,7 +84,7 @@ pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
             if target != -1 && !here(&state, target) {
                 return Ok((false, None));
             }
-            if state.outgoing.len() >= 256 {
+            if state.outgoing.len() >= crate::runtime::RESOURCE_QUEUE {
                 return Ok((
                     false,
                     Some("too much waits to go out; send less at once".to_owned()),
@@ -89,9 +98,15 @@ pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
             Ok((true, None))
         })?,
     )?;
-    let owner: String = p.get("name")?;
+    Ok(())
+}
+
+/// `nuiFocus`.
+fn nui_focus(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "nuiFocus",
         lua.create_function(move |_, (target, focus, cursor): (i64, bool, bool)| {
             let mut state = state
@@ -100,7 +115,7 @@ pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
             if !here(&state, target) {
                 return Ok((false, None));
             }
-            if state.outgoing.len() >= 256 {
+            if state.outgoing.len() >= crate::runtime::RESOURCE_QUEUE {
                 return Ok((
                     false,
                     Some("too much waits to go out; send less at once".to_owned()),
@@ -156,14 +171,17 @@ impl Runtime {
                     let body = text
                         .and_then(|text| serde_json::from_str(&text).ok())
                         .unwrap_or(serde_json::Value::Null);
-                    (200, body)
+                    (crate::runtime::STATUS_OK, body)
                 } else {
-                    (500, serde_json::json!({"error": "the callback failed"}))
+                    (
+                        crate::runtime::STATUS_FAILED,
+                        serde_json::json!({"error": "the callback failed"}),
+                    )
                 };
                 let mut state = state
                     .lock()
                     .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                if state.outgoing.len() < 256 {
+                if state.outgoing.len() < crate::runtime::RESOURCE_QUEUE {
                     state.outgoing.push_back(Outbound::NuiReply {
                         player,
                         id,

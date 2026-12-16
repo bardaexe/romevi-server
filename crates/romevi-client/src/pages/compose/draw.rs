@@ -22,10 +22,16 @@ static DRAWN: AtomicU64 = AtomicU64::new(0);
 
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 
+/// The frames that count as lately for [`drawn_lately`].
+const LATELY: u64 = 4;
+
+/// The pages are drawn as one triangle that covers the frame.
+const TRIANGLE_VERTICES: u32 = 3;
+
 /// Whether the pages were drawn in one of the last few frames.
 pub fn drawn_lately() -> bool {
     let drawn = DRAWN.load(Ordering::Acquire);
-    drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= 4
+    drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
 }
 
 /// One frame: draw the pages over `present`'s back buffer, if there is anything to show.
@@ -40,15 +46,7 @@ pub unsafe fn present(present: *const Present) -> bool {
     }
     // SAFETY: the caller's contract.
     let present = unsafe { &*present };
-    if (present.size as usize) < std::mem::size_of::<Present>()
-        || present.version != VERSION
-        || present.device.is_null()
-        || present.list.is_null()
-        || present.target.is_null()
-        || present.width == 0
-        || present.height == 0
-        || present.keep.is_none()
-    {
+    if unusable(present) {
         return false;
     }
     let Some(hand_over) = present.keep else {
@@ -71,21 +69,8 @@ pub unsafe fn present(present: *const Present) -> bool {
         return false;
     };
     let mut slot = COMPOSE.lock().unwrap_or_else(|e| e.into_inner());
-    if slot
-        .as_ref()
-        .is_some_and(|c| c.device != device.as_raw() as usize)
-    {
-        *slot = None;
-    }
-    if slot.is_none() {
-        match Compose::new(device) {
-            Ok(made) => *slot = Some(made),
-            Err(error) => {
-                tracing::warn!("pages (NUI) cannot be drawn: {error}");
-                BROKEN.store(true, Ordering::Release);
-                return false;
-            }
-        }
+    if !made_for(&mut slot, device) {
+        return false;
     }
     let Some(compose) = slot.as_mut() else {
         return false;
@@ -280,22 +265,7 @@ impl Compose {
                 ptr: self.targets.GetCPUDescriptorHandleForHeapStart().ptr
                     + (slot * self.target_step) as usize,
             };
-            device.CreateShaderResourceView(
-                resource,
-                Some(&D3D12_SHADER_RESOURCE_VIEW_DESC {
-                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                    ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
-                    Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-                    Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
-                        Texture2D: D3D12_TEX2D_SRV {
-                            MostDetailedMip: 0,
-                            MipLevels: 1,
-                            ..Default::default()
-                        },
-                    },
-                }),
-                view_cpu,
-            );
+            device.CreateShaderResourceView(resource, Some(&picture_view()), view_cpu);
             device.CreateRenderTargetView(target, None, target_cpu);
             list.SetDescriptorHeaps(&[Some(self.views.clone())]);
             list.SetGraphicsRootSignature(&self.pipelines.root);
@@ -309,24 +279,85 @@ impl Compose {
                 0,
             );
             list.OMSetRenderTargets(1, Some(&target_cpu), false, None);
-            list.RSSetViewports(&[D3D12_VIEWPORT {
-                TopLeftX: rect.x as f32,
-                TopLeftY: rect.y as f32,
-                Width: rect.width as f32,
-                Height: rect.height as f32,
-                MinDepth: 0.0,
-                MaxDepth: 1.0,
-            }]);
-            list.RSSetScissorRects(&[RECT {
-                left: rect.x as i32,
-                top: rect.y as i32,
-                right: (rect.x + rect.width) as i32,
-                bottom: (rect.y + rect.height) as i32,
-            }]);
+            list.RSSetViewports(&[viewport(rect)]);
+            list.RSSetScissorRects(&[scissor(rect)]);
             list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            list.DrawInstanced(3, 1, 0, 0);
+            list.DrawInstanced(TRIANGLE_VERTICES, 1, 0, 0);
         }
         keep(resource.as_raw());
         Ok(true)
+    }
+}
+
+/// Whether the runtime's `present` is one this cannot draw with: its size or version unknown,
+/// an object missing, or a frame of no size.
+fn unusable(present: &Present) -> bool {
+    (present.size as usize) < std::mem::size_of::<Present>()
+        || present.version != VERSION
+        || present.device.is_null()
+        || present.list.is_null()
+        || present.target.is_null()
+        || present.width == 0
+        || present.height == 0
+        || present.keep.is_none()
+}
+
+/// The drawing objects for `device` in `slot`: made again for another device; false when
+/// they cannot be made (and never are tried again).
+fn made_for(slot: &mut Option<Compose>, device: &ID3D12Device) -> bool {
+    if slot
+        .as_ref()
+        .is_some_and(|c| c.device != device.as_raw() as usize)
+    {
+        *slot = None;
+    }
+    if slot.is_none() {
+        match Compose::new(device) {
+            Ok(made) => *slot = Some(made),
+            Err(error) => {
+                tracing::warn!("pages (NUI) cannot be drawn: {error}");
+                BROKEN.store(true, Ordering::Release);
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// A view of a picture: one level, BGRA.
+fn picture_view() -> D3D12_SHADER_RESOURCE_VIEW_DESC {
+    D3D12_SHADER_RESOURCE_VIEW_DESC {
+        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+        ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
+        Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+        Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
+            Texture2D: D3D12_TEX2D_SRV {
+                MostDetailedMip: 0,
+                MipLevels: 1,
+                ..Default::default()
+            },
+        },
+    }
+}
+
+/// The viewport over `rect`.
+fn viewport(rect: crate::pages::notice::Panel) -> D3D12_VIEWPORT {
+    D3D12_VIEWPORT {
+        TopLeftX: rect.x as f32,
+        TopLeftY: rect.y as f32,
+        Width: rect.width as f32,
+        Height: rect.height as f32,
+        MinDepth: 0.0,
+        MaxDepth: 1.0,
+    }
+}
+
+/// The scissor rectangle of `rect`.
+fn scissor(rect: crate::pages::notice::Panel) -> RECT {
+    RECT {
+        left: rect.x as i32,
+        top: rect.y as i32,
+        right: (rect.x + rect.width) as i32,
+        bottom: (rect.y + rect.height) as i32,
     }
 }

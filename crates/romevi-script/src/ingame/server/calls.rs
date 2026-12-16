@@ -39,7 +39,7 @@ pub(super) fn define(
     if total + written.source.len() > MAX_SOURCE {
         return Err(mlua::Error::runtime(format!(
             "a resource's in-game functions are at most {} KiB of text together",
-            MAX_SOURCE / 1024
+            MAX_SOURCE / crate::KIB
         )));
     }
     if !state.functions.defined.iter().any(|f| f.hash == hash) {

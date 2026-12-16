@@ -19,6 +19,19 @@ use windows::core::PCWSTR;
 
 use super::*;
 
+/// The processors assumed when the PC does not say how many it has.
+const ASSUMED_PROCESSORS: usize = 4;
+/// The memory the host may commit by default: 2 GiB.
+const DEFAULT_MEMORY: usize = 2 << 30;
+/// The host may use a quarter of the PC's processors by default ...
+const SHARE_OF_THE_PC: f32 = 4.0;
+/// ... and at least two processors' worth.
+const MIN_PROCESSORS: f32 = 2.0;
+/// A job's processor rate for all of the PC: the rate counts hundredths of a percent.
+const FULL_RATE: u32 = 10_000;
+/// The lowest processor rate given: 1% of the PC.
+const MIN_RATE: f32 = 100.0;
+
 /// What the host may use.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -35,10 +48,11 @@ impl Default for Limits {
     /// runs first when both want a processor, the cap how much the host may take in all, so a
     /// page that spins its script still cannot take more than its share from the game.
     fn default() -> Self {
-        let count = std::thread::available_parallelism().map_or(4, |count| count.get());
+        let count =
+            std::thread::available_parallelism().map_or(ASSUMED_PROCESSORS, |count| count.get());
         Self {
-            memory: 2 << 30,
-            processors: (count as f32 / 4.0).max(2.0),
+            memory: DEFAULT_MEMORY,
+            processors: (count as f32 / SHARE_OF_THE_PC).max(MIN_PROCESSORS),
         }
     }
 }
@@ -89,8 +103,9 @@ pub(super) fn job(limits: &Limits, wine: bool) -> Result<OwnedHandle, String> {
     {
         return Err(error("the job's window limits", e));
     }
-    let count = std::thread::available_parallelism().map_or(4, |count| count.get()) as f32;
-    let rate = ((limits.processors / count).min(1.0) * 10_000.0).max(100.0) as u32;
+    let count =
+        std::thread::available_parallelism().map_or(ASSUMED_PROCESSORS, |count| count.get()) as f32;
+    let rate = ((limits.processors / count).min(1.0) * FULL_RATE as f32).max(MIN_RATE) as u32;
     let mut cpu = JOBOBJECT_CPU_RATE_CONTROL_INFORMATION {
         ControlFlags: JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP,
         ..Default::default()
@@ -103,7 +118,7 @@ pub(super) fn job(limits: &Limits, wine: bool) -> Result<OwnedHandle, String> {
     );
     if let Err(e) = held
         && !wine
-        && rate < 10_000
+        && rate < FULL_RATE
     {
         return Err(error("the job's processor limit", e));
     }

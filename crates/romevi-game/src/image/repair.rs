@@ -23,9 +23,14 @@ use crate::image::Image;
 pub const CLOSEST_VEHICLE_SEATS: u64 = 0x4AA_D519;
 pub const SEAT_LOOKUP: u64 = 0x4EB_3780;
 
+/// The blank component's and entity's size, in u64 words.
+const BLANK_WORDS: usize = 64;
+/// The word of the blank component that holds its vehicle (`+8`).
+const COMPONENT_VEHICLE_WORD: usize = 1;
+
 /// The blank component and entity: zeroed, 16-byte aligned, never written.
 #[repr(C, align(16))]
-struct Blank([u64; 64]);
+struct Blank([u64; BLANK_WORDS]);
 
 static BLANKS: OnceLock<(Box<Blank>, Box<Blank>)> = OnceLock::new();
 static BLANK: AtomicU64 = AtomicU64::new(0);
@@ -50,12 +55,12 @@ extern "C" fn seat_component(handle: u32) -> u64 {
 /// Returns the runtime's code (0: replaced).
 pub fn install(image: &Image) -> i32 {
     let (component, _) = BLANKS.get_or_init(|| {
-        let entity = Box::new(Blank([0; 64]));
+        let entity = Box::new(Blank([0; BLANK_WORDS]));
         // The component's vehicle (`+8`) is the blank entity. Neither is written by the game:
         // with no seats, the filter reads the component's `+8` and the entity's kind, handle
         // and `+0x20`, nothing more.
-        let mut component = Box::new(Blank([0; 64]));
-        component.0[1] = &raw const *entity as u64;
+        let mut component = Box::new(Blank([0; BLANK_WORDS]));
+        component.0[COMPONENT_VEHICLE_WORD] = &raw const *entity as u64;
         (component, entity)
     });
     LOOKUP.store(image.at(SEAT_LOOKUP), Ordering::Release);

@@ -27,7 +27,7 @@ pub unsafe extern "C" fn romevi_storage_context_v1(
     world: *const u8,
     length: usize,
 ) -> i32 {
-    if length > 32 || (world.is_null() && length != 0) {
+    if length > crate::platform::storage::WORLD_ID_DIGITS || (world.is_null() && length != 0) {
         return REFUSED;
     }
     let world = if length == 0 {

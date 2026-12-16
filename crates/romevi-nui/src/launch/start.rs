@@ -103,7 +103,8 @@ impl Host {
         // be in the job.
         unsafe {
             let _ = TerminateJobObject(handle(&self.job), 1);
-            let _ = windows::Win32::System::Threading::TerminateProcess(handle(&self.process), 1);
+            let _ =
+                windows::Win32::System::Threading::TerminateProcess(handle(&self.process), KILLED);
         }
     }
 
@@ -166,6 +167,13 @@ pub(super) fn environment(temp: Option<&Path>) -> Vec<u16> {
     block
 }
 
+/// The well-known SID of the `internetClient` capability: outgoing connections.
+const INTERNET_CLIENT_SID: &str = "S-1-15-3-1";
+/// A SID's attribute that it counts (`SE_GROUP_ENABLED`).
+const SE_GROUP_ENABLED: u32 = 0x4;
+/// The exit code a host ended by the game gets.
+pub(super) const KILLED: u32 = 1;
+
 pub(super) const HANDLE_LIST: usize = 0x0002_0002;
 pub(super) const SECURITY_CAPABILITIES_ATTRIBUTE: usize = 0x0002_0009;
 pub(super) const MITIGATION_POLICY: usize = 0x0002_0007;
@@ -216,6 +224,7 @@ pub(super) fn attributes(
     locked: bool,
     mitigations: u64,
 ) -> Result<Attributes, String> {
+    // The handle list, the capabilities, and the child and mitigation policies.
     let count = 1 + u32::from(capabilities.is_some()) + if locked { 2 } else { 0 };
     let mut size = 0usize;
     // SAFETY: asks for the size only (fails with "insufficient buffer" by design).
@@ -271,50 +280,19 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
     let wine = under_wine();
     let (to_host, host_input) = pipe(true)?;
     let (from_host, host_output) = pipe(false)?;
-    // The picture's memory, as a handle only the host inherits.
-    let mut frame = HANDLE::default();
-    // SAFETY: duplicates a handle of this process into this process, owned below.
-    unsafe {
-        DuplicateHandle(
-            GetCurrentProcess(),
-            picture.handle(),
-            GetCurrentProcess(),
-            &mut frame,
-            0,
-            true,
-            DUPLICATE_SAME_ACCESS,
-        )
-    }
-    .map_err(|e| error("the picture's memory", e))?;
-    let frame = owned(frame);
-    let number = |owned: &OwnedHandle| (handle(owned).0 as usize).to_string();
-    let command = format!(
-        "\"{}\" --control-in {} --control-out {} --frame {} --width {} --height {}",
-        program.display(),
-        number(&host_input),
-        number(&host_output),
-        number(&frame),
-        options.width,
-        options.height
-    );
+    let frame = frame_handle(picture)?;
+    let command = host_command(program, (&host_input, &host_output, &frame), options);
     let handles = vec![handle(&host_input), handle(&host_output), handle(&frame)];
 
-    let (sid, internet, token, temp) = if wine {
-        (None, None, None, None)
-    } else {
-        let sid = container()?;
-        grant(folder, sid.0)?;
-        let internet = if options.network {
-            Some(sid_from("S-1-15-3-1")?)
-        } else {
-            None
-        };
-        let temp = container_folder(sid.0);
-        (Some(sid), internet, Some(restricted_token()?), temp)
-    };
+    let Sandbox {
+        sid,
+        internet,
+        token,
+        temp,
+    } = sandbox(folder, options, wine)?;
     let capability = internet.as_ref().map(|internet| SID_AND_ATTRIBUTES {
         Sid: internet.0,
-        Attributes: 0x4, // SE_GROUP_ENABLED
+        Attributes: SE_GROUP_ENABLED,
     });
     let capabilities = sid.as_ref().map(|sid| SECURITY_CAPABILITIES {
         AppContainerSid: sid.0,
@@ -324,105 +302,30 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
         CapabilityCount: u32::from(capability.is_some()),
         Reserved: 0,
     });
-    let environment = environment(temp.as_deref());
-    let directory: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
+    let launch = Launch {
+        program,
+        handles,
+        capabilities,
+        mitigations: if options.strict_handles {
+            MITIGATIONS
+        } else {
+            MITIGATIONS | STRICT_HANDLES_OFF
+        },
+        token,
+        environment: environment(temp.as_deref()),
+        directory: folder.as_os_str().encode_wide().chain([0]).collect(),
+    };
     let mut command: Vec<u16> = wide(&command);
-    let mitigations = if options.strict_handles {
-        MITIGATIONS
-    } else {
-        MITIGATIONS | STRICT_HANDLES_OFF
-    };
 
-    let launch = |locked: bool, command: &mut Vec<u16>| -> Result<PROCESS_INFORMATION, String> {
-        let mut attributes = attributes(handles.clone(), capabilities, locked, mitigations)?;
-        let mut startup = STARTUPINFOEXW::default();
-        startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
-        startup.lpAttributeList = attributes.list();
-        // No standard handles. Without this, a start that inherits handles gives the host the
-        // numbers of the game's own (whatever the game was started with), which the handle
-        // list does not hand down: numbers that name nothing in the host, or later one of its
-        // own handles.
-        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-        // No console at all (not a hidden one: that would be a child process, conhost).
-        let flags = EXTENDED_STARTUPINFO_PRESENT
-            | CREATE_SUSPENDED
-            | DETACHED_PROCESS
-            | CREATE_UNICODE_ENVIRONMENT;
-        let mut process = PROCESS_INFORMATION::default();
-        // SAFETY: every pointer is valid for the call; the command line is writable.
-        let started = unsafe {
-            match &token {
-                Some(token) => CreateProcessAsUserW(
-                    Some(handle(token)),
-                    PCWSTR::null(),
-                    Some(PWSTR(command.as_mut_ptr())),
-                    None,
-                    None,
-                    true,
-                    flags,
-                    Some(environment.as_ptr().cast()),
-                    PCWSTR(directory.as_ptr()),
-                    &startup.StartupInfo,
-                    &mut process,
-                ),
-                None => CreateProcessW(
-                    PCWSTR::null(),
-                    Some(PWSTR(command.as_mut_ptr())),
-                    None,
-                    None,
-                    true,
-                    flags,
-                    Some(environment.as_ptr().cast()),
-                    PCWSTR(directory.as_ptr()),
-                    &startup.StartupInfo,
-                    &mut process,
-                ),
-            }
-        };
-        drop(attributes);
-        started
-            .map(|()| process)
-            .map_err(|e| error(&format!("{} did not start", program.display()), e))
-    };
     // A Windows without one of the mitigations refuses them all: start without them then.
-    let process = match launch(!wine, &mut command) {
+    let process = match launch.create(!wine, &mut command) {
         Ok(process) => process,
-        Err(_) if !wine => launch(false, &mut command)?,
+        Err(_) if !wine => launch.create(false, &mut command)?,
         Err(e) => return Err(e),
     };
     let (process_handle, thread) = (owned(process.hProcess), owned(process.hThread));
-    let job = match job(&options.limits, wine) {
-        Ok(job) => job,
-        Err(e) => {
-            // SAFETY: the suspended process is ours.
-            let _ = unsafe {
-                windows::Win32::System::Threading::TerminateProcess(handle(&process_handle), 1)
-            };
-            return Err(e);
-        }
-    };
-    // SAFETY: both handles are ours.
-    let assigned = unsafe { AssignProcessToJobObject(handle(&job), handle(&process_handle)) };
-    if let Err(e) = assigned
-        && !wine
-    {
-        // SAFETY: the suspended process is ours.
-        let _ = unsafe {
-            windows::Win32::System::Threading::TerminateProcess(handle(&process_handle), 1)
-        };
-        return Err(error("the job", e));
-    }
-    // Before its first instruction: the engine's threads inherit the class as they start.
-    let priority = match options.priority {
-        Priority::Normal => Ok(Priority::Normal),
-        Priority::AboveNormal => {
-            // SAFETY: the suspended process is ours, with every access.
-            let set =
-                unsafe { SetPriorityClass(handle(&process_handle), ABOVE_NORMAL_PRIORITY_CLASS) };
-            set.map(|()| Priority::AboveNormal)
-                .map_err(|e| e.to_string())
-        }
-    };
+    let job = into_job(&process_handle, options, wine)?;
+    let priority = raise_priority(&process_handle, options);
     // SAFETY: the process's first thread, ours, started once.
     unsafe { ResumeThread(handle(&thread)) };
     drop((host_input, host_output, frame, thread));
@@ -439,4 +342,192 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
         id: process.dwProcessId,
         priority,
     })
+}
+
+/// The picture's memory, as a handle only the host inherits.
+fn frame_handle(picture: &Shared) -> Result<OwnedHandle, String> {
+    let mut frame = HANDLE::default();
+    // SAFETY: duplicates a handle of this process into this process, owned below.
+    unsafe {
+        DuplicateHandle(
+            GetCurrentProcess(),
+            picture.handle(),
+            GetCurrentProcess(),
+            &mut frame,
+            0,
+            true,
+            DUPLICATE_SAME_ACCESS,
+        )
+    }
+    .map_err(|e| error("the picture's memory", e))?;
+    Ok(owned(frame))
+}
+
+/// The host's command line: the handles it inherits, by number, and the picture's size.
+fn host_command(
+    program: &Path,
+    (host_input, host_output, frame): (&OwnedHandle, &OwnedHandle, &OwnedHandle),
+    options: &Options,
+) -> String {
+    let number = |owned: &OwnedHandle| (handle(owned).0 as usize).to_string();
+    format!(
+        "\"{}\" --control-in {} --control-out {} --frame {} --width {} --height {}",
+        program.display(),
+        number(host_input),
+        number(host_output),
+        number(frame),
+        options.width,
+        options.height
+    )
+}
+
+/// What the host runs as; all `None` under Wine.
+struct Sandbox {
+    /// Its AppContainer, granted the host's folder.
+    sid: Option<Sid>,
+    /// The internet capability, when the pages may reach the web.
+    internet: Option<Sid>,
+    /// The restricted token.
+    token: Option<OwnedHandle>,
+    /// The folder it may write.
+    temp: Option<std::path::PathBuf>,
+}
+
+/// What the host runs as, out of Wine.
+fn sandbox(folder: &Path, options: &Options, wine: bool) -> Result<Sandbox, String> {
+    let (sid, internet, token, temp) = if wine {
+        (None, None, None, None)
+    } else {
+        let sid = container()?;
+        grant(folder, sid.0)?;
+        let internet = if options.network {
+            Some(sid_from(INTERNET_CLIENT_SID)?)
+        } else {
+            None
+        };
+        let temp = container_folder(sid.0);
+        (Some(sid), internet, Some(restricted_token()?), temp)
+    };
+    Ok(Sandbox {
+        sid,
+        internet,
+        token,
+        temp,
+    })
+}
+
+/// What every try at starting the host is given.
+struct Launch<'a> {
+    program: &'a Path,
+    handles: Vec<HANDLE>,
+    capabilities: Option<SECURITY_CAPABILITIES>,
+    mitigations: u64,
+    token: Option<OwnedHandle>,
+    environment: Vec<u16>,
+    directory: Vec<u16>,
+}
+
+impl Launch<'_> {
+    /// The host started suspended, `locked` with the child and mitigation policies.
+    fn create(&self, locked: bool, command: &mut Vec<u16>) -> Result<PROCESS_INFORMATION, String> {
+        let mut attributes = attributes(
+            self.handles.clone(),
+            self.capabilities,
+            locked,
+            self.mitigations,
+        )?;
+        let mut startup = STARTUPINFOEXW::default();
+        startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
+        startup.lpAttributeList = attributes.list();
+        // No standard handles. Without this, a start that inherits handles gives the host the
+        // numbers of the game's own (whatever the game was started with), which the handle
+        // list does not hand down: numbers that name nothing in the host, or later one of its
+        // own handles.
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        // No console at all (not a hidden one: that would be a child process, conhost).
+        let flags = EXTENDED_STARTUPINFO_PRESENT
+            | CREATE_SUSPENDED
+            | DETACHED_PROCESS
+            | CREATE_UNICODE_ENVIRONMENT;
+        let mut process = PROCESS_INFORMATION::default();
+        // SAFETY: every pointer is valid for the call; the command line is writable.
+        let started = unsafe {
+            match &self.token {
+                Some(token) => CreateProcessAsUserW(
+                    Some(handle(token)),
+                    PCWSTR::null(),
+                    Some(PWSTR(command.as_mut_ptr())),
+                    None,
+                    None,
+                    true,
+                    flags,
+                    Some(self.environment.as_ptr().cast()),
+                    PCWSTR(self.directory.as_ptr()),
+                    &startup.StartupInfo,
+                    &mut process,
+                ),
+                None => CreateProcessW(
+                    PCWSTR::null(),
+                    Some(PWSTR(command.as_mut_ptr())),
+                    None,
+                    None,
+                    true,
+                    flags,
+                    Some(self.environment.as_ptr().cast()),
+                    PCWSTR(self.directory.as_ptr()),
+                    &startup.StartupInfo,
+                    &mut process,
+                ),
+            }
+        };
+        drop(attributes);
+        started
+            .map(|()| process)
+            .map_err(|e| error(&format!("{} did not start", self.program.display()), e))
+    }
+}
+
+/// The suspended host put in its job; it is ended when that fails (out of Wine).
+fn into_job(
+    process_handle: &OwnedHandle,
+    options: &Options,
+    wine: bool,
+) -> Result<OwnedHandle, String> {
+    let job = match job(&options.limits, wine) {
+        Ok(job) => job,
+        Err(e) => {
+            // SAFETY: the suspended process is ours.
+            let _ = unsafe {
+                windows::Win32::System::Threading::TerminateProcess(handle(process_handle), KILLED)
+            };
+            return Err(e);
+        }
+    };
+    // SAFETY: both handles are ours.
+    let assigned = unsafe { AssignProcessToJobObject(handle(&job), handle(process_handle)) };
+    if let Err(e) = assigned
+        && !wine
+    {
+        // SAFETY: the suspended process is ours.
+        let _ = unsafe {
+            windows::Win32::System::Threading::TerminateProcess(handle(process_handle), KILLED)
+        };
+        return Err(error("the job", e));
+    }
+    Ok(job)
+}
+
+/// The host's priority class, set before its first instruction: the engine's threads inherit
+/// the class as they start.
+fn raise_priority(process_handle: &OwnedHandle, options: &Options) -> Result<Priority, String> {
+    match options.priority {
+        Priority::Normal => Ok(Priority::Normal),
+        Priority::AboveNormal => {
+            // SAFETY: the suspended process is ours, with every access.
+            let set =
+                unsafe { SetPriorityClass(handle(process_handle), ABOVE_NORMAL_PRIORITY_CLASS) };
+            set.map(|()| Priority::AboveNormal)
+                .map_err(|e| e.to_string())
+        }
+    }
 }

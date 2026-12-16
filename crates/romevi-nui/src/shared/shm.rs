@@ -25,9 +25,15 @@ pub const MAX_HEIGHT: u32 = 2160;
 /// "RNU3": three pictures. A host and a game that disagree on the layout refuse each other.
 const MAGIC: u32 = 0x3355_4e52;
 const SLOTS: usize = 3;
+/// A pixel's bytes: blue, green, red, alpha.
+const BYTES_PER_PIXEL: usize = 4;
 /// The header, then each slot's pixels (page-aligned).
 const HEADER: usize = 4096;
-const CAPACITY: usize = MAX_WIDTH as usize * MAX_HEIGHT as usize * 4;
+const CAPACITY: usize = MAX_WIDTH as usize * MAX_HEIGHT as usize * BYTES_PER_PIXEL;
+/// What a slot's sequence grows by when the host starts writing it: odd while it writes.
+const SEQUENCE_WRITING: u64 = 1;
+/// What a slot's sequence has grown by when the host has written it: even again.
+const SEQUENCE_WRITTEN: u64 = 2;
 const SIZE: usize = HEADER + SLOTS * CAPACITY;
 
 #[repr(C)]
@@ -139,7 +145,7 @@ impl Shared {
 
     /// Publish a picture (the host). `bgra` is `width * height * 4` bytes.
     pub fn write(&self, width: u32, height: u32, visible: bool, bgra: &[u8]) -> bool {
-        if bgra.len() != width as usize * height as usize * 4 {
+        if bgra.len() != width as usize * height as usize * BYTES_PER_PIXEL {
             return false;
         }
         self.write_with(width, height, |pixels| {
@@ -158,7 +164,7 @@ impl Shared {
         height: u32,
         fill: impl FnOnce(&mut [u8]) -> Option<bool>,
     ) -> bool {
-        let length = width as usize * height as usize * 4;
+        let length = width as usize * height as usize * BYTES_PER_PIXEL;
         if width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT {
             return false;
         }
@@ -168,7 +174,8 @@ impl Shared {
         let last = header.slots[latest].sequence.load(Ordering::Acquire);
         let index = (latest + 1) % SLOTS;
         let slot = &header.slots[index];
-        slot.sequence.store(last + 1, Ordering::Release);
+        slot.sequence
+            .store(last + SEQUENCE_WRITING, Ordering::Release);
         // SAFETY: length <= CAPACITY by the bounds above, inside the slot; only the host
         // writes it, and the reader copes with torn reads through the sequence.
         let pixels = unsafe { std::slice::from_raw_parts_mut(self.pixels(index), length) };
@@ -180,7 +187,8 @@ impl Shared {
         slot.height.store(height, Ordering::Release);
         slot.visible
             .store(u32::from(filled == Some(true)), Ordering::Release);
-        slot.sequence.store(last + 2, Ordering::Release);
+        slot.sequence
+            .store(last + SEQUENCE_WRITTEN, Ordering::Release);
         header.latest.store(index as u32, Ordering::Release);
         filled.is_some()
     }
@@ -191,7 +199,7 @@ impl Shared {
         let index = header.latest.load(Ordering::Acquire) as usize % SLOTS;
         let slot = &header.slots[index];
         let sequence = slot.sequence.load(Ordering::Acquire);
-        if sequence == 0 || sequence & 1 == 1 {
+        if sequence == 0 || sequence & SEQUENCE_WRITING == SEQUENCE_WRITING {
             return None;
         }
         let picture = Picture {
@@ -220,7 +228,7 @@ impl Shared {
     /// not fit, or the host wrote over it while this read: ask again next frame.
     pub fn read(&self, output: &mut [u8]) -> Option<Picture> {
         let picture = self.peek()?;
-        let length = picture.width as usize * picture.height as usize * 4;
+        let length = picture.width as usize * picture.height as usize * BYTES_PER_PIXEL;
         if output.len() < length {
             return None;
         }
@@ -237,7 +245,7 @@ impl Shared {
     /// no other. `None` when it does not fit, or the host wrote over it (before or while this
     /// read): ask again next frame.
     pub fn read_rows(&self, expected: Picture, output: &mut [u8], pitch: usize) -> Option<()> {
-        let row = expected.width as usize * 4;
+        let row = expected.width as usize * BYTES_PER_PIXEL;
         let height = expected.height as usize;
         if pitch < row || output.len() < pitch * height.saturating_sub(1) + row {
             return None;

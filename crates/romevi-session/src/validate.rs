@@ -6,6 +6,19 @@
 use crate::Error;
 use std::str::FromStr;
 
+/// The longest player name.
+const MAX_NAME: usize = 20;
+/// The longest sign-in ticket.
+const MAX_TICKET: usize = 128;
+/// The shortest guest key.
+const MIN_KEY: usize = 16;
+/// The longest guest key.
+const MAX_KEY: usize = 64;
+/// The length of a lease's digits: 32 bytes as hex.
+const LEASE_DIGITS: usize = 64;
+/// The longest session token.
+const MAX_TOKEN: usize = 64;
+
 /// Whether `value` is `min` to `max` bytes, each an ASCII letter, a digit or one of `extra`.
 fn word(value: &str, min: usize, max: usize, extra: &[u8]) -> bool {
     (min..=max).contains(&value.len())
@@ -16,7 +29,7 @@ fn word(value: &str, min: usize, max: usize, extra: &[u8]) -> bool {
 
 /// A player name: 1 to 20 ASCII letters, digits, `-` or `_`.
 pub fn validate_name(value: &str) -> Result<(), Error> {
-    if word(value, 1, 20, b"-_") {
+    if word(value, 1, MAX_NAME, b"-_") {
         Ok(())
     } else {
         Err(Error::Name)
@@ -26,7 +39,7 @@ pub fn validate_name(value: &str) -> Result<(), Error> {
 /// A launcher sign-in ticket as the game passes it on: 1 to 128 ASCII letters, digits or `.`.
 /// Only the server reads what is inside.
 pub fn validate_ticket(value: &str) -> Result<(), Error> {
-    if word(value, 1, 128, b".") {
+    if word(value, 1, MAX_TICKET, b".") {
         Ok(())
     } else {
         Err(Error::Ticket)
@@ -36,7 +49,7 @@ pub fn validate_ticket(value: &str) -> Result<(), Error> {
 /// A server's guest key: empty for an open server, otherwise 16 to 64 ASCII letters, digits,
 /// `-` or `_`.
 pub fn validate_key(value: &str) -> Result<(), Error> {
-    if value.is_empty() || word(value, 16, 64, b"-_") {
+    if value.is_empty() || word(value, MIN_KEY, MAX_KEY, b"-_") {
         Ok(())
     } else {
         Err(Error::Key)
@@ -51,7 +64,9 @@ pub(crate) fn key_word(key: &str) -> &str {
 /// A launcher lease: `l1.` and 64 hex digits.
 pub(crate) fn check_lease(value: &str) -> Result<(), Error> {
     match value.strip_prefix("l1.") {
-        Some(digits) if digits.len() == 64 && digits.bytes().all(|b| b.is_ascii_hexdigit()) => {
+        Some(digits)
+            if digits.len() == LEASE_DIGITS && digits.bytes().all(|b| b.is_ascii_hexdigit()) =>
+        {
             Ok(())
         }
         _ => Err(Error::Launcher),
@@ -61,7 +76,7 @@ pub(crate) fn check_lease(value: &str) -> Result<(), Error> {
 /// A session token as the game keeps it: opaque, one word of 1 to 64 ASCII letters, digits,
 /// `-` or `_`, sent back exactly as it came.
 pub(crate) fn check_token(value: &str) -> Result<(), Error> {
-    if word(value, 1, 64, b"-_") {
+    if word(value, 1, MAX_TOKEN, b"-_") {
         Ok(())
     } else {
         Err(Error::BadFrame)

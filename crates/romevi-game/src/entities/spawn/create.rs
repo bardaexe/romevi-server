@@ -44,6 +44,28 @@ pub(super) const CONTEXT_STACK: [u64; 2] = [0x28, 0x30];
 pub(super) const PROGRAM_OF: u64 = 0x20;
 /// The global that holds the strong-handle table of handle mode 2, the one the pin helper uses.
 pub(super) const HANDLES: u64 = 0xABC_3B80 + 0xA0 + 2 * 8;
+/// In a script frame ([`ScriptFrame`]): the program it runs, the field that is not 0 in a live
+/// frame, and the frame's size (the next one down is that far below).
+const FRAME_PROGRAM: u64 = 8;
+const FRAME_LIVE: u64 = 0x18;
+const FRAME_BYTES: u64 = 0x38;
+/// In a script program: its count of task type ranges, and the pointer to them.
+const PROGRAM_RANGE_COUNT: u64 = 0x144;
+const PROGRAM_RANGES: u64 = 0x148;
+/// A task type range: 24 bytes, `{module, _, first token, end}`; the first token and the end
+/// are u32s at 16 and 20.
+const RANGE_BYTES: usize = 24;
+const RANGE_FIRST: usize = 16;
+const RANGE_END: usize = 20;
+/// The most ranges read of one program.
+const MAX_RANGES: u32 = 64;
+/// In a module: the pointer to its type records.
+const MODULE_RECORDS: u64 = 0x30;
+/// A type record's size, and where its type hash (u64) is.
+const TYPE_RECORD: usize = 136;
+const RECORD_HASH: usize = 0x10;
+/// The tokens kept in [`TOKENS`].
+const CACHED_TOKENS: usize = 16;
 
 /// Why a creation failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -159,10 +181,10 @@ impl ScriptFrame {
 pub fn walk(top: u64, limit: usize, read: impl Fn(u64) -> Option<u64>) -> Option<u64> {
     let mut frame = top;
     for _ in 0..limit {
-        if read(frame.checked_add(0x18)?)? != 0 {
-            return read(frame.checked_add(8)?);
+        if read(frame.checked_add(FRAME_LIVE)?)? != 0 {
+            return read(frame.checked_add(FRAME_PROGRAM)?);
         }
-        frame = frame.checked_sub(0x38)?;
+        frame = frame.checked_sub(FRAME_BYTES)?;
     }
     None
 }
@@ -170,9 +192,9 @@ pub fn walk(top: u64, limit: usize, read: impl Fn(u64) -> Option<u64>) -> Option
 /// The program `thread` runs, if it is one whose task types can be found.
 pub(super) fn program_of(image: &Image, thread: u64) -> Option<u64> {
     let program = image.read_u64(thread.checked_add(crate::script::field::PROGRAM as u64)?)?;
-    let count = image.read_u32(program.checked_add(0x144)?)?;
-    let ranges = image.read_u64(program.checked_add(0x148)?)?;
-    (count > 0 && image.read::<24>(ranges).is_some()).then_some(program)
+    let count = image.read_u32(program.checked_add(PROGRAM_RANGE_COUNT)?)?;
+    let ranges = image.read_u64(program.checked_add(PROGRAM_RANGES)?)?;
+    (count > 0 && image.read::<RANGE_BYTES>(ranges).is_some()).then_some(program)
 }
 
 /// Write `value` at `address`, guarded.
@@ -253,19 +275,21 @@ pub(super) unsafe fn as_program<T>(
 /// `{module, _, first token, end}` (count at +0x144, entries at +0x148); a module's 136-byte
 /// type records are at `[module + 0x30]`, each with its type hash at +0x10.
 pub fn token(image: &Image, program: u64, task_type: u64) -> Option<u32> {
-    const RECORD: u64 = 136;
+    const RECORD: u64 = TYPE_RECORD as u64;
     const CHUNK: u32 = 4096;
-    let count = image.read_u32(program + 0x144)?.min(64);
-    let ranges = image.read_u64(program + 0x148)?;
+    let count = image
+        .read_u32(program + PROGRAM_RANGE_COUNT)?
+        .min(MAX_RANGES);
+    let ranges = image.read_u64(program + PROGRAM_RANGES)?;
     let mut records = vec![0u8; (RECORD * u64::from(CHUNK)) as usize];
     for index in 0..u64::from(count) {
-        let Some(entry) = image.read::<24>(ranges + index * 24) else {
+        let Some(entry) = image.read::<RANGE_BYTES>(ranges + index * RANGE_BYTES as u64) else {
             continue;
         };
         let module = u64::from_le_bytes(entry[0..8].try_into().ok()?);
-        let first = u32::from_le_bytes(entry[16..20].try_into().ok()?);
-        let end = u32::from_le_bytes(entry[20..24].try_into().ok()?);
-        let Some(table) = image.read_u64(module + 0x30) else {
+        let first = u32::from_le_bytes(entry[RANGE_FIRST..RANGE_END].try_into().ok()?);
+        let end = u32::from_le_bytes(entry[RANGE_END..RANGE_BYTES].try_into().ok()?);
+        let Some(table) = image.read_u64(module + MODULE_RECORDS) else {
             continue;
         };
         let mut at = first;
@@ -287,10 +311,10 @@ pub fn token(image: &Image, program: u64, task_type: u64) -> Option<u32> {
 /// The index of the 136-byte record whose type hash (+0x10) is `task_type`.
 pub(super) fn find_type(records: &[u8], task_type: u64) -> Option<u32> {
     records
-        .as_chunks::<136>()
+        .as_chunks::<TYPE_RECORD>()
         .0
         .iter()
-        .position(|record| record[0x10..0x18] == task_type.to_le_bytes())
+        .position(|record| record[RECORD_HASH..RECORD_HASH + 8] == task_type.to_le_bytes())
         .map(|k| k as u32)
 }
 
@@ -307,7 +331,7 @@ pub(super) fn cached_token(image: &Image, program: u64, task_type: u64) -> Optio
         return Some(*token);
     }
     let found = token(image, program, task_type)?;
-    if tokens.len() == 16 {
+    if tokens.len() == CACHED_TOKENS {
         tokens.remove(0);
     }
     tokens.push((program, task_type, found));

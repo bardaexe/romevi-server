@@ -107,9 +107,21 @@ impl Image {
     }
 }
 
+/// The lowest address anything is mapped at: Windows never maps the first 64 KiB.
+pub const LOWEST_ADDRESS: u64 = 0x10000;
+/// The game's heap as this believes it: user space above 64 KiB, below the 128 TiB top.
+pub const HEAP: std::ops::Range<u64> = 0x1_0000..0x8000_0000_0000;
+/// The low bits that are zero in a 16-byte aligned pointer.
+const ALIGNED_16: u64 = 0xF;
+/// [`plausible`] counts in 64 KiB units above [`LOWEST_ADDRESS`]: the shift to them, and how
+/// many there are below the top of user space.
+const UNIT_SHIFT: u32 = 16;
+const USER_SPACE_UNITS: u64 = 0x7FFF_FFFF;
+
 /// A plausible game heap pointer: 16-byte aligned and in user space above 64 KiB.
 pub fn plausible(pointer: u64) -> bool {
-    pointer & 0xF == 0 && (pointer.wrapping_sub(0x10000) >> 16) < 0x7FFF_FFFF
+    pointer & ALIGNED_16 == 0
+        && (pointer.wrapping_sub(LOWEST_ADDRESS) >> UNIT_SHIFT) < USER_SPACE_UNITS
 }
 
 #[cfg(test)]

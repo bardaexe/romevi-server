@@ -104,37 +104,47 @@ pub(super) fn read_sample(
         sample.model = input.u64()?;
     }
     if mask & part::RIDE != 0 {
-        sample.ride = match input.u8()? {
-            0 => None,
-            1 => Some(PackedRide {
-                model: input.u64()?,
-                seat: input.u8()? as i8,
-                position: input.three_u32()?,
-                rotation: input.three_i16()?,
-                velocity: input.three_i16()?,
-            }),
-            _ => return Err(Error::BadFrame),
-        };
+        sample.ride = read_ride(input)?;
     }
     if mask & part::COMBAT != 0 {
-        sample.combat = match input.u8()? {
-            0 => None,
-            kind @ (1 | 2) => Some(PackedCombat {
-                weapon: input.u32()?,
-                health: input.u16()?,
-                max_health: input.u16()?,
-                aim: if kind == 2 {
-                    Some(input.three_u32()?)
-                } else {
-                    None
-                },
-            }),
-            _ => return Err(Error::BadFrame),
-        };
+        sample.combat = read_combat(input)?;
     }
     // Every sample must stand for a real pose.
     sample.unpack()?;
     Ok(Some(sample))
+}
+
+/// A sample's ride part: none, or the vehicle it rides.
+fn read_ride(input: &mut Reader<'_>) -> Result<Option<PackedRide>, Error> {
+    Ok(match input.u8()? {
+        0 => None,
+        1 => Some(PackedRide {
+            model: input.u64()?,
+            seat: input.u8()? as i8,
+            position: input.three_u32()?,
+            rotation: input.three_i16()?,
+            velocity: input.three_i16()?,
+        }),
+        _ => return Err(Error::BadFrame),
+    })
+}
+
+/// A sample's combat part: none, or the weapon and health, with the aim for kind 2.
+fn read_combat(input: &mut Reader<'_>) -> Result<Option<PackedCombat>, Error> {
+    Ok(match input.u8()? {
+        0 => None,
+        kind @ (1 | 2) => Some(PackedCombat {
+            weapon: input.u32()?,
+            health: input.u16()?,
+            max_health: input.u16()?,
+            aim: if kind == 2 {
+                Some(input.three_u32()?)
+            } else {
+                None
+            },
+        }),
+        _ => return Err(Error::BadFrame),
+    })
 }
 
 /// The last [`BASELINES`] things an end sent or decoded, by number.

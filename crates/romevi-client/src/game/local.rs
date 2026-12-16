@@ -74,6 +74,42 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
         is("IS_PED_WALKING"),
     );
     let player = game.int("PLAYER_ID", &[]).unwrap_or(0);
+    let flags = action_flags(game, &ped, player);
+    let (ride, vehicle) = if flags & action::IN_VEHICLE != 0 {
+        ride(game, &ped).map_or((None, None), |(ride, vehicle)| (Some(ride), Some(vehicle)))
+    } else {
+        (None, None)
+    };
+    let weapon = weapon_of(game, &ped);
+    let health = game.int("GET_ENTITY_HEALTH", &one).unwrap_or(0);
+    let max_health = game
+        .int("GET_ENTITY_MAX_HEALTH", &[ped.clone(), json!(false)])
+        .unwrap_or(0);
+    let camera = game
+        .vector("GET_GAMEPLAY_CAM_COORD", &[])
+        .zip(game.vector("GET_GAMEPLAY_CAM_ROT", &[json!(ROTATION_ORDER)]))
+        .map(|(at, rotation)| (at, direction(rotation)));
+    Some(Reading {
+        ped,
+        position,
+        heading,
+        model,
+        velocity,
+        gait,
+        flags,
+        ride,
+        vehicle,
+        weapon,
+        health,
+        max_health,
+        camera,
+    })
+}
+
+/// The local player's actions as [`action`] flags; `player` is their player id.
+fn action_flags(game: &Game, ped: &Value, player: i64) -> u16 {
+    let one = [ped.clone()];
+    let is = |name: &'static str| game.bool(name, &one);
     let mut flags = 0;
     for (flag, on) in [
         (action::JUMPING, is("IS_PED_JUMPING")),
@@ -104,41 +140,17 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
             flags |= flag;
         }
     }
-    let (ride, vehicle) = if flags & action::IN_VEHICLE != 0 {
-        ride(game, &ped).map_or((None, None), |(ride, vehicle)| (Some(ride), Some(vehicle)))
-    } else {
-        (None, None)
-    };
-    let weapon = game
-        .call(
-            "GET_CURRENT_PED_WEAPON",
-            &[ped.clone(), json!({"out": "int"}), json!(0), json!(false)],
-        )
-        .and_then(|results| results.get(1)?.as_i64())
-        .map_or(0, |weapon| weapon as u32);
-    let health = game.int("GET_ENTITY_HEALTH", &one).unwrap_or(0);
-    let max_health = game
-        .int("GET_ENTITY_MAX_HEALTH", &[ped.clone(), json!(false)])
-        .unwrap_or(0);
-    let camera = game
-        .vector("GET_GAMEPLAY_CAM_COORD", &[])
-        .zip(game.vector("GET_GAMEPLAY_CAM_ROT", &[json!(ROTATION_ORDER)]))
-        .map(|(at, rotation)| (at, direction(rotation)));
-    Some(Reading {
-        ped,
-        position,
-        heading,
-        model,
-        velocity,
-        gait,
-        flags,
-        ride,
-        vehicle,
-        weapon,
-        health,
-        max_health,
-        camera,
-    })
+    flags
+}
+
+/// The weapon in the ped's hand (0: none).
+fn weapon_of(game: &Game, ped: &Value) -> u32 {
+    game.call(
+        "GET_CURRENT_PED_WEAPON",
+        &[ped.clone(), json!({"out": "int"}), json!(0), json!(false)],
+    )
+    .and_then(|results| results.get(1)?.as_i64())
+    .map_or(0, |weapon| weapon as u32)
 }
 
 /// The vehicle the ped is in and its seat.

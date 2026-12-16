@@ -21,6 +21,8 @@ pub const EVERYONE: &str = "builtin.everyone";
 pub const ADMINS: &str = "group.admin";
 
 const MAX_ENTRIES: usize = 4096;
+/// The longest principal or object.
+const MAX_ACE_NAME: usize = 128;
 
 /// `add_ace <principal> <object> allow`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -81,7 +83,7 @@ pub fn check_principal(principal: &str) -> Result<(), String> {
     if kind.is_empty()
         || !kind.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
         || value.is_empty()
-        || principal.len() > 128
+        || principal.len() > MAX_ACE_NAME
         || !value
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-.:@".contains(&b))
@@ -97,7 +99,7 @@ pub fn check_principal(principal: &str) -> Result<(), String> {
 /// Checks an object: `command`, `command.kick`, `myresource.feature` (dots nest).
 pub fn check_object(object: &str) -> Result<(), String> {
     if object.is_empty()
-        || object.len() > 128
+        || object.len() > MAX_ACE_NAME
         || object.starts_with('.')
         || object.ends_with('.')
         || object.contains("..")

@@ -67,11 +67,37 @@ pub const MAX_CAPACITY: u32 = 0x1_FFFF;
 /// The largest slot this reads as plausible.
 pub const MAX_STRIDE: u32 = 0x10_0000;
 /// The generation bits of a slot's word.
-const GENERATION: u32 = 0x7FE_0000;
+pub(crate) const GENERATION: u32 = 0x7FE_0000;
 /// An empty seat, and a handle naming nothing.
 pub const NOBODY: u32 = 0x1_FFFF;
 /// Seats a vehicle has room for in the game.
 pub const SEATS: usize = 16;
+/// A handle's slot: bits 0 to 16.
+pub(crate) const SLOT_MASK: u32 = 0x1_FFFF;
+/// A handle's type: the five bits from bit 17.
+pub(crate) const KIND_SHIFT: u32 = 17;
+pub(crate) const KIND_MASK: u32 = 0x1F;
+/// How far a slot word's generation (bits 17 to 26) moves up in a handle (bits 22 to 31).
+pub(crate) const GENERATION_SHIFT: u32 = 5;
+/// The generation bits of a seat's ped handle: as the slot's word has them, from bit 17.
+const HELD_GENERATION: u32 = 0xFFFE_0000;
+/// The generation bits of an entity's handle: bits 22 to 31.
+pub(crate) const HANDLE_GENERATION: u32 = 0xFFC0_0000;
+/// The population type: the four bits from bit 18 of an entity's population word.
+const POPULATION_SHIFT: u32 = 18;
+const POPULATION_MASK: u32 = 0xF;
+/// The population types that are the game's own population.
+const AMBIENT_POPULATIONS: std::ops::RangeInclusive<u8> = 2..=5;
+/// The low bits that are zero in a 16-byte aligned address (a pool's first slot).
+const ALIGNED_16: u64 = 0xF;
+/// What an entity's slot size is a multiple of.
+const SLOT_ALIGNMENT: u32 = 16;
+/// The low bits that are zero in a 4-byte aligned address (a pool's slot words).
+const ALIGNED_4: u64 = 0x3;
+/// Skipped slots a census always forgives (more, and they must be under half of the marked).
+const FORGIVEN_SKIPS: u32 = 4;
+/// The low bits of the seat component's vehicle pointer: tags, not address.
+pub(crate) const TAG_BITS: u64 = 0xF;
 
 /// A pool's header, as read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,7 +140,7 @@ fn u64_at(bytes: &[u8], at: usize) -> u64 {
 
 /// A plausible address in the game's heap: user space above 64 KiB.
 fn plausible(address: u64) -> bool {
-    (0x1_0000..0x8000_0000_0000).contains(&address)
+    crate::image::HEAP.contains(&address)
 }
 
 /// The pool whose pointer is at `slot` (`sites::POOLS + kind * 8`, or [`sites::PED_POOL`]).
@@ -135,9 +161,9 @@ pub fn pool(memory: &impl Memory, slot: u64) -> Result<Pool, Untrusted> {
         words: u64_at(&bytes, header::WORDS),
         live: u32_at(&bytes, header::LIVE),
     };
-    let why = if !plausible(pool.base) || pool.base & 0xF != 0 {
+    let why = if !plausible(pool.base) || pool.base & ALIGNED_16 != 0 {
         Some("its first slot is not a heap address")
-    } else if !pool.stride.is_multiple_of(16)
+    } else if !pool.stride.is_multiple_of(SLOT_ALIGNMENT)
         || (pool.stride as usize) < field::READ
         || pool.stride > MAX_STRIDE
     {
@@ -146,7 +172,7 @@ pub fn pool(memory: &impl Memory, slot: u64) -> Result<Pool, Untrusted> {
         Some("its capacity is out of range")
     } else if pool.used > pool.capacity {
         Some("it counts more slots in use than it has")
-    } else if !plausible(pool.words) || pool.words & 0x3 != 0 {
+    } else if !plausible(pool.words) || pool.words & ALIGNED_4 != 0 {
         Some("its slot words are not at a heap address")
     } else if pool.live == 0 {
         Some("it has no live mask")
@@ -172,7 +198,7 @@ pub struct Found {
 
 impl Found {
     pub fn slot(&self) -> u32 {
-        self.handle & 0x1_FFFF
+        self.handle & SLOT_MASK
     }
 }
 
@@ -202,18 +228,20 @@ impl Census {
 
 /// The handle an entity in slot `slot` of a pool of `kind` has, given the slot's word.
 pub fn handle(kind: u8, slot: u32, word: u32) -> u32 {
-    u32::from(kind & 0x1F) << 17 | (slot & 0x1_FFFF) | (word & GENERATION) << 5
+    u32::from(kind & KIND_MASK as u8) << KIND_SHIFT
+        | (slot & SLOT_MASK)
+        | (word & GENERATION) << GENERATION_SHIFT
 }
 
 /// The population type in an entity's population word.
 pub fn population(word: u32) -> u8 {
-    ((word >> 18) & 0xF) as u8
+    ((word >> POPULATION_SHIFT) & POPULATION_MASK) as u8
 }
 
 /// Whether a population type is the game's own population (2 to 5), the ones the game itself
 /// lets a script take over as population; 0 (unknown) and the others are not.
 pub fn ambient(population: u8) -> bool {
-    (2..=5).contains(&population)
+    AMBIENT_POPULATIONS.contains(&population)
 }
 
 /// Read every live entity of `kind` in the pool whose pointer is at `slot`. Refused, rather than
@@ -244,9 +272,10 @@ pub fn census(memory: &impl Memory, slot: u64, kind: u8) -> Result<Census, Untru
                 {
                     return None;
                 }
-                let pose: &[u8; 80] = entity[field::POSE as usize..field::POSE as usize + 80]
+                let pose: &[u8; crate::player::POSE_LEN] = entity
+                    [field::POSE as usize..field::POSE as usize + crate::player::POSE_LEN]
                     .try_into()
-                    .expect("80 bytes");
+                    .expect("a pose block");
                 let position = crate::player::decode(pose)?.position;
                 Some(Found {
                     address,
@@ -274,7 +303,7 @@ pub fn census(memory: &impl Memory, slot: u64, kind: u8) -> Result<Census, Untru
             used: pool.used,
         });
     }
-    if skipped > 4 && skipped * 2 > marked {
+    if skipped > FORGIVEN_SKIPS && skipped * 2 > marked {
         return Err(Untrusted::Skipped { skipped, marked });
     }
     Ok(Census {
@@ -293,6 +322,12 @@ mod component {
     pub const INDICES: u64 = 0x20;
     pub const STORES: u64 = 0x30;
     pub const SEAT_COLUMN: u64 = 0x77;
+    /// A column's store: its base, then its stride at `STORE_STRIDE`.
+    pub const STORE_BYTES: u64 = 16;
+    pub const STORE_STRIDE: u64 = 8;
+    /// A column the entity type does not have, and a slot without a component in it.
+    pub const NO_COLUMN: u8 = 0xFF;
+    pub const NO_INDEX: u16 = 0xFFFF;
     /// In the seat component: the vehicle, and the first seat.
     pub const VEHICLE: u64 = 0x08;
     pub const SEATS: u64 = 0x84;
@@ -302,24 +337,24 @@ mod component {
 /// (`+0x4EB3780`) finds it in the table at `table` ([`sites::COMPONENTS`]); `None` when the
 /// entity's type has no seats or the entity has none.
 pub fn seat_component(memory: &impl Memory, table: u64, handle: u32) -> Option<u64> {
-    let block = table + u64::from((handle >> 17) & 0x1F) * component::TYPE_BLOCK;
+    let block = table + u64::from((handle >> KIND_SHIFT) & KIND_MASK) * component::TYPE_BLOCK;
     let columns = memory.u32(block + component::COLUMNS)?;
     if columns == 0 {
         return None;
     }
     let column = memory.u8(block + component::SEAT_COLUMN)?;
-    if column == 0xFF {
+    if column == component::NO_COLUMN {
         return None;
     }
     let indices = memory.u64(block + component::INDICES)?;
-    let cell = u64::from(handle & 0x1_FFFF) * u64::from(columns) + u64::from(column);
+    let cell = u64::from(handle & SLOT_MASK) * u64::from(columns) + u64::from(column);
     let index = u16::from_le_bytes(memory.bytes::<2>(indices + cell * 2)?);
-    if index == 0xFFFF {
+    if index == component::NO_INDEX {
         return None;
     }
-    let store = memory.u64(block + component::STORES)? + u64::from(column) * 16;
+    let store = memory.u64(block + component::STORES)? + u64::from(column) * component::STORE_BYTES;
     let base = memory.u64(store)?;
-    let stride = memory.u64(store + 8)?;
+    let stride = memory.u64(store + component::STORE_STRIDE)?;
     Some(base.wrapping_add(u64::from(index).wrapping_mul(stride)))
 }
 
@@ -327,7 +362,7 @@ pub fn seat_component(memory: &impl Memory, table: u64, handle: u32) -> Option<u
 /// was found does not name the vehicle back (so it is not its seat component).
 pub fn seats(memory: &impl Memory, table: u64, vehicle: &Found) -> Option<[u32; SEATS]> {
     let component = seat_component(memory, table, vehicle.handle)?;
-    if memory.u64(component + component::VEHICLE)? & !0xF != vehicle.address {
+    if memory.u64(component + component::VEHICLE)? & !TAG_BITS != vehicle.address {
         return None;
     }
     let bytes = memory.bytes::<{ SEATS * 4 }>(component + component::SEATS)?;
@@ -344,12 +379,12 @@ pub fn seated(memory: &impl Memory, peds: &Pool, held: u32) -> Option<u64> {
     if held == NOBODY {
         return None;
     }
-    let slot = held & 0x1_FFFF;
+    let slot = held & SLOT_MASK;
     if slot >= peds.capacity {
         return None;
     }
     let word = memory.u32(peds.words + u64::from(slot) * 4)?;
-    (word & peds.live == peds.live && word & GENERATION == held & 0xFFFE_0000)
+    (word & peds.live == peds.live && word & GENERATION == held & HELD_GENERATION)
         .then(|| peds.base + u64::from(slot) * u64::from(peds.stride))
 }
 

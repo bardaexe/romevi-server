@@ -96,6 +96,16 @@ src/entities/player.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
 src/entities/player.rs: const POSE: u64 = 48
 src/entities/player.rs: const POSE_LEN: usize = 80
 src/entities/player.rs: const POSE_KIND_LIVE: u8 = 3
+src/entities/player.rs: const POSED_KINDS: std::ops::RangeInclusive<u8> = 2..=5
+src/entities/player.rs: const FORWARD_X: usize = 32
+src/entities/player.rs: const FORWARD_Y: usize = 36
+src/entities/player.rs: const POSITION_X: usize = 64
+src/entities/player.rs: const POSITION_Y: usize = 68
+src/entities/player.rs: const POSITION_Z: usize = 72
+src/entities/player.rs: const SECTOR_X: usize = 76
+src/entities/player.rs: const SECTOR_Y: usize = 78
+src/entities/player.rs: const SECTOR_METRES: f32 = 32.0
+src/entities/player.rs: const FORWARD_LENGTHS: std::ops::RangeInclusive<f32> = 0.05..=1.1
 src/entities/pools.rs: 0x30
 src/entities/pools.rs: 0x30
 src/entities/pools.rs: 0x9C
@@ -112,28 +122,23 @@ src/entities/pools.rs: 0x1FFFF
 src/entities/pools.rs: 0x100000
 src/entities/pools.rs: 0x7FE0000
 src/entities/pools.rs: 0x1FFFF
-src/entities/pools.rs: 0x10000
-src/entities/pools.rs: 0x800000000000
-src/entities/pools.rs: 0xF
-src/entities/pools.rs: 0x3
 src/entities/pools.rs: 0x1FFFF
 src/entities/pools.rs: 0x1F
-src/entities/pools.rs: 0x1FFFF
+src/entities/pools.rs: 0xFFFE0000
+src/entities/pools.rs: 0xFFC00000
+src/entities/pools.rs: 0xF
+src/entities/pools.rs: 0xF
+src/entities/pools.rs: 0x3
 src/entities/pools.rs: 0xF
 src/entities/pools.rs: 0x238
 src/entities/pools.rs: 0x14
 src/entities/pools.rs: 0x20
 src/entities/pools.rs: 0x30
 src/entities/pools.rs: 0x77
+src/entities/pools.rs: 0xFF
+src/entities/pools.rs: 0xFFFF
 src/entities/pools.rs: 0x08
 src/entities/pools.rs: 0x84
-src/entities/pools.rs: 0x1F
-src/entities/pools.rs: 0xFF
-src/entities/pools.rs: 0x1FFFF
-src/entities/pools.rs: 0xFFFF
-src/entities/pools.rs: 0xF
-src/entities/pools.rs: 0x1FFFF
-src/entities/pools.rs: 0xFFFE0000
 src/entities/pools.rs: const VEHICLE: u8 = 2
 src/entities/pools.rs: const PED: u8 = 3
 src/entities/pools.rs: const KIND: u64 = 0x30
@@ -153,11 +158,29 @@ src/entities/pools.rs: const MAX_STRIDE: u32 = 0x10_0000
 src/entities/pools.rs: const GENERATION: u32 = 0x7FE_0000
 src/entities/pools.rs: const NOBODY: u32 = 0x1_FFFF
 src/entities/pools.rs: const SEATS: usize = 16
+src/entities/pools.rs: const SLOT_MASK: u32 = 0x1_FFFF
+src/entities/pools.rs: const KIND_SHIFT: u32 = 17
+src/entities/pools.rs: const KIND_MASK: u32 = 0x1F
+src/entities/pools.rs: const GENERATION_SHIFT: u32 = 5
+src/entities/pools.rs: const HELD_GENERATION: u32 = 0xFFFE_0000
+src/entities/pools.rs: const HANDLE_GENERATION: u32 = 0xFFC0_0000
+src/entities/pools.rs: const POPULATION_SHIFT: u32 = 18
+src/entities/pools.rs: const POPULATION_MASK: u32 = 0xF
+src/entities/pools.rs: const AMBIENT_POPULATIONS: std::ops::RangeInclusive<u8> = 2..=5
+src/entities/pools.rs: const ALIGNED_16: u64 = 0xF
+src/entities/pools.rs: const SLOT_ALIGNMENT: u32 = 16
+src/entities/pools.rs: const ALIGNED_4: u64 = 0x3
+src/entities/pools.rs: const FORGIVEN_SKIPS: u32 = 4
+src/entities/pools.rs: const TAG_BITS: u64 = 0xF
 src/entities/pools.rs: const TYPE_BLOCK: u64 = 0x238
 src/entities/pools.rs: const COLUMNS: u64 = 0x14
 src/entities/pools.rs: const INDICES: u64 = 0x20
 src/entities/pools.rs: const STORES: u64 = 0x30
 src/entities/pools.rs: const SEAT_COLUMN: u64 = 0x77
+src/entities/pools.rs: const STORE_BYTES: u64 = 16
+src/entities/pools.rs: const STORE_STRIDE: u64 = 8
+src/entities/pools.rs: const NO_COLUMN: u8 = 0xFF
+src/entities/pools.rs: const NO_INDEX: u16 = 0xFFFF
 src/entities/pools.rs: const VEHICLE: u64 = 0x08
 src/entities/pools.rs: const SEATS: u64 = 0x84
 src/entities/spawn/create.rs: 0x381A110
@@ -187,11 +210,8 @@ src/entities/spawn/create.rs: 0x18
 src/entities/spawn/create.rs: 0x38
 src/entities/spawn/create.rs: 0x144
 src/entities/spawn/create.rs: 0x148
-src/entities/spawn/create.rs: 0x144
-src/entities/spawn/create.rs: 0x148
 src/entities/spawn/create.rs: 0x30
 src/entities/spawn/create.rs: 0x10
-src/entities/spawn/create.rs: 0x18
 src/entities/spawn/create.rs: 0x40
 src/entities/spawn/create.rs: 0x1610
 src/entities/spawn/create.rs: 0x161C
@@ -217,7 +237,20 @@ src/entities/spawn/create.rs: const CONTEXT_THREAD: u64 = 0x08
 src/entities/spawn/create.rs: const CONTEXT_TOP: u64 = 0x48
 src/entities/spawn/create.rs: const PROGRAM_OF: u64 = 0x20
 src/entities/spawn/create.rs: const HANDLES: u64 = 0xABC_3B80 + 0xA0 + 2 * 8
-src/entities/spawn/create.rs: const RECORD: u64 = 136
+src/entities/spawn/create.rs: const FRAME_PROGRAM: u64 = 8
+src/entities/spawn/create.rs: const FRAME_LIVE: u64 = 0x18
+src/entities/spawn/create.rs: const FRAME_BYTES: u64 = 0x38
+src/entities/spawn/create.rs: const PROGRAM_RANGE_COUNT: u64 = 0x144
+src/entities/spawn/create.rs: const PROGRAM_RANGES: u64 = 0x148
+src/entities/spawn/create.rs: const RANGE_BYTES: usize = 24
+src/entities/spawn/create.rs: const RANGE_FIRST: usize = 16
+src/entities/spawn/create.rs: const RANGE_END: usize = 20
+src/entities/spawn/create.rs: const MAX_RANGES: u32 = 64
+src/entities/spawn/create.rs: const MODULE_RECORDS: u64 = 0x30
+src/entities/spawn/create.rs: const TYPE_RECORD: usize = 136
+src/entities/spawn/create.rs: const RECORD_HASH: usize = 0x10
+src/entities/spawn/create.rs: const CACHED_TOKENS: usize = 16
+src/entities/spawn/create.rs: const RECORD: u64 = TYPE_RECORD as u64
 src/entities/spawn/create.rs: const CHUNK: u32 = 4096
 src/entities/spawn/peds.rs: 0x97
 src/entities/spawn/peds.rs: 0x98
@@ -243,6 +276,11 @@ src/entities/spawn/peds.rs: 0x78
 src/entities/spawn/peds.rs: 0x7C
 src/entities/spawn/peds.rs: 0x88
 src/entities/spawn/peds.rs: 0x90
+src/entities/spawn/peds.rs: const PED_CREATE_CONSTANT: i32 = -15_793_149
+src/entities/spawn/peds.rs: const REQUEST_ITEM: usize = 4
+src/entities/spawn/peds.rs: const REQUEST_MODE: usize = 6
+src/entities/spawn/peds.rs: const REQUEST_AMOUNT: usize = 7
+src/entities/spawn/peds.rs: const REQUEST_REASON: usize = 9
 src/entities/spawn/peds.rs: const SCRIPTED_ANIM_TASK: i32 = 0x97
 src/entities/spawn/peds.rs: const SECONDARY_ANIM_TASK: i32 = 0x98
 src/entities/spawn/peds.rs: const LOOPING: u64 = 1 << 0
@@ -287,30 +325,16 @@ src/entities/spawn/peds.rs: const BLEND: f32 = 8.0
 src/entities/spawn/vehicles.rs: 0xFFFFFFFF00000000
 src/entities/spawn/vehicles.rs: 0x10100
 src/entities/spawn/vehicles.rs: 0xBF80000000000000
-src/hooks/decode.rs: 0x1FFFF
-src/hooks/decode.rs: 0x28
-src/hooks/decode.rs: 0x1F
-src/hooks/decode.rs: 0x7FE0000
-src/hooks/decode.rs: 0x1FFFF
-src/hooks/decode.rs: 0x1FFFF
-src/hooks/decode.rs: 0x1F
-src/hooks/decode.rs: 0x1FFFF
-src/hooks/decode.rs: 0x28
-src/hooks/decode.rs: 0x7FE0000
-src/hooks/decode.rs: 0xFFC00000
-src/hooks/decode.rs: 0xFFFF
-src/hooks/decode.rs: 0xFFFE
-src/hooks/decode.rs: 0xFFFF
-src/hooks/decode.rs: 0xF
+src/entities/spawn/vehicles.rs: const MINUS_ONE_AT_1C: u64 = 0xFFFF_FFFF_0000_0000
+src/entities/spawn/vehicles.rs: const CREATE_FLAGS: u64 = 0x10100
+src/entities/spawn/vehicles.rs: const MINUS_ONE_FLOAT_AT_54: u64 = 0xBF80_0000_0000_0000
 src/hooks/decode.rs: const NONE: Entity = Entity { address: 0, kind: None, }
-src/hooks/mod.rs: 0x28
-src/hooks/mod.rs: 0x10000
-src/hooks/mod.rs: 0x800000000000
+src/hooks/handlers.rs: 0x28
+src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }
+src/hooks/handlers.rs: const BLAST_NEAR: f32 = 30.0
+src/hooks/handlers.rs: const FIRE_NEAR: f32 = 8.0
+src/hooks/handlers.rs: const BLAST_FRAMES: u64 = 90
 src/hooks/mod.rs: const EVENTS: usize = 1024
-src/hooks/mod.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }
-src/hooks/mod.rs: const BLAST_NEAR: f32 = 30.0
-src/hooks/mod.rs: const FIRE_NEAR: f32 = 8.0
-src/hooks/mod.rs: const BLAST_FRAMES: u64 = 90
 src/hooks/policy.rs: const ALL: Observe = Observe { damage: true, explosion: true, fire: true, projectile: true, shot: true, }
 src/hooks/policy.rs: const PASSES: usize = 256
 src/hooks/sites.rs: 0x172B5C0
@@ -448,6 +472,12 @@ src/hooks/sites.rs: 0x70
 src/hooks/sites.rs: 0x08
 src/hooks/sites.rs: 0x50
 src/hooks/sites.rs: 0x48
+src/hooks/sites.rs: 0xFFFF
+src/hooks/sites.rs: 0xFFFF
+src/hooks/sites.rs: 0xFFFE
+src/hooks/sites.rs: 0x08
+src/hooks/sites.rs: 0x28
+src/hooks/sites.rs: 0x08
 src/hooks/sites.rs: 0x30
 src/hooks/sites.rs: const DAMAGE: u64 = 0x172_B5C0
 src/hooks/sites.rs: const EXPLOSION_REQUEST: Target = Target { name: "explosion request", offset: 0x1C5_81A0, sites: &[ 0x115_928D, 0x120_78D3, 0x189_7038, 0x18C_F453, 0x251_C6C9, 0x251_C951, 0x251_D08D, 0x2B8_83C9, 0x2B8_8BD0, 0x335_F03A, 0x339_0E3E, 0x3AF_D665, 0x3C3_86DE, 0x3C3_8A63, 0x411_C375, 0x411_C7C2, 0x411_D2C4, 0x464_78ED, 0x49E_BCBF, 0x4BB_8202, 0x593_BE83, ], }
@@ -500,6 +530,15 @@ src/hooks/sites.rs: const BONE_STRIDE: u64 = 0x70
 src/hooks/sites.rs: const BONE_TAG: u64 = 0x08
 src/hooks/sites.rs: const CHILD_STRIDE: u64 = 0x50
 src/hooks/sites.rs: const CHILD_BONE: u64 = 0x48
+src/hooks/sites.rs: const LEVEL_SLOT_MASK: u32 = 0xFFFF
+src/hooks/sites.rs: const LEVEL_GENERATION_SHIFT: u32 = 16
+src/hooks/sites.rs: const NO_COMPONENT: u16 = 0xFFFF
+src/hooks/sites.rs: const REFUSED_COMPONENT: u16 = 0xFFFE
+src/hooks/sites.rs: const BONED_KIND_PAIR: u8 = 2
+src/hooks/sites.rs: const BONED_KINDS: std::ops::Range<u8> = 11..17
+src/hooks/sites.rs: const STRIDE: u64 = 0x08
+src/hooks/sites.rs: const WORDS: u64 = 0x28
+src/hooks/sites.rs: const ENTITY: u64 = 0x08
 src/hooks/sites.rs: const KIND: u64 = 0x30
 src/hooks/starts.rs: 0x3DDF4AB
 src/hooks/starts.rs: 0x3DDF4F0
@@ -511,10 +550,15 @@ src/hooks/starts.rs: 0x00
 src/hooks/starts.rs: const SITE: u64 = 0x3DD_F4AB
 src/hooks/starts.rs: const WORKER: u64 = 0x3DD_F4F0
 src/image/guard.rs: 0xC0000005
+src/image/guard.rs: 0xC0000006
 src/image/guard.rs: 0xC000001D
 src/image/guard.rs: 0xC0000096
 src/image/guard.rs: 0xC0000094
-src/image/guard.rs: 0xC0000006
+src/image/guard.rs: 0xC0000095
+src/image/guard.rs: 0xC000008C
+src/image/guard.rs: 0xC0000002
+src/image/guard.rs: 0xC000008E
+src/image/guard.rs: 0xC0000090
 src/image/guard.rs: 0x00
 src/image/guard.rs: 0x08
 src/image/guard.rs: 0x10
@@ -558,16 +602,16 @@ src/image/guard.rs: 0xe0
 src/image/guard.rs: 0x80
 src/image/guard.rs: 0x98
 src/image/guard.rs: 0xF8
-src/image/guard.rs: 0xC0000005
-src/image/guard.rs: 0xC0000006
-src/image/guard.rs: 0xC000001D
-src/image/guard.rs: 0xC0000096
-src/image/guard.rs: 0xC0000094
-src/image/guard.rs: 0xC0000095
-src/image/guard.rs: 0xC000008C
-src/image/guard.rs: 0xC0000002
-src/image/guard.rs: 0xC000008E
-src/image/guard.rs: 0xC0000090
+src/image/guard.rs: const ACCESS_VIOLATION: u32 = 0xC000_0005
+src/image/guard.rs: const IN_PAGE_ERROR: u32 = 0xC000_0006
+src/image/guard.rs: const ILLEGAL_INSTRUCTION: u32 = 0xC000_001D
+src/image/guard.rs: const PRIVILEGED_INSTRUCTION: u32 = 0xC000_0096
+src/image/guard.rs: const INTEGER_DIVIDE_BY_ZERO: u32 = 0xC000_0094
+src/image/guard.rs: const INTEGER_OVERFLOW: u32 = 0xC000_0095
+src/image/guard.rs: const ARRAY_BOUNDS_EXCEEDED: u32 = 0xC000_008C
+src/image/guard.rs: const DATATYPE_MISALIGNMENT: u32 = 0xC000_0002
+src/image/guard.rs: const FLOAT_DIVIDE_BY_ZERO: u32 = 0xC000_008E
+src/image/guard.rs: const FLOAT_INVALID_OPERATION: u32 = 0xC000_0090
 src/image/guard.rs: const RCX: usize = 0x80
 src/image/guard.rs: const RSP: usize = 0x98
 src/image/guard.rs: const RIP: usize = 0xF8
@@ -606,10 +650,17 @@ src/image/image.rs: 0x23
 src/image/image.rs: 0x9e
 src/image/image.rs: 0x93
 src/image/image.rs: 0xABC4000
-src/image/image.rs: 0xF
 src/image/image.rs: 0x10000
+src/image/image.rs: 0x10000
+src/image/image.rs: 0x800000000000
+src/image/image.rs: 0xF
 src/image/image.rs: 0x7FFFFFFF
 src/image/image.rs: const MIN_IMAGE_SIZE: u64 = 0xABC_4000
+src/image/image.rs: const LOWEST_ADDRESS: u64 = 0x10000
+src/image/image.rs: const HEAP: std::ops::Range<u64> = 0x1_0000..0x8000_0000_0000
+src/image/image.rs: const ALIGNED_16: u64 = 0xF
+src/image/image.rs: const UNIT_SHIFT: u32 = 16
+src/image/image.rs: const USER_SPACE_UNITS: u64 = 0x7FFF_FFFF
 src/image/lock.rs: 0xAAD44E0
 src/image/lock.rs: 0x4B40
 src/image/lock.rs: 0x4D9DAB0
@@ -620,13 +671,12 @@ src/image/lock.rs: 0xE8
 src/image/lock.rs: 0x65
 src/image/lock.rs: 0x48
 src/image/lock.rs: 0x8B
+src/image/lock.rs: 0x8D
+src/image/lock.rs: 0xC3
 src/image/lock.rs: 0x25
 src/image/lock.rs: 0x58
 src/image/lock.rs: 0xC7
 src/image/lock.rs: 0x04
-src/image/lock.rs: 0x48
-src/image/lock.rs: 0x8D
-src/image/lock.rs: 0xC3
 src/image/lock.rs: 0x58
 src/image/lock.rs: const SCRIPT_LOCK: u64 = 0xAAD_44E0
 src/image/lock.rs: const ACQUIRE: u64 = 0x4B40
@@ -636,6 +686,25 @@ src/image/lock.rs: const THREAD_INDEX: u64 = 0x1454
 src/image/lock.rs: const FREE: u32 = 0xFFFF_FFFF
 src/image/lock.rs: const SLOTS: u64 = 128
 src/image/lock.rs: const ACQUIRE_BYTES: usize = 48
+src/image/lock.rs: const STUB_BYTES: usize = 32
+src/image/lock.rs: const SLOT_BYTES: u64 = 8
+src/image/lock.rs: const CALL_REL32: u8 = 0xE8
+src/image/lock.rs: const CALL_BYTES: usize = 5
+src/image/lock.rs: const GS_PREFIX: u8 = 0x65
+src/image/lock.rs: const REX_W: u8 = 0x48
+src/image/lock.rs: const MOV_FROM_MEMORY: u8 = 0x8B
+src/image/lock.rs: const LEA: u8 = 0x8D
+src/image/lock.rs: const RET: u8 = 0xC3
+src/image/lock.rs: const SIB_DISPLACEMENT_ONLY: u8 = 0x25
+src/image/lock.rs: const TEB_TLS_ARRAY: u8 = 0x58
+src/image/lock.rs: const MOD_AND_RM: u8 = 0xC7
+src/image/lock.rs: const SIB_FOLLOWS: u8 = 0x04
+src/image/lock.rs: const REG_SHIFT: u8 = 3
+src/image/lock.rs: const REGISTER_MASK: u8 = 7
+src/image/lock.rs: const MOD_SHIFT: u8 = 6
+src/image/lock.rs: const MOD_DISPLACEMENT_8: u8 = 1
+src/image/lock.rs: const MOD_DISPLACEMENT_32: u8 = 2
+src/image/lock.rs: const SIB_REGISTER: u8 = 4
 src/image/lock.rs: const FREE: State = State { owner: FREE, depth: 0, }
 src/image/lock.rs: const UNCHECKED: u8 = 0
 src/image/lock.rs: const AGREES: u8 = 1
@@ -652,8 +721,8 @@ src/image/memory.rs: 0x04
 src/image/memory.rs: 0x08
 src/image/memory.rs: 0x40
 src/image/memory.rs: 0x80
-src/image/memory.rs: 0x100
 src/image/memory.rs: 0xFF
+src/image/memory.rs: 0x100
 src/image/memory.rs: const LOW: u64 = 1 << 32
 src/image/memory.rs: const PAGE: usize = 0x1000
 src/image/memory.rs: const MEM_COMMIT: u32 = 0x1000
@@ -663,11 +732,14 @@ src/image/memory.rs: const MEM_RELEASE: u32 = 0x8000
 src/image/memory.rs: const MEM_TOP_DOWN: u32 = 0x10_0000
 src/image/memory.rs: const PAGE_NOACCESS: u32 = 0x01
 src/image/memory.rs: const PAGE_READWRITE: u32 = 0x04
+src/image/memory.rs: const PROTECTION_BASE: u32 = 0xFF
 src/image/memory.rs: const PAGE_GUARD: u32 = 0x100
 src/image/repair.rs: 0x4AAD519
 src/image/repair.rs: 0x4EB3780
 src/image/repair.rs: const CLOSEST_VEHICLE_SEATS: u64 = 0x4AA_D519
 src/image/repair.rs: const SEAT_LOOKUP: u64 = 0x4EB_3780
+src/image/repair.rs: const BLANK_WORDS: usize = 64
+src/image/repair.rs: const COMPONENT_VEHICLE_WORD: usize = 1
 src/map.rs: 0x0E8E47D1
 src/map.rs: 0x44C5CF
 src/map.rs: 0x13766D
@@ -717,217 +789,223 @@ src/map.rs: const OPCODE_KEY: u16 = 0x3315
 src/map.rs: const OPCODE_INVERSE: u16 = 0x843D
 src/map.rs: const OPERAND_KEY: u8 = 0x6D
 src/map.rs: const OPERAND_INVERSE: u8 = 0x65
+src/map.rs: const OPERAND_MASK_BASE: u8 = 0x85
+src/map.rs: const OPERAND_MASK_STEP: usize = 0x11
+src/map.rs: const BUCKET_BYTES: u64 = 4
+src/map.rs: const ENTRY_BYTES: usize = 12
+src/map.rs: const ENTRY_SLOT: usize = 4
+src/map.rs: const ENTRY_NEXT: usize = 8
 src/map.rs: const OPERAND_AT: usize = 6
-src/natives.rs: 0xD1F0E9882BD42914
-src/natives.rs: 0x3C07510
-src/natives.rs: 0x6C660BB25792A0F9
-src/natives.rs: 0x3C09D00
-src/natives.rs: 0x91D0AAF83DCF226A
-src/natives.rs: 0x3C09ED0
-src/natives.rs: 0x53E25C7ADC65CCAE
-src/natives.rs: 0x3C136D0
-src/natives.rs: 0xBA3B9AE430D463F9
-src/natives.rs: 0x3C13B80
-src/natives.rs: 0x3BD903475A3C78C9
-src/natives.rs: 0x3C14370
-src/natives.rs: 0xF7D1A79123E63D77
-src/natives.rs: 0x3C12F00
-src/natives.rs: 0x9268240B607556B2
-src/natives.rs: 0x4BD5CB0
-src/natives.rs: 0xF043FD1068E2C789
-src/natives.rs: 0x4BD95E0
-src/natives.rs: 0xA95AB1D54ED7C88F
-src/natives.rs: 0x4BD83B0
-src/natives.rs: 0xB0E190742894A84B
-src/natives.rs: 0x44C5BE0
-src/natives.rs: 0xD464F8E521B3E7B4
-src/natives.rs: 0x44C09C0
-src/natives.rs: 0xE890D75D3AD79003
-src/natives.rs: 0x44C1430
-src/natives.rs: 0xD3F03E97A81BA832
-src/natives.rs: 0x44C14B0
-src/natives.rs: 0xFF5F4068312543A6
-src/natives.rs: 0x4BD0EA0
-src/natives.rs: 0x0E3B205C046D5EFD
-src/natives.rs: 0x4BD0500
-src/natives.rs: 0xED6A4B3D621CD89C
-src/natives.rs: 0x4BD1AB0
-src/natives.rs: 0xA7E3A4AAB81B1688
-src/natives.rs: 0x4BD1410
-src/natives.rs: 0x18AFB44582A4E077
-src/natives.rs: 0x3C0DDB0
-src/natives.rs: 0xFB1F984EF51BF79E
-src/natives.rs: 0x44C6EF0
-src/natives.rs: 0x6DEF2C9A2589560C
-src/natives.rs: 0x3C0A460
-src/natives.rs: 0x3CD34B701F635079
-src/natives.rs: 0x3C0A7B0
-src/natives.rs: 0x95BE623A0D24F67E
-src/natives.rs: 0x3C0A880
-src/natives.rs: 0x0121BBE16337CEB2
-src/natives.rs: 0x3C14D00
-src/natives.rs: 0x91692E90E3664484
-src/natives.rs: 0x3C14F10
-src/natives.rs: 0xE5D157829F6B52FE
-src/natives.rs: 0x4BF5050
-src/natives.rs: 0xE2DA35F466854298
-src/natives.rs: 0x4BF5E90
-src/natives.rs: 0x8F49AC9944BF22DD
-src/natives.rs: 0x4A85110
-src/natives.rs: 0x61E3F9C208A4F29D
-src/natives.rs: 0x4BF8EA0
-src/natives.rs: 0x3465D18749B305EB
-src/natives.rs: 0x4A93160
-src/natives.rs: 0x9DB903CF05D701C5
-src/natives.rs: 0x4461060
-src/natives.rs: 0x622A2E49ED7C4747
-src/natives.rs: 0x44695E0
-src/natives.rs: 0xD742B065B5269106
-src/natives.rs: 0x4460770
-src/natives.rs: 0xF848F103C6D37271
-src/natives.rs: 0x445F9B0
-src/natives.rs: 0xEA19D1F9563AA0E3
-src/natives.rs: 0x4A84370
-src/natives.rs: 0x834CDF67555CB075
-src/natives.rs: 0x44BD5C0
-src/natives.rs: 0xF6740262543ACD06
-src/natives.rs: 0x3E885A0
-src/natives.rs: 0x465FE2ABC5781BB4
-src/natives.rs: 0x4A82950
-src/natives.rs: 0x32F80E5ECB9E97D7
-src/natives.rs: 0x4BD1930
-src/natives.rs: 0x26A8372BB81C7A4F
-src/natives.rs: 0x4501320
-src/natives.rs: 0xB41E31626C906982
-src/natives.rs: 0x4503140
-src/natives.rs: 0x158C3F087DC97878
-src/natives.rs: 0x3C09F50
-src/natives.rs: 0x742054EA53D89812
-src/natives.rs: 0x3C13BE0
-src/natives.rs: 0xF467A691A6ACDFDF
-src/natives.rs: 0x3CD1E40
-src/natives.rs: 0xA7D6A859FDAD2D4A
-src/natives.rs: 0x3CD1FC0
-src/natives.rs: 0x770BD74372134FD0
-src/natives.rs: 0x4A881D0
-src/natives.rs: 0xAB6883F352096D4D
-src/natives.rs: 0x4A8ECA0
-src/natives.rs: 0xC7A4753FEECEA54C
-src/natives.rs: 0x44C5F80
-src/natives.rs: 0xF485D0741C588BD1
-src/natives.rs: 0x3E843B0
-src/natives.rs: 0x3374F13934AF2850
-src/natives.rs: 0x3C0C570
-src/natives.rs: 0x9959D871B7A60E03
-src/natives.rs: 0x3CD46A0
-src/natives.rs: 0x73934974EDACB3CB
-src/natives.rs: 0x4BCFB50
-src/natives.rs: 0xEEBC537984918413
-src/natives.rs: 0x3C0D1A0
-src/natives.rs: 0xD2AD278166CB163B
-src/natives.rs: 0x3C0D050
-src/natives.rs: 0xB23102F044E65382
-src/natives.rs: 0x3C063A0
-src/natives.rs: 0x92E8F3C3EA28A89F
-src/natives.rs: 0x3C0A3E0
-src/natives.rs: 0x29C0E72B968EA831
-src/natives.rs: 0x4BD88B0
-src/natives.rs: 0x88C97E5E37D82C5F
-src/natives.rs: 0x3E91DB0
-src/natives.rs: 0x6D738559B1B46693
-src/natives.rs: 0x3E83400
-src/natives.rs: 0x11DC91E6D75B42D3
-src/natives.rs: 0x3E90B70
-src/natives.rs: 0x1D4867B52FB3052E
-src/natives.rs: 0x3E86760
-src/natives.rs: 0xD6A6DBC9C781CF9A
-src/natives.rs: 0x4BC66A0
-src/natives.rs: 0xC8A5C85240DA1476
-src/natives.rs: 0x4BDB410
-src/natives.rs: 0x7D62226D37F58B53
-src/natives.rs: 0x4BDA5D0
-src/natives.rs: 0x9D26A0FB82422FB7
-src/natives.rs: 0x4BCD6A0
-src/natives.rs: 0x6A33BF09560E28AE
-src/natives.rs: 0x4A93910
-src/natives.rs: 0x29BE432D90B37A53
-src/natives.rs: 0x4BCE880
-src/natives.rs: 0x355B131B1FAD3E4E
-src/natives.rs: 0x4A8A720
-src/natives.rs: 0x27C85A0306D96E51
-src/natives.rs: 0x4BF4FC0
-src/natives.rs: 0x04D21127C5AD3A60
-src/natives.rs: 0x3CD69A0
-src/natives.rs: 0x6D40C881B2E5A6F3
-src/natives.rs: 0x3CD53C0
-src/natives.rs: 0x5E2192A205C1C357
-src/natives.rs: 0x3E92010
-src/natives.rs: 0x030EFF3E882056A7
-src/natives.rs: 0x3E85700
-src/natives.rs: 0xD8B095E444631F88
-src/natives.rs: 0x44CA780
-src/natives.rs: 0x20E10293D13ADD21
-src/natives.rs: 0x4BD8960
-src/natives.rs: 0x5E3FC76785AA9EBC
-src/natives.rs: 0x4BDB5E0
-src/natives.rs: 0x292E82253C0F6216
-src/natives.rs: 0x44604E0
-src/natives.rs: 0x895CEAF912BFC7FF
-src/natives.rs: 0x44FCDC0
-src/natives.rs: 0x0430B50DC8065BD9
-src/natives.rs: 0x3CD48C0
-src/natives.rs: 0x6F9A64F38E2B40A7
-src/natives.rs: 0x3CCE040
-src/natives.rs: 0x93551A734004CA67
-src/natives.rs: 0x4503310
-src/natives.rs: 0xD21824F5CAB09D98
-src/natives.rs: 0x4460540
-src/natives.rs: 0x62CC82FFB7FEBD6A
-src/natives.rs: 0x44C9430
-src/natives.rs: 0x03D84ECC9F9C8B14
-src/natives.rs: 0x4A92990
-src/natives.rs: 0x6F1E15F3E06E2BBB
-src/natives.rs: 0x4A90FD0
-src/natives.rs: 0xC729E2B501205689
-src/natives.rs: 0x4A908C0
-src/natives.rs: 0x09692FFDAAB262AC
-src/natives.rs: 0x44BBFE0
-src/natives.rs: 0xBF7F4C4E327D05E8
-src/natives.rs: 0x44BDB20
-src/natives.rs: 0xB8555AB50D3C3625
-src/natives.rs: 0x44C2080
-src/natives.rs: 0x84D05DA82C78BBE9
-src/natives.rs: 0x44BCE30
-src/natives.rs: 0xAD6886E212DF34E0
-src/natives.rs: 0x445FE00
-src/natives.rs: 0x13D4BE90ACAD1FDA
-src/natives.rs: 0x3CD2F10
-src/natives.rs: 0x8B7745B99260A055
-src/natives.rs: 0x4BD10A0
-src/natives.rs: 0x5ACCC56D14E3983C
-src/natives.rs: 0x3DDF420
-src/natives.rs: 0x0D120D5EBD49A211
-src/natives.rs: 0x3DDF2C0
-src/natives.rs: 0xBF15E5AD7812AD51
-src/natives.rs: 0x4468B10
-src/natives.rs: 0xDA47D31E9BE29968
-src/natives.rs: 0x4500980
-src/natives.rs: 0x2DFE46C8D8A0DAA1
-src/natives.rs: 0x45013E0
-src/natives.rs: 0x37B27ED0E86B4B03
-src/natives.rs: 0x3C14F80
-src/natives.rs: 0x34DBCCABDC3002B3
-src/natives.rs: 0x445DBE0
-src/natives.rs: 0x9D5FCC36F5C8DF0E
-src/natives.rs: 0x4469E80
-src/natives.rs: 0xAD4630A3414E9FF6
-src/natives.rs: 0x3C0CE60
-src/natives.rs: 0x294E68AB82610485
-src/natives.rs: 0x3C08A00
-src/natives.rs: 0x1B6C104179335083
-src/natives.rs: 0x445C750
-src/natives.rs: 0x99BABF1DDA091077
-src/natives.rs: 0x446A220
+src/natives/catalog.rs: 0xD1F0E9882BD42914
+src/natives/catalog.rs: 0x3C07510
+src/natives/catalog.rs: 0x6C660BB25792A0F9
+src/natives/catalog.rs: 0x3C09D00
+src/natives/catalog.rs: 0x91D0AAF83DCF226A
+src/natives/catalog.rs: 0x3C09ED0
+src/natives/catalog.rs: 0x53E25C7ADC65CCAE
+src/natives/catalog.rs: 0x3C136D0
+src/natives/catalog.rs: 0xBA3B9AE430D463F9
+src/natives/catalog.rs: 0x3C13B80
+src/natives/catalog.rs: 0x3BD903475A3C78C9
+src/natives/catalog.rs: 0x3C14370
+src/natives/catalog.rs: 0xF7D1A79123E63D77
+src/natives/catalog.rs: 0x3C12F00
+src/natives/catalog.rs: 0x9268240B607556B2
+src/natives/catalog.rs: 0x4BD5CB0
+src/natives/catalog.rs: 0xF043FD1068E2C789
+src/natives/catalog.rs: 0x4BD95E0
+src/natives/catalog.rs: 0xA95AB1D54ED7C88F
+src/natives/catalog.rs: 0x4BD83B0
+src/natives/catalog.rs: 0xB0E190742894A84B
+src/natives/catalog.rs: 0x44C5BE0
+src/natives/catalog.rs: 0xD464F8E521B3E7B4
+src/natives/catalog.rs: 0x44C09C0
+src/natives/catalog.rs: 0xE890D75D3AD79003
+src/natives/catalog.rs: 0x44C1430
+src/natives/catalog.rs: 0xD3F03E97A81BA832
+src/natives/catalog.rs: 0x44C14B0
+src/natives/catalog.rs: 0xFF5F4068312543A6
+src/natives/catalog.rs: 0x4BD0EA0
+src/natives/catalog.rs: 0x0E3B205C046D5EFD
+src/natives/catalog.rs: 0x4BD0500
+src/natives/catalog.rs: 0xED6A4B3D621CD89C
+src/natives/catalog.rs: 0x4BD1AB0
+src/natives/catalog.rs: 0xA7E3A4AAB81B1688
+src/natives/catalog.rs: 0x4BD1410
+src/natives/catalog.rs: 0x18AFB44582A4E077
+src/natives/catalog.rs: 0x3C0DDB0
+src/natives/catalog.rs: 0xFB1F984EF51BF79E
+src/natives/catalog.rs: 0x44C6EF0
+src/natives/catalog.rs: 0x6DEF2C9A2589560C
+src/natives/catalog.rs: 0x3C0A460
+src/natives/catalog.rs: 0x3CD34B701F635079
+src/natives/catalog.rs: 0x3C0A7B0
+src/natives/catalog.rs: 0x95BE623A0D24F67E
+src/natives/catalog.rs: 0x3C0A880
+src/natives/catalog.rs: 0x0121BBE16337CEB2
+src/natives/catalog.rs: 0x3C14D00
+src/natives/catalog.rs: 0x91692E90E3664484
+src/natives/catalog.rs: 0x3C14F10
+src/natives/catalog.rs: 0xE5D157829F6B52FE
+src/natives/catalog.rs: 0x4BF5050
+src/natives/catalog.rs: 0xE2DA35F466854298
+src/natives/catalog.rs: 0x4BF5E90
+src/natives/catalog.rs: 0x8F49AC9944BF22DD
+src/natives/catalog.rs: 0x4A85110
+src/natives/catalog.rs: 0x61E3F9C208A4F29D
+src/natives/catalog.rs: 0x4BF8EA0
+src/natives/catalog.rs: 0x3465D18749B305EB
+src/natives/catalog.rs: 0x4A93160
+src/natives/catalog.rs: 0x9DB903CF05D701C5
+src/natives/catalog.rs: 0x4461060
+src/natives/catalog.rs: 0x622A2E49ED7C4747
+src/natives/catalog.rs: 0x44695E0
+src/natives/catalog.rs: 0xD742B065B5269106
+src/natives/catalog.rs: 0x4460770
+src/natives/catalog.rs: 0xF848F103C6D37271
+src/natives/catalog.rs: 0x445F9B0
+src/natives/catalog.rs: 0xEA19D1F9563AA0E3
+src/natives/catalog.rs: 0x4A84370
+src/natives/catalog.rs: 0x834CDF67555CB075
+src/natives/catalog.rs: 0x44BD5C0
+src/natives/catalog.rs: 0xF6740262543ACD06
+src/natives/catalog.rs: 0x3E885A0
+src/natives/catalog.rs: 0x465FE2ABC5781BB4
+src/natives/catalog.rs: 0x4A82950
+src/natives/catalog.rs: 0x32F80E5ECB9E97D7
+src/natives/catalog.rs: 0x4BD1930
+src/natives/catalog.rs: 0x26A8372BB81C7A4F
+src/natives/catalog.rs: 0x4501320
+src/natives/catalog.rs: 0xB41E31626C906982
+src/natives/catalog.rs: 0x4503140
+src/natives/catalog.rs: 0x158C3F087DC97878
+src/natives/catalog.rs: 0x3C09F50
+src/natives/catalog.rs: 0x742054EA53D89812
+src/natives/catalog.rs: 0x3C13BE0
+src/natives/catalog.rs: 0xF467A691A6ACDFDF
+src/natives/catalog.rs: 0x3CD1E40
+src/natives/catalog.rs: 0xA7D6A859FDAD2D4A
+src/natives/catalog.rs: 0x3CD1FC0
+src/natives/catalog.rs: 0x770BD74372134FD0
+src/natives/catalog.rs: 0x4A881D0
+src/natives/catalog.rs: 0xAB6883F352096D4D
+src/natives/catalog.rs: 0x4A8ECA0
+src/natives/catalog.rs: 0xC7A4753FEECEA54C
+src/natives/catalog.rs: 0x44C5F80
+src/natives/catalog.rs: 0xF485D0741C588BD1
+src/natives/catalog.rs: 0x3E843B0
+src/natives/catalog.rs: 0x3374F13934AF2850
+src/natives/catalog.rs: 0x3C0C570
+src/natives/catalog.rs: 0x9959D871B7A60E03
+src/natives/catalog.rs: 0x3CD46A0
+src/natives/catalog.rs: 0x73934974EDACB3CB
+src/natives/catalog.rs: 0x4BCFB50
+src/natives/catalog.rs: 0xEEBC537984918413
+src/natives/catalog.rs: 0x3C0D1A0
+src/natives/catalog.rs: 0xD2AD278166CB163B
+src/natives/catalog.rs: 0x3C0D050
+src/natives/catalog.rs: 0xB23102F044E65382
+src/natives/catalog.rs: 0x3C063A0
+src/natives/catalog.rs: 0x92E8F3C3EA28A89F
+src/natives/catalog.rs: 0x3C0A3E0
+src/natives/catalog.rs: 0x29C0E72B968EA831
+src/natives/catalog.rs: 0x4BD88B0
+src/natives/catalog.rs: 0x88C97E5E37D82C5F
+src/natives/catalog.rs: 0x3E91DB0
+src/natives/catalog.rs: 0x6D738559B1B46693
+src/natives/catalog.rs: 0x3E83400
+src/natives/catalog.rs: 0x11DC91E6D75B42D3
+src/natives/catalog.rs: 0x3E90B70
+src/natives/catalog.rs: 0x1D4867B52FB3052E
+src/natives/catalog.rs: 0x3E86760
+src/natives/catalog.rs: 0xD6A6DBC9C781CF9A
+src/natives/catalog.rs: 0x4BC66A0
+src/natives/catalog.rs: 0xC8A5C85240DA1476
+src/natives/catalog.rs: 0x4BDB410
+src/natives/catalog.rs: 0x7D62226D37F58B53
+src/natives/catalog.rs: 0x4BDA5D0
+src/natives/catalog.rs: 0x9D26A0FB82422FB7
+src/natives/catalog.rs: 0x4BCD6A0
+src/natives/catalog.rs: 0x6A33BF09560E28AE
+src/natives/catalog.rs: 0x4A93910
+src/natives/catalog.rs: 0x29BE432D90B37A53
+src/natives/catalog.rs: 0x4BCE880
+src/natives/catalog.rs: 0x355B131B1FAD3E4E
+src/natives/catalog.rs: 0x4A8A720
+src/natives/catalog.rs: 0x27C85A0306D96E51
+src/natives/catalog.rs: 0x4BF4FC0
+src/natives/catalog.rs: 0x04D21127C5AD3A60
+src/natives/catalog.rs: 0x3CD69A0
+src/natives/catalog.rs: 0x6D40C881B2E5A6F3
+src/natives/catalog.rs: 0x3CD53C0
+src/natives/catalog.rs: 0x5E2192A205C1C357
+src/natives/catalog.rs: 0x3E92010
+src/natives/catalog.rs: 0x030EFF3E882056A7
+src/natives/catalog.rs: 0x3E85700
+src/natives/catalog.rs: 0xD8B095E444631F88
+src/natives/catalog.rs: 0x44CA780
+src/natives/catalog.rs: 0x20E10293D13ADD21
+src/natives/catalog.rs: 0x4BD8960
+src/natives/catalog.rs: 0x5E3FC76785AA9EBC
+src/natives/catalog.rs: 0x4BDB5E0
+src/natives/catalog.rs: 0x292E82253C0F6216
+src/natives/catalog.rs: 0x44604E0
+src/natives/catalog.rs: 0x895CEAF912BFC7FF
+src/natives/catalog.rs: 0x44FCDC0
+src/natives/catalog.rs: 0x0430B50DC8065BD9
+src/natives/catalog.rs: 0x3CD48C0
+src/natives/catalog.rs: 0x6F9A64F38E2B40A7
+src/natives/catalog.rs: 0x3CCE040
+src/natives/catalog.rs: 0x93551A734004CA67
+src/natives/catalog.rs: 0x4503310
+src/natives/catalog.rs: 0xD21824F5CAB09D98
+src/natives/catalog.rs: 0x4460540
+src/natives/catalog.rs: 0x62CC82FFB7FEBD6A
+src/natives/catalog.rs: 0x44C9430
+src/natives/catalog.rs: 0x03D84ECC9F9C8B14
+src/natives/catalog.rs: 0x4A92990
+src/natives/catalog.rs: 0x6F1E15F3E06E2BBB
+src/natives/catalog.rs: 0x4A90FD0
+src/natives/catalog.rs: 0xC729E2B501205689
+src/natives/catalog.rs: 0x4A908C0
+src/natives/catalog.rs: 0x09692FFDAAB262AC
+src/natives/catalog.rs: 0x44BBFE0
+src/natives/catalog.rs: 0xBF7F4C4E327D05E8
+src/natives/catalog.rs: 0x44BDB20
+src/natives/catalog.rs: 0xB8555AB50D3C3625
+src/natives/catalog.rs: 0x44C2080
+src/natives/catalog.rs: 0x84D05DA82C78BBE9
+src/natives/catalog.rs: 0x44BCE30
+src/natives/catalog.rs: 0xAD6886E212DF34E0
+src/natives/catalog.rs: 0x445FE00
+src/natives/catalog.rs: 0x13D4BE90ACAD1FDA
+src/natives/catalog.rs: 0x3CD2F10
+src/natives/catalog.rs: 0x8B7745B99260A055
+src/natives/catalog.rs: 0x4BD10A0
+src/natives/catalog.rs: 0x5ACCC56D14E3983C
+src/natives/catalog.rs: 0x3DDF420
+src/natives/catalog.rs: 0x0D120D5EBD49A211
+src/natives/catalog.rs: 0x3DDF2C0
+src/natives/catalog.rs: 0xBF15E5AD7812AD51
+src/natives/catalog.rs: 0x4468B10
+src/natives/catalog.rs: 0xDA47D31E9BE29968
+src/natives/catalog.rs: 0x4500980
+src/natives/catalog.rs: 0x2DFE46C8D8A0DAA1
+src/natives/catalog.rs: 0x45013E0
+src/natives/catalog.rs: 0x37B27ED0E86B4B03
+src/natives/catalog.rs: 0x3C14F80
+src/natives/catalog.rs: 0x34DBCCABDC3002B3
+src/natives/catalog.rs: 0x445DBE0
+src/natives/catalog.rs: 0x9D5FCC36F5C8DF0E
+src/natives/catalog.rs: 0x4469E80
+src/natives/catalog.rs: 0xAD4630A3414E9FF6
+src/natives/catalog.rs: 0x3C0CE60
+src/natives/catalog.rs: 0x294E68AB82610485
+src/natives/catalog.rs: 0x3C08A00
+src/natives/catalog.rs: 0x1B6C104179335083
+src/natives/catalog.rs: 0x445C750
+src/natives/catalog.rs: 0x99BABF1DDA091077
+src/natives/catalog.rs: 0x446A220
 src/natives.rs: 0x48
 src/natives.rs: 0xB9
 src/natives.rs: 0x48
@@ -938,6 +1016,9 @@ src/natives.rs: const RESULT_SLOTS: usize = 4
 src/natives.rs: const START_SCRIPT: usize = 93
 src/natives.rs: const SET_THREAD_PRIORITY: usize = 94
 src/natives.rs: const TERMINATE_THREAD: usize = 95
+src/natives.rs: const IDENTITY_BYTES: usize = 13
+src/natives.rs: const HANDLER_BYTES: usize = 1024
+src/natives.rs: const CELL_ALIGNMENT: usize = 16
 src/natives.rs: const RESULT_CELLS: usize = 16
 src/natives.rs: const MAX_CALL_ARGS: usize = 64
 src/probe.rs: 0x4460FB0
@@ -950,6 +1031,7 @@ src/probe.rs: 0xEC
 src/probe.rs: 0x28
 src/probe.rs: const ENV: &str = "ROMEVI_WORLD_PROBE"
 src/probe.rs: const MAX_ALLOWED: usize = 64
+src/probe.rs: const HASH_DIGITS: usize = 8
 src/probe.rs: const MAX_STARTS: usize = 256
 src/probe.rs: const AUTO_SAVE: u64 = 0x446_0FB0
 src/probe.rs: const SCRIPT_SAVE: u64 = 0x446_1180
@@ -991,7 +1073,6 @@ src/script/holds.rs: 0x9E253A0
 src/script/holds.rs: 0x92DFAE8
 src/script/holds.rs: 0x92DFAEC
 src/script/holds.rs: 0x92DFAF0
-src/script/holds.rs: 0x10000
 src/script/holds.rs: const HELD_COUNT: u64 = 0x9E2_539C
 src/script/holds.rs: const HELD: u64 = 0x9E2_53A0
 src/script/holds.rs: const HOLDERS_CAPACITY: u64 = 0x92D_FAE8
@@ -999,6 +1080,7 @@ src/script/holds.rs: const HOLDERS_COUNT: u64 = 0x92D_FAEC
 src/script/holds.rs: const HOLDERS: u64 = 0x92D_FAF0
 src/script/holds.rs: const ENTRY: usize = 12
 src/script/holds.rs: const MAX_ENTRIES: u32 = 4096
+src/script/holds.rs: const ENTRY_CATEGORY: usize = 4
 src/script/script.rs: 0x98C1938
 src/script/script.rs: 0x6C32278
 src/script/script.rs: 0x29DE990
@@ -1019,7 +1101,6 @@ src/script/script.rs: 0x344
 src/script/script.rs: 0x348
 src/script/script.rs: 0x34C
 src/script/script.rs: 0x350
-src/script/script.rs: 0x10000
 src/script/script.rs: 0xA8529B93821B9BCE
 src/script/script.rs: 0x4461290
 src/script/script.rs: const GAME_READY: u64 = 0x98C_1938
@@ -1028,6 +1109,10 @@ src/script/script.rs: const SCRIPT_FACTORY: u64 = 0x29D_E990
 src/script/script.rs: const THREAD_TABLE_SIZE: u64 = 0x98C_1840
 src/script/script.rs: const THREAD_TABLE: u64 = 0x98C_1848
 src/script/script.rs: const MAX_TABLE: u32 = 0x1000
+src/script/script.rs: const TABLE_ENTRY: usize = 16
+src/script/script.rs: const TABLE_THREAD: usize = 8
+src/script/script.rs: const SHOWN_IN_REPORT: usize = 6
+src/script/script.rs: const SCOPE_SAVE_BYTES: usize = 176
 src/script/script.rs: const THREAD_VTABLE: u64 = 0x630_8290
 src/script/script.rs: const THREAD_VTABLE_2: u64 = 0x655_EFE0
 src/script/script.rs: const LOOKUP_THREAD: u64 = 0x4F6_1F30
@@ -1051,6 +1136,7 @@ src/script/story.rs: const SETTLE: Duration = Duration::from_secs(2)
 src/script/story.rs: const READY_DISTANCE: f32 = 50.0
 src/script/story.rs: const CLEAN_PASSES: u8 = 2
 src/script/story.rs: const GRACE: Duration = Duration::from_secs(10)
+src/script/story.rs: const MAX_PLAYER_INDEX: u64 = 0xFF
 src/script/story.rs: const STORY_HASH: u32 = script::HOST_SCRIPT_HASH
 src/script/story.rs: const PLAYER_INDEX: usize = 39
 src/script/story.rs: const PLAYER_PLAYING: usize = 80

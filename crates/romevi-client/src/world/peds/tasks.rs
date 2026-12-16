@@ -25,6 +25,18 @@ pub(super) const GO_TO_TASK: i32 = 0x51;
 /// `GET_SCRIPT_TASK_STATUS`: the ped is not running that script task.
 pub(super) const NO_TASK: i64 = 7;
 
+/// `TASK_WANDER_STANDARD`'s `heading` and `flags`.
+const WANDER_HEADING: f32 = 10.0;
+const WANDER_FLAGS: i32 = 10;
+/// A task's speeds and offsets come in hundredths (of m/s, of metres).
+const HUNDREDTHS: f32 = 100.0;
+/// `TASK_ENTER_VEHICLE`'s `timeout`, in milliseconds.
+const ENTER_TIMEOUT_MS: i32 = 20_000;
+/// `TASK_COMBAT_PED`'s `combatFlags`.
+const COMBAT_FLAGS: i32 = 16;
+/// A ped's guid in the two 64-bit cells natives take: the high half after this shift.
+const HIGH_HALF: u32 = 64;
+
 /// The game's entity for a task's target: a player (the local one or a stand-in), a shared ped
 /// or a shared vehicle.
 pub(super) fn target(game: &Game, me: Option<PlayerId>, id: u64) -> Option<Value> {
@@ -49,19 +61,11 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             );
             game.run("TASK_STAND_STILL", &[ped, json!(-1)])
         }
-        Task::Wander => game.run("TASK_WANDER_STANDARD", &[ped, json!(10.0), json!(10)]),
-        Task::GoTo { to, speed } => game.run(
-            "TASK_GO_TO_COORD_ANY_MEANS",
-            &[
-                ped,
-                motion::vector(to.map(f32::from_bits)),
-                json!(f32::from(*speed) / 100.0),
-                Value::Null,
-                json!(false),
-                json!(0),
-                json!(-1.0),
-            ],
+        Task::Wander => game.run(
+            "TASK_WANDER_STANDARD",
+            &[ped, json!(WANDER_HEADING), json!(WANDER_FLAGS)],
         ),
+        Task::GoTo { to, speed } => go_to(game, ped, *to, *speed),
         Task::Follow {
             target: id,
             offset,
@@ -70,38 +74,13 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             let Some(other) = target(game, me, *id) else {
                 return false;
             };
-            game.run(
-                "TASK_FOLLOW_TO_OFFSET_OF_ENTITY",
-                &[
-                    ped,
-                    other,
-                    motion::vector(offset.map(|o| f32::from(o) / 100.0)),
-                    json!(f32::from(*speed) / 100.0),
-                    json!(-1),
-                    json!(1.0),
-                    json!(true),
-                    json!(false),
-                    json!(false),
-                    json!(false),
-                    json!(false),
-                ],
-            )
+            follow(game, ped, other, *offset, *speed)
         }
         Task::EnterVehicle { vehicle, seat } => {
             let Some(car) = registry::vehicle(*vehicle) else {
                 return false;
             };
-            game.run(
-                "TASK_ENTER_VEHICLE",
-                &[
-                    ped,
-                    handle(car),
-                    json!(20_000),
-                    json!(seat),
-                    json!(1.0),
-                    json!(1),
-                ],
-            )
+            enter(game, ped, car, *seat)
         }
         Task::LeaveVehicle { vehicle } => {
             let Some(car) = registry::vehicle(*vehicle) else {
@@ -123,12 +102,64 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             let Some(other) = target(game, me, *id) else {
                 return false;
             };
+            let flags = json!(COMBAT_FLAGS);
             game.run(
                 "TASK_COMBAT_PED",
-                &[ped, other, json!(0), json!(16), json!(0), json!(0)],
+                &[ped, other, json!(0), flags, json!(0), json!(0)],
             )
         }
     }
+}
+
+/// `TASK_GO_TO_COORD_ANY_MEANS`: `ped` goes to `to` (f32 bits) at `speed` (cm/s).
+fn go_to(game: &Game, ped: Value, to: [u32; 3], speed: u16) -> bool {
+    game.run(
+        "TASK_GO_TO_COORD_ANY_MEANS",
+        &[
+            ped,
+            motion::vector(to.map(f32::from_bits)),
+            json!(f32::from(speed) / HUNDREDTHS),
+            Value::Null,
+            json!(false),
+            json!(0),
+            json!(-1.0),
+        ],
+    )
+}
+
+/// `TASK_FOLLOW_TO_OFFSET_OF_ENTITY`: `ped` follows `other` at `offset` (cm) and `speed` (cm/s).
+fn follow(game: &Game, ped: Value, other: Value, offset: [i16; 3], speed: u16) -> bool {
+    game.run(
+        "TASK_FOLLOW_TO_OFFSET_OF_ENTITY",
+        &[
+            ped,
+            other,
+            motion::vector(offset.map(|o| f32::from(o) / HUNDREDTHS)),
+            json!(f32::from(speed) / HUNDREDTHS),
+            json!(-1),
+            json!(1.0),
+            json!(true),
+            json!(false),
+            json!(false),
+            json!(false),
+            json!(false),
+        ],
+    )
+}
+
+/// `TASK_ENTER_VEHICLE`: `ped` gets into `seat` of `car`.
+fn enter(game: &Game, ped: Value, car: u128, seat: i8) -> bool {
+    game.run(
+        "TASK_ENTER_VEHICLE",
+        &[
+            ped,
+            handle(car),
+            json!(ENTER_TIMEOUT_MS),
+            json!(seat),
+            json!(1.0),
+            json!(1),
+        ],
+    )
 }
 
 /// The block an animation of `dictionary` and `name` is played with. `flags` are the game's own
@@ -171,7 +202,11 @@ pub(super) fn animate(
     unsafe {
         game.raw(
             "PLAY_ENTITY_SCRIPTED_ANIM",
-            &[guid as u64, (guid >> 64) as u64, (&raw const block) as u64],
+            &[
+                guid as u64,
+                (guid >> HIGH_HALF) as u64,
+                (&raw const block) as u64,
+            ],
         )
     };
     true
@@ -211,9 +246,9 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
         _ if since.elapsed() < SETTLE => false,
         Task::GoTo { to, .. } => {
             let to = to.map(f32::from_bits);
-            let d: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
+            let distance: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
             // Or the game no longer runs it (given up, or taken over).
-            d <= ARRIVED
+            distance <= ARRIVED
                 || game.int("GET_SCRIPT_TASK_STATUS", &[ped.clone(), json!(GO_TO_TASK)])
                     == Some(NO_TASK)
         }

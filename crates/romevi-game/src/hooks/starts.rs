@@ -99,7 +99,7 @@ extern "C" fn start_by_name(hash: u64, args: u64, stack: u64, r9: u64) -> u64 {
 /// runtime's code (0: replaced), or -1 without asking the runtime when the bytes at the site are
 /// not [`CALL`].
 pub fn install(image: &Image) -> i32 {
-    if image.read::<5>(image.at(SITE)) != Some(CALL) {
+    if image.read::<{ CALL.len() }>(image.at(SITE)) != Some(CALL) {
         return -1;
     }
     WORKER_AT.store(image.at(WORKER), Ordering::Release);

@@ -256,7 +256,7 @@ pub struct Hit {
 }
 
 fn full_health() -> f32 {
-    1000.0
+    crate::entity::FULL_HEALTH
 }
 
 impl ToServer {

@@ -1,0 +1,431 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The catalogue of the natives the framework calls: each one's id and handler.
+
+use super::Native;
+
+/// The natives ROME VI uses, in the previous framework's order (indices are referred to by the
+/// features). `docs/natives.md` lists what each one is used for.
+pub const CATALOG: [Native; 105] = [
+    Native {
+        id: 0xD1F0E9882BD42914,
+        offset: 0x3C07510,
+    }, // 0
+    Native {
+        id: 0x6C660BB25792A0F9,
+        offset: 0x3C09D00,
+    }, // 1
+    Native {
+        id: 0x91D0AAF83DCF226A,
+        offset: 0x3C09ED0,
+    }, // 2
+    Native {
+        id: 0x53E25C7ADC65CCAE,
+        offset: 0x3C136D0,
+    }, // 3
+    Native {
+        id: 0xBA3B9AE430D463F9,
+        offset: 0x3C13B80,
+    }, // 4
+    Native {
+        id: 0x3BD903475A3C78C9,
+        offset: 0x3C14370,
+    }, // 5
+    Native {
+        id: 0xF7D1A79123E63D77,
+        offset: 0x3C12F00,
+    }, // 6
+    Native {
+        id: 0x9268240B607556B2,
+        offset: 0x4BD5CB0,
+    }, // 7
+    Native {
+        id: 0xF043FD1068E2C789,
+        offset: 0x4BD95E0,
+    }, // 8
+    Native {
+        id: 0xA95AB1D54ED7C88F,
+        offset: 0x4BD83B0,
+    }, // 9
+    Native {
+        id: 0xB0E190742894A84B,
+        offset: 0x44C5BE0,
+    }, // 10
+    Native {
+        id: 0xD464F8E521B3E7B4,
+        offset: 0x44C09C0,
+    }, // 11
+    Native {
+        id: 0xE890D75D3AD79003,
+        offset: 0x44C1430,
+    }, // 12
+    Native {
+        id: 0xD3F03E97A81BA832,
+        offset: 0x44C14B0,
+    }, // 13
+    Native {
+        id: 0xFF5F4068312543A6,
+        offset: 0x4BD0EA0,
+    }, // 14
+    Native {
+        id: 0x0E3B205C046D5EFD,
+        offset: 0x4BD0500,
+    }, // 15
+    Native {
+        id: 0xED6A4B3D621CD89C,
+        offset: 0x4BD1AB0,
+    }, // 16
+    Native {
+        id: 0xA7E3A4AAB81B1688,
+        offset: 0x4BD1410,
+    }, // 17
+    Native {
+        id: 0x18AFB44582A4E077,
+        offset: 0x3C0DDB0,
+    }, // 18
+    Native {
+        id: 0xFB1F984EF51BF79E,
+        offset: 0x44C6EF0,
+    }, // 19
+    Native {
+        id: 0x6DEF2C9A2589560C,
+        offset: 0x3C0A460,
+    }, // 20
+    Native {
+        id: 0x3CD34B701F635079,
+        offset: 0x3C0A7B0,
+    }, // 21
+    Native {
+        id: 0x95BE623A0D24F67E,
+        offset: 0x3C0A880,
+    }, // 22
+    Native {
+        id: 0x0121BBE16337CEB2,
+        offset: 0x3C14D00,
+    }, // 23
+    Native {
+        id: 0x91692E90E3664484,
+        offset: 0x3C14F10,
+    }, // 24
+    Native {
+        id: 0xE5D157829F6B52FE,
+        offset: 0x4BF5050,
+    }, // 25
+    Native {
+        id: 0xE2DA35F466854298,
+        offset: 0x4BF5E90,
+    }, // 26
+    Native {
+        id: 0x8F49AC9944BF22DD,
+        offset: 0x4A85110,
+    }, // 27
+    Native {
+        id: 0x61E3F9C208A4F29D,
+        offset: 0x4BF8EA0,
+    }, // 28
+    Native {
+        id: 0x3465D18749B305EB,
+        offset: 0x4A93160,
+    }, // 29
+    Native {
+        id: 0x9DB903CF05D701C5,
+        offset: 0x4461060,
+    }, // 30
+    Native {
+        id: 0x622A2E49ED7C4747,
+        offset: 0x44695E0,
+    }, // 31
+    Native {
+        id: 0xD742B065B5269106,
+        offset: 0x4460770,
+    }, // 32
+    Native {
+        id: 0xF848F103C6D37271,
+        offset: 0x445F9B0,
+    }, // 33
+    Native {
+        id: 0xEA19D1F9563AA0E3,
+        offset: 0x4A84370,
+    }, // 34
+    Native {
+        id: 0x834CDF67555CB075,
+        offset: 0x44BD5C0,
+    }, // 35
+    Native {
+        id: 0xF6740262543ACD06,
+        offset: 0x3E885A0,
+    }, // 36
+    Native {
+        id: 0x465FE2ABC5781BB4,
+        offset: 0x4A82950,
+    }, // 37
+    Native {
+        id: 0x32F80E5ECB9E97D7,
+        offset: 0x4BD1930,
+    }, // 38
+    Native {
+        id: 0x26A8372BB81C7A4F,
+        offset: 0x4501320,
+    }, // 39
+    Native {
+        id: 0xB41E31626C906982,
+        offset: 0x4503140,
+    }, // 40
+    Native {
+        id: 0x158C3F087DC97878,
+        offset: 0x3C09F50,
+    }, // 41
+    Native {
+        id: 0x742054EA53D89812,
+        offset: 0x3C13BE0,
+    }, // 42
+    Native {
+        id: 0xF467A691A6ACDFDF,
+        offset: 0x3CD1E40,
+    }, // 43
+    Native {
+        id: 0xA7D6A859FDAD2D4A,
+        offset: 0x3CD1FC0,
+    }, // 44
+    Native {
+        id: 0x770BD74372134FD0,
+        offset: 0x4A881D0,
+    }, // 45
+    Native {
+        id: 0xAB6883F352096D4D,
+        offset: 0x4A8ECA0,
+    }, // 46
+    Native {
+        id: 0xC7A4753FEECEA54C,
+        offset: 0x44C5F80,
+    }, // 47
+    Native {
+        id: 0xF485D0741C588BD1,
+        offset: 0x3E843B0,
+    }, // 48
+    Native {
+        id: 0x3374F13934AF2850,
+        offset: 0x3C0C570,
+    }, // 49
+    Native {
+        id: 0x9959D871B7A60E03,
+        offset: 0x3CD46A0,
+    }, // 50
+    Native {
+        id: 0x73934974EDACB3CB,
+        offset: 0x4BCFB50,
+    }, // 51
+    Native {
+        id: 0xEEBC537984918413,
+        offset: 0x3C0D1A0,
+    }, // 52
+    Native {
+        id: 0xD2AD278166CB163B,
+        offset: 0x3C0D050,
+    }, // 53
+    Native {
+        id: 0xB23102F044E65382,
+        offset: 0x3C063A0,
+    }, // 54
+    Native {
+        id: 0x92E8F3C3EA28A89F,
+        offset: 0x3C0A3E0,
+    }, // 55
+    Native {
+        id: 0x29C0E72B968EA831,
+        offset: 0x4BD88B0,
+    }, // 56
+    Native {
+        id: 0x88C97E5E37D82C5F,
+        offset: 0x3E91DB0,
+    }, // 57
+    Native {
+        id: 0x6D738559B1B46693,
+        offset: 0x3E83400,
+    }, // 58
+    Native {
+        id: 0x11DC91E6D75B42D3,
+        offset: 0x3E90B70,
+    }, // 59
+    Native {
+        id: 0x1D4867B52FB3052E,
+        offset: 0x3E86760,
+    }, // 60
+    Native {
+        id: 0xD6A6DBC9C781CF9A,
+        offset: 0x4BC66A0,
+    }, // 61
+    Native {
+        id: 0xC8A5C85240DA1476,
+        offset: 0x4BDB410,
+    }, // 62
+    Native {
+        id: 0x7D62226D37F58B53,
+        offset: 0x4BDA5D0,
+    }, // 63
+    Native {
+        id: 0x9D26A0FB82422FB7,
+        offset: 0x4BCD6A0,
+    }, // 64
+    Native {
+        id: 0x6A33BF09560E28AE,
+        offset: 0x4A93910,
+    }, // 65
+    Native {
+        id: 0x29BE432D90B37A53,
+        offset: 0x4BCE880,
+    }, // 66
+    Native {
+        id: 0x355B131B1FAD3E4E,
+        offset: 0x4A8A720,
+    }, // 67
+    Native {
+        id: 0x27C85A0306D96E51,
+        offset: 0x4BF4FC0,
+    }, // 68
+    Native {
+        id: 0x04D21127C5AD3A60,
+        offset: 0x3CD69A0,
+    }, // 69
+    Native {
+        id: 0x6D40C881B2E5A6F3,
+        offset: 0x3CD53C0,
+    }, // 70
+    Native {
+        id: 0x5E2192A205C1C357,
+        offset: 0x3E92010,
+    }, // 71
+    Native {
+        id: 0x030EFF3E882056A7,
+        offset: 0x3E85700,
+    }, // 72
+    Native {
+        id: 0xD8B095E444631F88,
+        offset: 0x44CA780,
+    }, // 73
+    Native {
+        id: 0x20E10293D13ADD21,
+        offset: 0x4BD8960,
+    }, // 74
+    Native {
+        id: 0x5E3FC76785AA9EBC,
+        offset: 0x4BDB5E0,
+    }, // 75
+    Native {
+        id: 0x292E82253C0F6216,
+        offset: 0x44604E0,
+    }, // 76
+    Native {
+        id: 0x895CEAF912BFC7FF,
+        offset: 0x44FCDC0,
+    }, // 77
+    Native {
+        id: 0x0430B50DC8065BD9,
+        offset: 0x3CD48C0,
+    }, // 78
+    Native {
+        id: 0x6F9A64F38E2B40A7,
+        offset: 0x3CCE040,
+    }, // 79
+    Native {
+        id: 0x93551A734004CA67,
+        offset: 0x4503310,
+    }, // 80
+    Native {
+        id: 0xD21824F5CAB09D98,
+        offset: 0x4460540,
+    }, // 81
+    Native {
+        id: 0x62CC82FFB7FEBD6A,
+        offset: 0x44C9430,
+    }, // 82
+    Native {
+        id: 0x03D84ECC9F9C8B14,
+        offset: 0x4A92990,
+    }, // 83
+    Native {
+        id: 0x6F1E15F3E06E2BBB,
+        offset: 0x4A90FD0,
+    }, // 84
+    Native {
+        id: 0xC729E2B501205689,
+        offset: 0x4A908C0,
+    }, // 85
+    Native {
+        id: 0x09692FFDAAB262AC,
+        offset: 0x44BBFE0,
+    }, // 86
+    Native {
+        id: 0xBF7F4C4E327D05E8,
+        offset: 0x44BDB20,
+    }, // 87
+    Native {
+        id: 0xB8555AB50D3C3625,
+        offset: 0x44C2080,
+    }, // 88
+    Native {
+        id: 0x84D05DA82C78BBE9,
+        offset: 0x44BCE30,
+    }, // 89
+    Native {
+        id: 0xAD6886E212DF34E0,
+        offset: 0x445FE00,
+    }, // 90
+    Native {
+        id: 0x13D4BE90ACAD1FDA,
+        offset: 0x3CD2F10,
+    }, // 91
+    Native {
+        id: 0x8B7745B99260A055,
+        offset: 0x4BD10A0,
+    }, // 92
+    Native {
+        id: 0x5ACCC56D14E3983C,
+        offset: 0x3DDF420,
+    }, // 93
+    Native {
+        id: 0x0D120D5EBD49A211,
+        offset: 0x3DDF2C0,
+    }, // 94
+    Native {
+        id: 0xBF15E5AD7812AD51,
+        offset: 0x4468B10,
+    }, // 95
+    Native {
+        id: 0xDA47D31E9BE29968,
+        offset: 0x4500980,
+    }, // 96
+    Native {
+        id: 0x2DFE46C8D8A0DAA1,
+        offset: 0x45013E0,
+    }, // 97
+    Native {
+        id: 0x37B27ED0E86B4B03,
+        offset: 0x3C14F80,
+    }, // 98
+    Native {
+        id: 0x34DBCCABDC3002B3,
+        offset: 0x445DBE0,
+    }, // 99
+    Native {
+        id: 0x9D5FCC36F5C8DF0E,
+        offset: 0x4469E80,
+    }, // 100
+    Native {
+        id: 0xAD4630A3414E9FF6,
+        offset: 0x3C0CE60,
+    }, // 101
+    Native {
+        id: 0x294E68AB82610485,
+        offset: 0x3C08A00,
+    }, // 102
+    Native {
+        id: 0x1B6C104179335083,
+        offset: 0x445C750,
+    }, // 103
+    Native {
+        id: 0x99BABF1DDA091077,
+        offset: 0x446A220,
+    }, // 104
+];

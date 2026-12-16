@@ -17,7 +17,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::entity::{Body, EntityId, Shared};
+use crate::entity::{Body, EntityId, FULL_TURN_DEGREES, HALF_TURN_DEGREES, Shared};
 use crate::{Action, PlayerId, Ride, Transform};
 
 /// How far behind the newest state other players are drawn, in milliseconds: two updates.
@@ -28,6 +28,10 @@ pub const MAX_EXTRAPOLATION: f64 = 250.0;
 const KEPT: usize = 20;
 /// How fast the clock estimate lets the network grow slower, in milliseconds a view.
 const DRIFT: f64 = 0.05;
+/// Metres a vehicle moves at most between two views: farther is a jump, not a drive.
+const JUMP: f32 = 25.0;
+/// Milliseconds a second: the clocks here count milliseconds.
+const MS_PER_SECOND: f64 = 1000.0;
 
 struct Track {
     samples: VecDeque<(f64, Transform)>,
@@ -202,7 +206,7 @@ impl Remotes {
 
 /// Farther apart than a vehicle moves between two views.
 fn far(a: [f32; 3], b: [f32; 3]) -> bool {
-    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>() > 25.0 * 25.0
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>() > JUMP * JUMP
 }
 
 /// Where the bodies put an entity at `time`.
@@ -214,7 +218,7 @@ fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body> {
     let after = bodies.partition_point(|(at, _)| *at <= time);
     if after == bodies.len() {
         let (at, last) = *bodies.back()?;
-        let ahead = ((time - at).min(MAX_EXTRAPOLATION) / 1000.0) as f32;
+        let ahead = ((time - at).min(MAX_EXTRAPOLATION) / MS_PER_SECOND) as f32;
         return Some(Body {
             position: std::array::from_fn(|i| last.position[i] + last.velocity[i] * ahead),
             ..last
@@ -267,7 +271,7 @@ fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
 
 /// The shorter way round, in degrees.
 fn lerp_degrees(a: f32, b: f32, t: f32) -> f32 {
-    let delta = (b - a + 180.0).rem_euclid(360.0) - 180.0;
+    let delta = (b - a + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
     a + delta * t
 }
 
@@ -280,7 +284,7 @@ fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option<Transform>
     let after = samples.partition_point(|(at, _)| *at <= time);
     if after == samples.len() {
         let (at, last) = *samples.back()?;
-        let ahead = ((time - at).min(MAX_EXTRAPOLATION) / 1000.0) as f32;
+        let ahead = ((time - at).min(MAX_EXTRAPOLATION) / MS_PER_SECOND) as f32;
         let velocity = last.action().velocity;
         let position = std::array::from_fn(|i| last.position()[i] + velocity[i] * ahead);
         return moved(last, last, position, last.heading(), 0.0);

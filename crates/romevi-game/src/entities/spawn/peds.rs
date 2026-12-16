@@ -6,6 +6,16 @@
 
 use super::*;
 
+/// A cell of `VI_CREATE_PED_ASYNC` the game's own calls always fill with this value; what it
+/// means is not known.
+const PED_CREATE_CONSTANT: i32 = -15_793_149;
+/// In [`give_request`], as dwords: the item key (`+0x10`), the mode (`+0x18`), the amount
+/// (`+0x1C`) and the reason (`+0x24`).
+const REQUEST_ITEM: usize = 4;
+const REQUEST_MODE: usize = 6;
+const REQUEST_AMOUNT: usize = 7;
+const REQUEST_REASON: usize = 9;
+
 /// The cells `VI_CREATE_PED_ASYNC` takes, as the game's own calls give them: model, position,
 /// heading (degrees), true, false, true, (unread), a per-call number (0 works), -15793149,
 /// true, two cells (0, 0 work), the task type's token.
@@ -21,7 +31,7 @@ pub fn ped_cells(model: u64, position: [f32; 3], heading: f32, token: u32) -> [u
         1,
         0,
         0,
-        u64::from(-15_793_149i32 as u32),
+        u64::from(PED_CREATE_CONSTANT as u32),
         1,
         0,
         0,
@@ -38,10 +48,10 @@ pub fn ped_cells(model: u64, position: [f32; 3], heading: f32, token: u32) -> [u
 /// the game.
 pub fn give_request(item: u32) -> [u32; 12] {
     let mut request = [0u32; 12];
-    request[4] = item;
-    request[6] = GIVE_USUAL_QUANTITY;
-    request[7] = u32::MAX;
-    request[9] = GIVE_REASON;
+    request[REQUEST_ITEM] = item;
+    request[REQUEST_MODE] = GIVE_USUAL_QUANTITY;
+    request[REQUEST_AMOUNT] = u32::MAX;
+    request[REQUEST_REASON] = GIVE_REASON;
     request
 }
 

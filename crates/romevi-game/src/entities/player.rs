@@ -9,9 +9,26 @@ use crate::image::{Image, plausible};
 pub const LOCAL_PLAYER: u64 = 0xAB5_6E38;
 /// The player's pose block, and its length.
 const POSE: u64 = 48;
-const POSE_LEN: usize = 80;
+pub(crate) const POSE_LEN: usize = 80;
 /// The pose block's first byte for a live player.
 const POSE_KIND_LIVE: u8 = 3;
+
+/// The entity kinds whose pose block [`position_of`] reads: 2 a vehicle, 3 a ped, and the
+/// kinds up to 5.
+const POSED_KINDS: std::ops::RangeInclusive<u8> = 2..=5;
+/// Where in a pose block the forward vector's x and y are.
+const FORWARD_X: usize = 32;
+const FORWARD_Y: usize = 36;
+/// Where in a pose block the position is: x, y and z within its sector.
+const POSITION_X: usize = 64;
+const POSITION_Y: usize = 68;
+const POSITION_Z: usize = 72;
+/// Where in a pose block the sector's x and y are (i16), and a sector's size in metres.
+const SECTOR_X: usize = 76;
+const SECTOR_Y: usize = 78;
+const SECTOR_METRES: f32 = 32.0;
+/// The forward vector's lengths a pose is believed with: about one, never near zero.
+const FORWARD_LENGTHS: std::ops::RangeInclusive<f32> = 0.05..=1.1;
 
 /// One reading of the local player.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,7 +77,7 @@ pub fn position_of(image: &Image, entity: u64) -> Option<[f32; 3]> {
         return None;
     }
     let mut block = [0u8; POSE_LEN];
-    if !image.read_into(entity + POSE, &mut block) || !(2..=5).contains(&block[0]) {
+    if !image.read_into(entity + POSE, &mut block) || !POSED_KINDS.contains(&block[0]) {
         return None;
     }
     decode(&block).map(|pose| pose.position)
@@ -70,19 +87,19 @@ pub fn position_of(image: &Image, entity: u64) -> Option<[f32; 3]> {
 pub fn decode(block: &[u8; POSE_LEN]) -> Option<Pose> {
     let f32_at = |at: usize| f32::from_le_bytes(block[at..at + 4].try_into().expect("4 bytes"));
     let i16_at = |at: usize| i16::from_le_bytes(block[at..at + 2].try_into().expect("2 bytes"));
-    let (fx, fy) = (f32_at(32), f32_at(36));
-    let length = fx.hypot(fy);
-    if !length.is_finite() || !(0.05..=1.1).contains(&length) {
+    let (forward_x, forward_y) = (f32_at(FORWARD_X), f32_at(FORWARD_Y));
+    let length = forward_x.hypot(forward_y);
+    if !length.is_finite() || !FORWARD_LENGTHS.contains(&length) {
         return None;
     }
     let position = [
-        f32::from(i16_at(76)).mul_add(32.0, f32_at(64)),
-        f32::from(i16_at(78)).mul_add(32.0, f32_at(68)),
-        f32_at(72),
+        f32::from(i16_at(SECTOR_X)).mul_add(SECTOR_METRES, f32_at(POSITION_X)),
+        f32::from(i16_at(SECTOR_Y)).mul_add(SECTOR_METRES, f32_at(POSITION_Y)),
+        f32_at(POSITION_Z),
     ];
     position.iter().all(|v| v.is_finite()).then(|| Pose {
         position,
-        heading: fy.atan2(fx),
+        heading: forward_y.atan2(forward_x),
     })
 }
 

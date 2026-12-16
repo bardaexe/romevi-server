@@ -24,6 +24,9 @@ pub(super) const ARMOUR: &str = "romevi:armour";
 /// Orders kept for the next frame; the server sends one at a time.
 pub(super) const KEPT: usize = 16;
 
+/// The most armour an order gives.
+const MAX_ARMOUR: i64 = 1000;
+
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Order {
     Spawn {
@@ -82,7 +85,7 @@ pub(super) fn read(event: &Event) -> Option<Order> {
                 .filter(|key| *key != 0)?,
         }),
         (ARMOUR, [amount]) => Some(Order::Armour {
-            amount: amount.as_i64()?.clamp(0, 1000),
+            amount: amount.as_i64()?.clamp(0, MAX_ARMOUR),
         }),
         _ => None,
     }

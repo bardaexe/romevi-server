@@ -13,6 +13,11 @@ use std::{
 /// How long a scene counts once set: after this the workers act as if there were none.
 pub const SCENE_FRESH: Duration = Duration::from_secs(2);
 
+/// The highest level a status shows: a frame at full scale.
+const FULL_LEVEL: u8 = 100;
+/// The magnitude of the loudest 16-bit sample (`i16::MIN`'s), the level's full scale.
+const SAMPLE_FULL_SCALE: u32 = 32_768;
+
 /// Where the listener is and where the voices are, as the game sees it now.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scene {
@@ -143,7 +148,7 @@ impl Voice {
         if !(status.enabled && status.held) {
             return false;
         }
-        status.capture = Capture::Recording(level.min(100));
+        status.capture = Capture::Recording(level.min(FULL_LEVEL));
         status.transmitting = true;
         true
     }
@@ -190,7 +195,7 @@ pub(crate) fn level(samples: &[i16]) -> u8 {
         .map(|s| u32::from(s.unsigned_abs()))
         .max()
         .unwrap_or(0);
-    (peak * 100 / 32768).min(100) as u8
+    (peak * u32::from(FULL_LEVEL) / SAMPLE_FULL_SCALE).min(u32::from(FULL_LEVEL)) as u8
 }
 
 #[cfg(test)]

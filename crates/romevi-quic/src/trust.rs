@@ -22,6 +22,9 @@ use rustls::{
 };
 use sha2::{Digest, Sha256};
 
+/// The length of a fingerprint's text: two hex digits a byte.
+const FINGERPRINT_TEXT_LEN: usize = 64;
+
 /// SHA-256 of a server certificate's SubjectPublicKeyInfo: the server's identity.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fingerprint([u8; 32]);
@@ -70,7 +73,7 @@ impl From<[u8; 32]> for Fingerprint {
 /// 64 lowercase hex digits.
 impl fmt::Display for Fingerprint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut text = String::with_capacity(64);
+        let mut text = String::with_capacity(FINGERPRINT_TEXT_LEN);
         push_hex(&mut text, &self.0);
         f.write_str(&text)
     }
@@ -99,7 +102,7 @@ impl FromStr for Fingerprint {
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let text = text.as_bytes();
-        if text.len() != 64 {
+        if text.len() != FINGERPRINT_TEXT_LEN {
             return Err(BadFingerprint);
         }
         let mut bytes = [0u8; 32];

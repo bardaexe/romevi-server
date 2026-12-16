@@ -82,21 +82,7 @@ impl Runtime {
             return Err(mlua::Error::runtime("unknown command"));
         };
         let lua = &resource.vm.lua;
-        let options = lua.create_table()?;
-        for (option, value) in given {
-            match value {
-                Some(value) => options.set(option, value)?,
-                None => options.set(option, true)?,
-            }
-        }
-        let args = lua.create_table()?;
-        for (index, word) in words.into_iter().enumerate() {
-            let kind = spec
-                .as_ref()
-                .and_then(|spec| spec.params.get(index))
-                .map(|param| param.kind);
-            args.raw_set(index + 1, value(lua, kind, word)?)?;
-        }
+        let (options, args) = arguments(lua, spec.as_ref(), words, given)?;
         let thread = lua.create_thread(handler)?;
         crate::classes::waitable(lua, &thread)?;
         let source = i64::try_from(source).map_err(mlua::Error::external)?;
@@ -121,6 +107,31 @@ impl Runtime {
             Ok(_) => Ok(()),
         }
     }
+}
+
+/// A command's options and words as the handler's tables, each word read as its parameter's
+/// kind.
+fn arguments(
+    lua: &Lua,
+    spec: Option<&crate::CommandSpec>,
+    words: Vec<String>,
+    given: std::collections::BTreeMap<String, Option<String>>,
+) -> mlua::Result<(mlua::Table, mlua::Table)> {
+    let options = lua.create_table()?;
+    for (option, value) in given {
+        match value {
+            Some(value) => options.set(option, value)?,
+            None => options.set(option, true)?,
+        }
+    }
+    let args = lua.create_table()?;
+    for (index, word) in words.into_iter().enumerate() {
+        let kind = spec
+            .and_then(|spec| spec.params.get(index))
+            .map(|param| param.kind);
+        args.raw_set(index + 1, value(lua, kind, word)?)?;
+    }
+    Ok((options, args))
 }
 
 /// The usage text, when `error` refused a described command's words: fit to show the person.

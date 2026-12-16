@@ -10,6 +10,21 @@ use romevi_session::PlayerId;
 use crate::platform::telemetry::{Entity, Record};
 
 /// The record kinds of the batch format (`romevi-portal` `docs/telemetry.md`).
+/// A batch's header and one record, in bytes: what a batch is sized for at first.
+const HEADER_BYTES: usize = 72;
+const RECORD_BYTES: usize = 24;
+/// The batch format's version, after its `RVTM` mark.
+const FORMAT_VERSION: u32 = 1;
+/// A version 4 UUID (RFC 4122): the version in the high four bits of byte 6, the variant in the
+/// high two bits of byte 8.
+const UUID_VERSION_BYTE: usize = 6;
+const UUID_VERSION_KEPT: u8 = 0x0F;
+const UUID_VERSION_4: u8 = 0x40;
+const UUID_VARIANT_BYTE: usize = 8;
+const UUID_VARIANT_KEPT: u8 = 0x3F;
+const UUID_VARIANT_RFC_4122: u8 = 0x80;
+/// A UUID's hex digits, without its dashes.
+const UUID_DIGITS: usize = 32;
 const KIND_POSITION: u8 = 1;
 const KIND_ACTION: u8 = 2;
 const KIND_SHOT: u8 = 3;
@@ -167,9 +182,9 @@ pub(crate) fn batch(header: &Header, records: &[(u64, Record)]) -> Vec<u8> {
     players.dedup();
     // The server tells the game no accounts yet: players are listed without one.
     players.clear();
-    let mut out = Vec::with_capacity(72 + records.len() * 24);
+    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
     out.extend_from_slice(b"RVTM");
-    out.extend_from_slice(&[1, 0, 0, 0]);
+    out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
     out.extend_from_slice(&header.server);
     out.extend_from_slice(&header.session);
     out.extend_from_slice(&header.sequence.to_le_bytes());
@@ -191,8 +206,9 @@ pub(super) fn uuid() -> [u8; 16] {
     if getrandom::fill(&mut bytes).is_err() {
         bytes[..8].copy_from_slice(&(clock_unix_ms()).to_le_bytes());
     }
-    bytes[6] = (bytes[6] & 0x0F) | 0x40;
-    bytes[8] = (bytes[8] & 0x3F) | 0x80;
+    bytes[UUID_VERSION_BYTE] = (bytes[UUID_VERSION_BYTE] & UUID_VERSION_KEPT) | UUID_VERSION_4;
+    bytes[UUID_VARIANT_BYTE] =
+        (bytes[UUID_VARIANT_BYTE] & UUID_VARIANT_KEPT) | UUID_VARIANT_RFC_4122;
     bytes
 }
 
@@ -205,7 +221,7 @@ pub(super) fn clock_unix_ms() -> u64 {
 /// A UUID's 16 bytes from its text.
 pub(crate) fn parse_uuid(text: &str) -> Option<[u8; 16]> {
     let hex: String = text.chars().filter(|c| *c != '-').collect();
-    if hex.len() != 32 {
+    if hex.len() != UUID_DIGITS {
         return None;
     }
     let mut out = [0u8; 16];

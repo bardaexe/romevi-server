@@ -38,6 +38,22 @@ const RENEW_BEFORE: Duration = Duration::from_secs(300);
 
 const CONTENT_TYPE: &str = "application/vnd.romevi.telemetry+zstd";
 
+/// How long after asking the launcher for a token it is asked again, and how long a batch with
+/// no token waits.
+const TOKEN_RETRY: Duration = Duration::from_secs(60);
+/// The wait when the portal is busy and does not say how long.
+const DEFAULT_RETRY_AFTER: Duration = Duration::from_secs(15);
+/// The most of the portal's answer read.
+const MAX_ANSWER: u64 = 16 * 1024;
+/// The portal's HTTP statuses: success, a token to renew, busy, off, and a batch refused.
+const STATUS_SUCCESS: std::ops::RangeInclusive<u16> = 200..=299;
+const STATUS_UNAUTHORIZED: u16 = 401;
+const STATUS_TOO_MANY_REQUESTS: u16 = 429;
+const STATUS_UNAVAILABLE: u16 = 503;
+const STATUS_BAD_REQUEST: u16 = 400;
+const STATUS_FORBIDDEN: u16 = 403;
+const STATUS_TOO_LARGE: u16 = 413;
+
 /// The launcher's variable with the player's choice when the game started: `0` when they turned
 /// telemetry off in Settings › Privacy. Missing (an older launcher, which has no such setting):
 /// allowed.
@@ -121,11 +137,7 @@ impl Sender {
         let fresh = self.token.as_ref().is_some_and(|(token, at, _)| {
             at.elapsed() + RENEW_BEFORE < Duration::from_secs(token.expires_in)
         });
-        if !fresh
-            && self
-                .asked
-                .is_none_or(|at| at.elapsed() >= Duration::from_secs(60))
-        {
+        if !fresh && self.asked.is_none_or(|at| at.elapsed() >= TOKEN_RETRY) {
             self.asked = Some(Instant::now());
             let counter = self.counter.fetch_add(1, Ordering::AcqRel) + 1;
             match self.link.request(counter, &Request::Telemetry) {
@@ -152,7 +164,7 @@ impl Sender {
 
     fn send(&self, body: &[u8]) -> Sent {
         let Some((token, _, _)) = &self.token else {
-            return Sent::Later(Duration::from_secs(60));
+            return Sent::Later(TOKEN_RETRY);
         };
         let response = self
             .agent
@@ -169,19 +181,19 @@ impl Sender {
             .headers()
             .get("retry-after")
             .and_then(|v| v.to_str().ok()?.trim().parse::<u64>().ok())
-            .map_or(Duration::from_secs(15), Duration::from_secs);
+            .map_or(DEFAULT_RETRY_AFTER, Duration::from_secs);
         let text = response
             .body_mut()
             .with_config()
-            .limit(16 * 1024)
+            .limit(MAX_ANSWER)
             .read_to_string()
             .unwrap_or_default();
         match status {
-            200..=299 => Sent::Done,
-            401 => Sent::Renew,
-            429 => Sent::Later(wait),
-            503 if text.contains("telemetry_disabled") => Sent::Disabled,
-            400 | 403 | 413 => Sent::Drop(text),
+            status if STATUS_SUCCESS.contains(&status) => Sent::Done,
+            STATUS_UNAUTHORIZED => Sent::Renew,
+            STATUS_TOO_MANY_REQUESTS => Sent::Later(wait),
+            STATUS_UNAVAILABLE if text.contains("telemetry_disabled") => Sent::Disabled,
+            STATUS_BAD_REQUEST | STATUS_FORBIDDEN | STATUS_TOO_LARGE => Sent::Drop(text),
             _ => Sent::Later(BACKOFF[0]),
         }
     }

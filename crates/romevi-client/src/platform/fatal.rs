@@ -20,6 +20,8 @@ use crate::platform::session::Status;
 
 /// How long the session has to tell the server and leave before the game closes regardless.
 const GOODBYE: Duration = Duration::from_secs(5);
+/// How often the goodbye's end is looked for.
+const GOODBYE_POLL: Duration = Duration::from_millis(20);
 
 /// The game's exit code when it ends itself (`EX_SOFTWARE`: an internal error).
 pub const EXIT_CODE: i32 = 70;
@@ -48,7 +50,7 @@ pub(crate) fn end(ending: Ending) -> ! {
         });
         let deadline = Instant::now() + GOODBYE;
         while Instant::now() < deadline && !matches!(session.status(), Status::Offline(_)) {
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(GOODBYE_POLL);
         }
     }
     tracing::error!(

@@ -46,6 +46,8 @@ pub(super) const RECORD_LIMIT: usize = 256;
 pub(super) const QUEUE: usize = 256;
 /// The most script errors kept until the server reads them.
 pub(super) const ERRORS: usize = 64;
+/// The most entries waiting in a resource's own outgoing queue.
+pub(crate) const RESOURCE_QUEUE: usize = 256;
 
 /// One resource's state, shared between its Lua callbacks and the runtime.
 #[derive(Default)]

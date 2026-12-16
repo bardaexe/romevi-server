@@ -19,6 +19,20 @@
 //! then (`crate::lock`) goes in the log. It turns the common crash (a null or wild pointer)
 //! from a frozen or vanished game into a clear ending; it does not make a bad call safe.
 
+/// The Windows exception codes (`NTSTATUS`, from `ntstatus.h`) this names or catches.
+pub mod exception {
+    pub const ACCESS_VIOLATION: u32 = 0xC000_0005;
+    pub const IN_PAGE_ERROR: u32 = 0xC000_0006;
+    pub const ILLEGAL_INSTRUCTION: u32 = 0xC000_001D;
+    pub const PRIVILEGED_INSTRUCTION: u32 = 0xC000_0096;
+    pub const INTEGER_DIVIDE_BY_ZERO: u32 = 0xC000_0094;
+    pub const INTEGER_OVERFLOW: u32 = 0xC000_0095;
+    pub const ARRAY_BOUNDS_EXCEEDED: u32 = 0xC000_008C;
+    pub const DATATYPE_MISALIGNMENT: u32 = 0xC000_0002;
+    pub const FLOAT_DIVIDE_BY_ZERO: u32 = 0xC000_008E;
+    pub const FLOAT_INVALID_OPERATION: u32 = 0xC000_0090;
+}
+
 /// Why a guarded call did not finish: the exception's code and the address it happened at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
@@ -30,10 +44,12 @@ pub struct Fault {
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let what = match self.code {
-            0xC000_0005 => "an access violation",
-            0xC000_001D | 0xC000_0096 => "an illegal instruction",
-            0xC000_0094 => "a division by zero",
-            0xC000_0006 => "a page that could not be read",
+            exception::ACCESS_VIOLATION => "an access violation",
+            exception::ILLEGAL_INSTRUCTION | exception::PRIVILEGED_INSTRUCTION => {
+                "an illegal instruction"
+            }
+            exception::INTEGER_DIVIDE_BY_ZERO => "a division by zero",
+            exception::IN_PAGE_ERROR => "a page that could not be read",
             _ => "a fault",
         };
         write!(f, "{what} at {:#x}", self.at)
@@ -42,7 +58,7 @@ impl std::fmt::Display for Fault {
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod imp {
-    use super::Fault;
+    use super::{Fault, exception};
     use std::cell::Cell;
     use std::ffi::c_void;
     use std::sync::Once;
@@ -162,16 +178,16 @@ mod imp {
     fn caught(code: u32) -> bool {
         matches!(
             code,
-            0xC000_0005 // access violation
-                | 0xC000_0006 // in-page error
-                | 0xC000_001D // illegal instruction
-                | 0xC000_0096 // privileged instruction
-                | 0xC000_0094 // integer division by zero
-                | 0xC000_0095 // integer overflow
-                | 0xC000_008C // array bounds
-                | 0xC000_0002 // datatype misalignment
-                | 0xC000_008E // float division by zero
-                | 0xC000_0090 // float invalid operation
+            exception::ACCESS_VIOLATION
+                | exception::IN_PAGE_ERROR
+                | exception::ILLEGAL_INSTRUCTION
+                | exception::PRIVILEGED_INSTRUCTION
+                | exception::INTEGER_DIVIDE_BY_ZERO
+                | exception::INTEGER_OVERFLOW
+                | exception::ARRAY_BOUNDS_EXCEEDED
+                | exception::DATATYPE_MISALIGNMENT
+                | exception::FLOAT_DIVIDE_BY_ZERO
+                | exception::FLOAT_INVALID_OPERATION
         )
     }
 

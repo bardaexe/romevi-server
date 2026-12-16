@@ -6,6 +6,9 @@
 use super::*;
 use std::time::{Duration, Instant};
 
+/// The deadline of a tick whose budget runs past the clock's end: an hour.
+const FALLBACK_BUDGET: Duration = Duration::from_secs(3600);
+
 impl Runtime {
     /// A player's page called `Nui.call(name, body)`: the resource's `Nui.OnCallback` handler
     /// answers. A page that calls what nobody registered is answered 404, and one whose
@@ -22,12 +25,12 @@ impl Runtime {
         }
         if let Some(running) = self.resources.get(resource)
             && let Ok(mut state) = running.state.lock()
-            && state.outgoing.len() < 256
+            && state.outgoing.len() < RESOURCE_QUEUE
         {
             state.outgoing.push_back(Outbound::NuiReply {
                 player,
                 id,
-                status: 404,
+                status: STATUS_NOT_FOUND,
                 body: serde_json::json!({"error": "no such callback"}),
             });
         }
@@ -40,7 +43,7 @@ impl Runtime {
         let start = Instant::now();
         let deadline = start
             .checked_add(budget)
-            .unwrap_or_else(|| start + Duration::from_secs(3600));
+            .unwrap_or_else(|| start + FALLBACK_BUDGET);
         self.deliver_http();
         self.before_tick(now);
         let names = self.names();

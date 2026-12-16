@@ -131,17 +131,27 @@ fn known(state: &crate::runtime::State, function: &str) -> mlua::Result<()> {
 
 /// What in-game functions are built on, in `P` (`api/ingamefunction.lua`
 /// says what each does).
-pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> mlua::Result<()> {
+pub(crate) fn primitives(
+    resource: &Resource,
+    primitives: &mlua::Table,
+    name: &str,
+) -> mlua::Result<()> {
+    function_calls(resource, primitives, name)?;
+    group_task_and_keys(resource, primitives)
+}
+
+/// `fnJoined`, `fnDefine`, `fnStart`, `fnEveryone`, `fnSend` and `fnCancel`.
+fn function_calls(resource: &Resource, primitives: &mlua::Table, name: &str) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "fnJoined",
         lua.create_function(move |_, player: u64| {
             Ok(locked(&state)?.functions.joined.contains(&player))
         })?,
     )?;
     let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    p.set(
+    primitives.set(
         "fnDefine",
         lua.create_function(move |lua, function: Function| {
             Ok(match define(lua, &state, &owner, &function) {
@@ -151,7 +161,7 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> ml
         })?,
     )?;
     let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    p.set(
+    primitives.set(
         "fnStart",
         lua.create_function(
             move |lua, (player, function, args): (u64, String, MultiValue)| {
@@ -161,7 +171,7 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> ml
         )?,
     )?;
     let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    p.set(
+    primitives.set(
         "fnEveryone",
         lua.create_function(move |lua, (function, args): (String, MultiValue)| {
             let args = to_wire(lua, args)?;
@@ -169,7 +179,7 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> ml
         })?,
     )?;
     let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    p.set(
+    primitives.set(
         "fnSend",
         lua.create_function(move |lua, (id, data): (u64, Value)| {
             let data = one_to_wire(lua, data)?;
@@ -177,15 +187,21 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> ml
         })?,
     )?;
     let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    p.set(
+    primitives.set(
         "fnCancel",
         lua.create_function(move |_, id: u64| {
             cancel(&mut *locked(&state)?, &owner, id);
             Ok(())
         })?,
     )?;
+    Ok(())
+}
+
+/// `fnGroupTask` and `keyCode`.
+fn group_task_and_keys(resource: &Resource, primitives: &mlua::Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
-    p.set(
+    primitives.set(
         "fnGroupTask",
         lua.create_function(move |_, (group, player): (u64, u64)| {
             let state = locked(&state)?;
@@ -197,7 +213,7 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> ml
                 .map(|(task, _)| *task))
         })?,
     )?;
-    p.set(
+    primitives.set(
         "keyCode",
         lua.create_function(|_, key: Value| {
             Ok(match super::keys::from_lua(&key) {

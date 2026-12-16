@@ -8,11 +8,35 @@ use crate::runtime::{Outbound, Resource};
 use mlua::{Function, LuaSerdeExt, Table, Value};
 use std::sync::Arc;
 
+/// The longest name of a command.
+const MAX_COMMAND_NAME: usize = 64;
+/// The most commands one resource has.
+const MAX_COMMANDS: usize = 64;
+/// The longest command line a resource runs or a player is made to type.
+pub(super) const MAX_COMMAND_LINE: usize = 1023;
+
 /// Settings, permissions, files, commands, JSON and hashes.
-pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua::Result<()> {
+pub(super) fn server(
+    resource: &Resource,
+    primitives: &Table,
+    context: &Context,
+) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    settings_and_files(resource, primitives, context)?;
+    register_command(resource, primitives, context)?;
+    replies(resource, primitives, context)?;
+    pure(lua, primitives)
+}
+
+/// `setting`, `allowed` and `loadFile`.
+fn settings_and_files(
+    resource: &Resource,
+    primitives: &Table,
+    context: &Context,
+) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let convars = Arc::clone(&context.convars);
-    p.set(
+    primitives.set(
         "setting",
         lua.create_function(move |_, name: String| {
             Ok(convars
@@ -23,7 +47,7 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
         })?,
     )?;
     let aces = Arc::clone(&context.aces);
-    p.set(
+    primitives.set(
         "allowed",
         lua.create_function(move |_, (principal, object): (String, String)| {
             if let Err(why) = crate::ace::check_principal(&principal) {
@@ -39,7 +63,7 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
         })?,
     )?;
     let files = context.bundle.files.clone();
-    p.set(
+    primitives.set(
         "loadFile",
         lua.create_function(move |lua, path: String| {
             let path = path.trim_start_matches("./").replace('\\', "/");
@@ -49,14 +73,24 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
             }
         })?,
     )?;
+    Ok(())
+}
+
+/// `registerCommand`.
+fn register_command(
+    resource: &Resource,
+    primitives: &Table,
+    context: &Context,
+) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let (state, owner) = (Arc::clone(&resource.state), context.name.to_owned());
-    p.set(
+    primitives.set(
         "registerCommand",
         lua.create_function(
             move |lua, (name, handler, restricted, spec): (String, Function, bool, Option<Table>)| {
                 let name = name.trim_start_matches('/').to_owned();
                 if name.is_empty()
-                    || name.len() > 64
+                    || name.len() > MAX_COMMAND_NAME
                     || name.chars().any(|c| c.is_whitespace() || c.is_control())
                 {
                     return Ok((false, Some("a command name is one word of up to 64 bytes".to_owned())));
@@ -77,7 +111,7 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
                     }
                 };
                 let mut state = lock(&state)?;
-                if state.commands.len() >= 64 && !state.commands.contains_key(&name) {
+                if state.commands.len() >= MAX_COMMANDS && !state.commands.contains_key(&name) {
                     return Ok((false, Some("a resource has at most 64 commands".to_owned())));
                 }
                 state.hooked(&owner, crate::HookKind::Command, &name);
@@ -90,8 +124,14 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
             },
         )?,
     )?;
+    Ok(())
+}
+
+/// `reply` and `runCommand`.
+fn replies(resource: &Resource, primitives: &Table, context: &Context) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let (state, owner) = (Arc::clone(&resource.state), context.name.to_owned());
-    p.set(
+    primitives.set(
         "reply",
         lua.create_function(move |_, (player, text): (u64, mlua::String)| {
             let text = text.to_string_lossy();
@@ -100,7 +140,7 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
                 end -= 1;
             }
             let mut state = lock(&state)?;
-            if state.outgoing.len() >= 256 {
+            if state.outgoing.len() >= crate::runtime::RESOURCE_QUEUE {
                 return Ok(false);
             }
             state.outgoing.push_back(Outbound::Reply {
@@ -112,15 +152,18 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
         })?,
     )?;
     let (state, owner) = (Arc::clone(&resource.state), context.name.to_owned());
-    p.set(
+    primitives.set(
         "runCommand",
         lua.create_function(move |_, line: String| {
             let line = line.trim().trim_start_matches('/');
-            if line.is_empty() || line.len() > 1023 || line.chars().any(char::is_control) {
+            if line.is_empty()
+                || line.len() > MAX_COMMAND_LINE
+                || line.chars().any(char::is_control)
+            {
                 return Ok((false, Some("one line of up to 1023 characters".to_owned())));
             }
             let mut state = lock(&state)?;
-            if state.outgoing.len() >= 256 {
+            if state.outgoing.len() >= crate::runtime::RESOURCE_QUEUE {
                 return Ok((
                     false,
                     Some("too much is waiting to go out; run fewer at once".to_owned()),
@@ -134,5 +177,5 @@ pub(super) fn server(resource: &Resource, p: &Table, context: &Context) -> mlua:
             Ok((true, None))
         })?,
     )?;
-    pure(lua, p)
+    Ok(())
 }

@@ -16,14 +16,25 @@ impl Runner {
     /// The game's primitives of the in-game API (`ingame/api.lua` says what each does).
     pub(super) fn install_api(
         &self,
-        p: &mlua::Table,
+        primitives: &mlua::Table,
         shared: &Arc<Mutex<Shared>>,
+        resource: &Resource,
+        name: &str,
+    ) -> mlua::Result<()> {
+        self.natives_and_keys(primitives, resource, name)?;
+        self.reports_and_messages(primitives, shared, resource)
+    }
+
+    /// `nativeInvoke`, `keyCode` and `keyState`.
+    fn natives_and_keys(
+        &self,
+        primitives: &mlua::Table,
         resource: &Resource,
         name: &str,
     ) -> mlua::Result<()> {
         let lua = &resource.vm.lua;
         let (game, owner) = (self.game.clone(), name.to_owned());
-        p.set(
+        primitives.set(
             "nativeInvoke",
             lua.create_function(move |lua, (hash, args): (i64, MultiValue)| {
                 let fail = |why: String| -> mlua::Result<MultiValue> {
@@ -53,7 +64,7 @@ impl Runner {
                 }
             })?,
         )?;
-        p.set(
+        primitives.set(
             "keyCode",
             lua.create_function(|_, key: Value| {
                 Ok(match keys::from_lua(&key) {
@@ -63,18 +74,29 @@ impl Runner {
             })?,
         )?;
         let state = Arc::clone(&self.keys);
-        p.set(
+        primitives.set(
             "keyState",
             lua.create_function(move |_, (which, code): (u8, u32)| {
                 Ok(locked(&state)?.state(which, code))
             })?,
         )?;
+        Ok(())
+    }
+
+    /// `report`, `currentTask` and `onMessage`.
+    fn reports_and_messages(
+        &self,
+        primitives: &mlua::Table,
+        shared: &Arc<Mutex<Shared>>,
+        resource: &Resource,
+    ) -> mlua::Result<()> {
+        let lua = &resource.vm.lua;
         let (out, reports, clock) = (
             Arc::clone(shared),
             Arc::clone(&self.reports),
             Arc::clone(&resource.state),
         );
-        p.set(
+        primitives.set(
             "report",
             lua.create_function(move |lua, data: Value| {
                 let data: serde_json::Value = lua.from_value(data)?;
@@ -82,7 +104,7 @@ impl Runner {
                 if size > packet::MAX_REPORT {
                     return Err(mlua::Error::runtime(format!(
                         "Server.Report: at most {} KiB of data",
-                        packet::MAX_REPORT / 1024
+                        packet::MAX_REPORT / crate::KIB
                     )));
                 }
                 let mut shared = locked(&out)?;
@@ -110,12 +132,12 @@ impl Runner {
             })?,
         )?;
         let current = Arc::clone(shared);
-        p.set(
+        primitives.set(
             "currentTask",
             lua.create_function(move |_, ()| Ok(locked(&current)?.current))?,
         )?;
         let on = Arc::clone(shared);
-        p.set(
+        primitives.set(
             "onMessage",
             lua.create_function(move |_, (task, handler): (u64, Function)| {
                 locked(&on)?.handlers.insert(task, handler);
@@ -129,7 +151,7 @@ impl Runner {
 /// `Nui.OnCallback`.
 pub(super) fn install_page(
     lua: &mlua::Lua,
-    p: &mlua::Table,
+    primitives: &mlua::Table,
     shared: &Arc<Mutex<Shared>>,
     name: &str,
 ) -> mlua::Result<()> {
@@ -146,7 +168,7 @@ pub(super) fn install_page(
     };
     let message = page.clone();
     let resource = owner.clone();
-    p.set(
+    primitives.set(
         "nuiSend",
         lua.create_function(move |lua, data: Value| {
             message(Page::Message {
@@ -157,7 +179,7 @@ pub(super) fn install_page(
     )?;
     let focus = page.clone();
     let resource = owner.clone();
-    p.set(
+    primitives.set(
         "nuiFocus",
         lua.create_function(move |_, (has_focus, has_cursor): (bool, Option<bool>)| {
             focus(Page::Focus {
@@ -168,7 +190,7 @@ pub(super) fn install_page(
         })?,
     )?;
     let (registry, resource) = (Arc::clone(shared), owner);
-    p.set(
+    primitives.set(
         "nuiCallback",
         lua.create_function(move |_, (name, handler): (String, Function)| {
             crate::nui::callback_name(&name)?;

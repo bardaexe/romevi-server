@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::{self};
+use romevi_session::entity::{self, EntityId};
 use romevi_session::packet::ToServer;
 use romevi_session::{DRIVER, PlayerId};
 use serde_json::json;
@@ -59,16 +59,7 @@ pub(super) fn seat(
     };
     let Some((car, seat)) = inside.or_else(entering) else {
         // Out of every vehicle: the server is told, once, if it still seats the player.
-        match given {
-            Some((id, _)) => {
-                let (since, told) = vehicles.out.get_or_insert((now, false));
-                if !*told && now.saturating_duration_since(*since) >= OUT_FOR {
-                    vehicles.outgoing.push(ToServer::Leave { entity: id.get() });
-                    *told = true;
-                }
-            }
-            None => vehicles.out = None,
-        }
+        out_of_every_vehicle(vehicles, given.map(|(id, _)| id), now);
         return;
     };
     vehicles.out = None;
@@ -92,34 +83,55 @@ pub(super) fn seat(
         }
         // At the wheel of a car that is not shared: propose it.
         None if inside.is_some() && seat == DRIVER && !vehicles.kept.contains(&car) => {
-            let waiting = vehicles
-                .proposal
-                .is_some_and(|(.., when)| now.saturating_duration_since(when) < PROPOSE_AGAIN);
-            if waiting {
-                return;
-            }
-            let Some(ride) = reading.ride else { return };
-            let vehicle = handle(car);
-            let Some(state) = state(game, &vehicle, 0) else {
-                return;
-            };
-            vehicles.references = vehicles.references.wrapping_add(1).max(1);
-            let reference = vehicles.references;
-            vehicles.outgoing.push(ToServer::Propose {
-                reference,
-                model: ride.model,
-                position: state.position,
-                rotation: state.rotation,
-                velocity: state.velocity,
-                engine: state.engine,
-                body: state.body,
-                flags: state.flags,
-                seat: DRIVER,
-            });
-            vehicles.proposal = Some((reference, car, ride.model, now));
+            propose(game, vehicles, reading, car, now);
         }
         None => {}
     }
+}
+
+/// The player out of every vehicle: the server is told, once and after [`OUT_FOR`], if it still
+/// seats them in `given`.
+fn out_of_every_vehicle(vehicles: &mut Vehicles, given: Option<EntityId>, now: Instant) {
+    match given {
+        Some(id) => {
+            let (since, told) = vehicles.out.get_or_insert((now, false));
+            if !*told && now.saturating_duration_since(*since) >= OUT_FOR {
+                vehicles.outgoing.push(ToServer::Leave { entity: id.get() });
+                *told = true;
+            }
+        }
+        None => vehicles.out = None,
+    }
+}
+
+/// The player at the wheel of `car`, a car not shared: proposed to the server, unless a proposal
+/// is still waiting for its answer.
+fn propose(game: &Game, vehicles: &mut Vehicles, reading: &Reading, car: u128, now: Instant) {
+    let waiting = vehicles
+        .proposal
+        .is_some_and(|(.., when)| now.saturating_duration_since(when) < PROPOSE_AGAIN);
+    if waiting {
+        return;
+    }
+    let Some(ride) = reading.ride else { return };
+    let vehicle = handle(car);
+    let Some(state) = state(game, &vehicle, 0) else {
+        return;
+    };
+    vehicles.references = vehicles.references.wrapping_add(1).max(1);
+    let reference = vehicles.references;
+    vehicles.outgoing.push(ToServer::Propose {
+        reference,
+        model: ride.model,
+        position: state.position,
+        rotation: state.rotation,
+        velocity: state.velocity,
+        engine: state.engine,
+        body: state.body,
+        flags: state.flags,
+        seat: DRIVER,
+    });
+    vehicles.proposal = Some((reference, car, ride.model, now));
 }
 
 /// A proposal not answered is made again after this.

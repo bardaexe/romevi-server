@@ -15,7 +15,7 @@ pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8
 
 /// Run a native.
 const INVOKE: u32 = 1;
-/// The room for a native's answer.
+/// The room for a native's answer: the 64 KiB the bridge's contract promises the host.
 const REPLY: usize = 64 * 1024;
 
 /// The host's bridge, as the game in-game functions run in.

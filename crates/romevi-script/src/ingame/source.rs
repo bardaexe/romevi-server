@@ -84,25 +84,10 @@ pub(crate) fn extract(
         if source.len() > romevi_session::packet::MAX_FUNCTION {
             return Err(format!(
                 "{place}: an in-game function is at most {} KiB of text",
-                romevi_session::packet::MAX_FUNCTION / 1024
+                romevi_session::packet::MAX_FUNCTION / crate::KIB
             ));
         }
-        let Ok(compiled) = lua
-            .load(chunk(&source, first as u32))
-            .set_mode(mlua::ChunkMode::Text)
-            .set_name(chunk_name.as_str())
-            .into_function()
-        else {
-            continue;
-        };
-        let Some(alone) = dump::parse(&compiled.dump(false))?
-            .protos
-            .into_iter()
-            .next()
-        else {
-            continue;
-        };
-        if alone.same_code(&original) {
+        if compiles_to(lua, (&source, &chunk_name, first), &original)? {
             return Ok(Written {
                 source,
                 file,
@@ -115,6 +100,31 @@ pub(crate) fn extract(
         "{place}: the function's text was not found; write it in the script as \
          InGameFunction(function(...) ... end)"
     ))
+}
+
+/// Whether `source`, compiled as a chunk of `chunk_name` at line `first`, holds a function with
+/// the same code as `original`; text that does not compile does not.
+fn compiles_to(
+    lua: &mlua::Lua,
+    (source, chunk_name, first): (&str, &str, usize),
+    original: &dump::Proto,
+) -> Result<bool, String> {
+    let Ok(compiled) = lua
+        .load(chunk(source, first as u32))
+        .set_mode(mlua::ChunkMode::Text)
+        .set_name(chunk_name)
+        .into_function()
+    else {
+        return Ok(false);
+    };
+    let Some(alone) = dump::parse(&compiled.dump(false))?
+        .protos
+        .into_iter()
+        .next()
+    else {
+        return Ok(false);
+    };
+    Ok(alone.same_code(original))
 }
 
 /// Where the functions that start on line `first` and end on line `last` are: from just after

@@ -20,6 +20,9 @@ use super::deletions::{delete, deletes};
 use super::state::{Proposed, Streets, guid};
 use super::tick::LISTED_WITHIN;
 
+/// A proposal never answered is let be after this many times [`LISTED_WITHIN`].
+const UNANSWERED_FOR: u32 = 5;
+
 /// `TASK_VEHICLE_DRIVE_WANDER`'s speed (metres a second) and driving style (the game's
 /// ordinary careful driving, 786603).
 pub(super) const WANDER_SPEED: f32 = 12.0;
@@ -71,7 +74,7 @@ pub(super) fn answered(
     // Proposals never answered are let be.
     streets
         .proposed
-        .retain(|_, own| now.saturating_duration_since(own.since) < LISTED_WITHIN * 5);
+        .retain(|_, own| now.saturating_duration_since(own.since) < LISTED_WITHIN * UNANSWERED_FOR);
 }
 
 /// The street drivers this game simulates drive about: told once a generation.
