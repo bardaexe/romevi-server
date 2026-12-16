@@ -47,7 +47,7 @@ impl Settings {
                 self.license_key = Some(value.to_owned());
             }
             "sv_description" | "sv_tags" | "sv_region" | "sv_icon" | "sv_banner" => {
-                super::moved_to_portal(key)
+                super::retired::moved_to_portal(key)
             }
             "verbosity" => {
                 let level = crate::log::Level::parse(value)

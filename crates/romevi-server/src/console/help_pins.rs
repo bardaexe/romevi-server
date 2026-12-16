@@ -12,7 +12,8 @@
 //! ROMEVI_PIN_WRITE=1 cargo test -p romevi-server --lib console::help_pins
 //! ```
 
-use super::{Level, builtins, log};
+use super::builtins;
+use crate::log::{self, Level};
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

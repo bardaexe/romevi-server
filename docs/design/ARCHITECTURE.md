@@ -368,6 +368,20 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/features.rs` | `src/world/features.rs` |
 | `romevi-server/src/app/hub.rs`: the fields `rules`, `blasts`, `relations`, `street_models` (each its own lock) | `World::{fight_rules, blasts, relations, street_models}`, under the world's one lock |
 | `romevi-server/src/app/hub.rs`: the field `world` (the world database) | `Hub::world_store`; `Hub::world` is the world's lock |
+| `romevi-server/src/config.rs` (module doc, `Settings`, `initialize`, `load`, `listen`) | `src/config/mod.rs` |
+| `romevi-server/src/config.rs` (the limits, `Settings::{directive, file, lines, start, permission, block_name}`, `endpoint`) | `src/config/reader.rs` |
+| `romevi-server/src/config.rs` (`moved_to_portal`) | `src/config/retired.rs` |
+| `romevi-server/src/config.rs` (tests) | `src/config/tests.rs` |
+| `romevi-server/src/console.rs` (module doc, `Quit`, `Flow`, the `impl Server`, `Handle`, `plain`, `restore_terminal`) | `src/console/mod.rs` |
+| `romevi-server/src/console.rs` (the colours, `paint`, `say`, `fail`, `done`, `heading`) | `src/console/paint.rs` |
+| `romevi-server/src/console.rs` (`spec_of`, `execute`, `forward`, `player_here`, `command_names`, `closest`, `distance`) | `src/console/exec.rs` |
+| `romevi-server/src/console.rs` (`Builtin`, `builtins`, `builtin`, `run`) | `src/console/commands/mod.rs` |
+| `romevi-server/src/console.rs` (`help`, `status`, `verbosity`, `exec`, `START_ONLY`) | `src/console/commands/server.rs` |
+| `romevi-server/src/console.rs` (`players`, `admins`, `admin`) | `src/console/commands/players.rs` |
+| `romevi-server/src/console.rs` (`permission`, `list_aces`, `list_principals`, `test_ace`) | `src/console/commands/permissions.rs` |
+| `romevi-server/src/console.rs` (`resources`) | `src/console/commands/resources.rs` |
+| `romevi-server/src/console.rs` (`RESTART_SETTINGS`, `hostname`, `slots`, `voice`, `set`, `unset`, `shown`) | `src/console/commands/settings.rs` |
+| `romevi-server/src/console.rs` (tests) | `src/console/tests.rs` |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

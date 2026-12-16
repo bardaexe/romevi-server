@@ -43,7 +43,7 @@ impl Facts {
         let lua = |result: romevi_script::mlua::Result<Vec<Global>>| {
             result.map_err(|e| anyhow::anyhow!("{e}"))
         };
-        let config = source(&root.join("crates/romevi-server/src/config.rs"))?;
+        let config = source(&root.join("crates/romevi-server/src/config/reader.rs"))?;
         let values = source(&root.join("crates/romevi-server/src/config/values.rs"))?;
         let natives = std::fs::read_to_string(root.join("crates/romevi-session/data/natives.tsv"))?;
         let game_build = natives
