@@ -6,6 +6,9 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::Path;
 
+/// The random bytes of a world's identifier (two hex digits each).
+const ID_BYTES: usize = 16;
+
 /// What the world file keeps.
 pub(crate) struct Stored {
     /// 32 lower-case hex characters, made once when the world file was new.
@@ -50,7 +53,7 @@ pub(crate) fn open(
         )
     };
     if read(&tx, "id")?.is_none() {
-        let mut random = [0u8; 16];
+        let mut random = [0u8; ID_BYTES];
         getrandom::fill(&mut random)
             .map_err(|error| anyhow::anyhow!("world identifier: {error}"))?;
         let id: String = random.iter().map(|byte| format!("{byte:02x}")).collect();

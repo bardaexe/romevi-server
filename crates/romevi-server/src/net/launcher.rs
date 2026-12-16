@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! One launcher's lease stream: its requests, opened and answered.
+use crate::identity::auth::{KEY_LEN, NONCE_LEN};
 use std::sync::atomic::Ordering;
 
 use chacha20poly1305::aead::Aead;
@@ -21,7 +22,7 @@ pub(crate) const MAX_REQUEST: usize = 2048;
 /// Where one lease stream is.
 pub(crate) struct Stream<'a> {
     /// The launcher's key, from its first request: every later one must carry the same.
-    peer: Option<[u8; 32]>,
+    peer: Option<[u8; KEY_LEN]>,
     lease: Option<Owner<'a>>,
     /// The last ping sequence taken.
     sequence: u64,
@@ -191,13 +192,13 @@ impl Hub {
     pub(crate) fn open_launcher(
         &self,
         line: &str,
-    ) -> Result<([u8; 32], ChaCha20Poly1305, Value), Error> {
+    ) -> Result<([u8; KEY_LEN], ChaCha20Poly1305, Value), Error> {
         let fields: Vec<&str> = line.split_whitespace().collect();
         let ["LAUNCHER", "1", theirs, nonce, sealed] = fields[..] else {
             return Err(Error::Launcher);
         };
-        let theirs: [u8; 32] = decode(theirs)?.try_into().map_err(|_| Error::Launcher)?;
-        let nonce: [u8; 12] = decode(nonce)?.try_into().map_err(|_| Error::Launcher)?;
+        let theirs: [u8; KEY_LEN] = decode(theirs)?.try_into().map_err(|_| Error::Launcher)?;
+        let nonce: [u8; NONCE_LEN] = decode(nonce)?.try_into().map_err(|_| Error::Launcher)?;
         let sealed = decode(sealed)?;
         let cipher = self
             .accounts

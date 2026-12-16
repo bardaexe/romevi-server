@@ -16,6 +16,8 @@ pub(crate) const LIFE: Duration = Duration::from_secs(8);
 pub(crate) const MAX_LEASES: usize = 128;
 /// What every lease token starts with (`JOIN` tells a lease from a ticket by it).
 pub(crate) const TOKEN_FORM: &str = "l1.";
+/// The random bytes of a lease token.
+const TOKEN_SECRET_LEN: usize = 32;
 
 pub(crate) struct Lease {
     /// The profile it was opened for; none for a launcher without a ticket.
@@ -58,7 +60,7 @@ impl Registry {
         leases.retain(|_, lease| lease.expires > now);
         let room = leases.len() < MAX_LEASES;
         let token = room
-            .then(random::<32>)
+            .then(random::<TOKEN_SECRET_LEN>)
             .transpose()?
             .map(|secret| format!("{TOKEN_FORM}{}", hex(&secret)))
             .ok_or(Error::Launcher)?;

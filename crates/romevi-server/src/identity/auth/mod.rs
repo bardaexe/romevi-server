@@ -39,12 +39,18 @@ const LEASE_INFO: &[u8] = b"romevi-launcher-presence-1";
 pub const TICKET_LIFE: Duration = Duration::from_secs(24 * 60 * 60);
 /// The longest sealed join ticket taken, in hex digits.
 const MAX_SEALED_HEX: usize = 16 * 1024;
+/// An X25519 public key, and the ChaCha20-Poly1305 key made from two of them, in bytes.
+pub(crate) const KEY_LEN: usize = 32;
+/// A ChaCha20-Poly1305 nonce, in bytes.
+pub(crate) const NONCE_LEN: usize = 12;
+/// Hex digits per byte.
+const HEX_PER_BYTE: usize = 2;
 
 /// The sign-in service: the profile store, the server's sign-in key and the portal's keys.
 pub struct Auth {
     store: Store,
     secret: StaticSecret,
-    public: [u8; 32],
+    public: [u8; KEY_LEN],
     portal: PortalKeys,
     server_key: OnceLock<String>,
 }
@@ -88,19 +94,20 @@ impl Auth {
     /// The key of a launcher's lease stream, for the launcher whose public key is `theirs`.
     pub(crate) fn launcher_cipher(
         &self,
-        theirs: [u8; 32],
+        theirs: [u8; KEY_LEN],
     ) -> Result<ChaCha20Poly1305, romevi_session::Error> {
         self.cipher(theirs, LEASE_INFO)
             .ok_or(romevi_session::Error::Launcher)
     }
 
     /// One ChaCha20-Poly1305 key shared with the launcher whose public key is `theirs`.
-    fn cipher(&self, theirs: [u8; 32], info: &[u8]) -> Option<ChaCha20Poly1305> {
+    fn cipher(&self, theirs: [u8; KEY_LEN], info: &[u8]) -> Option<ChaCha20Poly1305> {
         let shared = self.secret.diffie_hellman(&PublicKey::from(theirs));
-        let mut salt = [0u8; 64];
-        salt[..32].copy_from_slice(&theirs);
-        salt[32..].copy_from_slice(&self.public);
-        let mut key = [0u8; 32];
+        // The salt is both public keys, theirs first.
+        let mut salt = [0u8; 2 * KEY_LEN];
+        salt[..KEY_LEN].copy_from_slice(&theirs);
+        salt[KEY_LEN..].copy_from_slice(&self.public);
+        let mut key = [0u8; KEY_LEN];
         Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes())
             .expand(info, &mut key)
             .ok()?;
@@ -124,10 +131,10 @@ impl Auth {
         if version != "1" {
             return Err("version");
         }
-        let theirs: [u8; 32] = unhex(theirs, 64)
+        let theirs: [u8; KEY_LEN] = unhex(theirs, KEY_LEN * HEX_PER_BYTE)
             .and_then(|bytes| bytes.try_into().ok())
             .ok_or("frame")?;
-        let nonce: [u8; 12] = unhex(nonce, 24)
+        let nonce: [u8; NONCE_LEN] = unhex(nonce, NONCE_LEN * HEX_PER_BYTE)
             .and_then(|bytes| bytes.try_into().ok())
             .ok_or("frame")?;
         let sealed = unhex(sealed, MAX_SEALED_HEX).ok_or("frame")?;
@@ -158,7 +165,7 @@ impl Auth {
         let ticket = key.issue(profile.id, now.saturating_add(TICKET_LIFE.as_secs()));
         let reply = format!("{ticket}\t{}\t-", profile.name);
 
-        let mut nonce = [0u8; 12];
+        let mut nonce = [0u8; NONCE_LEN];
         getrandom::fill(&mut nonce).map_err(|_| "server")?;
         let sealed = cipher
             .encrypt(Nonce::from_slice(&nonce), reply.as_bytes())
@@ -200,15 +207,15 @@ mod tests {
     use super::*;
     use crate::store::bans::Reason;
 
-    const LAUNCHER_SECRET: [u8; 32] = [11; 32];
-    const NONCE: [u8; 12] = [4; 12];
+    const LAUNCHER_SECRET: [u8; KEY_LEN] = [11; 32];
+    const NONCE: [u8; NONCE_LEN] = [4; 12];
 
     fn auth() -> Auth {
         Auth::new(Store::in_memory(), testing::keys()).unwrap()
     }
 
     /// The key a launcher derives on its own, for a server whose sign-in key is `server`.
-    fn launcher_cipher(launcher: [u8; 32], server: [u8; 32]) -> ChaCha20Poly1305 {
+    fn launcher_cipher(launcher: [u8; KEY_LEN], server: [u8; KEY_LEN]) -> ChaCha20Poly1305 {
         let secret = StaticSecret::from(launcher);
         let ours = PublicKey::from(&secret).to_bytes();
         let shared = secret.diffie_hellman(&PublicKey::from(server));
@@ -221,12 +228,12 @@ mod tests {
         ChaCha20Poly1305::new(&key.into())
     }
 
-    fn server_public(auth: &Auth) -> [u8; 32] {
+    fn server_public(auth: &Auth) -> [u8; KEY_LEN] {
         unhex(&auth.public_key(), 64).unwrap().try_into().unwrap()
     }
 
     /// A launcher's `AUTH` line carrying `join_ticket`, sealed to the sign-in key `server`.
-    fn request(server: [u8; 32], join_ticket: &str) -> String {
+    fn request(server: [u8; KEY_LEN], join_ticket: &str) -> String {
         let ours = PublicKey::from(&StaticSecret::from(LAUNCHER_SECRET)).to_bytes();
         let sealed = launcher_cipher(LAUNCHER_SECRET, server)
             .encrypt(Nonce::from_slice(&NONCE), join_ticket.as_bytes())
@@ -235,7 +242,7 @@ mod tests {
     }
 
     /// The reply's fields, opened as the launcher does.
-    fn reply(server: [u8; 32], answer: &str) -> Vec<String> {
+    fn reply(server: [u8; KEY_LEN], answer: &str) -> Vec<String> {
         let fields: Vec<&str> = answer.split(' ').collect();
         assert_eq!(fields[0], "TICKET", "{answer}");
         let nonce = unhex(fields[1], 24).unwrap();

@@ -32,6 +32,10 @@ const TICKET_KEY: &str = "ticket_key";
 const AUTH_SECRET: &str = "auth_secret";
 const TRANSPORT_SECRET: &str = "transport_secret";
 const PORTAL_KEYS: &str = "portal_keys";
+/// The tab-separated fields of a stored profile line.
+const RECORD_FIELDS: usize = 5;
+/// The bit every profile id made from a portal account has.
+const PROFILE_BIT: u64 = 1 << 63;
 
 /// The length of each of the server's own secrets, in bytes (256 bits).
 pub const SECRET_LEN: usize = 32;
@@ -70,7 +74,7 @@ impl Profile {
 
     /// A stored line read back. The second field once held a Story character; it is ignored.
     fn parse(id: u64, record: &str) -> anyhow::Result<Self> {
-        let fields: Vec<&str> = record.splitn(5, '\t').collect();
+        let fields: Vec<&str> = record.splitn(RECORD_FIELDS, '\t').collect();
         let [name, _legacy, first_seen, last_seen, account] = fields[..] else {
             bail!("profile {id}: damaged record");
         };
@@ -296,7 +300,7 @@ impl Store {
 pub fn profile_id(account: &str) -> u64 {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(format!("romevi-account:{account}").as_bytes());
-    u64::from_be_bytes(digest[..8].try_into().expect("8 bytes")) | (1 << 63)
+    u64::from_be_bytes(digest[..size_of::<u64>()].try_into().expect("8 bytes")) | PROFILE_BIT
 }
 
 /// Text safe inside a record: no control character (tabs and line breaks become spaces), at
