@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The script host: the resource service's thread (`service`), the host it owns (`host`), the
-//! resources on disk (`catalog`), and the server's half of the script API's classes.
+//! resources on disk (`catalog`), what it publishes for the console (`listing`), and the
+//! server's half of the script API's classes.
 
 mod api;
 mod catalog;
@@ -14,6 +15,7 @@ mod entry;
 mod examples_tests;
 mod hooks;
 mod host;
+pub(crate) mod listing;
 pub(crate) use host::Outgoing;
 mod probe;
 pub(crate) use probe::{surface, try_resources};

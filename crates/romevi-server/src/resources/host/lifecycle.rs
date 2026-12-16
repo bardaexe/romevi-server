@@ -136,8 +136,8 @@ impl Host {
 
     /// The resources the console knows: running, failed, and the rest it could start; and the
     /// categories (`[core]`) in the resources folder.
-    pub fn states(&self) -> (Vec<crate::console::ResourceState>, Vec<String>) {
-        use crate::console::{ResourceState, State};
+    pub fn states(&self) -> (Vec<crate::resources::listing::ResourceState>, Vec<String>) {
+        use crate::resources::listing::{ResourceState, State};
         let running = self.runtime.names();
         let index = catalog::Index::scan(&self.root);
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();

@@ -59,8 +59,18 @@ except = ["mod"]
 crates = [
 ]
 edges = [
+    # Justified: every handler of a connection works on `app::Hub`; taking the hub out of `net`
+    # is a design stage of its own.
     "net -> app",
+    # Justified: the script host's primitives work on `app::Hub` (the world's lock, the seats,
+    # dispatching decisions); the same design stage as `net -> app`.
     "resources -> app",
+    # Justified: `Command.Run` of a resource runs the server's own commands. Finding one
+    # (`console::builtin`) reads the commands' table, `console::REGISTRY`, which names every
+    # group's table and `app::SETTINGS`; running one (`console::execute`) needs the console's
+    # commands on the hub. Turning it round would mean a runner the console registers at start,
+    # a change of who calls whom. What the host publishes for the console (`Catalog`) is below
+    # `app` now, in `resources::listing`.
     "resources -> console",
 ]
 forbidden = [
