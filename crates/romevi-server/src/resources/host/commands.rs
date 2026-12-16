@@ -49,8 +49,52 @@ impl Host {
     /// `start`, `stop`, `restart` or `ensure` for every resource in a category (`[core]`),
     /// nested categories included, in dependency order.
     pub(super) fn category(&mut self, command: &str, category: &str) -> anyhow::Result<()> {
+        let members = self.category_members(category)?;
+        let stopping: Vec<String> = match command {
+            "start" => Vec::new(),
+            _ => members
+                .iter()
+                .filter(|name| self.running(name))
+                .cloned()
+                .collect(),
+        };
+        match command {
+            "restart" | "stop" if stopping.is_empty() => {
+                anyhow::bail!("nothing in {category} is running; `start {category}` starts it")
+            }
+            "start" if members.iter().all(|name| self.running(name)) => {
+                anyhow::bail!("everything in {category} is already running")
+            }
+            _ => {}
+        }
+        let mut failures = self.stop_dependants_first(&stopping);
+        let candidates: &[String] = match command {
+            "stop" => &[],
+            "restart" => &stopping,
+            _ => &members,
+        };
+        let starting: Vec<String> = candidates
+            .iter()
+            .filter(|name| !self.running(name))
+            .cloned()
+            .collect();
+        if !starting.is_empty() {
+            failures.extend(self.start_many(&starting));
+            if !self.starts.iter().any(|name| name == category) {
+                self.starts.push(category.to_owned());
+            }
+        }
+        if command == "stop" {
+            self.starts.retain(|name| name != category);
+        }
+        category_done(command, category, members.len(), &failures)
+    }
+
+    /// The resources in `category`, nested categories included; an error when it is missing or
+    /// empty.
+    fn category_members(&self, category: &str) -> anyhow::Result<Vec<String>> {
         let index = catalog::Index::scan(&self.root);
-        let members: Vec<String> = index
+        let members = index
             .members(category)
             .ok_or_else(|| {
                 anyhow::anyhow!(
@@ -63,81 +107,24 @@ impl Host {
         if members.is_empty() {
             anyhow::bail!("{category} has no resource folders in it");
         }
-        let mut failures = Vec::new();
-        let stopping: Vec<String> = match command {
-            "start" => Vec::new(),
-            _ => members
-                .iter()
-                .filter(|n| self.running(n))
-                .cloned()
-                .collect(),
-        };
-        match command {
-            "restart" | "stop" if stopping.is_empty() => {
-                anyhow::bail!("nothing in {category} is running; `start {category}` starts it")
-            }
-            "start" if members.iter().all(|n| self.running(n)) => {
-                anyhow::bail!("everything in {category} is already running")
-            }
-            _ => {}
-        }
-        // Dependants first: the reverse of the order they started in.
+        Ok(members)
+    }
+
+    /// Stop `stopping`, dependants first: the reverse of the order they started in. What
+    /// failed, each as its reason.
+    fn stop_dependants_first(&mut self, stopping: &[String]) -> Vec<String> {
         let order: Vec<String> = self
             .bundles
             .iter()
             .rev()
-            .map(|b| b.info.name.clone())
+            .map(|bundle| bundle.info.name.clone())
             .filter(|name| stopping.contains(name))
             .collect();
-        for name in &order {
-            if let Err(error) = self.stop_one(name) {
-                failures.push(format!("{error:#}"));
-            }
-        }
-        let starting: Vec<String> = match command {
-            "stop" => Vec::new(),
-            "restart" => stopping
-                .iter()
-                .filter(|n| !self.running(n))
-                .cloned()
-                .collect(),
-            _ => members
-                .iter()
-                .filter(|n| !self.running(n))
-                .cloned()
-                .collect(),
-        };
-        if !starting.is_empty() {
-            failures.extend(self.start_many(&starting));
-            if !self.starts.iter().any(|n| n == category) {
-                self.starts.push(category.to_owned());
-            }
-        }
-        if command == "stop" {
-            self.starts.retain(|n| n != category);
-        }
-        if failures.is_empty() {
-            info!(
-                "resource",
-                "{category}: {} resource{} {}",
-                members.len(),
-                if members.len() == 1 { "" } else { "s" },
-                if command == "stop" {
-                    "stopped"
-                } else {
-                    "running"
-                }
-            );
-            return Ok(());
-        }
-        for failure in &failures {
-            error!("resource", "{failure}");
-        }
-        anyhow::bail!(
-            "{category}: {} of {} did not {command}; the reasons are above",
-            failures.len(),
-            members.len()
-        )
+        order
+            .iter()
+            .filter_map(|name| self.stop_one(name).err())
+            .map(|error| format!("{error:#}"))
+            .collect()
     }
 
     /// What the ACEs say about `principals` and `object` (see `ace::Permissions::decision`).
@@ -225,7 +212,6 @@ impl Host {
     }
 
     pub(super) fn resource_command(&mut self, resource: &str, line: &str) {
-        let principals = [ace::resource_principal(resource)];
         let typed = line
             .split_whitespace()
             .next()
@@ -233,71 +219,79 @@ impl Host {
             .trim_start_matches('/')
             .to_ascii_lowercase();
         let builtin = crate::console::builtin(&typed);
-        let name = builtin.map_or(typed.as_str(), |b| b.name);
-        let object = format!("command.{name}");
-        let decision = self.decision(&principals, &object);
-        let refuse = |why: &str| {
-            warn!(
-                "command",
-                "{resource} ran Command.Run(\"{line}\"), refused: {why}"
-            );
-        };
-        let not_allowed = || {
-            if decision == Some(false) {
-                format!("an ACE denies resource.{resource} {object}")
-            } else {
-                format!(
-                    "it is not allowed {object}; server.cfg needs `add_ace resource.{resource} \
-                     {object} allow`"
-                )
-            }
+        let object = format!(
+            "command.{}",
+            builtin.map_or(typed.as_str(), |found| found.name)
+        );
+        let asked = Asked {
+            resource,
+            line,
+            decision: self.decision(&[ace::resource_principal(resource)], &object),
+            object,
         };
         if let Some(change) = ace::Change::parse(line) {
-            if decision != Some(true) {
-                return refuse(&not_allowed());
-            }
-            let change = match change {
-                Ok(change) => change,
-                Err(why) => return refuse(&why),
-            };
-            let applied = self
-                .runtime
-                .permissions()
-                .write()
-                .map_err(|_| "the permissions are unavailable".to_owned())
-                .and_then(|mut permissions| permissions.apply(&change));
-            match applied {
-                Ok(what) => info!("admin", "{resource}: {what}"),
-                Err(why) => debug!("admin", "{resource} ran {line}: {why}"),
-            }
-            return;
+            return self.resource_ace(&asked, change);
         }
         let registered = self
             .runtime
             .commands()
             .into_iter()
-            .find(|c| c.name == typed);
+            .find(|command| command.name == typed);
         let restricted = match (&builtin, &registered) {
             (Some(_), _) => true,
             (None, Some(command)) => command.restricted,
-            (None, None) => return refuse(&format!("there is no command {typed}")),
+            (None, None) => return asked.refuse(&format!("there is no command {typed}")),
         };
         let allowed = if restricted {
-            decision == Some(true)
+            asked.decision == Some(true)
         } else {
-            decision != Some(false)
+            asked.decision != Some(false)
         };
         if !allowed {
-            return refuse(&not_allowed());
+            return asked.refuse(&asked.not_allowed());
         }
+        self.run_for_resource(&asked, builtin);
+    }
+
+    /// An ACE change a resource ran (`add_ace` and the rest): only when it is allowed to.
+    fn resource_ace(&mut self, asked: &Asked<'_>, change: Result<ace::Change, String>) {
+        if asked.decision != Some(true) {
+            return asked.refuse(&asked.not_allowed());
+        }
+        let change = match change {
+            Ok(change) => change,
+            Err(why) => return asked.refuse(&why),
+        };
+        let applied = self
+            .runtime
+            .permissions()
+            .write()
+            .map_err(|_| "the permissions are unavailable".to_owned())
+            .and_then(|mut permissions| permissions.apply(&change));
+        match applied {
+            Ok(what) => info!("admin", "{}: {what}", asked.resource),
+            Err(why) => debug!("admin", "{} ran {}: {why}", asked.resource, asked.line),
+        }
+    }
+
+    /// Run a command a resource may run: the server's own (here, or by the console) or a
+    /// resource's.
+    fn run_for_resource(
+        &mut self,
+        asked: &Asked<'_>,
+        builtin: Option<&'static crate::console::Builtin>,
+    ) {
+        let (resource, line) = (asked.resource, asked.line);
         let rest = line
             .split_once(char::is_whitespace)
             .map_or("", |(_, rest)| rest.trim());
         match builtin {
-            Some(b) if b.name == "quit" => refuse("resources cannot close the server"),
-            Some(b) if b.forward => {
-                if let Err(error) = self.console(&format!("{} {rest}", b.name)) {
-                    refuse(&format!("{error:#}"));
+            Some(command) if command.name == "quit" => {
+                asked.refuse("resources cannot close the server");
+            }
+            Some(command) if command.forward => {
+                if let Err(error) = self.console(&format!("{} {rest}", command.name)) {
+                    asked.refuse(&format!("{error:#}"));
                 } else {
                     info!("command", "{resource} ran {line}");
                 }
@@ -307,11 +301,11 @@ impl Host {
                     info!("command", "{resource} ran {line}");
                     crate::console::execute(&shared, line);
                 }
-                None => refuse("the server's own commands are not available here"),
+                None => asked.refuse("the server's own commands are not available here"),
             },
             None => match self.runtime.command(0, line, true) {
                 Ok(()) => info!("command", "{resource} ran {line}"),
-                Err(error) => refuse(&romevi_script::describe_failure(resource, &error)),
+                Err(error) => asked.refuse(&romevi_script::describe_failure(resource, &error)),
             },
         }
     }
@@ -334,4 +328,65 @@ pub(super) fn command_object(line: &str) -> String {
         .trim_start_matches('/')
         .to_ascii_lowercase();
     format!("command.{name}")
+}
+
+/// The log line of a category's command done, or the error of what failed in it.
+fn category_done(
+    command: &str,
+    category: &str,
+    members: usize,
+    failures: &[String],
+) -> anyhow::Result<()> {
+    if failures.is_empty() {
+        info!(
+            "resource",
+            "{category}: {members} resource{} {}",
+            if members == 1 { "" } else { "s" },
+            if command == "stop" {
+                "stopped"
+            } else {
+                "running"
+            }
+        );
+        return Ok(());
+    }
+    for failure in failures {
+        error!("resource", "{failure}");
+    }
+    anyhow::bail!(
+        "{category}: {} of {members} did not {command}; the reasons are above",
+        failures.len(),
+    )
+}
+
+/// A command a resource ran with `Command.Run`, and what its ACEs decide about it.
+struct Asked<'a> {
+    resource: &'a str,
+    line: &'a str,
+    /// `command.<name>`.
+    object: String,
+    decision: Option<bool>,
+}
+
+impl Asked<'_> {
+    /// Log that the command was refused, and why.
+    fn refuse(&self, why: &str) {
+        warn!(
+            "command",
+            "{} ran Command.Run(\"{}\"), refused: {why}", self.resource, self.line
+        );
+    }
+
+    /// Why the ACEs do not let the resource run it.
+    fn not_allowed(&self) -> String {
+        let (resource, object) = (self.resource, &self.object);
+        if self.decision == Some(false) {
+            format!("an ACE denies resource.{resource} {object}")
+        } else {
+            format!(
+                "it is not allowed {object}; server.cfg needs `add_ace resource.{resource} \
+                 {object} allow`"
+            )
+        }
+    }
 }

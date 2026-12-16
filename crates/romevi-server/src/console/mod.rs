@@ -27,9 +27,9 @@ mod tests;
 
 pub use crate::app::catalog::{Catalog, ResourceState, State};
 pub use commands::REGISTRY;
-pub(crate) use commands::builtin;
 #[cfg(test)]
 use commands::builtins;
+pub(crate) use commands::{Builtin, builtin};
 pub(crate) use exec::{command_names, execute, spec_of};
 
 /// Closes the server (the `quit` command, Ctrl+C twice, Ctrl+D): given why.

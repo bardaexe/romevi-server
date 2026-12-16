@@ -330,55 +330,11 @@ impl Loader<'_> {
         };
         let text = source.manifest()?;
         let manifest = Manifest::parse(&text)?;
-        for dependency in &manifest.dependencies {
-            match self.visit(dependency) {
-                Ok(()) => {}
-                Err(cycle @ LoadError::Cycle(_)) => return Err(cycle),
-                Err(error) => {
-                    return Err(LoadError::Dependency {
-                        name: dependency.clone(),
-                        reason: error.to_string(),
-                    });
-                }
-            }
-        }
-        let mut files = BTreeMap::new();
-        for path in &manifest.files {
-            if path == manifest::FILE {
-                return Err(LoadError::ManifestListed("files"));
-            }
-            files.insert(path.clone(), source.read("files", path)?);
-        }
-        let ui = match &manifest.ui_page {
-            Some(page) => {
-                let scripts: BTreeSet<&String> = manifest.scripts.iter().collect();
-                Some(load_ui(
-                    &source,
-                    page,
-                    &manifest.ui_files,
-                    &manifest.ui_sites,
-                    &scripts,
-                )?)
-            }
-            None => None,
-        };
-        files.insert(manifest::FILE.to_owned(), text);
-        for path in &manifest.scripts {
-            if path == manifest::FILE {
-                return Err(LoadError::ManifestListed("scripts"));
-            }
-            files.insert(path.clone(), source.read("scripts", path)?);
-        }
-        // Players see a resource only through its page, so the page names its version.
-        let version = match (&manifest.ui_page, &ui) {
-            (Some(page), Some(ui)) => {
-                resource::hash(format!("ui_page {page}\npage {}\n", ui.hash).as_bytes())
-            }
-            _ => resource::hash(b""),
-        };
+        self.load_dependencies(&manifest)?;
+        let (files, ui) = read_listed(&source, &manifest, text)?;
         let info = ResourceInfo {
             name: name.to_owned(),
-            version_hash: version,
+            version_hash: version_of(&manifest, ui.as_ref()),
         };
         let bundle = Bundle {
             scripts: CachedResource {
@@ -392,6 +348,72 @@ impl Loader<'_> {
         self.bundles.insert(name.to_owned(), bundle);
         self.order.push(name.to_owned());
         Ok(())
+    }
+
+    /// Load what `manifest` depends on first.
+    fn load_dependencies(&mut self, manifest: &Manifest) -> Result<(), LoadError> {
+        for dependency in &manifest.dependencies {
+            match self.visit(dependency) {
+                Ok(()) => {}
+                Err(cycle @ LoadError::Cycle(_)) => return Err(cycle),
+                Err(error) => {
+                    return Err(LoadError::Dependency {
+                        name: dependency.clone(),
+                        reason: error.to_string(),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A resource's files by path.
+type Files = BTreeMap<String, Vec<u8>>;
+
+/// The files and scripts `manifest` lists, with the manifest's own `text`, and its page.
+fn read_listed(
+    source: &Source,
+    manifest: &Manifest,
+    text: Vec<u8>,
+) -> Result<(Files, Option<Ui>), LoadError> {
+    let mut files = BTreeMap::new();
+    for path in &manifest.files {
+        if path == manifest::FILE {
+            return Err(LoadError::ManifestListed("files"));
+        }
+        files.insert(path.clone(), source.read("files", path)?);
+    }
+    let ui = match &manifest.ui_page {
+        Some(page) => {
+            let scripts: BTreeSet<&String> = manifest.scripts.iter().collect();
+            Some(load_ui(
+                source,
+                page,
+                &manifest.ui_files,
+                &manifest.ui_sites,
+                &scripts,
+            )?)
+        }
+        None => None,
+    };
+    files.insert(manifest::FILE.to_owned(), text);
+    for path in &manifest.scripts {
+        if path == manifest::FILE {
+            return Err(LoadError::ManifestListed("scripts"));
+        }
+        files.insert(path.clone(), source.read("scripts", path)?);
+    }
+    Ok((files, ui))
+}
+
+/// A resource's version. Players see a resource only through its page, so the page names it.
+fn version_of(manifest: &Manifest, ui: Option<&Ui>) -> String {
+    match (&manifest.ui_page, ui) {
+        (Some(page), Some(ui)) => {
+            resource::hash(format!("ui_page {page}\npage {}\n", ui.hash).as_bytes())
+        }
+        _ => resource::hash(b""),
     }
 }
 
