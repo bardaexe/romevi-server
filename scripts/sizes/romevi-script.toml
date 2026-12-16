@@ -128,13 +128,7 @@ size = 147
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-script/src/runtime.rs"
-what = "file"
-size = 598
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/runtime.rs"
+path = "crates/romevi-script/src/runtime/resource.rs"
 what = "fn prepare"
 size = 75
 reason = "today"

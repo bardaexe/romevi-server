@@ -289,3 +289,9 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-game/src/spawn.rs` (vehicle cells) | `romevi-game/src/entities/spawn/vehicles.rs` |
 | `romevi-game/src/spawn.rs` (object cells) | `romevi-game/src/entities/spawn/objects.rs` |
 | `romevi-game/src/spawn.rs` (tests) | `romevi-game/src/entities/spawn/tests.rs` |
+| `romevi-script/src/runtime.rs` (`Runtime`, its state, settings, hooks and commands) | `romevi-script/src/runtime/runtime.rs` |
+| `romevi-script/src/runtime.rs` (`Outbound`, `FightRule`, `Game`, the outgoing queue) | `romevi-script/src/runtime/outbound.rs` |
+| `romevi-script/src/runtime.rs` (`ScriptPlayer`, the players) | `romevi-script/src/runtime/players.rs` |
+| `romevi-script/src/runtime.rs` (`Resource`, starting, preparing and stopping one, `require`) | `romevi-script/src/runtime/resource.rs` |
+| `romevi-script/src/runtime.rs` (`Runtime::tick`, callbacks) | `romevi-script/src/runtime/tick.rs` |
+| `romevi-script/src/runtime.rs` (`lifecycle_tests`) | `romevi-script/src/runtime/lifecycle_tests.rs` |

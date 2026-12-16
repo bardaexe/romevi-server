@@ -1,0 +1,19 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The runtime: the running resources of a server on one instruction budget, their lifecycle,
+//! the players they see, what they send out, and the server's tick.
+
+#[cfg(test)]
+mod lifecycle_tests;
+mod outbound;
+mod players;
+mod resource;
+#[allow(clippy::module_inception)]
+mod runtime;
+mod tick;
+
+pub use outbound::*;
+pub use players::*;
+pub(crate) use resource::*;
+pub use runtime::*;
