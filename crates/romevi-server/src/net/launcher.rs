@@ -10,16 +10,16 @@ use romevi_quic::Close;
 use romevi_session::{Duplex, Error, VERSION, Wire};
 use serde_json::{Value, json};
 
-use super::PROFILE_ASK;
-use super::leases::{LIFE, Owner};
-use super::seal::{decode, seal};
 use crate::app::Hub;
+use crate::identity::launcher::PROFILE_ASK;
+use crate::identity::launcher::leases::{LIFE, Owner};
+use crate::identity::launcher::seal::{decode, seal};
 
 /// The longest request taken, in bytes, once opened.
-pub(super) const MAX_REQUEST: usize = 2048;
+pub(crate) const MAX_REQUEST: usize = 2048;
 
 /// Where one lease stream is.
-pub(super) struct Stream<'a> {
+pub(crate) struct Stream<'a> {
     /// The launcher's key, from its first request: every later one must carry the same.
     peer: Option<[u8; 32]>,
     lease: Option<Owner<'a>>,
@@ -80,7 +80,7 @@ impl Hub {
     /// One launcher stream, from its first line (`first`) to its end. Each answer is written
     /// before the next request is read. A refusal is the plain `ERROR launcher` and ends the
     /// stream; so does the end of the stream's lease. `opened` is the lease once it opened.
-    pub(super) fn lease_stream<S: Duplex>(
+    pub(crate) fn lease_stream<S: Duplex>(
         &self,
         mut wire: Wire<S>,
         first: &str,
@@ -105,7 +105,7 @@ impl Hub {
     }
 
     /// The sealed answer to one request line; `Err` is a refusal.
-    pub(super) fn lease_answer<'a>(
+    pub(crate) fn lease_answer<'a>(
         &'a self,
         line: &str,
         stream: &mut Stream<'a>,
@@ -145,7 +145,7 @@ impl Hub {
     }
 
     /// `open`: a lease for the ticket's profile, or for a launcher that knows the join key.
-    pub(super) fn open_lease<'a>(
+    pub(crate) fn open_lease<'a>(
         &'a self,
         request: &Value,
         stream: &mut Stream<'a>,
@@ -188,7 +188,7 @@ impl Hub {
     }
 
     /// A request line opened: the launcher's key, the stream's cipher, and the request.
-    pub(super) fn open_launcher(
+    pub(crate) fn open_launcher(
         &self,
         line: &str,
     ) -> Result<([u8; 32], ChaCha20Poly1305, Value), Error> {
@@ -218,7 +218,7 @@ impl Hub {
     /// slots, and the presence the resources set for the lease's player. For a launcher that
     /// shows profile prompts, the portal's requests its player is being asked about now
     /// (`profile_asks`, ids it reads from the portal); none listed: none open.
-    pub(super) fn lease_news(&self, token: &str, reply: &mut Value) {
+    pub(crate) fn lease_news(&self, token: &str, reply: &mut Value) {
         if let Some(player) = self.launchers.bound(token)
             && self.launchers.prompts(token)
         {
@@ -242,11 +242,11 @@ impl Hub {
 }
 
 /// The lease's life as the launcher is told it.
-pub(super) fn ttl_ms() -> u64 {
+pub(crate) fn ttl_ms() -> u64 {
     LIFE.as_millis() as u64
 }
 
 /// The reply that tells a launcher its account is banned here.
-pub(super) fn banned() -> Value {
+pub(crate) fn banned() -> Value {
     json!({ "error": "banned" })
 }

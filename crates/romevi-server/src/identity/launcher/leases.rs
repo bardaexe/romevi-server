@@ -11,22 +11,22 @@ use romevi_session::{Error, PlayerId};
 use super::seal::{hex, random};
 
 /// How long a lease holds after it opened or was last renewed (the launcher pings every 2 s).
-pub(super) const LIFE: Duration = Duration::from_secs(8);
+pub(crate) const LIFE: Duration = Duration::from_secs(8);
 /// The most leases live at once.
-pub(super) const MAX_LEASES: usize = 128;
+pub(crate) const MAX_LEASES: usize = 128;
 /// What every lease token starts with (`JOIN` tells a lease from a ticket by it).
-pub(super) const TOKEN_FORM: &str = "l1.";
+pub(crate) const TOKEN_FORM: &str = "l1.";
 
-pub(super) struct Lease {
+pub(crate) struct Lease {
     /// The profile it was opened for; none for a launcher without a ticket.
-    pub(super) profile: Option<u64>,
-    pub(super) expires: Instant,
+    pub(crate) profile: Option<u64>,
+    pub(crate) expires: Instant,
     /// The player its game joined as.
-    pub(super) bound: Option<PlayerId>,
+    pub(crate) bound: Option<PlayerId>,
     /// The account was banned since it opened.
-    pub(super) banned: bool,
+    pub(crate) banned: bool,
     /// Its launcher shows profile prompts.
-    pub(super) prompts: bool,
+    pub(crate) prompts: bool,
 }
 
 impl Lease {
@@ -48,7 +48,7 @@ impl Lease {
 
 /// The leases, by token.
 #[derive(Default)]
-pub(crate) struct Registry(pub(super) Mutex<BTreeMap<String, Lease>>);
+pub(crate) struct Registry(pub(crate) Mutex<BTreeMap<String, Lease>>);
 
 impl Registry {
     /// A new lease for `profile`, live for [`LIFE`].
@@ -67,7 +67,7 @@ impl Registry {
     }
 
     /// The leases, locked (a poisoned lock refuses, as the launcher's own failure).
-    pub(super) fn leases(
+    pub(crate) fn leases(
         &self,
     ) -> Result<std::sync::MutexGuard<'_, BTreeMap<String, Lease>>, Error> {
         self.0.lock().map_err(|_| Error::Launcher)
@@ -83,7 +83,7 @@ impl Registry {
     }
 
     /// The lease's launcher shows profile prompts.
-    pub(super) fn allow_prompts(&self, token: &str) {
+    pub(crate) fn allow_prompts(&self, token: &str) {
         if let Ok(mut leases) = self.0.lock()
             && let Some(lease) = leases.get_mut(token)
         {
@@ -99,7 +99,7 @@ impl Registry {
         })
     }
     /// The player the lease's game joined as, once it did.
-    pub(super) fn bound(&self, token: &str) -> Option<PlayerId> {
+    pub(crate) fn bound(&self, token: &str) -> Option<PlayerId> {
         self.0.lock().ok()?.get(token)?.bound
     }
     /// The lease's game joined as `id`: one game a lease.
@@ -115,7 +115,7 @@ impl Registry {
     }
 
     /// Renew the lease `token` for another [`LIFE`].
-    pub(super) fn ping(&self, token: &str) -> Result<(), Error> {
+    pub(crate) fn ping(&self, token: &str) -> Result<(), Error> {
         let now = Instant::now();
         match self.leases()?.get_mut(token) {
             Some(lease) if lease.expires <= now => Err(Error::Launcher),
@@ -147,9 +147,9 @@ impl Registry {
 
 /// A lease stream's hold on its lease: dropped (the stream closed the lease, ended, failed or
 /// was refused), the lease is gone at once.
-pub(super) struct Owner<'a> {
-    pub(super) registry: &'a Registry,
-    pub(super) token: String,
+pub(crate) struct Owner<'a> {
+    pub(crate) registry: &'a Registry,
+    pub(crate) token: String,
 }
 
 impl Drop for Owner<'_> {

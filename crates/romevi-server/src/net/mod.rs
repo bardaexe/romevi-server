@@ -9,6 +9,7 @@ pub(crate) mod control;
 pub(crate) mod datagrams;
 mod discovery;
 pub(crate) mod files;
+mod launcher;
 pub(crate) mod load;
 pub(crate) mod push;
 pub(crate) mod voice;

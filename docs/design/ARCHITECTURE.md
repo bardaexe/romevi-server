@@ -455,7 +455,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/auth.rs`, `auth/portal.rs` | `src/identity/auth/mod.rs`, `src/identity/auth/portal.rs` (`romevi_server::identity::auth`) |
 | `romevi-server/src/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` | `src/identity/ticket.rs`, `token.rs`, `names.rs`, `moderation.rs` (`romevi_server::identity::{ticket, names}`) |
 | `romevi-server/src/launcher.rs` (`Lease`, `Registry`, `Owner`, `LIFE`, `MAX_LEASES`, `TOKEN_FORM`) | `src/identity/launcher/leases.rs` |
-| `romevi-server/src/launcher.rs` (`Stream`, `impl Hub`, `MAX_REQUEST`, `ttl_ms`, `banned`) | `src/identity/launcher/stream.rs` |
+| `romevi-server/src/launcher.rs` (`Stream`, `impl Hub`, `MAX_REQUEST`, `ttl_ms`, `banned`) | `src/identity/launcher/stream.rs`, then `src/net/launcher.rs` |
 | `romevi-server/src/launcher.rs` (`seal`, `random`, `hex`, `decode`, `digit`, `MAX_HEX`) | `src/identity/launcher/seal.rs` |
 | `romevi-server/src/launcher.rs` (tests) | `src/identity/launcher/tests.rs` |
 | `romevi-server/src/portal.rs` (`PortalError`, `Report`, `AssignedAsset`, `Portal`, `reply`, `refusal`, `unexpected`, `instance_id`, `hex`, `loopback`, `MAX_REPLY`, `MAX_PACKAGE`) | `src/portal/client.rs` |
@@ -509,6 +509,8 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/world/streets/cells.rs` (`Cells`), `world/streets/mod.rs` (`POPULATE_RADIUS`, `KEEP_RADIUS`, `GRACE`, `relevant`) | `src/world/entities/cells.rs`: the registry keeps who populates each cell and its upkeep reads the grace, so they sit below the streets |
 | `romevi-server/src/portal/lease.rs` (`Server::keep_lease`), `portal/profiles.rs` (`Server::ask_profiles_of`) | `src/app/portal.rs`: the workers a running server keeps; `portal` holds the calls and no longer names `Server` |
 | `romevi-server/src/console/mod.rs` (`restore_terminal`) | `src/log.rs` (`console::restore_terminal` stays, re-exported), so the lease's worker needs no console |
+| `romevi-server/src/identity/moderation.rs` (`Hub::{moderate, ban_seat, lift_ban}`, `held`, `now`) | `src/app/moderation.rs`; parsing a command stays in `identity/moderation.rs` |
+| `romevi-server/src/identity/launcher/stream.rs` (a launcher's lease stream, served by the hub) | `src/net/launcher.rs`; the leases and the seal stay in `identity/launcher/` |
 | `romevi-server/src/datagrams.rs`, `src/datagrams/tests.rs` | `src/net/datagrams.rs`, `src/net/datagrams/tests.rs` |
 | `romevi-server/src/discovery.rs` (`romevi_server::discovery`, which named no item: the `Server` and `Hub` methods stay as they are) | `src/net/discovery.rs` |
 | `romevi-server/src/voice.rs`, `src/voice/relay.rs`, `src/voice/relay/tests.rs`, `src/voice/stream_tests.rs` | `src/net/voice.rs`, `src/net/voice/...` |

@@ -59,7 +59,6 @@ except = ["mod"]
 crates = [
 ]
 edges = [
-    "identity -> app",
     "net -> app",
     "resources -> app",
     "resources -> console",

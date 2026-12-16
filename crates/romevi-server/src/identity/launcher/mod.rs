@@ -10,9 +10,8 @@
 //! `LEASE <nonce> <sealed JSON>` or `ERROR launcher`, sealed with a key derived as for `AUTH`
 //! (info `romevi-launcher-presence-1`).
 
-mod leases;
-mod seal;
-mod stream;
+pub(crate) mod leases;
+pub(crate) mod seal;
 
 pub(crate) use leases::Registry;
 
