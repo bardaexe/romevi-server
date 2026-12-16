@@ -5,11 +5,11 @@
 
 use super::*;
 use crate::{
-    docs::Loaded,
+    docs::{self, Loaded},
     facts::Facts,
     model::{self},
 };
-use romevi_server::reference;
+use romevi_server::reference::{self, Takes};
 
 pub(super) fn settings(
     facts: &Facts,
@@ -18,74 +18,18 @@ pub(super) fn settings(
 ) -> (Vec<model::Setting>, Vec<model::Convar>) {
     let mut list = Vec::new();
     let mut convars = Vec::new();
-    let known =
-        |name: &str| facts.settings.contains(name) || facts.world.iter().any(|(w, _)| *w == name);
     for file in files {
         for doc in &file.doc.setting {
-            if !known(&doc.name) {
-                problems.add(format!(
-                    "{}: setting `{}` is described, but `set` does not treat it as the server's \
-                     own",
-                    file.path, doc.name
-                ));
-            }
-            if let Some(console) = &doc.console
-                && !facts.commands.iter().any(|c| c.name == console)
-            {
-                problems.add(format!(
-                    "{}: `{}` names console command `{console}`, which does not exist",
-                    file.path, doc.name
-                ));
-            }
-            let line = format!("set {} \"{}\"", doc.name, doc.example);
-            match (doc.status.as_str(), reference::check_config_line(&line)) {
-                ("refused", Ok(())) => problems.add(format!(
-                    "{}: `{}` is said to be refused, but server.cfg takes `{line}`",
-                    file.path, doc.name
-                )),
-                ("refused", Err(_)) | (_, Ok(())) => {}
-                (_, Err(why)) => problems.add(format!(
-                    "{}: server.cfg refuses the example of `{}` (`{line}`): {why:#}",
-                    file.path, doc.name
-                )),
-            }
+            let line = check_setting(facts, file, doc, problems);
             let world = facts.world.iter().find(|(w, _)| *w == doc.name);
-            let (kind, takes, range, default, live, console) = match world {
-                Some((name, takes)) => {
-                    if doc.takes.is_some() || doc.default.is_some() {
-                        problems.add(format!(
-                            "{}: `{name}` takes and defaults come from the code; remove them",
-                            file.path
-                        ));
-                    }
-                    let (kind, text, range) = takes_text(*takes);
-                    (
-                        kind,
-                        text,
-                        range,
-                        reference::world_setting_default(name),
-                        true,
-                        Some("set".to_owned()),
-                    )
-                }
-                None => (
-                    "text".to_owned(),
-                    doc.takes.clone().unwrap_or_else(|| "text".into()),
-                    None,
-                    doc.default.clone(),
-                    doc.status == "active"
-                        && doc.console.is_some()
-                        && !facts.restart.contains(&doc.name.as_str()),
-                    doc.console.clone(),
-                ),
-            };
+            let value = setting_value(facts, file, doc, world, problems);
             if let Some((name, _)) = world {
                 convars.push(model::Convar {
                     id: format!("ref:convar/{name}"),
                     name: (*name).to_owned(),
                     summary: doc.summary.trim().to_owned(),
-                    kind: kind.clone(),
-                    default: default.clone(),
+                    kind: value.kind.clone(),
+                    default: value.default.clone(),
                     setting: format!("ref:setting/{name}"),
                 });
             }
@@ -94,12 +38,12 @@ pub(super) fn settings(
                 name: doc.name.clone(),
                 summary: doc.summary.trim().to_owned(),
                 description: doc.description.trim().to_owned(),
-                kind,
-                takes,
-                range,
-                default,
-                live,
-                console,
+                kind: value.kind,
+                takes: value.takes,
+                range: value.range,
+                default: value.default,
+                live: value.live,
+                console: value.console,
                 convar: world.is_some(),
                 status: doc.status.clone(),
                 example: line,
@@ -126,11 +70,106 @@ pub(super) fn settings(
     (list, convars)
 }
 
+/// A `[[setting]]` against the code: `set` treats it as the server's own, its console command
+/// exists, and server.cfg takes (or refuses, as it says) its example. The example's line.
+fn check_setting(
+    facts: &Facts,
+    file: &Loaded,
+    doc: &docs::Setting,
+    problems: &mut Problems,
+) -> String {
+    let known =
+        |name: &str| facts.settings.contains(name) || facts.world.iter().any(|(w, _)| *w == name);
+    if !known(&doc.name) {
+        problems.add(format!(
+            "{}: setting `{}` is described, but `set` does not treat it as the server's \
+             own",
+            file.path, doc.name
+        ));
+    }
+    if let Some(console) = &doc.console
+        && !facts.commands.iter().any(|c| c.name == console)
+    {
+        problems.add(format!(
+            "{}: `{}` names console command `{console}`, which does not exist",
+            file.path, doc.name
+        ));
+    }
+    let line = format!("set {} \"{}\"", doc.name, doc.example);
+    match (doc.status.as_str(), reference::check_config_line(&line)) {
+        ("refused", Ok(())) => problems.add(format!(
+            "{}: `{}` is said to be refused, but server.cfg takes `{line}`",
+            file.path, doc.name
+        )),
+        ("refused", Err(_)) | (_, Ok(())) => {}
+        (_, Err(why)) => problems.add(format!(
+            "{}: server.cfg refuses the example of `{}` (`{line}`): {why:#}",
+            file.path, doc.name
+        )),
+    }
+    line
+}
+
+/// What a setting takes and holds, as the reference shows it.
+struct SettingValue {
+    kind: String,
+    takes: String,
+    range: Option<model::Range>,
+    default: Option<String>,
+    live: bool,
+    console: Option<String>,
+}
+
+/// What a setting takes and holds: from the code for a world setting (`world`), else from its
+/// `[[setting]]`.
+fn setting_value(
+    facts: &Facts,
+    file: &Loaded,
+    doc: &docs::Setting,
+    world: Option<&(&'static str, Takes)>,
+    problems: &mut Problems,
+) -> SettingValue {
+    match world {
+        Some((name, takes)) => {
+            if doc.takes.is_some() || doc.default.is_some() {
+                problems.add(format!(
+                    "{}: `{name}` takes and defaults come from the code; remove them",
+                    file.path
+                ));
+            }
+            let (kind, text, range) = takes_text(*takes);
+            SettingValue {
+                kind,
+                takes: text,
+                range,
+                default: reference::world_setting_default(name),
+                live: true,
+                console: Some("set".to_owned()),
+            }
+        }
+        None => SettingValue {
+            kind: "text".to_owned(),
+            takes: doc.takes.clone().unwrap_or_else(|| "text".into()),
+            range: None,
+            default: doc.default.clone(),
+            live: doc.status == "active"
+                && doc.console.is_some()
+                && !facts.restart.contains(&doc.name.as_str()),
+            console: doc.console.clone(),
+        },
+    }
+}
+
 pub(super) fn permissions(
     facts: &Facts,
     files: &[Loaded],
     problems: &mut Problems,
 ) -> (Vec<model::Ace>, Vec<model::Principal>) {
+    (aces(facts, problems), principals(files, problems))
+}
+
+/// The aces: every command's, and `command` for them all, with what each server allows.
+fn aces(facts: &Facts, problems: &mut Problems) -> Vec<model::Ace> {
     let allowed = |object: &str| {
         facts
             .default_aces
@@ -174,6 +213,11 @@ pub(super) fn permissions(
         }
     }
     aces.sort_by(|a, b| a.id.cmp(&b.id));
+    aces
+}
+
+/// The principals the `[[principal]]` entries describe; the two every server has must be there.
+fn principals(files: &[Loaded], problems: &mut Problems) -> Vec<model::Principal> {
     let mut principals: Vec<model::Principal> = files
         .iter()
         .flat_map(|file| {
@@ -197,5 +241,34 @@ pub(super) fn permissions(
         }
     }
     principals.sort_by(|a, b| a.id.cmp(&b.id));
-    (aces, principals)
+    principals
+}
+
+pub(super) fn takes_text(takes: Takes) -> (String, String, Option<model::Range>) {
+    match takes {
+        Takes::Number(min, max, unit) => (
+            "number".into(),
+            format!("a number from {min} to {max}{unit}"),
+            Some(model::Range {
+                min,
+                max,
+                unit: (!unit.is_empty()).then(|| unit.trim().to_owned()),
+            }),
+        ),
+        Takes::Whole(min, max, unit) => (
+            "whole".into(),
+            format!("a whole number from {min} to {max}{unit}"),
+            Some(model::Range {
+                min: min as f64,
+                max: max as f64,
+                unit: (!unit.is_empty()).then(|| unit.trim().to_owned()),
+            }),
+        ),
+        Takes::Switch => (
+            "switch".into(),
+            "on or off (also 1/0, true/false, yes/no)".into(),
+            None,
+        ),
+        Takes::Text => ("text".into(), "text".into(), None),
+    }
 }
