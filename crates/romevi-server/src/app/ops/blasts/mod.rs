@@ -91,10 +91,11 @@ impl Hub {
             .collect()
     }
 
-    fn moment(&self) -> Moment {
+    fn blast_moment(&self) -> Moment {
+        let moment = self.moment();
         Moment {
-            now: Instant::now(),
-            clock: self.clock(),
+            now: moment.now,
+            clock: moment.clock,
             window: self.rewind_window(),
         }
     }

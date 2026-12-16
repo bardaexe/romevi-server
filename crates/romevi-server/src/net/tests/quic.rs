@@ -184,6 +184,7 @@ fn a_kick_a_ban_the_story_and_the_launcher_close_the_game_with_their_code() {
         .seats
         .get_mut(&leased.player_id)
         .unwrap()
+        .link
         .launcher = Some("l1.lease".into());
     server.shared.lease_ended("l1.lease");
     assert!(matches!(

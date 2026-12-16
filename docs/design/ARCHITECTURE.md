@@ -104,9 +104,18 @@ that list.
 Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
 `decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
 features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
-those and never each other; `sync` and `mod.rs` use all of them. No file under `world/` names
+those and never each other (`roster` uses `fights` too, for a player's standing); `sync`,
+`mod.rs` and `rules/` (the `World` methods, one file per feature) use all of them. No file under `world/` names
 `Mutex`, `RwLock`, `thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app`
 or `crate::resources`: time is an argument, which also keeps the tests free of real time.
+
+### Locks
+
+The world and its seats sit under one lock, taken only through `hub.world`. While it is held a
+thread may take a seat's viewer lock (a sync makes its view under the viewer's own lock after the
+world's is let go), the seats' links', the launchers' or the removals' lock, and read the convars
+or the permissions; never the other way round. The push streams' lock is never taken under the
+world's: `hub.dispatch` runs after it is let go.
 
 ## romevi-client
 
@@ -243,7 +252,11 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |
-| `romevi-server/src/lib.rs`: `Lobby`, `Seat`, `Handover`, `GRACE` | `src/app/lobby.rs` (to `src/world/roster.rs` once the seat's connection side is split off) |
+| `romevi-server/src/lib.rs`: `Lobby`, `Seat`, `Handover`, `GRACE` | `src/world/roster.rs` (`Seat<L>`, `Handover`, `GRACE`; `Lobby` is `World<SeatLink>`, the seat's connection side `SeatLink` in `src/app/lobby.rs`) |
+| `romevi-server/src/app/hub.rs`: `Requester` | `src/world/roster.rs` (still `app::Requester`) |
+| `romevi-server/src/app/lobby.rs`: `Lobby::{connect, pose, despawned, placed, remove, expire, retake, name}` | `src/world/rules/seats.rs` (`World` methods; `placed` takes the time) |
+| `romevi-server/src/world/service.rs`: `now` | `src/app/hub.rs` `wall_clock` (the world database is given the time) |
+| `Hub::send` | `Hub::dispatch` (`src/app/dispatch.rs`) |
 | `romevi-server/src/lib.rs`: `clock`, `sync`, `answer_sync` | `src/app/ops/sync.rs` |
 | `romevi-server/src/lib.rs`: `accept` | `src/net/accept.rs` |
 | `romevi-server/src/lib.rs`: `Link`, `Links`, `word`, `StreamSlot`, `serve_connection`, `ordinary_end`, `keep_gap`, `refusal`, `MAX_STREAM_WORKERS`, `MIN_REQUEST_GAP`, `bind`, `unbind`, `hang_up`, `seat_of`, `serve_wire`, `serve_stream`, `authenticate` | `src/net/connection.rs` |

@@ -21,9 +21,10 @@ use crate::world::vehicles::seat_order;
 impl Hub {
     /// Bucket 0's sky now: the server's clock and weather.
     pub(crate) fn zero_sky(&self) -> Sky {
-        self.world
+        let wall = crate::app::hub::wall_clock();
+        self.world_store
             .get()
-            .map_or(Sky::NOON, crate::world::Service::sky)
+            .map_or(Sky::NOON, |store| store.sky(wall))
     }
 
     /// How long a bucket nobody is in stays open: `routing_bucket_idle_seconds`, 300 when not
@@ -75,7 +76,7 @@ impl Hub {
             }
             self.move_player(&mut lobby, player, bucket, (zero, now), &mut decisions)
         };
-        self.send(decisions);
+        self.dispatch(decisions);
         if moved {
             self.wake_world([player]);
         }
@@ -158,7 +159,7 @@ impl Hub {
             }
             told(happenings, &mut decisions);
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
@@ -225,7 +226,7 @@ impl Hub {
         if !happenings.is_empty() {
             let mut decisions = Decisions::default();
             told(happenings, &mut decisions);
-            self.send(decisions);
+            self.dispatch(decisions);
         }
     }
 
@@ -287,7 +288,7 @@ impl Hub {
         if open {
             info!("resource", "routing bucket {bucket} was deleted");
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         self.wake_world(moved);
         Ok(open)
     }
@@ -309,7 +310,7 @@ impl Hub {
                 moved.extend(self.close_bucket(&mut lobby, bucket, (zero, now), &mut decisions));
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         self.wake_world(moved);
     }
 

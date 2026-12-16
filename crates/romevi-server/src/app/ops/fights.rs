@@ -16,6 +16,7 @@ use crate::world::decisions::Decisions;
 use crate::world::fights::{
     self, DAMAGE, Death, Fighter, PLAYER_DAMAGED, REFUSED, Refusal, Shot, died, part,
 };
+use crate::world::roster::Sight;
 
 impl Hub {
     /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
@@ -42,7 +43,7 @@ impl Hub {
         shooter: Option<u32>,
     ) -> Result<(), Error> {
         let decisions = self.judge_shot(member, seen, weapon, ray, hit, shooter)?;
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
@@ -57,8 +58,9 @@ impl Hub {
         shooter: Option<u32>,
     ) -> Result<Decisions, Error> {
         let window = self.rewind_window();
-        let (now, clock) = (Instant::now(), self.clock());
-        let requires_spawn = self.requires_spawn();
+        let moment = self.moment();
+        let (now, clock) = (moment.now, moment.clock);
+        let requires_spawn = moment.requires_spawn;
         let mut decisions = Decisions::default();
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -140,7 +142,7 @@ impl Hub {
                 );
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
@@ -153,7 +155,7 @@ impl Hub {
             let watchers = watchers(&lobby, player, player);
             died(&mut decisions, player, death, Some(watchers));
         }
-        self.send(decisions);
+        self.dispatch(decisions);
     }
 }
 
@@ -168,11 +170,7 @@ pub(crate) fn watchers(
         lobby
             .seats
             .iter()
-            .filter(|(_, seat)| {
-                seat.viewer
-                    .lock()
-                    .is_ok_and(|viewer| viewer.shown().contains(&target))
-            })
+            .filter(|(_, seat)| seat.link.shows(target))
             .map(|(id, _)| *id),
     );
     watchers.sort();
@@ -193,7 +191,7 @@ fn rate_shot(
     } = lobby;
     let seat = seats
         .get_mut(&member.id)
-        .filter(|seat| seat.connection == member.connection && seat.left.is_none())
+        .filter(|seat| seat.held_by(member))
         .ok_or(Error::Key)?;
     let rated = match shooter {
         None => seat.standing.shoot(now),

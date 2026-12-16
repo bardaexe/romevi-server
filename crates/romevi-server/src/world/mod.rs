@@ -1,9 +1,13 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The world's rules. For now: what is decided for the players' push streams (`decisions`) and
-//! the world as its database keeps it (`service`); the entities, the players' views of them, and
-//! the motion checks.
+//! The world's rules. [`World`] owns everything the players share: the roster and the world
+//! side of each seat (`roster`), the entities and their routing buckets (`entities`, `routing`),
+//! the fight rules, the blast book, the relationship groups and the models kept out of the
+//! streets. Its methods (`rules`, `sync`) take what happened and the time, and return what they
+//! decided (`decisions`); they never lock, send or read the clock. The world as its database
+//! keeps it (`service`), the players' views (`views`), the motion checks (`motion`) and each
+//! feature's own parts sit beside it.
 pub(crate) mod blasts;
 pub(crate) mod buckets;
 pub(crate) mod decisions;
@@ -15,9 +19,62 @@ pub(crate) mod money;
 pub(crate) mod motion;
 pub(crate) mod objects;
 pub(crate) mod peds;
+pub(crate) mod roster;
 pub(crate) mod routing;
+pub(crate) mod rules;
 pub(crate) mod service;
 pub(crate) mod streets;
 pub(crate) mod vehicles;
 pub(crate) mod views;
-pub(crate) use service::{Service, Settings, now};
+pub(crate) use service::{Service, Settings};
+
+use romevi_session::{Player, PlayerId};
+use std::collections::BTreeMap;
+use std::time::Instant;
+
+/// Everything the players share, under the server's one lock. `L` is the server's side of each
+/// seat (`crate::app::lobby::SeatLink`); the world asks it only what each game has in view.
+pub(crate) struct World<L> {
+    /// Every seated player, connected or in grace, by id (which is join order).
+    pub(crate) players: BTreeMap<PlayerId, Player>,
+    /// The seats, with the same keys as `players`.
+    pub(crate) seats: BTreeMap<PlayerId, roster::Seat<L>>,
+    /// The world the games must report (`LOADED`); nothing changes it yet.
+    pub(crate) world_epoch: u64,
+    /// The shared entities and the routing buckets.
+    pub(crate) entities: entities::Registry,
+    /// The id the next player gets; ids are never reused.
+    pub(crate) next_player: u64,
+    /// The number the next holding connection gets (never 0).
+    pub(crate) next_connection: u64,
+    /// Goes up at every change to the roster or to who holds a seat: sent in `STATE` and in
+    /// every view's header.
+    pub(crate) revision: u64,
+}
+
+impl<L> World<L> {
+    pub(crate) fn new() -> Self {
+        Self {
+            players: BTreeMap::new(),
+            seats: BTreeMap::new(),
+            world_epoch: 0,
+            entities: entities::Registry::default(),
+            next_player: 1,
+            next_connection: 1,
+            revision: 0,
+        }
+    }
+}
+
+/// When a rule runs, and what the server outside the world says at that time. The server makes
+/// one for each call (`Hub::moment`); a test makes its own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moment {
+    /// The time.
+    pub(crate) now: Instant,
+    /// The server's clock: milliseconds since it started, wrapping. What views and claims carry.
+    pub(crate) clock: u32,
+    /// Players enter the world only once a resource spawned them (an account server, or one
+    /// running resources).
+    pub(crate) requires_spawn: bool,
+}

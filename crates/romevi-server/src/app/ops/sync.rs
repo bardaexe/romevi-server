@@ -42,8 +42,7 @@ impl Hub {
                 return Err(Error::Launcher);
             }
         }
-        let now = Instant::now();
-        let clock = self.clock();
+        let (now, clock) = (Instant::now(), self.clock());
         let requires_spawn = self.requires_spawn();
         let mut guard = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         let since = Instant::now();
@@ -56,6 +55,7 @@ impl Hub {
             .filter(|seat| seat.connection == member.connection && seat.left.is_none())
             .ok_or(Error::Key)?;
         let sync = seat
+            .link
             .viewer
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -143,7 +143,7 @@ impl Hub {
             epoch,
         };
         let candidates = views::candidates(id, at, &lobby.entities);
-        let viewer = Arc::clone(&lobby.seats.get(&id).ok_or(Error::Key)?.viewer);
+        let viewer = Arc::clone(&lobby.seats.get(&id).ok_or(Error::Key)?.link.viewer);
         drop(guard);
         self.load.held(since);
         let view = viewer.lock().unwrap_or_else(|e| e.into_inner()).view_of(
@@ -155,7 +155,7 @@ impl Hub {
         if !happenings.is_empty() {
             let mut decisions = Decisions::default();
             crate::app::ops::happenings::told(happenings, &mut decisions);
-            self.send(decisions);
+            self.dispatch(decisions);
         }
         if let Some(death) = death {
             self.reported_death(id, death);

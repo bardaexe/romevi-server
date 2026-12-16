@@ -109,7 +109,7 @@ impl Server {
             public_name: Default::default(),
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
-            world: Default::default(),
+            world_store: Default::default(),
             money: Default::default(),
             // Account servers want the launcher from the start.
             require_launcher: AtomicBool::new(account_only),
@@ -161,8 +161,8 @@ impl Server {
 
     /// The shared world and the players' money, both in the database at `path`.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
-        let world = world::Service::open(path, weather)?;
-        if self.shared.world.set(world).is_err() {
+        let world = world::Service::open(path, weather, crate::app::hub::wall_clock())?;
+        if self.shared.world_store.set(world).is_err() {
             anyhow::bail!("the shared world is already configured");
         }
         let money = crate::app::ops::money::Store::open(path)?;

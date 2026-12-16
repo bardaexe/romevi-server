@@ -152,7 +152,7 @@ impl Hub {
         if let Err(code) = checked {
             let mut decisions = Decisions::default();
             pending.refused(code, &mut decisions);
-            self.send(decisions);
+            self.dispatch(decisions);
             return;
         }
         match self.resources.get() {
@@ -164,7 +164,7 @@ impl Hub {
                     );
                     let mut decisions = Decisions::default();
                     pending.refused(Refusal::Busy, &mut decisions);
-                    self.send(decisions);
+                    self.dispatch(decisions);
                 }
             }
             None => self.settle(pending, false),
@@ -187,7 +187,7 @@ impl Hub {
                 Ok(()) => self.apply(&mut lobby, &pending, now, &mut decisions),
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
     }
 
     fn apply(&self, lobby: &mut Lobby, pending: &Pending, now: Instant, decisions: &mut Decisions) {
@@ -313,7 +313,7 @@ impl Hub {
                 );
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 }

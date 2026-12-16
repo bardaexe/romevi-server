@@ -232,7 +232,7 @@ impl Hub {
             lobby
                 .seats
                 .values()
-                .filter(|seat| seat.launcher.as_deref() == Some(token) && seat.connection != 0)
+                .filter(|seat| seat.link.launcher.as_deref() == Some(token) && seat.connection != 0)
                 .map(|seat| seat.connection)
                 .collect()
         };

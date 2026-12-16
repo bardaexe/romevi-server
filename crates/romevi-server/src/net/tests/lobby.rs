@@ -618,8 +618,8 @@ fn a_spawned_player_is_first_shown_in_the_model_of_their_last_sample() {
     let at = |x: f32| romevi_session::Transform::new([x, 0.0, 0.0], 0.0).unwrap();
     {
         let mut lobby = shared.lobby.lock().unwrap();
-        assert!(lobby.placed(known.id, at(5.0)));
-        assert!(lobby.placed(silent.id, at(6.0)));
+        assert!(lobby.placed(known.id, at(5.0), Instant::now()));
+        assert!(lobby.placed(silent.id, at(6.0), Instant::now()));
     }
     let after = send(shared, &viewer, &sync(epoch, 3, 10.0));
     let first = pose_of(&after, known.id).expect("known is shown");
@@ -702,14 +702,8 @@ fn a_dropped_seat_without_a_live_lease_is_freed_at_once() {
     let gone = leased("gone");
     let (kept_id, gone_id) = (kept.id, gone.id);
     // Its launcher's lease is no longer one the server knows.
-    shared
-        .lobby
-        .lock()
-        .unwrap()
-        .seats
-        .get_mut(&gone_id)
-        .unwrap()
-        .launcher = Some(format!("l1.{}", "0".repeat(64)));
+    let lease = Some(format!("l1.{}", "0".repeat(64)));
+    shared.world(|world| world.seats.get_mut(&gone_id).unwrap().link.launcher = lease);
     drop(gone);
     drop(kept);
     let lobby = shared.lobby.lock().unwrap();
@@ -739,11 +733,11 @@ fn a_join_takes_a_lease_alone_or_after_a_ticket_and_nothing_more() {
     {
         let lobby = shared.lobby.lock().unwrap();
         assert_eq!(
-            lobby.seats[&alone.id].launcher.as_deref(),
+            lobby.seats[&alone.id].link.launcher.as_deref(),
             Some(first.as_str())
         );
         assert_eq!(
-            lobby.seats[&after.id].launcher.as_deref(),
+            lobby.seats[&after.id].link.launcher.as_deref(),
             Some(second.as_str())
         );
     }

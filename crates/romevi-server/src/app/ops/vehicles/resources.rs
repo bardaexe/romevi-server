@@ -46,7 +46,7 @@ impl Hub {
         }
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
-        self.send(decisions);
+        self.dispatch(decisions);
         true
     }
 
@@ -56,8 +56,7 @@ impl Hub {
         id: EntityId,
         read: impl FnOnce(&Entity) -> T,
     ) -> Option<T> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.get(id).map(read)
+        self.world(|world| world.entities.get(id).map(read))
     }
 
     /// Every vehicle, by id.
@@ -94,8 +93,7 @@ impl Hub {
 
     /// The vehicle and seat `player` has.
     pub(crate) fn vehicle_of(&self, player: PlayerId) -> Option<(EntityId, i8)> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.seat_of(player)
+        self.world(|world| world.entities.seat_of(player))
     }
 
     /// `player:PutInVehicle`: put `player` in `seat` of `id`, whoever had it; their game is
@@ -149,7 +147,7 @@ impl Hub {
             }
             told(sat.happenings, &mut decisions);
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
@@ -184,7 +182,7 @@ impl Hub {
                 &mut decisions,
             );
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         true
     }
 
@@ -251,7 +249,7 @@ impl Hub {
             decisions
                 .resources
                 .extend(event(DESTROYED, json!({"vehicle": id.get()})).map(|event| (0, event)));
-            self.send(decisions);
+            self.dispatch(decisions);
         }
         Ok(())
     }

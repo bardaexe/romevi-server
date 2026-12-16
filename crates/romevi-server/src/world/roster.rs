@@ -1,0 +1,124 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The world side of a seat ([`Seat`]), who is asking ([`Requester`]) and what the world asks of
+//! the connection that holds a seat ([`Sight`]).
+use crate::world::fights::Standing;
+use crate::world::motion::MotionCheck;
+use romevi_session::{PlayerId, entity::EntityId};
+use std::time::{Duration, Instant};
+
+/// How long a seat whose connection ended stays, for its game to take it back (`RESUME`). It is
+/// the game's own reconnect window: the game never gives up while its seat is kept, and never
+/// comes back to find it already freed.
+pub(crate) const GRACE: Duration = romevi_session::RECONNECT_WINDOW;
+
+/// Who is asking (a datagram, a packet, a files request), without owning the seat.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Requester {
+    pub(crate) id: PlayerId,
+    /// The number of the connection the request came on.
+    pub(crate) connection: u64,
+}
+
+/// What the world asks of the server's side of a seat (`crate::app::lobby::SeatLink`, which
+/// holds the player's viewer under its own lock): what the player's game has in view.
+pub(crate) trait Sight {
+    /// The game has player `id` in view.
+    fn shows(&self, id: PlayerId) -> bool;
+    /// The game has entity `id` in range.
+    fn in_range(&self, id: EntityId) -> bool;
+}
+
+/// A seat whose server side sees nothing: the world's own tests.
+#[cfg(test)]
+impl Sight for () {
+    fn shows(&self, _: PlayerId) -> bool {
+        false
+    }
+
+    fn in_range(&self, _: EntityId) -> bool {
+        false
+    }
+}
+
+/// One seat as the world keeps it, beside the [`romevi_session::Player`] every game sees. `link`
+/// is the server's side of it (the connection's own state), which the world does not look into
+/// but through [`Sight`].
+pub(crate) struct Seat<L> {
+    /// A resource spawned the player and the game confirmed it.
+    pub(crate) spawned: bool,
+    /// The number of the connection holding the seat; 0 while none does.
+    pub(crate) connection: u64,
+    /// When the holding connection ended: the seat is kept for [`GRACE`] from then.
+    pub(crate) left: Option<Instant>,
+    /// The world epoch the game last reported in free roam.
+    pub(crate) loaded: Option<u64>,
+    /// Since when the server waits for the game to reach free roam.
+    pub(crate) waiting: Instant,
+    /// What judges the motion the game reports.
+    pub(crate) motion: MotionCheck,
+    /// The model of the player's last accepted sample (0 before any): the first pose of a
+    /// spawn shows them in it.
+    pub(crate) model: u64,
+    /// Health as the server keeps it.
+    pub(crate) standing: Standing,
+    /// When a sync of this seat was last read.
+    pub(crate) heard: Option<Instant>,
+    /// The profile a sign-in ticket proved.
+    pub(crate) profile: Option<u64>,
+    /// That profile's portal account.
+    pub(crate) account: Option<String>,
+    /// The server's side of the seat.
+    pub(crate) link: L,
+}
+
+impl<L> Seat<L> {
+    /// A seat just taken by `JOIN`, held by `connection`.
+    pub(crate) fn new(link: L, connection: u64, now: Instant) -> Self {
+        Self {
+            spawned: false,
+            connection,
+            left: None,
+            loaded: None,
+            waiting: now,
+            motion: MotionCheck::default(),
+            model: 0,
+            standing: Standing::default(),
+            heard: None,
+            profile: None,
+            account: None,
+            link,
+        }
+    }
+
+    /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
+    /// with the player (profile, account, health, model). The connection that held it until now
+    /// (0 for none) comes back.
+    pub(crate) fn restart(&mut self, link: L, connection: u64, now: Instant) -> u64 {
+        let mut fresh = Seat::new(link, connection, now);
+        fresh.profile = self.profile;
+        fresh.model = self.model;
+        fresh.account = self.account.take();
+        fresh.standing = std::mem::take(&mut self.standing);
+        // The checker keeps what it learned of the player, only starting its watch again.
+        fresh.motion = std::mem::take(&mut self.motion);
+        fresh.motion.restart();
+        // The old link goes with the old seat: a view still being made for the old connection
+        // is made with its viewer, not with this one.
+        let old = std::mem::replace(self, fresh);
+        old.connection
+    }
+
+    /// `requester` holds this seat, and its connection has not ended.
+    pub(crate) fn held_by(&self, requester: &Requester) -> bool {
+        self.connection == requester.connection && self.left.is_none()
+    }
+}
+
+/// A seat changing hands at `RESUME`: whose, and the connection numbers it goes from and to.
+pub(crate) struct Handover {
+    pub(crate) id: PlayerId,
+    pub(crate) from: u64,
+    pub(crate) to: u64,
+}

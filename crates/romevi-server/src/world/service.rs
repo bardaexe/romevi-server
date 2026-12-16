@@ -3,10 +3,7 @@
 
 use romevi_session::{Error, resource::Event};
 use rusqlite::{Connection, OptionalExtension, params};
-use std::{
-    path::Path,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::path::Path;
 /// The seconds of a day.
 const DAY: u64 = 86_400;
 /// How much faster than real time the world's clock runs.
@@ -25,18 +22,11 @@ pub(crate) struct Service {
     weather: u32,
 }
 
-/// The wall clock in whole Unix seconds; 0 before 1970.
-pub(crate) fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
-}
-
 impl Service {
     /// Opens the world file at `path` (`:memory:` works) and reads its metadata, making a new
-    /// world when it has none. A `weather` given (server.cfg's `set world_weather`) replaces
-    /// the stored one.
-    pub fn open(path: &Path, weather: Option<u32>) -> anyhow::Result<Self> {
+    /// world when it has none, its clock set at the wall-clock second `wall`. A `weather` given
+    /// (server.cfg's `set world_weather`) replaces the stored one.
+    pub fn open(path: &Path, weather: Option<u32>, wall: u64) -> anyhow::Result<Self> {
         let mut db = Connection::open(path)?;
         // Answers with the mode it took (`memory` for an in-memory database).
         db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
@@ -67,7 +57,7 @@ impl Service {
                 .map_err(|error| anyhow::anyhow!("world identifier: {error}"))?;
             let id: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
             write(&tx, "id", id)?;
-            write(&tx, "anchor", now().to_string())?;
+            write(&tx, "anchor", wall.to_string())?;
             write(&tx, "start", NOON.to_string())?;
             write(&tx, "weather", "0".to_owned())?;
         }
@@ -104,32 +94,34 @@ impl Service {
         u32::try_from(seconds).unwrap_or(0)
     }
 
-    /// The world's clock and weather now: bucket 0's (`crate::world::buckets`).
-    pub fn sky(&self) -> crate::world::routing::Sky {
+    /// The world's clock and weather at the wall-clock second `wall`: bucket 0's
+    /// (`crate::world::buckets`).
+    pub fn sky(&self, wall: u64) -> crate::world::routing::Sky {
         crate::world::routing::Sky {
-            seconds: self.seconds_at(now()),
+            seconds: self.seconds_at(wall),
             weather: self.weather,
             frozen: false,
         }
     }
 
-    /// Bucket 0's `romevi:world` with the owner's `settings`.
+    /// Bucket 0's `romevi:world` with the owner's `settings`, at the wall-clock second `wall`.
     #[cfg(test)]
-    pub fn event(&self, settings: Settings) -> Result<Event, Error> {
+    pub fn event(&self, settings: Settings, wall: u64) -> Result<Event, Error> {
         let place = crate::world::routing::Place {
             bucket: 0,
-            sky: self.sky(),
+            sky: self.sky(wall),
             population: true,
         };
-        self.event_in(settings, &place)
+        self.event_in(settings, &place, wall)
     }
 
     /// `romevi:world` for a game in `place` (its bucket's clock, weather and population), with
-    /// the owner's `settings`.
+    /// the owner's `settings`, sent at the wall-clock second `wall` (its revision).
     pub fn event_in(
         &self,
         settings: Settings,
         place: &crate::world::routing::Place,
+        wall: u64,
     ) -> Result<Event, Error> {
         let (crowd, traffic) = if place.population {
             (settings.crowd, settings.traffic)
@@ -141,7 +133,7 @@ impl Service {
             "id": self.id,
             "seconds": place.sky.seconds,
             "weather": place.sky.weather,
-            "revision": now(),
+            "revision": wall,
             "crowd": crowd,
             "traffic": traffic,
             "telemetry": settings.telemetry,
@@ -218,8 +210,8 @@ mod tests {
             ("telemetry", "1"),
         ]));
         assert_eq!((odd.crowd, odd.traffic, odd.telemetry), (1.0, 0.0, true));
-        let service = Service::open(Path::new(":memory:"), None).unwrap();
-        let event = service.event(set).unwrap();
+        let service = Service::open(Path::new(":memory:"), None, 0).unwrap();
+        let event = service.event(set, 0).unwrap();
         let state = romevi_session::shared_world::Environment::parse(&event.args[0]).unwrap();
         assert_eq!(state.population(), (0.25, 1.5));
         assert!(!state.telemetry);
@@ -240,10 +232,10 @@ mod tests {
 
     #[test]
     fn a_world_file_keeps_its_id_and_weather_across_opens() {
+        let wall = crate::app::hub::wall_clock();
         let path = std::env::temp_dir().join(format!(
-            "romevi-world-test-{}-{}.sqlite",
+            "romevi-world-test-{}-{wall}.sqlite",
             std::process::id(),
-            now()
         ));
         let remove = || {
             for suffix in ["", "-wal", "-shm"] {
@@ -253,8 +245,8 @@ mod tests {
             }
         };
         remove();
-        let first = Service::open(&path, Some(12)).unwrap();
-        let second = Service::open(&path, None).unwrap();
+        let first = Service::open(&path, Some(12), wall).unwrap();
+        let second = Service::open(&path, None, wall + 1).unwrap();
         remove();
         assert_eq!(first.id, second.id);
         assert_eq!(first.id.len(), 32);

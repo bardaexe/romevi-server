@@ -2,28 +2,58 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Carries what the rules decided out: orders to the games' push streams, events to the
-//! resources.
+//! resources, the games' world sent again.
 use crate::app::Hub;
 use crate::world::decisions::{Decisions, Outgoing};
 
 impl Hub {
-    /// Send what was decided: each order on its player's push stream, the events to the
-    /// resources.
-    pub(crate) fn send(&self, decisions: Decisions) {
-        if let Ok(streams) = self.streams.lock() {
-            for (id, event) in decisions.orders {
+    /// Carry out what was decided: each order on its player's push stream, the orders for every
+    /// game on each push stream, the events to the resources, then the games sent their world
+    /// again. Called with the world's lock let go.
+    pub(crate) fn dispatch(&self, decisions: Decisions) {
+        let Decisions {
+            orders,
+            everyone,
+            resources,
+            worlds,
+        } = decisions;
+        if !orders.is_empty()
+            && let Ok(streams) = self.streams.lock()
+        {
+            for (id, event) in orders {
                 if let (Some((_, stream)), Ok(token)) = (streams.get(&id), event.token()) {
                     let _ = stream.send(Outgoing::Events(vec![token]));
                 }
             }
         }
+        if !everyone.is_empty()
+            && let Ok(streams) = self.streams.lock()
+        {
+            for event in everyone {
+                let Ok(token) = event.token() else {
+                    continue;
+                };
+                for (_, stream) in streams.values() {
+                    let _ = stream.send(Outgoing::Events(vec![token.clone()]));
+                }
+            }
+        }
         if let Some(service) = self.resources.get()
-            && !service.events(decisions.resources)
+            && !service.events(resources)
         {
             warn!(
                 "server",
                 "the resources' queue is full; a server event was dropped"
             );
+        }
+        if !worlds.is_empty()
+            && let Ok(streams) = self.streams.lock()
+        {
+            for player in worlds {
+                if let Some((_, stream)) = streams.get(&player) {
+                    let _ = stream.send(Outgoing::World);
+                }
+            }
         }
     }
 }

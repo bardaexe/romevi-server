@@ -3,9 +3,10 @@
 
 //! `RESUME`: a seat taken back on a new connection.
 use crate::{
-    app::{Hub, Lobby, lobby::Handover},
+    app::{Hub, Lobby, SeatLink},
     net::control::Member,
     token::{self, key_matches},
+    world::roster::Handover,
 };
 use romevi_quic::Close;
 use romevi_session::{Error, PlayerId, VERSION};
@@ -26,7 +27,7 @@ pub(crate) fn resume_token(frame: &str) -> Result<&str, Error> {
 /// and nothing stops at a match: the time taken tells nobody which seat it was, or whether any.
 pub(crate) fn seat_by_token(lobby: &Lobby, presented: &str) -> Option<PlayerId> {
     lobby.seats.iter().fold(None, |hit, (id, seat)| {
-        let same = key_matches(&seat.token, presented);
+        let same = key_matches(&seat.link.token, presented);
         hit.or(same.then_some(*id))
     })
 }
@@ -50,10 +51,10 @@ impl Hub {
             }
             let renewed = token::issue();
             let to = lobby.connect();
-            let from = lobby
-                .seats
-                .get_mut(&id)
-                .map_or(0, |seat| seat.restart(renewed.clone(), to, Instant::now()));
+            let from = lobby.seats.get_mut(&id).map_or(0, |seat| {
+                let link = SeatLink::new(renewed.clone(), seat.link.launcher.take());
+                seat.restart(link, to, Instant::now())
+            });
             let handover = Handover { id, from, to };
             lobby.retake(&handover);
             (handover, renewed)

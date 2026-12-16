@@ -128,13 +128,14 @@ impl Hub {
                 .ok_or(Error::Key)?;
             if self.require_launcher.load(Ordering::Acquire)
                 && !seat
+                    .link
                     .launcher
                     .as_deref()
                     .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
             {
                 return Err(Error::Launcher);
             }
-            seat.datagram.take(packet.sequence, now)?;
+            seat.link.datagram.take(packet.sequence, now)?;
         }
         let view = self.sync(member, packet.payload)?;
         if view.len() > romevi_session::FRAME_LIMIT {
