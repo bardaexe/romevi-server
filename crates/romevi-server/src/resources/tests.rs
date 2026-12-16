@@ -2659,7 +2659,7 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
         .unwrap();
     server.set_accounts(
         crate::identity::auth::Auth::new(
-            crate::accounts::Store::in_memory(),
+            crate::store::accounts::Store::in_memory(),
             crate::identity::auth::portal::testing::keys(),
         )
         .unwrap(),

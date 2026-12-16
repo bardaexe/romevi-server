@@ -23,13 +23,13 @@ pub mod console;
 mod net;
 mod resources;
 pub use resources::Assets;
-pub mod accounts;
 pub mod config;
 mod datagrams;
 pub mod discovery;
 pub mod identity;
 pub mod portal;
 
+pub mod store;
 #[doc(hidden)]
 pub mod surface;
 mod voice;

@@ -14,7 +14,7 @@ use anyhow::bail;
 use romevi_quic::Close;
 use romevi_session::{Error, PlayerId};
 
-use crate::{accounts::moderation::Reason, app::Hub};
+use crate::{app::Hub, store::bans::Reason};
 
 /// Why a seat was taken.
 #[derive(Clone, Copy)]
@@ -396,7 +396,7 @@ mod tests {
             key: String::new(),
         })
         .unwrap();
-        let store = crate::accounts::Store::in_memory();
+        let store = crate::store::accounts::Store::in_memory();
         let profile = store.sign_in("account-rowdy", "Rowdy", 1).unwrap().id;
         let ticket = store.ticket_key().unwrap().issue(profile, u64::MAX / 2);
         server.set_accounts(

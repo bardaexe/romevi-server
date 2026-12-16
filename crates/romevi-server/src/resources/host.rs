@@ -1198,7 +1198,7 @@ impl Host {
         } else {
             reason
         };
-        let Some(reason) = crate::accounts::moderation::Reason::parse(text) else {
+        let Some(reason) = crate::store::bans::Reason::parse(text) else {
             warn!(
                 "script",
                 "a resource tried to drop a player with an invalid reason"

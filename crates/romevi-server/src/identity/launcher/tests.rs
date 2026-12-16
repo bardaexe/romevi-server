@@ -11,7 +11,7 @@ use romevi_session::{Error, PlayerId};
 use serde_json::{Value, json};
 
 use romevi_session::VERSION;
-fn account_server(store: crate::accounts::Store) -> crate::Server {
+fn account_server(store: crate::store::accounts::Store) -> crate::Server {
     let server = crate::Server::bind_accounts(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 2,
@@ -26,7 +26,7 @@ fn account_server(store: crate::accounts::Store) -> crate::Server {
 }
 #[test]
 fn a_ping_tells_the_launcher_the_count_and_its_players_presence() {
-    let server = account_server(crate::accounts::Store::in_memory());
+    let server = account_server(crate::store::accounts::Store::in_memory());
     let token = server.shared.launchers.issue(Some(7)).unwrap();
     let presence = serde_json::json!({ "state": "Downtown" });
     server
@@ -139,7 +139,7 @@ fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
             Ok(serde_json::json!({ "requests": done }))
         }
     }
-    let store = crate::accounts::Store::in_memory();
+    let store = crate::store::accounts::Store::in_memory();
     let profile = store.sign_in("player-account", "player_one", 1).unwrap();
     let expiry = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -226,7 +226,7 @@ impl LeaseClient {
 
 /// An account server with one signed-in profile for each name: its id and a ticket.
 fn players_server(names: &[&str]) -> (crate::Server, Vec<(u64, String)>) {
-    let store = crate::accounts::Store::in_memory();
+    let store = crate::store::accounts::Store::in_memory();
     let key = store.ticket_key().unwrap();
     let players = names
         .iter()
@@ -465,7 +465,7 @@ fn a_banned_accounts_launcher_is_told_so() {
     let (server, players) = players_server(&["outlaw"]);
     let (profile, ticket) = players[0].clone();
     let accounts = server.shared.accounts.get().unwrap();
-    let reason = crate::accounts::moderation::Reason::parse("cheating").unwrap();
+    let reason = crate::store::bans::Reason::parse("cheating").unwrap();
     accounts
         .store()
         .ban_account(profile, 0, &reason, 1)

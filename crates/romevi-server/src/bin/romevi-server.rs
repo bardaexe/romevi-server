@@ -296,7 +296,7 @@ fn inspect(server: SocketAddr, key: Option<Fingerprint>) -> Result<()> {
 /// (the tools that only read the store) no portal keys are fetched.
 fn open_accounts(path: &Path, blocked: &[String], portal: Option<&str>) -> Result<Auth> {
     let rules = romevi_server::identity::names::Rules::default().with_words(&blocked.join("\n"));
-    let store = romevi_server::accounts::Store::open(path, rules)
+    let store = romevi_server::store::accounts::Store::open(path, rules)
         .with_context(|| format!("opening {}", path.display()))?;
     let keys = match portal {
         Some(url) => PortalKeys::online(url, &store),
@@ -358,7 +358,7 @@ fn find_config() -> Option<PathBuf> {
 }
 
 /// The server's identity: its key, kept in the profile store, and a certificate made from it.
-fn server_identity(store: &romevi_server::accounts::Store) -> Result<romevi_quic::Identity> {
+fn server_identity(store: &romevi_server::store::accounts::Store) -> Result<romevi_quic::Identity> {
     let seed = store.transport_secret().context("reading the server key")?;
     romevi_quic::Identity::from_seed(&seed).context("making the server's certificate")
 }

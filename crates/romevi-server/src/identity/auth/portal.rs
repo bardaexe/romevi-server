@@ -23,7 +23,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde_json::Value;
 
-use crate::accounts::Store;
+use crate::store::accounts::Store;
 
 pub const TICKET_TYPE: &str = "romevi-join+jwt";
 /// The portal players sign in with, unless server.cfg names another.

@@ -43,7 +43,6 @@ reference = ["log", "config", "store", "world", "identity", "portal", "resources
 # Where today's modules go (plan section 2.3). An entry leaves when its module has moved.
 [plan]
 lib = "app"
-accounts = "store/accounts"
 datagrams = "net/datagrams"
 discovery = "net/discovery"
 surface = "reference"

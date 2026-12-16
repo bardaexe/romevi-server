@@ -409,6 +409,9 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/portal.rs` (`Server::ask_profiles_of`) | `src/portal/profiles.rs` |
 | `romevi-server/src/portal.rs` (tests) | `src/portal/tests.rs` |
 | `romevi-server/src/profiles.rs` | `src/portal/profiles.rs` (it uses `portal/client.rs`; the `portal <-> profiles` cycle is gone) |
+| `romevi-server/src/accounts.rs` | `src/store/accounts.rs` (`romevi_server::store::accounts`) |
+| `romevi-server/src/accounts/moderation.rs` (bans, `Reason`) | `src/store/bans.rs` |
+| `romevi-server/src/resources/storage.rs` (`open`, `run`, `statement`, `query`, `deadline`, the database's limits) | `src/store/scripts.rs`; the Lua side (`install`, `primitives`, `parameter`, `values`, `to_lua`, `locked`) stays |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

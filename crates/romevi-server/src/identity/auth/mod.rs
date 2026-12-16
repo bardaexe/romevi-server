@@ -25,7 +25,7 @@ use hkdf::Hkdf;
 use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
 
-use crate::accounts::Store;
+use crate::store::accounts::Store;
 
 pub mod portal;
 pub use portal::PortalKeys;
@@ -197,7 +197,7 @@ fn digit(byte: u8) -> Option<u8> {
 mod tests {
     use super::portal::testing;
     use super::*;
-    use crate::accounts::moderation::Reason;
+    use crate::store::bans::Reason;
 
     const LAUNCHER_SECRET: [u8; 32] = [11; 32];
     const NONCE: [u8; 12] = [4; 12];
@@ -328,7 +328,7 @@ mod tests {
         let server = server_public(&auth);
         let first = testing::ticket(&testing::claims(&auth.public_key(), now(), "first"));
         assert!(auth.answer(&request(server, &first)).starts_with("TICKET "));
-        let profile = crate::accounts::profile_id(testing::ACCOUNT);
+        let profile = crate::store::accounts::profile_id(testing::ACCOUNT);
         auth.store()
             .ban_account(profile, 0, &Reason::parse("cheating").unwrap(), now())
             .unwrap();
