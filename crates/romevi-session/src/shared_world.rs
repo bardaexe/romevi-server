@@ -57,7 +57,14 @@ impl Environment {
     /// Read one argument of `romevi:world`. Populations out of range are kept as they came
     /// ([`Environment::population`] clamps them); everything else out of range is refused.
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
-        let world = Self::deserialize(value).map_err(|_| Error::BadFrame)?;
+        Self::deserialize(value)
+            .map_err(|_| Error::BadFrame)?
+            .checked()
+    }
+
+    /// The world, when it is one a game takes: as [`Environment::parse`] checks it.
+    pub fn checked(self) -> Result<Self, Error> {
+        let world = self;
         let id_ok =
             world.id.len() == WORLD_ID_TEXT_LEN && world.id.bytes().all(|b| b.is_ascii_hexdigit());
         if world.schema != 2

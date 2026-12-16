@@ -137,6 +137,8 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod native_args;
+pub mod order;
+pub use order::Order;
 pub mod packet;
 pub mod push;
 pub use push::Pushed;

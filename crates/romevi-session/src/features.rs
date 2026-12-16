@@ -45,7 +45,14 @@ impl Features {
     /// Read the event's argument. Fields and place types this game does not know are ignored;
     /// the ones it knows must have their types, and the schema must be [`SCHEMA`].
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
-        let features = Self::deserialize(value).map_err(|_| Error::BadFrame)?;
+        Self::deserialize(value)
+            .map_err(|_| Error::BadFrame)?
+            .checked()
+    }
+
+    /// The features, when they are ones a game takes: as [`Features::parse`] checks them.
+    pub fn checked(self) -> Result<Self, Error> {
+        let features = self;
         let named = |name: &String| (1..=MAX_NAME).contains(&name.len());
         if features.schema != SCHEMA
             || features.places.len() > MAX_PLACES
