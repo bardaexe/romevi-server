@@ -329,3 +329,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-script/src/ingame/game.rs` (`Runner::install_api`, `install_page`) | `romevi-script/src/ingame/game/install.rs` |
 | `romevi-script/src/ingame/server.rs` (`define`, `start`, `everyone`, `send`, `cancel`, `one_to_wire`, `to_wire`, `targets`) | `romevi-script/src/ingame/server/calls.rs` |
 | `romevi-script/src/ingame/server.rs` (`Runtime::{player_joined, player_left, function_*, stop_functions, define_again, take_run, settle_api, report_api}`) | `romevi-script/src/ingame/server/games.rs` |
+| `romevi-script/src/sandbox/pattern.rs` (`to_value`, `values`, `start_at`, `no_specials`, `find_plain`, `failed`, `find`, `add_text`, `install`, `add_value`) | `romevi-script/src/sandbox/pattern/strings.rs` |

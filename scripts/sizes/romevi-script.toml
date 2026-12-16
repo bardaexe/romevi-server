@@ -105,18 +105,12 @@ reason = "today"
 
 [[exception]]
 path = "crates/romevi-script/src/sandbox/pattern.rs"
-what = "file"
-size = 670
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/sandbox/pattern.rs"
 what = "fn do_match"
 size = 82
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-script/src/sandbox/pattern.rs"
+path = "crates/romevi-script/src/sandbox/pattern/strings.rs"
 what = "fn install"
 size = 153
 reason = "today"
