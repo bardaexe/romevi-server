@@ -194,7 +194,6 @@ fn fresh_identity() -> io::Result<Identity> {
 }
 
 fn accept(shared: &Arc<Shared>) -> io::Result<()> { todo!("B-b §4.1 accept") }
-
 /// A connection's files stream, open while this is kept.
 struct FilesOpen<'a>(&'a Link);
 
@@ -558,12 +557,10 @@ impl Shared { // B-b stub
     }
 
 
-
     fn signed_in(&self, ticket: Option<&str>) -> Result<Option<(u64, String, String)>, Error> { todo!("B-b §6.1 signed_in") }
     fn join(&self, frame: &str) -> Result<(Member<'_>, String), Error> { todo!("B-b §6.2 join") }
     fn resume(&self, frame: &str) -> Result<(Member<'_>, String), Error> { todo!("B-b §6.3 resume") }
     fn request(&self, member: &Member<'_>, frame: &str) -> Result<String, Error> { todo!("B-b §7.3 request") }
-
     fn state(&self, viewer: Option<PlayerId>) -> Result<String, Error> { todo!("B-b §7.6 state") }
 
     /// The server's clock, in milliseconds since it started (wrapping): what views carry.
