@@ -1982,7 +1982,7 @@ and hooks. That record is the runtime's own list of the API, and the surface pro
 #### 8.3.1 Adding a class (for the streams of phase 3)
 
 Built in phase 2. The code comments of `crates/romevi-script/src/api/class.lua` and
-`crates/romevi-script/src/classes.rs` say the same at more length.
+`crates/romevi-script/src/classes/` say the same at more length.
 
 **Files.** A class is a Lua file in `crates/romevi-script/src/api/` with its reference beside it:
 `player.lua` and `player.api.toml`. `build.rs` picks up every `*.lua` there (`class.lua` first,
@@ -1991,7 +1991,7 @@ go in that file's own pair with `api.Extend` and `[[extend]]`. Each file is a ch
 `(api, P)`: `api` is the helper, `P` the primitives. Scripts can reach neither.
 
 **Primitives.** What a class needs from Rust is a function in `P`. The core ones are registered in
-`classes.rs` and `exports.rs`; the server adds its own in the initializer it gives
+`classes/install.rs` and `classes/exports.rs`; the server adds its own in the initializer it gives
 `Runtime::configure`, through `romevi_script::primitives(lua)`, which runs before the class files.
 A class file that needs a primitive only the server has checks for it at call time, so the
 runtime's own tests (no server) still start.

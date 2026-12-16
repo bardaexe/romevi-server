@@ -295,3 +295,25 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-script/src/runtime.rs` (`Resource`, starting, preparing and stopping one, `require`) | `romevi-script/src/runtime/resource.rs` |
 | `romevi-script/src/runtime.rs` (`Runtime::tick`, callbacks) | `romevi-script/src/runtime/tick.rs` |
 | `romevi-script/src/runtime.rs` (`lifecycle_tests`) | `romevi-script/src/runtime/lifecycle_tests.rs` |
+| `romevi-script/src/classes.rs` (module doc, registry names, `primitives`, `part`, `Context`, `install`, `pure`, `load`, `record`, `Runtime::records`) | `romevi-script/src/classes/install.rs` |
+| `romevi-script/src/classes.rs` (`waitable`, `delay`, `keep_waiting`, `caller`, `traceback`, `unhandled_rejections`, `threads`, `exec`) | `romevi-script/src/classes/threads.rs` |
+| `romevi-script/src/classes.rs` (`TimerEntry`, `tick_timers`, `Runtime::before_tick`) | `romevi-script/src/classes/timers.rs` |
+| `romevi-script/src/classes.rs` (`server`) | `romevi-script/src/classes/server.rs` |
+| `romevi-script/src/classes.rs` (`IN_GAME_FILES`, `IN_GAME_API`, `install_game`, `load_game`) | `romevi-script/src/classes/ingamefunction.rs` |
+| `romevi-script/src/classes.rs` (`fire_hook`, `fire_in`, `Runtime::{listens_to, fire, fire_with, deliver_events, started, stopping}`) | `romevi-script/src/classes/event.rs` |
+| `romevi-script/src/classes.rs` (tests) | `romevi-script/src/classes/tests.rs` |
+| `romevi-script/src/players.rs` | `romevi-script/src/classes/player.rs` |
+| `romevi-script/src/blasts.rs` | `romevi-script/src/classes/world.rs` |
+| `romevi-script/src/natives.rs` | `romevi-script/src/classes/natives.rs` |
+| `romevi-script/src/nui.rs` | `romevi-script/src/classes/nui.rs` |
+| `romevi-script/src/http.rs`, `http/tests.rs` | `romevi-script/src/classes/http.rs`, `classes/http/tests.rs` |
+| `romevi-script/src/exports.rs` | `romevi-script/src/classes/exports.rs` |
+| `romevi-script/src/commands.rs` | `romevi-script/src/classes/command.rs` |
+| `romevi-script/src/spec.rs` | `romevi-script/src/classes/command/spec.rs` |
+| `romevi-script/src/presence.rs` | `romevi-script/src/classes/discord.rs` |
+| `romevi-script/src/profiles.rs` | `romevi-script/src/classes/profile.rs` |
+| `romevi-script/src/sandbox.rs` | `romevi-script/src/sandbox/sandbox.rs` |
+| `romevi-script/src/pattern.rs` | `romevi-script/src/sandbox/pattern.rs` |
+| `romevi-script/src/output.rs` | `romevi-script/src/sandbox/output.rs` |
+| `romevi-script/src/failure.rs` | `romevi-script/src/sandbox/failure.rs` |
+| `romevi-script/src/lex.rs` | `romevi-script/src/sandbox/lex.rs` |

@@ -223,7 +223,7 @@ with in-game functions:
   cannot hold back); 2 ms a frame for all resources' threads together, the rest waiting for
   the next frame;
 - `string.find`, `match`, `gmatch` and `gsub` run on a matcher of ROME VI's own
-  (`romevi-script/src/pattern.rs`, Lua 5.4's, step for step) that counts each step
+  (`romevi-script/src/sandbox/pattern.rs`, Lua 5.4's, step for step) that counts each step
   against the same instruction budget: any pattern runs, none can hold the game, and one
   that would is stopped with the thread;
 - natives through the same checks as the server's, by name only.

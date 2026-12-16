@@ -6,7 +6,7 @@
 -- with `(api, P)` when a server resource starts, this one first and the others in name order:
 --
 --   api  this helper, shared by the files of one resource;
---   P    the primitives Rust registered for the resource (`crates/romevi-script/src/classes.rs`,
+--   P    the primitives Rust registered for the resource (`crates/romevi-script/src/classes/`,
 --        and whatever the server's initializer added through `romevi_script::primitives`).
 --
 -- Neither is reachable from a script: both live only in these files' locals.

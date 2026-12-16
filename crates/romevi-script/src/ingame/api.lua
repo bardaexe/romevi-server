@@ -4,7 +4,7 @@
 -- The scripting API inside an in-game function (5.2): Native, Thread.Wait, Timer.Now, Key,
 -- Nui, Server.Report and Server.OnMessage, and Resource.Name, beside Json, Hash and the vectors
 -- (their own files, which the server runs too). It runs in each resource's Lua state in a
--- player's game, after class.lua and those files; classes.rs (`load_game`) runs it.
+-- player's game, after class.lua and those files; classes/ingamefunction.rs (`load_game`) runs it.
 --
 -- The game's primitives (ingame/game.rs): nativeInvoke(hash, ...) -> true, results... or
 -- false, why; keyCode(key) -> code or nil, why; keyState(which, code); report(data) -> boolean;

@@ -4,7 +4,7 @@
 //! What a command takes, as `Command.Register`'s options describe it: a line of help, its
 //! arguments in order and its `--options`. The server console shows it in completion and
 //! `help`, and the command is refused with its usage when the words do not fit; the handler
-//! gets each argument as its param's type declares (`commands.rs`).
+//! gets each argument as its param's type declares (`classes/command.rs`).
 //!
 //! ```lua
 //! Command.Register('heal', function(player, args, raw, options) ... end, {

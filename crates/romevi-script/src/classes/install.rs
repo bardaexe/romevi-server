@@ -1,0 +1,308 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The API's classes in the runtime (docs/design/SCRIPT-API.md, 8.3). The classes are Lua files
+//! that ship inside the runtime (`src/api/*.lua`, listed by `build.rs`); they are built over
+//! primitives this file registers in a table only they can reach (`P`), and declared through one
+//! helper (`api/class.lua`) that records them. That record is what the reference is checked
+//! against (`Runtime::records`).
+//!
+//! A server resource starts in this order: `print`; the core primitives below
+//! ([`install`]); the server's initializer, which may add primitives of its own through
+//! [`primitives`]; the class files and the helper's `finish` ([`load`]); then the resource's
+//! scripts, each top level as a thread that may wait ([`exec`]).
+//!
+//! Hooks are fired from Rust by their id (`'Server.OnTick'`, `'Player.OnDied'`) with
+//! [`Runtime::fire`]: each resource's handlers run in the order they were registered, the
+//! resources in the order they started, each handler as its own thread.
+
+use super::*;
+use crate::{
+    runtime::{Resource, Runtime, State},
+    surface::ClassRecord,
+};
+use mlua::{Function, Lua, LuaSerdeExt, MultiValue, Table, ThreadStatus, Value};
+use romevi_session::resource::cache::CachedResource;
+use std::{
+    sync::{Arc, Mutex, MutexGuard, atomic::AtomicUsize},
+    time::Duration,
+};
+
+/// The primitives table `P` of a resource.
+pub(super) const PRIMITIVES: &str = "romevi.primitives";
+/// The helper `api` of a resource, for the runtime's own tests.
+pub(super) const API: &str = "romevi.api";
+/// Threads that may wait: keys of a table with weak keys.
+pub(super) const WAITING: &str = "romevi.waiting";
+/// What `Thread.Wait` yields after the milliseconds, so the top level of a script can tell it
+/// from a bare `coroutine.yield`.
+pub(super) const MARK: &str = "romevi.mark";
+/// Hooks by id: `{ asks, from, single, nowait, entries = { { fn = handler }... } }`.
+pub(super) const HOOKS: &str = "romevi.hooks";
+/// What `api.finish` returned.
+pub(super) const RECORD: &str = "romevi.record";
+/// The helper's functions that take an object across to another resource (exports.rs).
+pub(crate) const OUTWARD: &str = "romevi.outward";
+pub(crate) const INWARD: &str = "romevi.inward";
+/// The most threads (waiting handlers included) and timers a resource has.
+pub(crate) const THREADS: usize = 128;
+/// The most events waiting for the next tick.
+pub(super) const EMITTED: usize = 256;
+/// The most bytes of a command's answer (what its handler returned); the rest is cut.
+pub(super) const REPLY: usize = 2048;
+/// `Server.OnTick` fires at most 100 times a second.
+pub(super) const TICK: Duration = Duration::from_millis(10);
+
+/// A resource's primitives table: the server's initializer (`Runtime::configure`) adds its own
+/// to it, for the class files to build on. Only server resources have one.
+pub fn primitives(lua: &Lua) -> mlua::Result<Table> {
+    lua.named_registry_value(PRIMITIVES)
+}
+
+/// Who set each name of `P` (debug builds only): [`part`]'s record.
+pub(super) const OWNERS: &str = "romevi.primitives.owners";
+
+/// Run one part of a resource's primitives (`owner`: the core, a stream's file, a server
+/// initializer). In debug builds, and so in every test, a part that replaces a name of `P` that
+/// another part set fails the resource's start, naming the name and both parts: each stream puts
+/// its own names on `P`, and none may take another's (SCRIPT-API.md 8.3.2).
+pub(crate) fn part(
+    lua: &Lua,
+    owner: &str,
+    install: impl FnOnce() -> mlua::Result<()>,
+) -> mlua::Result<()> {
+    if !cfg!(debug_assertions) {
+        return install();
+    }
+    let Ok(p) = primitives(lua) else {
+        return install();
+    };
+    let owners = match lua.named_registry_value::<Option<Table>>(OWNERS)? {
+        Some(owners) => owners,
+        None => {
+            let owners = lua.create_table()?;
+            lua.set_named_registry_value(OWNERS, &owners)?;
+            owners
+        }
+    };
+    // What was set before the first part (the table's own names) is the core's.
+    let before: Vec<(Value, Value)> = p.pairs().collect::<mlua::Result<_>>()?;
+    for (key, _) in &before {
+        if owners.raw_get::<Value>(key.clone())?.is_nil() {
+            owners.raw_set(key.clone(), "the core")?;
+        }
+    }
+    install()?;
+    for (key, value) in &before {
+        if p.raw_get::<Value>(key.clone())? != *value {
+            let first: String = owners.raw_get(key.clone())?;
+            return Err(mlua::Error::runtime(format!(
+                "P.{}: {owner} replaced what {first} set; a part of the API must not take another's name",
+                key.to_string()?
+            )));
+        }
+    }
+    for pair in p.pairs::<Value, Value>() {
+        let (key, _) = pair?;
+        if owners.raw_get::<Value>(key.clone())?.is_nil() {
+            owners.raw_set(key, owner)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) struct Context<'a> {
+    pub name: &'a str,
+    pub bundle: &'a CachedResource,
+    pub convars: crate::Convars,
+    pub aces: crate::ace::Aces,
+    pub exports: crate::exports::ExportRegistry,
+    pub budget: Arc<AtomicUsize>,
+}
+
+pub(super) fn lock(state: &Arc<Mutex<State>>) -> mlua::Result<MutexGuard<'_, State>> {
+    state
+        .lock()
+        .map_err(|error| mlua::Error::runtime(error.to_string()))
+}
+
+/// The core primitives of a server resource.
+pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let p = lua.create_table()?;
+    lua.set_named_registry_value(PRIMITIVES, &p)?;
+    let waiting = lua.create_table()?;
+    let weak = lua.create_table()?;
+    weak.set("__mode", "k")?;
+    waiting.set_metatable(Some(weak))?;
+    lua.set_named_registry_value(WAITING, &waiting)?;
+    p.set("waiting", waiting)?;
+    let mark = lua.create_table()?;
+    lua.set_named_registry_value(MARK, &mark)?;
+    p.set("mark", mark)?;
+    let hooks = lua.create_table()?;
+    lua.set_named_registry_value(HOOKS, &hooks)?;
+    p.set("hooks", hooks)?;
+    p.set("name", context.name)?;
+    p.set("stopping", false)?;
+    p.set("where", lua.create_function(caller)?)?;
+    p.set("traceback", lua.create_function(traceback)?)?;
+    p.set(
+        "transfer",
+        lua.create_function(|lua, (outward, inward): (Function, Function)| {
+            lua.set_named_registry_value(OUTWARD, outward)?;
+            lua.set_named_registry_value(INWARD, inward)
+        })?,
+    )?;
+    p.set("quiet", crate::failure::QUIET)?;
+    part(lua, "the core's threads", || threads(resource, &p))?;
+    part(lua, "the core's server", || server(resource, &p, &context))?;
+    // Natives and in-game functions (streams 3e and 3f).
+    part(lua, "natives.rs", || {
+        crate::natives::primitives(resource, &p, context.name)
+    })?;
+    part(lua, "ingame/server.rs", || {
+        crate::ingame::server::primitives(resource, &p, context.name)
+    })?;
+    // Web, pages, presence and profiles (stream 3d).
+    part(lua, "http.rs", || crate::http::primitives(resource, &p))?;
+    part(lua, "nui.rs", || crate::nui::primitives(resource, &p))?;
+    part(lua, "presence.rs", || {
+        crate::presence::primitives(resource, &p)
+    })?;
+    part(lua, "profiles.rs", || {
+        crate::profiles::primitives(resource, &p)
+    })?;
+    // Players, fights, the world and streets (stream 3a).
+    part(lua, "players.rs", || {
+        crate::players::primitives(resource, &p, context.name, Arc::clone(&context.aces))
+    })?;
+    part(lua, "exports.rs", || {
+        crate::exports::primitives(
+            &p,
+            lua,
+            context.name,
+            context.exports.clone(),
+            Arc::clone(&context.budget),
+        )
+    })
+}
+
+pub(super) fn lua_name(p: &Table) -> mlua::Result<String> {
+    p.get("name")
+}
+
+/// JSON and hashes, on both sides.
+pub(super) fn pure(lua: &Lua, p: &Table) -> mlua::Result<()> {
+    p.set(
+        "jsonEncode",
+        lua.create_function(|lua, value: Value| {
+            let encoded = lua
+                .from_value::<serde_json::Value>(value)
+                .map_err(|error| crate::failure::message(&error))
+                .and_then(|value| serde_json::to_string(&value).map_err(|e| e.to_string()));
+            Ok(match encoded {
+                Ok(text) => (Some(text), None),
+                Err(why) => (None, Some(why)),
+            })
+        })?,
+    )?;
+    p.set(
+        "jsonDecode",
+        lua.create_function(|lua, text: mlua::String| {
+            match serde_json::from_slice::<serde_json::Value>(&text.as_bytes()) {
+                Ok(value) => Ok((true, crate::to_lua(lua, &value)?)),
+                Err(error) => Ok((false, Value::String(lua.create_string(error.to_string())?))),
+            }
+        })?,
+    )?;
+    p.set(
+        "hashOf",
+        lua.create_function(|_, name: mlua::String| {
+            Ok(romevi_session::natives::joaat(&name.to_str()?))
+        })?,
+    )?;
+    p.set(
+        "modelKey",
+        lua.create_function(|_, name: mlua::String| {
+            Ok(romevi_session::natives::model_key(&name.to_str()?) as i64)
+        })?,
+    )
+}
+
+/// Run the class files and the helper's `finish`: the classes become globals, and the record is
+/// kept for [`Runtime::records`].
+pub(crate) fn load(resource: &Resource) -> mlua::Result<()> {
+    load_files(resource, API_FILES)
+}
+
+pub(super) fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let p = primitives(lua)?;
+    let api = lua.create_table()?;
+    let run = |function: Function, args: MultiValue| -> mlua::Result<MultiValue> {
+        let thread = lua.create_thread(function)?;
+        let values = resource.vm.resume(&thread, args)?;
+        if thread.status() == ThreadStatus::Resumable {
+            return Err(mlua::Error::runtime("an API file waited while loading"));
+        }
+        Ok(values)
+    };
+    for (name, source) in files {
+        let function = lua
+            .load(*source)
+            .set_name(format!("=api/{name}"))
+            .set_mode(mlua::ChunkMode::Text)
+            .into_function()?;
+        run(
+            function,
+            MultiValue::from_vec(vec![Value::Table(api.clone()), Value::Table(p.clone())]),
+        )?;
+    }
+    let finish: Function = api.get("finish")?;
+    let record = run(finish, MultiValue::new())?;
+    lua.set_named_registry_value(RECORD, record.front().cloned().unwrap_or(Value::Nil))?;
+    api.set("finish", Value::Nil)?;
+    lua.set_named_registry_value(API, api)
+}
+
+/// The record of what the class helper declared in `lua`.
+pub(crate) fn record(lua: &Lua) -> mlua::Result<Vec<ClassRecord>> {
+    let Some(table) = lua.named_registry_value::<Option<Table>>(RECORD)? else {
+        return Ok(Vec::new());
+    };
+    table
+        .sequence_values::<Table>()
+        .map(|entry| {
+            let entry = entry?;
+            let hooks = entry
+                .get::<Table>("hooks")?
+                .sequence_values::<Table>()
+                .map(|hook| {
+                    let hook = hook?;
+                    Ok((hook.get::<String>(1)?, hook.get::<bool>(2)?))
+                })
+                .collect::<mlua::Result<Vec<_>>>()?;
+            Ok(ClassRecord {
+                name: entry.get("name")?,
+                kind: entry.get("kind")?,
+                extends: entry.get("extends")?,
+                global: entry.get("global")?,
+                call: entry.get("call")?,
+                functions: entry.get("functions")?,
+                methods: entry.get("methods")?,
+                properties: entry.get("properties")?,
+                hooks,
+            })
+        })
+        .collect()
+}
+
+impl Runtime {
+    /// What the class helper declared in running resource `name` (none: it is not running).
+    pub fn records(&self, name: &str) -> Option<mlua::Result<Vec<ClassRecord>>> {
+        self.resources
+            .get(name)
+            .map(|resource| record(&resource.vm.lua))
+    }
+}

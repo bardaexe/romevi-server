@@ -4,7 +4,9 @@
 use crate::{ParamKind, Runtime};
 use mlua::{Lua, MultiValue, Value};
 
-/// A command's word as its handler gets it: converted to what its param declares (`spec.rs`
+pub(crate) mod spec;
+
+/// A command's word as its handler gets it: converted to what its param declares (`command/spec.rs`
 /// checked that it fits); a word past the params, or of an undescribed command, as written.
 fn value(lua: &Lua, kind: Option<ParamKind>, word: String) -> mlua::Result<Value> {
     let number = |word: &str| -> Value {

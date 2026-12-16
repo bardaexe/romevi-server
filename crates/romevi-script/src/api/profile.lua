@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: MIT
 
 -- player:GetProfile (3.1.1): some of a player's ROME VI profile, as they choose to share it with
--- this server. It asks through the same queue as the old GetPlayerProfile (profiles.rs) and
+-- this server. It asks through the same queue as the old GetPlayerProfile (classes/profile.rs) and
 -- returns a promise of { shared = { field = value }, refused = { field... } }, rejected only when
 -- the portal could not be reached.
 local api, P = ...
