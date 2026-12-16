@@ -4,6 +4,7 @@
 //! The stand-ins' frame: those no longer listed go, each listed player's is made, kept in the
 //! game and moved after its player.
 
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use romevi_session::{DRIVER, PlayerId, Transform, action};
@@ -67,12 +68,30 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)], 
     }
 }
 
-/// The frame's work of [`tick`].
-pub(super) fn advance(game: &Game, shown: bool, players: &[(PlayerId, Transform)], seen: &Seen) {
+/// The frame's work of [`tick`], in its steps.
+fn advance(game: &Game, shown: bool, players: &[(PlayerId, Transform)], seen: &Seen) {
     let Ok(mut guard) = STAND_INS.lock() else {
         return;
     };
     let StandIns { list, made } = &mut *guard;
+    remove_gone(game, list, shown, players);
+    if !shown {
+        return;
+    }
+    let mut starts = 0;
+    let copies = drivers_copies(list, players);
+    for player in players {
+        show(game, list, made, player, seen, &copies, &mut starts);
+    }
+}
+
+/// The stand-ins of the players no longer listed go; with `shown` false, every one.
+fn remove_gone(
+    game: &Game,
+    list: &mut BTreeMap<PlayerId, StandIn>,
+    shown: bool,
+    players: &[(PlayerId, Transform)],
+) {
     let gone: Vec<PlayerId> = list
         .keys()
         .filter(|id| !shown || !players.iter().any(|(player, _)| player == *id))
@@ -92,136 +111,194 @@ pub(super) fn advance(game: &Game, shown: bool, players: &[(PlayerId, Transform)
             remove(game, stand_in);
         }
     }
-    if !shown {
-        return;
-    }
-    let mut starts = 0;
-    // The drivers' copies, for passengers: where each copy should be.
-    let copies: Vec<(u128, [f32; 3])> = players
+}
+
+/// The drivers' copies, for passengers: where each copy should be.
+fn drivers_copies(
+    list: &BTreeMap<PlayerId, StandIn>,
+    players: &[(PlayerId, Transform)],
+) -> Vec<(u128, [f32; 3])> {
+    players
         .iter()
         .filter_map(|(id, pose)| {
             let ride = pose.ride().filter(|ride| ride.seat == DRIVER)?;
             let (_, car) = list.get(id)?.car.as_ref()?;
             Some((car.live()?, ride.position))
         })
-        .collect();
-    for (id, pose) in players {
-        let stand_in = match list.entry(*id) {
-            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(StandIn::new(next_making(made, *id)))
-            }
-        };
-        stand_in.place = pose.position();
-        // Its model: its player's, once a sample names it (the first pose is usually the
-        // server's spawn pose, which names none).
-        if stand_in.model == 0 {
-            match first_model(pose.model(), stand_in.waited) {
-                Some(model) => {
-                    stand_in.model = model;
-                    stand_in.ped = Body::Loading { model, frames: 0 };
-                }
-                None => {
-                    stand_in.waited += 1;
-                    continue;
-                }
-            }
+        .collect()
+}
+
+/// A player's stand-in this frame (`player`: their id and pose): made, kept in the game, made
+/// again when it has to be, and moved after its player.
+fn show(
+    game: &Game,
+    list: &mut BTreeMap<PlayerId, StandIn>,
+    made: &mut BTreeMap<PlayerId, u32>,
+    player: &(PlayerId, Transform),
+    seen: &Seen,
+    copies: &[(u128, [f32; 3])],
+    starts: &mut usize,
+) {
+    let (id, pose) = (player.0, &player.1);
+    let stand_in = match list.entry(id) {
+        std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+        std::collections::btree_map::Entry::Vacant(entry) => {
+            entry.insert(StandIn::new(next_making(made, id)))
         }
-        let heading = pose.heading().to_degrees();
-        if matches!(stand_in.ped, Body::Resting(0)) {
-            stand_in.ped = Body::Loading {
-                model: stand_in.model,
-                frames: 0,
-            };
-        }
-        let name = stand_in.name(*id);
-        step(
-            game,
-            &mut stand_in.ped,
-            pose.position(),
-            heading,
-            false,
-            &mut starts,
-            &|| name.clone(),
-        );
-        let Some(guid) = stand_in.ped.live() else {
-            continue;
-        };
-        if stand_in.live_since.is_none() {
-            stand_in.live_since = Some(seen.now);
-        }
-        // Gone from the game (cleaned up, swept, removed by anything): made again after a
-        // short rest, with a new making number.
-        match presence(stand_in.seen_valid, game.valid(guid)) {
-            Presence::There => stand_in.seen_valid = true,
-            Presence::Gone => {
-                if worth_telling(stand_in.making) {
-                    tracing::warn!(
-                        "stand-in of player {}: it is gone from the game (made {} times so far); \
-                         making it again",
-                        id.get(),
-                        stand_in.making
-                    );
-                }
-                let making = next_making(made, *id);
-                if let Some(car) = restart(stand_in, Body::Resting(REMAKE_FRAMES), making) {
-                    game.delete(car);
-                }
-                continue;
-            }
-            Presence::NeverThere => {
-                if first(&name, Told::Invalid) {
-                    tracing::warn!(
-                        "{name}: its value {guid:032X} names no live entity of the game; the \
-                         natives given it do nothing"
-                    );
-                }
-            }
-        }
-        let ped = entity(guid);
-        // Dead: it lies there until its player is alive again, then a new one is made.
-        if pose.action().has(action::DEAD) {
-            die(game, stand_in, &Value::Null);
-            continue;
-        }
-        if stand_in.dead {
-            game.delete(guid);
-            let making = next_making(made, *id);
-            let model = stand_in.model;
-            if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
-                game.delete(car);
-            }
-            continue;
-        }
-        // Its player's model changed (or is known now): made again with it once it is loaded,
-        // the old ped kept until then.
-        if follow_model(game, stand_in, pose.model(), &name) {
-            game.delete(guid);
-            let making = next_making(made, *id);
-            let model = stand_in.model;
-            if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
-                game.delete(car);
-            }
-            continue;
-        }
-        if !stand_in.owned {
-            own(game, &ped);
-            stand_in.owned = true;
-        }
-        if let Some(live_since) = stand_in.live_since
-            && check_due(live_since, stand_in.checked, seen.now)
-        {
-            stand_in.checked = Some(seen.now);
-            check(game, *id, stand_in, guid, pose, seen);
-        }
-        // In a shared vehicle: this game's copy of it seats the stand-in.
-        if let Some(seated) = registry::rider(*id) {
-            leave_car(game, stand_in);
-            stand_in.seated = Some(seated);
-            stand_in.tasked = None;
-            stand_in.told = "sit in a shared vehicle";
-            continue;
-        }
-        follow(game, stand_in, &ped, pose, &copies, &mut starts);
+    };
+    let Some((guid, name)) = make(game, stand_in, id, pose, starts) else {
+        return;
+    };
+    if !kept(game, stand_in, made, id, guid, &name, seen) {
+        return;
     }
+    let ped = entity(guid);
+    if renewed(game, stand_in, made, id, guid, pose, &name) {
+        return;
+    }
+    if !stand_in.owned {
+        own(game, &ped);
+        stand_in.owned = true;
+    }
+    if let Some(live_since) = stand_in.live_since
+        && check_due(live_since, stand_in.checked, seen.now)
+    {
+        stand_in.checked = Some(seen.now);
+        check(game, id, stand_in, guid, pose, seen);
+    }
+    // In a shared vehicle: this game's copy of it seats the stand-in.
+    if let Some(seated) = registry::rider(id) {
+        leave_car(game, stand_in);
+        stand_in.seated = Some(seated);
+        stand_in.tasked = None;
+        stand_in.told = "sit in a shared vehicle";
+        return;
+    }
+    follow(game, stand_in, &ped, pose, copies, starts);
+}
+
+/// A stand-in's ped made with its player's model (`crate::game::making::step`): its entity and
+/// its name in the log once it is live.
+fn make(
+    game: &Game,
+    stand_in: &mut StandIn,
+    id: PlayerId,
+    pose: &Transform,
+    starts: &mut usize,
+) -> Option<(u128, String)> {
+    stand_in.place = pose.position();
+    // Its model: its player's, once a sample names it (the first pose is usually the
+    // server's spawn pose, which names none).
+    if stand_in.model == 0 {
+        match first_model(pose.model(), stand_in.waited) {
+            Some(model) => {
+                stand_in.model = model;
+                stand_in.ped = Body::Loading { model, frames: 0 };
+            }
+            None => {
+                stand_in.waited += 1;
+                return None;
+            }
+        }
+    }
+    let heading = pose.heading().to_degrees();
+    if matches!(stand_in.ped, Body::Resting(0)) {
+        stand_in.ped = Body::Loading {
+            model: stand_in.model,
+            frames: 0,
+        };
+    }
+    let name = stand_in.name(id);
+    step(
+        game,
+        &mut stand_in.ped,
+        pose.position(),
+        heading,
+        false,
+        starts,
+        &|| name.clone(),
+    );
+    let guid = stand_in.ped.live()?;
+    Some((guid, name))
+}
+
+/// Whether a live stand-in is still in the game. One gone from it (cleaned up, swept, removed
+/// by anything) is made again after a short rest, with a new making number: false.
+fn kept(
+    game: &Game,
+    stand_in: &mut StandIn,
+    made: &mut BTreeMap<PlayerId, u32>,
+    id: PlayerId,
+    guid: u128,
+    name: &str,
+    seen: &Seen,
+) -> bool {
+    if stand_in.live_since.is_none() {
+        stand_in.live_since = Some(seen.now);
+    }
+    match presence(stand_in.seen_valid, game.valid(guid)) {
+        Presence::There => stand_in.seen_valid = true,
+        Presence::Gone => {
+            if worth_telling(stand_in.making) {
+                tracing::warn!(
+                    "stand-in of player {}: it is gone from the game (made {} times so far); \
+                     making it again",
+                    id.get(),
+                    stand_in.making
+                );
+            }
+            let making = next_making(made, id);
+            if let Some(car) = restart(stand_in, Body::Resting(REMAKE_FRAMES), making) {
+                game.delete(car);
+            }
+            return false;
+        }
+        Presence::NeverThere => {
+            if first(name, Told::Invalid) {
+                tracing::warn!(
+                    "{name}: its value {guid:032X} names no live entity of the game; the \
+                     natives given it do nothing"
+                );
+            }
+        }
+    }
+    true
+}
+
+/// Whether a live stand-in is done with for this frame because it dies, or is made again: dead
+/// it lies there until its player is alive again, then a new one is made; when its player's
+/// model changed (or is known now) it is made again with it once it is loaded, the old ped kept
+/// until then.
+fn renewed(
+    game: &Game,
+    stand_in: &mut StandIn,
+    made: &mut BTreeMap<PlayerId, u32>,
+    id: PlayerId,
+    guid: u128,
+    pose: &Transform,
+    name: &str,
+) -> bool {
+    if pose.action().has(action::DEAD) {
+        die(game, stand_in, &Value::Null);
+        return true;
+    }
+    if stand_in.dead {
+        game.delete(guid);
+        let making = next_making(made, id);
+        let model = stand_in.model;
+        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+            game.delete(car);
+        }
+        return true;
+    }
+    if follow_model(game, stand_in, pose.model(), name) {
+        game.delete(guid);
+        let making = next_making(made, id);
+        let model = stand_in.model;
+        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+            game.delete(car);
+        }
+        return true;
+    }
+    false
 }

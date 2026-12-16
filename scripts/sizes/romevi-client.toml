@@ -133,7 +133,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-client/src/peds.rs"
 what = "file"
-size = 750
+size = 749
 reason = "today"
 
 [[exception]]
@@ -247,7 +247,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-client/src/vehicles.rs"
 what = "file"
-size = 702
+size = 701
 reason = "today"
 
 [[exception]]
@@ -272,12 +272,6 @@ reason = "today"
 path = "crates/romevi-client/src/world/others/follow.rs"
 what = "fn follow"
 size = 129
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/world/others/tick.rs"
-what = "fn advance"
-size = 157
 reason = "today"
 
 [[exception]]
