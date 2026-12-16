@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::*;
+use crate::console::REGISTRY;
 use romevi_session::resource;
 
 /// A folder of its own under the system's temporary folder, removed when dropped.
@@ -35,7 +36,7 @@ impl Drop for Scratch {
 /// Runs one line, cut as server.cfg cuts it, on `settings`.
 fn run(settings: &mut Settings, line: &str) -> anyhow::Result<()> {
     let args = words(line)?;
-    settings.directive(Path::new("."), &args, &mut Vec::new())
+    settings.directive(&REGISTRY, Path::new("."), &args, &mut Vec::new())
 }
 
 fn fails(line: &str) -> String {
@@ -264,7 +265,7 @@ fn other_directives_check_their_words() {
     assert!(fails("exec").contains("exec requires one relative file"));
     // An empty line does nothing.
     settings
-        .directive(Path::new("."), &[], &mut Vec::new())
+        .directive(&REGISTRY, Path::new("."), &[], &mut Vec::new())
         .unwrap();
 }
 
@@ -279,7 +280,7 @@ fn the_starter_files_load_as_written() {
             folder.0.join("permissions.cfg")
         ]
     );
-    let settings = Settings::load(&folder.0.join("server.cfg")).unwrap();
+    let settings = Settings::load(&folder.0.join("server.cfg"), &REGISTRY).unwrap();
     let root = folder.0.canonicalize().unwrap();
     assert_eq!(settings.hostname.as_deref(), Some("My ROME VI server"));
     assert_eq!(settings.capacity, Some(8));
@@ -324,7 +325,7 @@ fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
          add_ace group.admin command.quit deny\n\
          remove_ace group.admin command.quit deny\n",
     );
-    let settings = Settings::load(&server_cfg).unwrap();
+    let settings = Settings::load(&server_cfg, &REGISTRY).unwrap();
     assert_eq!(settings.hostname.as_deref(), Some("Owner's server"));
     assert_eq!(settings.starts, strings(&["core"]));
     let account = strings(&["identifier.account:3f2a"]);
@@ -342,7 +343,7 @@ fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
         "add_ace group.admin",
     ] {
         folder.write("permissions.cfg", &format!("# admins\n\n{bad}\n"));
-        let error = format!("{:#}", Settings::load(&server_cfg).unwrap_err());
+        let error = format!("{:#}", Settings::load(&server_cfg, &REGISTRY).unwrap_err());
         // The file and the line at fault are named.
         assert!(error.contains("permissions.cfg:3"), "{error}");
         assert!(error.contains("server.cfg:2"), "{error}");
@@ -350,7 +351,7 @@ fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
 
     let refused = "config include escapes its directory, cycles or exceeds depth 8";
     folder.write("permissions.cfg", "exec server.cfg\n");
-    let error = format!("{:#}", Settings::load(&server_cfg).unwrap_err());
+    let error = format!("{:#}", Settings::load(&server_cfg, &REGISTRY).unwrap_err());
     assert!(error.contains(refused), "{error}");
 
     // A file outside server.cfg's folder.
@@ -359,10 +360,10 @@ fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
     folder.write("outside.cfg", "ensure outside\n");
     let nested_cfg = inside.join("server.cfg");
     fs::write(&nested_cfg, "exec ../outside.cfg\n").unwrap();
-    let error = format!("{:#}", Settings::load(&nested_cfg).unwrap_err());
+    let error = format!("{:#}", Settings::load(&nested_cfg, &REGISTRY).unwrap_err());
     assert!(error.contains(refused), "{error}");
     fs::write(&nested_cfg, "exec missing.cfg\n").unwrap();
-    let error = format!("{:#}", Settings::load(&nested_cfg).unwrap_err());
+    let error = format!("{:#}", Settings::load(&nested_cfg, &REGISTRY).unwrap_err());
     assert!(error.contains("included config file"), "{error}");
 
     // Eight files open at once load; nine do not.
@@ -376,7 +377,7 @@ fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
             };
             fs::write(inside.join(format!("c{n}.cfg")), next).unwrap();
         }
-        Settings::load(&nested_cfg)
+        Settings::load(&nested_cfg, &REGISTRY)
     };
     assert_eq!(chain(8).unwrap().starts, strings(&["deepest"]));
     let error = format!("{:#}", chain(9).unwrap_err());
@@ -386,7 +387,7 @@ fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
     fs::write(inside.join("twice.cfg"), "ensure twice\n").unwrap();
     fs::write(&nested_cfg, "exec twice.cfg\nexec twice.cfg\n").unwrap();
     assert_eq!(
-        Settings::load(&nested_cfg).unwrap().starts,
+        Settings::load(&nested_cfg, &REGISTRY).unwrap().starts,
         strings(&["twice"])
     );
 
@@ -395,11 +396,11 @@ fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
     big.truncate(65537);
     assert_eq!(big.len(), 65537);
     fs::write(&nested_cfg, &big).unwrap();
-    let error = format!("{:#}", Settings::load(&nested_cfg).unwrap_err());
+    let error = format!("{:#}", Settings::load(&nested_cfg, &REGISTRY).unwrap_err());
     assert!(error.contains("config file exceeds 64 KiB"), "{error}");
     big.truncate(65536);
     fs::write(&nested_cfg, &big).unwrap();
-    Settings::load(&nested_cfg).unwrap();
+    Settings::load(&nested_cfg, &REGISTRY).unwrap();
 }
 
 #[test]
@@ -409,7 +410,9 @@ fn the_listen_address_is_udp_and_an_old_tcp_line_still_starts_the_server() {
         let mut settings = Settings::default();
         for line in lines {
             let line: Vec<String> = line.iter().map(|w| w.to_string()).collect();
-            settings.directive(root, &line, &mut Vec::new()).unwrap();
+            settings
+                .directive(&REGISTRY, root, &line, &mut Vec::new())
+                .unwrap();
         }
         settings.listen()
     };
@@ -452,8 +455,14 @@ fn the_listen_address_is_udp_and_an_old_tcp_line_still_starts_the_server() {
     // One line of each at most.
     let mut twice = Settings::default();
     let line = ["endpoint_add_udp".to_owned(), "0.0.0.0:1".to_owned()];
-    twice.directive(root, &line, &mut Vec::new()).unwrap();
-    assert!(twice.directive(root, &line, &mut Vec::new()).is_err());
+    twice
+        .directive(&REGISTRY, root, &line, &mut Vec::new())
+        .unwrap();
+    assert!(
+        twice
+            .directive(&REGISTRY, root, &line, &mut Vec::new())
+            .is_err()
+    );
 }
 #[test]
 fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
@@ -507,7 +516,11 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
     ];
     assert_eq!(
         good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
-        WORLD_SETTINGS.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+        crate::world::SETTINGS
+            .iter()
+            .filter(|setting| setting.variable)
+            .map(|setting| setting.name)
+            .collect::<Vec<_>>(),
         "every setting is tried"
     );
     let mut text = "sv_maxclients 64\n".to_owned();
@@ -515,7 +528,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         text.push_str(&format!("set {key} \"{value}\"\n"));
     }
     std::fs::write(root.join("server.cfg"), &text).unwrap();
-    let settings = Settings::load(&root.join("server.cfg")).unwrap();
+    let settings = Settings::load(&root.join("server.cfg"), &REGISTRY).unwrap();
     assert_eq!(settings.capacity, Some(64));
     for (key, value) in good {
         assert!(
@@ -548,7 +561,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
         let error = format!(
             "{:#}",
-            Settings::load(&root.join("server.cfg")).unwrap_err()
+            Settings::load(&root.join("server.cfg"), &REGISTRY).unwrap_err()
         );
         assert!(error.contains(&format!("{key} must be")), "{error}");
     }
@@ -556,9 +569,43 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         std::fs::write(root.join("server.cfg"), bad).unwrap();
         let error = format!(
             "{:#}",
-            Settings::load(&root.join("server.cfg")).unwrap_err()
+            Settings::load(&root.join("server.cfg"), &REGISTRY).unwrap_err()
         );
         assert!(error.contains("sv_maxclients must be 2 to 128"), "{error}");
     }
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn every_server_cfg_command_of_the_registry_is_read_and_names_are_unique() {
+    use crate::config::When;
+    use std::collections::BTreeSet;
+    for command in REGISTRY.commands().filter(|c| c.when != When::Console) {
+        let mut settings = Settings::default();
+        if let Err(error) = run(&mut settings, command.name) {
+            let error = format!("{error:#}");
+            assert!(!error.contains("is not read"), "{}: {error}", command.name);
+            assert!(!error.contains("unsupported"), "{}: {error}", command.name);
+        }
+    }
+    let mut commands = BTreeSet::new();
+    for command in REGISTRY.commands() {
+        assert!(commands.insert(command.name), "{} twice", command.name);
+    }
+    let mut settings = BTreeSet::new();
+    for setting in REGISTRY.settings() {
+        assert!(settings.insert(setting.name), "{} twice", setting.name);
+        assert!(
+            setting.owner.starts_with("romevi_server::"),
+            "{}",
+            setting.name
+        );
+    }
+    for retired in super::retired::SETTINGS {
+        assert!(
+            !settings.contains(retired.name),
+            "{} is retired",
+            retired.name
+        );
+    }
 }

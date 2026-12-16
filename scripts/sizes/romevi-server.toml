@@ -20,33 +20,9 @@ size = 154
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/console/commands/mod.rs"
-what = "file"
-size = 524
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/console/commands/mod.rs"
-what = "fn builtins"
-size = 431
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/console/commands/server.rs"
-what = "fn exec"
-size = 79
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/console/commands/server.rs"
 what = "fn help"
 size = 95
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/console/commands/settings.rs"
-what = "fn set"
-size = 92
 reason = "today"
 
 [[exception]]
@@ -58,7 +34,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/console/editor.rs"
 what = "file"
-size = 571
+size = 548
 reason = "today"
 
 [[exception]]
@@ -76,7 +52,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/console/editor.rs"
 what = "fn values"
-size = 153
+size = 130
 reason = "today"
 
 [[exception]]
@@ -100,7 +76,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources.rs"
 what = "file"
-size = 578
+size = 577
 reason = "today"
 
 [[exception]]
@@ -118,7 +94,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/catalog.rs"
 what = "file"
-size = 653
+size = 646
 reason = "today"
 
 [[exception]]

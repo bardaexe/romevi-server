@@ -1,9 +1,10 @@
-# server.cfg: every line config.rs reads (`fn directive`) and every `set` that is one of the
-# server's own settings (config/values.rs `fn setting` and WORLD_SETTINGS). crates/romevi-api
-# reads the names from the code: a line or setting the code has and this file does not
-# describe, or one described that the code dropped, fails the check. Each example is run
-# through the server's own server.cfg reader. The shared world's settings take their range and
-# default from the code (WORLD_SETTINGS): give neither here.
+# server.cfg: every line the server reads and every `set` that is one of the server's own
+# settings, as the registry lists them (config/registry.rs; the commands in their tables under
+# console/commands/, the settings declared by the modules that own them, the retired names in
+# config/retired.rs). crates/romevi-api reads the names from the code: a line or setting the
+# code has and this file does not describe, or one described that the code dropped, fails the
+# check. Each example is run through the server's own server.cfg reader. The shared world's
+# settings take their range and default from the code: give neither here.
 
 [[directive]]
 name = "exec"
@@ -100,7 +101,6 @@ name = "sv_hostname"
 summary = "The server's name for its owner: on the console and in `status`. The page in the server list is set in the portal."
 args = [{ name = "name", type = "string", doc = "Up to 64 characters, quoted." }]
 default = "ROME VI dedicated server"
-console = "hostname"
 example = 'sv_hostname "My ROME VI server"'
 
 [[directive]]
@@ -117,7 +117,6 @@ example = "add_blocked_name admin"
 name = "sv_maxclients"
 summary = "Player slots; the license's plan may allow fewer."
 args = [{ name = "slots", type = "integer", doc = "2 to 128." }]
-console = "maxclients"
 example = "sv_maxclients 32"
 
 [[directive]]
@@ -162,7 +161,7 @@ example = "669657108"
 name = "voice_radius"
 summary = "How far voices carry, in metres. Voice is off when it is not set."
 takes = "a number from 1 to 100"
-console = "voice_radius"
+console = "set"
 example = "30"
 
 [[setting]]

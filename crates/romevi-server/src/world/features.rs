@@ -11,6 +11,7 @@
 //! changes no schema: a game ignores a name it does not know and takes a name that is missing as
 //! off.
 
+use crate::config::{Setting, Takes, Value};
 use romevi_session::{Error, resource::Event};
 use std::collections::BTreeMap;
 
@@ -19,7 +20,7 @@ pub(crate) const EVENT: &str = "romevi:features";
 /// The event's schema.
 pub(crate) const SCHEMA: u32 = 1;
 
-/// The place types, each its own switch, with its default. Each is in `WORLD_SETTINGS` too.
+/// The place types, each its own switch, with its default. Each is in [`SETTINGS`] too.
 pub(crate) const PLACES: [(&str, bool); 20] = [
     ("gun_shops", true),
     ("clothing_shops", true),
@@ -48,6 +49,26 @@ pub(crate) const MAP_REVEALED: (&str, bool) = ("map_revealed", true);
 pub(crate) const MAP_IDLE_ENTRY: (&str, bool) = ("map_idle_entry", false);
 pub(crate) const ACTIVITIES: (&str, bool) = ("activities", false);
 pub(crate) const WORLD_EVENTS: (&str, bool) = ("world_events", false);
+
+/// The switches of the map, of each place type, of the activities and of the street events, as
+/// settings.
+pub(crate) const SETTINGS: [Setting; PLACES.len() + 4] = {
+    let mut list = [switch(MAP_REVEALED); PLACES.len() + 4];
+    list[1] = switch(MAP_IDLE_ENTRY);
+    let mut place = 0;
+    while place < PLACES.len() {
+        list[2 + place] = switch(PLACES[place]);
+        place += 1;
+    }
+    list[2 + PLACES.len()] = switch(ACTIVITIES);
+    list[3 + PLACES.len()] = switch(WORLD_EVENTS);
+    list
+};
+
+/// One switch of this module as a setting.
+const fn switch((name, default): (&'static str, bool)) -> Setting {
+    Setting::live(name, Takes::Switch, Value::Switch(default), module_path!())
+}
 
 /// The owner's switches as the server reads them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,16 +137,6 @@ impl Features {
     }
 }
 
-/// What a setting of this module is when nothing sets it, as server.cfg would write it.
-pub(crate) fn default_of(name: &str) -> Option<String> {
-    let on_off = |on: bool| if on { "on" } else { "off" }.to_owned();
-    [MAP_REVEALED, MAP_IDLE_ENTRY, ACTIVITIES, WORLD_EVENTS]
-        .into_iter()
-        .chain(PLACES)
-        .find(|(known, _)| *known == name)
-        .map(|(_, on)| on_off(on))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,7 +175,7 @@ mod tests {
         .chain(PLACES.map(|(name, _)| name));
         let base = Features::default();
         for name in names {
-            let default = default_of(name).unwrap() == "on";
+            let default = crate::world::default_of(name).unwrap() == "on";
             let flipped =
                 Features::from_convars(&convars(&[(name, if default { "off" } else { "on" })]));
             let differences = [
@@ -213,7 +224,6 @@ mod tests {
 
     #[test]
     fn every_setting_is_a_world_setting_with_a_default() {
-        use crate::config::{Takes, world_setting};
         for name in [
             MAP_REVEALED.0,
             MAP_IDLE_ENTRY.0,
@@ -223,10 +233,11 @@ mod tests {
         .into_iter()
         .chain(PLACES.map(|(name, _)| name))
         {
-            assert_eq!(world_setting(name), Some(Takes::Switch), "{name}");
-            assert!(default_of(name).is_some(), "{name}");
+            let setting = crate::world::setting(name).unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(setting.takes, Takes::Switch, "{name}");
+            assert!(setting.default.shown().is_some(), "{name}");
         }
-        let check = crate::config::check_world_setting;
+        let check = |name: &str, value: &str| crate::world::setting(name).unwrap().check(value);
         assert!(check("gun_shops", "sometimes").is_err());
         assert!(check("atms", "off").is_ok());
     }

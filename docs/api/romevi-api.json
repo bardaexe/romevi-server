@@ -23,9 +23,9 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 32,
+    "aces": 31,
     "classes": 39,
-    "commands": 37,
+    "commands": 34,
     "convars": 42,
     "events": 42,
     "globals": 2,
@@ -16603,7 +16603,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/admins",
@@ -16626,7 +16626,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/ban",
@@ -16665,7 +16665,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/clear",
@@ -16690,7 +16690,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/server.rs"
     },
     {
       "id": "ref:command/endpoint_add_tcp",
@@ -16849,40 +16849,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
-    },
-    {
-      "id": "ref:command/hostname",
-      "name": "hostname",
-      "aliases": [
-        "sv_hostname"
-      ],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Settings",
-      "summary": "The server's name, or change it",
-      "description": "",
-      "usage": "hostname [name...]",
-      "params": [
-        {
-          "name": "name",
-          "type": "text",
-          "optional": true,
-          "choices": [],
-          "doc": "The new name (up to 64 characters)"
-        }
-      ],
-      "options": [],
-      "ace": "command.hostname",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/server.rs"
     },
     {
       "id": "ref:command/kick",
@@ -16921,7 +16888,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/list_aces",
@@ -16944,7 +16911,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
     },
     {
       "id": "ref:command/list_principals",
@@ -16967,40 +16934,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
-    },
-    {
-      "id": "ref:command/maxclients",
-      "name": "maxclients",
-      "aliases": [
-        "sv_maxclients"
-      ],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Settings",
-      "summary": "Player slots, or change them",
-      "description": "",
-      "usage": "maxclients [slots]",
-      "params": [
-        {
-          "name": "slots",
-          "type": "number",
-          "optional": true,
-          "choices": [],
-          "doc": "2 up to what the license's plan allows"
-        }
-      ],
-      "options": [],
-      "ace": "command.maxclients",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
     },
     {
       "id": "ref:command/money",
@@ -17060,7 +16994,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/players",
@@ -17085,7 +17019,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/quit",
@@ -17110,7 +17044,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/server.rs"
     },
     {
       "id": "ref:command/refresh",
@@ -17133,7 +17067,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
     },
     {
       "id": "ref:command/remove_ace",
@@ -17246,7 +17180,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
     },
     {
       "id": "ref:command/restart",
@@ -17277,7 +17211,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
     },
     {
       "id": "ref:command/set",
@@ -17413,7 +17347,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/server.rs"
     },
     {
       "id": "ref:command/stop",
@@ -17444,34 +17378,36 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
     },
     {
       "id": "ref:command/sv_hostname",
       "name": "sv_hostname",
       "aliases": [],
       "contexts": [
-        "server.cfg"
+        "server.cfg",
+        "console",
+        "resource"
       ],
-      "group": null,
+      "group": "Settings",
       "summary": "The server's name for its owner: on the console and in `status`. The page in the server list is set in the portal.",
       "description": "",
-      "usage": "sv_hostname <name>",
+      "usage": "sv_hostname [name...]",
       "params": [
         {
           "name": "name",
-          "type": "string",
-          "optional": false,
+          "type": "text",
+          "optional": true,
           "choices": [],
-          "doc": "Up to 64 characters, quoted."
+          "doc": "The new name (up to 64 characters)"
         }
       ],
       "options": [],
-      "ace": null,
+      "ace": "command.sv_hostname",
       "status": "active",
       "default": "ROME VI dedicated server",
       "live": true,
-      "console": "hostname",
+      "console": null,
       "example": "sv_hostname \"My ROME VI server\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
@@ -17481,27 +17417,29 @@
       "name": "sv_maxclients",
       "aliases": [],
       "contexts": [
-        "server.cfg"
+        "server.cfg",
+        "console",
+        "resource"
       ],
-      "group": null,
+      "group": "Settings",
       "summary": "Player slots; the license's plan may allow fewer.",
       "description": "",
-      "usage": "sv_maxclients <slots>",
+      "usage": "sv_maxclients [slots]",
       "params": [
         {
           "name": "slots",
-          "type": "integer",
-          "optional": false,
+          "type": "number",
+          "optional": true,
           "choices": [],
-          "doc": "2 to 128."
+          "doc": "2 up to what the license's plan allows"
         }
       ],
       "options": [],
-      "ace": null,
+      "ace": "command.sv_maxclients",
       "status": "active",
       "default": "8",
       "live": true,
-      "console": "maxclients",
+      "console": null,
       "example": "sv_maxclients 32",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
@@ -17542,7 +17480,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
     },
     {
       "id": "ref:command/unban",
@@ -17574,7 +17512,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/unset",
@@ -17605,7 +17543,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/settings.rs"
     },
     {
       "id": "ref:command/verbosity",
@@ -17652,38 +17590,7 @@
       "console": null,
       "example": null,
       "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
-    },
-    {
-      "id": "ref:command/voice_radius",
-      "name": "voice_radius",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Settings",
-      "summary": "How far voices carry, or change it",
-      "description": "",
-      "usage": "voice_radius [metres]",
-      "params": [
-        {
-          "name": "metres",
-          "type": "number",
-          "optional": true,
-          "choices": [],
-          "doc": "1 to 100"
-        }
-      ],
-      "options": [],
-      "ace": "command.voice_radius",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mod.rs"
+      "defined_in": "crates/romevi-server/src/console/commands/server.rs"
     }
   ],
   "settings": [
@@ -18804,7 +18711,7 @@
       "range": null,
       "default": null,
       "live": true,
-      "console": "voice_radius",
+      "console": "set",
       "convar": false,
       "status": "active",
       "example": "set voice_radius \"30\"",
@@ -19408,13 +19315,6 @@
       "command": "ref:command/help"
     },
     {
-      "id": "ref:ace/command.hostname",
-      "object": "command.hostname",
-      "summary": "Run the console command `hostname` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/hostname"
-    },
-    {
       "id": "ref:ace/command.kick",
       "object": "command.kick",
       "summary": "Run the console command `kick` from a resource's `Command.Run`, or as a player.",
@@ -19434,13 +19334,6 @@
       "summary": "Run the console command `list_principals` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/list_principals"
-    },
-    {
-      "id": "ref:ace/command.maxclients",
-      "object": "command.maxclients",
-      "summary": "Run the console command `maxclients` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/maxclients"
     },
     {
       "id": "ref:ace/command.money",
@@ -19527,6 +19420,20 @@
       "command": "ref:command/stop"
     },
     {
+      "id": "ref:ace/command.sv_hostname",
+      "object": "command.sv_hostname",
+      "summary": "Run the console command `sv_hostname` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/sv_hostname"
+    },
+    {
+      "id": "ref:ace/command.sv_maxclients",
+      "object": "command.sv_maxclients",
+      "summary": "Run the console command `sv_maxclients` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/sv_maxclients"
+    },
+    {
       "id": "ref:ace/command.test_ace",
       "object": "command.test_ace",
       "summary": "Run the console command `test_ace` from a resource's `Command.Run`.",
@@ -19553,13 +19460,6 @@
       "summary": "Run the console command `verbosity` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/verbosity"
-    },
-    {
-      "id": "ref:ace/command.voice_radius",
-      "object": "command.voice_radius",
-      "summary": "Run the console command `voice_radius` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/voice_radius"
     }
   ],
   "principals": [

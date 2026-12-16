@@ -3,7 +3,8 @@
 
 //! Reading server.cfg: the server's whole configuration, one directive a line.
 //!
-//! Only the directives listed in the reader below are understood; anything else stops the start
+//! Only the commands and settings of the [`Registry`] it is given are understood (and the
+//! retired names, which are skipped with a note or refused); anything else stops the start
 //! with the file and line at fault. Lines are data: nothing here runs a shell, a program or Lua.
 //! `exec` pulls in another file of the same folder (permissions.cfg, for one), within limits on
 //! nesting and size.
@@ -15,13 +16,20 @@ use std::{
     path::{Path, PathBuf},
 };
 mod reader;
-mod retired;
+pub mod registry;
+pub mod retired;
 mod tokenize;
 mod values;
+pub(crate) use reader::{MAX_DEPTH, MAX_FILE};
+pub use registry::{
+    Command, MAX_SECONDS, Param, Registry, Runs, Setting, Table, Takes, Value, When,
+};
 pub(crate) use tokenize::words;
-#[cfg(test)]
-pub(crate) use values::world_setting;
-pub(crate) use values::{Takes, WORLD_SETTINGS, check_world_setting, switch};
+pub(crate) use values::{
+    LICENSE_PREFIX, MAX_HOSTNAME, MAX_PLAYER_NAME, MAX_VARIABLE_NAME, MAX_VARIABLE_VALUE,
+    MAX_VARIABLES, MIN_SLOTS, VOICE_RADIUS, is_category, switch, valid_hostname,
+    valid_variable_name,
+};
 
 /// The starter files `romevi-server init` writes, built into the program.
 const STARTERS: [(&str, &str); 2] = [
@@ -96,13 +104,14 @@ impl Settings {
         Ok(written)
     }
 
-    /// Reads server.cfg at `path` and every file it runs. Opens and creates nothing, but
-    /// `set verbosity` changes the log's level at once.
-    pub fn load(path: &Path) -> anyhow::Result<Self> {
+    /// Reads server.cfg at `path` and every file it runs, knowing the commands and settings of
+    /// `registry`. Opens and creates nothing, but `set verbosity` changes the log's level at
+    /// once.
+    pub fn load(path: &Path, registry: &Registry) -> anyhow::Result<Self> {
         let path = path.canonicalize().context("server.cfg")?;
         let root = path.parent().context("server.cfg directory")?.to_path_buf();
         let mut settings = Settings::default();
-        settings.file(&root, &path, &mut Vec::new())?;
+        settings.file(registry, &root, &path, &mut Vec::new())?;
         let db = root.join("db");
         settings.resources = root.join("resources");
         settings.accounts = db.join("profiles.redb");

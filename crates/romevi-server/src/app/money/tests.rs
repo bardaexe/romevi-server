@@ -345,7 +345,8 @@ fn settings_read_as_the_owner_set_them() {
     ]));
     assert_eq!(odd, Settings::from_convars(&convars(&[])));
     // server.cfg takes the range and nothing past it.
-    use crate::config::check_world_setting;
+    let check_world_setting =
+        |name: &str, value: &str| crate::world::setting(name).unwrap().check(value);
     assert!(check_world_setting("money_start_cash", "2147483647").is_ok());
     assert!(check_world_setting("money_start_cash", "2147483648").is_err());
     assert!(check_world_setting("money_start_bank", "-5").is_err());
@@ -357,10 +358,7 @@ fn settings_read_as_the_owner_set_them() {
         ("money_start_bank", "0"),
         ("money_from_game", "on"),
     ] {
-        assert_eq!(
-            crate::surface::world_setting_default(name).as_deref(),
-            Some(default)
-        );
+        assert_eq!(crate::world::default_of(name).as_deref(), Some(default));
     }
 }
 

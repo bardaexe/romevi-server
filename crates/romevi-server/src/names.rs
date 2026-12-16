@@ -8,7 +8,7 @@
 use std::fmt;
 
 /// The longest name, in characters (also the longest `add_blocked_name` word).
-pub const MAX_LEN: usize = 20;
+pub const MAX_LEN: usize = crate::config::MAX_PLAYER_NAME;
 
 /// Why a name cannot be used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -5,7 +5,7 @@
 //! a menu of completions on Tab (commands, players, resources, settings, a command's options),
 //! a grey hint of what the command takes next (→ accepts the rest of a command's name), the
 //! command word green when known and red when not, and the lines typed before (↑, Ctrl+R).
-use super::{Flow, Quit, builtin, command_names, execute, spec_of};
+use super::{Flow, Quit, builtin, command_names, commands::setting_names, execute, spec_of};
 use crate::{app::Hub, log};
 use nu_ansi_term::{Color as Ansi, Style};
 use reedline::{
@@ -303,30 +303,7 @@ fn values(
             .iter()
             .map(|(t, help)| ((*t).to_owned(), None, Some((*help).to_owned())))
             .collect(),
-        ("set", "variable", _) => {
-            let mut list: Vec<_> = [
-                ("sv_hostname", "the server's name"),
-                ("sv_maxclients", "player slots"),
-                ("voice_radius", "how far voices carry"),
-            ]
-            .iter()
-            .map(|(k, help)| ((*k).to_owned(), None, Some((*help).to_owned())))
-            .collect();
-            list.extend(
-                crate::config::WORLD_SETTINGS
-                    .iter()
-                    .map(|(k, _)| ((*k).to_owned(), None, Some("world setting".to_owned()))),
-            );
-            if let Ok(variables) = shared.convars.read() {
-                list.extend(
-                    variables
-                        .keys()
-                        .filter(|k| crate::config::WORLD_SETTINGS.iter().all(|(w, _)| w != k))
-                        .map(|k| (k.clone(), None, Some("variable".to_owned()))),
-                );
-            }
-            list
-        }
+        ("set", "variable", _) => setting_names(shared),
         ("unset", _, _) => shared
             .convars
             .read()

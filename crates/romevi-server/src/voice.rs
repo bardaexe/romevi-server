@@ -9,13 +9,33 @@ use std::{
     time::Instant,
 };
 
-use crate::{Server, app::Hub, net::Link};
+use crate::{
+    Server,
+    app::Hub,
+    config::{Setting, Takes, VOICE_RADIUS, Value, When},
+    net::Link,
+};
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use romevi_voice::VoiceError;
 
 mod relay;
 use relay::Presence;
 pub(super) use relay::Relay;
+
+/// The setting of voice: how far voices carry (kept by the reader as server.cfg gives it, and
+/// by the relay).
+pub(crate) const SETTINGS: &[Setting] = &[Setting {
+    name: "voice_radius",
+    takes: Takes::Number(
+        *VOICE_RADIUS.start() as f64,
+        *VOICE_RADIUS.end() as f64,
+        " metres",
+    ),
+    default: Value::Unset,
+    owner: module_path!(),
+    when: When::Live,
+    variable: false,
+}];
 
 /// What the console says to a radius it cannot take.
 const RADIUS_RANGE: &str = "the voice radius is 1 to 100 metres";
@@ -51,7 +71,7 @@ impl Hub {
             .map(|relay| relay.lock().unwrap_or_else(|e| e.into_inner()).radius())
     }
 
-    /// The console's `voice_radius <m>`: voices carry `radius` metres from now on, turning
+    /// The console's `set voice_radius <m>`: voices carry `radius` metres from now on, turning
     /// voice on if it was off. Voice is not turned off live.
     pub(crate) fn set_voice_radius(&self, radius: f32) -> anyhow::Result<()> {
         if let Some(relay) = self.voice.get() {

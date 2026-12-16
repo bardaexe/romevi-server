@@ -16,7 +16,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-api/src/build/assemble.rs"
 what = "fn commands"
-size = 148
+size = 146
 reason = "today"
 
 [[exception]]

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the code says, read from the running code where it can be (the globals scripts get,
-//! the console's commands, the settings' ranges and defaults, the manifest's keys) and from the
-//! source where it cannot (the events the server raises, the lines server.cfg reads).
+//! the console's commands, the lines server.cfg reads, the settings' ranges and defaults, the
+//! manifest's keys) and from the source where it cannot (the events the server raises).
 use romevi_script::surface::{self, ClassRecord, Global};
 use romevi_server::surface as server;
 use std::{
@@ -43,8 +43,6 @@ impl Facts {
         let lua = |result: romevi_script::mlua::Result<Vec<Global>>| {
             result.map_err(|e| anyhow::anyhow!("{e}"))
         };
-        let config = source(&root.join("crates/romevi-server/src/config/reader.rs"))?;
-        let values = source(&root.join("crates/romevi-server/src/config/values.rs"))?;
         let natives = std::fs::read_to_string(root.join("crates/romevi-session/data/natives.tsv"))?;
         let game_build = natives
             .lines()
@@ -75,8 +73,8 @@ impl Facts {
             manifest_keys: romevi_script::manifest::KEYS.to_vec(),
             default_aces: server::default_aces(),
             events: event_names(root)?,
-            directives: match_arms(&config, "fn directive(")?,
-            settings: match_arms(&values, "fn setting(")?,
+            directives: names(server::directives()),
+            settings: names(server::server_settings()),
             game_build,
         })
     }
@@ -168,77 +166,7 @@ fn event_names(root: &Path) -> anyhow::Result<BTreeSet<String>> {
     Ok(names)
 }
 
-/// The string patterns of a `match` in the function that starts at `start` (rustfmt's layout:
-/// `"a" | "b" => ...`, or one pattern a line ending in `|`).
-fn match_arms(text: &str, start: &str) -> anyhow::Result<BTreeSet<String>> {
-    let at = text
-        .find(start)
-        .ok_or_else(|| anyhow::anyhow!("`{start}` is not in the code any more"))?;
-    let body = without_tests(&text[at..]);
-    // The function ends at the first line that closes at its own indentation.
-    let end = body.find("\n    }\n").unwrap_or(body.len());
-    let mut names = BTreeSet::new();
-    for line in body[..end].lines() {
-        let line = line.trim();
-        if !(line.starts_with('"') || line.starts_with("| \"")) {
-            continue;
-        }
-        let pattern = match line.split_once("=>") {
-            Some((pattern, _)) => pattern,
-            None if line.ends_with('|') || line.starts_with('|') || line.ends_with('"') => line,
-            None => continue,
-        };
-        // `"license_key" if value.is_empty()`: the guard is not a name.
-        let pattern = pattern.split(" if ").next().unwrap_or(pattern);
-        for literal in literals(pattern) {
-            if !literal.is_empty()
-                && literal
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-            {
-                names.insert(literal.to_owned());
-            }
-        }
-    }
-    Ok(names)
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn match_arms_are_read_as_rustfmt_writes_them() {
-        let code = r#"
-    fn directive(&mut self) {
-        match command.as_str() {
-            "exec" => {
-                bail!("nope")
-            }
-            "ensure" | "start" => {}
-            "license_key" if value.is_empty() => self.x = None,
-            "a"
-            | "b" => {}
-            "c"
-            | "d" => {}
-            "sets" => moved_to_portal("sets"),
-            _ => bail!("unsupported"),
-        }
-    }
-    fn other() { "zzz" => }
-"#;
-        let names = super::match_arms(code, "fn directive(").unwrap();
-        assert_eq!(
-            names.into_iter().collect::<Vec<_>>(),
-            [
-                "a",
-                "b",
-                "c",
-                "d",
-                "ensure",
-                "exec",
-                "license_key",
-                "sets",
-                "start"
-            ]
-        );
-    }
+/// The names of a list, as a set.
+fn names(list: Vec<&'static str>) -> BTreeSet<String> {
+    list.into_iter().map(str::to_owned).collect()
 }

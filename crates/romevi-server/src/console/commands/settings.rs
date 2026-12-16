@@ -2,25 +2,98 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Commands about settings and variables.
-use super::super::paint::{DIM, done, fail, heading, paint, say};
-use crate::app::Hub;
+use super::{
+    super::paint::{DIM, done, fail, heading, paint, say},
+    REGISTRY,
+};
+use crate::{
+    app::Hub,
+    config::{
+        Command, MAX_HOSTNAME, MAX_VARIABLE_NAME, MAX_VARIABLE_VALUE, MAX_VARIABLES, MIN_SLOTS,
+        Param, Runs, Table, When, valid_hostname, valid_variable_name,
+    },
+};
+use romevi_script::ParamKind;
 use std::sync::{Arc, atomic::Ordering};
 
-/// Settings server.cfg holds that only change with a restart.
-pub(crate) const RESTART_SETTINGS: [&str; 4] = [
-    "license_key",
-    "endpoint_add_tcp",
-    "endpoint_add_udp",
-    "world_weather",
-];
+/// Where `help` lists these.
+const GROUP: &str = "Settings";
+
+/// The commands of this group.
+pub(super) const TABLE: Table = Table {
+    defined_in: file!(),
+    commands: &[
+        Command {
+            name: "sv_hostname",
+            aliases: &[],
+            group: GROUP,
+            help: "The server's name, or change it",
+            params: &[Param::new(
+                "name",
+                ParamKind::Text,
+                true,
+                "The new name (up to 64 characters)",
+            )],
+            when: When::Live,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "sv_maxclients",
+            aliases: &[],
+            group: GROUP,
+            help: "Player slots, or change them",
+            params: &[Param::new(
+                "slots",
+                ParamKind::Number,
+                true,
+                "2 up to what the license's plan allows",
+            )],
+            when: When::Live,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "set",
+            aliases: &["setr", "sets"],
+            group: GROUP,
+            help: "List variables and settings, show one, or set it",
+            params: &[
+                Param::new(
+                    "variable",
+                    ParamKind::String,
+                    true,
+                    "A setting or a variable resources read with Server.GetSetting",
+                ),
+                Param::new("value", ParamKind::Text, true, "The new value"),
+            ],
+            when: When::Live,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "unset",
+            aliases: &[],
+            group: GROUP,
+            help: "Remove a variable",
+            params: &[Param::new(
+                "variable",
+                ParamKind::String,
+                false,
+                "A variable set before",
+            )],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+    ],
+};
 
 pub(super) fn hostname(shared: &Hub, name: &str) {
     if name.is_empty() {
         say(&shared.name());
         return;
     }
-    if name.chars().count() > 64 || name.chars().any(char::is_control) {
-        fail("a name is 1 to 64 characters on one line");
+    if !valid_hostname(name) {
+        fail(&format!(
+            "a name is 1 to {MAX_HOSTNAME} characters on one line"
+        ));
         return;
     }
     *shared
@@ -41,18 +114,19 @@ pub(super) fn slots(shared: &Hub, value: Option<&str>) {
         return;
     };
     match value.parse::<usize>() {
-        Ok(n) if (2..=limit).contains(&n) => {
+        Ok(n) if (MIN_SLOTS..=limit).contains(&n) => {
             shared.capacity.store(n, Ordering::Release);
             info!("setting", "player slots are {n} now");
             done(&format!("{n} slots; players already on stay"));
         }
         _ => fail(&format!(
-            "slots are 2 to {limit} (what the license's plan allows)"
+            "slots are {MIN_SLOTS} to {limit} (what the license's plan allows)"
         )),
     }
 }
 
-pub(super) fn voice(shared: &Hub, value: Option<&str>) {
+/// `set voice_radius`: how far voices carry, or change it.
+fn voice(shared: &Hub, value: Option<&str>) {
     let Some(value) = value else {
         say(&shared
             .voice_radius()
@@ -77,49 +151,17 @@ pub(super) fn voice(shared: &Hub, value: Option<&str>) {
 /// Server settings by their server.cfg names, then variables.
 pub(super) fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
     let Some(name) = name else {
-        heading("Settings");
-        say(&format!("  {:<16} {}", "sv_hostname", shared.name()));
-        say(&format!(
-            "  {:<16} {}",
-            "sv_maxclients",
-            shared.capacity.load(Ordering::Acquire)
-        ));
-        say(&format!(
-            "  {:<16} {}",
-            "voice_radius",
-            shared
-                .voice_radius()
-                .map_or("off".into(), |r| r.to_string())
-        ));
-        let variables = shared.convars.read().map(|v| v.clone()).unwrap_or_default();
-        heading("Variables");
-        if variables.is_empty() {
-            say(&paint(
-                DIM,
-                "  None. set <name> <value> adds one; resources read it with Server.GetSetting.",
-            ));
-        }
-        for (key, value) in variables {
-            say(&format!("  {key:<16} {}", shown(&key, &value)));
-        }
-        return;
+        return list(shared);
     };
-    match (name, value.is_empty()) {
-        ("sv_hostname" | "hostname", _) => return hostname(shared, value),
-        ("sv_maxclients" | "maxclients", true) => return slots(shared, None),
-        ("sv_maxclients" | "maxclients", false) => return slots(shared, Some(value)),
-        ("voice_radius", true) => return voice(shared, None),
-        ("voice_radius", false) => return voice(shared, Some(value)),
-        _ => {}
-    }
-    if RESTART_SETTINGS.contains(&name) {
-        fail(&format!(
+    let value = (!value.is_empty()).then_some(value);
+    match (name, value) {
+        ("sv_hostname", _) => hostname(shared, value.unwrap_or_default()),
+        ("sv_maxclients", _) => slots(shared, value),
+        ("voice_radius", _) => voice(shared, value),
+        _ if REGISTRY.read_at_start(name) => fail(&format!(
             "{name} is read from server.cfg when the server starts; change it there and restart"
-        ));
-        return;
-    }
-    if value.is_empty() {
-        match shared
+        )),
+        (_, None) => match shared
             .convars
             .read()
             .ok()
@@ -127,38 +169,66 @@ pub(super) fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
         {
             Some(value) => say(&format!("{name} = {value}")),
             None => fail(&format!("{name} is not set")),
+        },
+        (_, Some(value)) => variable(shared, name, value),
+    }
+}
+
+/// `set` alone: the server's settings, then the variables.
+fn list(shared: &Hub) {
+    heading("Settings");
+    say(&format!("  {:<16} {}", "sv_hostname", shared.name()));
+    say(&format!(
+        "  {:<16} {}",
+        "sv_maxclients",
+        shared.capacity.load(Ordering::Acquire)
+    ));
+    say(&format!(
+        "  {:<16} {}",
+        "voice_radius",
+        shared
+            .voice_radius()
+            .map_or("off".into(), |r| r.to_string())
+    ));
+    let variables = shared.convars.read().map(|v| v.clone()).unwrap_or_default();
+    heading("Variables");
+    if variables.is_empty() {
+        say(&paint(
+            DIM,
+            "  None. set <name> <value> adds one; resources read it with Server.GetSetting.",
+        ));
+    }
+    for (key, value) in variables {
+        say(&format!("  {key:<16} {}", shown(&key, &value)));
+    }
+}
+
+/// `set <name> <value>` for a variable: the settings the registry lists as variables take what
+/// they take in server.cfg.
+fn variable(shared: &Hub, name: &str, value: &str) {
+    if !valid_variable_name(name) {
+        fail(&format!(
+            "a variable's name is up to {MAX_VARIABLE_NAME} letters, digits, _ - . or :"
+        ));
+        return;
+    }
+    if value.len() > MAX_VARIABLE_VALUE || value.chars().any(char::is_control) {
+        fail(&format!(
+            "a value is up to {MAX_VARIABLE_VALUE} characters on one line"
+        ));
+        return;
+    }
+    let mut value = value.trim_matches('"');
+    if let Some(setting) = REGISTRY.setting(name).filter(|setting| setting.variable) {
+        if let Err(error) = setting.check(value) {
+            fail(&error.to_string());
+            return;
         }
-        return;
+        value = value.trim();
     }
-    if !(1..=64).contains(&name.len())
-        || !name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-.:".contains(&b))
-    {
-        fail("a variable's name is up to 64 letters, digits, _ - . or :");
-        return;
-    }
-    if value.len() > 1024 || value.chars().any(char::is_control) {
-        fail("a value is up to 1024 characters on one line");
-        return;
-    }
-    let value = value.trim_matches('"');
-    // The shared world's settings take what server.cfg takes.
-    if let Err(error) = crate::config::check_world_setting(name, value) {
-        fail(&error.to_string());
-        return;
-    }
-    let value = if crate::config::WORLD_SETTINGS
-        .iter()
-        .any(|(w, _)| *w == name)
-    {
-        value.trim()
-    } else {
-        value
-    };
     if let Ok(mut variables) = shared.convars.write() {
-        if variables.len() >= 256 && !variables.contains_key(name) {
-            fail("at most 256 variables");
+        if variables.len() >= MAX_VARIABLES && !variables.contains_key(name) {
+            fail(&format!("at most {MAX_VARIABLES} variables"));
             return;
         }
         variables.insert(name.to_owned(), value.to_owned());
@@ -166,6 +236,38 @@ pub(super) fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
     info!("setting", "variable {name} set");
     debug!("setting", "{name} = {}", shown(name, value));
     done(&format!("{name} = {}", shown(name, value)));
+}
+
+/// What `set` completes: the server's settings, the world's, then the other variables set, each
+/// with what it is.
+pub(in crate::console) fn setting_names(
+    shared: &Hub,
+) -> Vec<(String, Option<String>, Option<String>)> {
+    let mut list: Vec<_> = [
+        ("sv_hostname", "the server's name"),
+        ("sv_maxclients", "player slots"),
+        ("voice_radius", "how far voices carry"),
+    ]
+    .iter()
+    .map(|(k, help)| ((*k).to_owned(), None, Some((*help).to_owned())))
+    .collect();
+    let world = || REGISTRY.settings().filter(|setting| setting.variable);
+    list.extend(world().map(|setting| {
+        (
+            setting.name.to_owned(),
+            None,
+            Some("world setting".to_owned()),
+        )
+    }));
+    if let Ok(variables) = shared.convars.read() {
+        list.extend(
+            variables
+                .keys()
+                .filter(|k| world().all(|setting| setting.name != k.as_str()))
+                .map(|k| (k.clone(), None, Some("variable".to_owned()))),
+        );
+    }
+    list
 }
 
 pub(super) fn unset(shared: &Hub, name: &str) {

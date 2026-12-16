@@ -4,6 +4,45 @@
 use romevi_session::{Error, resource::Event};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::Path;
+
+use crate::config::{Setting, Takes, Value, When};
+use romevi_session::shared_world::MAX_POPULATION;
+
+/// The population when the owner sets none: the game's own density.
+const DEFAULT_POPULATION: f32 = 1.0;
+/// What a population setting takes.
+const POPULATION: Takes = Takes::Number(0.0, MAX_POPULATION as f64, "");
+
+/// The settings of every game's world: its population and telemetry, and the weather at start
+/// (which the reader keeps itself, as server.cfg reads it once).
+pub(crate) const SETTINGS: &[Setting] = &[
+    Setting::live(
+        "population_crowd",
+        POPULATION,
+        Value::Number(DEFAULT_POPULATION as f64),
+        module_path!(),
+    ),
+    Setting::live(
+        "population_traffic",
+        POPULATION,
+        Value::Number(DEFAULT_POPULATION as f64),
+        module_path!(),
+    ),
+    Setting::live(
+        "telemetry",
+        Takes::Switch,
+        Value::Switch(true),
+        module_path!(),
+    ),
+    Setting {
+        name: "world_weather",
+        takes: Takes::Whole(0, u32::MAX as u64, ""),
+        default: Value::Unset,
+        owner: module_path!(),
+        when: When::Start,
+        variable: false,
+    },
+];
 /// The seconds of a day.
 const DAY: u64 = 86_400;
 /// How much faster than real time the world's clock runs.
@@ -165,9 +204,7 @@ impl Settings {
                 .get(name)
                 .and_then(|value| value.trim().parse::<f32>().ok())
                 .filter(|value| value.is_finite())
-                .map_or(1.0, |value| {
-                    value.clamp(0.0, romevi_session::shared_world::MAX_POPULATION)
-                })
+                .map_or(DEFAULT_POPULATION, |value| value.clamp(0.0, MAX_POPULATION))
         };
         Self {
             crowd: population("population_crowd"),

@@ -31,6 +31,8 @@ mod view;
 
 use std::time::Duration;
 
+use crate::config::{Setting, Takes, Value};
+
 pub(crate) use interactions::Spec;
 pub(crate) use menus::Anchor;
 pub(crate) use registry::{Refused, Registry};
@@ -57,3 +59,19 @@ pub(crate) const DEFAULT_LIMIT: usize = 2048;
 pub(crate) const DEFAULT_RESOURCE_LIMIT: usize = 256;
 /// The most either setting takes.
 pub(crate) const MAX_LIMIT: usize = 65_536;
+
+/// The settings of interactions: how many the server, and one resource, may have.
+pub(crate) const SETTINGS: &[Setting] = &[
+    Setting::live(
+        "interaction_limit",
+        Takes::Whole(0, MAX_LIMIT as u64, ""),
+        Value::Whole(DEFAULT_LIMIT as u64),
+        module_path!(),
+    ),
+    Setting::live(
+        "interaction_resource_limit",
+        Takes::Whole(0, MAX_LIMIT as u64, ""),
+        Value::Whole(DEFAULT_RESOURCE_LIMIT as u64),
+        module_path!(),
+    ),
+];

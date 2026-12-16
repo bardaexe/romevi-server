@@ -15,7 +15,11 @@ fn builtins_are_described_and_found_by_alias() {
         assert!(b.spec.check().is_ok(), "{}", b.name);
     }
     assert_eq!(builtin("/EXIT").map(|b| b.name), Some("quit"));
-    assert_eq!(builtin("sv_maxclients").map(|b| b.name), Some("maxclients"));
+    assert_eq!(
+        builtin("SV_MAXCLIENTS").map(|b| b.name),
+        Some("sv_maxclients")
+    );
+    assert!(builtin("maxclients").is_none(), "the old name went");
     assert!(builtin("nothing").is_none());
     assert_eq!(distance("stauts", "status"), 2);
     assert_eq!(
@@ -121,33 +125,37 @@ fn commands_change_a_running_server() {
         "<player> [reason...]"
     );
 
-    assert!(matches!(execute(&shared, "maxclients 12"), Flow::Continue));
+    assert!(matches!(
+        execute(&shared, "sv_maxclients 12"),
+        Flow::Continue
+    ));
     assert_eq!(shared.capacity.load(Ordering::Acquire), 12);
-    execute(&shared, "maxclients 99");
+    execute(&shared, "sv_maxclients 99");
     assert_eq!(
         shared.capacity.load(Ordering::Acquire),
         12,
         "over the license's plan"
     );
-    execute(&shared, "hostname My  test server");
+    execute(&shared, "sv_hostname My  test server");
     assert_eq!(shared.name(), "My test server");
     execute(&shared, "set greeting hello world");
     assert_eq!(shared.convars.read().unwrap()["greeting"], "hello world");
     // The shared world's settings take on the console what they take in server.cfg.
-    for (name, _) in crate::config::WORLD_SETTINGS {
+    for setting in REGISTRY.settings().filter(|setting| setting.variable) {
+        let name = setting.name;
         execute(&shared, &format!("set {name} 1"));
-        assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name}");
+        assert_eq!(shared.convars.read().unwrap()[name], "1", "{name}");
         execute(&shared, &format!("set {name} 99999999999"));
-        assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name} refused");
+        assert_eq!(shared.convars.read().unwrap()[name], "1", "{name} refused");
         execute(&shared, &format!("unset {name}"));
     }
     execute(&shared, "set license_key nope");
     assert!(!shared.convars.read().unwrap().contains_key("license_key"));
     execute(&shared, "unset greeting");
     assert!(shared.convars.read().unwrap().is_empty());
-    execute(&shared, "voice_radius 30");
+    execute(&shared, "set voice_radius 30");
     assert_eq!(shared.voice_radius(), Some(30.0));
-    execute(&shared, "voice_radius 500");
+    execute(&shared, "set voice_radius 500");
     assert_eq!(shared.voice_radius(), Some(30.0));
     execute(&shared, "admin add someone-1");
     let member = |principal: &str| {

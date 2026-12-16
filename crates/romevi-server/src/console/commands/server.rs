@@ -7,12 +7,104 @@ use super::super::{
     exec::{execute, spec_of},
     paint::{DIM, GREEN, RED, YELLOW, done, fail, heading, paint, say},
 };
-use super::{builtin, builtins};
+use super::{REGISTRY, builtin, builtins};
 use crate::{
     app::{Hub, catalog::State},
+    config::{Command, MAX_DEPTH, MAX_FILE, Param, Runs, Table, When},
     log::{self, Level},
 };
-use std::sync::{Arc, atomic::Ordering};
+use romevi_script::ParamKind;
+use std::{
+    path::Path,
+    sync::{Arc, atomic::Ordering},
+};
+
+/// Where `help` lists these.
+const GROUP: &str = "Server";
+
+/// The commands of this group.
+pub(super) const TABLE: Table = Table {
+    defined_in: file!(),
+    commands: &[
+        Command {
+            name: "help",
+            aliases: &["?"],
+            group: GROUP,
+            help: "List commands, or explain one",
+            params: &[Param::new(
+                "command",
+                ParamKind::String,
+                true,
+                "A command to explain",
+            )],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "status",
+            aliases: &[],
+            group: GROUP,
+            help: "The server at a glance: name, address, server key, connections, players, resources",
+            params: &[],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "verbosity",
+            aliases: &["loglevel"],
+            group: GROUP,
+            help: "How much the log shows, overall or for one topic",
+            params: &[
+                Param::choice(
+                    "level",
+                    &["error", "warn", "info", "debug", "trace", "default"],
+                    true,
+                    "error, warn, info (the default), debug or trace",
+                ),
+                Param::new(
+                    "topic",
+                    ParamKind::String,
+                    true,
+                    "Only this topic (player, resource, script, hook, event...)",
+                ),
+            ],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "clear",
+            aliases: &["cls"],
+            group: GROUP,
+            help: "Clear the screen",
+            params: &[],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "quit",
+            aliases: &["exit", "shutdown"],
+            group: GROUP,
+            help: "Stop the resources, tell the portal, and close the server",
+            params: &[],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "exec",
+            aliases: &[],
+            group: GROUP,
+            help: "Run a .cfg file's lines as console commands",
+            params: &[Param::new(
+                "file",
+                ParamKind::String,
+                false,
+                "A file in server.cfg's folder, such as permissions.cfg",
+            )],
+            when: When::Live,
+            runs: Runs::Here,
+        },
+    ],
+};
 
 pub(super) fn help(shared: &Hub, about: Option<&str>) {
     if let Some(name) = about {
@@ -267,10 +359,6 @@ pub(super) fn verbosity(args: &[&str]) {
     }
 }
 
-/// server.cfg lines that only mean something when the server starts.
-pub(crate) const START_ONLY: [&str; 3] =
-    ["endpoint_add_tcp", "endpoint_add_udp", "add_blocked_name"];
-
 thread_local! {
     /// How deep `exec` runs files that `exec` others: a file cannot run itself forever.
     static EXEC_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -283,46 +371,60 @@ pub(super) fn exec(shared: &Arc<Hub>, file: &str) -> Flow {
         fail("this server has no server.cfg folder to read files from");
         return Flow::Continue;
     };
-    let read = (|| {
-        let root = directory
-            .canonicalize()
-            .map_err(|e| format!("{}: {e}", directory.display()))?;
-        let path = root.join(file);
-        if !path.is_file() {
-            return Err(format!(
-                "there is no file {file} in {} (exec reads files in server.cfg's folder)",
-                directory.display()
-            ));
-        }
-        let path = path.canonicalize().map_err(|e| format!("{file}: {e}"))?;
-        if !path.starts_with(&root) {
-            return Err(format!("{file} is outside server.cfg's folder"));
-        }
-        if std::fs::metadata(&path)
-            .map_err(|e| format!("{file}: {e}"))?
-            .len()
-            > 65536
-        {
-            return Err(format!("{file} is over 64 KiB"));
-        }
-        std::fs::read_to_string(&path).map_err(|e| format!("{file} could not be read: {e}"))
-    })();
-    let text = match read {
+    let text = match read(directory, file) {
         Ok(text) => text,
         Err(why) => {
             fail(&why);
             return Flow::Continue;
         }
     };
-    if EXEC_DEPTH.get() >= 8 {
+    if EXEC_DEPTH.get() >= MAX_DEPTH {
         fail(&format!(
-            "{file}: exec goes more than 8 files deep (does a file exec itself?)"
+            "{file}: exec goes more than {MAX_DEPTH} files deep (does a file exec itself?)"
         ));
         return Flow::Continue;
     }
     EXEC_DEPTH.set(EXEC_DEPTH.get() + 1);
+    let (ran, flow) = run_lines(shared, file, &text);
+    EXEC_DEPTH.set(EXEC_DEPTH.get() - 1);
+    info!(
+        "setting",
+        "ran {file} ({ran} line{})",
+        if ran == 1 { "" } else { "s" }
+    );
+    flow
+}
+
+/// The text of `file` in server.cfg's folder `directory`, or why it cannot be run.
+fn read(directory: &Path, file: &str) -> Result<String, String> {
+    let root = directory
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", directory.display()))?;
+    let path = root.join(file);
+    if !path.is_file() {
+        return Err(format!(
+            "there is no file {file} in {} (exec reads files in server.cfg's folder)",
+            directory.display()
+        ));
+    }
+    let path = path.canonicalize().map_err(|e| format!("{file}: {e}"))?;
+    if !path.starts_with(&root) {
+        return Err(format!("{file} is outside server.cfg's folder"));
+    }
+    if std::fs::metadata(&path)
+        .map_err(|e| format!("{file}: {e}"))?
+        .len()
+        > MAX_FILE
+    {
+        return Err(format!("{file} is over 64 KiB"));
+    }
+    std::fs::read_to_string(&path).map_err(|e| format!("{file} could not be read: {e}"))
+}
+
+/// Runs each line of `text` (from `file`) as a console command; the server.cfg lines read at
+/// start only are refused. How many ran, and whether one was `quit`.
+fn run_lines(shared: &Arc<Hub>, file: &str, text: &str) -> (usize, Flow) {
     let mut ran = 0;
-    let mut flow = Flow::Continue;
     for (index, line) in text.lines().enumerate() {
         let words = match crate::config::words(line) {
             Ok(words) => words,
@@ -334,7 +436,10 @@ pub(super) fn exec(shared: &Arc<Hub>, file: &str) -> Flow {
         let Some(first) = words.first() else {
             continue;
         };
-        if START_ONLY.contains(&first.as_str()) {
+        if REGISTRY
+            .server_cfg_command(first)
+            .is_some_and(|command| command.when == When::Start)
+        {
             fail(&format!(
                 "{file}:{}: {first} is read when the server starts; change it in server.cfg and restart",
                 index + 1
@@ -345,15 +450,8 @@ pub(super) fn exec(shared: &Arc<Hub>, file: &str) -> Flow {
         say(&paint(DIM, &format!("  {file}:{} › {command}", index + 1)));
         ran += 1;
         if let Flow::Quit = execute(shared, &command) {
-            flow = Flow::Quit;
-            break;
+            return (ran, Flow::Quit);
         }
     }
-    EXEC_DEPTH.set(EXEC_DEPTH.get() - 1);
-    info!(
-        "setting",
-        "ran {file} ({ran} line{})",
-        if ran == 1 { "" } else { "s" }
-    );
-    flow
+    (ran, Flow::Continue)
 }

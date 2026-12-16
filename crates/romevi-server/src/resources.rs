@@ -14,7 +14,6 @@ use std::{
 mod buckets;
 mod catalog;
 pub use catalog::Assets;
-pub(crate) use catalog::is_category;
 mod entity_api;
 #[cfg(test)]
 mod entity_tests;

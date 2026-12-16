@@ -5,6 +5,7 @@
 //! server script, the console's commands, the settings and their ranges. The API reference
 //! (`crates/romevi-api`) is generated from and checked against these, so nothing here is
 //! written twice. Nothing else uses them.
+use crate::{config::When, console::REGISTRY};
 use romevi_script::{
     CommandSpec,
     surface::{ClassRecord, Global},
@@ -111,17 +112,27 @@ pub struct ConsoleCommand {
     /// Where `help` lists it: Server, Players, Permissions, Resources, Settings.
     pub group: &'static str,
     pub spec: CommandSpec,
+    /// The source file of its table, from the repository's root, with `/` between folders.
+    pub defined_in: String,
 }
 
 /// The console's own commands, as `help` lists them.
 pub fn console_commands() -> Vec<ConsoleCommand> {
-    crate::console::builtins()
+    REGISTRY
+        .commands
         .iter()
-        .map(|command| ConsoleCommand {
-            name: command.name,
-            aliases: command.aliases,
-            group: command.group,
-            spec: command.spec.clone(),
+        .flat_map(|table| {
+            table
+                .commands
+                .iter()
+                .filter(|command| command.when != When::Start)
+                .map(|command| ConsoleCommand {
+                    name: command.name,
+                    aliases: command.aliases,
+                    group: command.group,
+                    spec: command.spec(),
+                    defined_in: table.defined_in.replace('\\', "/"),
+                })
         })
         .collect()
 }
@@ -134,14 +145,55 @@ pub fn player_commands() -> Vec<&'static str> {
     commands
 }
 
-/// Settings server.cfg holds that the console's `set` refuses: they change with a restart.
+/// The commands and settings server.cfg holds that the console's `set` and `exec` refuse:
+/// they are read when the server starts.
 pub fn restart_settings() -> Vec<&'static str> {
-    crate::console::RESTART_SETTINGS.to_vec()
+    let commands = REGISTRY
+        .commands()
+        .filter(|command| command.when == When::Start);
+    let settings = REGISTRY
+        .settings()
+        .filter(|setting| setting.when == When::Start);
+    commands
+        .map(|command| command.name)
+        .chain(settings.map(|setting| setting.name))
+        .collect()
 }
 
 /// server.cfg lines that `exec` on the console refuses: read when the server starts only.
 pub fn start_only() -> Vec<&'static str> {
-    crate::console::START_ONLY.to_vec()
+    REGISTRY
+        .commands()
+        .filter(|command| command.when == When::Start)
+        .map(|command| command.name)
+        .collect()
+}
+
+/// The first words server.cfg reads (`sv_maxclients`, `set`...), the retired ones included.
+pub fn directives() -> Vec<&'static str> {
+    let read = REGISTRY
+        .commands()
+        .filter(|command| command.when != When::Console);
+    read.map(|command| command.name)
+        .chain(
+            crate::config::retired::COMMANDS
+                .iter()
+                .map(|retired| retired.name),
+        )
+        .collect()
+}
+
+/// The names `set` treats as the server's own besides the shared world's: those the server
+/// keeps itself, and the retired ones.
+pub fn server_settings() -> Vec<&'static str> {
+    let kept = REGISTRY.settings().filter(|setting| !setting.variable);
+    kept.map(|setting| setting.name)
+        .chain(
+            crate::config::retired::SETTINGS
+                .iter()
+                .map(|retired| retired.name),
+        )
+        .collect()
 }
 
 /// What a shared-world setting takes.
@@ -153,20 +205,25 @@ pub enum Takes {
     Whole(u64, u64, &'static str),
     /// `on` or `off` (also `1`/`0`, `true`/`false`, `yes`/`no`).
     Switch,
+    /// Text.
+    Text,
 }
 
-/// The shared world's settings (`set <name> <value>`, server.cfg or the console), in order.
+/// The shared world's settings (`set <name> <value>`, server.cfg or the console), in order:
+/// the settings kept with the variables.
 pub fn world_settings() -> Vec<(&'static str, Takes)> {
     use crate::config::Takes as T;
-    crate::config::WORLD_SETTINGS
-        .iter()
-        .map(|(name, takes)| {
+    REGISTRY
+        .settings()
+        .filter(|setting| setting.variable)
+        .map(|setting| {
             (
-                *name,
-                match *takes {
+                setting.name,
+                match setting.takes {
                     T::Number(low, high, unit) => Takes::Number(low, high, unit),
                     T::Whole(low, high, unit) => Takes::Whole(low, high, unit),
                     T::Switch => Takes::Switch,
+                    T::Text => Takes::Text,
                 },
             )
         })
@@ -208,7 +265,7 @@ pub fn check_config_line(line: &str) -> anyhow::Result<()> {
     let level = crate::log::level();
     let loaded = std::fs::write(&file, format!("{line}\n"))
         .map_err(anyhow::Error::from)
-        .and_then(|()| crate::config::Settings::load(&file).map(drop));
+        .and_then(|()| crate::config::Settings::load(&file, &REGISTRY).map(drop));
     crate::log::set_level(level);
     std::fs::remove_dir_all(&folder)?;
     loaded
@@ -222,30 +279,7 @@ pub const MAX_ENTITIES: usize = crate::world::entities::MAX_ENTITIES;
 
 /// What a shared-world setting is when nothing sets it, as the server reads it.
 pub fn world_setting_default(name: &str) -> Option<String> {
-    let world = crate::world::Settings::from_convars(&Default::default());
-    let money = crate::world::money::Settings::from_convars(&Default::default());
-    let seconds = |duration: std::time::Duration| duration.as_secs().to_string();
-    Some(match name {
-        "population_crowd" => world.crowd.to_string(),
-        "population_traffic" => world.traffic.to_string(),
-        "telemetry" => if world.telemetry { "on" } else { "off" }.to_owned(),
-        "hit_rewind_ms" => crate::world::fights::DEFAULT_REWIND_MS.to_string(),
-        "vehicle_abandon_seconds" => seconds(crate::world::entities::DEFAULT_ABANDON),
-        "ped_dead_remove_seconds" => seconds(crate::world::entities::DEFAULT_DEAD),
-        "routing_bucket_idle_seconds" => seconds(crate::world::buckets::DEFAULT_IDLE),
-        "resource_entity_limit" => crate::world::entities::DEFAULT_RESOURCE_LIMIT.to_string(),
-        "resource_ped_limit" => crate::world::entities::DEFAULT_RESOURCE_PEDS.to_string(),
-        "street_cell_peds" => crate::world::streets::DEFAULT_CELL_PEDS.to_string(),
-        "street_cell_vehicles" => crate::world::streets::DEFAULT_CELL_VEHICLES.to_string(),
-        "street_player_peds" => crate::world::streets::DEFAULT_PLAYER_PEDS.to_string(),
-        "street_player_vehicles" => crate::world::streets::DEFAULT_PLAYER_VEHICLES.to_string(),
-        "interaction_limit" => crate::world::gameui::DEFAULT_LIMIT.to_string(),
-        "interaction_resource_limit" => crate::world::gameui::DEFAULT_RESOURCE_LIMIT.to_string(),
-        "money_start_cash" => money.start.cash.to_string(),
-        "money_start_bank" => money.start.bank.to_string(),
-        "money_from_game" => if money.from_game { "on" } else { "off" }.to_owned(),
-        _ => return crate::world::features::default_of(name),
-    })
+    crate::world::default_of(name)
 }
 
 /// What every server starts with: `add_ace` lines no file needs.
@@ -263,6 +297,37 @@ pub const PLAYER_CEILING: usize = romevi_session::PLAYER_CEILING;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_reference_reads_server_cfg_s_lines_and_settings_as_typed_lists() {
+        let directives = super::directives();
+        for name in [
+            "exec",
+            "ensure",
+            "set",
+            "sets",
+            "sv_hostname",
+            "endpoint_add_udp",
+        ] {
+            assert!(directives.contains(&name), "{name}");
+        }
+        assert!(!directives.contains(&"kick"), "a console command only");
+        let settings = super::server_settings();
+        for name in [
+            "license_key",
+            "voice_radius",
+            "verbosity",
+            "world_population",
+        ] {
+            assert!(settings.contains(&name), "{name}");
+        }
+        assert!(!settings.contains(&"telemetry"), "a world setting");
+        assert!(super::restart_settings().contains(&"license_key"));
+        assert_eq!(
+            super::start_only(),
+            ["endpoint_add_udp", "endpoint_add_tcp", "add_blocked_name"]
+        );
+    }
+
     #[test]
     fn every_world_setting_has_a_default() {
         for (name, _) in super::world_settings() {

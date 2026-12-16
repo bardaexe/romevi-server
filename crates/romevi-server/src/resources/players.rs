@@ -287,7 +287,7 @@ fn primitives(
                         .to_string()
                 }),
                 "sv_hostname" => shared.map(|shared| shared.name()),
-                _ => crate::surface::world_setting_default(&setting),
+                _ => crate::world::default_of(&setting),
             })
         })?,
     )?;

@@ -304,10 +304,9 @@ fn commands(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<mod
             if facts.player_commands.contains(&c.name) {
                 contexts.push("player".to_owned());
             }
-            let (description, defined_in) = notes.get(c.name).map_or(
-                ("", "crates/romevi-server/src/console/commands/mod.rs"),
-                |(d, p)| (*d, *p),
-            );
+            let (description, defined_in) = notes
+                .get(c.name)
+                .map_or(("", c.defined_in.as_str()), |(d, p)| (*d, *p));
             model::Command {
                 id: format!("ref:command/{}", c.name),
                 name: c.name.to_owned(),
@@ -458,5 +457,6 @@ pub(super) fn takes_text(takes: Takes) -> (String, String, Option<model::Range>)
             "on or off (also 1/0, true/false, yes/no)".into(),
             None,
         ),
+        Takes::Text => ("text".into(), "text".into(), None),
     }
 }

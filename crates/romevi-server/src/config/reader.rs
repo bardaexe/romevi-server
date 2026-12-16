@@ -3,7 +3,7 @@
 
 //! Reading the lines of server.cfg and the files it runs: each line's directive, and the limits
 //! on nesting and size.
-use super::{Settings, retired::moved_to_portal, words};
+use super::{Registry, Settings, retired, values, words};
 use anyhow::{Context, bail};
 use romevi_session::resource;
 use std::{
@@ -13,31 +13,50 @@ use std::{
 };
 
 /// Files open at once: server.cfg and seven nested `exec`s.
-const MAX_DEPTH: usize = 8;
+pub(crate) const MAX_DEPTH: usize = 8;
 /// The largest file read, in bytes.
-const MAX_FILE: u64 = 64 * 1024;
+pub(crate) const MAX_FILE: u64 = 64 * 1024;
 /// The most `add_blocked_name` words.
 const MAX_BLOCKED_NAMES: usize = 4096;
-/// The longest server name, in characters.
-const MAX_HOSTNAME: usize = 64;
 
 impl Settings {
-    /// One line, cut into words: `args[0]` is the directive.
+    /// One line, cut into words: `args[0]` is the directive, one of the server.cfg commands of
+    /// `registry` (or a retired one).
     pub(super) fn directive(
         &mut self,
+        registry: &Registry,
         root: &Path,
         args: &[String],
         stack: &mut Vec<PathBuf>,
     ) -> anyhow::Result<()> {
-        let Some((name, rest)) = args.split_first() else {
+        let Some(name) = args.first() else {
             return Ok(());
         };
-        match name.as_str() {
+        if let Some(retired) = retired::command(name) {
+            return retired.apply();
+        }
+        match registry.server_cfg_command(name) {
+            Some(command) => self.command(registry, root, command.name, args, stack),
+            None => bail!("unsupported directive; see server.cfg.example"),
+        }
+    }
+
+    /// Runs server.cfg command `name`; `args` is the whole line.
+    fn command(
+        &mut self,
+        registry: &Registry,
+        root: &Path,
+        name: &str,
+        args: &[String],
+        stack: &mut Vec<PathBuf>,
+    ) -> anyhow::Result<()> {
+        let rest = &args[1..];
+        match name {
             "exec" => {
                 let [file] = rest else {
                     bail!("exec requires one relative file");
                 };
-                self.file(root, &root.join(file), stack)?;
+                self.file(registry, root, &root.join(file), stack)?;
             }
             "ensure" | "start" => {
                 let [resource] = rest else {
@@ -54,10 +73,7 @@ impl Settings {
                 let [hostname] = rest else {
                     bail!("sv_hostname requires one quoted name");
                 };
-                if hostname.is_empty()
-                    || hostname.chars().count() > MAX_HOSTNAME
-                    || hostname.chars().any(char::is_control)
-                {
+                if hostname.is_empty() || !values::valid_hostname(hostname) {
                     bail!("invalid server name");
                 }
                 self.hostname = Some(hostname.clone());
@@ -68,8 +84,8 @@ impl Settings {
                 };
                 let count = count.parse::<usize>().context("invalid capacity")?;
                 let ceiling = romevi_session::PLAYER_CEILING;
-                if !(2..=ceiling).contains(&count) {
-                    bail!("sv_maxclients must be 2 to {ceiling}");
+                if !(values::MIN_SLOTS..=ceiling).contains(&count) {
+                    bail!("sv_maxclients must be {} to {ceiling}", values::MIN_SLOTS);
                 }
                 self.capacity = Some(count);
             }
@@ -77,16 +93,15 @@ impl Settings {
                 let [key, value] = rest else {
                     bail!("set requires a key and one quoted value");
                 };
-                self.setting(key, value)?;
+                self.setting(registry, key, value)?;
             }
-            "sets" => moved_to_portal("sets"),
             "add_blocked_name" => {
                 let [word] = rest else {
                     bail!("add_blocked_name takes one word");
                 };
                 self.block_name(word)?;
             }
-            _ => bail!("unsupported directive; see server.cfg.example"),
+            _ => bail!("{name} is not read from server.cfg"),
         }
         Ok(())
     }
@@ -95,6 +110,7 @@ impl Settings {
     /// first), so a file cannot run itself or one that runs it.
     pub(super) fn file(
         &mut self,
+        registry: &Registry,
         root: &Path,
         path: &Path,
         stack: &mut Vec<PathBuf>,
@@ -118,13 +134,14 @@ impl Settings {
             .display()
             .to_string();
         stack.push(path);
-        let result = self.lines(root, &shown, &text, stack);
+        let result = self.lines(registry, root, &shown, &text, stack);
         stack.pop();
         result
     }
 
     fn lines(
         &mut self,
+        registry: &Registry,
         root: &Path,
         shown: &str,
         text: &str,
@@ -137,7 +154,7 @@ impl Settings {
                 continue;
             };
             let first = first.clone();
-            self.directive(root, &args, stack)
+            self.directive(registry, root, &args, stack)
                 .with_context(|| format!("{shown}:{number} directive {first}"))?;
         }
         Ok(())
@@ -145,7 +162,7 @@ impl Settings {
 
     /// `ensure`/`start`: the first mention of a name keeps its place; later ones do nothing.
     fn start(&mut self, name: &str) -> anyhow::Result<()> {
-        if !crate::resources::is_category(name) {
+        if !values::is_category(name) {
             resource::check_name(name)?;
         }
         if self.starts.iter().any(|started| started == name) {
@@ -175,7 +192,7 @@ impl Settings {
     /// `add_blocked_name`: one word, trimmed.
     fn block_name(&mut self, word: &str) -> anyhow::Result<()> {
         let word = word.trim();
-        let max = crate::names::MAX_LEN;
+        let max = values::MAX_PLAYER_NAME;
         if word.is_empty()
             || word.chars().count() > max
             || word.chars().any(|c| c.is_control() || c.is_whitespace())

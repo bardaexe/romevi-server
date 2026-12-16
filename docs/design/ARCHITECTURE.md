@@ -50,8 +50,9 @@ src/
   lib.rs              the module list and the public names
   bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs
   log.rs
-  config/             server.cfg: registry.rs (every command and setting, the one table),
-                      reader.rs, tokenize.rs, values.rs, retired.rs
+  config/             server.cfg: registry.rs (what a command and a setting are, the
+                      Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
+                      retired.rs
   store/              what is on disk: accounts, bans, world, money, scripts
   world/              the rules. Pure: no locks, threads, clocks, sockets
     mod.rs            World: the one owner of everything below
@@ -89,9 +90,14 @@ let decisions = hub.world(|world| world.something(args, now));
 hub.dispatch(decisions);
 ```
 
-A setting is declared by the module that owns it as a `config::Setting` value and listed once in
-`config/registry.rs`; the reader, the console's `set`, `Server.GetSetting` and the reference read
-that list.
+A setting is declared by the module that owns it as a `config::Setting` value (the world's
+parts, listed once in `world/settings.rs`; voice; the license lease; the log's level in
+`config/registry.rs`), and `app/registry.rs` names each module's list once. A command is one
+`config::Command` in the table of its group under `console/commands/` (the lines read at start
+only are `config::registry::START`). `console::REGISTRY` puts the tables and the settings in the
+one `config::Registry`; the reader of server.cfg is given it (so `config` knows no feature), and
+the console's `set`, `exec` and completion, `Server.GetSetting` (from `world::SETTINGS`) and the
+reference read it.
 
 ### Layers (lowest first; a module may use only the ones named)
 
@@ -216,8 +222,9 @@ the test's own write switch), and the commit message says why.
 - **A class of the script API**: `romevi-script/src/api/<class>.lua`, `<class>.api.toml`,
   `<class>.examples.toml`; its Rust side, if any, in `romevi-script/src/classes/<class>.rs`; its
   server side in `romevi-server/src/resources/api/<class>.rs`. The stems match (checked).
-- **A setting**: a `config::Setting` value in the module that owns it, listed in
-  `config/registry.rs`. The console, `Server.GetSetting`, the reference and the docs follow.
+- **A setting**: a `config::Setting` value in the module that owns it, in its module's list
+  (`world/settings.rs` for the world's parts; `app/registry.rs` names each module's list). The
+  reader, the console, `Server.GetSetting`, the reference and the docs follow.
 - **A console command**: one entry in the table of its group under `console/commands/`.
 - **An order from the server to a game**: one variant of the order enum in `romevi-session`; both
   sides match on it.
@@ -382,6 +389,14 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/console.rs` (`resources`) | `src/console/commands/resources.rs` |
 | `romevi-server/src/console.rs` (`RESTART_SETTINGS`, `hostname`, `slots`, `voice`, `set`, `unset`, `shown`) | `src/console/commands/settings.rs` |
 | `romevi-server/src/console.rs` (tests) | `src/console/tests.rs` |
+| `romevi-server/src/config/values.rs`: `Takes`, `check_world_setting` | `src/config/registry.rs` (`config::Takes`, `Setting::check`) |
+| `romevi-server/src/config/values.rs`: `WORLD_SETTINGS`, `world_setting` | each owner's `SETTINGS` (`world/service.rs`, `world/fights`, `world/entities` (`LIFETIME_SETTINGS`, `LIMIT_SETTINGS`), `world/buckets`, `world/streets`, `world/features.rs`, `world/money/settings.rs`, `world/gameui`), listed once in `src/world/settings.rs` (`world::SETTINGS`, `world::default_of`) |
+| `romevi-server/src/config/values.rs` (the retired names in `setting`), `config/retired.rs` `moved_to_portal` | `src/config/retired.rs` (`COMMANDS`, `SETTINGS`: each with its note or refusal) |
+| `romevi-server/src/console/commands/mod.rs`: `builtins` (one 431-line list), `param`, `choice`, `spec` | the five `TABLE`s in `src/console/commands/{server,players,permissions,resources,settings}.rs` of `config::Command`; `console::REGISTRY` puts them in the one table with `config::registry::START` and `app::SETTINGS` |
+| `romevi-server/src/console/commands/{server,settings}.rs`: `START_ONLY`, `RESTART_SETTINGS` | `When::Start` on the commands and settings of `console::REGISTRY` |
+| `romevi-server/src/resources/catalog.rs`: `is_category` | `src/config/values.rs` (still `crate::resources::catalog::is_category`) |
+| `romevi-server/src/surface.rs`: `world_setting_default` (a match) | `world::default_of`, from each setting's `default` |
+| `romevi-api/src/facts.rs`: `match_arms` (read `fn directive(` and `fn setting(` from the source) | `romevi_server::surface::{directives, server_settings}` |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

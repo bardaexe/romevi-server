@@ -66,9 +66,6 @@ enum Command {
         /// The server's key (what its server-key prints); needed for a server on another PC
         #[arg(long)]
         server_key: Option<Fingerprint>,
-        /// Not used; still accepted so older scripts keep working
-        #[arg(long = "name", value_name = "NAME", default_value = "romevi-inspect")]
-        _name: String,
     },
 }
 
@@ -113,9 +110,7 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Some(Command::Inspect {
-            server, server_key, ..
-        }) => inspect(server, server_key),
+        Some(Command::Inspect { server, server_key }) => inspect(server, server_key),
     }
 }
 
@@ -127,7 +122,7 @@ fn serve(options: ServeOptions) -> Result<()> {
         );
     };
     info!("server", "reading {}", path.display());
-    let mut settings = Settings::load(&path)?;
+    let mut settings = Settings::load(&path, &romevi_server::console::REGISTRY)?;
 
     // Sign-in and the license use the same portal.
     let portal_url = DEFAULT_PORTAL;
@@ -393,16 +388,11 @@ mod tests {
             Some(Command::Init { directory }) => assert_eq!(directory, PathBuf::from(".")),
             other => panic!("{other:?}"),
         }
-        match parse(&["inspect", "--name", "old-script"]).unwrap().command {
-            Some(Command::Inspect {
-                server,
-                server_key,
-                _name,
-            }) => {
+        match parse(&["inspect"]).unwrap().command {
+            Some(Command::Inspect { server, server_key }) => {
                 assert_eq!(server, DEFAULT_ADDRESS.parse::<SocketAddr>().unwrap());
                 assert_eq!(server.to_string(), "127.0.0.1:46060");
                 assert!(server_key.is_none());
-                assert_eq!(_name, "old-script");
             }
             other => panic!("{other:?}"),
         }
@@ -437,6 +427,7 @@ mod tests {
             &["serve", "--voice-radius", "30"],
             &["serve", "--directory", "."],
             &["serve", "--name", "x"],
+            &["inspect", "--name", "old-script"],
             &["directory"],
             &["+exec", "server.cfg"],
         ] {

@@ -35,9 +35,8 @@ Resources
   refresh                             Restart every resource from its files
 
 Settings
-  hostname [name...]                  The server's name, or change it
-  maxclients [slots]                  Player slots, or change them
-  voice_radius [metres]               How far voices carry, or change it
+  sv_hostname [name...]               The server's name, or change it
+  sv_maxclients [slots]               Player slots, or change them
   set [variable] [value...]           List variables and settings, show one, or set it
   unset <variable>                    Remove a variable
 
@@ -184,20 +183,15 @@ ensure <resource>
 refresh
   Restart every resource from its files
 
-# help hostname
-hostname [name...]
+# help sv_hostname
+sv_hostname [name...]
   The server's name, or change it
   name          The new name (up to 64 characters)
 
-# help maxclients
-maxclients [slots]
+# help sv_maxclients
+sv_maxclients [slots]
   Player slots, or change them
   slots         2 up to what the license's plan allows
-
-# help voice_radius
-voice_radius [metres]
-  How far voices carry, or change it
-  metres        1 to 100
 
 # help set
 set [variable] [value...]
@@ -237,8 +231,7 @@ stop | Resources |  | forwarded
 restart | Resources |  | forwarded
 ensure | Resources |  | forwarded
 refresh | Resources |  | forwarded
-hostname | Settings | sv_hostname | here
-maxclients | Settings | sv_maxclients | here
-voice_radius | Settings |  | here
+sv_hostname | Settings |  | here
+sv_maxclients | Settings |  | here
 set | Settings | setr sets | here
 unset | Settings |  | here

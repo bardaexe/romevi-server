@@ -46,7 +46,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | [`money <player> [cash\|bank set\|add\|remove <amount>]`](ref:command/money) | A player's cash and bank, or change one (see below) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
-| `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | Show or change these settings live |
+| `sv_hostname [name]`, `sv_maxclients [slots]` | Show or change these settings live, by their server.cfg names (`set voice_radius [metres]` for voice) |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable; put one back to its default |
 | `verbosity [level] [topic]` | How much the log shows |
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |

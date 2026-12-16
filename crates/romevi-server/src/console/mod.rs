@@ -25,7 +25,10 @@ mod paint;
 mod tests;
 
 pub use crate::app::catalog::{Catalog, ResourceState, State};
-pub(crate) use commands::{RESTART_SETTINGS, START_ONLY, builtin, builtins};
+pub use commands::REGISTRY;
+pub(crate) use commands::builtin;
+#[cfg(test)]
+use commands::builtins;
 pub(crate) use exec::{command_names, execute, spec_of};
 
 /// Closes the server (the `quit` command, Ctrl+C twice, Ctrl+D): given why.
@@ -52,7 +55,7 @@ impl crate::Server {
         Ok(())
     }
 
-    /// The most slots the license's plan allows; `maxclients` stays within it.
+    /// The most slots the license's plan allows; `sv_maxclients` stays within it.
     pub fn set_slot_limit(&self, limit: usize) {
         self.shared.slot_limit.store(limit, Ordering::Release);
     }

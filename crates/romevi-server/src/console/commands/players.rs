@@ -3,9 +3,134 @@
 
 //! Commands about who is on the server and who may run admin commands.
 use super::super::paint::{DIM, YELLOW, done, fail, heading, paint, say};
-use crate::app::Hub;
-use romevi_script::ace;
+use crate::{
+    app::Hub,
+    config::{Command, Param, Runs, Table, When},
+};
+use romevi_script::{ParamKind, ace};
 use std::sync::atomic::Ordering;
+
+/// Where `help` lists these.
+const GROUP: &str = "Players";
+
+/// The commands of this group.
+pub(super) const TABLE: Table = Table {
+    defined_in: file!(),
+    commands: &[
+        Command {
+            name: "players",
+            aliases: &["who"],
+            group: GROUP,
+            help: "Who is on the server",
+            params: &[],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "kick",
+            aliases: &[],
+            group: GROUP,
+            help: "Remove a player; they can join again",
+            params: &[
+                Param::new(
+                    "player",
+                    ParamKind::Player,
+                    false,
+                    "The player's id (players lists them)",
+                ),
+                Param::new("reason", ParamKind::Text, true, "Shown to them"),
+            ],
+            when: When::Console,
+            runs: Runs::Resources,
+        },
+        Command {
+            name: "ban",
+            aliases: &[],
+            group: GROUP,
+            help: "Remove a player and keep their account out",
+            params: &[
+                Param::new(
+                    "player",
+                    ParamKind::Player,
+                    false,
+                    "The player's id (players lists them)",
+                ),
+                Param::new(
+                    "reason",
+                    ParamKind::Text,
+                    true,
+                    "Shown to them and kept with the ban",
+                ),
+            ],
+            when: When::Console,
+            runs: Runs::Resources,
+        },
+        Command {
+            name: "unban",
+            aliases: &[],
+            group: GROUP,
+            help: "Let a banned account back in",
+            params: &[Param::new(
+                "account",
+                ParamKind::Number,
+                false,
+                "The account number the ban printed",
+            )],
+            when: When::Console,
+            runs: Runs::Resources,
+        },
+        Command {
+            name: "admins",
+            aliases: &[],
+            group: GROUP,
+            help: "Who may run admin commands",
+            params: &[],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "admin",
+            aliases: &[],
+            group: GROUP,
+            help: "Let a portal account run admin commands, or stop it (until restart)",
+            params: &[
+                Param::choice("action", &["add", "remove"], false, "add or remove"),
+                Param::new("account", ParamKind::String, false, "The portal account id"),
+            ],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+        Command {
+            name: "money",
+            aliases: &[],
+            group: GROUP,
+            help: "A player's cash and bank, or change one",
+            params: &[
+                Param::new(
+                    "player",
+                    ParamKind::Player,
+                    false,
+                    "The player's id (players lists them)",
+                ),
+                Param::choice("account", &["cash", "bank"], true, "cash or bank"),
+                Param::choice(
+                    "action",
+                    &["set", "add", "remove"],
+                    true,
+                    "set, add or remove",
+                ),
+                Param::new(
+                    "amount",
+                    ParamKind::Integer,
+                    true,
+                    "Whole dollars, 0 to 2147483647",
+                ),
+            ],
+            when: When::Console,
+            runs: Runs::Here,
+        },
+    ],
+};
 
 pub(super) fn players(shared: &Hub) {
     let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());

@@ -23,9 +23,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::{Server, resources::Assets};
+use crate::{Server, config::LICENSE_PREFIX, resources::Assets};
 
-const LICENSE_PREFIX: &str = "romevi_sk_";
+pub(crate) mod lease;
 /// Responses other than packages are small; packages are capped like portal uploads.
 const MAX_REPLY: u64 = 1 << 20;
 const MAX_PACKAGE: u64 = 64 << 20;
