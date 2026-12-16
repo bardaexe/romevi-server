@@ -229,8 +229,7 @@ def is_test_file(path: Path) -> bool:
         or name.endswith("_tests.rs")
         or name.endswith("_pins.rs")
         or "tests" in parts[:-1]
-        or "benches" in parts[:-1]
-        or "examples" in parts[:-1]
+        or parts[:1] in (("benches",), ("examples",))
     )
 
 
