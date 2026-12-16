@@ -50,7 +50,6 @@ discovery = "net/discovery"
 features = "world/features"
 launcher = "identity/launcher"
 moderation = "identity/moderation"
-money = "world/money"
 names = "identity/names"
 profiles = "portal/profiles"
 surface = "reference"
@@ -78,7 +77,6 @@ edges = [
     "config -> world/entities",
     "config -> world/gameui",
     "config -> world/money",
-    "console -> world/money",
     "identity -> app",
     "net -> app",
     "portal -> app",
@@ -89,7 +87,6 @@ edges = [
     "resources -> reference",
     "store -> identity",
     "world/entities -> world/streets",
-    "world/money -> app",
 ]
 forbidden = [
     "src/world/service.rs: SystemTime::now",

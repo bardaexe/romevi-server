@@ -223,7 +223,7 @@ pub const MAX_ENTITIES: usize = crate::world::entities::MAX_ENTITIES;
 /// What a shared-world setting is when nothing sets it, as the server reads it.
 pub fn world_setting_default(name: &str) -> Option<String> {
     let world = crate::world::Settings::from_convars(&Default::default());
-    let money = crate::money::Settings::from_convars(&Default::default());
+    let money = crate::world::money::Settings::from_convars(&Default::default());
     let seconds = |duration: std::time::Duration| duration.as_secs().to_string();
     Some(match name {
         "population_crowd" => world.crowd.to_string(),

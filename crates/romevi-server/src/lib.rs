@@ -31,7 +31,6 @@ pub mod discovery;
 mod features;
 mod launcher;
 mod moderation;
-mod money;
 pub mod names;
 pub mod portal;
 mod profiles;

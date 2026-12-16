@@ -4,7 +4,7 @@
 //! The server: how it is started ([`ServerOptions`]), bound, run and closed ([`Closer`]).
 use crate::{
     app::{Hub, Lobby},
-    auth, datagrams, money,
+    auth, datagrams,
     net::{accept::accept, connection::word, load::Load},
     world,
 };
@@ -165,7 +165,7 @@ impl Server {
         if self.shared.world.set(world).is_err() {
             anyhow::bail!("the shared world is already configured");
         }
-        let money = money::Store::open(path)?;
+        let money = crate::app::ops::money::Store::open(path)?;
         if self.shared.money.set(money).is_err() {
             anyhow::bail!("the money store is already configured");
         }

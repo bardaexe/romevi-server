@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The money methods, functions and hooks of `Player`, as resources use them: a real resource
-//! in the resource host, on a server whose money it changes (`crate::money`).
+//! in the resource host, on a server whose money it changes (`crate::world::money`).
 use super::super::host::Host;
-use crate::money::{Balances, Cause, Change, Proposal, Purse};
+use crate::world::money::{Balances, Cause, Change, Proposal, Purse};
 use romevi_script::ScriptPlayer;
 use serde_json::{Value, json};
 use std::{
@@ -107,7 +107,7 @@ fn seen(host: &mut Host) -> Vec<Vec<Value>> {
     super::super::tests::seen(host)
 }
 
-const LIMIT: i64 = crate::money::MAX;
+const LIMIT: i64 = crate::world::money::MAX;
 
 #[test]
 fn players_money_changes_by_method_within_its_limits() {
@@ -430,7 +430,7 @@ fn a_handler_may_refuse_a_change_the_game_made() {
     // A big gain is refused: the server's balance stays.
     let (allowed, settled) = propose(&mut host, Change::Add(Purse::Cash, 500), Cause::Gain);
     assert!(!allowed);
-    assert_eq!(settled, Err(crate::money::Refusal::Refused));
+    assert_eq!(settled, Err(crate::world::money::Refusal::Refused));
     assert_eq!(
         seen(&mut host),
         [
@@ -470,7 +470,7 @@ fn a_handler_may_refuse_a_change_the_game_made() {
     // One the server refuses anyway is not put to the resources.
     let (allowed, settled) = propose(&mut host, Change::Remove(Purse::Bank, 21), Cause::Spend);
     assert!(allowed);
-    assert_eq!(settled, Err(crate::money::Refusal::NotEnough));
+    assert_eq!(settled, Err(crate::world::money::Refusal::NotEnough));
     assert!(seen(&mut host).is_empty());
 }
 

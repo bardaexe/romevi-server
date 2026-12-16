@@ -128,7 +128,7 @@ enum Request {
     /// A game's street proposals.
     Street(Asked),
     /// A change a game made to its own money.
-    Money(crate::money::Proposal),
+    Money(crate::world::money::Proposal),
     /// A console line.
     Console(String),
     /// Stop every resource, then answer.
@@ -213,8 +213,8 @@ impl Service {
     )]
     pub(crate) fn money(
         &self,
-        proposal: crate::money::Proposal,
-    ) -> Result<(), crate::money::Proposal> {
+        proposal: crate::world::money::Proposal,
+    ) -> Result<(), crate::world::money::Proposal> {
         self.0
             .try_send(Request::Money(proposal))
             .map_err(|error| match error {

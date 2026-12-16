@@ -1571,7 +1571,7 @@ impl Host {
         );
         let args: Vec<&str> = command.split_whitespace().skip(1).collect();
         info!("command", "{by} ran {command}");
-        let answer = crate::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
+        let answer = crate::app::ops::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
         self.reply(source, &answer);
     }
 
@@ -1764,7 +1764,7 @@ impl Host {
 
     /// The balances that changed since the last turn, each with the player of its account. A
     /// change to an account nobody here plays is not heard.
-    fn money_changes(&self) -> Vec<(u64, crate::money::Changed)> {
+    fn money_changes(&self) -> Vec<(u64, crate::world::money::Changed)> {
         let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
             return Vec::new();
         };
@@ -1785,7 +1785,7 @@ impl Host {
     /// Put a change a player's game made to its own money to the resources
     /// (`Player.OnMoneyChanging`, once for each balance it changes): whether they allowed it.
     /// One the server would refuse anyway is not put to them.
-    pub(super) fn money_asked(&mut self, proposal: &crate::money::Proposal) -> bool {
+    pub(super) fn money_asked(&mut self, proposal: &crate::world::money::Proposal) -> bool {
         let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
             return true;
         };

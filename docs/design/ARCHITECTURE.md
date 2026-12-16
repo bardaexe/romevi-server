@@ -335,3 +335,10 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/ui.rs`: `OpenDialog`, `Registry::{ask, answered, close_dialog}` | `src/world/gameui/dialogs.rs` |
 | `romevi-server/src/ui.rs`: `Registry::{notify, clear_notices, objective}` | `src/world/gameui/notices.rs` |
 | `romevi-server/src/ui/tests.rs` | `src/world/gameui/tests.rs` |
+| `romevi-server/src/money.rs`: module documentation, `MAX`, `account_key`, `Proposal`, `dollars` | `src/world/money/mod.rs` |
+| `romevi-server/src/money.rs`: `Purse`, `Cause`, `Balances`, `Change`, `Refusal`, `Changed` | `src/world/money/balances.rs` |
+| `romevi-server/src/money.rs`: `Settings` | `src/world/money/settings.rs` |
+| `romevi-server/src/money.rs`: `WAITING`, `now`, `Store`, `insert`, `storage` | `src/app/ops/money/store.rs` |
+| `romevi-server/src/money.rs`: the `impl Hub` (`money`, `money_settings`, `money_seen`, `money_proposed`, `settle_money`) | `src/app/ops/money/mod.rs` |
+| `romevi-server/src/money.rs`: `command` | `src/app/ops/money/command.rs` |
+| `romevi-server/src/money/tests.rs` | `src/app/ops/money/tests.rs` |

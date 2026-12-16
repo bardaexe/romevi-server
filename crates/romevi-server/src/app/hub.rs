@@ -4,7 +4,7 @@
 //! What every thread of the server shares ([`Hub`]), and who is asking ([`Requester`]).
 use crate::{
     app::{Lobby, Seat, catalog},
-    auth, features, launcher, moderation, money,
+    auth, features, launcher, moderation,
     net::{connection::Links, load::Load},
     profiles, resources, voice,
     world::{self, blasts, fights},
@@ -32,7 +32,7 @@ pub(crate) struct Hub {
     /// The world database, once set.
     pub(crate) world: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
-    pub(crate) money: std::sync::OnceLock<money::Store>,
+    pub(crate) money: std::sync::OnceLock<crate::app::ops::money::Store>,
     /// Every seat needs a live launcher lease. Never turned off once on.
     pub(crate) require_launcher: AtomicBool,
     /// The launchers' leases.

@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The money store, its rules and the console's `money`, against real databases.
-use super::*;
+use super::{Store, command};
+use crate::world::money::*;
+use rusqlite::{Connection, params};
+use std::collections::BTreeMap;
 use std::{
     path::PathBuf,
     sync::{Arc, Barrier},

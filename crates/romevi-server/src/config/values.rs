@@ -173,14 +173,14 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
     ("real_estate", Takes::Switch),
     ("activities", Takes::Switch),
     ("world_events", Takes::Switch),
-    // Money (`crate::money`): what a new account starts with, and whether the game's own counts.
+    // Money (`world::money`): what a new account starts with, and whether the game's own counts.
     (
         "money_start_cash",
-        Takes::Whole(0, crate::money::MAX as u64, ""),
+        Takes::Whole(0, crate::world::money::MAX as u64, ""),
     ),
     (
         "money_start_bank",
-        Takes::Whole(0, crate::money::MAX as u64, ""),
+        Takes::Whole(0, crate::world::money::MAX as u64, ""),
     ),
     ("money_from_game", Takes::Switch),
     (
