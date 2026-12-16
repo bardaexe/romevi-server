@@ -8,10 +8,11 @@
 //! (`POST /api/v1/game/profiles`). The portal answers from the player's decisions for this
 //! server; for a field the player has not decided, it opens a request the player is asked about.
 //! The request's id goes to the player's launcher in the lease's answers (`profile_asks`,
-//! launcher.rs); the launcher reads the request from the portal, shows it, and the game shows it
-//! too; the player's answer goes from the launcher to the portal. Here the portal is asked every
-//! [`POLL_EVERY`] how the open requests stand (`POST /api/v1/game/profiles/poll`), and each is
-//! answered once the portal says it is settled: answered, or expired after two minutes.
+//! identity/launcher); the launcher reads the request from the portal, shows it, and the game
+//! shows it too; the player's answer goes from the launcher to the portal. Here the portal is
+//! asked every [`POLL_EVERY`] how the open requests stand (`POST /api/v1/game/profiles/poll`),
+//! and each is answered once the portal says it is settled: answered, or expired after two
+//! minutes.
 //!
 //! What cannot be asked is answered at once with every field refused: no portal (no license), a
 //! player without an account, or the portal's refusal. A launcher that did not say on its lease
@@ -398,8 +399,8 @@ impl Portal {
 }
 
 impl Server {
-    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (crate::portal::profiles), on a
-    /// worker of their own until this server is dropped.
+    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (this module), on a worker
+    /// of their own until this server is dropped.
     pub(crate) fn ask_profiles_of(&self, portal: Arc<Portal>) -> std::io::Result<()> {
         self.shared.profiles.go_online();
         let weak = Arc::downgrade(&self.shared);

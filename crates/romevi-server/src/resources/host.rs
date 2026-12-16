@@ -1259,7 +1259,7 @@ impl Host {
             self.enqueue(player, event);
         }
     }
-    /// Hands the players' Discord presence to the launcher leases (launcher.rs), when it changed.
+    /// Hands the players' Discord presence to the launcher leases (identity/launcher) on change.
     fn publish_presence(&mut self) {
         let now: BTreeMap<u64, serde_json::Value> = self
             .players

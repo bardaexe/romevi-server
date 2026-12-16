@@ -160,7 +160,7 @@ impl Store {
         bytes.try_into().map_err(|_| anyhow!("server key length"))
     }
 
-    /// The portal's keys as `auth/portal.rs` kept them, if it did.
+    /// The portal's keys as `identity/auth/portal.rs` kept them, if it did.
     pub fn portal_keys(&self) -> anyhow::Result<Option<Vec<u8>>> {
         self.meta(PORTAL_KEYS)
     }
