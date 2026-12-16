@@ -11,7 +11,7 @@ use crate::{
     model::{self, Api},
 };
 use romevi_script::CommandSpec;
-use romevi_server::reference::{self as server, Takes};
+use romevi_server::reference::{self, Takes};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn assemble(
@@ -168,7 +168,7 @@ pub(super) fn assemble(
     Ok(Api {
         schema_version: model::SCHEMA_VERSION,
         generated_by: "cargo run -p romevi-api",
-        protocol: server::PROTOCOL.to_owned(),
+        protocol: reference::PROTOCOL.to_owned(),
         game_build: facts.game_build.clone(),
         id_kinds: id_kinds(),
         counts,
@@ -357,7 +357,7 @@ fn commands(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<mod
                 ));
             }
             if doc.check {
-                let checked = server::check_config_line(&doc.example);
+                let checked = reference::check_config_line(&doc.example);
                 match (doc.status.as_str(), checked) {
                     ("refused", Ok(())) => problems.add(format!(
                         "{}: `{}` is said to be refused, but server.cfg takes `{}`",

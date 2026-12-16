@@ -34,7 +34,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-api/src/classes/check.rs"
 what = "fn check_classes"
-size = 141
+size = 139
 reason = "today"
 
 [[exception]]
@@ -64,7 +64,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-api/src/example_check/lex.rs"
 what = "fn lex"
-size = 88
+size = 84
 reason = "today"
 
 [[exception]]

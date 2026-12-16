@@ -10,7 +10,10 @@ impl<'a, 'r> Check<'a, 'r> {
     pub(super) fn native_global(&mut self, at: usize) {
         let domain = self.tokens[at].text.clone();
         let named = self.tokens.get(at + 1).is_some_and(|t| t.sym("."))
-            && self.tokens.get(at + 2).is_some_and(|t| t.kind == Tk::Name);
+            && self
+                .tokens
+                .get(at + 2)
+                .is_some_and(|t| t.kind == TokenKind::Name);
         if !self.ingame[at] {
             let name = if named {
                 self.tokens[at + 2].text.clone()
@@ -50,7 +53,10 @@ impl<'a, 'r> Check<'a, 'r> {
         let mut j = at + 1;
         let field = |j: usize| {
             self.tokens.get(j).is_some_and(|t| t.sym("."))
-                && self.tokens.get(j + 1).is_some_and(|t| t.kind == Tk::Name)
+                && self
+                    .tokens
+                    .get(j + 1)
+                    .is_some_and(|t| t.kind == TokenKind::Name)
         };
         if field(j) && self.tokens[j + 1].text == "Await" {
             self.taken.insert(j + 1);
@@ -141,7 +147,7 @@ impl<'a, 'r> Check<'a, 'r> {
             return;
         }
         for (param, (start, end)) in native.params.iter().zip(args) {
-            if end == start + 1 && self.tokens[start].kind == Tk::Str {
+            if end == start + 1 && self.tokens[start].kind == TokenKind::Str {
                 let kind = name_kind(&param.name, &param.kind, &name);
                 let text = self.tokens[start].text.clone();
                 self.string(start, &text, kind);
