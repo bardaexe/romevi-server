@@ -61,7 +61,6 @@ crates = [
 edges = [
     "identity -> app",
     "net -> app",
-    "portal -> resources",
     "resources -> app",
     "resources -> console",
     "store -> identity",
