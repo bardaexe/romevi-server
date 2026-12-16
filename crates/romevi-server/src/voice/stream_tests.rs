@@ -4,7 +4,7 @@
 //! The voice stream's refusals, over in-memory streams of one connection.
 use std::{sync::Arc, thread};
 
-use crate::{Link, Server, ServerOptions};
+use crate::{Server, ServerOptions, net::Link};
 use romevi_session::{
     Error, PLAYER_ROLE, VERSION, Wire,
     memory::{self, Pipe},

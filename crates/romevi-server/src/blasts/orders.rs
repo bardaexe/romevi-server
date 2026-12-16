@@ -40,9 +40,9 @@ use serde_json::{Value, json};
 use super::{
     Book, EXPLOSION_RANGE, FIRE_RANGE, MAX_CLAIM_SCALE, PROJECTILE_RANGE, distance, path_distance,
 };
+use crate::app::{Hub, Lobby, Requester};
 use crate::fights::{self, Death};
 use crate::referee::{self, Decisions};
-use crate::{Hub, Lobby, Requester};
 
 pub(crate) const EXPLOSION: &str = "romevi:explosion";
 pub(crate) const PROJECTILE: &str = "romevi:projectile";

@@ -31,10 +31,10 @@ use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
 use serde_json::json;
 
+use crate::app::{Hub, Lobby, Requester};
 use crate::driving::Pending;
 use crate::entities::{self, Refusal};
 use crate::referee::Decisions;
-use crate::{Hub, Lobby, Requester};
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
 const PICKUP: &str = "romevi:pickup";

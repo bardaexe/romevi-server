@@ -44,7 +44,7 @@ fn a_taken_pickup_is_hidden_then_comes_back_after_its_time() {
     let mut decisions = Decisions::default();
     taken(&mut lobby, PlayerId::new(1), pickup, now, &mut decisions);
     assert_eq!(decisions.resources.len(), 1, "resources hear who took it");
-    let hidden = |lobby: &crate::Lobby| {
+    let hidden = |lobby: &crate::app::Lobby| {
         lobby
             .entities
             .get(pickup)

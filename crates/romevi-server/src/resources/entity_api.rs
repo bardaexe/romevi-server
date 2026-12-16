@@ -27,7 +27,7 @@ use romevi_session::entity::{
 use romevi_session::resource::Event;
 use serde_json::{Value as Json, json};
 
-use crate::Hub;
+use crate::app::Hub;
 use crate::entities::{self, Entity, Orphan, Refusal};
 
 /// The server, while it runs.

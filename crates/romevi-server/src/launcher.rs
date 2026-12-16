@@ -21,7 +21,7 @@ use romevi_quic::Close;
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use serde_json::{Value, json};
 
-use crate::Hub;
+use crate::app::Hub;
 
 /// How long a lease holds after it opened or was last renewed (the launcher pings every 2 s).
 const LIFE: Duration = Duration::from_secs(8);
@@ -329,7 +329,7 @@ impl Hub {
         };
         if profile.is_none() {
             let key = request["key"].as_str().unwrap_or_default();
-            if self.key.is_empty() || !crate::key_matches(&self.key, key) {
+            if self.key.is_empty() || !crate::token::key_matches(&self.key, key) {
                 return Err(Error::Launcher);
             }
         }

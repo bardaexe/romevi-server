@@ -1,0 +1,8 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The world's rules. For now: what is decided for the players' push streams (`decisions`) and
+//! the world as its database keeps it (`service`).
+pub(crate) mod decisions;
+pub(crate) mod service;
+pub(crate) use service::{Service, Settings, now};

@@ -41,9 +41,9 @@ use romevi_session::entity::EntityId;
 use romevi_session::resource::Event;
 use serde_json::json;
 
+use crate::app::{Hub, Lobby};
 use crate::entities::{Happening, Refusal, Removal};
 use crate::referee::Decisions;
-use crate::{Hub, Lobby};
 
 /// How long a bucket nobody is in stays open, unless the owner sets
 /// `routing_bucket_idle_seconds`.
@@ -423,7 +423,7 @@ impl Hub {
         if let Ok(streams) = self.streams.lock() {
             for player in players {
                 if let Some((_, stream)) = streams.get(&player) {
-                    let _ = stream.send(crate::resources::Outgoing::World);
+                    let _ = stream.send(crate::world::decisions::Outgoing::World);
                 }
             }
         }

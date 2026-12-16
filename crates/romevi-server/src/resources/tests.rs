@@ -1996,7 +1996,7 @@ fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
     .encode(None);
     shared
         .sync(
-            &crate::Requester {
+            &crate::app::Requester {
                 id,
                 connection: member.connection,
             },

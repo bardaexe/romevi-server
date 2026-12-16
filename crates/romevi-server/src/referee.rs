@@ -38,9 +38,9 @@ use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
 use serde_json::json;
 
+use crate::app::{Hub, Requester};
 use crate::fights::{self, Death, Fighter, Refusal, Shot};
-use crate::resources::Outgoing;
-use crate::{Hub, Requester};
+use crate::world::decisions::Outgoing;
 
 pub(crate) const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";
@@ -120,7 +120,7 @@ impl Hub {
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             let epoch = lobby.world_epoch;
-            let in_world = |lobby: &crate::Lobby, id: PlayerId| {
+            let in_world = |lobby: &crate::app::Lobby, id: PlayerId| {
                 lobby.seats.get(&id).is_some_and(|seat| {
                     seat.left.is_none()
                         && seat.loaded == Some(epoch)
@@ -131,7 +131,7 @@ impl Hub {
                 None => None,
                 Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
             };
-            let crate::Lobby {
+            let crate::app::Lobby {
                 seats, entities, ..
             } = &mut *lobby;
             let seat = seats
@@ -359,7 +359,11 @@ impl Hub {
 }
 
 /// Who is told about `target`: its own game, `other`'s, and every game that has it in view.
-pub(crate) fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) -> Vec<PlayerId> {
+pub(crate) fn watchers(
+    lobby: &crate::app::Lobby,
+    target: PlayerId,
+    other: PlayerId,
+) -> Vec<PlayerId> {
     let mut watchers = vec![target, other];
     watchers.extend(
         lobby
@@ -691,7 +695,7 @@ mod tests {
         }
         let member = {
             let lobby = server.shared.lobby.lock().unwrap();
-            crate::Requester {
+            crate::app::Requester {
                 id: shooter.player_id,
                 connection: lobby.seats[&shooter.player_id].connection,
             }

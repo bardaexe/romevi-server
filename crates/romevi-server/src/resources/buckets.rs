@@ -10,7 +10,7 @@ use std::sync::Weak;
 use romevi_script::mlua::{self, Lua};
 use romevi_session::PlayerId;
 
-use crate::Hub;
+use crate::app::Hub;
 use crate::buckets::Lockdown;
 
 use super::entity_api::{entity, server};

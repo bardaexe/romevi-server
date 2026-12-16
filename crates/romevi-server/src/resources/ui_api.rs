@@ -19,7 +19,7 @@ use romevi_session::entity::EntityId;
 use romevi_session::ui::{Row, Target};
 use serde::Deserialize;
 
-use crate::Hub;
+use crate::app::Hub;
 use crate::ui::{Anchor, EntityView, PlayerView, Refused, Registry, Spec, View};
 
 /// The registry and the players as it last saw them.

@@ -9,10 +9,10 @@
 //! `Command.Register`, whose options (help, params, flags) tell completion and `help` their
 //! arguments.
 use crate::{
-    Hub,
+    app::Hub,
     log::{self, Level},
 };
-use romevi_script::{CommandInfo, CommandOption, CommandParam, CommandSpec, ParamKind, ace};
+use romevi_script::{CommandOption, CommandParam, CommandSpec, ParamKind, ace};
 use std::{
     io::{BufRead, IsTerminal},
     path::PathBuf,
@@ -21,31 +21,7 @@ use std::{
 
 mod editor;
 
-/// Resources and their commands, as the resource worker last published them.
-#[derive(Clone, Default)]
-pub struct Catalog {
-    pub resources: Vec<ResourceState>,
-    /// Category folders (`[core]`) in the resources folder; `ensure [core]` runs what is inside.
-    pub categories: Vec<String>,
-    pub commands: Vec<CommandInfo>,
-}
-
-#[derive(Clone, Debug)]
-pub struct ResourceState {
-    pub name: String,
-    pub state: State,
-    /// An asset from the portal, not a folder.
-    pub from_portal: bool,
-    /// The category folders it is in (`[core]/[jobs]`), if any.
-    pub category: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum State {
-    Running,
-    Stopped,
-    Failed(String),
-}
+pub use crate::app::catalog::{Catalog, ResourceState, State};
 
 /// Closes the server (the `quit` command, Ctrl+C twice, Ctrl+D): given why.
 pub type Quit = Arc<dyn Fn(&str) + Send + Sync>;

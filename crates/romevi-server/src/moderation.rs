@@ -14,7 +14,7 @@ use anyhow::bail;
 use romevi_quic::Close;
 use romevi_session::{Error, PlayerId};
 
-use crate::{Hub, accounts::moderation::Reason};
+use crate::{accounts::moderation::Reason, app::Hub};
 
 /// Why a seat was taken.
 #[derive(Clone, Copy)]
@@ -264,7 +264,7 @@ impl Hub {
 }
 
 /// The seat of `player`, if `connection` still holds it.
-fn held(lobby: &crate::Lobby, player: u64, connection: u64) -> Option<&crate::Seat> {
+fn held(lobby: &crate::app::Lobby, player: u64, connection: u64) -> Option<&crate::app::Seat> {
     let seat = lobby.seats.get(&PlayerId::new(player))?;
     (seat.left.is_none() && seat.connection == connection).then_some(seat)
 }

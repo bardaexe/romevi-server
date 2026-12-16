@@ -9,7 +9,7 @@ use std::{
     time::Instant,
 };
 
-use crate::{Hub, Link, Server};
+use crate::{Server, app::Hub, net::Link};
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use romevi_voice::VoiceError;
 

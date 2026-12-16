@@ -6,7 +6,7 @@
 //! a grey hint of what the command takes next (→ accepts the rest of a command's name), the
 //! command word green when known and red when not, and the lines typed before (↑, Ctrl+R).
 use super::{Flow, Quit, builtin, command_names, execute, spec_of};
-use crate::{Hub, log};
+use crate::{app::Hub, log};
 use nu_ansi_term::{Color as Ansi, Style};
 use reedline::{
     Completer, CompletionResult, DescriptionMode, Emacs, ExternalPrinter, FileBackedHistory,

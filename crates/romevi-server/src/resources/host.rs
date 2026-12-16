@@ -5,6 +5,7 @@ use super::{
     catalog::{self, Bundle},
     entry, players, storage,
 };
+pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer, ace};
 use romevi_session::{
     Error, FRAME_LIMIT,
@@ -18,16 +19,6 @@ use std::{
     sync::{Arc, mpsc},
     time::{Duration, Instant},
 };
-/// What a player's push stream sends next (`LISTEN`).
-pub(crate) enum Outgoing {
-    /// Event tokens, oldest first, as many as fit in one frame.
-    Events(Vec<String>),
-    /// Packets, one a line, at most `packet::MAX_PACKET` bytes.
-    Packets(Vec<u8>),
-    /// The player's world changed (their routing bucket, or its time, weather or population):
-    /// the stream sends `romevi:world` again (`crate::buckets`).
-    World,
-}
 
 /// To a player: a resource moved them to `[x, y, z]`.
 const TELEPORT: &str = "romevi:teleport";
@@ -42,7 +33,7 @@ const EVENTS: &str = "EVENTS";
 /// resources. Used on the resource service's thread only (and by tests).
 pub(super) struct Host {
     /// The server; none in tests without one.
-    world: Option<std::sync::Weak<crate::Hub>>,
+    world: Option<std::sync::Weak<crate::app::Hub>>,
     /// Spawns waiting for their games.
     entries: entry::Entries,
     /// What the world is asked to do, until [`Host::outgoing`] hands it over.
@@ -115,7 +106,7 @@ impl Host {
         root: PathBuf,
         database: PathBuf,
         starts: Vec<String>,
-        world: Option<std::sync::Weak<crate::Hub>>,
+        world: Option<std::sync::Weak<crate::app::Hub>>,
     ) -> anyhow::Result<Self> {
         Self::with_assets(root, database, starts, catalog::Assets::new(), world)
     }
@@ -128,7 +119,7 @@ impl Host {
         database: PathBuf,
         starts: Vec<String>,
         assets: catalog::Assets,
-        world: Option<std::sync::Weak<crate::Hub>>,
+        world: Option<std::sync::Weak<crate::app::Hub>>,
     ) -> anyhow::Result<Self> {
         warn_duplicates(&root);
         let loaded = catalog::load_with_assets(&root, &starts, &assets);

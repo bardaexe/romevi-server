@@ -18,7 +18,7 @@
 //!   loot) is first put to `Player.OnMoneyChanging`, which may refuse it.
 //! - **The console's `money`** ([`command`]) shows and changes a connected player's balances;
 //!   players allowed `command.money` may run it too.
-use crate::Hub;
+use crate::app::Hub;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::{
     collections::{BTreeMap, VecDeque},

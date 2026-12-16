@@ -3,7 +3,7 @@
 
 //! What this server says about itself (`PUBLIC 1`: public facts only, plus its portal id once
 //! the license lease named it). The portal runs the server list.
-use crate::{Hub, Server};
+use crate::{Server, app::Hub};
 use romevi_session::{
     Error,
     discovery::{self, Info},

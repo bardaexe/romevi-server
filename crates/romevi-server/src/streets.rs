@@ -56,9 +56,9 @@ use romevi_session::resource::Event;
 use romevi_session::{DRIVER, Error, MAX_SEAT, PlayerId};
 use serde_json::json;
 
+use crate::app::{Hub, Requester};
 use crate::entities::{self, CELL, Happening, Origin, Presence, Refusal, Registry};
 use crate::referee::Decisions;
-use crate::{Hub, Requester};
 
 /// A player's game populates the cells within this (from the player to the cell's nearest
 /// point).

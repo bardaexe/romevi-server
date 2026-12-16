@@ -1,0 +1,244 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What every thread of the server shares ([`Hub`]), and who is asking ([`Requester`]).
+use crate::{
+    app::{Lobby, Seat, catalog},
+    auth, blasts, features, fights, launcher, moderation, money,
+    net::{connection::Links, load::Load},
+    npcs, profiles, resources, voice, world,
+};
+use romevi_quic::{Close, Endpoint, Fingerprint};
+use romevi_session::{FREE_ROAM_WITHIN, PlayerId};
+use std::{
+    collections::BTreeMap,
+    net::SocketAddr,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    time::Instant,
+};
+
+/// What every thread of the server shares.
+pub(crate) struct Hub {
+    /// The name players see; the console may change it.
+    pub(crate) public_name: std::sync::RwLock<Option<String>>,
+    /// The server's id on the portal, from its license lease.
+    pub(crate) portal_id: std::sync::RwLock<Option<String>>,
+    /// Players sign in with portal accounts, and there is no join key.
+    pub(crate) account_only: AtomicBool,
+    /// The world database, once set.
+    pub(crate) world: std::sync::OnceLock<world::Service>,
+    /// The players' money, once set.
+    pub(crate) money: std::sync::OnceLock<money::Store>,
+    /// Every seat needs a live launcher lease. Never turned off once on.
+    pub(crate) require_launcher: AtomicBool,
+    /// The launchers' leases.
+    pub(crate) launchers: launcher::Registry,
+    /// Why a connection's seat was taken, told on its next request.
+    pub(crate) removals: moderation::Pending,
+    /// Player slots now; the console may change it.
+    pub(crate) capacity: AtomicUsize,
+    /// The most slots the license allows.
+    pub(crate) slot_limit: AtomicUsize,
+    /// What the syncs cost.
+    pub(crate) load: Load,
+    /// The join key; empty on account servers and open servers.
+    pub(crate) key: String,
+    /// The QUIC endpoint.
+    pub(crate) endpoint: Endpoint,
+    /// The server's key: its certificate's fingerprint.
+    pub(crate) server_key: Fingerprint,
+    /// The connections that hold seats.
+    pub(crate) links: Mutex<Links>,
+    /// Streams being served now.
+    pub(crate) stream_workers: AtomicUsize,
+    /// The lobby. Its lock may be held while taking the links', the launchers', a viewer's or
+    /// the removals' lock, never the other way round.
+    pub(crate) lobby: Mutex<Lobby>,
+    /// Profiles and sign-in, once set.
+    pub(crate) accounts: std::sync::OnceLock<auth::Auth>,
+    /// The resources, once set.
+    pub(crate) resources: std::sync::OnceLock<resources::Service>,
+    /// The voice relay, once set.
+    pub(crate) voice: std::sync::OnceLock<Mutex<voice::Relay>>,
+    /// ACEs, principals and the owner.
+    pub(crate) permissions: romevi_script::ace::Aces,
+    /// What the console lists and completes.
+    pub(crate) console: std::sync::RwLock<catalog::Catalog>,
+    /// The server variables.
+    pub(crate) convars: romevi_script::Convars,
+    /// The folder server.cfg is in.
+    pub(crate) config_directory: std::sync::OnceLock<std::path::PathBuf>,
+    /// The Discord presence resources set, by player.
+    pub(crate) presence: Mutex<BTreeMap<u64, serde_json::Value>>,
+    /// The scripts' profile calls to the portal.
+    pub(crate) profiles: profiles::Broker,
+    /// The running pages' files by hash: what `BLOB` serves.
+    pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// The resources' fight rules.
+    pub(crate) rules: Mutex<fights::Rules>,
+    /// Explosions, projectiles and fires.
+    pub(crate) blasts: Mutex<blasts::Book>,
+    /// The relationship groups.
+    pub(crate) relations: Mutex<npcs::Relations>,
+    /// Models kept out of the streets, by resource.
+    pub(crate) street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
+    /// Each player's push stream channel, with the number of the connection it belongs to.
+    pub(crate) streams:
+        Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
+    /// When the server started: the origin of its clock.
+    pub(crate) started: Instant,
+    /// The address the endpoint is bound to.
+    pub(crate) address: SocketAddr,
+}
+
+/// Who is asking (a datagram, a packet, a files request), without owning the seat.
+pub(crate) struct Requester {
+    pub(crate) id: PlayerId,
+    /// The number of the connection the request came on.
+    pub(crate) connection: u64,
+}
+
+impl Hub {
+    /// The player's principals: `player.<id>` and their identifiers
+    /// (`identifier.account:<portal account>`, `identifier.romevi:<profile>`), in the order
+    /// `player:GetIdentifiers()` gives them.
+    pub(crate) fn principals(&self, id: PlayerId, seat: &Seat) -> Vec<String> {
+        let mut list = vec![format!("player.{}", id.get())];
+        if let Some(account) = &seat.account {
+            list.push(format!("identifier.account:{account}"));
+        }
+        if let Some(profile) = seat.profile {
+            list.push(format!("identifier.romevi:{profile}"));
+        }
+        list
+    }
+
+    /// The player is in `group.admin`: the server's owner, or made a member of it.
+    pub(crate) fn is_admin(&self, id: PlayerId, seat: &Seat) -> bool {
+        self.permissions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .member(&self.principals(id, seat), romevi_script::ace::ADMINS)
+    }
+
+    /// A script's `GetPlayerProfile` call for `player`: their portal account, and whether their
+    /// launcher shows prompts, go with it to the portal (profiles.rs).
+    pub(crate) fn profile_call(&self, player: u64, id: u64, fields: Vec<String>) {
+        let (account, lease) = self
+            .lobby
+            .lock()
+            .ok()
+            .and_then(|lobby| {
+                let seat = lobby.seats.get(&PlayerId::new(player))?;
+                Some((seat.account.clone(), seat.launcher.clone()))
+            })
+            .unwrap_or_default();
+        let prompt = lease.is_some_and(|token| self.launchers.prompts(&token));
+        self.profiles.ask(profiles::Call {
+            player,
+            id,
+            fields,
+            account,
+            prompt,
+        });
+    }
+
+    /// The portal accounts of the players connected now, each once.
+    pub(crate) fn playing_accounts(&self) -> Vec<String> {
+        let Ok(lobby) = self.lobby.lock() else {
+            return Vec::new();
+        };
+        let accounts: std::collections::BTreeSet<String> = lobby
+            .seats
+            .values()
+            .filter(|seat| seat.left.is_none() && seat.connection != 0)
+            .filter_map(|seat| seat.account.clone())
+            .collect();
+        accounts.into_iter().collect()
+    }
+
+    /// Whether a player enters the world only once a resource spawned them: on an account
+    /// server, and on any server running resources.
+    pub(crate) fn requires_spawn(&self) -> bool {
+        self.account_only.load(Ordering::Acquire) || self.resources.get().is_some()
+    }
+
+    /// Every seat needs a live launcher lease.
+    pub(crate) fn requires_launcher(&self) -> bool {
+        self.require_launcher.load(Ordering::Acquire)
+    }
+
+    /// The seat's launcher lease is live (and was opened for its profile).
+    pub(crate) fn lease_live(&self, seat: &Seat) -> bool {
+        seat.launcher
+            .as_deref()
+            .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+    }
+
+    /// Free what should not be kept any more: seats past their grace time, games that never
+    /// reached free roam, and (when the launcher is required) seats without a live lease.
+    /// Called with the lobby's lock held, before seats are looked at.
+    pub(crate) fn expire_lobby(&self, lobby: &mut Lobby) {
+        let now = Instant::now();
+        lobby.expire(now);
+        let stuck: Vec<(PlayerId, u64)> = lobby
+            .seats
+            .iter()
+            .filter(|(_, seat)| {
+                seat.left.is_none()
+                    && seat.loaded.is_none()
+                    && now.saturating_duration_since(seat.waiting) >= FREE_ROAM_WITHIN
+            })
+            .map(|(id, seat)| (*id, seat.connection))
+            .collect();
+        for (id, connection) in stuck {
+            warn!(
+                "player",
+                "{} did not reach free roam within {} minutes: removed (player {})",
+                lobby.name(id),
+                FREE_ROAM_WITHIN.as_secs() / 60,
+                id.get()
+            );
+            self.removals.remove(connection, moderation::Removal::Story);
+            self.hang_up(connection, Close::Story);
+            lobby.remove(id);
+        }
+        if self.requires_launcher() {
+            let unleased: Vec<(PlayerId, u64)> = lobby
+                .seats
+                .iter()
+                .filter(|(_, seat)| !self.lease_live(seat))
+                .map(|(id, seat)| (*id, seat.connection))
+                .collect();
+            for (id, connection) in unleased {
+                info!(
+                    "player",
+                    "{} (player {}) left: their launcher closed",
+                    lobby.name(id),
+                    id.get()
+                );
+                self.hang_up(connection, Close::Launcher);
+                lobby.remove(id);
+            }
+        }
+    }
+
+    /// What the owner set for every game (population, telemetry), from the convars.
+    pub(crate) fn world_settings(&self) -> world::Settings {
+        self.convars
+            .read()
+            .map(|convars| world::Settings::from_convars(&convars))
+            .unwrap_or_else(|_| world::Settings::from_convars(&Default::default()))
+    }
+
+    /// What exists in every game (the map, the places), from the convars.
+    pub(crate) fn features(&self) -> features::Features {
+        self.convars
+            .read()
+            .map(|convars| features::Features::from_convars(&convars))
+            .unwrap_or_default()
+    }
+}

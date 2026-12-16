@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::{Hub, Server};
+use crate::{Server, app::Hub};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
 use std::{
@@ -612,7 +612,7 @@ fn apply(server: &Hub, host: &mut host::Host) {
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A
 /// player not yet in the world is put there.
 fn enter(
-    lobby: &mut crate::Lobby,
+    lobby: &mut crate::app::Lobby,
     player: u64,
     connection: u64,
     prepared: &entry::Prepared,
@@ -660,7 +660,7 @@ fn publish(server: &Hub, host: &host::Host) {
 
 /// The players as resources see them: every lobby player whose seat is held, in the lobby's
 /// order.
-fn script_players(server: &Hub, lobby: &crate::Lobby) -> Vec<ScriptPlayer> {
+fn script_players(server: &Hub, lobby: &crate::app::Lobby) -> Vec<ScriptPlayer> {
     lobby
         .players
         .iter()

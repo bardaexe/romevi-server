@@ -5,7 +5,7 @@
 //! endpoint, answers a game's sync ([`Hub::sync`]) and sends the view back in up to nine
 //! parts. The connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS
 //! authenticates every datagram and QUIC stops replays, so only the sequence is checked here.
-use crate::{Hub, Requester};
+use crate::app::{Hub, Requester};
 use romevi_session::{
     Error,
     datagram::{self, Packet},
@@ -15,6 +15,10 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+/// The largest sync a game sends: a full sample, its header and its reports.
+const MAX_SYNC: usize = 64
+    + romevi_session::state::MAX_ENTRY
+    + romevi_session::state::MAX_REPORTS * romevi_session::state::MAX_REPORT_BYTES;
 /// The least time between two syncs of one seat.
 const GAP: Duration = Duration::from_millis(50);
 /// How long the state thread waits for a datagram before it looks whether the server is gone.
@@ -111,7 +115,7 @@ impl Hub {
             || packet.count != 1
             || packet.part != 0
             || packet.payload.is_empty()
-            || packet.payload.len() > crate::MAX_SYNC
+            || packet.payload.len() > MAX_SYNC
         {
             return Err(Error::BadFrame);
         }

@@ -216,4 +216,23 @@ Filled in as code moves; parked branches are ported by it.
 
 | Old | New |
 |---|---|
-| (nothing moved yet) | |
+| `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
+| `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
+| `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |
+| `romevi-server/src/lib.rs`: `Lobby`, `Seat`, `Handover`, `GRACE` | `src/app/lobby.rs` (to `src/world/roster.rs` once the seat's connection side is split off) |
+| `romevi-server/src/lib.rs`: `clock`, `sync`, `answer_sync` | `src/app/ops/sync.rs` |
+| `romevi-server/src/lib.rs`: `accept` | `src/net/accept.rs` |
+| `romevi-server/src/lib.rs`: `Link`, `Links`, `word`, `StreamSlot`, `serve_connection`, `ordinary_end`, `keep_gap`, `refusal`, `MAX_STREAM_WORKERS`, `MIN_REQUEST_GAP`, `bind`, `unbind`, `hang_up`, `seat_of`, `serve_wire`, `serve_stream`, `authenticate` | `src/net/connection.rs` |
+| `romevi-server/src/lib.rs`: `Member`, `serve_session`, `unspelled` | `src/net/control/mod.rs` |
+| `romevi-server/src/lib.rs`: `signed_in`, `join` | `src/net/control/join.rs` |
+| `romevi-server/src/lib.rs`: `resume`, `resume_token`, `seat_by_token` | `src/net/control/resume.rs` |
+| `romevi-server/src/lib.rs`: `serve_requests`, `take_push`, `holds_seat`, `request`, `acts_for`, `request_for`, `state`, `encode_state`, `own_packet` | `src/net/control/requests.rs` |
+| `romevi-server/src/lib.rs`: `serve_listen`, `serve_pushes`, `push_world`, `WorldSent`, `CLOCK_EVERY` | `src/net/push.rs` |
+| `romevi-server/src/lib.rs`: `serve_files`, `files_request`, `blob`, `FilesAnswer`, `FilesOpen` | `src/net/files.rs` |
+| `romevi-server/src/lib.rs`: `Load` | `src/net/load.rs` |
+| `romevi-server/src/lib.rs`: `MAX_SYNC` | `src/datagrams.rs` |
+| `romevi-server/src/lib.rs`: `key_matches` | `src/token.rs` |
+| `romevi-server/src/lobby_tests.rs`, `quic_tests.rs`, `stream_tests.rs` | `src/net/tests/lobby.rs`, `quic.rs`, `stream.rs` |
+| `romevi-server/src/console.rs`: `Catalog`, `ResourceState`, `State` | `src/app/catalog.rs` (still `romevi_server::console::{Catalog, ResourceState, State}`) |
+| `romevi-server/src/world.rs` | `src/world/service.rs` (`crate::world::{Service, Settings, now}` re-exported) |
+| `romevi-server/src/resources/host.rs`: `Outgoing` | `src/world/decisions.rs` |

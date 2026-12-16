@@ -27,6 +27,20 @@ pub(crate) fn validate(value: &str) -> Result<(), Error> {
     if shaped { Ok(()) } else { Err(Error::BadFrame) }
 }
 
+/// Whether `supplied` is `expected`, byte for byte. For equal lengths the time taken does not
+/// depend on where, or whether, they differ: every byte is looked at. (A length is no secret.)
+pub(crate) fn key_matches(expected: &str, supplied: &str) -> bool {
+    let (expected, supplied) = (expected.as_bytes(), supplied.as_bytes());
+    if expected.len() != supplied.len() {
+        return false;
+    }
+    let differences = expected
+        .iter()
+        .zip(supplied)
+        .fold(0u8, |seen, (a, b)| seen | (a ^ b));
+    std::hint::black_box(differences) == 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

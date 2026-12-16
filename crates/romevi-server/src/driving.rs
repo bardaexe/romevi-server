@@ -33,9 +33,9 @@ use romevi_session::resource::Event;
 use romevi_session::{DRIVER, Error, PlayerId};
 use serde_json::{Value, json};
 
+use crate::app::{Hub, Lobby, Requester};
 use crate::entities::{self, Entity, Happening, Origin, Orphan, Presence, Refusal, Removal};
 use crate::referee::Decisions;
-use crate::{Hub, Lobby, Requester};
 
 const PROPOSAL: &str = "romevi:proposal";
 const SEAT: &str = "romevi:seat";
