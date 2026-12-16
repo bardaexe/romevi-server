@@ -186,22 +186,7 @@ pub fn log_topics() -> Vec<(&'static str, &'static str)> {
     crate::log::TOPICS.to_vec()
 }
 
-/// What server.cfg says to `line`: `Ok` when the server would start with it, or why not. A
-/// line is read as it would be in a server.cfg of its own.
-pub fn check_config_line(line: &str) -> anyhow::Result<()> {
-    let mut random = [0; 8];
-    getrandom::fill(&mut random).map_err(|error| anyhow::anyhow!("{error}"))?;
-    let root = std::env::temp_dir().join(format!("romevi-surface-{}", u64::from_le_bytes(random)));
-    std::fs::create_dir_all(&root)?;
-    // `set verbosity` sets the log's level as it is read: put it back.
-    let level = crate::log::level();
-    let loaded = std::fs::write(root.join("server.cfg"), format!("{line}\n"))
-        .map_err(anyhow::Error::from)
-        .and_then(|()| crate::config::Settings::load(&root.join("server.cfg")).map(drop));
-    crate::log::set_level(level);
-    std::fs::remove_dir_all(&root)?;
-    loaded
-}
+pub fn check_config_line(line: &str) -> anyhow::Result<()> { todo!("B-b §11.5 check_config_line") }
 
 /// The most entities the server keeps, all resources and players together.
 pub const MAX_ENTITIES: usize = crate::entities::MAX_ENTITIES;
