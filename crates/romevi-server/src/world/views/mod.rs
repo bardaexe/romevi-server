@@ -26,6 +26,8 @@
 
 mod budget;
 mod candidates;
+#[cfg(test)]
+mod reference;
 mod viewer;
 
 pub(crate) use budget::{budget, radii};

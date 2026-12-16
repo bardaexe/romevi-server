@@ -79,13 +79,67 @@ pub fn encode(packet: &Packet<'_>) -> Result<Vec<u8>, Error> {
         return Err(Error::BadFrame);
     }
     let mut bytes = Vec::with_capacity(HEADER + packet.payload.len());
+    put(packet, &mut bytes);
+    Ok(bytes)
+}
+
+/// Append a well-formed `packet`'s bytes to `bytes`: the header, then the payload.
+fn put(packet: &Packet<'_>, bytes: &mut Vec<u8>) {
     bytes.push(packet.lane);
     bytes.push(if packet.response { RESPONSE } else { 0 });
     bytes.extend_from_slice(&packet.sequence.to_le_bytes());
     bytes.push(packet.part);
     bytes.push(packet.count);
     bytes.extend_from_slice(packet.payload);
-    Ok(bytes)
+}
+
+/// The datagrams of one answer, written one after another into a buffer kept from answer to
+/// answer: once it has grown to the largest answer, writing one allocates nothing.
+#[derive(Debug, Default)]
+pub struct Answer {
+    bytes: Vec<u8>,
+    /// Where each datagram ends in `bytes`.
+    ends: Vec<usize>,
+}
+
+impl Answer {
+    /// Write `payload` as the answer to sync `sequence` on `lane`, in parts of at most [`CHUNK`]
+    /// bytes (an empty payload as one empty part), in place of what was written before. A
+    /// payload of more than [`MAX_PARTS`] parts is refused, and nothing is left written.
+    pub fn write(&mut self, lane: u8, sequence: u32, payload: &[u8]) -> Result<(), Error> {
+        self.bytes.clear();
+        self.ends.clear();
+        let parts = payload.len().div_ceil(CHUNK).max(1);
+        let count = u8::try_from(parts).unwrap_or(u8::MAX);
+        for part in 0..parts {
+            let start = (part * CHUNK).min(payload.len());
+            let end = (start + CHUNK).min(payload.len());
+            let packet = Packet {
+                lane,
+                response: true,
+                sequence,
+                part: u8::try_from(part).unwrap_or(u8::MAX),
+                count,
+                payload: &payload[start..end],
+            };
+            if !packet.well_formed() {
+                self.bytes.clear();
+                self.ends.clear();
+                return Err(Error::BadFrame);
+            }
+            put(&packet, &mut self.bytes);
+            self.ends.push(self.bytes.len());
+        }
+        Ok(())
+    }
+
+    /// The datagrams written, in order.
+    pub fn parts(&self) -> impl Iterator<Item = &[u8]> {
+        let starts = std::iter::once(0).chain(self.ends.iter().copied());
+        starts
+            .zip(self.ends.iter().copied())
+            .map(|(start, end)| &self.bytes[start..end])
+    }
 }
 
 /// Read a datagram; anything out of the layout's bounds is refused.
@@ -374,6 +428,55 @@ mod tests {
         lane.incoming(&answer(sequence, 0, 1, b"view"), later)
             .unwrap();
         assert!(lane.take().is_empty());
+    }
+
+    /// An answer's datagrams as the server made them before they shared one buffer (O-S8): a
+    /// new datagram for each chunk. Kept to prove the bytes equal.
+    fn parts_each_new(sequence: u32, view: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
+        let chunks: Vec<&[u8]> = if view.is_empty() {
+            vec![&[]]
+        } else {
+            view.chunks(CHUNK).collect()
+        };
+        let count = u8::try_from(chunks.len()).unwrap_or(u8::MAX);
+        chunks
+            .into_iter()
+            .enumerate()
+            .map(|(index, payload)| {
+                encode(&Packet {
+                    lane: MOTION,
+                    response: true,
+                    sequence,
+                    part: u8::try_from(index).unwrap_or(u8::MAX),
+                    count,
+                    payload,
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_answer_in_one_buffer_is_the_datagrams_made_one_by_one() {
+        /// The number of the sync answered: any.
+        const SEQUENCE: u32 = 0x0A0B_0C0D;
+        // Past what nine parts hold, so the refusal is compared too.
+        let longest = usize::from(MAX_PARTS) * CHUNK + CHUNK;
+        let view: Vec<u8> = (0..longest).map(|index| index.to_le_bytes()[0]).collect();
+        let mut answer = Answer::default();
+        for length in 0..=longest {
+            let old = parts_each_new(SEQUENCE, &view[..length]);
+            let written = answer.write(MOTION, SEQUENCE, &view[..length]);
+            match old {
+                Ok(old) => {
+                    assert!(written.is_ok(), "{length} bytes");
+                    assert!(answer.parts().eq(old.iter().map(Vec::as_slice)), "{length}");
+                }
+                Err(_) => {
+                    assert!(written.is_err(), "{length} bytes");
+                    assert_eq!(answer.parts().count(), 0, "nothing left written");
+                }
+            }
+        }
     }
 
     fn part(sequence: u32, part: u8, count: u8, payload: &[u8]) -> Packet<'_> {

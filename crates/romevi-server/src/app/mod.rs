@@ -24,3 +24,4 @@ pub(crate) use crate::world::roster::Requester;
 pub(crate) use hub::Hub;
 pub(crate) use lobby::{Lobby, Seat, SeatLink};
 pub(crate) use registry::SETTINGS;
+pub(crate) use sync::Arrival;

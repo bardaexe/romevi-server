@@ -102,9 +102,24 @@ pub(crate) fn wall_clock() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread took the world's lock through [`Hub::world`]: the tests count
+    /// what one sync costs with it.
+    static WORLD_LOCKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times this thread took the world's lock through [`Hub::world`] so far.
+#[cfg(test)]
+pub(crate) fn world_locks() -> usize {
+    WORLD_LOCKS.with(std::cell::Cell::get)
+}
+
 impl Hub {
     /// Run `rule` on the world under its one lock: what it gave back.
     pub(crate) fn world<T>(&self, rule: impl FnOnce(&mut Lobby) -> T) -> T {
+        #[cfg(test)]
+        WORLD_LOCKS.with(|count| count.set(count.get() + 1));
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         rule(&mut lobby)
     }
@@ -199,8 +214,23 @@ impl Hub {
     /// reached free roam, and (when the launcher is required) seats without a live lease.
     /// Called with the lobby's lock held, before seats are looked at.
     pub(crate) fn expire_lobby(&self, lobby: &mut Lobby) {
-        let now = Instant::now();
-        lobby.expire(now);
+        self.expire_lobby_at(lobby, Instant::now());
+    }
+
+    /// [`Hub::expire_lobby`] at `now`. The seats' grace and their wait for free roam are walked
+    /// only once one can be due (`World::expiry_due`); the launcher leases, which end outside the
+    /// lobby, are looked at every time.
+    pub(crate) fn expire_lobby_at(&self, lobby: &mut Lobby, now: Instant) {
+        if lobby.expiry_due(now) {
+            lobby.expire(now);
+            self.free_stuck(lobby, now);
+            lobby.plan_expiry(now);
+        }
+        self.free_unleased(lobby);
+    }
+
+    /// Let go of the games that did not reach free roam within [`FREE_ROAM_WITHIN`].
+    fn free_stuck(&self, lobby: &mut Lobby, now: Instant) {
         let stuck: Vec<(PlayerId, u64)> = lobby
             .seats
             .iter()
@@ -223,6 +253,10 @@ impl Hub {
             self.hang_up(connection, Close::Story);
             lobby.remove(id);
         }
+    }
+
+    /// When the launcher is required: free the seats without a live lease.
+    fn free_unleased(&self, lobby: &mut Lobby) {
         if self.requires_launcher() {
             let unleased: Vec<(PlayerId, u64)> = lobby
                 .seats
