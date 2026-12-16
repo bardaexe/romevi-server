@@ -146,12 +146,6 @@ size = 174
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/resources/tests.rs"
-what = "file"
-size = 2717
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/resources/thread.rs"
 what = "fn handle"
 size = 87

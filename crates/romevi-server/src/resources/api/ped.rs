@@ -303,3 +303,6 @@ pub(super) fn tasks(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()>
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

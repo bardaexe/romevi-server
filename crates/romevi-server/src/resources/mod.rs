@@ -25,3 +25,5 @@ mod streams_tests;
 #[cfg(test)]
 mod tests;
 mod thread;
+#[cfg(test)]
+mod thread_tests;

@@ -502,6 +502,9 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/resources/ui_api.rs` (`UiState`, `Ui`, `lock`, `Live`, `refresh`, `limits`, `answer`, `done`, `install`, `with`) | `src/resources/gameui.rs` |
 | `romevi-server/src/resources/ui_api.rs` (`SpecIn`, `AtIn`, `list`, `spec`, `primitives`) | `src/resources/api/interaction.rs` (menus, dialogs, notices then `api/{menu,dialog,notice}.rs`) |
 | `romevi-server/src/resources/ui_tests.rs` | `src/resources/gameui/tests.rs` |
+| `romevi-server/src/resources/hooks.rs` (`EntityHooks::translate`, a 139-line match on event names) | `Notice::read` (the event read once, by the world's constants) and `EntityHooks::{translate, lifetime, vehicle, ped}` in the same file |
+| `romevi-server/src/resources/tests.rs` (`Fixture`, `grant`, `SEEN`, `seen`, `seen_named`, `player`, `game_frame`) | stays: what the resources' tests share |
+| `romevi-server/src/resources/tests.rs` (the tests) | by subject: `src/resources/host/{lifecycle,commands,presence,players,frames,outbound}_tests.rs`, `src/resources/api/{vehicle,streets,ped,database}/tests.rs`, `api/player/health_tests.rs`, `api/bucket/calls_tests.rs`, `src/resources/thread_tests.rs` |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

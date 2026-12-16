@@ -101,3 +101,21 @@ pub(super) enum WorldAction {
     /// An explosion, projectile or fire rule or order, and the resource that gave it.
     Blast(String, romevi_script::Blast),
 }
+
+#[cfg(test)]
+mod commands_tests;
+
+#[cfg(test)]
+mod frames_tests;
+
+#[cfg(test)]
+mod lifecycle_tests;
+
+#[cfg(test)]
+mod outbound_tests;
+
+#[cfg(test)]
+mod players_tests;
+
+#[cfg(test)]
+mod presence_tests;

@@ -101,3 +101,6 @@ fn parameter(lua: &mlua::Lua, value: Value) -> mlua::Result<SqlValue> {
         }
     })
 }
+
+#[cfg(test)]
+mod tests;

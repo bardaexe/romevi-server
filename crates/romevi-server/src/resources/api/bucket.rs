@@ -159,4 +159,6 @@ pub(in crate::resources) fn hooks(
 }
 
 #[cfg(test)]
+mod calls_tests;
+#[cfg(test)]
 pub(in crate::resources) mod tests;

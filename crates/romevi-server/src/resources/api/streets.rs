@@ -27,3 +27,6 @@ pub(in crate::resources) fn primitives(
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

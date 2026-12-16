@@ -37,6 +37,8 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
 }
 
 #[cfg(test)]
+mod health_tests;
+#[cfg(test)]
 mod money_tests;
 #[cfg(test)]
 mod seat_tests;
