@@ -16,15 +16,15 @@ pub(super) fn assemble(
     facts: &Facts,
     files: &[Loaded],
     example_files: &[docs::LoadedExamples],
-    mut natives: model::Natives,
+    natives: model::Natives,
 ) -> anyhow::Result<Api> {
     let mut problems = Problems::default();
     let crate::classes::Built {
-        mut classes,
+        classes,
         shapes,
         reasons,
-        mut globals,
-        mut page,
+        globals,
+        page,
     } = crate::classes::assemble(&facts.records, files, &mut problems);
     surface(facts, &globals, &mut problems);
     let events = events(facts, files, &mut problems);
@@ -32,9 +32,43 @@ pub(super) fn assemble(
     let (settings, convars) = settings(facts, files, &mut problems);
     let manifest = manifest(facts, files, &mut problems);
     let (aces, principals) = permissions(facts, files, &mut problems);
+    let mut api = Api {
+        schema_version: model::SCHEMA_VERSION,
+        generated_by: "cargo run -p romevi-api",
+        protocol: reference::PROTOCOL.to_owned(),
+        game_build: facts.game_build.clone(),
+        id_kinds: id_kinds(),
+        counts: BTreeMap::new(),
+        classes,
+        shapes,
+        reasons,
+        globals,
+        page,
+        events,
+        commands,
+        settings,
+        convars,
+        manifest,
+        aces,
+        principals,
+        natives,
+    };
+    attach_examples(&mut api, example_files, &mut problems);
+    check_sees(&api, &mut problems);
+    if !problems.0.is_empty() {
+        anyhow::bail!(
+            "the API reference and the code disagree ({} problems):\n- {}",
+            problems.0.len(),
+            problems.0.join("\n- ")
+        );
+    }
+    api.counts = counts(&api);
+    Ok(api)
+}
 
-    // Examples kept apart from the entries, by id; one still to be written is not shown. Every
-    // id must be an entry's; what an example says is checked in `example_check/`.
+/// Examples kept apart from the entries, by id; one still to be written is not shown. Every id
+/// must be an entry's; what an example says is checked in `example_check/`.
+fn attach_examples(api: &mut Api, example_files: &[docs::LoadedExamples], problems: &mut Problems) {
     let mut by_id: BTreeMap<String, Vec<Example>> = BTreeMap::new();
     let mut known: BTreeMap<String, &str> = BTreeMap::new();
     for file in example_files {
@@ -51,7 +85,7 @@ pub(super) fn assemble(
             into.extend(more);
         }
     };
-    for class in &mut classes {
+    for class in &mut api.classes {
         take(&class.id, &mut class.examples);
         for member in class.functions.iter_mut().chain(&mut class.methods) {
             take(&member.id, &mut member.examples);
@@ -63,13 +97,13 @@ pub(super) fn assemble(
             take(&hook.id, &mut hook.examples);
         }
     }
-    for global in &mut globals {
+    for global in &mut api.globals {
         take(&global.id, &mut global.examples);
     }
-    for member in &mut page {
+    for member in &mut api.page {
         take(&member.id, &mut member.examples);
     }
-    for native in &mut natives.entries {
+    for native in &mut api.natives.entries {
         take(&native.id, &mut native.examples);
     }
     for (id, file) in known {
@@ -84,39 +118,48 @@ pub(super) fn assemble(
             ));
         }
     }
+}
 
-    // Every `see` names an id that exists.
+/// Every id the reference has.
+fn all_ids(api: &Api) -> BTreeSet<&str> {
     let mut ids: BTreeSet<&str> = BTreeSet::new();
-    for class in &classes {
+    for class in &api.classes {
         ids.insert(&class.id);
         ids.extend(class.functions.iter().map(|x| x.id.as_str()));
         ids.extend(class.methods.iter().map(|x| x.id.as_str()));
         ids.extend(class.properties.iter().map(|x| x.id.as_str()));
         ids.extend(class.hooks.iter().map(|x| x.id.as_str()));
     }
-    ids.extend(shapes.iter().map(|x| x.id.as_str()));
-    ids.extend(reasons.iter().map(|x| x.id.as_str()));
-    ids.extend(globals.iter().map(|x| x.id.as_str()));
-    ids.extend(page.iter().map(|x| x.id.as_str()));
-    ids.extend(events.iter().map(|x| x.id.as_str()));
-    ids.extend(commands.iter().map(|x| x.id.as_str()));
-    ids.extend(settings.iter().map(|x| x.id.as_str()));
-    ids.extend(convars.iter().map(|x| x.id.as_str()));
-    ids.extend(manifest.iter().map(|x| x.id.as_str()));
-    ids.extend(aces.iter().map(|x| x.id.as_str()));
-    ids.extend(principals.iter().map(|x| x.id.as_str()));
-    ids.extend(natives.entries.iter().map(|x| x.id.as_str()));
-    let mut sees: Vec<(&String, &Vec<String>)> = events
+    ids.extend(api.shapes.iter().map(|x| x.id.as_str()));
+    ids.extend(api.reasons.iter().map(|x| x.id.as_str()));
+    ids.extend(api.globals.iter().map(|x| x.id.as_str()));
+    ids.extend(api.page.iter().map(|x| x.id.as_str()));
+    ids.extend(api.events.iter().map(|x| x.id.as_str()));
+    ids.extend(api.commands.iter().map(|x| x.id.as_str()));
+    ids.extend(api.settings.iter().map(|x| x.id.as_str()));
+    ids.extend(api.convars.iter().map(|x| x.id.as_str()));
+    ids.extend(api.manifest.iter().map(|x| x.id.as_str()));
+    ids.extend(api.aces.iter().map(|x| x.id.as_str()));
+    ids.extend(api.principals.iter().map(|x| x.id.as_str()));
+    ids.extend(api.natives.entries.iter().map(|x| x.id.as_str()));
+    ids
+}
+
+/// Every `see` names an id that exists.
+fn check_sees(api: &Api, problems: &mut Problems) {
+    let ids = all_ids(api);
+    let mut sees: Vec<(&String, &Vec<String>)> = api
+        .events
         .iter()
         .map(|x| (&x.id, &x.see))
-        .chain(commands.iter().map(|x| (&x.id, &x.see)))
-        .chain(settings.iter().map(|x| (&x.id, &x.see)))
-        .chain(manifest.iter().map(|x| (&x.id, &x.see)))
-        .chain(shapes.iter().map(|x| (&x.id, &x.see)))
-        .chain(globals.iter().map(|x| (&x.id, &x.see)))
-        .chain(page.iter().map(|x| (&x.id, &x.see)))
+        .chain(api.commands.iter().map(|x| (&x.id, &x.see)))
+        .chain(api.settings.iter().map(|x| (&x.id, &x.see)))
+        .chain(api.manifest.iter().map(|x| (&x.id, &x.see)))
+        .chain(api.shapes.iter().map(|x| (&x.id, &x.see)))
+        .chain(api.globals.iter().map(|x| (&x.id, &x.see)))
+        .chain(api.page.iter().map(|x| (&x.id, &x.see)))
         .collect();
-    for class in &classes {
+    for class in &api.classes {
         sees.push((&class.id, &class.see));
         for member in class
             .functions
@@ -136,54 +179,31 @@ pub(super) fn assemble(
             }
         }
     }
-    if !problems.0.is_empty() {
-        anyhow::bail!(
-            "the API reference and the code disagree ({} problems):\n- {}",
-            problems.0.len(),
-            problems.0.join("\n- ")
-        );
-    }
-    let members = classes
+}
+
+/// How many of each kind of entry the reference has.
+fn counts(api: &Api) -> BTreeMap<&'static str, usize> {
+    let members = api
+        .classes
         .iter()
         .map(|c| c.functions.len() + c.methods.len() + c.properties.len() + c.hooks.len())
         .sum();
-    let counts = BTreeMap::from([
-        ("classes", classes.len()),
+    BTreeMap::from([
+        ("classes", api.classes.len()),
         ("members", members),
-        ("shapes", shapes.len()),
-        ("reasons", reasons.len()),
-        ("globals", globals.len()),
-        ("page", page.len()),
-        ("events", events.len()),
-        ("commands", commands.len()),
-        ("settings", settings.len()),
-        ("convars", convars.len()),
-        ("manifest", manifest.len()),
-        ("aces", aces.len()),
-        ("principals", principals.len()),
-        ("natives", natives.entries.len()),
-    ]);
-    Ok(Api {
-        schema_version: model::SCHEMA_VERSION,
-        generated_by: "cargo run -p romevi-api",
-        protocol: reference::PROTOCOL.to_owned(),
-        game_build: facts.game_build.clone(),
-        id_kinds: id_kinds(),
-        counts,
-        classes,
-        shapes,
-        reasons,
-        globals,
-        page,
-        events,
-        commands,
-        settings,
-        convars,
-        manifest,
-        aces,
-        principals,
-        natives,
-    })
+        ("shapes", api.shapes.len()),
+        ("reasons", api.reasons.len()),
+        ("globals", api.globals.len()),
+        ("page", api.page.len()),
+        ("events", api.events.len()),
+        ("commands", api.commands.len()),
+        ("settings", api.settings.len()),
+        ("convars", api.convars.len()),
+        ("manifest", api.manifest.len()),
+        ("aces", api.aces.len()),
+        ("principals", api.principals.len()),
+        ("natives", api.natives.entries.len()),
+    ])
 }
 
 /// Rule 1 of the reference, for the globals: on each side, scripts have the classes and groups
