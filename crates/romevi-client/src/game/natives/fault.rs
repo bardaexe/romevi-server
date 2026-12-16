@@ -67,7 +67,7 @@ const TEXT_CHARS: usize = 48;
 
 /// `NAME(name = value, …)`: a native and its wire arguments, for the log. Big numbers are shown
 /// in hex too (a 64-bit item, a key).
-pub(super) fn described(native: &natives::Native, args: &[Value]) -> String {
+pub(crate) fn described(native: &natives::Native, args: &[Value]) -> String {
     let value = |value: &Value| match value {
         Value::Number(number) => match number.as_i64() {
             Some(whole) if whole.unsigned_abs() > 0xFFFF => {

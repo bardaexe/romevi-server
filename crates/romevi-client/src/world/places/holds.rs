@@ -269,7 +269,7 @@ pub(crate) unsafe fn holds(image: &Image) {
         };
         let outcome = unsafe {
             script::within(image, &thread, || {
-                crate::natives::run(image, HOLD, &[json!(holder.category), json!(false)])
+                crate::game::natives::run(image, HOLD, &[json!(holder.category), json!(false)])
             })
         };
         match outcome {

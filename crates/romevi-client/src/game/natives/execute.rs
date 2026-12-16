@@ -155,8 +155,8 @@ pub(crate) unsafe fn check_lock(image: &Image) {
 mod tests {
     use super::super::fault::running_name;
     use super::super::memory::{Memory, with_memory};
-    use super::super::requests::{Request, SERVER, find};
     use super::*;
+    use crate::natives::requests::{Request, SERVER, find};
     use romevi_session::natives::SCRATCH_BYTES;
     use serde_json::json;
     use std::sync::Mutex;

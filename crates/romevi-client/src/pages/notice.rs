@@ -9,6 +9,9 @@
 //! picture of the panel's size, premultiplied BGRA like the pages' picture. It is drawn again
 //! only when its words or the frame's size change: once a second while counting down.
 
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use windows::Win32::Foundation::{COLORREF, RECT};
 use windows::Win32::Graphics::Gdi::*;
 use windows::core::w;
@@ -137,6 +140,43 @@ fn compose(drawn: &[u8]) -> Vec<u8> {
     pixels
 }
 
+/// The reconnect notice (`crate::net::reconnect`): its count and words.
+/// The whole seconds shown for `left`: rounded up, so the count shows 0 only once it is over.
+pub(crate) fn seconds(left: Duration) -> u64 {
+    left.as_secs() + u64::from(left.subsec_nanos() > 0)
+}
+
+/// The words of the notice with `seconds` left.
+pub(crate) fn lines(seconds: u64) -> [String; 2] {
+    [
+        "Connection to the server lost".to_owned(),
+        format!("Reconnecting\u{2026} {seconds} s"),
+    ]
+}
+
+/// When the game gives up, while it is trying to get back on.
+static UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub(crate) fn until() -> Option<Instant> {
+    *UNTIL.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Show the notice, counting down to `deadline`.
+pub(crate) fn show(deadline: Instant) {
+    *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(deadline);
+}
+
+/// Back on the server (or leaving it): the notice goes.
+pub(crate) fn hide() {
+    *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// The notice's words at `now`, while the game is trying to get back on.
+pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
+    let left = until()?.saturating_duration_since(now);
+    Some(lines(seconds(left)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,7 +202,7 @@ mod tests {
 
     #[test]
     fn the_text_is_white_over_a_dimmed_panel() {
-        let lines = crate::net::reconnect::lines(42);
+        let lines = crate::pages::notice::lines(42);
         let (width, height) = (900, 180);
         let pixels = paint(&lines, width, height).expect("the system draws text");
         assert_eq!(pixels.len(), (width * height * 4) as usize);

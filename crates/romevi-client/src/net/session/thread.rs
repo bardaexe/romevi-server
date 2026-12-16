@@ -110,9 +110,9 @@ impl Session {
         let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
-        crate::ingame::scripts::register_logger();
+        crate::platform::log::register_logger();
         let result = self.play(&mut connection, &mut seat, &launcher_lost, &mut pages);
-        reconnect::hide();
+        crate::pages::notice::hide();
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
@@ -160,9 +160,9 @@ impl Session {
         launcher_lost: &AtomicBool,
     ) -> Result<(), String> {
         let window = Window::new(Instant::now());
-        reconnect::show(window.deadline());
+        crate::pages::notice::show(window.deadline());
         let result = self.get_back(connection, seat, launcher_lost, window);
-        reconnect::hide();
+        crate::pages::notice::hide();
         result
     }
 

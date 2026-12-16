@@ -21,13 +21,6 @@ use romevi_script_loader::functions::Functions;
 use romevi_session::natives;
 use serde_json::Value;
 
-/// Where `print` in an in-game function goes: this game's log. Once, at attach.
-pub fn register_logger() {
-    romevi_script_loader::register_logger(|resource, message| {
-        tracing::info!("[{resource}] {message}")
-    });
-}
-
 /// The Lua runtime's host: one for the game, whichever thread ticks.
 static FUNCTIONS: Mutex<Functions> = Mutex::new(Functions::new());
 
@@ -47,7 +40,7 @@ pub unsafe fn tick(image: &Image) {
     for packet in &mut frame.packets {
         if let romevi_session::packet::ToClient::Run { args, .. } = packet {
             // SAFETY: the caller's promise for the thread and scope.
-            unsafe { crate::natives::arrive(image, args) };
+            unsafe { crate::world::registry::arrive(image, args) };
         }
     }
     let turn = turn(&FUNCTIONS, frame.reset, |functions| {
@@ -97,7 +90,7 @@ fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> 
     }
     // SAFETY: `IMAGE` is set on this thread only inside `tick`, whose caller promises the
     // scope, and the reference outlives it.
-    unsafe { crate::natives::execute(&*image, resource, native, args) }
+    unsafe { crate::game::natives::execute(&*image, resource, native, args) }
 }
 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):

@@ -7,7 +7,7 @@
 //! (`romevi_session::natives::Scratch`), sized for the largest call the table allows, so it
 //! does not run out. If it does anyway (a bug in ROME VI), or cannot be had at all, the game
 //! does not go on dropping natives the server asked for. Nor does it go on after a native
-//! faulted (`crate::natives::native_fault`): the native may hold the game's native lock, and
+//! faulted (`crate::game::natives::native_fault`): the native may hold the game's native lock, and
 //! the game would freeze. Either way it says why in `framework.log`, tells the server which
 //! resource and native it was running (if the connection allows), leaves the server and gives
 //! the launcher its lease back, tells the launcher why in words for the player, and closes.

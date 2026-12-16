@@ -49,18 +49,11 @@ crates = [
 edges = [
     "combat -> world/others",
     "combat -> world/peds",
-    "game -> natives",
-    "gameui -> natives",
     "gameui -> prompts",
-    "ingame -> natives",
     "ingame -> pages",
-    "net -> ingame",
     "pages -> gameui",
     "pages -> natives",
-    "pages -> net",
     "platform -> gameui",
-    "world/places -> natives",
-    "world/spawn -> natives",
     "world/streets -> world/peds",
     "world/streets -> world/vehicles",
 ]

@@ -29,6 +29,7 @@ use romevi_session::ui::{Interaction, Support, Target};
 use serde_json::{Value, json};
 
 use crate::game::Game;
+use crate::world::registry;
 use interactions::{Backend, Handle, Interactions, Located, Near};
 use menu::{Menus, Owner, Screen};
 use runner::{Button, Shown};
@@ -303,11 +304,11 @@ impl Backend for Live<'_, '_> {
                 });
             }
             Target::Entity { id, .. } => {
-                crate::natives::shared_local(romevi_session::entity::EntityId::new(u64::from(id))?)?
+                registry::shared_local(romevi_session::entity::EntityId::new(u64::from(id))?)?
             }
             Target::Player { id, .. } => {
                 // SAFETY: on the game's thread, in the features' tick.
-                unsafe { crate::natives::player_ped(self.game.image(), id) }?
+                unsafe { registry::player_ped(self.game.image(), id) }?
             }
         };
         if !self.game.valid(entity) {

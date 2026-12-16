@@ -23,3 +23,10 @@ pub fn init(home: &Path) {
         .with_writer(Mutex::new(file))
         .try_init();
 }
+
+/// Where `print` in an in-game function goes: this game's log. Once, at attach.
+pub fn register_logger() {
+    romevi_script_loader::register_logger(|resource, message| {
+        tracing::info!("[{resource}] {message}")
+    });
+}

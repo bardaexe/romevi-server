@@ -9,7 +9,7 @@ use romevi_game::image::Image;
 use romevi_session::natives;
 use serde_json::Value;
 
-use crate::natives::{faulted, run};
+use crate::game::natives::{faulted, run};
 
 /// The framework's own calls, by name, for one frame: what the features use to read and change
 /// the game. A native that fails is logged once (by name) and reads as nothing.

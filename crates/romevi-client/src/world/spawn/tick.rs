@@ -90,7 +90,7 @@ pub(super) unsafe fn give(image: &Image, ped: &Value, weapon: u32) -> Result<(),
             );
             let (native, args) = select(ped, weapon);
             // SAFETY: the caller's promise.
-            unsafe { crate::natives::run(image, native, &args) }.map(|_| ())
+            unsafe { crate::game::natives::run(image, native, &args) }.map(|_| ())
         }
     }
 }
@@ -118,7 +118,7 @@ pub(super) unsafe fn giving(image: &Image) {
     }
     let (native, args) = select(ped, *weapon);
     // SAFETY: the caller's promise.
-    if let Err(error) = unsafe { crate::natives::run(image, native, &args) } {
+    if let Err(error) = unsafe { crate::game::natives::run(image, native, &args) } {
         tracing::info!("weapon {weapon:08X} not put in hand: {error}");
     }
     *giving = None;
@@ -173,7 +173,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     let mut batch = batch.into_iter();
     while let Some(order) = batch.next() {
         // SAFETY: the caller's promise, passed on.
-        let done = unsafe { crate::natives::run(image, "PLAYER_PED_ID", &[]) }
+        let done = unsafe { crate::game::natives::run(image, "PLAYER_PED_ID", &[]) }
             .and_then(|results| {
                 results
                     .into_iter()
@@ -187,7 +187,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
                 _ => {
                     for (native, args) in steps(&order, &ped) {
                         // SAFETY: as above.
-                        unsafe { crate::natives::run(image, native, &args) }?;
+                        unsafe { crate::game::natives::run(image, native, &args) }?;
                     }
                     Ok(())
                 }

@@ -108,7 +108,7 @@ pub(super) fn tick() {
     if let Err(error) = unsafe {
         owner.tick(image, || {
             // Before the first native: whether the lock reads true on this build.
-            crate::natives::check_lock(image);
+            crate::game::natives::check_lock(image);
             crate::frame::tick(image, verified, owner.id)
         })
     } {

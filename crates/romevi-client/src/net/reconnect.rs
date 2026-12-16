@@ -23,7 +23,6 @@
 //! ban), the game closes as it does whenever it is not on the server
 //! (`crate::platform::fatal::offline`).
 
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use romevi_session::Error;
@@ -105,50 +104,15 @@ impl Window {
     }
 }
 
-/// The whole seconds shown for `left`: rounded up, so the count shows 0 only once it is over.
-pub(crate) fn seconds(left: Duration) -> u64 {
-    left.as_secs() + u64::from(left.subsec_nanos() > 0)
-}
-
-/// The words of the notice with `seconds` left.
-pub(crate) fn lines(seconds: u64) -> [String; 2] {
-    [
-        "Connection to the server lost".to_owned(),
-        format!("Reconnecting\u{2026} {seconds} s"),
-    ]
-}
-
-/// When the game gives up, while it is trying to get back on.
-static UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
-
-fn until() -> Option<Instant> {
-    *UNTIL.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// Show the notice, counting down to `deadline`.
-pub(crate) fn show(deadline: Instant) {
-    *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(deadline);
-}
-
-/// Back on the server (or leaving it): the notice goes.
-pub(crate) fn hide() {
-    *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
-}
-
-/// The notice's words at `now`, while the game is trying to get back on.
-pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
-    let left = until()?.saturating_duration_since(now);
-    Some(lines(seconds(left)))
-}
-
 /// The game is still trying [`LATE`] after its window: the frame closes it.
 pub(crate) fn overdue(now: Instant) -> bool {
-    until().is_some_and(|deadline| now >= deadline + LATE)
+    crate::pages::notice::until().is_some_and(|deadline| now >= deadline + LATE)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pages::notice::{hide, lines, notice, seconds, show};
 
     #[test]
     fn the_window_is_sixty_seconds_and_the_server_keeps_the_seat_as_long() {

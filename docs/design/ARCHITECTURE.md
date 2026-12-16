@@ -136,7 +136,8 @@ src/
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
-  natives/      natives the server runs in this game
+  natives/      natives the server runs in this game (their queue and trace; running one is
+                game/natives/)
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, others/,
                 vehicles/, peds/, objects/, streets/, places/, indoors
@@ -356,6 +357,10 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/ui/menu.rs`, `runner.rs`, `interactions.rs` | `romevi-client/src/gameui/menu.rs`, `runner.rs`, `interactions.rs` |
 | `romevi-client/src/ingame.rs` | `romevi-client/src/ingame/mailbox.rs` (`crate::ingame::mailbox`) |
 | `romevi-client/src/scripts.rs` | `romevi-client/src/ingame/scripts.rs` (`crate::ingame::scripts`) |
+| `romevi-client/src/natives/execute.rs`, `fault.rs`, `memory.rs` | `romevi-client/src/game/natives/execute.rs`, `fault.rs`, `memory.rs` (`crate::game::natives::{run, execute, check_lock, faulted, native_fault, described}`: running a native is the game's side, which every layer may reach) |
+| `romevi-client/src/natives/handles.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/world/registry.rs` (server id to game handle; the game UI and in-game functions reach it there) |
+| `romevi-client/src/net/reconnect.rs` (`seconds`, `lines`, `UNTIL`, `until`, `show`, `hide`, `notice`) | `romevi-client/src/pages/notice.rs` (the notice's state beside its drawing; `overdue` stays in `net/reconnect.rs`) |
+| `romevi-client/src/ingame/scripts.rs` (`register_logger`) | `romevi-client/src/platform/log.rs` (where in-game functions' `print` goes) |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |
