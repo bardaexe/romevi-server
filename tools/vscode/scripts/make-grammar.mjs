@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // Writes syntaxes/romevi-cfg.tmLanguage.json: the server.cfg grammar, whose command names come
 // from data/api/romevi-api.json. `npm run sync` runs it after copying the data.

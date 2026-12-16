@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The game's entity pools, read without calling the game: a census of every live vehicle or ped,
 //! and a vehicle's seats. Every read goes through [`Memory`] (the runtime's guarded read in the

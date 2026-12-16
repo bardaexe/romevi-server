@@ -1,5 +1,5 @@
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
-# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+# SPDX-License-Identifier: GPL-3.0-or-later
 #
 # `cargo about generate`: the THIRD-PARTY-LICENSES file of each program, from Cargo.lock (the
 # package scripts and the release workflows run it). The same licenses as deny.toml.

@@ -4,7 +4,7 @@
   "description": "ROME VI resource development: Lua IntelliSense per script kind (through LuaLS), manifest.lua and server.cfg checks, natives, snippets.",
   "version": "0.1.0",
   "publisher": "romevi",
-  "license": "MIT AND CC-BY-4.0",
+  "license": "GPL-3.0-or-later",
   "icon": "images/icon.png",
   "repository": {
     "type": "git",

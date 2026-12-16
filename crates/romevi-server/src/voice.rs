@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Optional voice channel: a stream of a game's connection (`VOICEJOIN <version>`), acting for
 //! the seat that connection holds without claiming another. Players hear only those near

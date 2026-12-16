@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The primitives of `Player`, `Fight` and `World` that read or change a resource's own state
 //! (`api/player.lua`, `api/fight.lua`, `api/world.lua`): the players as the server last told the

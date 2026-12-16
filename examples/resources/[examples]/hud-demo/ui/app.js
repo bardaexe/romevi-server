@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // The page side. The in-game function sends it messages, heard by Nui.onMessage; its buttons
 // call the game with Nui.call, which the in-game function answers itself (Nui.OnCallback).

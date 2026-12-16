@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The in-game ROME VI client. The game runtime loads this DLL (`ROMEVI_CLIENT_DLL`), tells it the
 //! save scope (`romevi_storage_context_v1`) and calls `romevi_attach_host_v1` before the game starts.

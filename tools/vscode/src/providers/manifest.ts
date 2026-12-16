@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // manifest.lua: completion of keys and of the resource's files, hover on keys, and the
 // server's checks as diagnostics.

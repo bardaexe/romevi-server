@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Sprint indoors: the local player runs and sprints inside buildings, homes and shops as they do
 //! outdoors, on every server, with nothing to turn on.

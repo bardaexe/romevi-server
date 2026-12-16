@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Calls between resources (`Resource.Export`, `Resource.Import`): each resource's exports in
 //! one registry, and values copied from one resource's Lua state into another's. Nothing here

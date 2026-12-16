@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- World (3.11): explosions, projectiles and fire. The server decides every one a player's game
 -- claims, by the rules resources set here; a resource's rules go when it stops.

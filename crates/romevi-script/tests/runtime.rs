@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 use romevi_script::{Outbound, Runtime, manifest::Manifest};
 use romevi_session::resource::{self, cache::CachedResource};

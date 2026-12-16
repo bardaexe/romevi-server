@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The hand-written part of the reference: `*.api.toml` files beside the code they describe,
 //! and `*.examples.toml` files of examples keyed by id. Everything a file says is checked

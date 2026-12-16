@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Reading a server's roster without taking a seat, with its guest key (`INSPECT`). Whether the
 //! request is allowed is the server's to check (`romevi-server`).

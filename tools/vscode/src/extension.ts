@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // ROME VI for VS Code: resources' Lua through LuaLS, manifest.lua and server.cfg checks,
 // natives, snippets and commands, all from docs/api (romevi-api.json).

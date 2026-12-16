@@ -1,5 +1,5 @@
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
-# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 <#
 .SYNOPSIS
@@ -10,7 +10,7 @@ Run after a release build of romevi-server (on Windows `cargo build --release`, 
 musl build, for example from scripts/Build-Linux.ps1). The package holds:
 
 - the program, the starter server.cfg.example and permissions.cfg.example;
-- LICENSE, NOTICE.md, ADDITIONAL-TERMS.md, the LICENSES folder and THIRD-PARTY-LICENSES.txt (made
+- LICENSE, NOTICE.md, TRADEMARKS.md, the LICENSES folder and THIRD-PARTY-LICENSES.txt (made
   by cargo-about from Cargo.lock);
 - docs/HOSTING.md as README.md (the rest of the documentation lives on the docs site);
 - the assistant skills (.claude/skills/...) and their .mcp.json;
@@ -94,7 +94,7 @@ function Get-FilesBelow([string]$Folder) {
 
 # The program, the starters and the license texts.
 Copy-PackageFile $program (Join-Path $package ([System.IO.Path]::GetFileName($program)))
-foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
+foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'LICENSE', 'NOTICE.md', 'TRADEMARKS.md') {
     Copy-PackageFile (Join-Path $repository $name) (Join-Path $package $name)
 }
 $licenses = Join-Path $repository 'LICENSES'

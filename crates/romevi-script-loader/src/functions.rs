@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! In-game functions in this game: the server's `fn.*` packets, run by the trusted local Lua
 //! runtime in the game's script tick (one runtime for the game, whichever thread ticks),

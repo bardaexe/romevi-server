@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! `docs/api/romevi-api.json`: what the documentation site, the MCP server and the editor
 //! extension read. `docs/api/romevi-api.schema.json` describes it; raise [`SCHEMA_VERSION`]

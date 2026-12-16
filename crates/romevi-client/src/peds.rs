@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Shared peds, this game's side (phase 4). Resources create them on the server
 //! (`romevi-server` `npcs.rs`); the server decides who simulates each; this game shows, and for

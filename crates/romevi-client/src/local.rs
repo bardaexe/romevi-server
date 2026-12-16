@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The local player as the game simulates it, read once a frame with the game's natives: where
 //! they are and how they move, their character's model, the vehicle and seat they are in, the

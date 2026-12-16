@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Json (3.20). A vector becomes an object of its fields; an API object, a function or a table
 -- that contains itself raises.

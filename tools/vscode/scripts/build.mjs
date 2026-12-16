@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // Bundles the extension with esbuild: dist/extension.js. `--tests` also bundles the tests
 // (out/test), `--production` minifies.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! How long something the server sends takes to reach a player's game: a local server with one
 //! resource whose page callback `ping`, called by one client (the sender), sends a page message

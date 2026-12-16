@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The API's classes in the runtime (docs/design/SCRIPT-API.md, 8.3). The classes are Lua files
 //! that ship inside the runtime (`src/api/*.lua`, listed by `build.rs`); they are built over

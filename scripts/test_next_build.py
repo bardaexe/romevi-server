@@ -1,5 +1,5 @@
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
-# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests for next-build.py: python -m unittest discover -s scripts -p "test_*.py"."""
 

@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Http (3.25): requests from the server to the web. Each returns a promise of a response that
 -- never rejects: no answer is a response too (status 0, and why in `error`). The body is kept

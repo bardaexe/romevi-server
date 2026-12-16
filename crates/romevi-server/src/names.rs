@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a player may be called on this server, and the name a new player gets from their
 //! portal display name. A name follows the wire's rule (`romevi_session::validate_name`): 1 to

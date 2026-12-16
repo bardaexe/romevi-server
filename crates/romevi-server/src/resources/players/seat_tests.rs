@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! `player:GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle`, as resources use them: a
 //! real game on loopback (QUIC) is in the server's world, and a resource seats it in shared

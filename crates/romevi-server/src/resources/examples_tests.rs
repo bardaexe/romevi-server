@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Every example resource the package ships (`examples/resources/[examples]`) starts in the
 //! resource host, all at once and with a server's world, without an error; a player joins and

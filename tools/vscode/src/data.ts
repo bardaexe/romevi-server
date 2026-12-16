@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // Where the reference comes from: the copy of docs/api shipped in the extension, or one
 // regenerated from a romevi-server checkout ("ROME VI: Regenerate Definitions").

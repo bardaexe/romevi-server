@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The game's script native lock: every native handler of this build takes it first and lets it
 //! go last (`GET_CLOSEST_VEHICLE`'s handler, `+0x4A824C0`: `call +0x4B40` on `+0xAAD44E0`, then

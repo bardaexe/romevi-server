@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Two headless games against a real server on loopback (QUIC) (no resources, so no spawn step):
 //! a car brought in, its simulator, seats asked and refused, a hand-over, and the car leaving.

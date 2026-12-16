@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Keeping the pages (NUI) of the server's resources up to date: which resources have a page
 //! (read on the session thread), downloading what is missing on a thread of its own over the

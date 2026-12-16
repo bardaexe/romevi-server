@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
-# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
-"""Checks that every tracked source file names the license the root LICENSE gives its path.
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Checks that every tracked source file is under the GNU General Public License, version 3 or
+later, as the root LICENSE says, and that nothing still names a ROME VI license of its own.
 
     python scripts/check-licenses.py           check; exits 1 when a file is wrong
     python scripts/check-licenses.py --fix     add the missing SPDX lines (a line that is there
@@ -9,12 +10,14 @@
     python scripts/check-licenses.py --list    print each checked file with its license
 
 The map is scripts/license-map.toml: the first `[[paths]]` rule whose pattern matches a file
-gives its license, otherwise `default`. A file passes when:
+gives its license (third-party files under their own licenses), otherwise `default`
+(GPL-3.0-or-later). A file passes when:
 
 - its first lines hold `SPDX-License-Identifier: <the license of its path>` (files whose
   extension is in `headers`; others are covered by the root LICENSE alone);
-- it is outside the GPL paths and does not say that code in it was ported, taken or copied
-  from a GPL project (`gpl_sources`): such code may live only in the GPL paths.
+- no file's header, and no `Cargo.toml` or `package.json` license field, names a ROME VI
+  license (`LicenseRef-ROMEVI-...`): everything of ROME VI's own is GPL-3.0-or-later. The
+  `licensing/relicense-gpl.py` script of the workspace moves old files over.
 """
 
 from __future__ import annotations
@@ -27,8 +30,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP = Path(__file__).resolve().parent / "license-map.toml"
-GPL = "GPL-3.0-or-later"
-HEAD_LINES = 12
+HEAD_LINES = 15
+# Bytes read to tell a binary file from a text file.
+BINARY_PROBE = 8192
 
 # Comment syntax per extension: (line prefix, line suffix).
 COMMENTS = {
@@ -41,10 +45,12 @@ COMMENTS = {
 }
 
 SPDX = re.compile(r"SPDX-License-Identifier:\s*([^\s*>-][^\r\n]*?)\s*(?:\*/|-->)?\s*$", re.M)
-PORTED = re.compile(
-    r"\b(?:ported|taken|copied|adapted|derived)\s+(?:\w+\s+){0,3}from\b.{0,160}?\b(NAMES)\b",
-    re.I | re.S,
-)
+# The source-available and private licenses ROME VI used before it moved everything to the GPL.
+RETIRED = re.compile(r"LicenseRef-ROMEVI\b[-A-Za-z0-9.]*")
+MANIFEST_LICENSE = {
+    "Cargo.toml": re.compile(r'^[ \t]*license[ \t]*=[ \t]*"([^"]*)"', re.M),
+    "package.json": re.compile(r'^  "license"[ \t]*:[ \t]*"([^"]*)"', re.M),
+}
 
 
 def glob_regex(pattern: str) -> re.Pattern[str]:
@@ -77,14 +83,6 @@ class Map:
             (rule["license"], [glob_regex(p) for p in rule["match"]], rule.get("copyright"))
             for rule in data.get("paths", [])
         ]
-        names = data.get("gpl_sources", [])
-        self.ported = (
-            re.compile(
-                PORTED.pattern.replace("NAMES", "|".join(map(re.escape, names))), PORTED.flags
-            )
-            if names
-            else None
-        )
 
     def rule(self, path: str) -> tuple[str, str]:
         for license, patterns, copyright in self.rules:
@@ -108,11 +106,22 @@ def extension(path: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in name else ""
 
 
+def read_text(file: Path) -> str | None:
+    """The file's text, or None for a binary or non-UTF-8 file."""
+    data = file.read_bytes()
+    if b"\0" in data[:BINARY_PROBE]:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
 def header_insert(text: str, ext: str, lines: list[str]) -> str:
     """`text` with `lines` (already commented) at its top, after a shebang, an encoding line or a
     doctype, in the file's own line endings."""
     newline = "\r\n" if "\r\n" in text else "\n"
-    bom = "﻿" if text.startswith("﻿") else ""
+    bom = "\ufeff" if text.startswith("\ufeff") else ""
     body = text[len(bom):]
     keep = ""
     first = body.split("\n", 1)[0]
@@ -140,18 +149,31 @@ def main(argv: list[str]) -> int:
         file = ROOT / path
         if not file.is_file() or licenses.skipped(path):
             continue
-        ext = extension(path)
-        license, copyright = licenses.rule(path)
-        if ext not in licenses.headers:
+        text = read_text(file)
+        if text is None:
             continue
-        try:
-            text = file.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            continue
-        if show:
-            print(f"{license:24} {path}")
         head = "\n".join(text.splitlines()[:HEAD_LINES])
         found = SPDX.search(head)
+        if found is not None and RETIRED.search(found.group(1)):
+            problems.append(
+                f"{path}: SPDX-License-Identifier is {found.group(1).strip()}, a license ROME VI "
+                "no longer uses: everything of its own is GPL-3.0-or-later"
+            )
+            continue
+        manifest = MANIFEST_LICENSE.get(path.rsplit("/", 1)[-1])
+        if manifest is not None:
+            field = manifest.search(text)
+            if field is not None and RETIRED.search(field.group(1)):
+                problems.append(
+                    f"{path}: license is {field.group(1)}, a license ROME VI no longer uses "
+                    "(GPL-3.0-or-later)"
+                )
+        ext = extension(path)
+        if ext not in licenses.headers:
+            continue
+        license, copyright = licenses.rule(path)
+        if show:
+            print(f"{license:24} {path}")
         if found is None:
             if fix:
                 prefix, suffix = COMMENTS[ext]
@@ -167,13 +189,6 @@ def main(argv: list[str]) -> int:
                 f"{path}: SPDX-License-Identifier is {found.group(1).strip()}, "
                 f"the map says {license}"
             )
-        if licenses.ported and license != GPL:
-            hit = licenses.ported.search(text)
-            if hit:
-                problems.append(
-                    f"{path}: says it holds code from {hit.group(1)} (GPL) but is outside the "
-                    "GPL paths of the root LICENSE"
-                )
     for problem in problems:
         print(problem, file=sys.stderr)
     if fix:

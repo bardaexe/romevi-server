@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Kick, ban and unban: from the host console (source 0), or from a player through a resource
 //! once the resource host checked their permission. A removed player's game hears why at once:

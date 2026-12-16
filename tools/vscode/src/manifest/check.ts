@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // What the server would say about a manifest.lua, said in the editor: refusals as errors,
 // the notes it logs as warnings. crates/romevi-script/src/manifest.rs and

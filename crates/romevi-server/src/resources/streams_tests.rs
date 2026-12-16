@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The streams of the scripting API together (docs/design/SCRIPT-API.md, 8.3.2): one resource on
 //! the new API only that uses players (3a), entities (3b), buckets and storage (3c), the web

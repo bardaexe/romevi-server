@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Fight (3.10): the rules of fights. The server's referee decides what every hit does; a
 -- resource's rules go when it stops.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Taking an in-game function's text out of the server script it is written in, and checking
 //! that the text is the function: compiled on its own, on the same lines, it must make the

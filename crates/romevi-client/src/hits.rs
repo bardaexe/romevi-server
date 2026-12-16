@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The game hooks (`romevi_game::hooks`) put to work for fights: which peds are stand-ins, what
 //! the local player hit, and the server's damage orders let through.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // The server's rules for names, paths and sites, as crates/romevi-session/src/resource.rs and
 // resource/ui.rs write them, with the same words. Kept in step by tests on the shipped

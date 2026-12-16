@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Storage (3.18): a resource's own small values, kept across restarts as JSON. The server
 -- registers the primitives (crates/romevi-server/src/resources/storage.rs): P.storageGet(key)

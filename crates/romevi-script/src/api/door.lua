@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Door (3.8): a door of the map that the server keeps locked or unlocked for everyone. A
 -- resource names its doors; the names are its own (the server knows a door by a hash of the

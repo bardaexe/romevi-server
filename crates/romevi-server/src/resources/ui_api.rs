@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The primitives of `Interaction`, `Menu`, `Dialog` and the notices (`P.ui`, for
 //! `romevi-script`'s `api/interaction.lua`, `menu.lua`, `dialog.lua` and `notice.lua`), and the

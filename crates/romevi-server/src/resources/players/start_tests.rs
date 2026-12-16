@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A resource that starts while players are connected sees them from its first line, through
 //! `Player.All`, `Player.Get` and `Player.Count`, and hears no `Player.OnJoining` for them:

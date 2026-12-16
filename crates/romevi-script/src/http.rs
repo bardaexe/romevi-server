@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Outgoing HTTP from server scripts: `Http.Get`, `Http.Post` and `Http.Request` (`api/http.lua`)
 //! send a request whose answer reaches the script later, on the resource's script thread, in a

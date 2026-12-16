@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- player:GetProfile (3.1.1): some of a player's ROME VI profile, as they choose to share it with
 -- this server. It asks through the same queue as the old GetPlayerProfile (profiles.rs) and

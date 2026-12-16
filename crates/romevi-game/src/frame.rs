@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The frame driver: once per game frame, right after the game's script scheduler, run the
 //! framework's tick. The scheduler runs on whichever of the game's worker threads is free, so

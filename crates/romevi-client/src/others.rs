@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The other players in this game: one stand-in ped each, made and removed as the server's views
 //! list them (players near this one), moved toward where their own game put them.

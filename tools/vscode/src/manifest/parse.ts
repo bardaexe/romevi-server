@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // manifest.lua as the editor sees it: each key the manifest calls, where, and what it gives.
 // The server runs the manifest as Lua (crates/romevi-script/src/manifest.rs); a manifest is a

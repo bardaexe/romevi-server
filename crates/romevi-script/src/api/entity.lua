@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Entity (3.2): what vehicles, peds, objects and pickups have in common. Each of them is an
 -- Entity; players are not. The server keeps them (`P.entities`, which only a server resource

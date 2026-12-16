@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The interactions the server sent, made and taken away in the game as the player comes near
 //! them and leaves, and their presses turned into reports, without the game: the game is a

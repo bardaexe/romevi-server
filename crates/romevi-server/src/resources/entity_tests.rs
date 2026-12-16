@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The entity classes of the scripting API (`Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`,
 //! `Door`, `RelationshipGroup`) as resources use them: real resources started in a runtime with

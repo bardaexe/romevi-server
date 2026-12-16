@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! In-game functions: the server's `fn.*` packets, carried from the session thread to the
 //! framework's tick, where the Lua runtime runs them once a frame (`crate::scripts::tick`), and

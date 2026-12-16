@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Reading what a hooked call was given: the damage, the explosion, the fire, the projectile, the
 //! shot. Every read goes through [`Memory`], the runtime's guarded read in the game and a byte

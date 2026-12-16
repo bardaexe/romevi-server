@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Lua state every resource runs in: Lua 5.4 with its safe libraries only, a memory limit,
 //! and an instruction budget no script can get around.

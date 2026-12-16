@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The money methods, functions and hooks of `Player`, as resources use them: a real resource
 //! in the resource host, on a server whose money it changes (`crate::money`).

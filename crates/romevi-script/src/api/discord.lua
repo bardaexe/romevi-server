@@ -1,5 +1,5 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Discord (3.27): what a player's Discord profile shows while they play here. A presence is one
 -- table; a resource sets one for everyone and one per player, and the server merges them

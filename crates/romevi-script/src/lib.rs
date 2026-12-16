@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The resource runtime: Lua 5.4 scripts in a sandbox, each resource in its own state, with the
 //! scripting API's classes on top. It knows nothing of the game engine; the server and a

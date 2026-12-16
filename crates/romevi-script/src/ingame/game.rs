@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! In-game functions in a player's game: the server's definitions compiled in one Lua state
 //! per resource (the game's narrow sandbox, `Sandbox::for_game`), and their runs, as threads,

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // What the editor needs to know about a Lua file's shape: where in-game function bodies are,
 // and which call (and which argument of it) a position is in.
