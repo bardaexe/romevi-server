@@ -53,7 +53,9 @@ src/
   config/             server.cfg: registry.rs (what a command and a setting are, the
                       Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
                       retired.rs
-  store/              what is on disk: accounts, bans, world, money, scripts
+  store/              what is on disk: accounts, bans, world, scripts (the money store
+                      stays in app/money: it keeps world::money's types, and store may not
+                      use world)
   world/              the rules. Pure: no locks, threads, clocks, sockets
     mod.rs            World: the one owner of everything below
     decisions.rs      what a rule returns: orders to games, notices for hooks, removals

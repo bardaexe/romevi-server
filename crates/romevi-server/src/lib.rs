@@ -28,7 +28,6 @@ mod datagrams;
 pub mod discovery;
 pub mod identity;
 pub mod portal;
-
 pub mod store;
 #[doc(hidden)]
 pub mod surface;
