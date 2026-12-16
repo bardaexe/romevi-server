@@ -12,6 +12,9 @@ use super::registry::{Fired, PlayerUi, Refused, Registry};
 use super::view::{PlayerView, View, distance, target_position};
 use super::{MIN_USE_GAP, STREAM_RADIUS, USE_SLACK};
 
+/// The radius an interaction gets when its own is not a number, in metres.
+const DEFAULT_RADIUS: f32 = 1.5;
+
 /// What an interaction is, as a resource made it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Spec {
@@ -39,7 +42,7 @@ impl Spec {
         self.radius = if self.radius.is_finite() {
             self.radius.clamp(wire::MIN_RADIUS, wire::MAX_RADIUS)
         } else {
-            1.5
+            DEFAULT_RADIUS
         };
         self
     }

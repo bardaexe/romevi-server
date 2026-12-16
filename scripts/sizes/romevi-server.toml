@@ -6,33 +6,3 @@
 
 exempt = [
 ]
-
-[[exception]]
-path = "crates/romevi-server/src/resources/host/frames.rs"
-what = "fn frame"
-size = 73
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/resources/thread.rs"
-what = "fn handle"
-size = 87
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/world/entities/registry.rs"
-what = "fn create_with"
-size = 81
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/world/entities/seats.rs"
-what = "fn sit"
-size = 75
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/world/views/viewer.rs"
-what = "fn entities"
-size = 98
-reason = "today"

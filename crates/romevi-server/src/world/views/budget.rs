@@ -6,12 +6,19 @@ use romevi_session::entity::Kind;
 
 use super::{ENTITY_ENTER_RADIUS, ENTITY_LEAVE_RADIUS};
 
+/// A ped this near a viewer enters their view, and leaves it beyond the second.
+const PED_ENTER_RADIUS: f32 = 200.0;
+const PED_LEAVE_RADIUS: f32 = 225.0;
+/// An object this near a viewer enters their view, and leaves it beyond the second.
+const OBJECT_ENTER_RADIUS: f32 = 150.0;
+const OBJECT_LEAVE_RADIUS: f32 = 175.0;
+
 /// The radii an entity of `kind` enters a view within and leaves it beyond.
 pub(crate) const fn radii(kind: Kind) -> (f32, f32) {
     match kind {
         Kind::Vehicle => (ENTITY_ENTER_RADIUS, ENTITY_LEAVE_RADIUS),
-        Kind::Ped => (200.0, 225.0),
-        Kind::Object => (150.0, 175.0),
+        Kind::Ped => (PED_ENTER_RADIUS, PED_LEAVE_RADIUS),
+        Kind::Object => (OBJECT_ENTER_RADIUS, OBJECT_LEAVE_RADIUS),
     }
 }
 

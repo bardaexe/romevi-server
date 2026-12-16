@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::{
     Error, PlayerId, Transform, datagram,
-    entity::{EntityId, Kind},
+    entity::{EntityId, Kind, PackedEntity},
     state::{Baselines, MAX_VIEW, Packed, Seen, Sync, View, entity_entry_size},
 };
 
@@ -15,6 +15,21 @@ use super::candidates;
 use super::{Candidate, ENTER_RADIUS, LEAVE_RADIUS, MIN_ENTITY_ROOM, budget, radii};
 #[cfg(test)]
 use crate::world::entities::Registry;
+
+/// The whole of a view's entity room, in the percent `budget` gives each kind.
+const PERCENT: usize = 100;
+
+/// An entity whose state a view would send.
+struct Change {
+    /// What the viewer simulates or sits in: sent first, whatever the budget.
+    urgent: bool,
+    distance: f32,
+    id: EntityId,
+    state: PackedEntity,
+    kind: Kind,
+    /// Its entry's size in the view, in bytes.
+    size: usize,
+}
 
 /// One viewer's side of the deltas.
 #[derive(Default)]
@@ -118,41 +133,14 @@ impl Viewer {
         candidates: &[Candidate],
         base: Option<&Seen>,
         room: usize,
-    ) -> Vec<(EntityId, Option<romevi_session::entity::PackedEntity>)> {
+    ) -> Vec<(EntityId, Option<PackedEntity>)> {
         let mut in_range = BTreeSet::new();
-        // (urgent, distance, id, state)
-        let mut changed = Vec::new();
-        if at.is_some() {
-            let taken = candidates.iter().filter(|candidate| {
-                let (enter, leave) = radii(candidate.kind);
-                candidate.mine
-                    || candidate.distance <= enter
-                    || self.entities.contains(&candidate.id) && candidate.distance <= leave
-            });
-            for candidate in taken {
-                let id = candidate.id;
-                if !in_range.insert(id) {
-                    continue;
-                }
-                let known = base.and_then(|base| base.entities.get(&id));
-                let mut state = candidate.state.clone();
-                let simulating = candidate.simulating;
-                // Its own game has the motion of what it simulates: unless the generation
-                // changed (the server's state wins), it is not sent back.
-                if simulating
-                    && let Some(known) = known.filter(|k| k.generation == state.generation)
-                {
-                    state.body = known.body;
-                }
-                let size = entity_entry_size(id, Some(&state), known);
-                if size == 0 {
-                    self.waited.remove(&id);
-                    continue;
-                }
-                let urgent = simulating || candidate.seated;
-                changed.push((urgent, candidate.distance, id, state, candidate.kind, size));
-            }
-        }
+        let mut changed = if at.is_some() {
+            self.changed(candidates, base, &mut in_range)
+        } else {
+            Vec::new()
+        };
+        // What the game knew of that is out of range now leaves its view.
         let mut entries: Vec<_> = base
             .map(|base| {
                 base.entities
@@ -162,53 +150,114 @@ impl Viewer {
                     .collect()
             })
             .unwrap_or_default();
-        let mut room = room.saturating_sub(
+        let room = room.saturating_sub(
             entries
                 .iter()
                 .map(|(id, _)| entity_entry_size(*id, None, None))
                 .sum::<usize>(),
         );
-        let waited = &self.waited;
-        let priority = |(urgent, distance, id, ..): &(bool, f32, EntityId, _, Kind, usize)| {
-            let waited = waited.get(id).copied().unwrap_or(0) as f32;
-            (!urgent, distance / (1.0 + waited))
+        self.by_priority(&mut changed);
+        self.fill(changed, &mut entries, room);
+        self.waited.retain(|id, _| in_range.contains(id));
+        self.entities = in_range;
+        entries
+    }
+
+    /// The candidates in range whose state the game does not have yet; each one in range is
+    /// added to `in_range`.
+    fn changed(
+        &mut self,
+        candidates: &[Candidate],
+        base: Option<&Seen>,
+        in_range: &mut BTreeSet<EntityId>,
+    ) -> Vec<Change> {
+        let mut changed = Vec::new();
+        let taken = candidates.iter().filter(|candidate| {
+            let (enter, leave) = radii(candidate.kind);
+            candidate.mine
+                || candidate.distance <= enter
+                || self.entities.contains(&candidate.id) && candidate.distance <= leave
+        });
+        for candidate in taken {
+            let id = candidate.id;
+            if !in_range.insert(id) {
+                continue;
+            }
+            let known = base.and_then(|base| base.entities.get(&id));
+            let mut state = candidate.state.clone();
+            let simulating = candidate.simulating;
+            // Its own game has the motion of what it simulates: unless the generation
+            // changed (the server's state wins), it is not sent back.
+            if simulating
+                && let Some(known) = known.filter(|known| known.generation == state.generation)
+            {
+                state.body = known.body;
+            }
+            let size = entity_entry_size(id, Some(&state), known);
+            if size == 0 {
+                self.waited.remove(&id);
+                continue;
+            }
+            changed.push(Change {
+                urgent: simulating || candidate.seated,
+                distance: candidate.distance,
+                id,
+                state,
+                kind: candidate.kind,
+                size,
+            });
+        }
+        changed
+    }
+
+    /// Urgent first, then the nearest, a change that waited counting as nearer.
+    fn by_priority(&self, changed: &mut [Change]) {
+        let priority = |change: &Change| {
+            let waited = self.waited.get(&change.id).copied().unwrap_or(0) as f32;
+            (!change.urgent, change.distance / (1.0 + waited))
         };
         changed.sort_by(|a, b| {
             let (a, b) = (priority(a), priority(b));
             a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
         });
-        // First each kind within its budget (what the viewer simulates or sits in within none),
-        // then whatever is left in the order of priority.
+    }
+
+    /// First each kind within its budget (what the viewer simulates or sits in within none),
+    /// then whatever is left in the order of priority; what does not fit waits a view more.
+    fn fill(
+        &mut self,
+        changed: Vec<Change>,
+        entries: &mut Vec<(EntityId, Option<PackedEntity>)>,
+        mut room: usize,
+    ) {
         let total = room;
         let mut spent: BTreeMap<Kind, usize> = BTreeMap::new();
         let mut later = Vec::new();
-        for (urgent, _, id, state, kind, size) in changed {
-            let used = spent.entry(kind).or_default();
-            if size <= room && (urgent || *used + size <= total * budget(kind) / 100) {
-                room -= size;
-                *used += size;
-                self.waited.remove(&id);
-                entries.push((id, Some(state)));
+        for change in changed {
+            let used = spent.entry(change.kind).or_default();
+            let within_budget = *used + change.size <= total * budget(change.kind) / PERCENT;
+            if change.size <= room && (change.urgent || within_budget) {
+                room -= change.size;
+                *used += change.size;
+                self.waited.remove(&change.id);
+                entries.push((change.id, Some(change.state)));
             } else {
-                later.push((id, state, size));
+                later.push(change);
             }
         }
         let mut deferred = Vec::new();
-        for (id, state, size) in later {
-            if size <= room {
-                room -= size;
-                self.waited.remove(&id);
-                entries.push((id, Some(state)));
+        for change in later {
+            if change.size <= room {
+                room -= change.size;
+                self.waited.remove(&change.id);
+                entries.push((change.id, Some(change.state)));
             } else {
-                deferred.push(id);
+                deferred.push(change.id);
             }
         }
         for id in deferred {
             *self.waited.entry(id).or_default() += 1;
         }
-        self.waited.retain(|id, _| in_range.contains(id));
-        self.entities = in_range;
-        entries
     }
 
     /// Who this viewer is sent now.

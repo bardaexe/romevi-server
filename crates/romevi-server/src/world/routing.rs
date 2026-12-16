@@ -12,6 +12,8 @@ use romevi_session::PlayerId;
 const CLOCK_RATE: u64 = 30;
 /// Seconds in a day.
 const DAY: u64 = 86_400;
+/// Milliseconds in a second.
+const MILLIS_PER_SECOND: u64 = 1000;
 /// The time of day of a server without a world database: noon.
 const NOON: u32 = 43_200;
 
@@ -96,7 +98,7 @@ impl Clock {
             return self.seconds;
         }
         let elapsed = now.saturating_duration_since(self.since).as_millis() as u64;
-        ((u64::from(self.seconds) + elapsed * CLOCK_RATE / 1000) % DAY) as u32
+        ((u64::from(self.seconds) + elapsed * CLOCK_RATE / MILLIS_PER_SECOND) % DAY) as u32
     }
 }
 

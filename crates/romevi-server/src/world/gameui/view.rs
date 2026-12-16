@@ -32,8 +32,12 @@ pub(crate) trait View {
 }
 
 pub(super) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    let difference = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    difference
+        .iter()
+        .map(|axis| axis * axis)
+        .sum::<f32>()
+        .sqrt()
 }
 
 pub(super) fn plus(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {

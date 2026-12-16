@@ -20,11 +20,15 @@ pub(crate) const KEEP_RADIUS: f32 = 240.0;
 /// The streets' own leave this long after nobody was near.
 pub(crate) const GRACE: Duration = Duration::from_secs(5);
 
+/// Within this of a player, a ped of the streets' own is still needed: a little past where the
+/// views stop showing peds.
+const PED_RELEVANT_RADIUS: f32 = 250.0;
+
 /// Within this of a player, one of the streets' own is still needed: a little past where the
 /// views stop showing it.
 pub(crate) const fn relevant(kind: Kind) -> f32 {
     match kind {
-        Kind::Ped => 250.0,
+        Kind::Ped => PED_RELEVANT_RADIUS,
         Kind::Vehicle | Kind::Object => entities::RELEVANT_RADIUS,
     }
 }
