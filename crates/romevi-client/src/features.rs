@@ -89,7 +89,18 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::objects::tick(&game, me, session.in_world(), &entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = guests() && session.in_world();
-    crate::others::tick(&game, shown, &session.others());
+    let age = |player| session.sample_age(player);
+    crate::others::tick(
+        &game,
+        shown,
+        &session.others(),
+        &crate::others::Seen {
+            population: population.as_ref(),
+            me: reading.as_ref().map(|reading| reading.position),
+            age: &age,
+            now: Instant::now(),
+        },
+    );
     crate::indoors::tick(&game, session.in_world(), reading.as_ref());
     // Resources' interactions, menus and notices.
     crate::ui::tick(&game, me.is_some(), session.in_world(), reading.as_ref());

@@ -216,17 +216,21 @@ fn diagnose(game: &Game, population: &Population, reading: Option<&Reading>) {
     }
 }
 
-/// The census's reading of one entity against the natives'.
-fn check(game: &Game, population: &Population, value: &serde_json::Value, what: &str) {
+/// The census's reading of one entity against the natives': its population type when a
+/// census has it. Also the stand-ins' check (`crate::others`).
+pub(crate) fn check(
+    game: &Game,
+    population: &Population,
+    value: &serde_json::Value,
+    what: &str,
+) -> Option<u8> {
     let image = game.image();
-    let Some(handle) = guid(value) else {
-        return;
-    };
+    let handle = guid(value)?;
     // SAFETY: the diagnostic runs from the features' tick, inside the framework's script scope
     // on the game's main thread.
     let Some(address) = (unsafe { romevi_game::hooks::entity_address(image, handle) }) else {
         tracing::info!("census check: {what} has no address from its script value");
-        return;
+        return None;
     };
     let found = [&population.vehicles, &population.peds]
         .into_iter()
@@ -255,6 +259,7 @@ fn check(game: &Game, population: &Population, value: &serde_json::Value, what: 
         ),
         (Some(_), None) => tracing::info!("census check: {what}: GET_ENTITY_COORDS gave nothing"),
     }
+    found.map(|(_, found)| found.population)
 }
 
 /// The driver's seat of `vehicle` read from memory against `GET_PED_IN_VEHICLE_SEAT`.

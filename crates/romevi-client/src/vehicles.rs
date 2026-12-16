@@ -105,6 +105,8 @@ pub(crate) fn read(event: &Event) -> Option<Order> {
 struct Copy {
     model: u64,
     body: Body,
+    /// Where the views have it: while its body is being made the streets sweep nothing near.
+    place: [f32; 3],
     /// The car this game proposed: the player's own, not made here.
     adopted: bool,
     /// This game simulates it.
@@ -196,6 +198,21 @@ pub(crate) fn local(id: EntityId) -> Option<u128> {
     VEHICLES.lock().ok()?.copies.get(&id)?.body.live()
 }
 
+/// The places of the copies being made ([`Body::making`]): the streets sweep nothing near them.
+pub(crate) fn making() -> Vec<[f32; 3]> {
+    VEHICLES.lock().map_or_else(
+        |_| Vec::new(),
+        |vehicles| {
+            vehicles
+                .copies
+                .values()
+                .filter(|copy| copy.body.making())
+                .map(|copy| copy.place)
+                .collect()
+        },
+    )
+}
+
 /// Every copy this game has: the shared vehicle, this game's entity, and whether this game
 /// simulates it.
 pub(crate) fn copies() -> Vec<(EntityId, u128, bool)> {
@@ -239,6 +256,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     let copy = vehicles.copies.entry(id).or_insert_with(|| Copy {
         model,
         body: Body::Resting(0),
+        place: [0.0; 3],
         adopted: false,
         simulating: None,
         generation: 0,
@@ -461,11 +479,13 @@ pub(crate) fn tick(
                 model: shared.model,
                 frames: 0,
             },
+            place: shared.body.position,
             adopted: false,
             simulating: None,
             generation: 0,
             wrecked: false,
         });
+        copy.place = shared.body.position;
         if matches!(copy.body, Body::Resting(0)) {
             copy.body = Body::Loading {
                 model: copy.model,
@@ -603,6 +623,7 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                             Copy {
                                 model,
                                 body: Body::Live(car),
+                                place: [0.0; 3],
                                 adopted: true,
                                 simulating: None,
                                 generation: 0,
@@ -876,6 +897,7 @@ mod tests {
         let copy = |adopted| Copy {
             model: 1,
             body: Body::Live(0xAB),
+            place: [0.0; 3],
             adopted,
             simulating: Some(true),
             generation: 1,

@@ -126,6 +126,9 @@ struct Seat {
     standing: Standing,
     /// When the server last decoded a sync of this player's game.
     heard: Option<Instant>,
+    /// The character's model the player's last accepted sample named (0: none yet). Kept when
+    /// they are despawned, so the pose of a respawn shows the model they had.
+    model: u64,
     /// The player profile (from their portal account) a sign-in ticket proved,
     /// when the member joined with one.
     profile: Option<u64>,
@@ -1324,6 +1327,7 @@ impl Shared {
                 viewer: Arc::default(),
                 standing: Standing::default(),
                 heard: None,
+                model: 0,
                 profile,
                 account: signed.as_ref().map(|(_, _, account)| account.clone()),
             },
@@ -1624,6 +1628,9 @@ impl Shared {
                 && let Some(seat) = lobby.seats.get_mut(&member.id)
             {
                 died = seat.standing.observe(pose, now, clock);
+                if pose.model() != 0 {
+                    seat.model = pose.model();
+                }
             }
             // A seated player whose game shows them out of every vehicle leaves theirs.
             let in_vehicle = motion.transform.is_some_and(|pose| {
@@ -1728,6 +1735,31 @@ impl Lobby {
             .get(&id)
             .and_then(|player| player.motion)
             .and_then(|motion| motion.transform)
+    }
+
+    /// A spawn the player's game confirmed: their pose is the spawn's (sequence 0, so their
+    /// game's next sample replaces it) until their game sends one. It names the model their
+    /// last sample had (the one they still have, or none before their first), so a respawn
+    /// does not change the model the others see them as.
+    fn spawned_at(&mut self, id: PlayerId, spawn: romevi_session::Transform) {
+        let model = self.seats.get(&id).map_or(0, |seat| seat.model);
+        if let Some(player) = self.players.get_mut(&id) {
+            player.motion = Some(romevi_session::Motion {
+                sequence: 0,
+                transform: Some(spawn.with_model(model)),
+            });
+        }
+    }
+
+    /// A resource despawned the player: out of the world until spawned again.
+    fn despawned(&mut self, id: PlayerId) {
+        if let Some(seat) = self.seats.get_mut(&id) {
+            seat.spawned = false;
+            seat.motion.restart();
+        }
+        if let Some(player) = self.players.get_mut(&id) {
+            player.motion = None;
+        }
     }
 
     /// Free a seat.

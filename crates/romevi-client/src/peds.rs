@@ -62,6 +62,8 @@ type Relations = (Vec<u32>, Vec<(u8, u32, u32)>);
 struct Copy {
     model: u64,
     body: Body,
+    /// Where the views have it: while its body is being made the streets sweep nothing near.
+    place: [f32; 3],
     simulating: Option<bool>,
     generation: u32,
     /// The detail last applied.
@@ -189,6 +191,20 @@ pub(crate) fn copies() -> Vec<(EntityId, u128, bool)> {
     )
 }
 
+/// The places of the copies being made ([`Body::making`]): the streets sweep nothing near them.
+pub(crate) fn making() -> Vec<[f32; 3]> {
+    PEDS.lock().map_or_else(
+        |_| Vec::new(),
+        |peds| {
+            peds.copies
+                .values()
+                .filter(|copy| copy.body.making())
+                .map(|copy| copy.place)
+                .collect()
+        },
+    )
+}
+
 /// A pedestrian of this game's own population the server took for the shared streets (phase 5,
 /// `crate::streets`): it becomes the copy of shared ped `id`. When a copy was already being made
 /// for it, the game's own pedestrian goes instead. False: it went.
@@ -199,6 +215,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     let copy = peds.copies.entry(id).or_insert_with(|| Copy {
         model,
         body: Body::Resting(0),
+        place: [0.0; 3],
         simulating: None,
         generation: 0,
         applied: None,
@@ -681,6 +698,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
                 model: shared.model,
                 frames: 0,
             },
+            place: shared.body.position,
             simulating: None,
             generation: 0,
             applied: None,
@@ -690,6 +708,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
             tasked: None,
             armed: Armed::Unarmed,
         });
+        copy.place = shared.body.position;
         if matches!(copy.body, Body::Resting(0)) {
             copy.body = Body::Loading {
                 model: copy.model,
@@ -840,7 +859,9 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
                     shared.body.velocity,
                 );
                 match pose.filter(|_| !dead && !frozen) {
-                    Some(pose) => others::walk(game, &ped, &mut copy.tasked, &pose),
+                    Some(pose) => {
+                        others::walk(game, &ped, &mut copy.tasked, &pose);
+                    }
                     None => {
                         others::put(game, &ped, shared.body.position, shared.body.heading());
                         copy.tasked = None;

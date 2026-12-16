@@ -184,6 +184,14 @@ impl Remotes {
         self.tracks.get(&id)?.samples.back().map(|(_, pose)| *pose)
     }
 
+    /// How old the newest sample of `id` is at this game's `local` milliseconds, in the
+    /// server's milliseconds: from the server's time of the view that carried it to the
+    /// server's time now as this game reckons it.
+    pub fn age(&self, id: PlayerId, local: f64) -> Option<f64> {
+        let (at, _) = self.tracks.get(&id)?.samples.back()?;
+        Some(local + self.offset? - at)
+    }
+
     fn unwrap(&self, time: u32) -> f64 {
         match self.newest {
             None => f64::from(time),
@@ -396,6 +404,19 @@ mod tests {
         let poses = remotes.poses(150.0);
         assert_eq!(poses.len(), 1);
         assert!((poses[0].1.position()[0] - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_player_s_newest_sample_has_an_age() {
+        let (a, b) = (PlayerId::new(2), PlayerId::new(3));
+        let mut remotes = Remotes::default();
+        assert_eq!(remotes.age(a, 0.0), None);
+        // A view made at the server's 1000 ms arrives at this game's 30 ms.
+        remotes.receive(1000, 30.0, &[(a, at(0.0, 0.0, 0.0))], &[]);
+        assert_eq!(remotes.age(a, 30.0), Some(0.0));
+        // No new view: 400 ms on, the sample is 400 ms old.
+        assert_eq!(remotes.age(a, 430.0), Some(400.0));
+        assert_eq!(remotes.age(b, 430.0), None, "b was never listed");
     }
 
     #[test]

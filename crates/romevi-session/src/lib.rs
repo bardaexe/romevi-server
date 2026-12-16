@@ -501,6 +501,8 @@ pub struct Connection {
     wire: Wire,
     lane: datagram::Lane,
     deltas: Deltas,
+    /// Views that arrived and could not be read, since the connection was made.
+    skipped_views: u64,
     pub player_id: PlayerId,
     address: SocketAddr,
     /// Whom the game trusts as this server: the same again when it takes the seat back.
@@ -610,6 +612,7 @@ impl Connection {
             wire,
             lane: datagram::Lane::new(Instant::now()),
             deltas: Deltas::default(),
+            skipped_views: 0,
             player_id,
             address,
             trust,
@@ -653,6 +656,7 @@ impl Connection {
             wire,
             lane: datagram::Lane::new(Instant::now()),
             deltas: Deltas::default(),
+            skipped_views: 0,
             player_id,
             address,
             trust,
@@ -795,14 +799,13 @@ impl Connection {
 
     /// The views that arrived since the last call, oldest first.
     fn views(&mut self) -> Vec<Update> {
-        let mut updates = Vec::new();
-        for payload in self.lane.take() {
-            // A view whose baseline is gone is skipped; the next one is sent in full.
-            if let Ok(update) = self.deltas.view(&payload) {
-                updates.push(update);
-            }
-        }
-        updates
+        read_views(&mut self.deltas, self.lane.take(), &mut self.skipped_views)
+    }
+
+    /// How many views arrived and could not be read since the connection was made (a baseline
+    /// gone, or what the game refuses in one): the game says so in its log.
+    pub fn skipped_views(&self) -> u64 {
+        self.skipped_views
     }
 
     /// Report that the title is in the world of `world_epoch` in free roam: the
@@ -857,6 +860,19 @@ impl Connection {
                 .map_or(Err(Error::BadFrame), |code| Err(Error::from_code(code))),
         }
     }
+}
+
+/// Read the views' bytes, oldest first. One that cannot be read is skipped and counted in
+/// `skipped`: one whose baseline is gone is followed by one sent in full.
+fn read_views(deltas: &mut Deltas, payloads: Vec<Vec<u8>>, skipped: &mut u64) -> Vec<Update> {
+    let mut updates = Vec::new();
+    for payload in payloads {
+        match deltas.view(&payload) {
+            Ok(update) => updates.push(update),
+            Err(_) => *skipped = skipped.saturating_add(1),
+        }
+    }
+    updates
 }
 
 /// Read a `STATE` frame (or the `ERROR` sent instead of one).
@@ -986,6 +1002,30 @@ mod tests {
         ));
         assert_eq!(Error::Identity.code(), "identity");
         assert!(matches!(Error::from_code("identity"), Error::Identity));
+    }
+
+    #[test]
+    fn a_view_that_cannot_be_read_is_counted() {
+        let mut deltas = Deltas::default();
+        let mut skipped = 0;
+        // Bytes that are no view, and an empty datagram.
+        let updates = read_views(&mut deltas, vec![vec![0xFF; 7], Vec::new()], &mut skipped);
+        assert!(updates.is_empty());
+        assert_eq!(skipped, 2);
+        // A view that reads is taken, and counts nothing.
+        let view = state::View {
+            number: 1,
+            time: 10,
+            base: 0,
+            ack: 0,
+            revision: 1,
+            epoch: 0,
+            players: Vec::new(),
+            entities: Vec::new(),
+        };
+        let updates = read_views(&mut deltas, vec![view.encode(None)], &mut skipped);
+        assert_eq!(updates.len(), 1);
+        assert_eq!(skipped, 2);
     }
 
     #[test]
