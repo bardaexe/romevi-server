@@ -25,6 +25,7 @@ use hkdf::Hkdf;
 use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
 
+use crate::identity::ticket::Key;
 use crate::store::accounts::Store;
 
 pub mod portal;
@@ -153,7 +154,7 @@ impl Auth {
         if self.store.is_banned(profile.id).map_err(|_| "server")? {
             return Err("banned");
         }
-        let key = self.store.ticket_key().map_err(|_| "server")?;
+        let key = Key::stored_in(&self.store).map_err(|_| "server")?;
         let ticket = key.issue(profile.id, now.saturating_add(TICKET_LIFE.as_secs()));
         let reply = format!("{ticket}\t{}\t-", profile.name);
 
@@ -284,9 +285,7 @@ mod tests {
         assert!(answer.starts_with("TICKET "), "{answer}");
         let fields = reply(server, &answer);
         assert_eq!(fields[1..], ["Autumn_Leaf", "-"]);
-        let profile = auth
-            .store()
-            .ticket_key()
+        let profile = Key::stored_in(auth.store())
             .unwrap()
             .check(&fields[0], now())
             .unwrap();

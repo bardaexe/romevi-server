@@ -10,6 +10,8 @@
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
+use crate::store::accounts::{SECRET_LEN, Store, random_secret};
+
 type Signer = Hmac<Sha256>;
 
 /// The longest ticket looked at.
@@ -19,22 +21,24 @@ const FORM: &str = "t1";
 
 /// The server's ticket key: 32 bytes.
 #[derive(Clone)]
-pub struct Key([u8; 32]);
+pub struct Key([u8; SECRET_LEN]);
 
 impl Key {
     /// A new key from the operating system's random source.
     pub fn random() -> anyhow::Result<Self> {
-        let mut bytes = [0; 32];
-        getrandom::fill(&mut bytes)
-            .map_err(|error| anyhow::anyhow!("no random bytes for a key: {error}"))?;
-        Ok(Self(bytes))
+        Ok(Self(random_secret()?))
     }
 
-    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
+    /// The key `store` keeps.
+    pub fn stored_in(store: &Store) -> anyhow::Result<Self> {
+        Ok(Self(store.ticket_secret()?))
+    }
+
+    pub const fn from_bytes(bytes: [u8; SECRET_LEN]) -> Self {
         Self(bytes)
     }
 
-    pub const fn bytes(&self) -> &[u8; 32] {
+    pub const fn bytes(&self) -> &[u8; SECRET_LEN] {
         &self.0
     }
 

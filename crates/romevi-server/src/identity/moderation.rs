@@ -289,7 +289,9 @@ mod tests {
         .unwrap();
         let store = crate::store::accounts::Store::in_memory();
         let profile = store.sign_in("account-rowdy", "Rowdy", 1).unwrap().id;
-        let ticket = store.ticket_key().unwrap().issue(profile, u64::MAX / 2);
+        let ticket = crate::identity::ticket::Key::stored_in(&store)
+            .unwrap()
+            .issue(profile, u64::MAX / 2);
         server.set_accounts(
             crate::identity::auth::Auth::new(store, crate::identity::auth::portal::testing::keys())
                 .unwrap(),

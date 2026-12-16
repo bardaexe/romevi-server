@@ -62,7 +62,6 @@ edges = [
     "net -> app",
     "resources -> app",
     "resources -> console",
-    "store -> identity",
 ]
 forbidden = [
 ]
