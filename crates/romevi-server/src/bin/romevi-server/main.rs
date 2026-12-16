@@ -1,0 +1,54 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+//! The dedicated server's program: `romevi-server` and its commands.
+mod cli;
+mod inspect;
+mod keys;
+mod serve;
+
+use anyhow::Result;
+use clap::Parser;
+use romevi_server::config::Settings;
+
+use cli::{Cli, Command, ServeOptions};
+use inspect::inspect;
+use keys::{open_accounts, server_identity};
+use serve::serve;
+
+fn main() -> Result<()> {
+    match Cli::parse().command {
+        None => serve(ServeOptions::default()),
+        Some(Command::Serve(options)) => serve(options),
+        Some(Command::Init { directory }) => {
+            for path in Settings::initialize(&directory)? {
+                println!("Created {}", path.display());
+            }
+            println!("Review server.cfg, then run romevi-server from this folder.");
+            Ok(())
+        }
+        Some(Command::ServerKey { accounts }) => {
+            let key = {
+                let profiles = open_accounts(&accounts, &[], None)?;
+                server_identity(profiles.store())?.fingerprint()
+            };
+            println!("{key}");
+            Ok(())
+        }
+        Some(Command::AuthKey { accounts }) => {
+            let key = open_accounts(&accounts, &[], None)?.public_key();
+            println!("{key}");
+            Ok(())
+        }
+        Some(Command::Profiles { accounts }) => {
+            let profiles = open_accounts(&accounts, &[], None)?.store().profiles()?;
+            for profile in profiles {
+                println!(
+                    "{}  {:<20}  account: {}  last seen {}",
+                    profile.id, profile.name, profile.account, profile.last_seen
+                );
+            }
+            Ok(())
+        }
+        Some(Command::Inspect { server, server_key }) => inspect(server, server_key),
+    }
+}
