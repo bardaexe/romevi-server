@@ -1,0 +1,2 @@
+reply.full	{"logs":[{"resource":"hud","message":"hello"}],"errors":["hud/server.lua:3: boom"],"packets":[{"t":"fn.done","task":11,"results":[42]}],"pages":[{"t":"focus","resource":"hud","focus":true,"cursor":false}]}
+reply.empty	{"logs":[],"errors":[],"packets":[],"pages":[]}

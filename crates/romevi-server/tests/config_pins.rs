@@ -1,0 +1,100 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Pins of the starter configuration (refactor stage S0): `server.cfg.example` and
+//! `permissions.cfg.example`, as `romevi-server init` writes them and the server reads them at
+//! start, in `docs/design/refactor/pins/config.txt`. What the server makes of the owner's
+//! files must not change while its code moves. When a change is meant, write the file again
+//! and commit it with the change:
+//!
+//! ```text
+//! ROMEVI_PIN_WRITE=1 cargo test -p romevi-server --test config_pins
+//! ```
+
+use std::path::{Path, PathBuf};
+
+use romevi_server::config::Settings;
+
+const GOLDEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../docs/design/refactor/pins/config.txt"
+);
+const WRITE: &str = "ROMEVI_PIN_WRITE=1 cargo test -p romevi-server --test config_pins";
+const SERVER_CFG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../server.cfg.example");
+const PERMISSIONS_CFG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../permissions.cfg.example");
+
+/// Compare with the golden file, or write it when `ROMEVI_PIN_WRITE=1`.
+fn golden(path: &str, write: &str, actual: &str) {
+    if std::env::var("ROMEVI_PIN_WRITE").as_deref() == Ok("1") {
+        std::fs::write(path, actual).unwrap_or_else(|e| panic!("writing {path}: {e}"));
+        return;
+    }
+    let expected = std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("reading {path}: {e}; write it with `{write}`"))
+        .replace("\r\n", "\n");
+    if expected == actual {
+        return;
+    }
+    let (mut want, mut got) = (expected.lines(), actual.lines());
+    for number in 1.. {
+        let (a, b) = (want.next(), got.next());
+        if a != b {
+            panic!(
+                "{path} differs at line {number}:\n  pinned: {a:?}\n  now:    {b:?}\n\
+                 If the change is meant, run `{write}` and commit the file with the change."
+            );
+        }
+    }
+}
+
+/// `path` under `root`, with `/` between its parts, so the text is the same on every machine.
+fn shown(root: &Path, path: &Path) -> PathBuf {
+    let relative = path.strip_prefix(root).unwrap_or_else(|_| {
+        panic!("{} is not under {}", path.display(), root.display());
+    });
+    let parts: Vec<String> = relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    PathBuf::from(format!("<config>/{}", parts.join("/")))
+}
+
+#[test]
+fn the_starter_files_read_as_pinned() {
+    // A folder of this test's own, made fresh: what `romevi-server init` makes.
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("config_pins");
+    let _ = std::fs::remove_dir_all(&folder);
+    let written = Settings::initialize(&folder).unwrap();
+    assert_eq!(
+        written,
+        [folder.join("server.cfg"), folder.join("permissions.cfg")]
+    );
+    // The starters are the repository's example files, as they are.
+    for (file, example) in [
+        ("server.cfg", SERVER_CFG),
+        ("permissions.cfg", PERMISSIONS_CFG),
+    ] {
+        assert_eq!(
+            std::fs::read(folder.join(file)).unwrap(),
+            std::fs::read(example).unwrap(),
+            "{file} is written as {example}"
+        );
+    }
+
+    let mut settings = Settings::load(&folder.join("server.cfg")).unwrap();
+    let root = folder.canonicalize().unwrap();
+    assert_eq!(settings.config_directory, root);
+    for path in [
+        &mut settings.config_directory,
+        &mut settings.resources,
+        &mut settings.accounts,
+        &mut settings.script_database,
+        &mut settings.world_database,
+    ] {
+        *path = shown(&root, path);
+    }
+    let (listen, warning) = settings.listen();
+    let text = format!("{settings:#?}\nlisten: {listen}\nlisten warning: {warning:?}\n");
+    let _ = std::fs::remove_dir_all(&folder);
+    golden(GOLDEN, WRITE, &text.replace("\r\n", "\n"));
+}

@@ -1,0 +1,21 @@
+to_host.page	{"t":"page","resource":"hud","version":"abc123","server":"srv1","index":{"files":[],"page":"index.html"}}
+to_host.file	{"t":"file","id":7,"size":3}
+to_host.file.2	{"t":"file","id":8,"size":null}
+to_host.unload	{"t":"unload","resource":"hud"}
+to_host.message	{"t":"message","resource":"hud","data":{"action":"open"}}
+to_host.focus	{"t":"focus","resource":"hud","focus":true,"cursor":false}
+to_host.reply	{"t":"reply","id":4,"status":200,"body":[1,2]}
+to_host.resize	{"t":"resize","width":1920,"height":1080}
+to_host.audio	{"t":"audio","volume":0.5,"muted":false}
+to_host.mouse_move	{"t":"mouse_move","x":10.5,"y":20.0}
+to_host.mouse_button	{"t":"mouse_button","button":2,"down":true}
+to_host.wheel	{"t":"wheel","delta":-120.0}
+to_host.key	{"t":"key","key":65,"down":true,"text":"a"}
+to_host.quit	{"t":"quit"}
+from_host.alive	{"t":"alive","turned_ms":4200,"phase":"paint"}
+from_host.read	{"t":"read","id":7,"resource":"hud","path":"index.html"}
+from_host.hung	{"t":"hung","resource":"hud"}
+from_host.callback	{"t":"callback","resource":"hud","name":"close","id":9,"body":{"why":"done"}}
+from_host.log	{"t":"log","text":"hud: script error"}
+phases	start spin serve messages write paint read rest
+max_line	2097152
