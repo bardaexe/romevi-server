@@ -5,6 +5,7 @@
 //! game, a resource or the console asked and the time, changes the world, and returns what it
 //! decided (`crate::world::decisions::Decisions`) for the server to carry out.
 pub(crate) mod blasts;
+mod buckets;
 mod fights;
 mod happenings;
 mod objects;

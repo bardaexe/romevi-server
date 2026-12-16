@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use romevi_session::entity::{Body, EntityId};
 use romevi_session::packet::ToServer;
 use romevi_session::{Connection, DRIVER, PlayerId, Pushed, Transform, Update};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::world::decisions::Decisions;
@@ -68,7 +68,7 @@ fn closing_a_bucket_removes_its_entities_and_tells_the_resources() {
     let mut decisions = Decisions::default();
     let moved = {
         let mut lobby = shared.lobby.lock().unwrap();
-        shared.close_bucket(&mut lobby, 4, (Sky::NOON, Instant::now()), &mut decisions)
+        lobby.close_bucket(4, (Sky::NOON, Instant::now()), &mut decisions)
     };
     assert!(moved.is_empty());
     assert_eq!(told(&decisions, "routingBucketClosed"), [vec![json!(4)]]);
@@ -82,7 +82,7 @@ fn closing_a_bucket_removes_its_entities_and_tells_the_resources() {
     let mut decisions = Decisions::default();
     {
         let mut lobby = shared.lobby.lock().unwrap();
-        shared.close_bucket(&mut lobby, 4, (Sky::NOON, Instant::now()), &mut decisions);
+        lobby.close_bucket(4, (Sky::NOON, Instant::now()), &mut decisions);
     }
     assert!(decisions.resources.is_empty());
     assert!(shared.delete_bucket(0).is_err());

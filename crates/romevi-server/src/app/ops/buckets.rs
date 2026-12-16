@@ -1,22 +1,18 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Routing buckets, the hub's side (`world::buckets` and `world::routing` hold the rules): a
-//! player or an entity moved, a bucket's settings changed, a bucket closed.
+//! Routing buckets, the server's side (`world::buckets` and `world::routing` hold the rules, and
+//! the `World` methods in `world::rules::buckets` decide): each call is given bucket 0's sky,
+//! which the world database keeps, and the time.
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
-use romevi_session::resource::Event;
-use serde_json::json;
 
-use crate::app::{Hub, Lobby};
-use crate::world::buckets::{DEFAULT_IDLE, ZERO_FOLLOWS};
-use crate::world::decisions::Decisions;
-use crate::world::entities::{Happening, Refusal, Removal};
+use crate::app::Hub;
+use crate::world::buckets::DEFAULT_IDLE;
+use crate::world::entities::Refusal;
 use crate::world::routing::{Lockdown, Place, Sky};
-use crate::world::rules::told;
-use crate::world::vehicles::seat_order;
 
 impl Hub {
     /// Bucket 0's sky now: the server's clock and weather.
@@ -33,99 +29,27 @@ impl Hub {
         self.seconds("routing_bucket_idle_seconds", DEFAULT_IDLE)
     }
 
-    /// What `player`'s game is sent of their bucket, and what tells it apart from before.
-    pub(crate) fn place_of(&self, player: PlayerId) -> (Place, (u32, u64)) {
-        let zero = self.zero_sky();
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        let routing = &lobby.entities.routing;
-        let bucket = routing.bucket_of(player);
-        (
-            routing.place(bucket, zero, std::time::Instant::now()),
-            (bucket, routing.revision(bucket)),
-        )
+    /// Bucket 0's sky and the time: what a bucket's rule is given.
+    fn sky_now(&self) -> (Sky, Instant) {
+        (self.zero_sky(), Instant::now())
     }
 
-    /// Have these players' push streams send `romevi:world` again now.
-    pub(crate) fn wake_world(&self, players: impl IntoIterator<Item = PlayerId>) {
-        if let Ok(streams) = self.streams.lock() {
-            for player in players {
-                if let Some((_, stream)) = streams.get(&player) {
-                    let _ = stream.send(crate::world::decisions::Outgoing::World);
-                }
-            }
-        }
+    /// What `player`'s game is sent of their bucket, and what tells it apart from before.
+    pub(crate) fn place_of(&self, player: PlayerId) -> (Place, (u32, u64)) {
+        let sky = self.sky_now();
+        self.world(|world| world.place_of(player, sky))
     }
 
     /// The bucket `player` is in; none when no such player is here.
     pub(crate) fn player_bucket(&self, player: PlayerId) -> Option<u32> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby
-            .players
-            .contains_key(&player)
-            .then(|| lobby.entities.routing.bucket_of(player))
+        self.world(|world| world.player_bucket(player))
     }
 
     /// `SetPlayerRoutingBucket`: whether such a player is here.
     pub(crate) fn set_player_bucket(&self, player: PlayerId, bucket: u32) -> bool {
-        let (zero, now) = (self.zero_sky(), Instant::now());
-        let mut decisions = Decisions::default();
-        let moved = {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            if !lobby.players.contains_key(&player) {
-                return false;
-            }
-            self.move_player(&mut lobby, player, bucket, (zero, now), &mut decisions)
-        };
-        self.dispatch(decisions);
-        if moved {
-            self.wake_world([player]);
-        }
-        true
-    }
-
-    /// Move `player` to `bucket` under the world's lock: out of their seat, what their game
-    /// simulates handed over, their burn ended. Whether they were in another bucket.
-    fn move_player(
-        &self,
-        lobby: &mut Lobby,
-        player: PlayerId,
-        bucket: u32,
-        (zero, now): (Sky, Instant),
-        decisions: &mut Decisions,
-    ) -> bool {
-        let from = lobby.entities.routing.bucket_of(player);
-        if from == bucket {
-            return false;
-        }
-        let mut happenings = Vec::new();
-        if let Some((entity, seat)) = lobby.entities.leave(player) {
-            if let Some(order) = seat_order(entity, None) {
-                decisions.order([player], &order);
-            }
-            happenings.push(Happening::Left {
-                player,
-                entity,
-                seat,
-            });
-        }
-        for id in lobby.entities.simulated_by(player) {
-            let ambient = lobby.entities.get(id).is_some_and(|e| e.ambient());
-            if let Some(handover) = lobby.entities.hand(id, None)
-                && !ambient
-            {
-                happenings.push(handover);
-            }
-        }
-        lobby.entities.routing.put(player, bucket, zero, now);
-        lobby.blasts.moved(player);
-        told(happenings, decisions);
-        debug!(
-            "player",
-            "{} is in routing bucket {bucket} now (was {from}) · #{}",
-            lobby.name(player),
-            player.get()
-        );
-        true
+        let sky = self.sky_now();
+        self.decide(|world| world.set_player_bucket(player, bucket, sky).ok_or(()))
+            .is_ok()
     }
 
     /// The bucket entity `id` is in.
@@ -133,220 +57,70 @@ impl Hub {
         self.with_entity(id, |entity| entity.bucket)
     }
 
-    /// `SetEntityRoutingBucket` for a vehicle, ped or object: whoever sits in it gets out (a
-    /// player's game is ordered to), a ped leaves its seat, and a game of the new bucket takes
-    /// it up.
+    /// `SetEntityRoutingBucket` for a vehicle, ped or object.
     pub(crate) fn set_entity_bucket(&self, id: EntityId, bucket: u32) -> Result<(), Refusal> {
-        let (zero, now) = (self.zero_sky(), Instant::now());
-        let mut decisions = Decisions::default();
-        {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            if lobby.entities.get(id).is_none() {
-                return Err(Refusal::Unknown);
-            }
-            lobby.entities.routing.open(bucket, zero, now);
-            let happenings = lobby.entities.move_entity(id, bucket)?;
-            for happening in &happenings {
-                if let Happening::Left { player, entity, .. } = happening
-                    && !crate::world::entities::is_ped(*player)
-                    && let Some(order) = seat_order(*entity, None)
-                {
-                    decisions.order([*player], &order);
-                }
-            }
-            told(happenings, &mut decisions);
-        }
-        self.dispatch(decisions);
-        Ok(())
+        let sky = self.sky_now();
+        self.decide(|world| world.set_entity_bucket(id, bucket, sky))
     }
 
     /// The players in `bucket`, by id.
     pub(crate) fn players_in_bucket(&self, bucket: u32) -> Vec<PlayerId> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby
-            .players
-            .keys()
-            .copied()
-            .filter(|id| lobby.entities.routing.bucket_of(*id) == bucket)
-            .collect()
+        self.world(|world| world.players_in_bucket(bucket))
     }
 
     /// The open buckets: 0, and every other a player or entity is in or a resource set.
     pub(crate) fn open_buckets(&self) -> Vec<u32> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.routing.open_buckets()
+        self.world(|world| world.entities.routing.open_buckets())
     }
 
     /// `bucket`'s time and weather now.
     pub(crate) fn bucket_sky(&self, bucket: u32) -> Sky {
         let zero = self.zero_sky();
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.routing.sky(bucket, zero, Instant::now())
+        self.world(|world| world.entities.routing.sky(bucket, zero, Instant::now()))
     }
 
-    /// Change one of `bucket`'s settings with `edit` (given bucket 0's sky and the time), then
-    /// have its games sent the bucket's `romevi:world`. False when `edit` refused.
-    fn change_bucket(
-        &self,
-        bucket: u32,
-        edit: impl FnOnce(&mut Lobby, Sky, Instant) -> bool,
-    ) -> bool {
-        let (zero, now) = (self.zero_sky(), Instant::now());
-        let changed = {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            edit(&mut lobby, zero, now)
-        };
-        if changed {
-            self.wake_world(self.players_in_bucket(bucket));
-        }
-        changed
-    }
-
-    /// `SetRoutingBucketPopulationEnabled`. Off, the bucket's street entities leave the world now.
+    /// `SetRoutingBucketPopulationEnabled`.
     pub(crate) fn set_bucket_population(&self, bucket: u32, on: bool) {
-        let mut happenings = Vec::new();
-        self.change_bucket(bucket, |lobby, zero, now| {
-            let changed = lobby.entities.routing.set_population(bucket, on, zero, now);
-            if changed && !on {
-                let streets: Vec<EntityId> = lobby
-                    .entities
-                    .all()
-                    .filter(|e| e.bucket == bucket && e.ambient())
-                    .map(|e| e.id)
-                    .collect();
-                for id in streets {
-                    happenings.extend(lobby.entities.take_out(id, Removal::Unseen));
-                }
-            }
-            changed
-        });
-        if !happenings.is_empty() {
-            let mut decisions = Decisions::default();
-            told(happenings, &mut decisions);
-            self.dispatch(decisions);
-        }
+        let sky = self.sky_now();
+        let decisions = self.world(|world| world.set_bucket_population(bucket, on, sky));
+        self.dispatch(decisions);
     }
 
     /// `SetRoutingBucketEntityLockdownMode`.
     pub(crate) fn set_bucket_lockdown(&self, bucket: u32, mode: Lockdown) {
-        let (zero, now) = (self.zero_sky(), Instant::now());
-        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.routing.set_lockdown(bucket, mode, zero, now);
-        debug!(
-            "resource",
-            "routing bucket {bucket}'s entity lockdown is {} now",
-            mode.name()
-        );
+        let sky = self.sky_now();
+        self.world(|world| world.set_bucket_lockdown(bucket, mode, sky));
     }
 
     /// `SetRoutingBucketTime`: seconds after midnight. Refused for bucket 0.
     pub(crate) fn set_bucket_time(&self, bucket: u32, seconds: u32) -> Result<(), &'static str> {
-        self.change_bucket(bucket, |lobby, zero, now| {
-            lobby.entities.routing.set_time(bucket, seconds, zero, now)
-        })
-        .then_some(())
-        .ok_or(ZERO_FOLLOWS)
+        let sky = self.sky_now();
+        self.decide(|world| world.set_bucket_time(bucket, seconds, sky))
     }
 
     /// `FreezeRoutingBucketTime`. Refused for bucket 0.
     pub(crate) fn freeze_bucket_time(&self, bucket: u32, frozen: bool) -> Result<(), &'static str> {
-        self.change_bucket(bucket, |lobby, zero, now| {
-            lobby.entities.routing.freeze(bucket, frozen, zero, now)
-        })
-        .then_some(())
-        .ok_or(ZERO_FOLLOWS)
+        let sky = self.sky_now();
+        self.decide(|world| world.freeze_bucket_time(bucket, frozen, sky))
     }
 
     /// `SetRoutingBucketWeather`. Refused for bucket 0.
     pub(crate) fn set_bucket_weather(&self, bucket: u32, weather: u32) -> Result<(), &'static str> {
-        self.change_bucket(bucket, |lobby, zero, now| {
-            lobby
-                .entities
-                .routing
-                .set_weather(bucket, weather, zero, now)
-        })
-        .then_some(())
-        .ok_or(ZERO_FOLLOWS)
+        let sky = self.sky_now();
+        self.decide(|world| world.set_bucket_weather(bucket, weather, sky))
     }
 
     /// `DeleteRoutingBucket`: whether it was open. Refused for bucket 0.
     pub(crate) fn delete_bucket(&self, bucket: u32) -> Result<bool, &'static str> {
-        if bucket == 0 {
-            return Err("bucket 0 is the default world: it cannot be deleted");
-        }
-        let (zero, now) = (self.zero_sky(), Instant::now());
-        let mut decisions = Decisions::default();
-        let (open, moved) = {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            let open = lobby.entities.routing.is_open(bucket);
-            let moved = self.close_bucket(&mut lobby, bucket, (zero, now), &mut decisions);
-            (open, moved)
-        };
-        if open {
-            info!("resource", "routing bucket {bucket} was deleted");
-        }
-        self.dispatch(decisions);
-        self.wake_world(moved);
-        Ok(open)
+        let sky = self.sky_now();
+        self.decide_returning(|world| world.delete_bucket(bucket, sky))
     }
 
     /// Close the buckets no player has been in for `routing_bucket_idle_seconds`, at `now`.
     pub(crate) fn close_idle_buckets(&self, now: Instant) {
-        let after = self.bucket_idle();
-        let zero = self.zero_sky();
-        let mut decisions = Decisions::default();
-        let mut moved = Vec::new();
-        {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            for bucket in lobby.entities.routing.idle(now, after) {
-                info!(
-                    "resource",
-                    "routing bucket {bucket} closed: no player was in it for {} s",
-                    after.map_or(0, |after| after.as_secs())
-                );
-                moved.extend(self.close_bucket(&mut lobby, bucket, (zero, now), &mut decisions));
-            }
-        }
+        let (after, zero) = (self.bucket_idle(), self.zero_sky());
+        let decisions = self.world(|world| world.close_idle_buckets(after, (zero, now)));
         self.dispatch(decisions);
-        self.wake_world(moved);
-    }
-
-    /// Close `bucket` under the world's lock: its players to bucket 0, its entities out of the
-    /// world, its settings forgotten, and resources told (`routingBucketClosed`) when it was
-    /// open. The players moved.
-    fn close_bucket(
-        &self,
-        lobby: &mut Lobby,
-        bucket: u32,
-        moment: (Sky, Instant),
-        decisions: &mut Decisions,
-    ) -> Vec<PlayerId> {
-        let members: Vec<PlayerId> = lobby
-            .players
-            .keys()
-            .copied()
-            .filter(|id| lobby.entities.routing.bucket_of(*id) == bucket)
-            .collect();
-        for player in &members {
-            self.move_player(lobby, *player, 0, moment, decisions);
-        }
-        let inside: Vec<EntityId> = lobby
-            .entities
-            .all()
-            .filter(|e| e.bucket == bucket)
-            .map(|e| e.id)
-            .collect();
-        let mut happenings = Vec::new();
-        for id in inside {
-            happenings.extend(lobby.entities.take_out(id, Removal::BucketClosed));
-        }
-        told(happenings, decisions);
-        if lobby.entities.routing.close(bucket)
-            && let Ok(event) = Event::new("routingBucketClosed", vec![json!(bucket)])
-        {
-            decisions.resources.push((0, event));
-        }
-        members
     }
 }
 
