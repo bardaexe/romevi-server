@@ -9,5 +9,6 @@ pub(crate) mod hub;
 pub(crate) mod lobby;
 pub(crate) mod ops;
 pub(crate) mod server;
-pub(crate) use hub::{Hub, Requester};
-pub(crate) use lobby::{Lobby, Seat};
+pub(crate) use crate::world::roster::Requester;
+pub(crate) use hub::Hub;
+pub(crate) use lobby::{Lobby, Seat, SeatLink};

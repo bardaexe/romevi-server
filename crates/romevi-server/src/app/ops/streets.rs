@@ -195,7 +195,7 @@ impl Hub {
         if let Ok(event) = Event::new(APPEARANCE, vec![json!({ "looks": looks })]) {
             decisions.order([member.id], &event);
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
@@ -215,7 +215,7 @@ impl Hub {
         ) {
             decisions.order([player], &event);
         }
-        self.send(decisions);
+        self.dispatch(decisions);
     }
 }
 #[cfg(test)]

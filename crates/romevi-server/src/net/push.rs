@@ -135,9 +135,10 @@ impl Hub {
         if !due {
             return Ok(());
         }
-        if let Some(world) = self.world.get() {
-            let event = world.event_in(settings, &place)?;
-            let present = features.event(world::now())?;
+        if let Some(world) = self.world_store.get() {
+            let wall = crate::app::hub::wall_clock();
+            let event = world.event_in(settings, &place, wall)?;
+            let present = features.event(wall)?;
             wire.write(&format!("EVENTS {} {}", event.token()?, present.token()?))?;
         }
         *sent = WorldSent {

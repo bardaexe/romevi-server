@@ -5,17 +5,14 @@
 //! Each file takes the names below with `use super::*`.
 #![allow(unused_imports)]
 use crate::{
-    app::{
-        Hub, Lobby, Requester, Seat,
-        lobby::{GRACE, Handover},
-        server::fresh_identity,
-    },
+    app::{Hub, Lobby, Requester, Seat, lobby::SeatLink, server::fresh_identity},
     net::{
         Link,
         connection::{MIN_REQUEST_GAP, word},
         control::Member,
     },
     token::key_matches,
+    world::roster::{GRACE, Handover},
     *,
 };
 use romevi_quic::{Close, Endpoint, Fingerprint, Identity};

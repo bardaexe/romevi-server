@@ -35,7 +35,7 @@ impl Hub {
     }
 
     fn explosion_claim(&self, member: &Requester, claim: &Explosion) -> Result<(), Error> {
-        let moment = self.moment();
+        let moment = self.blast_moment();
         let mut decisions = Decisions::default();
         let mut wrecked = None;
         {
@@ -92,12 +92,12 @@ impl Hub {
                 &mut decisions,
             );
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
     fn launch_claim(&self, member: &Requester, claim: &Launch) -> Result<(), Error> {
-        let moment = self.moment();
+        let moment = self.blast_moment();
         let mut decisions = Decisions::default();
         {
             let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -143,12 +143,12 @@ impl Hub {
                 }
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
     fn fire_claim(&self, member: &Requester, claim: &Ignition) -> Result<(), Error> {
-        let moment = self.moment();
+        let moment = self.blast_moment();
         let mut decisions = Decisions::default();
         {
             let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -196,7 +196,7 @@ impl Hub {
                 }
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 
@@ -204,7 +204,7 @@ impl Hub {
     /// is judged as a fire on them; one the server had no burn for is shown in the games near
     /// them and told to resources, as a fire they caught.
     fn burning_claim(&self, member: &Requester, burning: bool) -> Result<(), Error> {
-        let moment = self.moment();
+        let moment = self.blast_moment();
         let mut decisions = Decisions::default();
         {
             let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -238,7 +238,7 @@ impl Hub {
                 }
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(())
     }
 

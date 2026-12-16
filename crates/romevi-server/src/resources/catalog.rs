@@ -747,7 +747,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!(
             "romevi-catalog-test-{}-{}",
             std::process::id(),
-            crate::world::now()
+            crate::app::hub::wall_clock()
         ));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();

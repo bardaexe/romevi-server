@@ -18,6 +18,7 @@ use crate::world::peds::{
     Blow, MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, PED_DAMAGED, TASK_ENDED, created, died_event,
     source,
 };
+use crate::world::roster::Sight;
 
 /// Whom an order about ped `id` goes to: its simulating game, `other`'s, and every game that has
 /// it in view.
@@ -28,11 +29,7 @@ pub(crate) fn watchers(lobby: &Lobby, id: EntityId, other: PlayerId) -> Vec<Play
         lobby
             .seats
             .iter()
-            .filter(|(_, seat)| {
-                seat.viewer
-                    .lock()
-                    .is_ok_and(|viewer| viewer.entities_in_range().contains(&id))
-            })
+            .filter(|(_, seat)| seat.link.in_range(id))
             .map(|(player, _)| *player),
     );
     watchers.sort();
@@ -143,7 +140,7 @@ impl Hub {
         decisions
             .resources
             .extend(created(id, kind, model, resource));
-        self.send(decisions);
+        self.dispatch(decisions);
         Ok(id)
     }
 
@@ -191,7 +188,7 @@ impl Hub {
         if !happenings.is_empty() {
             let mut decisions = Decisions::default();
             crate::app::ops::happenings::told(happenings, &mut decisions);
-            self.send(decisions);
+            self.dispatch(decisions);
         }
     }
 
@@ -290,7 +287,7 @@ impl Hub {
         if !happenings.is_empty() {
             let mut decisions = Decisions::default();
             crate::app::ops::happenings::told(happenings, &mut decisions);
-            self.send(decisions);
+            self.dispatch(decisions);
         }
         Ok(())
     }
@@ -340,7 +337,7 @@ impl Hub {
         if died {
             let mut decisions = Decisions::default();
             decisions.resources.extend(died_event(id, None, 0, 0));
-            self.send(decisions);
+            self.dispatch(decisions);
         }
         Ok(())
     }
@@ -403,7 +400,7 @@ impl Hub {
         if let Some(event) = told {
             let mut decisions = Decisions::default();
             decisions.resources.push((0, event));
-            self.send(decisions);
+            self.dispatch(decisions);
         }
         Ok(())
     }
@@ -493,7 +490,7 @@ impl Hub {
             .unwrap_or_default();
         let mut decisions = Decisions::default();
         decisions.order(players, &event);
-        self.send(decisions);
+        self.dispatch(decisions);
     }
 }
 

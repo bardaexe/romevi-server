@@ -228,7 +228,7 @@ impl Hub {
 
     /// A resource's rule or order (`romevi_script::Blast`).
     pub(crate) fn blast_order(&self, resource: &str, blast: Blast) {
-        let moment = self.moment();
+        let moment = self.blast_moment();
         let mut decisions = Decisions::default();
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -267,7 +267,7 @@ impl Hub {
                 rule => book.rules.change(resource, &rule),
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
     }
 
     /// A resource's fire: on `player` (only one in the world, alive, is set alight), or at `at`
@@ -356,6 +356,6 @@ impl Hub {
                 );
             }
         }
-        self.send(decisions);
+        self.dispatch(decisions);
     }
 }

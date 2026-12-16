@@ -3,7 +3,7 @@
 
 //! `JOIN`: a new seat.
 use crate::{
-    app::{Hub, Seat},
+    app::{Hub, Seat, SeatLink},
     net::control::Member,
     token::{self, key_matches},
 };
@@ -119,9 +119,8 @@ impl Hub {
         let token = token::issue();
         let connection = lobby.connect();
         let mut seat = Seat::new(
-            token.clone(),
+            SeatLink::new(token.clone(), lease.map(str::to_owned)),
             connection,
-            lease.map(str::to_owned),
             Instant::now(),
         );
         seat.profile = profile;

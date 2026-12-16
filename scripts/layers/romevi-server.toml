@@ -20,7 +20,7 @@ world = ["log", "config", "world"]
 "world/entities" = ["log", "config", "world/decisions", "world/routing", "world/fights", "world/motion"]
 "world/happening" = ["log", "config", "world/decisions", "world/entities"]
 "world/views" = ["log", "config", "world/entities", "world/routing"]
-"world/roster" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/entities"]
+"world/roster" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities"]
 "world/vehicles" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/peds" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/objects" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
@@ -88,7 +88,6 @@ edges = [
     "world/entities -> world/streets",
 ]
 forbidden = [
-    "src/world/service.rs: SystemTime::now",
 ]
 stems = [
 ]

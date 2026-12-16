@@ -8,8 +8,9 @@ mod requests;
 mod resume;
 
 use crate::{
-    app::{Hub, lobby::GRACE},
+    app::Hub,
     net::connection::{Link, refusal},
+    world::roster::GRACE,
 };
 use romevi_session::{Duplex, Error, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};

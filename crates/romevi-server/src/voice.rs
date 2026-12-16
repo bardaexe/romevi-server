@@ -140,7 +140,7 @@ impl Hub {
                 return Err(Error::Key);
             };
             let lease = (
-                seat.launcher.clone(),
+                seat.link.launcher.clone(),
                 seat.profile,
                 lobby.players.contains_key(&id),
             );

@@ -1,14 +1,22 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the rules decide for the players' games.
+//! What the rules decide, for the server to carry out.
 use romevi_session::{PlayerId, resource::Event};
 
-/// What one fight decision sends: orders to games, events to resources.
+/// What a rule decided, carried out in this order (`crate::app::dispatch`): orders to games,
+/// orders to every game with a push stream, events to resources, games sent their world again.
 #[derive(Default)]
 pub(crate) struct Decisions {
+    /// Orders to one game each, on its push stream.
     pub(crate) orders: Vec<(PlayerId, Event)>,
+    /// Orders to every game that has a push stream.
+    pub(crate) everyone: Vec<Event>,
+    /// Events for the resources, each with its source (a player's id; 0 for the server).
     pub(crate) resources: Vec<(u64, Event)>,
+    /// Games whose push streams send `romevi:world` again now (their bucket or its settings
+    /// changed).
+    pub(crate) worlds: Vec<PlayerId>,
 }
 
 impl Decisions {

@@ -636,7 +636,7 @@ fn enter(
         warn!("player", "{name} · #{player} was not spawned: {why}");
         return false;
     }
-    if !lobby.placed(id, prepared.pose()) {
+    if !lobby.placed(id, prepared.pose(), Instant::now()) {
         warn!(
             "player",
             "{name} · #{player} was not spawned: the movement check refused the place"

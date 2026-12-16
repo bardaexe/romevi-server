@@ -1,13 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What every thread of the server shares ([`Hub`]), and who is asking ([`Requester`]).
+//! What every thread of the server shares ([`Hub`]), and the world under its one lock
+//! ([`Hub::world`]).
 use crate::{
     app::{Lobby, Seat, catalog},
     auth, launcher, moderation,
     net::{connection::Links, load::Load},
     profiles, resources, voice,
-    world::{self, blasts, fights},
+    world::{self, Moment},
 };
 use romevi_quic::{Close, Endpoint, Fingerprint};
 use romevi_session::{FREE_ROAM_WITHIN, PlayerId};
@@ -30,7 +31,7 @@ pub(crate) struct Hub {
     /// Players sign in with portal accounts, and there is no join key.
     pub(crate) account_only: AtomicBool,
     /// The world database, once set.
-    pub(crate) world: std::sync::OnceLock<world::Service>,
+    pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::ops::money::Store>,
     /// Every seat needs a live launcher lease. Never turned off once on.
@@ -55,8 +56,10 @@ pub(crate) struct Hub {
     pub(crate) links: Mutex<Links>,
     /// Streams being served now.
     pub(crate) stream_workers: AtomicUsize,
-    /// The lobby. Its lock may be held while taking the links', the launchers', a viewer's or
-    /// the removals' lock, never the other way round.
+    /// The world and its seats, under the server's one lock ([`Hub::world`]). While it is held
+    /// a thread may take a seat's viewer lock, the links', the launchers' or the removals' lock,
+    /// and read the convars or the permissions; never the other way round. The push streams'
+    /// lock (`streams`) is never taken under it.
     pub(crate) lobby: Mutex<Lobby>,
     /// Profiles and sign-in, once set.
     pub(crate) accounts: std::sync::OnceLock<auth::Auth>,
@@ -79,9 +82,9 @@ pub(crate) struct Hub {
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// The resources' fight rules.
-    pub(crate) rules: Mutex<fights::Rules>,
+    pub(crate) rules: Mutex<world::fights::Rules>,
     /// Explosions, projectiles and fires.
-    pub(crate) blasts: Mutex<blasts::Book>,
+    pub(crate) blasts: Mutex<world::blasts::Book>,
     /// The relationship groups.
     pub(crate) relations: Mutex<world::peds::Relations>,
     /// Models kept out of the streets, by resource.
@@ -95,14 +98,29 @@ pub(crate) struct Hub {
     pub(crate) address: SocketAddr,
 }
 
-/// Who is asking (a datagram, a packet, a files request), without owning the seat.
-pub(crate) struct Requester {
-    pub(crate) id: PlayerId,
-    /// The number of the connection the request came on.
-    pub(crate) connection: u64,
+/// The wall clock in whole Unix seconds; 0 before 1970.
+pub(crate) fn wall_clock() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
 }
 
 impl Hub {
+    /// Run `rule` on the world under its one lock: what it gave back.
+    pub(crate) fn world<T>(&self, rule: impl FnOnce(&mut Lobby) -> T) -> T {
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        rule(&mut lobby)
+    }
+
+    /// The moment a rule runs at: now, the server's clock and whether players must be spawned.
+    pub(crate) fn moment(&self) -> Moment {
+        Moment {
+            now: Instant::now(),
+            clock: self.clock(),
+            requires_spawn: self.requires_spawn(),
+        }
+    }
+
     /// The player's principals: `player.<id>` and their identifiers
     /// (`identifier.account:<portal account>`, `identifier.romevi:<profile>`), in the order
     /// `player:GetIdentifiers()` gives them.
@@ -134,7 +152,7 @@ impl Hub {
             .ok()
             .and_then(|lobby| {
                 let seat = lobby.seats.get(&PlayerId::new(player))?;
-                Some((seat.account.clone(), seat.launcher.clone()))
+                Some((seat.account.clone(), seat.link.launcher.clone()))
             })
             .unwrap_or_default();
         let prompt = lease.is_some_and(|token| self.launchers.prompts(&token));
@@ -174,7 +192,8 @@ impl Hub {
 
     /// The seat's launcher lease is live (and was opened for its profile).
     pub(crate) fn lease_live(&self, seat: &Seat) -> bool {
-        seat.launcher
+        seat.link
+            .launcher
             .as_deref()
             .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
     }
