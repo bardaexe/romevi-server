@@ -33,6 +33,7 @@ use crate::game::local::Reading;
 use crate::game::{Game, entity as handle};
 use crate::others;
 use crate::telemetry::{self, Entity, Record, act, decision};
+use crate::world::registry;
 
 const PICKUP: &str = "romevi:pickup";
 /// The local player claims a pickup from within this (the server allows a little more).
@@ -144,12 +145,17 @@ pub(crate) fn clear() {
     }
 }
 
-/// This game's object for a shared one, if it has its copy.
-pub(crate) fn local(id: EntityId) -> Option<u128> {
-    match OBJECTS.lock().ok()?.copies.get(&id)?.body {
-        Body::Live(guid) => Some(guid),
-        _ => None,
-    }
+/// This feature's entries in the registry: the copies that are made, with their objects.
+fn publish(objects: &Objects) {
+    let copies = objects
+        .copies
+        .iter()
+        .filter_map(|(id, copy)| match copy.body {
+            Body::Live(guid) => Some((*id, guid)),
+            _ => None,
+        })
+        .collect();
+    registry::write_objects(copies);
 }
 
 fn record(decision: u16, id: EntityId, value: f32, code: u32) {
@@ -285,7 +291,22 @@ fn apply(
 
 /// Once a frame: the copies of the shared objects in `entities`, what this game simulates read
 /// back, the server's answers and the local player's claims. `me` is this player's server id.
+/// The registry has the copies afterwards.
 pub(crate) fn tick(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    reading: Option<&Reading>,
+) {
+    advance(game, me, shown, entities, reading);
+    if let Ok(objects) = OBJECTS.lock() {
+        publish(&objects);
+    }
+}
+
+/// The frame's work of [`tick`].
+fn advance(
     game: &Game,
     me: Option<PlayerId>,
     shown: bool,

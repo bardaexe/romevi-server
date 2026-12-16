@@ -8,12 +8,13 @@ use romevi_session::natives;
 use serde_json::Value;
 
 use super::execute::run;
+use crate::world::registry;
 
 /// This game's entity for a shared one (a vehicle, ped or object), if it has its copy.
 pub(crate) fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128> {
-    crate::vehicles::local(id)
-        .or_else(|| crate::peds::local(id))
-        .or_else(|| crate::objects::local(id))
+    registry::vehicle(id)
+        .or_else(|| registry::ped(id))
+        .or_else(|| registry::object(id))
 }
 
 /// This player's id on the server, while online.
@@ -38,7 +39,7 @@ pub(crate) unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
             .ok()
             .filter(|guid| *guid != 0);
     }
-    crate::others::stand_in(id)
+    registry::stand_in(id)
 }
 
 /// The API objects among an in-game function's arguments become this game's handles for them,

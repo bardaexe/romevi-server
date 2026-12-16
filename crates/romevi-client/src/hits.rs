@@ -123,7 +123,7 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
     }
     hooks::next_frame();
     let mut known: BTreeMap<u64, u64> = BTreeMap::new();
-    for (player, value) in crate::others::live() {
+    for (player, value) in crate::world::registry::stand_ins() {
         // SAFETY: the caller's promise.
         if let Some(address) = unsafe { hooks::entity_address(image, value) } {
             known.insert(address, player.get());
@@ -132,7 +132,7 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
     // Shared peds: the copies are stand-ins, the ones this game simulates its own to claim for.
     let mut peds: BTreeMap<u64, EntityId> = BTreeMap::new();
     let mut ped_copies = Vec::new();
-    for (id, guid, simulating) in crate::peds::copies() {
+    for (id, guid, simulating) in crate::world::registry::peds() {
         // SAFETY: the caller's promise.
         if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
             if simulating {
@@ -147,7 +147,7 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
     // others are withheld from harm.
     let mut simulated: BTreeMap<u64, EntityId> = BTreeMap::new();
     let mut copies = Vec::new();
-    for (id, guid, simulating) in crate::vehicles::copies() {
+    for (id, guid, simulating) in crate::world::registry::vehicles() {
         // SAFETY: the caller's promise.
         if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
             if simulating {

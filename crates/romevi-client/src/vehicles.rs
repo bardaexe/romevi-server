@@ -23,7 +23,7 @@
 //!   taken out. Out of a vehicle the server still seats them in, the game says so
 //!   (`vehicle.leave`). A resource's `romevi:seatOrder` puts the player in a seat, or out.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
-//!   ([`local`]), so `_SET_ENTITY_GHOSTED` and the like work on it.
+//!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
@@ -39,6 +39,7 @@ use crate::game::local::Reading;
 use crate::game::{Game, entity as handle};
 use crate::others::{self, Body};
 use crate::telemetry::{self, Entity, Record, decision};
+use crate::world::registry;
 
 const PROPOSAL: &str = "romevi:proposal";
 const SEAT: &str = "romevi:seat";
@@ -193,45 +194,31 @@ pub(crate) fn moved() {
     }
 }
 
-/// This game's entity for a shared one, if it has its copy.
-pub(crate) fn local(id: EntityId) -> Option<u128> {
-    VEHICLES.lock().ok()?.copies.get(&id)?.body.live()
-}
-
-/// The places of the copies being made ([`Body::making`]): the streets sweep nothing near them.
-pub(crate) fn making() -> Vec<[f32; 3]> {
-    VEHICLES.lock().map_or_else(
-        |_| Vec::new(),
-        |vehicles| {
-            vehicles
-                .copies
-                .values()
-                .filter(|copy| copy.body.making())
-                .map(|copy| copy.place)
-                .collect()
-        },
-    )
-}
-
-/// Every copy this game has: the shared vehicle, this game's entity, and whether this game
-/// simulates it.
-pub(crate) fn copies() -> Vec<(EntityId, u128, bool)> {
-    VEHICLES.lock().map_or_else(
-        |_| Vec::new(),
-        |vehicles| {
-            vehicles
-                .copies
-                .iter()
-                .filter_map(|(id, copy)| {
-                    Some((*id, copy.body.live()?, copy.simulating == Some(true)))
-                })
-                .collect()
-        },
-    )
+/// This feature's entries in the registry: every copy (its entity, whether this game simulates
+/// it, its place while its body is being made ([`Body::making`])), the stand-ins seated in
+/// copies, the cars kept.
+fn publish(vehicles: &Vehicles) {
+    let copies = vehicles
+        .copies
+        .iter()
+        .map(|(id, copy)| {
+            let entry = registry::Entry {
+                live: copy.body.live(),
+                simulating: copy.simulating == Some(true),
+                making: copy.body.making().then_some(copy.place),
+            };
+            (*id, entry)
+        })
+        .collect();
+    registry::write_vehicles(
+        copies,
+        vehicles.riders.clone(),
+        vehicles.kept.iter().copied().collect(),
+    );
 }
 
 /// The shared vehicle a game entity is the copy of.
-pub(crate) fn shared(guid: u128) -> Option<EntityId> {
+fn shared(guid: u128) -> Option<EntityId> {
     VEHICLES
         .lock()
         .ok()?
@@ -262,7 +249,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         generation: 0,
         wrecked: false,
     });
-    match copy.body {
+    let adopted = match copy.body {
         Body::Loading { .. } | Body::Resting(_) => {
             copy.body = Body::Live(guid);
             true
@@ -272,20 +259,9 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
             game.delete(guid);
             false
         }
-    }
-}
-
-/// The cars of the player's own this game keeps: never proposed, never removed.
-pub(crate) fn kept() -> Vec<u128> {
-    VEHICLES
-        .lock()
-        .map(|vehicles| vehicles.kept.iter().copied().collect())
-        .unwrap_or_default()
-}
-
-/// Where `player`'s stand-in sits, when it sits in a copy of a shared vehicle.
-pub(crate) fn rider(player: PlayerId) -> Option<(u128, i8)> {
-    VEHICLES.lock().ok()?.riders.get(&player).copied()
+    };
+    publish(&vehicles);
+    adopted
 }
 
 fn guid(entity: &Value) -> Option<u128> {
@@ -411,7 +387,22 @@ fn record(decision: u16, id: EntityId, value: f32, code: u32) {
 /// Once a frame: the copies of `entities` (the server's vehicles near this player,
 /// interpolated), what this game simulates read back, and the local player's seat. `me` is
 /// this player's server id; with `shown` false (not in the server's world) there are none.
+/// The registry has the copies afterwards.
 pub(crate) fn tick(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    reading: Option<&Reading>,
+) {
+    advance(game, me, shown, entities, reading);
+    if let Ok(vehicles) = VEHICLES.lock() {
+        publish(&vehicles);
+    }
+}
+
+/// The frame's work of [`tick`].
+fn advance(
     game: &Game,
     me: Option<PlayerId>,
     shown: bool,
@@ -557,7 +548,7 @@ pub(crate) fn tick(
             if Some(*player) == me {
                 continue;
             }
-            let Some(stand_in) = others::stand_in(*player) else {
+            let Some(stand_in) = registry::stand_in(*player) else {
                 continue;
             };
             if vehicles.riders.get(player) != Some(&(guid, *seat)) {

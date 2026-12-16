@@ -205,8 +205,8 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                 crate::hits::expect(game.image(), target, me);
                 let killer = attacker
                     .and_then(|attacker| match EntityId::new(attacker.get()) {
-                        Some(ped) => crate::peds::local(ped),
-                        None => crate::others::stand_in(attacker),
+                        Some(ped) => crate::world::registry::ped(ped),
+                        None => crate::world::registry::stand_in(attacker),
                     })
                     .map_or(Value::Null, crate::game::entity);
                 if let Some(ped) = EntityId::new(target.get()) {

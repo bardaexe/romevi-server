@@ -451,7 +451,7 @@ impl Session {
                     // A seat taken back starts outside the world again.
                     reported = None;
                     pages.reconnected();
-                    crate::world::clear();
+                    crate::world::spawn::clear();
                     crate::fight::clear();
                     crate::vehicles::clear();
                     crate::peds::clear();
@@ -622,7 +622,7 @@ fn turn(
         before.as_ref(),
         romevi_session::features::current().as_ref(),
     );
-    crate::world::orders(events);
+    crate::world::spawn::orders(events);
     crate::fight::orders(events);
     crate::vehicles::orders(events);
     crate::peds::orders(events);
@@ -655,7 +655,7 @@ fn turn(
             Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
         }
     }
-    for answer in crate::world::answers() {
+    for answer in crate::world::spawn::answers() {
         match connection.send_event(&answer) {
             Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),

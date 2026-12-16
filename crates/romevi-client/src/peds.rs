@@ -42,6 +42,7 @@ use serde_json::{Value, json};
 use crate::game::{Game, entity as handle};
 use crate::others::{self, Body};
 use crate::telemetry::{self, Entity, Record, decision};
+use crate::world::registry;
 
 const RELATIONSHIPS: &str = "romevi:relationships";
 /// A go-to task has ended within this of its point.
@@ -171,38 +172,22 @@ pub(crate) fn clear() {
     }
 }
 
-/// This game's ped for a shared one, if it has its copy.
-pub(crate) fn local(id: EntityId) -> Option<u128> {
-    PEDS.lock().ok()?.copies.get(&id)?.body.live()
-}
-
-/// Every copy: the shared ped, this game's ped, and whether this game simulates it.
-pub(crate) fn copies() -> Vec<(EntityId, u128, bool)> {
-    PEDS.lock().map_or_else(
-        |_| Vec::new(),
-        |peds| {
-            peds.copies
-                .iter()
-                .filter_map(|(id, copy)| {
-                    Some((*id, copy.body.live()?, copy.simulating == Some(true)))
-                })
-                .collect()
-        },
-    )
-}
-
-/// The places of the copies being made ([`Body::making`]): the streets sweep nothing near them.
-pub(crate) fn making() -> Vec<[f32; 3]> {
-    PEDS.lock().map_or_else(
-        |_| Vec::new(),
-        |peds| {
-            peds.copies
-                .values()
-                .filter(|copy| copy.body.making())
-                .map(|copy| copy.place)
-                .collect()
-        },
-    )
+/// This feature's entries in the registry: every copy, its entity, whether this game simulates
+/// it, and its place while its body is being made ([`Body::making`]).
+fn publish(peds: &Peds) {
+    let copies = peds
+        .copies
+        .iter()
+        .map(|(id, copy)| {
+            let entry = registry::Entry {
+                live: copy.body.live(),
+                simulating: copy.simulating == Some(true),
+                making: copy.body.making().then_some(copy.place),
+            };
+            (*id, entry)
+        })
+        .collect();
+    registry::write_peds(copies);
 }
 
 /// A pedestrian of this game's own population the server took for the shared streets (phase 5,
@@ -225,7 +210,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         tasked: None,
         armed: Armed::Unarmed,
     });
-    match copy.body {
+    let adopted = match copy.body {
         Body::Loading { .. } | Body::Resting(_) => {
             copy.body = Body::Live(guid);
             true
@@ -235,7 +220,9 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
             game.delete(guid);
             false
         }
-    }
+    };
+    publish(&peds);
+    adopted
 }
 
 /// A server damage order for ped `id`: its health here, and at 0 its death (run inside
@@ -323,11 +310,11 @@ fn state(game: &Game, ped: &Value, server: &State) -> Option<State> {
 /// or a shared vehicle.
 fn target(game: &Game, me: Option<PlayerId>, id: u64) -> Option<Value> {
     match EntityId::new(id) {
-        Some(entity) => local(entity)
-            .or_else(|| crate::vehicles::local(entity))
+        Some(entity) => registry::ped(entity)
+            .or_else(|| registry::vehicle(entity))
             .map(handle),
         None if Some(PlayerId::new(id)) == me => game.ped(),
-        None => others::stand_in(PlayerId::new(id)).map(handle),
+        None => registry::stand_in(PlayerId::new(id)).map(handle),
     }
 }
 
@@ -382,7 +369,7 @@ fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
             )
         }
         Task::EnterVehicle { vehicle, seat } => {
-            let Some(car) = crate::vehicles::local(*vehicle) else {
+            let Some(car) = registry::vehicle(*vehicle) else {
                 return false;
             };
             game.run(
@@ -398,7 +385,7 @@ fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
             )
         }
         Task::LeaveVehicle { vehicle } => {
-            let Some(car) = crate::vehicles::local(*vehicle) else {
+            let Some(car) = registry::vehicle(*vehicle) else {
                 return false;
             };
             game.run(
@@ -511,7 +498,7 @@ fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) ->
                 || game.int("GET_SCRIPT_TASK_STATUS", &[ped.clone(), json!(GO_TO_TASK)])
                     == Some(NO_TASK)
         }
-        Task::EnterVehicle { vehicle, .. } => crate::vehicles::local(*vehicle).is_some_and(|car| {
+        Task::EnterVehicle { vehicle, .. } => registry::vehicle(*vehicle).is_some_and(|car| {
             game.bool(
                 "IS_PED_IN_VEHICLE",
                 &[
@@ -635,8 +622,16 @@ fn apply(
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
 /// this game simulates read back. `me` is this player's server id; with `shown` false there
-/// are none.
+/// are none. The registry has the copies afterwards.
 pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::Shared]) {
+    advance(game, me, shown, entities);
+    if let Ok(peds) = PEDS.lock() {
+        publish(&peds);
+    }
+}
+
+/// The frame's work of [`tick`].
+fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::Shared]) {
     let Ok(mut guard) = PEDS.lock() else { return };
     let peds = &mut *guard;
     if !shown || peds.reset {
@@ -771,7 +766,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
         // Its seat, as the server has it: a copy is put there; a simulated ped gets in by its
         // task, or is put there when no task takes it.
         let seat = entity::Shared::seat_of_ped(entities, shared.id)
-            .and_then(|(vehicle, seat)| Some((crate::vehicles::local(vehicle)?, seat)));
+            .and_then(|(vehicle, seat)| Some((registry::vehicle(vehicle)?, seat)));
         let entering = matches!(detail.task, Task::EnterVehicle { .. })
             && detail.flags & ped_flag::TASK_ENDED == 0;
         if seat != copy.seated && !dead && (!simulating || !entering) {

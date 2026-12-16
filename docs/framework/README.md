@@ -119,7 +119,7 @@ rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
 
 `player:Spawn(position, heading)` and `player:SetPosition(position)` on the server reach the game
 as the events `romevi:spawn` (a place, a heading and a one-time token) and `romevi:teleport`
-(`romevi-client/src/world.rs`). The frame tick puts the player's ped there with the game's
+(`romevi-client/src/world/spawn.rs`). The frame tick puts the player's ped there with the game's
 natives; for a spawn the session thread then answers `romevi:spawned` with the token, and only
 then does the server show the player. An order that arrives before the player has a ped waits
 for the next frame.
@@ -501,7 +501,7 @@ change to the batch format.
 
 The server sends `romevi:world` (schema 2, `romevi-session/src/shared_world.rs`) when the push
 stream opens, every minute and when its owner changes a setting. Every frame the DLL
-(`romevi-client/src/world.rs`):
+(`romevi-client/src/world/spawn.rs`):
 
 - holds the game's clock and sets it to the server's (which runs 30 times real time);
 - sets the server's weather, when it has one;
