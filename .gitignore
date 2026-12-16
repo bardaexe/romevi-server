@@ -1,15 +1,4 @@
-target/
-*.log
-server.cfg
-permissions.cfg
-server.env
-population.json
-*.sqlite
-*.sqlite-shm
-*.sqlite-wal
-*.redb
-*.redb.*
-
+# B-i §5: to be rewritten
 
 # Server owners put their own resources here; server.cfg `ensure` lines start them.
 /resources/*

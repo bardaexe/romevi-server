@@ -1,43 +1,38 @@
-[package]
+[package] # B-i stub
 name = "romevi-server"
-description = "The dedicated free-roam multiplayer server and every rule it decides"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
+description = "The dedicated free-roam multiplayer server and every rule it decides" # B-i stub
+version.workspace = true # B-i stub
+edition.workspace = true # B-i stub
+rust-version.workspace = true # B-i stub
 license = "LicenseRef-ROMEVI-1.0"
-publish.workspace = true
-autobins = false
-
-[[bin]]
+publish.workspace = true # B-i stub
+autobins = false # B-i stub
+# B-i stub
+[[bin]] # B-i stub
 name = "romevi-server"
 path = "src/bin/romevi-server.rs"
-
-# This crate is meant to leave this repository for a private one before the
-# client is published. Nothing in the client (romevi-hle, romevi-gpu,
-# apps/romevi) may depend on it; it
-# depends on romevi-session only for the wire format and the client
-# `Connection` its tests drive.
-
-[dependencies]
-anyhow.workspace = true
+# B-i stub
+# B-i stub
+[dependencies] # B-i stub
+anyhow.workspace = true # B-i stub
 thiserror.workspace = true
 ed25519-dalek = "2"
-zeroize = "1"
-clap.workspace = true
+zeroize = "1" # B-i stub
+clap.workspace = true # B-i stub
 romevi-session.workspace = true
 romevi-quic = { workspace = true, features = ["server"] }
 romevi-script = { path = "../romevi-script" }
 romevi-voice = { path = "../romevi-voice" }
-rusqlite = { version = "0.38", features = ["bundled", "hooks", "limits"] }
-getrandom = "0.3"
-hmac = "0.12"
-redb = "2"
-sha2 = "0.10"
-chacha20poly1305 = "0.10"
-hkdf = "0.12"
+rusqlite = { version = "0.38", features = ["bundled", "hooks", "limits"] } # B-i stub
+getrandom = "0.3" # B-i stub
+hmac = "0.12" # B-i stub
+redb = "2" # B-i stub
+sha2 = "0.10" # B-i stub
+chacha20poly1305 = "0.10" # B-i stub
+hkdf = "0.12" # B-i stub
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-x25519-dalek = { version = "2", features = ["static_secrets"] }
+serde_json = "1" # B-i stub
+x25519-dalek = { version = "2", features = ["static_secrets"] } # B-i stub
 base64 = "0.22"
 ureq = "3"
 zip = { version = "2", default-features = false, features = ["deflate"] }
@@ -49,6 +44,6 @@ reedline = { version = "0.53.0", features = ["external_printer"] }
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 crossterm = "0.29"
 nu-ansi-term = "0.50"
-
-[lints]
-workspace = true
+# B-i stub
+[lints] # B-i stub
+workspace = true # B-i stub

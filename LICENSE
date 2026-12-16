@@ -1,45 +1,34 @@
 ROME VI server and framework
-
 Copyright (c) 2026 ROME VI and the ROME VI contributors. All rights reserved, except as
 stated below.
-
 1. Main license
-
    Except as stated below, the files in this repository are licensed under the ROME VI
    Source-Available License, version 1.0 (LICENSES/ROMEVI-1.0.md). In short: you may read,
    build, run for development, change and contribute; you may not redistribute. That license,
    not this summary, is what applies.
-
 2. Files under the GNU General Public License
-
    The following paths ("the GPL Files") are free software: you can redistribute them and/or
    modify them under the terms of the GNU General Public License as published by the Free
    Software Foundation, either version 3 of the License, or (at your option) any later
    version (LICENSES/GPL-3.0-or-later.txt), with the additional terms in ADDITIONAL-TERMS.md
    for the parts written by the ROME VI contributors:
-
      crates/romevi-prompts/
      crates/romevi-game/src/callhook.rs
      crates/romevi-game/src/prompts.rs
      crates/romevi-client/src/prompts/
      crates/romevi-game/src/ui/
      crates/romevi-client/src/ui/mod.rs
-
    The GPL Files are distributed in the hope that they will be useful, but WITHOUT ANY
    WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
    PURPOSE. See the GNU General Public License for more details.
-
    The complete source of the GPL Files of every published build is in this repository at
    the tag of that build. The ROME VI portal's Licenses page
    (https://portal.romevi.net/licenses) says where.
-
    Code written by an earlier outside contributor (AutumnSoftwares, 5 to 7 December 2026) was
    published under GPL-3.0-or-later and still survives in parts of other files of this
    repository. Those parts stay under that license until they are replaced; NOTICE.md says
    so. The rest of each such file is under the main license.
-
 3. Files under the MIT License (LICENSES/MIT.txt)
-
      examples/
      tools/vscode/ (except its copy of the native data, section 4)
      crates/romevi-abi/
@@ -47,30 +36,22 @@ stated below.
      the script API definitions and their examples: crates/**/*.api.toml,
        crates/**/*.examples.toml, crates/romevi-script/src/api/*.lua
      the native examples: crates/romevi-session/data/natives/examples/
-
 4. Data under the Creative Commons Attribution 4.0 International License
    (LICENSES/CC-BY-4.0.txt)
-
      crates/romevi-session/data/natives.tsv
      docs/natives/
      the native definitions made from it: docs/api/lua/natives.lua (and its copy in
        tools/vscode/), and the natives in docs/api/romevi-api.json
-
    Credit: "NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors", with the changes
    described in NOTICE.md.
-
 5. Third-party software
-
    Other parts of this repository and of the programs built from it include software by third
    parties under their own licenses. They are not covered by sections 1 to 4. Their
    attributions and license texts are in NOTICE.md and, for each program, in the
    THIRD-PARTY-LICENSES file shipped with it.
-
 6. Names
-
    "ROME VI" and "Rage Online Modding Engine VI" and the ROME VI logos are not licensed by any
    of the above.
-
 Each source file names its license in its first lines (SPDX-License-Identifier);
 scripts/license-map.toml is this map in the form the check in CI reads. Where a file's line and
 this file disagree, the line in the file applies.
