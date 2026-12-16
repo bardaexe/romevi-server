@@ -203,6 +203,26 @@ pub mod field {
         pub const BONE_TAG: u64 = 0x08;
         pub const CHILD_STRIDE: u64 = 0x50;
         pub const CHILD_BONE: u64 = 0x48;
+        /// The level handle's slot (bits 0-15) and where its generation starts.
+        pub const LEVEL_SLOT_MASK: u32 = 0xFFFF;
+        pub const LEVEL_GENERATION_SHIFT: u32 = 16;
+        /// The component bits: none, and the special kind the bone lookup refuses.
+        pub const NO_COMPONENT: u16 = 0xFFFF;
+        pub const REFUSED_COMPONENT: u16 = 0xFFFE;
+        /// The instance kinds the bone lookup follows: 2 and 3 (the low bit left out), and
+        /// 11 to 16.
+        pub const BONED_KIND_PAIR: u8 = 2;
+        pub const BONED_KINDS: std::ops::Range<u8> = 11..17;
+    }
+    /// A pool's header (`sites::POOLS` holds a pointer to one per entity type): the slot size
+    /// (u32), and the pointer to a word per slot whose bits 17 to 26 are its generation.
+    pub mod pool {
+        pub const STRIDE: u64 = 0x08;
+        pub const WORDS: u64 = 0x28;
+    }
+    /// The component `CProjectile`'s setup is given: its entity, the low four bits tags.
+    pub mod projectile {
+        pub const ENTITY: u64 = 0x08;
     }
     /// Any entity.
     pub mod entity {

@@ -459,12 +459,22 @@ pub const CATALOG: [Native; 105] = [
     }, // 104
 ];
 
+/// `mov rcx, imm64`'s opcode, and `mov [rax], rcx`: a handler's id is the immediate between them.
+const MOV_RCX_IMM64: [u8; 2] = [0x48, 0xB9];
+const MOV_RAX_POINTEE_RCX: [u8; 3] = [0x48, 0x89, 0x08];
+/// Those two instructions with the 8-byte id.
+const IDENTITY_BYTES: usize = 13;
+/// The bytes of a handler searched for its id: its first kilobyte.
+const HANDLER_BYTES: usize = 1024;
+/// The alignment the game's native call wants of the argument and result cells.
+const CELL_ALIGNMENT: usize = 16;
+
 /// How a handler identifies itself: `mov rcx, <id>; mov [rax], rcx` within its first kilobyte.
 pub fn identifies(code: &[u8], id: u64) -> bool {
-    let mut pattern = [0u8; 13];
-    pattern[..2].copy_from_slice(&[0x48, 0xB9]);
+    let mut pattern = [0u8; IDENTITY_BYTES];
+    pattern[..2].copy_from_slice(&MOV_RCX_IMM64);
     pattern[2..10].copy_from_slice(&id.to_le_bytes());
-    pattern[10..].copy_from_slice(&[0x48, 0x89, 0x08]);
+    pattern[10..].copy_from_slice(&MOV_RAX_POINTEE_RCX);
     code.windows(pattern.len()).any(|window| window == pattern)
 }
 
@@ -476,7 +486,7 @@ impl Verified {
     /// Check every handler in the running game.
     pub fn check(image: &Image) -> Self {
         let mut verified = 0u128;
-        let mut code = vec![0u8; 1024];
+        let mut code = vec![0u8; HANDLER_BYTES];
         for (index, native) in CATALOG.iter().enumerate() {
             if image.read_into(image.at(native.offset), &mut code) && identifies(&code, native.id) {
                 verified |= 1 << index;
@@ -603,7 +613,7 @@ pub unsafe fn invoke(
     if offset >= crate::image::MIN_IMAGE_SIZE {
         return Err(Refused::Absent);
     }
-    let mut code = [0u8; 1024];
+    let mut code = [0u8; HANDLER_BYTES];
     if !image.read_into(image.at(offset), &mut code) || !identifies(&code, id) {
         return Err(Refused::Absent);
     }
@@ -611,8 +621,8 @@ pub unsafe fn invoke(
         return Err(Refused::Absent);
     }
     debug_assert!(
-        (args.as_ptr() as usize).is_multiple_of(16)
-            && (results.as_ptr() as usize).is_multiple_of(16)
+        (args.as_ptr() as usize).is_multiple_of(CELL_ALIGNMENT)
+            && (results.as_ptr() as usize).is_multiple_of(CELL_ALIGNMENT)
     );
     let mut context = Context {
         args: args.as_mut_ptr(),

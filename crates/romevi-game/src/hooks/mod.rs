@@ -460,7 +460,9 @@ pub unsafe fn entity_address(image: &Image, value: u128) -> Option<u64> {
     // SAFETY: the caller's promise; `call` lives on this frame through the call, and a fault in
     // the game's lookup ends it through the guard.
     unsafe { crate::guard::call(lookup, (&raw mut call).cast()) }.ok()?;
-    (call.result >= 0x1_0000 && call.result < 0x8000_0000_0000).then_some(call.result)
+    crate::pools::HEAP
+        .contains(&call.result)
+        .then_some(call.result)
 }
 
 struct ValueOf {

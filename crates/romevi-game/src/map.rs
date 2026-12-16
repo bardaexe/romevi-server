@@ -75,6 +75,15 @@ const OPCODE_INVERSE: u16 = 0x843D;
 /// What an operand byte is multiplied by to read it, and its inverse.
 const OPERAND_KEY: u8 = 0x6D;
 const OPERAND_INVERSE: u8 = 0x65;
+/// An operand byte's mask: this, xored with [`OPERAND_MASK_STEP`] times the byte's index.
+const OPERAND_MASK_BASE: u8 = 0x85;
+const OPERAND_MASK_STEP: usize = 0x11;
+/// A bucket of the store's hash table: the u32 index of its first entry.
+const BUCKET_BYTES: u64 = 4;
+/// An entry of the store's hash table: 12 bytes, `{hash, slot, next}` (u32s).
+const ENTRY_BYTES: usize = 12;
+const ENTRY_SLOT: usize = 4;
+const ENTRY_NEXT: usize = 8;
 
 /// An opcode as the program holds it.
 pub const fn encode_opcode(opcode: u16) -> [u8; 2] {
@@ -88,7 +97,7 @@ pub const fn decode_opcode(raw: [u8; 2]) -> u16 {
 
 /// The mask of an instruction's `index`th operand byte.
 const fn mask(index: usize) -> u8 {
-    0x85 ^ ((0x11 * index) as u8)
+    OPERAND_MASK_BASE ^ ((OPERAND_MASK_STEP * index) as u8)
 }
 
 /// Operand byte `index` of an instruction as the program holds it.
@@ -187,7 +196,7 @@ pub fn code(image: &Image) -> Result<u64, Missing> {
         return Err(Missing::Store);
     }
     let mut link = image
-        .read_u32(buckets + 4 * u64::from(PROGRAM_HASH % count))
+        .read_u32(buckets + BUCKET_BYTES * u64::from(PROGRAM_HASH % count))
         .ok_or(Missing::Store)?;
     let mut slot = None;
     for _ in 0..MAX_CHAIN {
@@ -195,14 +204,14 @@ pub fn code(image: &Image) -> Result<u64, Missing> {
             break;
         }
         let entry = image
-            .read::<12>(entries + 12 * u64::from(link))
+            .read::<ENTRY_BYTES>(entries + ENTRY_BYTES as u64 * u64::from(link))
             .ok_or(Missing::Store)?;
         let word = |at: usize| u32::from_le_bytes(entry[at..at + 4].try_into().expect("4 bytes"));
         if word(0) == PROGRAM_HASH {
-            slot = Some(word(4));
+            slot = Some(word(ENTRY_SLOT));
             break;
         }
-        link = word(8);
+        link = word(ENTRY_NEXT);
     }
     let slot = slot.ok_or(Missing::Store)?;
     let index = slot & SLOT_MASK;

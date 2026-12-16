@@ -41,6 +41,8 @@ pub const READY_DISTANCE: f32 = 50.0;
 pub const CLEAN_PASSES: u8 = 2;
 /// How long a script asked to exit has to leave before it is ended.
 pub const GRACE: Duration = Duration::from_secs(10);
+/// The highest index a player can have; more is no player.
+const MAX_PLAYER_INDEX: u64 = 0xFF;
 /// The game's story script, `story000`. It runs the pause menu and the map (it alone imports
 /// their script library), so it is never asked to exit or ended. The framework's own thread is a
 /// copy of it.
@@ -293,7 +295,7 @@ pub enum Error {
 pub unsafe fn readiness(image: &Image) -> Readiness {
     // SAFETY (all calls): the caller's promise; each native gets the arguments it takes.
     let index = unsafe { natives::call(image, PLAYER_INDEX, &[]) }[0];
-    if index > 0xFF {
+    if index > MAX_PLAYER_INDEX {
         return Readiness::default();
     }
     let packed = unsafe { natives::call(image, PLAYER_POSITION, &[]) };

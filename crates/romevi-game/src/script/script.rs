@@ -26,6 +26,15 @@ const SCRIPT_FACTORY: u64 = 0x29D_E990;
 const THREAD_TABLE_SIZE: u64 = 0x98C_1840;
 const THREAD_TABLE: u64 = 0x98C_1848;
 const MAX_TABLE: u32 = 0x1000;
+/// An entry of the thread table: 16 bytes, the thread's id (u32) first and the thread's
+/// address (u64) at 8.
+const TABLE_ENTRY: usize = 16;
+const TABLE_THREAD: usize = 8;
+/// The threads [`list_report`] describes.
+const SHOWN_IN_REPORT: usize = 6;
+/// The room given to the game's scope entry for what it restores: 128 bytes it uses, and more
+/// to spare.
+const SCOPE_SAVE_BYTES: usize = 176;
 /// Every script thread of a game script program (the story, its missions, the framework's own)
 /// starts with this vtable: [`Kind::Program`].
 const THREAD_VTABLE: u64 = 0x630_8290;
@@ -136,7 +145,7 @@ pub fn decode(image_base: u64, address: u64, block: &[u8]) -> Option<Thread> {
 
 /// Read the thread at `address`.
 pub fn thread_at(image: &Image, address: u64) -> Option<Thread> {
-    if address < 0x10000 {
+    if address < crate::image::LOWEST_ADDRESS {
         return None;
     }
     let mut block = [0u8; field::SPAN];
@@ -157,17 +166,21 @@ pub fn threads(image: &Image) -> Vec<Thread> {
     if size == 0 || size > MAX_TABLE || !size.is_power_of_two() {
         return Vec::new();
     }
-    let mut entries = vec![0u8; size as usize * 16];
+    let mut entries = vec![0u8; size as usize * TABLE_ENTRY];
     if !image.read_into(table, &mut entries) {
         return Vec::new();
     }
     entries
-        .as_chunks::<16>()
+        .as_chunks::<TABLE_ENTRY>()
         .0
         .iter()
         .filter_map(|entry| {
             let id = u32::from_le_bytes(entry[..4].try_into().expect("4 bytes"));
-            let address = u64::from_le_bytes(entry[8..16].try_into().expect("8 bytes"));
+            let address = u64::from_le_bytes(
+                entry[TABLE_THREAD..TABLE_ENTRY]
+                    .try_into()
+                    .expect("8 bytes"),
+            );
             (id != 0).then(|| thread_at(image, address)).flatten()
         })
         .filter(|thread| thread.id != 0)
@@ -187,15 +200,15 @@ pub fn list_report(image: &Image) -> String {
     };
     let mut shown = 0;
     for i in 0..u64::from(size.min(MAX_TABLE)) {
-        if shown == 6 {
+        if shown == SHOWN_IN_REPORT {
             break;
         }
-        let id = image.read_u32(table + i * 16);
+        let id = image.read_u32(table + i * TABLE_ENTRY as u64);
         if id.is_none_or(|id| id == 0) {
             continue;
         }
         shown += 1;
-        let thread = image.read_u64(table + i * 16 + 8);
+        let thread = image.read_u64(table + i * TABLE_ENTRY as u64 + TABLE_THREAD as u64);
         let first = thread.and_then(|address| image.read_u64(address));
         let relative = first
             .filter(|word| *word >= image.base && *word < image.base + image.size)
@@ -303,7 +316,7 @@ pub unsafe fn within<R>(
     let leave: unsafe extern "C" fn(*mut u8) =
         unsafe { std::mem::transmute(image.at(LEAVE_SCOPE) as usize) };
     // The game keeps what it needs to restore in here; 128 bytes, zeroed, with room to spare.
-    let mut saved = [0u8; 176];
+    let mut saved = [0u8; SCOPE_SAVE_BYTES];
     let before = unsafe { current_id(image) };
     unsafe { enter(thread.address, 0, saved.as_mut_ptr(), 1, 0) };
     let entered = unsafe { current_id(image) } == thread.id;

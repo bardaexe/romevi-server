@@ -26,6 +26,8 @@ use crate::image::Image;
 pub const ENV: &str = "ROMEVI_WORLD_PROBE";
 /// At most this many scripts may be allowed by the probe.
 pub const MAX_ALLOWED: usize = 64;
+/// The hex digits of a program hash named in the probe setting.
+const HASH_DIGITS: usize = 8;
 /// At most this many starts wait for [`starts`]; more are counted and dropped.
 pub const MAX_STARTS: usize = 256;
 
@@ -65,7 +67,7 @@ impl Probe {
                 other => {
                     let hex = other.strip_prefix("0x").unwrap_or(other);
                     match u32::from_str_radix(hex, 16) {
-                        Ok(hash) if hex.len() == 8 && hash != 0 => {
+                        Ok(hash) if hex.len() == HASH_DIGITS && hash != 0 => {
                             if !probe.allowed.contains(&hash) && probe.allowed.len() < MAX_ALLOWED {
                                 probe.allowed.push(hash);
                             }
@@ -174,7 +176,7 @@ pub fn install(image: &Image) -> Option<[(&'static str, i32); 2]> {
         (AUTO_SAVE, auto_save as romevi_abi::Before),
         (SCRIPT_SAVE, script_save as romevi_abi::Before),
     ]) {
-        if image.read::<6>(image.at(site)) != Some(SAVE_PROLOGUE) {
+        if image.read::<{ SAVE_PROLOGUE.len() }>(image.at(site)) != Some(SAVE_PROLOGUE) {
             continue;
         }
         // SAFETY: the runtime checks the prologue bytes before patching; the callback only

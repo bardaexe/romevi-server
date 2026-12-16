@@ -45,6 +45,41 @@ pub const FREE: u32 = 0xFFFF_FFFF;
 const SLOTS: u64 = 128;
 /// Bytes of `+0x4B40` searched for its call of the stub and its read of the thread's index.
 const ACQUIRE_BYTES: usize = 48;
+/// Bytes of the loader's stub read.
+const STUB_BYTES: usize = 32;
+/// A TLS slot's size: the TLS array holds a pointer per slot.
+const SLOT_BYTES: u64 = 8;
+
+/// x86-64 encodings [`call_target`] and [`slot_from_stub`] read.
+mod x86 {
+    /// `call rel32`: the opcode, and the whole instruction's length.
+    pub const CALL_REL32: u8 = 0xE8;
+    pub const CALL_BYTES: usize = 5;
+    /// The `gs` segment prefix, `REX.W`, `mov r64, r/m64`, `lea` and `ret`.
+    pub const GS_PREFIX: u8 = 0x65;
+    pub const REX_W: u8 = 0x48;
+    pub const MOV_FROM_MEMORY: u8 = 0x8B;
+    pub const LEA: u8 = 0x8D;
+    pub const RET: u8 = 0xC3;
+    /// A SIB byte with no base and no index: a 32-bit displacement alone.
+    pub const SIB_DISPLACEMENT_ONLY: u8 = 0x25;
+    /// The TEB's `ThreadLocalStoragePointer`: `gs:[0x58]`.
+    pub const TEB_TLS_ARRAY: u8 = 0x58;
+    /// A ModRM byte's `mod` and `rm` fields, and their value when a SIB byte follows with
+    /// `mod` 00.
+    pub const MOD_AND_RM: u8 = 0xC7;
+    pub const SIB_FOLLOWS: u8 = 0x04;
+    /// A ModRM byte's `reg` field (bits 3 to 5) and `rm` field (bits 0 to 2), and its `mod`
+    /// field (bits 6 and 7).
+    pub const REG_SHIFT: u8 = 3;
+    pub const REGISTER_MASK: u8 = 7;
+    pub const MOD_SHIFT: u8 = 6;
+    /// `mod` 01 and 10: an 8-bit and a 32-bit displacement follow.
+    pub const MOD_DISPLACEMENT_8: u8 = 1;
+    pub const MOD_DISPLACEMENT_32: u8 = 2;
+    /// `rsp` as a base: the encoding that means a SIB byte follows.
+    pub const SIB_REGISTER: u8 = 4;
+}
 
 /// The lock as read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,9 +107,13 @@ pub fn state(image: &Image) -> Option<State> {
 
 /// Where a `call rel32` among `code` (read at `at`) goes: the first one.
 pub fn call_target(code: &[u8], at: u64) -> Option<u64> {
-    let start = code.iter().position(|&byte| byte == 0xE8)?;
-    let rel = i32::from_le_bytes(code.get(start + 1..start + 5)?.try_into().ok()?);
-    at.checked_add(start as u64 + 5)?
+    let start = code.iter().position(|&byte| byte == x86::CALL_REL32)?;
+    let rel = i32::from_le_bytes(
+        code.get(start + 1..start + x86::CALL_BYTES)?
+            .try_into()
+            .ok()?,
+    );
+    at.checked_add(start as u64 + x86::CALL_BYTES as u64)?
         .checked_add_signed(i64::from(rel))
 }
 
@@ -82,30 +121,48 @@ pub fn call_target(code: &[u8], at: u64) -> Option<u64> {
 /// (`65 48 8B /r` with a bare 32-bit displacement), then `lea r, [r + disp]` into the same
 /// register, then `ret`. `disp / 8` is the slot.
 pub fn slot_from_stub(code: &[u8]) -> Option<u64> {
-    let [0x65, 0x48, 0x8B, modrm, 0x25, 0x58, 0, 0, 0, rest @ ..] = code else {
+    let [
+        x86::GS_PREFIX,
+        x86::REX_W,
+        x86::MOV_FROM_MEMORY,
+        modrm,
+        x86::SIB_DISPLACEMENT_ONLY,
+        x86::TEB_TLS_ARRAY,
+        0,
+        0,
+        0,
+        rest @ ..,
+    ] = code
+    else {
         return None;
     };
     // `mod` 00 and `rm` 100: a SIB byte follows, whose 0x25 is a displacement alone.
-    if modrm & 0xC7 != 0x04 {
+    if modrm & x86::MOD_AND_RM != x86::SIB_FOLLOWS {
         return None;
     }
-    let register = (modrm >> 3) & 7;
-    let [0x48, 0x8D, lea, rest @ ..] = rest else {
+    let register = (modrm >> x86::REG_SHIFT) & x86::REGISTER_MASK;
+    let [x86::REX_W, x86::LEA, lea, rest @ ..] = rest else {
         return None;
     };
     // The same register as destination and base, and not one that needs a SIB byte.
-    if (lea >> 3) & 7 != register || lea & 7 != register || register == 4 {
+    if (lea >> x86::REG_SHIFT) & x86::REGISTER_MASK != register
+        || lea & x86::REGISTER_MASK != register
+        || register == x86::SIB_REGISTER
+    {
         return None;
     }
-    let (disp, rest) = match lea >> 6 {
-        1 => (u64::from(*rest.first()?), rest.get(1..)?),
-        2 => (
+    let (displacement, rest) = match lea >> x86::MOD_SHIFT {
+        x86::MOD_DISPLACEMENT_8 => (u64::from(*rest.first()?), rest.get(1..)?),
+        x86::MOD_DISPLACEMENT_32 => (
             u64::from(u32::from_le_bytes(rest.get(..4)?.try_into().ok()?)),
             rest.get(4..)?,
         ),
         _ => return None,
     };
-    (rest.first() == Some(&0xC3) && disp.is_multiple_of(8) && disp / 8 < SLOTS).then_some(disp / 8)
+    (rest.first() == Some(&x86::RET)
+        && displacement.is_multiple_of(SLOT_BYTES)
+        && displacement / SLOT_BYTES < SLOTS)
+        .then_some(displacement / SLOT_BYTES)
 }
 
 /// Which slot holds the game's block, given the slot the game's code names (if it could be read)
@@ -164,7 +221,7 @@ fn named_slot(image: &Image) -> Option<u64> {
         return None;
     }
     let stub = call_target(&code, at)?;
-    let mut code = [0u8; 32];
+    let mut code = [0u8; STUB_BYTES];
     image
         .read_into(stub, &mut code)
         .then(|| slot_from_stub(&code))
@@ -173,14 +230,14 @@ fn named_slot(image: &Image) -> Option<u64> {
 
 /// The thread index in the block of `slot` on this thread.
 fn index_via(image: &Image, slot: u64) -> Option<u32> {
-    let block = image.read_u64(tls_array()?.checked_add(slot * 8)?)?;
+    let block = image.read_u64(tls_array()?.checked_add(slot * SLOT_BYTES)?)?;
     image.read_u32(block.checked_add(THREAD_INDEX)?)
 }
 
 /// The game's thread-local block of the calling OS thread (through [`slot`], the game's own TLS
 /// slot): each of the game's worker threads has its own.
 pub fn block(image: &Image) -> Option<u64> {
-    let block = image.read_u64(tls_array()?.checked_add(slot(image)? * 8)?)?;
+    let block = image.read_u64(tls_array()?.checked_add(slot(image)? * SLOT_BYTES)?)?;
     (block != 0).then_some(block)
 }
 
