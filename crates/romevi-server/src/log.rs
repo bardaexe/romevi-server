@@ -12,11 +12,10 @@
 //! 14:02:40  player    Ana joined · #1 @ana
 //! ```
 use std::{
-    collections::BTreeMap,
     fmt,
     io::{IsTerminal, Write},
     sync::{
-        Mutex, OnceLock, RwLock,
+        Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU8, Ordering},
     },
 };
@@ -96,8 +95,64 @@ pub const TOPICS: [(&str, &str); 11] = [
     ),
 ];
 
-static LEVEL: AtomicU8 = AtomicU8::new(Level::Info as u8);
-static TOPIC_LEVELS: RwLock<BTreeMap<&'static str, Level>> = RwLock::new(BTreeMap::new());
+/// What a topic's own slot holds while the topic follows the overall level.
+const FOLLOWS: u8 = 0;
+
+/// The overall level and each topic's own, as numbers every line reads without a lock. A
+/// topic's slot is its place in [`TOPICS`] (the list is fixed); it holds [`FOLLOWS`] while the
+/// topic has no level of its own.
+struct Levels {
+    overall: AtomicU8,
+    topics: [AtomicU8; TOPICS.len()],
+}
+
+impl Levels {
+    const fn new() -> Self {
+        Self {
+            overall: AtomicU8::new(Level::Info as u8),
+            topics: [const { AtomicU8::new(FOLLOWS) }; TOPICS.len()],
+        }
+    }
+
+    /// A line of `level` under the topic in `slot` (none for a topic not in [`TOPICS`]) shows:
+    /// the topic's own level when it has one, else the overall one.
+    fn enabled(&self, level: Level, slot: Option<usize>) -> bool {
+        let own = slot.map_or(FOLLOWS, |slot| self.topics[slot].load(Ordering::Relaxed));
+        let limit = if own == FOLLOWS {
+            self.overall.load(Ordering::Relaxed)
+        } else {
+            own
+        };
+        level as u8 <= limit
+    }
+
+    /// Gives `topic` its own level; `None` returns it to the overall one. False for an unknown
+    /// topic.
+    fn set_topic(&self, topic: &str, level: Option<Level>) -> bool {
+        let Some(slot) = topic_slot(topic) else {
+            return false;
+        };
+        let own = level.map_or(FOLLOWS, |level| level as u8);
+        self.topics[slot].store(own, Ordering::Relaxed);
+        true
+    }
+
+    /// The topics with a level of their own, by name.
+    fn topic_levels(&self) -> Vec<(&'static str, Level)> {
+        let mut levels: Vec<(&'static str, Level)> = TOPICS
+            .iter()
+            .zip(&self.topics)
+            .filter_map(|((name, _), own)| {
+                let own = own.load(Ordering::Relaxed);
+                (own != FOLLOWS).then(|| (*name, Level::from_u8(own)))
+            })
+            .collect();
+        levels.sort_by_key(|(name, _)| *name);
+        levels
+    }
+}
+
+static LEVELS: Levels = Levels::new();
 static COLOR: OnceLock<bool> = OnceLock::new();
 /// Where lines go while the interactive console runs (above its prompt).
 /// Where lines go instead of stderr (the console's printer).
@@ -106,45 +161,61 @@ static SINK: Mutex<Option<Sink>> = Mutex::new(None);
 static QUIET: AtomicBool = AtomicBool::new(false);
 
 pub fn level() -> Level {
-    Level::from_u8(LEVEL.load(Ordering::Relaxed))
+    Level::from_u8(LEVELS.overall.load(Ordering::Relaxed))
 }
 
 pub fn set_level(level: Level) {
-    LEVEL.store(level as u8, Ordering::Relaxed);
+    LEVELS.overall.store(level as u8, Ordering::Relaxed);
 }
 
 /// The topics with a level of their own.
 pub fn topic_levels() -> Vec<(&'static str, Level)> {
-    TOPIC_LEVELS
-        .read()
-        .map(|map| map.iter().map(|(k, v)| (*k, *v)).collect())
-        .unwrap_or_default()
+    LEVELS.topic_levels()
 }
 
 /// Gives `topic` its own level; `None` returns it to the overall one. False for an unknown topic.
 pub fn set_topic_level(topic: &str, level: Option<Level>) -> bool {
-    let Some((name, _)) = TOPICS.iter().find(|(name, _)| *name == topic) else {
+    LEVELS.set_topic(topic, level)
+}
+
+/// The place of `topic` in [`TOPICS`]; none for a topic not there. A `const fn`, so the log's
+/// macros find a literal topic's slot when the server is built.
+pub const fn topic_slot(topic: &str) -> Option<usize> {
+    let mut slot = 0;
+    while slot < TOPICS.len() {
+        if same_text(TOPICS[slot].0, topic) {
+            return Some(slot);
+        }
+        slot += 1;
+    }
+    None
+}
+
+/// `a == b`, in a `const fn`.
+const fn same_text(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
         return false;
-    };
-    if let Ok(mut map) = TOPIC_LEVELS.write() {
-        match level {
-            Some(level) => map.insert(name, level),
-            None => map.remove(name),
-        };
+    }
+    let mut index = 0;
+    while index < a.len() {
+        if a[index] != b[index] {
+            return false;
+        }
+        index += 1;
     }
     true
 }
 
+/// A line of `level` under `topic` shows.
 pub fn enabled(level: Level, topic: &str) -> bool {
-    if QUIET.load(Ordering::Relaxed) {
-        return false;
-    }
-    let limit = TOPIC_LEVELS
-        .read()
-        .ok()
-        .and_then(|map| map.get(topic).copied())
-        .unwrap_or_else(self::level);
-    level <= limit
+    enabled_in(level, topic_slot(topic))
+}
+
+/// A line of `level` under the topic in `slot` of [`TOPICS`] ([`topic_slot`]; none for another
+/// topic) shows: what the log's macros ask, with the slot found when the server is built.
+pub fn enabled_in(level: Level, slot: Option<usize>) -> bool {
+    !QUIET.load(Ordering::Relaxed) && LEVELS.enabled(level, slot)
 }
 
 /// No output at all (tests that start servers).
@@ -255,7 +326,7 @@ pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
 #[macro_export]
 macro_rules! info {
     ($topic:literal, $($arg:tt)+) => {
-        if $crate::log::enabled($crate::log::Level::Info, $topic) {
+        if $crate::log::enabled_in($crate::log::Level::Info, const { $crate::log::topic_slot($topic) }) {
             $crate::log::write($crate::log::Level::Info, $topic, format_args!($($arg)+))
         }
     };
@@ -264,7 +335,7 @@ macro_rules! info {
 #[macro_export]
 macro_rules! warn {
     ($topic:literal, $($arg:tt)+) => {
-        if $crate::log::enabled($crate::log::Level::Warn, $topic) {
+        if $crate::log::enabled_in($crate::log::Level::Warn, const { $crate::log::topic_slot($topic) }) {
             $crate::log::write($crate::log::Level::Warn, $topic, format_args!($($arg)+))
         }
     };
@@ -273,7 +344,7 @@ macro_rules! warn {
 #[macro_export]
 macro_rules! error {
     ($topic:literal, $($arg:tt)+) => {
-        if $crate::log::enabled($crate::log::Level::Error, $topic) {
+        if $crate::log::enabled_in($crate::log::Level::Error, const { $crate::log::topic_slot($topic) }) {
             $crate::log::write($crate::log::Level::Error, $topic, format_args!($($arg)+))
         }
     };
@@ -282,7 +353,7 @@ macro_rules! error {
 #[macro_export]
 macro_rules! debug {
     ($topic:literal, $($arg:tt)+) => {
-        if $crate::log::enabled($crate::log::Level::Debug, $topic) {
+        if $crate::log::enabled_in($crate::log::Level::Debug, const { $crate::log::topic_slot($topic) }) {
             $crate::log::write($crate::log::Level::Debug, $topic, format_args!($($arg)+))
         }
     };
@@ -291,7 +362,7 @@ macro_rules! debug {
 #[macro_export]
 macro_rules! trace {
     ($topic:literal, $($arg:tt)+) => {
-        if $crate::log::enabled($crate::log::Level::Trace, $topic) {
+        if $crate::log::enabled_in($crate::log::Level::Trace, const { $crate::log::topic_slot($topic) }) {
             $crate::log::write($crate::log::Level::Trace, $topic, format_args!($($arg)+))
         }
     };
@@ -341,5 +412,109 @@ mod tests {
         assert!(!enabled(Level::Trace, "player"));
         assert!(set_topic_level("hook", None));
         assert!(!enabled(Level::Trace, "hook"));
+    }
+
+    /// `enabled` before the levels were kept in atomics (O-S6), but for `QUIET`: the overall
+    /// level, and the topics' own in a map behind a lock. Kept to prove the two agree.
+    fn enabled_reference(
+        overall: Level,
+        topics: &std::sync::RwLock<std::collections::BTreeMap<&'static str, Level>>,
+        level: Level,
+        topic: &str,
+    ) -> bool {
+        let limit = topics
+            .read()
+            .ok()
+            .and_then(|map| map.get(topic).copied())
+            .unwrap_or(overall);
+        level <= limit
+    }
+
+    /// `set_topic_level` before O-S6, on the reference's map.
+    fn set_reference(
+        topics: &std::sync::RwLock<std::collections::BTreeMap<&'static str, Level>>,
+        topic: &str,
+        level: Option<Level>,
+    ) -> bool {
+        let Some((name, _)) = TOPICS.iter().find(|(name, _)| *name == topic) else {
+            return false;
+        };
+        if let Ok(mut map) = topics.write() {
+            match level {
+                Some(level) => map.insert(name, level),
+                None => map.remove(name),
+            };
+        }
+        true
+    }
+
+    #[test]
+    fn levels_in_atomics_show_what_the_locked_map_showed_for_every_level_and_topic() {
+        // Every topic, and some that are not topics.
+        let topics: Vec<&str> = TOPICS
+            .iter()
+            .map(|(name, _)| *name)
+            .chain(["net", "nonsense", "", "Player"])
+            .collect();
+        let settings: Vec<Option<Level>> = [None].into_iter().chain(Level::ALL.map(Some)).collect();
+        let mut checked = 0;
+        // Each overall level, with one topic set to each of its own levels (or none), then with
+        // every topic set at once, each to another level.
+        for overall in Level::ALL {
+            let mut cases: Vec<Vec<(&str, Option<Level>)>> = Vec::new();
+            for topic in &topics {
+                for own in &settings {
+                    cases.push(vec![(topic, *own)]);
+                }
+            }
+            for shift in 0..settings.len() {
+                let all = topics.iter().enumerate();
+                cases.push(
+                    all.map(|(index, topic)| (*topic, settings[(index + shift) % settings.len()]))
+                        .collect(),
+                );
+            }
+            for case in cases {
+                let levels = Levels::new();
+                levels.overall.store(overall as u8, Ordering::Relaxed);
+                let reference = std::sync::RwLock::new(std::collections::BTreeMap::new());
+                for (topic, own) in &case {
+                    assert_eq!(
+                        levels.set_topic(topic, *own),
+                        set_reference(&reference, topic, *own),
+                        "{topic}"
+                    );
+                }
+                let listed: Vec<(&str, Level)> = reference
+                    .read()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v)| (*k, *v))
+                    .collect();
+                assert_eq!(levels.topic_levels(), listed, "{case:?}");
+                for level in Level::ALL {
+                    for topic in &topics {
+                        assert_eq!(
+                            levels.enabled(level, topic_slot(topic)),
+                            enabled_reference(overall, &reference, level, topic),
+                            "{level:?} under {topic:?}, overall {overall:?}, set {case:?}"
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        eprintln!("{checked} levels and topics agree with the locked map");
+    }
+
+    #[test]
+    fn the_macros_find_a_topic_s_slot_when_built() {
+        const PLAYER: Option<usize> = topic_slot("player");
+        const UNKNOWN: Option<usize> = topic_slot("net");
+        assert_eq!(PLAYER.map(|slot| TOPICS[slot].0), Some("player"));
+        assert_eq!(UNKNOWN, None);
+        for (slot, (name, _)) in TOPICS.iter().enumerate() {
+            assert_eq!(topic_slot(name), Some(slot));
+        }
     }
 }
