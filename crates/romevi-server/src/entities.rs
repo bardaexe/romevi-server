@@ -571,7 +571,11 @@ fn cell(position: [f32; 3]) -> (i32, i32) {
     )
 }
 
-pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 { todo!("B-f §10.1 distance") }
+/// The straight-line distance between two points.
+pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let [x, y, z] = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    (x * x + y * y + z * z).sqrt()
+}
 
 /// Whether wrapping counter `a` is ahead of `b`.
 fn newer(a: u32, b: u32) -> bool {

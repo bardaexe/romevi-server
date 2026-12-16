@@ -331,7 +331,9 @@ pub(crate) struct Header {
     pub epoch: u64,
 }
 
-fn distance(a: Transform, b: Transform) -> f32 { todo!("B-f §10.1 distance") }
+fn distance(a: Transform, b: Transform) -> f32 {
+    crate::entities::distance(a.position(), b.position())
+}
 
 #[cfg(test)]
 mod tests {
@@ -342,7 +344,9 @@ mod tests {
 
     const ME: PlayerId = PlayerId::new(1);
 
-    fn at(x: f32) -> Option<Transform> { todo!("B-f §10.2 at") }
+    fn at(x: f32) -> Option<Transform> {
+        Some(Transform::new([x, 0.0, 0.0], 0.0).unwrap())
+    }
 
     const HEADER: Header = Header {
         time: 0,

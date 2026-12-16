@@ -26,7 +26,33 @@ struct World {
 }
 
 impl World {
-    fn new() -> Self { todo!("B-f §10.3 World::new") }
+    fn new() -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "romevi-seat-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let server = crate::Server::bind(crate::ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        server.serve_in_background();
+        let world = Some(Arc::downgrade(&server.shared));
+        let mut runtime = Runtime::new();
+        let db = storage::open(&root.join("framework.sqlite")).unwrap();
+        storage::install(&mut runtime, db, world.clone());
+        players::install(&mut runtime, players::Players::default(), world);
+        Self {
+            root,
+            server,
+            runtime,
+        }
+    }
 
     /// A game that joined and is in the server's world.
     fn join(&self, name: &str) -> Connection {
@@ -72,7 +98,18 @@ impl Drop for World {
     }
 }
 
-fn listed(id: u64) -> ScriptPlayer { todo!("B-f §10.4 listed") }
+fn listed(id: u64) -> ScriptPlayer {
+    ScriptPlayer {
+        id,
+        name: format!("p{id}"),
+        identifier: Some(format!("romevi:{id}")),
+        coords: Some([0.0, 0.0, 0.0]),
+        admin: false,
+        account: None,
+        dead: Some(false),
+        health: Some(200.0),
+    }
+}
 
 /// The next `romevi:seatOrder` a game's push stream brings: its first argument.
 fn seat_order(stream: &romevi_session::Listener) -> serde_json::Value {

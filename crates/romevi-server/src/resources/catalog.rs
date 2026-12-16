@@ -9,7 +9,16 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
 };
-pub(super) struct Bundle { pub info: ResourceInfo, pub scripts: CachedResource, pub manifest: Manifest, pub ui: Option<Ui> } // B-f §5.1 Bundle
+/// A loaded resource.
+pub(super) struct Bundle {
+    /// Its name and version, as players see them.
+    pub info: ResourceInfo,
+    /// Its scripts, data files and manifest: the server's alone.
+    pub scripts: CachedResource,
+    pub manifest: Manifest,
+    /// Its page, when it has one.
+    pub ui: Option<Ui>,
+}
 
 /// A resource's page as players download it: the index, and every file by its hash.
 pub(super) struct Ui {
@@ -25,7 +34,7 @@ impl Ui {
     pub fn frame(&self) -> String {
         format!("UI {} {}", self.encoded.len(), self.hash)
     }
-} // B-f stub
+}
 /// Resources held only in memory (assets from the portal): name → path → bytes.
 pub type Assets = BTreeMap<String, BTreeMap<String, Vec<u8>>>;
 
@@ -142,8 +151,229 @@ pub(super) struct Loaded {
     pub failed: Vec<(String, String)>,
 }
 
-#[cfg(test)] pub(super) fn load_selected(root: &Path, names: &[String]) -> Loaded { todo!("B-f §5.2 load_selected") }
-pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -> Loaded { todo!("B-f §5.3 load_with_assets") }
+/// [`load_with_assets`] without portal assets.
+#[cfg(test)]
+pub(super) fn load_selected(root: &Path, names: &[String]) -> Loaded {
+    load_with_assets(root, names, &Assets::new())
+}
+
+/// Loads the resources `names` (resource names and categories), their dependencies first, from
+/// the portal's `assets` or the resources folder `root`. Never fails: what cannot load is in
+/// [`Loaded::failed`], with why.
+pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -> Loaded {
+    let index = Index::scan(root);
+    let mut loader = Loader {
+        folders: Folders {
+            root: root.to_path_buf(),
+            canonical: root.canonicalize().ok(),
+            index,
+        },
+        assets,
+        bundles: BTreeMap::new(),
+        order: Vec::new(),
+        failed: BTreeMap::new(),
+        chain: Vec::new(),
+    };
+    let mut wanted: Vec<String> = Vec::new();
+    for name in names {
+        if !is_category(name) {
+            if !wanted.contains(name) {
+                wanted.push(name.clone());
+            }
+            continue;
+        }
+        match loader.folders.index.members(name) {
+            Some(members) => {
+                for member in members {
+                    if !wanted.contains(member) {
+                        wanted.push(member.clone());
+                    }
+                }
+            }
+            None => {
+                let missing = LoadError::NoCategory {
+                    name: name.clone(),
+                    root: root.to_path_buf(),
+                };
+                loader.failed.insert(name.clone(), missing.to_string());
+            }
+        }
+    }
+    for name in &wanted {
+        if let Err(error) = loader.visit(name) {
+            loader
+                .failed
+                .entry(name.clone())
+                .or_insert_with(|| error.to_string());
+        }
+    }
+    let Loader {
+        mut bundles,
+        order,
+        mut failed,
+        ..
+    } = loader;
+    let mut taken: Vec<Bundle> = Vec::new();
+    let mut pages = 0usize;
+    for name in order {
+        let Some(bundle) = bundles.remove(&name) else {
+            continue;
+        };
+        if let Some(dependency) = bundle
+            .manifest
+            .dependencies
+            .iter()
+            .find(|dependency| !taken.iter().any(|b| b.info.name == **dependency))
+        {
+            failed.insert(
+                name,
+                format!("it depends on `{dependency}`, which did not load"),
+            );
+            continue;
+        }
+        let page = bundle.ui.as_ref().map_or(0, |ui| ui.index.size());
+        if pages + page > resource::ui::MAX_DOWNLOAD {
+            failed.insert(
+                name,
+                format!(
+                    "players would download {} for its page, after {} for the pages before it; \
+                     all pages together can be at most {}",
+                    mebibytes(page),
+                    mebibytes(pages),
+                    mebibytes(resource::ui::MAX_DOWNLOAD)
+                ),
+            );
+            continue;
+        }
+        pages += page;
+        for note in &bundle.manifest.notes {
+            warn!("resource", "{name}: {note}");
+        }
+        taken.push(bundle);
+    }
+    Loaded {
+        bundles: taken,
+        failed: failed.into_iter().collect(),
+    }
+}
+
+/// One loading of resources: a depth-first walk over their dependencies.
+struct Loader<'a> {
+    folders: Folders,
+    assets: &'a Assets,
+    /// What loaded, by name.
+    bundles: BTreeMap<String, Bundle>,
+    /// The names that loaded, each after its dependencies.
+    order: Vec<String>,
+    /// What did not load, and why.
+    failed: BTreeMap<String, String>,
+    /// The names being loaded, outermost first: a name met again here is a cycle.
+    chain: Vec<String>,
+}
+
+impl Loader<'_> {
+    /// Load `name` within the walk.
+    fn visit(&mut self, name: &str) -> Result<(), LoadError> {
+        resource::check_name(name)?;
+        if self.bundles.contains_key(name) {
+            return Ok(());
+        }
+        if let Some(reason) = self.failed.get(name) {
+            return Err(LoadError::Again(reason.clone()));
+        }
+        if let Some(first) = self.chain.iter().position(|n| n == name) {
+            let mut cycle = self.chain[first..].to_vec();
+            cycle.push(name.to_owned());
+            return Err(LoadError::Cycle(cycle));
+        }
+        self.chain.push(name.to_owned());
+        let loaded = self.load_one(name);
+        self.chain.pop();
+        if let Err(error) = &loaded {
+            self.failed.insert(name.to_owned(), error.to_string());
+        }
+        loaded
+    }
+
+    /// Load `name` from its asset or folder, its dependencies first.
+    fn load_one(&mut self, name: &str) -> Result<(), LoadError> {
+        if self.chain.len() > resource::MAX_RESOURCES || self.order.len() >= resource::MAX_RESOURCES
+        {
+            return Err(LoadError::Limit);
+        }
+        let source = match self.assets.get(name) {
+            Some(files) => Source::Memory(files),
+            None => {
+                let (folder, shown) = self.folders.locate(name)?;
+                Source::Folder(folder, shown)
+            }
+        };
+        let text = source.manifest()?;
+        let manifest = Manifest::parse(&text)?;
+        for dependency in &manifest.dependencies {
+            match self.visit(dependency) {
+                Ok(()) => {}
+                Err(cycle @ LoadError::Cycle(_)) => return Err(cycle),
+                Err(error) => {
+                    return Err(LoadError::Dependency {
+                        name: dependency.clone(),
+                        reason: error.to_string(),
+                    });
+                }
+            }
+        }
+        let mut files = BTreeMap::new();
+        for path in &manifest.files {
+            if path == manifest::FILE {
+                return Err(LoadError::ManifestListed("files"));
+            }
+            files.insert(path.clone(), source.read("files", path)?);
+        }
+        let ui = match &manifest.ui_page {
+            Some(page) => {
+                let scripts: BTreeSet<&String> = manifest.scripts.iter().collect();
+                Some(load_ui(
+                    &source,
+                    page,
+                    &manifest.ui_files,
+                    &manifest.ui_sites,
+                    &scripts,
+                )?)
+            }
+            None => None,
+        };
+        files.insert(manifest::FILE.to_owned(), text);
+        for path in &manifest.scripts {
+            if path == manifest::FILE {
+                return Err(LoadError::ManifestListed("scripts"));
+            }
+            files.insert(path.clone(), source.read("scripts", path)?);
+        }
+        // Players see a resource only through its page, so the page names its version.
+        let version = match (&manifest.ui_page, &ui) {
+            (Some(page), Some(ui)) => {
+                resource::hash(format!("ui_page {page}\npage {}\n", ui.hash).as_bytes())
+            }
+            _ => resource::hash(b""),
+        };
+        let info = ResourceInfo {
+            name: name.to_owned(),
+            version_hash: version,
+        };
+        let bundle = Bundle {
+            scripts: CachedResource {
+                info: info.clone(),
+                files,
+            },
+            info,
+            manifest,
+            ui,
+        };
+        self.bundles.insert(name.to_owned(), bundle);
+        self.order.push(name.to_owned());
+        Ok(())
+    }
+}
 fn mebibytes(bytes: usize) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
 }
@@ -455,5 +685,106 @@ fn walk(folder: &Path, relative: &str, depth: usize, output: &mut Vec<String>) {
     }
 }
 
-fn read(location: (&Path, &Path), list: &'static str, path: &str) -> Result<Vec<u8>, LoadError> { todo!("B-f §5.6 read") }
-fn read_limited(location: (&Path, &Path), list: &'static str, path: &str, limit: usize) -> Result<Vec<u8>, LoadError> { todo!("B-f §5.7 read_limited") }
+/// A file of the resource named by the manifest's `list`: at most [`resource::MAX_FILE`].
+fn read(location: (&Path, &Path), list: &'static str, path: &str) -> Result<Vec<u8>, LoadError> {
+    read_limited(location, list, path, resource::MAX_FILE).map_err(|error| match error {
+        LoadError::PageFileTooBig { path, size } => LoadError::TooBig { path, size },
+        other => other,
+    })
+}
+
+/// `path` inside the resource's `folder` (on disk, canonical; `shown` as the owner knows it),
+/// at most `limit` bytes: never more than one byte past it is read.
+fn read_limited(
+    (folder, shown): (&Path, &Path),
+    list: &'static str,
+    path: &str,
+    limit: usize,
+) -> Result<Vec<u8>, LoadError> {
+    let missing = || LoadError::Missing {
+        list,
+        path: path.to_owned(),
+        folder: shown.display().to_string(),
+    };
+    let joined = folder.join(path);
+    if !joined.is_file() {
+        return Err(missing());
+    }
+    let real = joined.canonicalize().map_err(|_| missing())?;
+    if !real.starts_with(folder) {
+        return Err(LoadError::Escapes(shown.join(path)));
+    }
+    let unreadable = |error| LoadError::Unreadable {
+        path: path.to_owned(),
+        error,
+    };
+    let file = fs::File::open(&real).map_err(unreadable)?;
+    let mut bytes = Vec::new();
+    (&file)
+        .take(u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(unreadable)?;
+    if bytes.len() > limit {
+        let size = file
+            .metadata()
+            .ok()
+            .and_then(|meta| usize::try_from(meta.len()).ok())
+            .unwrap_or(bytes.len());
+        return Err(LoadError::PageFileTooBig {
+            path: path.to_owned(),
+            size,
+        });
+    }
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_too_large_is_refused_without_reading_it_all() {
+        let folder = std::env::temp_dir().join(format!(
+            "romevi-catalog-test-{}-{}",
+            std::process::id(),
+            crate::world::now()
+        ));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).unwrap();
+        let script = fs::File::create(folder.join("big.lua")).unwrap();
+        script
+            .set_len(u64::try_from(resource::MAX_FILE).unwrap() + 1)
+            .unwrap();
+        let page = fs::File::create(folder.join("big.png")).unwrap();
+        // Far past a page's file: only one byte past the limit is ever read.
+        page.set_len(u64::try_from(resource::ui::MAX_FILE).unwrap() * 4)
+            .unwrap();
+        let canonical = folder.canonicalize().unwrap();
+        let location = (canonical.as_path(), folder.as_path());
+        let script = read(location, "scripts", "big.lua")
+            .unwrap_err()
+            .to_string();
+        let page = read_limited(location, "files", "big.png", resource::ui::MAX_FILE)
+            .unwrap_err()
+            .to_string();
+        let missing = read(location, "scripts", "nope.lua")
+            .unwrap_err()
+            .to_string();
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(
+            script,
+            "big.lua is 1024 KiB; a resource file can be at most 1024 KiB"
+        );
+        assert_eq!(
+            page,
+            "big.png is 64.0 MiB; a page's file can be at most 16.0 MiB"
+        );
+        assert_eq!(
+            missing,
+            format!(
+                "`scripts` names nope.lua, which does not exist in {}",
+                folder.display()
+            )
+        );
+    }
+}

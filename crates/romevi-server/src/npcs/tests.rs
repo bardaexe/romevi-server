@@ -24,7 +24,9 @@ const PISTOL: u32 = 0x6370_1876;
 /// `SKEL_Head`'s tag in this game.
 const SKEL_HEAD: u32 = 0x34C5_3E77;
 
-fn pose(x: f32) -> Transform { todo!("B-f §10.2 pose") }
+fn pose(x: f32) -> Transform {
+    Transform::new([x, 0.0, 0.0], 0.0).unwrap()
+}
 
 /// The next event named `name` on a push stream: its first argument.
 fn next(stream: &romevi_session::Listener, name: &str) -> Value {

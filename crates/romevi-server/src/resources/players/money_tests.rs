@@ -21,7 +21,34 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(script: &str) -> Self { todo!("B-f §10.3 Fixture::new") }
+    fn new(script: &str) -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "romevi-money-resource-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let folder = root.join("bank");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(
+            folder.join("server.lua"),
+            format!("{}\n{script}", super::super::tests::SEEN),
+        )
+        .unwrap();
+        let server = crate::Server::bind(crate::ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        Self {
+            folder: root,
+            server,
+        }
+    }
 
     fn host(&self) -> Host {
         let host = Host::with_world(

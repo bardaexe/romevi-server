@@ -30,7 +30,21 @@ end)
 struct Fixture(PathBuf);
 
 impl Fixture {
-    fn new() -> Self { todo!("B-f §10.3 Fixture::new") }
+    fn new() -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "romevi-start-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let folder = root.join("late");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(folder.join("server.lua"), SCRIPT).unwrap();
+        Self(root)
+    }
 }
 
 impl Drop for Fixture {

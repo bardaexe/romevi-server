@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use super::{host::Host, storage}; // B-f stub
+use super::{host::Host, storage};
 use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::{
     Error,
@@ -11,12 +11,54 @@ use std::{
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
 };
-pub(super) struct Fixture(pub(super) PathBuf); // B-f §9.1 Fixture
-impl Fixture { // B-f stub
-    pub(super) fn new() -> Self { todo!("B-f §9.2 Fixture::new") }
-    pub(super) fn resource(&self, name: &str, manifest: &str, server: &str) { todo!("B-f §9.3 Fixture::resource") }
-    pub(super) fn host(&self, starts: &[&str]) -> Host { todo!("B-f §9.4 Fixture::host") }
-} // B-f stub
+
+/// Makes each fixture's folder its own within this process; the process id across processes.
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
+/// A folder of resources for one test, removed when the fixture is dropped.
+pub(super) struct Fixture(pub(super) PathBuf);
+
+impl Fixture {
+    /// A new, empty folder under the system's temporary folder.
+    pub(super) fn new() -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "romevi-resources-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        Self(root)
+    }
+
+    /// The resource `name`: its `manifest.lua`, and its `server.lua`, which starts with
+    /// [`SEEN`] on the script's first line.
+    pub(super) fn resource(&self, name: &str, manifest: &str, server: &str) {
+        let folder = self.0.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.lua"), manifest).unwrap();
+        std::fs::write(folder.join("server.lua"), format!("{SEEN}{server}")).unwrap();
+    }
+
+    /// A host on this folder, without a server, with `starts` started.
+    pub(super) fn host(&self, starts: &[&str]) -> Host {
+        Host::with_starts(
+            self.0.clone(),
+            self.0.join("framework.sqlite"),
+            starts.iter().map(|name| (*name).to_owned()).collect(),
+        )
+        .unwrap()
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            eprintln!("{} was not removed: {error}", self.0.display());
+        }
+    }
+}
 /// A permission line, as server.cfg would apply it.
 fn grant(host: &Host, line: &str) {
     host.runtime
@@ -59,7 +101,18 @@ pub(super) fn seen_named(host: &mut Host) -> Vec<(String, Vec<serde_json::Value>
         .collect()
 }
 
-pub(super) fn player(id: u64) -> ScriptPlayer { todo!("B-f §9.6 player") }
+pub(super) fn player(id: u64) -> ScriptPlayer {
+    ScriptPlayer {
+        id,
+        name: format!("p{id}"),
+        identifier: Some(format!("romevi:{id}")),
+        coords: Some([0.0, 0.0, 10.0]),
+        admin: false,
+        account: None,
+        dead: Some(false),
+        health: Some(200.0),
+    }
+}
 
 #[test]
 fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
@@ -2367,4 +2420,297 @@ fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
             .iter()
             .any(|(name, values)| name == "done" && values[0] == serde_json::json!(false))
     );
+}
+
+#[test]
+fn dependencies_start_first_cycles_fail_and_files_stay_on_the_server() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "base",
+        "script 'server.lua'",
+        "Resource.Export('ready', function() return true end)",
+    );
+    fixture.resource(
+        "consumer",
+        "dependency 'base'; script 'server.lua'",
+        "assert(Resource.Import('base').ready())",
+    );
+    let mut host = fixture.host(&["consumer"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    let names = |host: &Host| {
+        host.bundles
+            .iter()
+            .map(|bundle| bundle.info.name.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&host), ["base", "consumer"]);
+    let listed = host.frame(1, "RESOURCES").unwrap();
+    assert!(listed.starts_with("RESOURCES 2 base:"), "{listed}");
+    for gone in ["FILES base", "FETCH base server.lua 0"] {
+        assert!(
+            matches!(host.frame(1, gone), Err(Error::BadFrame)),
+            "{gone}"
+        );
+    }
+    let refused = host.console("stop base").unwrap_err().to_string();
+    assert_eq!(refused, "consumer depends on base; stop it first");
+    host.console("restart consumer").unwrap();
+    assert_eq!(host.running_names(), ["base", "consumer"]);
+    drop(host);
+
+    // Each depends on the other now: neither loads.
+    fixture.resource("base", "dependency 'consumer'; script 'server.lua'", "");
+    let host = Host::with_starts(
+        fixture.0.clone(),
+        fixture.0.join("again.sqlite"),
+        vec!["consumer".into()],
+    )
+    .unwrap();
+    assert!(host.bundles.is_empty());
+    let why = &host
+        .failed
+        .iter()
+        .find(|(name, _)| name == "consumer")
+        .expect("consumer failed")
+        .1;
+    assert!(why.contains("cycle"), "{why}");
+}
+
+#[test]
+fn a_host_without_a_resources_folder_runs_without_resources() {
+    let fixture = Fixture::new();
+    let host = Host::with_starts(
+        fixture.0.join("nowhere"),
+        fixture.0.join("framework.sqlite"),
+        vec!["anything".into()],
+    )
+    .unwrap();
+    assert!(host.bundles.is_empty());
+    assert_eq!(host.failed.len(), 1, "{:?}", host.failed);
+}
+
+#[test]
+fn only_what_the_start_list_names_starts() {
+    let fixture = Fixture::new();
+    fixture.resource("base", "script 'server.lua'", "");
+    fixture.resource("consumer", "dependency 'base'; script 'server.lua'", "");
+    fixture.resource("unused", "script 'server.lua'", "error('never started')");
+    let mut host = fixture.host(&["consumer"]);
+    assert_eq!(host.running_names(), ["base", "consumer"]);
+    host.console("refresh").unwrap();
+    assert_eq!(host.bundles.len(), 2);
+    assert_eq!(host.running_names(), ["base", "consumer"]);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
+#[test]
+fn events_are_rate_limited_queued_once_and_frame_bounded() {
+    use super::Outgoing;
+    use romevi_session::{FRAME_LIMIT, push};
+    let fixture = Fixture::new();
+    fixture.resource("quiet", "script 'server.lua'", "");
+    let mut host = fixture.host(&["quiet"]);
+    host.players(vec![player(1)]);
+    // Games' events are not the resources': refused, yet counted against the rate.
+    let ping = Event::new("ping", vec![serde_json::json!(1)])
+        .unwrap()
+        .request()
+        .unwrap();
+    for _ in 0..resource::MAX_EVENTS_PER_SECOND {
+        assert!(matches!(host.frame(1, &ping), Err(Error::BadFrame)));
+    }
+    assert!(matches!(host.frame(1, &ping), Err(Error::Rate)));
+
+    let queue = |host: &mut Host, event: Event| host.queues.get_mut(&1).unwrap().push_back(event);
+    for n in 0..20 {
+        queue(
+            &mut host,
+            Event::new("note", vec![serde_json::json!(n)]).unwrap(),
+        );
+    }
+    let (send, stream) = std::sync::mpsc::channel();
+    host.listen(1, 7, send);
+    let batches = |stream: &std::sync::mpsc::Receiver<Outgoing>| {
+        stream
+            .try_iter()
+            .filter_map(|outgoing| match outgoing {
+                Outgoing::Events(tokens) => Some(tokens),
+                Outgoing::Packets(_) | Outgoing::World => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let sent: Vec<Event> = batches(&stream)
+        .into_iter()
+        .flatten()
+        .map(|token| Event::parse(&token).unwrap())
+        .collect();
+    assert_eq!(sent.len(), 20);
+    for (n, event) in sent.iter().enumerate() {
+        assert_eq!(event.args, [serde_json::json!(n)], "oldest first");
+    }
+    host.flush();
+    assert!(batches(&stream).is_empty(), "each event is sent once");
+
+    let large = "x".repeat(4000);
+    for _ in 0..2 {
+        queue(
+            &mut host,
+            Event::new("large", vec![serde_json::json!(large)]).unwrap(),
+        );
+    }
+    host.flush();
+    let sent = batches(&stream);
+    assert_eq!(sent.len(), 2);
+    for batch in &sent {
+        assert!(batch.len() <= push::MAX_EVENTS);
+        assert!(format!("EVENTS {}", batch.join(" ")).len() <= FRAME_LIMIT);
+    }
+
+    // The stream is gone: the next flush drops it.
+    drop(stream);
+    queue(
+        &mut host,
+        Event::new("note", vec![serde_json::json!(0)]).unwrap(),
+    );
+    host.flush();
+    assert!(host.listeners.is_empty());
+}
+
+#[test]
+fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
+    let fixture = Fixture::new();
+    let database = fixture.0.join("framework.sqlite");
+    {
+        let db = storage::open(&database).unwrap();
+        let db = db.lock().unwrap();
+        assert!(
+            db.execute("ATTACH DATABASE 'other.sqlite' AS other", [])
+                .is_err()
+        );
+        assert!(
+            db.execute("ATTACH DATABASE ?1 AS other", ["other.sqlite"])
+                .is_err()
+        );
+    }
+    fixture.resource(
+        "a",
+        "script 'server.lua'",
+        r#"
+        assert(Database.Scalar("SELECT value FROM resource_kvp WHERE resource = 'a' AND key = 'missing'") == nil)
+        Storage.Set('greeting', 'hello')
+        assert(Storage.Get('greeting') == 'hello')
+        Database.Execute('CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)')
+        local id = Database.Insert('INSERT INTO notes (text) VALUES (?)', { "it's; DROP TABLE notes; --" })
+        assert(Database.Scalar('SELECT text FROM notes WHERE id = ?', { id }) == "it's; DROP TABLE notes; --")
+        assert(not pcall(Database.Query, "ATTACH DATABASE 'other.sqlite' AS other"))
+        assert(not pcall(Database.Execute, 'PRAGMA journal_mode = DELETE'))
+        assert(not pcall(Database.Transaction, {
+            { sql = "INSERT INTO notes (text) VALUES ('kept?')" },
+            { sql = 'INSERT INTO nowhere VALUES (1)' },
+        }))
+        assert(Database.Scalar('SELECT count(*) FROM notes') == 1)
+        "#,
+    );
+    fixture.resource(
+        "b",
+        "script 'server.lua'",
+        "assert(Storage.Get('greeting') == nil)",
+    );
+    let host = fixture.host(&["a", "b"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    drop(host);
+
+    // Only the storage primitives, no server: what `a` saved is still there.
+    let mut runtime = Runtime::new();
+    storage::install(&mut runtime, storage::open(&database).unwrap(), None);
+    fixture.resource(
+        "a",
+        "script 'server.lua'",
+        "assert(Storage.Get('greeting') == 'hello')",
+    );
+    let bundles = super::catalog::load_selected(&fixture.0, &["a".into()]).bundles;
+    runtime.start(&bundles[0].scripts).unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}
+
+/// The resource service end to end: a game on loopback is spawned by a resource, confirms it
+/// with its token, and is shown; another game cannot answer with that token.
+#[test]
+fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
+    use romevi_session::{Connection, Pushed};
+    use std::time::{Duration, Instant};
+    let fixture = Fixture::new();
+    fixture.resource(
+        "spawner",
+        "script 'server.lua'",
+        "
+        Player.OnJoining(function(player) player:Spawn(Vector3(5.0, 6.0, 7.0), 0.0) end)
+        Player.OnSpawned(function(player) print('spawned ' .. player.Name) end)",
+    );
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server
+        .set_world(&fixture.0.join("world.sqlite"), None)
+        .unwrap();
+    server.set_accounts(
+        crate::auth::Auth::new(
+            crate::accounts::Store::in_memory(),
+            crate::auth::portal::testing::keys(),
+        )
+        .unwrap(),
+    );
+    let tickets: Vec<String> = {
+        let store = server.shared.accounts.get().unwrap().store();
+        ["account-1", "account-2"]
+            .iter()
+            .map(|account| {
+                let profile = store.sign_in(account, "Player", 0).unwrap();
+                store.ticket_key().unwrap().issue(profile.id, u64::MAX / 2)
+            })
+            .collect()
+    };
+    server
+        .set_resource_list(
+            fixture.0.clone(),
+            fixture.0.join("framework.sqlite"),
+            vec!["spawner".into()],
+        )
+        .unwrap();
+    server.serve_in_background();
+    let address = server.local_addr().unwrap();
+    let heard = |listener: &romevi_session::Listener, name: &str| {
+        let until = Instant::now() + Duration::from_secs(5);
+        loop {
+            let left = until
+                .checked_duration_since(Instant::now())
+                .unwrap_or_else(|| panic!("no {name} arrived"));
+            match listener.wait(left) {
+                Some(Pushed::Events(events)) => {
+                    if let Some(event) = events.into_iter().find(|event| event.name == name) {
+                        return event;
+                    }
+                }
+                Some(Pushed::Packets(_)) => {}
+                Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+                None => panic!("no {name} arrived"),
+            }
+        }
+    };
+    let mut game = Connection::join_as(address, "first", "", Some(&tickets[0])).unwrap();
+    let listener = game.listen().unwrap();
+    game.report_loaded(0).unwrap();
+    let spawn = heard(&listener, "romevi:spawn");
+    let answer = Event::new("romevi:spawned", vec![spawn.args[1].clone()]).unwrap();
+    game.send_event(&answer).unwrap();
+    heard(&listener, "romevi:playerSpawned");
+    assert!(server.shared.lobby.lock().unwrap().seats[&game.player_id].spawned);
+
+    let mut other = Connection::join_as(address, "second", "", Some(&tickets[1])).unwrap();
+    other.report_loaded(0).unwrap();
+    assert!(other.send_event(&answer).is_err());
 }

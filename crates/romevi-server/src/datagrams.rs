@@ -17,11 +17,144 @@ use std::{
 };
 /// The least time between two syncs of one seat.
 const GAP: Duration = Duration::from_millis(50);
-pub(super) struct Peer; // B-f §8.1 Peer
-impl Default for Peer { fn default() -> Self { todo!("B-f §8.1 Peer::default") } }
+/// How long the state thread waits for a datagram before it looks whether the server is gone.
+const POLL: Duration = Duration::from_secs(1);
+
+/// A seat's syncs: the newest sequence taken, and when the next may be taken.
+pub(super) struct Peer {
+    last: Option<u32>,
+    next: Instant,
+}
+
+impl Default for Peer {
+    fn default() -> Self {
+        Self {
+            last: None,
+            next: Instant::now(),
+        }
+    }
+}
+
+impl Peer {
+    /// Take a sync numbered `sequence` at `now`: only a newer one, and not sooner than [`GAP`]
+    /// after the last.
+    fn take(&mut self, sequence: u32, now: Instant) -> Result<(), Error> {
+        if self.last.is_some_and(|last| sequence <= last) || now < self.next {
+            return Err(Error::Rate);
+        }
+        self.last = Some(sequence);
+        self.next = now + GAP;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests;
-pub(crate) fn start(shared: &Arc<Shared>) -> std::io::Result<()> { todo!("B-f §8.2 start") }
-impl Shared { // B-f stub
-    pub(crate) fn datagram_answer(&self, member: &Requester, bytes: &[u8], now: Instant) -> Result<Vec<Vec<u8>>, Error> { todo!("B-f §8.3 datagram_answer") }
-} // B-f stub
+
+/// Starts the `romevi-state` thread: it answers the games' syncs until the endpoint closes or
+/// the server is gone.
+pub(crate) fn start(shared: &Arc<Shared>) -> std::io::Result<()> {
+    let endpoint = shared.endpoint.clone();
+    let server = Arc::downgrade(shared);
+    thread::Builder::new()
+        .name("romevi-state".into())
+        .spawn(move || {
+            loop {
+                let (connection, bytes) = match endpoint.recv_datagram(Some(Instant::now() + POLL))
+                {
+                    Ok(received) => received,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::TimedOut
+                            && romevi_quic::Reason::of(&error).is_none() =>
+                    {
+                        if server.strong_count() == 0 {
+                            return;
+                        }
+                        continue;
+                    }
+                    Err(_) => return,
+                };
+                let Some(shared) = server.upgrade() else {
+                    return;
+                };
+                let Some((id, number)) = shared.seat_of(&connection) else {
+                    continue;
+                };
+                let member = Requester {
+                    id,
+                    connection: number,
+                };
+                let Ok(parts) = shared.datagram_answer(&member, &bytes, Instant::now()) else {
+                    continue;
+                };
+                for part in parts {
+                    if connection.send_datagram(&part).is_err() {
+                        break;
+                    }
+                }
+            }
+        })?;
+    Ok(())
+}
+
+impl Shared {
+    /// A datagram of `member`'s connection: a sync, answered with the member's view in parts.
+    pub(crate) fn datagram_answer(
+        &self,
+        member: &Requester,
+        bytes: &[u8],
+        now: Instant,
+    ) -> Result<Vec<Vec<u8>>, Error> {
+        let packet = datagram::decode(bytes)?;
+        if packet.lane != datagram::MOTION
+            || packet.response
+            || packet.count != 1
+            || packet.part != 0
+            || packet.payload.is_empty()
+            || packet.payload.len() > crate::MAX_SYNC
+        {
+            return Err(Error::BadFrame);
+        }
+        {
+            let mut lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
+            let seat = lobby
+                .seats
+                .get_mut(&member.id)
+                .filter(|seat| seat.connection == member.connection && seat.left.is_none())
+                .ok_or(Error::Key)?;
+            if self.require_launcher.load(Ordering::Acquire)
+                && !seat
+                    .launcher
+                    .as_deref()
+                    .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+            {
+                return Err(Error::Launcher);
+            }
+            seat.datagram.take(packet.sequence, now)?;
+        }
+        let view = self.sync(member, packet.payload)?;
+        if view.len() > romevi_session::FRAME_LIMIT {
+            return Err(Error::BadFrame);
+        }
+        let chunks: Vec<&[u8]> = if view.is_empty() {
+            vec![&[]]
+        } else {
+            view.chunks(datagram::CHUNK).collect()
+        };
+        let count = u8::try_from(chunks.len()).unwrap_or(u8::MAX);
+        chunks
+            .into_iter()
+            .enumerate()
+            .map(|(part, payload)| {
+                datagram::encode(&Packet {
+                    lane: packet.lane,
+                    response: true,
+                    sequence: packet.sequence,
+                    part: u8::try_from(part).unwrap_or(u8::MAX),
+                    count,
+                    payload,
+                })
+            })
+            .collect()
+    }
+}

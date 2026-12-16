@@ -30,7 +30,34 @@ struct World {
 }
 
 impl World {
-    fn new() -> Self { todo!("B-f §10.3 World::new") }
+    fn new() -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "romevi-entity-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let server = crate::Server::bind(crate::ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        let mut runtime = Runtime::new();
+        let db = storage::open(&root.join("framework.sqlite")).unwrap();
+        storage::install(
+            &mut runtime,
+            db,
+            Some(std::sync::Arc::downgrade(&server.shared)),
+        );
+        Self {
+            root,
+            server,
+            runtime,
+        }
+    }
 
     /// Start resources: each a name, its manifest's extra lines and its script.
     fn start(&mut self, resources: &[(&str, &str)]) {
@@ -81,7 +108,18 @@ impl Drop for World {
     }
 }
 
-fn player(id: u64) -> ScriptPlayer { todo!("B-f §10.4 player") }
+fn player(id: u64) -> ScriptPlayer {
+    ScriptPlayer {
+        id,
+        name: format!("p{id}"),
+        identifier: Some(format!("romevi:{id}")),
+        coords: Some([0.0, 0.0, 10.0]),
+        admin: false,
+        account: None,
+        dead: Some(false),
+        health: Some(200.0),
+    }
+}
 
 /// What the tests' scripts share: numbers out of what may be a `Bucket` or a `Player`, and
 /// floats compared loosely.

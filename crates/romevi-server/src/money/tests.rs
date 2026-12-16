@@ -12,7 +12,18 @@ use std::{
 struct Folder(PathBuf);
 
 impl Folder {
-    fn new() -> Self { todo!("B-f §10.3 Folder::new") }
+    fn new() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let root = std::env::temp_dir().join(format!(
+            "romevi-money-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        // A folder left by an earlier process of the same id is emptied first.
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        Self(root)
+    }
 
     fn world(&self) -> PathBuf {
         self.0.join("world.sqlite")
