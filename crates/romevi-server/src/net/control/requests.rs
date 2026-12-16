@@ -250,7 +250,9 @@ impl Hub {
                 self.vehicle_packet(member, packet)
             }
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
-            ToServer::TaskEnded { entity, number } => self.task_ended(member, entity, number),
+            ToServer::TaskEnded { entity, number } => {
+                self.decide(|world| world.task_ended(member, entity, number))
+            }
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Street { entities } => self.propose_street(member, &entities),
             ToServer::Appearance { entities } => self.street_appearance(member, &entities),

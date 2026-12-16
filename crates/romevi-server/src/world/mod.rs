@@ -54,6 +54,8 @@ pub(crate) struct World<L> {
     pub(crate) fight_rules: fights::Rules,
     /// The blast referee's book: fires, burns, claims and the resources' blast rules.
     pub(crate) blasts: blasts::Book,
+    /// The relationship groups resources set.
+    pub(crate) relations: peds::Relations,
 }
 
 impl<L> World<L> {
@@ -68,6 +70,7 @@ impl<L> World<L> {
             revision: 0,
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
+            relations: peds::Relations::default(),
         }
     }
 }

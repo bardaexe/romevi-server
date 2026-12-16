@@ -82,8 +82,6 @@ pub(crate) struct Hub {
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// Explosions, projectiles and fires.
-    /// The relationship groups.
-    pub(crate) relations: Mutex<world::peds::Relations>,
     /// Models kept out of the streets, by resource.
     pub(crate) street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
     /// Each player's push stream channel, with the number of the connection it belongs to.

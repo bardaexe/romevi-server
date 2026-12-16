@@ -85,7 +85,7 @@ impl Hub {
         use decisions::Outgoing;
         use std::sync::mpsc::RecvTimeoutError;
         wire.write("LISTENING")?;
-        if let Some(groups) = self.relations_event() {
+        if let Some(groups) = self.world(|world| world.relations.event()) {
             wire.write(&format!("EVENTS {}", groups.token()?))?;
         }
         let mut world = WorldSent::default();

@@ -475,7 +475,7 @@ fn vehicles(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
             if read(&w, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
                 return Ok(GONE);
             }
-            Ok(answer(server(&w)?.decide(|world| world.wreck_vehicle(id))))
+            Ok(answer(server(&w)?.wreck_vehicle(id)))
         })?,
     )?;
     let w = world.clone();
@@ -900,8 +900,7 @@ fn groups(lua: &Lua, t: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "groupName",
         lua.create_function(move |_, hash: i64| {
             let shared = server(&w)?;
-            let relations = shared.relations.lock().unwrap_or_else(|e| e.into_inner());
-            Ok(relations.groups.get(&(hash as u32)).cloned())
+            Ok(shared.world(|world| world.relations.groups.get(&(hash as u32)).cloned()))
         })?,
     )?;
     let w = world.clone();

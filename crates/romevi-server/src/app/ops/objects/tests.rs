@@ -6,10 +6,9 @@ use std::time::{Duration, Instant};
 use romevi_session::PlayerId;
 use romevi_session::entity::{ObjectDetail, Role, object_flag};
 
-use super::*;
 use crate::world::decisions::Decisions;
-use crate::world::entities::Happening;
-use crate::world::objects::answer;
+use crate::world::entities::{Happening, Refusal};
+use crate::world::objects::{MAX_RESPAWN, answer};
 use crate::{Server, ServerOptions};
 
 fn server() -> Server {

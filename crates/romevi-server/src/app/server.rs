@@ -134,7 +134,6 @@ impl Server {
             presence: Default::default(),
             profiles: Default::default(),
             blobs: Default::default(),
-            relations: Default::default(),
             street_models: Default::default(),
             streams: Default::default(),
             started: Instant::now(),

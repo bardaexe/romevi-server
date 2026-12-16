@@ -3,8 +3,7 @@
 
 //! Shared vehicles, the hub's side (`world::vehicles` names the events and the pending
 //! decisions, and the `World` methods in `world::rules::vehicles` decide): the entities'
-//! lifetimes the owner sets, and the vehicles resources create (`resources`).
-mod resources;
+//! lifetimes the owner sets.
 #[cfg(test)]
 mod tests;
 

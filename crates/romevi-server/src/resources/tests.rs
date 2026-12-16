@@ -1937,7 +1937,7 @@ fn resources_create_and_command_peds_and_objects() {
         .collect();
     assert_eq!(animations, [(1, 2000, 1)]);
     let group = romevi_session::natives::joaat("GUARDS");
-    let relations = shared.relations.lock().unwrap().clone();
+    let relations = shared.world(|world| world.relations.clone());
     assert_eq!(
         relations.groups.get(&group).map(String::as_str),
         Some("GUARDS")
