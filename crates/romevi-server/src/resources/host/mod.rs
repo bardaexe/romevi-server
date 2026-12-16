@@ -22,7 +22,7 @@ mod pages;
 mod players;
 mod presence;
 pub(crate) use crate::world::decisions::Outgoing;
-use romevi_script::{Runtime, ScriptPlayer};
+use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::resource::Event;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -49,6 +49,8 @@ pub(super) struct Host {
     entries: entry::Entries,
     /// What the world is asked to do, until [`Host::outgoing`] hands it over.
     actions: Vec<WorldAction>,
+    /// The buffer [`Host::outgoing`] drains the runtime into, kept so a turn needs no new one.
+    drained: Vec<Outbound>,
     pub runtime: Runtime,
     /// The resources started, in start order (dependencies first). One that stopped stays
     /// until it starts again or a refresh replaces the list.

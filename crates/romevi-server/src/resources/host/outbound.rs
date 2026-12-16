@@ -16,9 +16,11 @@ impl Host {
     /// The frame step: runs what the resources produced since the last call, and returns what
     /// the world is asked to do (what `frame` and `moderate` queued meanwhile first).
     pub fn outgoing(&mut self) -> Vec<WorldAction> {
+        // Taken out while `carry` borrows the host, and put back with its memory.
+        let mut drained = std::mem::take(&mut self.drained);
         for _ in 0..MAX_PASSES {
             self.ui_outgoing();
-            let drained = self.runtime.drain();
+            self.runtime.drain_into(&mut drained);
             let orders = player::orders(&self.book);
             let changes = self.money_changes();
             if drained.is_empty() && orders.is_empty() && changes.is_empty() {
@@ -30,10 +32,11 @@ impl Host {
             for (player, event) in orders {
                 self.enqueue(player, event);
             }
-            for item in drained {
+            for item in drained.drain(..) {
                 self.carry(item);
             }
         }
+        self.drained = drained;
         // The runtime's errors stay for whoever consumes them: the service logs them once its
         // turn is done (`log_errors`), `try_resources` reports them.
         for hook in self.runtime.hooks() {
