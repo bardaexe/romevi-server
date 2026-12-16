@@ -5,6 +5,7 @@
 //! hub's operations that become the world's rules later.
 pub(crate) mod catalog;
 mod dispatch;
+mod entities;
 pub(crate) mod hub;
 pub(crate) mod lobby;
 pub(crate) mod ops;

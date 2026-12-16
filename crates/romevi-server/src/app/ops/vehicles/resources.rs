@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::app::Hub;
 use crate::world::decisions::Decisions;
-use crate::world::entities::{self, Entity, Happening, Orphan, Refusal, Removal};
+use crate::world::entities::{self, Happening, Refusal, Removal};
 use crate::world::rules::told;
 use crate::world::vehicles::{DESTROYED, SEAT_ORDER, entered, event};
 
@@ -48,52 +48,6 @@ impl Hub {
         told(happenings, &mut decisions);
         self.dispatch(decisions);
         true
-    }
-
-    /// Read an entity.
-    pub(crate) fn with_entity<T>(
-        &self,
-        id: EntityId,
-        read: impl FnOnce(&Entity) -> T,
-    ) -> Option<T> {
-        self.world(|world| world.entities.get(id).map(read))
-    }
-
-    /// Every vehicle, by id.
-    #[cfg(test)]
-    pub(crate) fn vehicles(&self) -> Vec<EntityId> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby
-            .entities
-            .all()
-            .filter(|entity| entity.kind == Kind::Vehicle)
-            .map(|entity| entity.id)
-            .collect()
-    }
-
-    /// Change an entity's state: the server's word over its simulator's.
-    pub(crate) fn change_entity(
-        &self,
-        id: EntityId,
-        edit: impl FnOnce(&mut Body),
-    ) -> Result<(), Refusal> {
-        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.change(id, edit)
-    }
-
-    pub(crate) fn lock_vehicle(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {
-        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.set_locked(id, locked)
-    }
-
-    pub(crate) fn set_orphan(&self, id: EntityId, orphan: Orphan) -> Result<(), Refusal> {
-        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.set_orphan(id, orphan)
-    }
-
-    /// The vehicle and seat `player` has.
-    pub(crate) fn vehicle_of(&self, player: PlayerId) -> Option<(EntityId, i8)> {
-        self.world(|world| world.entities.seat_of(player))
     }
 
     /// `player:PutInVehicle`: put `player` in `seat` of `id`, whoever had it; their game is
