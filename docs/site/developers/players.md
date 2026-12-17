@@ -137,6 +137,10 @@ end)
 - [`player:Despawn()`](ref:method/Player:Despawn) takes them out of the world. They stay
   connected, hidden.
 - A player whose game reconnects needs a new spawn.
+- A spawn waits while a resource holds the player
+  ([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold)), for a screen before they enter the
+  world, and while the player's kept look is made (up to 20 seconds). See
+  [Characters](characters.md#a-screen-before-the-spawn).
 
 ## Position
 
@@ -384,8 +388,10 @@ players instead.
 
 ## What a character looks like
 
-A character's look is the ped model the player's game uses. No model is special to the server.
-Changing a player's model from the server is still being worked on in the game client.
+A player is the game's story character until a resource makes them a person of their own with
+[`player:SetLook`](ref:method/Player:SetLook): a model and the pieces of its wardrobe, made in
+their game and seen so by everyone, and kept for their portal account. The server's built-in
+character screen does that for new players. See [Characters](characters.md).
 
 ## Leaving
 

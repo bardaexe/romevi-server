@@ -583,10 +583,8 @@ end)
 title = "Make every joining player the same street person"
 lua = '''
 -- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.
-local PERSON = {
-    model = 0xF696E2E66386F821,
-    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 },
-}
+local PERSON = { model = 0xF696E2E66386F821,
+    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }
 
 Player.OnJoining(function(player)
     if player:GetLook() then return end
@@ -628,10 +626,8 @@ end)
 [["ref:method/Player:PreviewLook"]]
 title = "Show a player a person beside them for ten seconds"
 lua = '''
-local PERSON = {
-    model = 0xF696E2E66386F821,
-    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 },
-}
+local PERSON = { model = 0xF696E2E66386F821,
+    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }
 
 Command.Register('preview', function(player)
     local at = player and player:GetPosition()

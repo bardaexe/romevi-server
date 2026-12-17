@@ -44,6 +44,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
 | [`money <player> [cash\|bank set\|add\|remove <amount>]`](ref:command/money) | A player's cash and bank, or change one (see below) |
+| [`look_clear <account>\|all`](ref:command/look_clear) | Remove the look kept for a portal account, or every one: [Players' characters](characters.md#removing-kept-looks) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `sv_hostname [name]`, `sv_maxclients [slots]` | Show or change these settings live, by their server.cfg names (`set voice_radius [metres]` for voice) |

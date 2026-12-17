@@ -22,19 +22,19 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 31,
+    "aces": 32,
     "classes": 39,
-    "commands": 34,
+    "commands": 35,
     "convars": 54,
     "globals": 2,
     "manifest": 8,
-    "members": 363,
+    "members": 368,
     "natives": 6829,
     "page": 3,
     "principals": 7,
-    "reasons": 14,
-    "settings": 77,
-    "shapes": 31
+    "reasons": 15,
+    "settings": 78,
+    "shapes": 33
   },
   "classes": [
     {
@@ -8983,6 +8983,188 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetLook",
+          "name": "SetLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes them this person, in their game and for everyone; kept for their account once made.",
+          "description": "Their game makes a person of the look's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and the look is kept for their portal account:\nat their next join on this server it is made again before they spawn. A player without a portal\naccount keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a\nnewer look replaces one not made yet (the older one resolves with `made = false`).\nRaises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).",
+          "params": [
+            {
+              "name": "look",
+              "type": "Look",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "timeout"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make every joining player the same street person",
+              "lua": "-- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.\nlocal PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nPlayer.OnJoining(function(player)\n    if player:GetLook() then return end\n    player:SetLook(PERSON):Then(function(result)\n        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)\n    end, function(why)\n        print('no look for', player.Name, why)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetLook",
+          "name": "GetLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "The look they have: the one made last, or the one kept for their account from the moment they join.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Look?",
+              "doc": "Nil for the game's own character, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who has a look of their own",
+              "lua": "Command.Register('looks', function()\n    for _, player in ipairs(Player.All()) do\n        local look = player:GetLook()\n        if look then\n            print(player.Name, 'model', string.format('%016X', look.model), #look.pieces, 'pieces')\n        else\n            print(player.Name, 'is the game\\'s own character')\n        end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:ClearLook",
+          "name": "ClearLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Back to the game's own character; the look kept for their account is removed.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "timeout"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A command that puts a player back to the game's own character",
+              "lua": "Command.Register('plainlook', function(_, args)\n    local player = Player.Get(tonumber(args[1] or '') or 0)\n    if not player then return 'no such player' end\n    player:ClearLook():Then(function()\n        print(player.Name, 'is the game\\'s own character again')\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:PreviewLook",
+          "name": "PreviewLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows a person only they see, standing still: a character screen's preview.",
+          "description": "One a player: a new one replaces the one before (the new person is made before the old one goes).\nIt stays until replaced, removed with nil, or the resource stops. Others never see it.",
+          "params": [
+            {
+              "name": "look",
+              "type": "Look",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil removes the person shown."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": true,
+              "variadic": false,
+              "doc": "Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading."
+            },
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Degrees; 0 when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "timeout"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a player a person beside them for ten seconds",
+              "lua": "local PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nCommand.Register('preview', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    player:PreviewLook(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)\n    Thread.Wait(10000)\n    player:PreviewLook(nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetSpawnHold",
+          "name": "SetSpawnHold",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds their spawn while this resource needs it, or lets go.",
+          "description": "While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out\nonce every resource let go: a screen of its own before the player enters the world. A hold goes\nby itself when the resource stops, when the player leaves and when their game reconnects.",
+          "params": [
+            {
+              "name": "held",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hold a new player's spawn for a welcome screen of your own",
+              "lua": "-- Whatever spawns players waits until the player pressed OK in the page.\nPlayer.OnJoining(function(player)\n    player:SetSpawnHold(true)\n    Nui.Send(player, { action = 'welcome' })\n    Nui.SetFocus(player, true, true)\nend)\n\nNui.OnCallback('ok', function(player)\n    Nui.SetFocus(player, false, false)\n    player:SetSpawnHold(false)\n    return true\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:Preload",
           "name": "Preload",
           "sides": [
@@ -14315,6 +14497,52 @@
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
     },
     {
+      "id": "ref:shape/Look",
+      "name": "Look",
+      "summary": "A person: a model and the pieces of its own wardrobe put on it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "string|integer",
+          "optional": false,
+          "doc": "A ped model's name or its 64-bit key (`Hash.Model(name)`)."
+        },
+        {
+          "name": "pieces",
+          "type": "(string|integer)[]",
+          "optional": true,
+          "doc": "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/LookResult",
+      "name": "LookResult",
+      "summary": "What a player's game made of a look.",
+      "description": "",
+      "fields": [
+        {
+          "name": "made",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)."
+        },
+        {
+          "name": "missing",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The pieces the game refused; the person is made without them."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
       "id": "ref:shape/MenuItem",
       "name": "MenuItem",
       "summary": "One item of a menu.",
@@ -15090,6 +15318,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/timeout",
+      "name": "timeout",
+      "summary": "The player's game did not answer in time.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/too-far",
       "name": "too-far",
       "summary": "It is too far away.",
@@ -15749,6 +15983,37 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
+    },
+    {
+      "id": "ref:command/look_clear",
+      "name": "look_clear",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Players",
+      "summary": "Remove the look kept for a player's account, or every kept look",
+      "description": "",
+      "usage": "look_clear <player>",
+      "params": [
+        {
+          "name": "player",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "A player's id (players lists them), or all"
+        }
+      ],
+      "options": [],
+      "ace": "command.look_clear",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/money",
@@ -16525,6 +16790,27 @@
       "status": "active",
       "example": "set car_washes \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/character_creator",
+      "name": "character_creator",
+      "summary": "Whether the server's built-in character screen runs: a new player chooses a face, a body and clothes before their first spawn.",
+      "description": "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; looks kept for accounts are still made when their players come back (`look_clear` removes them). Read at start.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set character_creator \"off\"",
+      "see": [
+        "ref:method/Player:SetLook",
+        "ref:method/Player:SetSpawnHold",
+        "ref:command/look_clear"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -18447,6 +18733,13 @@
       "summary": "Run the console command `list_principals` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/list_principals"
+    },
+    {
+      "id": "ref:ace/command.look_clear",
+      "object": "command.look_clear",
+      "summary": "Run the console command `look_clear` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/look_clear"
     },
     {
       "id": "ref:ace/command.money",

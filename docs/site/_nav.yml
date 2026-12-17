@@ -16,6 +16,7 @@
         - owners/server-cfg.md
         - owners/resources.md
         - owners/permissions.md
+        - owners/characters.md
     - title: Running a server
       pages:
         - owners/console.md
@@ -50,6 +51,7 @@
     - title: The shared world
       pages:
         - developers/players.md
+        - developers/characters.md
         - developers/money.md
         - developers/player-profiles.md
         - developers/fights.md
