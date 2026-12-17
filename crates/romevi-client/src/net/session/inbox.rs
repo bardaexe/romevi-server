@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use romevi_link::Connection;
 
-use crate::platform::session::{Session, clock};
+use crate::platform::session::{Session, Shown, clock};
 
 use super::play::final_error;
 
@@ -35,7 +35,13 @@ impl Session {
             listed,
         ) {
             match line {
-                Line::Info(line) => tracing::info!("{line}"),
+                Line::Info(line) => {
+                    tracing::info!("{line}");
+                    // With the minute's views line, how far behind each player is drawn.
+                    if let Some(delays) = delays_line(&self.delays()) {
+                        tracing::info!("{delays}");
+                    }
+                }
                 Line::Warn(line) => tracing::warn!("{line}"),
             }
         }
@@ -148,12 +154,38 @@ impl ViewLog {
     }
 }
 
+/// A delay this near the least, in milliseconds, is the least in the log.
+const SAME_DELAY: f64 = 0.5;
+
+/// The line of how far behind the newest state each player in range is drawn: how many at the
+/// least ([`romevi_session::remote::INTERPOLATION_DELAY`]), and each one drawn later by name;
+/// none with no one in range.
+pub(super) fn delays_line(delays: &[(romevi_session::PlayerId, f64)]) -> Option<String> {
+    use romevi_session::remote::INTERPOLATION_DELAY;
+    if delays.is_empty() {
+        return None;
+    }
+    let at_least = |delay: f64| delay - INTERPOLATION_DELAY < SAME_DELAY;
+    let least = delays.iter().filter(|(_, delay)| at_least(*delay)).count();
+    let later: Vec<String> = delays
+        .iter()
+        .filter(|(_, delay)| !at_least(*delay))
+        .map(|(id, delay)| format!("player {} {:.0} ms", id.get(), delay))
+        .collect();
+    let players = if least == 1 { "player" } else { "players" };
+    let mut line = format!("playback delay: {INTERPOLATION_DELAY:.0} ms for {least} {players}");
+    if !later.is_empty() {
+        line.push_str(&format!("; {}", later.join(", ")));
+    }
+    Some(line)
+}
+
 /// The server's orders for this player (spawn, teleport, answers) carried out, and what this
 /// game has to tell the server sent.
 pub(super) fn turn(
     connection: &mut Connection,
     orders: &[Order],
-    seen: Option<u32>,
+    seen: &Shown,
 ) -> Result<(), String> {
     // The server's clock, weather, population and telemetry settings: those of the player's
     // routing bucket, which a resource may change.
@@ -178,8 +210,8 @@ pub(super) fn turn(
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
-    shots.extend(crate::combat::fight::reports(seen.unwrap_or(0)));
-    shots.extend(crate::combat::blasts::claims(seen.unwrap_or(0)));
+    shots.extend(crate::combat::fight::reports(|target| seen.of(target)));
+    shots.extend(crate::combat::blasts::claims(seen.of(None)));
     if !shots.is_empty() {
         match connection.push_all(&shots) {
             Ok(_) => {}

@@ -132,3 +132,67 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
     remotes.receive(1250, 280.0, &[], &[]);
     assert!(remotes.entities(380.0).is_empty());
 }
+
+#[test]
+fn a_repeated_sample_is_no_sample_and_a_player_setting_off_starts_from_where_they_stood() {
+    let id = PlayerId::new(2);
+    let mut remotes = Remotes::default();
+    // Running east at 5 m/s; the view at 100 repeats the sample of 50 (a late sender).
+    let places = [0.0, 0.25, 0.25, 0.75, 1.0];
+    for (n, x) in places.iter().enumerate() {
+        let time = n as u32 * 50;
+        remotes.receive(time, f64::from(time), &[(id, at(*x, 0.0, 5.0))], &[]);
+    }
+    // Drawn at 100 (100 behind the newest 200): half way from 0.25 to 0.75, not stopped.
+    let drawn = remotes.poses(200.0)[0].1.position()[0];
+    assert!((drawn - 0.5).abs() < 1e-4, "{drawn}");
+    // Standing from 0 to 500, then off at 5 m/s: drawn at 525 it is 12.5 cm on, not blended
+    // over the whole time it stood.
+    let mut remotes = Remotes::default();
+    for n in 0..=10u32 {
+        remotes.receive(n * 50, f64::from(n * 50), &[(id, at(0.0, 0.0, 0.0))], &[]);
+    }
+    remotes.receive(550, 550.0, &[(id, at(0.25, 0.0, 5.0))], &[]);
+    let set_off = remotes.poses(625.0)[0].1.position()[0];
+    assert!((set_off - 0.125).abs() < 1e-3, "{set_off}");
+    // Heard at every view, changed or not.
+    assert_eq!(remotes.age(id, 550.0), Some(0.0));
+}
+
+#[test]
+fn a_player_whose_samples_stall_is_drawn_later_than_one_on_a_good_line() {
+    let (steady, stalling) = (PlayerId::new(2), PlayerId::new(3));
+    let mut remotes = Remotes::default();
+    let mut last = 0.0;
+    // Views every 50 ms, each 30 ms on the way. The stalling player's game is late twice in
+    // every six views (the views repeat their sample), then catches up.
+    for n in 0..80u32 {
+        let time = 1000 + n * 50;
+        let truth = n as f32 * 0.25;
+        if !matches!(n % 6, 3 | 4) {
+            last = truth;
+        }
+        remotes.receive(
+            time,
+            f64::from(time) - 970.0,
+            &[
+                (steady, at(truth, 0.0, 5.0)),
+                (stalling, at(last, 0.0, 5.0)),
+            ],
+            &[],
+        );
+    }
+    let now = 79.0 * 50.0 + 30.0;
+    assert_eq!(remotes.delay_of(steady, now), Some(INTERPOLATION_DELAY));
+    // A 150 ms gap half the time: the interval, 100 ms more, and the margin.
+    let delay = remotes.delay_of(stalling, now).unwrap();
+    assert!((delay - 160.0).abs() < 1e-6, "{delay}");
+    // A shot at them names the moment they are drawn at, 60 ms before the steady one's.
+    let (shown, shown_late) = (
+        remotes.shown_at_of(steady, now).unwrap(),
+        remotes.shown_at_of(stalling, now).unwrap(),
+    );
+    assert_eq!(remotes.shown_at(now), Some(shown));
+    assert_eq!(shown.wrapping_sub(shown_late), 60);
+    assert_eq!(remotes.shown_at_of(PlayerId::new(9), now), None);
+}
