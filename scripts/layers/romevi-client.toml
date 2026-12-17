@@ -31,6 +31,8 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/streets" = ["platform", "game", "world/registry", "world/vehicles", "world/peds"]
 "world/places" = ["platform", "game", "world/registry"]
 "world/indoors" = ["platform", "game", "world/registry"]
+"world/marks" = ["platform", "game", "world/registry"]
+"world/plates" = ["platform", "game", "world/registry"]
 # Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
 # (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.
 combat = ["platform", "game", "world/registry", "world/others", "world/peds"]

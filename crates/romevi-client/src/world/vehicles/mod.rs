@@ -22,15 +22,21 @@
 //!   (`vehicle.seat`); the server answers with the order `seat`. Refused, the local player is
 //!   stopped or taken out. Out of a vehicle the server still seats them in, the game says so
 //!   (`vehicle.leave`). A resource's order `seatOrder` puts the player in a seat, or out.
+//! - **Looks.** A resource's look for a vehicle (`vehicleLooks`) is fitted on its copy when the
+//!   car stands still and empty (`looks`).
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
 mod body;
 mod copies;
+pub(crate) mod looks;
+mod looks_game;
 mod orders;
 mod seat;
 mod tick;
 
+#[cfg(test)]
+mod looks_tests;
 #[cfg(test)]
 mod tests;
 
@@ -38,3 +44,8 @@ pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, telemetry_entity};
 pub(crate) use orders::{clear, moved, orders, reports, requests};
 pub(crate) use tick::tick;
+
+/// The looks resources gave shared vehicles: their orders, kept for the frame, and fitted.
+pub(crate) mod look {
+    pub(crate) use super::looks_game::{clear, orders, tick};
+}

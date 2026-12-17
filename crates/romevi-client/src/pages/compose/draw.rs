@@ -54,7 +54,8 @@ pub unsafe fn present(present: *const Present) -> bool {
     };
     let picture = crate::pages::host::picture();
     let notice = crate::pages::notice::notice(std::time::Instant::now());
-    if picture.is_none() && notice.is_none() {
+    let plates = crate::platform::plates::current();
+    if picture.is_none() && notice.is_none() && plates.is_empty() {
         return false;
     }
     // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
@@ -79,12 +80,13 @@ pub unsafe fn present(present: *const Present) -> bool {
         // SAFETY: the runtime takes its own reference to a live object of ours.
         unsafe { hand_over(present.keep_context, object) };
     };
-    let mut drawn = false;
+    // SAFETY: as below; under the pages.
+    let mut drawn = unsafe { compose.draw_plates(device, list, target, present, &plates, &keep) };
     if let Some(picture) = picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
         // state the contract promises; what the list reads is kept until it has run.
-        drawn = unsafe { compose.draw(device, list, target, present, (picture, focused), &keep) }
+        drawn |= unsafe { compose.draw(device, list, target, present, (picture, focused), &keep) }
             .inspect(|drawn| {
                 if *drawn {
                     DRAWN.store(frame, Ordering::Release);
@@ -234,7 +236,7 @@ impl Compose {
     /// # Safety
     /// As [`Compose::draw`]; `rect` lies within the frame.
     #[allow(clippy::too_many_arguments)]
-    unsafe fn blit(
+    pub(super) unsafe fn blit(
         &mut self,
         device: &ID3D12Device,
         list: &ID3D12GraphicsCommandList,

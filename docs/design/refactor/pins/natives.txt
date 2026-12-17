@@ -51,6 +51,16 @@ src/world/look/own.rs::place: SET_ENTITY_COORDS/7 SET_ENTITY_HEADING/2
 src/world/look/own.rs::change_player_ped: CHANGE_PLAYER_PED/6
 src/world/look/own.rs::hide: SET_ENTITY_VISIBLE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4
 src/world/look/preview.rs::still: SET_ENTITY_AS_MISSION_ENTITY/3 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2 SET_ENTITY_COLLISION/4 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS/2
+src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2
+src/world/marks/game.rs::sprite: SET_BLIP_SPRITE/3
+src/world/marks/game.rs::scale: SET_BLIP_SCALE/2
+src/world/marks/game.rs::flashing: BLIP_ADD_MODIFIER BLIP_REMOVE_MODIFIER
+src/world/marks/game.rs::place: SET_BLIP_COORDS/2
+src/world/marks/game.rs::exists: DOES_BLIP_EXIST/1
+src/world/marks/game.rs::remove: REMOVE_BLIP
+src/world/marks/game.rs::target: GET_ENTITY_COORDS/2
+src/world/marks/game.rs::make: _CREATE_MARKER
+src/world/marks/game.rs::remove: _REMOVE_MARKER/1
 src/world/objects/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2
 src/world/objects/copies.rs::made: SET_ENTITY_AS_MISSION_ENTITY/3
 src/world/objects/copies.rs::apply: _SET_DOOR_LOCK_STATE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_VISIBLE/2 SET_ENTITY_COLLISION/4
@@ -85,6 +95,8 @@ src/world/places/fog.rs::reset_fog: RESET/1
 src/world/places/fog.rs::start_fog: SHOULD_UPDATE/2
 src/world/places/own.rs::tick: _SET_HELD_LOCATION_CATEGORY/2
 src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
+src/world/plates.rs::on_screen: IS_ENTITY_ON_SCREEN IS_ENTITY_OCCLUDED
+src/world/plates.rs::project: GET_ENTITY_COORDS/2 GET_SCREEN_COORD_FROM_WORLD_COORD/3
 src/world/registry.rs::player_ped: PLAYER_PED_ID
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
 src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/5
@@ -112,6 +124,14 @@ src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/looks_game.rs::still_and_empty: GET_ENTITY_SPEED GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS IS_VEHICLE_SEAT_FREE/2
+src/world/vehicles/looks_game.rs::set_preset: VI_SET_VEHICLE_LOOK_PRESET/2
+src/world/vehicles/looks_game.rs::slot_of: _GET_VEHICLE_MOD_ITEM_SLOT/1
+src/world/vehicles/looks_game.rs::is_paint: _GET_PURCHASABLE_PAINT_RGB/4
+src/world/vehicles/looks_game.rs::in_slot: _GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE/2
+src/world/vehicles/looks_game.rs::fit: VI_APPLY_VEHICLE_LOOK_RECIPE/2
+src/world/vehicles/looks_game.rs::siren: IS_VEHICLE_SIREN_ON/1
+src/world/vehicles/looks_game.rs::set_siren: SET_VEHICLE_SIREN/2
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3

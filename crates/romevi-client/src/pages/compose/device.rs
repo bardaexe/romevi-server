@@ -55,8 +55,9 @@ float4 texel(Corner c) : SV_Target {
 "#;
 
 /// Views of the picture and of the back buffer, in rings: a slot is used again only many
-/// frames later, long after the list that used it has run (two a frame: the pages, the notice).
-pub(super) const VIEWS: u32 = 32;
+/// frames later, long after the list that used it has run (at most six a frame: four name
+/// plates, the pages, the notice).
+pub(super) const VIEWS: u32 = 96;
 
 /// A pipeline's render target formats (`D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT`).
 const RENDER_TARGETS: usize = 8;
@@ -93,6 +94,8 @@ pub(super) struct Compose {
     pub(super) showing: bool,
     /// The notice's picture, and the words and panel it was drawn for.
     pub(super) notice: Option<(Texture, [String; 2], crate::pages::notice::Panel)>,
+    /// The names painted for the name plates.
+    pub(super) plates: super::plates::Plates,
 }
 
 // SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -191,6 +194,7 @@ impl Compose {
                 notice_uploads: Uploads::default(),
                 showing: false,
                 notice: None,
+                plates: super::plates::Plates::default(),
             })
         }
     }

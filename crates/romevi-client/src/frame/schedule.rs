@@ -41,7 +41,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
     free_roam(image, verified, owner, session);
     // SAFETY: as above.
-    unsafe { crate::world::tick(image, view.in_world) };
+    unsafe { crate::world::tick(image, &view, reading.as_ref()) };
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);
     crate::world::systems::tick(&game, view.in_world);
@@ -69,7 +69,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::objects::tick(&game, me, view.in_world, entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = settings::guests() && view.in_world;
-    let age = |player| session.sample_age(player);
     crate::world::others::tick(
         &game,
         shown,
@@ -77,10 +76,11 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         &crate::world::others::Seen {
             population: population.as_ref(),
             me: reading.as_ref().map(|reading| reading.position),
-            age: &age,
+            age: &|player| session.sample_age(player),
             now: Instant::now(),
         },
     );
+    crate::world::plates::tick(&game, shown, reading.as_ref(), &view.others);
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices.
     crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());

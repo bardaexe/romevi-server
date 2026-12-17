@@ -15,10 +15,12 @@ use romevi_session::packet::ToServer;
 
 pub(crate) mod indoors;
 pub(crate) mod look;
+pub(crate) mod marks;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
 pub(crate) mod places;
+pub(crate) mod plates;
 pub(crate) mod registry;
 pub(crate) mod spawn;
 pub(crate) mod streets;
@@ -28,17 +30,25 @@ pub(crate) mod vehicles;
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
 pub(crate) use spawn::environment;
 
-/// Once a frame: the server's orders for the local player ([`spawn::tick`]), then the player's
-/// look and the preview person ([`look::tick`]).
+/// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
+/// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`])
+/// and the looks they gave shared vehicles (`vehicles::look::tick`).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
-pub(crate) unsafe fn tick(image: &romevi_game::image::Image, in_world: bool) {
+pub(crate) unsafe fn tick(
+    image: &romevi_game::image::Image,
+    view: &crate::platform::session::FrameView,
+    reading: Option<&crate::game::local::Reading>,
+) {
+    let in_world = view.in_world;
     // SAFETY: the caller's promise, passed on.
     unsafe { spawn::tick(image, in_world) };
     // SAFETY: as above; `game` is dropped before this returns.
     let game = unsafe { crate::game::Game::new(image) };
     look::tick(&game, in_world);
+    marks::tick(&game, view.me, in_world, reading.map(|r| r.position));
+    vehicles::look::tick(&game, in_world);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -49,6 +59,8 @@ pub(crate) fn orders(received: &[Order]) {
     others::look::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
+    vehicles::look::orders(received);
+    marks::orders(received);
     peds::orders(received);
     objects::orders(received);
     streets::orders(received);
@@ -85,6 +97,8 @@ pub(crate) fn clear() {
     crate::game::dress::clear();
     crate::combat::fight::clear();
     vehicles::clear();
+    vehicles::look::clear();
+    marks::clear();
     peds::clear();
     objects::clear();
     streets::clear();

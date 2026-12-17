@@ -17,6 +17,7 @@ vehicles::tick
 peds::tick
 objects::tick
 others::tick
+plates::tick
 indoors::tick
 gameui::tick
 hits::tick
