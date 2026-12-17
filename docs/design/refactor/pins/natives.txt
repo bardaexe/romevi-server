@@ -8,6 +8,7 @@ src/combat/shown.rs::health_of: GET_ENTITY_HEALTH
 src/combat/shown.rs::set_health: SET_ENTITY_HEALTH/6
 src/combat/shown.rs::dying: IS_PED_DEAD_OR_DYING/2
 src/combat/shown.rs::show_on_stand_in: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_INVINCIBLE/2
+src/game/arming.rs::select: SET_CURRENT_PED_WEAPON/8
 src/game/calls.rs::ped: PLAYER_PED_ID/0
 src/game/calls.rs::delete: DELETE_ENTITY
 src/game/census.rs::check: GET_ENTITY_COORDS/2
@@ -62,7 +63,6 @@ src/world/others/stand_in.rs::own: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_O
 src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2
-src/world/peds/detail.rs::select: SET_CURRENT_PED_WEAPON/8
 src/world/peds/detail.rs::apply: SET_PED_MAX_HEALTH/2 ADD_RELATIONSHIP_GROUP/1 SET_PED_RELATIONSHIP_GROUP_HASH/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
 src/world/peds/tasks.rs::start: CLEAR_PED_TASKS/3 TASK_STAND_STILL/2 TASK_WANDER_STANDARD/3 TASK_LEAVE_VEHICLE/6 TASK_COMBAT_PED/6
 src/world/peds/tasks.rs::go_to: TASK_GO_TO_COORD_ANY_MEANS/8
