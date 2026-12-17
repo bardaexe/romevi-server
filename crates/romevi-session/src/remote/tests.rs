@@ -1,0 +1,134 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use super::*;
+use crate::Action;
+
+fn at(x: f32, heading: f32, vx: f32) -> Option<Transform> {
+    Transform::new([x, 0.0, 0.0], heading)
+        .unwrap()
+        .with_action(Action {
+            velocity: [vx, 0.0, 0.0],
+            ..Action::default()
+        })
+        .ok()
+}
+
+#[test]
+fn players_move_smoothly_between_views_and_stop_after_a_while() {
+    let id = PlayerId::new(2);
+    let mut remotes = Remotes::default();
+    // Views every 50 ms of the server's clock, arriving 30 ms after they were made.
+    for n in 0..4u32 {
+        let time = 1000 + n * 50;
+        remotes.receive(
+            time,
+            f64::from(time) - 970.0,
+            &[(id, at(n as f32, 0.0, 20.0))],
+            &[],
+        );
+    }
+    // This game's 210 ms is the server's 1180: drawn at 1080, between x 1 and 2.
+    let poses = remotes.poses(210.0);
+    assert_eq!(poses.len(), 1);
+    assert!((poses[0].1.position()[0] - 1.6).abs() < 1e-4);
+    assert_eq!(remotes.shown_at(210.0), Some(1080));
+    // Long after the last view: carried on 250 ms at 20 m/s, then still.
+    let later = remotes.poses(1000.0)[0].1.position()[0];
+    assert!((later - (3.0 + 5.0)).abs() < 1e-3, "{later}");
+}
+
+#[test]
+fn headings_turn_the_short_way_and_players_out_of_range_go() {
+    let (a, b) = (PlayerId::new(2), PlayerId::new(3));
+    let mut remotes = Remotes::default();
+    remotes.receive(
+        0,
+        0.0,
+        &[(a, at(0.0, 3.0, 0.0)), (b, at(5.0, 0.0, 0.0))],
+        &[],
+    );
+    remotes.receive(100, 100.0, &[(a, at(0.0, -3.0, 0.0)), (b, None)], &[]);
+    let poses = remotes.poses(150.0);
+    assert_eq!(poses.len(), 1, "b has no pose any more");
+    // Half way from 3.0 to -3.0 the short way is past π, not 0.
+    let heading = poses[0].1.heading();
+    assert!(heading.abs() > 3.1, "{heading}");
+    remotes.receive(150, 150.0, &[], &[]);
+    assert!(remotes.poses(200.0).is_empty());
+}
+
+#[test]
+fn a_late_view_adds_history_without_bringing_anyone_back() {
+    let (a, b) = (PlayerId::new(2), PlayerId::new(3));
+    let mut remotes = Remotes::default();
+    remotes.receive(u32::MAX - 49, 0.0, &[(a, at(0.0, 0.0, 0.0))], &[]);
+    // The server's clock wraps: 50 ms later is 0.
+    remotes.receive(50, 100.0, &[(a, at(2.0, 0.0, 0.0))], &[]);
+    remotes.receive(
+        0,
+        101.0,
+        &[(a, at(1.0, 0.0, 0.0)), (b, at(9.0, 0.0, 0.0))],
+        &[],
+    );
+    // Drawn 50 ms after the first view: the late one's sample.
+    let poses = remotes.poses(150.0);
+    assert_eq!(poses.len(), 1);
+    assert!((poses[0].1.position()[0] - 1.0).abs() < 1e-4);
+}
+
+#[test]
+fn a_player_s_newest_sample_has_an_age() {
+    let (a, b) = (PlayerId::new(2), PlayerId::new(3));
+    let mut remotes = Remotes::default();
+    assert_eq!(remotes.age(a, 0.0), None);
+    // A view made at the server's 1000 ms arrives at this game's 30 ms.
+    remotes.receive(1000, 30.0, &[(a, at(0.0, 0.0, 0.0))], &[]);
+    assert_eq!(remotes.age(a, 30.0), Some(0.0));
+    // No new view: 400 ms on, the sample is 400 ms old.
+    assert_eq!(remotes.age(a, 430.0), Some(400.0));
+    assert_eq!(remotes.age(b, 430.0), None, "b was never listed");
+}
+
+#[test]
+fn entities_glide_between_views_and_decisions_apply_at_once() {
+    use crate::entity::{ENTITY_BASE, Kind};
+    let id = EntityId::new(u64::from(ENTITY_BASE)).unwrap();
+    let car = |x: f32, simulator: Option<u64>, generation: u32| Shared {
+        id,
+        kind: Kind::Vehicle,
+        model: 7,
+        body: Body {
+            velocity: [20.0, 0.0, 0.0],
+            ..Body::at([x, 0.0, 0.0], 0.0)
+        },
+        simulator: simulator.map(PlayerId::new),
+        generation,
+        seats: vec![],
+        street: false,
+        detail: crate::entity::Detail::None,
+    };
+    let mut remotes = Remotes::default();
+    for n in 0..4u32 {
+        let time = 1000 + n * 50;
+        let simulator = (n == 3).then_some(2);
+        remotes.receive(
+            time,
+            f64::from(time) - 970.0,
+            &[],
+            &[car(n as f32, simulator, 1)],
+        );
+    }
+    let shown = remotes.entities(210.0);
+    assert_eq!(shown.len(), 1);
+    // Drawn 100 ms behind, between the second and third views...
+    assert!((shown[0].body.position[0] - 1.6).abs() < 1e-4);
+    // ...but who simulates it is the newest view's.
+    assert_eq!(shown[0].simulator, Some(PlayerId::new(2)));
+    // A new generation that put it elsewhere is not blended into.
+    remotes.receive(1200, 230.0, &[], &[car(500.0, Some(2), 2)]);
+    assert!((remotes.entities(330.0)[0].body.position[0] - 500.0).abs() < 1e-3);
+    // Gone from the view: gone.
+    remotes.receive(1250, 280.0, &[], &[]);
+    assert!(remotes.entities(380.0).is_empty());
+}
