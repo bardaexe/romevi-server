@@ -16,9 +16,9 @@ mod bodies;
 mod tests;
 
 pub use bodies::{
-    Appearances, Armour, BlastRefused, Cause, Claim, Damage, Explosion, Fire, GiveWeapon, Pickup,
-    Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport,
+    Animation, Appearances, Armour, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
+    GiveWeapon, InteriorSet, Pickup, Projectile, Proposal, Refused, Relationships, Seat, SeatOrder,
+    Spawn, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport,
 };
 
 use crate::features::Features;
@@ -73,6 +73,10 @@ pub enum Order {
     StreetAnswer(StreetAnswer),
     /// How the streets' own the game asked about look.
     Appearances(Appearances),
+    /// A player's ped plays a resource's animation, or stops it.
+    Animation(Animation),
+    /// An entity set of one of the game's interiors is on or off.
+    InteriorSet(InteriorSet),
 }
 
 /// [`Order::World`]'s name.
@@ -117,9 +121,13 @@ pub const STREETS: &str = "streets";
 pub const STREET_ANSWER: &str = "streetAnswer";
 /// [`Order::Appearances`]'s name.
 pub const APPEARANCES: &str = "appearances";
+/// [`Order::Animation`]'s name.
+pub const ANIMATION: &str = "animation";
+/// [`Order::InteriorSet`]'s name.
+pub const INTERIOR_SET: &str = "interiorSet";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 21] = [
+pub const NAMES: [&str; 23] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -141,6 +149,8 @@ pub const NAMES: [&str; 21] = [
     STREETS,
     STREET_ANSWER,
     APPEARANCES,
+    ANIMATION,
+    INTERIOR_SET,
 ];
 
 impl Order {
@@ -168,6 +178,8 @@ impl Order {
             Self::Streets(_) => STREETS,
             Self::StreetAnswer(_) => STREET_ANSWER,
             Self::Appearances(_) => APPEARANCES,
+            Self::Animation(_) => ANIMATION,
+            Self::InteriorSet(_) => INTERIOR_SET,
         }
     }
 }

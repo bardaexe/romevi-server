@@ -36,6 +36,8 @@ pub(crate) enum Refusal {
     FriendlyFire = 9,
     /// A resource made the target invincible (a shared ped, `SetEntityInvincible`).
     Invincible = 10,
+    /// Farther than the shooter's defined weapon reaches (`Weapon.Define`'s `range`).
+    Range = 11,
 }
 
 /// One side of a hit, as the referee sees it: a player, or a shared ped (by its entity id).
@@ -45,6 +47,8 @@ pub(crate) struct Fighter<'a> {
     pub history: &'a History,
     /// Where it is now; none when not in the world.
     pub position: Option<[f32; 3]>,
+    /// A player (whose weapon may be one a resource defined), not a shared ped.
+    pub player: bool,
 }
 
 impl<'a> Fighter<'a> {
@@ -55,6 +59,7 @@ impl<'a> Fighter<'a> {
             dead: standing.dead(),
             history: &standing.history,
             position,
+            player: true,
         }
     }
 }
@@ -154,5 +159,36 @@ pub(crate) fn judge(
     {
         return Err(Refusal::FriendlyFire);
     }
-    Ok(rules.damage(shot.weapon))
+    let variant = shooter
+        .player
+        .then(|| rules.variant(PlayerId::new(shooter.id), shot.weapon))
+        .flatten();
+    let Some(variant) = variant else {
+        return Ok(rules.damage(shot.weapon));
+    };
+    defined_damage(shot, from, variant, rules.damage(shot.weapon))
+}
+
+/// A hit with a weapon a resource defined: refused beyond its range; its damage (the base
+/// weapon's, `base`, when it sets none), times its headshot multiplier on the head.
+fn defined_damage(
+    shot: &Shot,
+    from: [f32; 3],
+    variant: &romevi_script::WeaponVariant,
+    base: f32,
+) -> Result<f32, Refusal> {
+    if variant
+        .range
+        .is_some_and(|range| distance(from, shot.hit.point) > range)
+    {
+        return Err(Refusal::Range);
+    }
+    let damage = variant.damage.unwrap_or(base);
+    let head =
+        romevi_session::bones::part(shot.hit.bone) == Some(romevi_session::bones::Part::Head);
+    Ok(if head {
+        damage * variant.headshot
+    } else {
+        damage
+    })
 }

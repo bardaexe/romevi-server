@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 130, unsafe fn 37, unsafe impl 3
+romevi-client: blocks 132, unsafe fn 37, unsafe impl 3
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -46,6 +46,7 @@ romevi-client: SAFETY: attach runs before any title thread, on the supported bui
 romevi-client: SAFETY: both handles are ours and not used after this.
 romevi-client: SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
 romevi-client: SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread; `game` is dropped before this returns.
+romevi-client: SAFETY: called from the frame's tick, in the framework's script scope.
 romevi-client: SAFETY: entries of the documented layout, with our window.
 romevi-client: SAFETY: from the features' tick, inside the framework's script scope on the game's main thread (`Game::new`'s promise).
 romevi-client: SAFETY: from the features' tick, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
@@ -109,6 +110,7 @@ romevi-client: SAFETY: the caller's promise; `guid` is this game's player's ped.
 romevi-client: SAFETY: the description points at live data through the call.
 romevi-client: SAFETY: the description points at live data; the blob's bytes are used before it goes; plain object creation.
 romevi-client: SAFETY: the diagnostic runs from the features' tick, inside the framework's script scope on the game's main thread.
+romevi-client: SAFETY: the entity's two cells, then the address of the framework's own block, which lives on this frame through the call and is as large as the native reads (the task copies what it keeps).
 romevi-client: SAFETY: the entity's two cells, then the address of the framework's own block, which lives on this frame through the call and is as large as the native reads (the task copies what it keeps).
 romevi-client: SAFETY: the frame driver runs after the game's script scheduler, where the game's own scripts run.
 romevi-client: SAFETY: the info is ours, of the size given.

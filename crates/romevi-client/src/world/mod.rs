@@ -13,7 +13,9 @@ use romevi_session::entity::Report;
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
 
+pub(crate) mod animations;
 pub(crate) mod indoors;
+pub(crate) mod interiors;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
@@ -37,6 +39,8 @@ pub(crate) fn orders(received: &[Order]) {
     objects::orders(received);
     streets::orders(received);
     crate::combat::blasts::orders(received);
+    animations::orders(received);
+    interiors::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -74,6 +78,8 @@ pub(crate) fn clear() {
     crate::platform::features::clear();
     places::clear();
     systems::clear();
+    animations::clear();
+    interiors::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

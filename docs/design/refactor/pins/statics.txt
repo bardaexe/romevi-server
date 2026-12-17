@@ -1,3 +1,4 @@
+romevi-client: static ANIMATIONS: Mutex<Option<Animations>> = Mutex::new(None)
 romevi-client: static ANSWERED: Mutex<VecDeque<ToServer>> = Mutex::new(VecDeque::new())
 romevi-client: static ATTACHED: AtomicBool = AtomicBool::new(false)
 romevi-client: static BOUND: Mutex<Option<Bindings>> = Mutex::new(None)
@@ -24,6 +25,7 @@ romevi-client: static HOLDS: Mutex<Holds> = Mutex::new(Holds { checked_at: None,
 romevi-client: static HOOKS_TOLD: AtomicBool = AtomicBool::new(false)
 romevi-client: static IMAGE: Cell<*const Image> = const { Cell::new(std::ptr::null()) }
 romevi-client: static INPUT: Mutex<Option<Input>> = Mutex::new(None)
+romevi-client: static INTERIORS: Mutex<Option<Interiors>> = Mutex::new(None)
 romevi-client: static KINDS: Mutex<Option<HashMap<u64, Kind>>> = Mutex::new(None)
 romevi-client: static KNOWN: OnceLock<(bool, bool)> = OnceLock::new()
 romevi-client: static LAST: Mutex<Option<(Instant, Value)>> = Mutex::new(None)

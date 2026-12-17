@@ -69,6 +69,8 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)], 
     if let Ok(stand_ins) = STAND_INS.lock() {
         publish(&stand_ins);
     }
+    // Resources' animations on the players' peds, this one's and the stand-ins just published.
+    crate::world::animations::tick(game);
 }
 
 /// The frame's work of [`tick`], in its steps.

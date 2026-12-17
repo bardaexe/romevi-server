@@ -23,7 +23,9 @@ natives = ["platform", "game", "world/registry"]
 world = ["platform", "game", "world", "combat", "gameui"]
 "world/registry" = ["platform", "game"]
 "world/spawn" = ["platform", "game", "world/registry"]
-"world/others" = ["platform", "game", "world/registry", "assets"]
+# Exception: resources' animations play on the stand-ins just published, in their step
+# (`animations::tick`).
+"world/others" = ["platform", "game", "world/registry", "assets", "world/animations"]
 "world/vehicles" = ["platform", "game", "world/registry"]
 "world/peds" = ["platform", "game", "world/registry"]
 "world/objects" = ["platform", "game", "world/registry", "assets"]
@@ -32,7 +34,10 @@ world = ["platform", "game", "world", "combat", "gameui"]
 # (`vehicles::state`, `vehicles::parked`): those copies are the vehicles' and peds' to keep.
 "world/streets" = ["platform", "game", "world/registry", "world/vehicles", "world/peds"]
 "world/places" = ["platform", "game", "world/registry"]
-"world/indoors" = ["platform", "game", "world/registry"]
+# Exception: the interiors' entity sets are put right in the indoors step (`interiors::tick`).
+"world/indoors" = ["platform", "game", "world/registry", "world/interiors"]
+"world/interiors" = ["platform", "game"]
+"world/animations" = ["platform", "game", "world/registry"]
 # Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
 # (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.
 combat = ["platform", "game", "world/registry", "world/others", "world/peds"]

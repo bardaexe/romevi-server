@@ -193,8 +193,8 @@ ordered to the player's game at once, and again after every spawn the game confi
 | --- | --- |
 | [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | Sets their armour, 0 to 100, rounded to a whole number. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
 | [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as resources set it: 0 until one does. |
-| [`player:GiveWeapon(weapon)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash. Another call replaces it. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
-| [`player:GetWeapon()`](ref:method/Player:GetWeapon) | The 32-bit hash of the weapon the server gave, or nil. |
+| [`player:GiveWeapon(weapon)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash, or a weapon of your own ([`Weapon.Define`](ref:function/Weapon.Define), see [Fights](fights.md#your-own-weapons)). Another call replaces it. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
+| [`player:GetWeapon()`](ref:method/Player:GetWeapon) | The 32-bit hash of the weapon the server gave (the `Weapon` when it is one of your own), or nil. |
 | [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon) | Makes the server forget the weapon it gave. |
 
 - **A death takes the armour**: it is 0 afterwards until a resource sets it again.
@@ -212,6 +212,42 @@ Player.OnSpawned(function(player)
     player:SetArmour(100)
 end)
 ```
+
+## Animations
+
+[`player:PlayAnimation(dictionary, clip, options?)`](ref:method/Player:PlayAnimation) plays one of
+the game's clips on the player's ped. Their own game plays it and every other game shows it on
+their ped, a game whose player enters the world later too.
+
+```lua
+Command.Register('sit', function(player)
+    if not player then return end
+    player:PlayAnimation('your@dictionary', 'your_clip', { loop = true })
+end)
+
+Command.Register('stand', function(player)
+    if player then player:StopAnimation() end
+end)
+```
+
+| Option | What it does |
+| --- | --- |
+| `loop` | Repeat until stopped. |
+| `duration` | Stop after this many milliseconds (1 to 3600000); the clip's own length if left out. |
+| `rate` | How fast: -10 to 10 times the clip's own speed, not 0. |
+| `startPhase` | Where in the clip it starts, 0 to 1. |
+| `flags`, `aiFlags` | The game's own animation flags and animation task flags, passed as they are. |
+
+- One animation a player: another call replaces it. It ends with
+  [`player:StopAnimation()`](ref:method/Player:StopAnimation), when its `duration` passed, when the
+  resource that played it stops, and when the player dies, spawns again or leaves.
+- [`player:IsPlayingAnimation(dictionary?, clip?)`](ref:method/Player:IsPlayingAnimation) and
+  [`player:GetAnimation()`](ref:method/Player:GetAnimation) say what plays.
+- A dictionary streamed by a resource (a `.zcd` file in `stream/`, see
+  [Custom assets](custom-assets.md)) is named by its file's name without `.zcd`.
+- A game that starts showing an animation late starts it from `startPhase`, not where the
+  player's own game is in it.
+- Peds have their own: [`ped:PlayAnimation`](ref:method/Ped:PlayAnimation).
 
 ## Money
 

@@ -316,11 +316,39 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
+        (
+            Order::Animation(Animation {
+                player: 3,
+                clip: Some(crate::clip::Clip::script(0xDEAD_BEEF, 0x1234_5678, 1)),
+                ai_flags: 0,
+                duration: -1,
+                elapsed: 250,
+            }),
+            old(
+                ANIMATION,
+                vec![json!({
+                    "player": 3, "aiFlags": 0, "duration": -1, "elapsed": 250,
+                    "clip": {"dictionary": 0xDEAD_BEEFu32, "clip": 0x1234_5678u32, "phase": 0,
+                        "rate": 100, "flags": 1, "source": "script"},
+                })],
+            ),
+        ),
+        (
+            Order::InteriorSet(InteriorSet {
+                at: [1.5, -2.0, 30.0],
+                set: 0x0BAD_CAFE,
+                on: true,
+            }),
+            old(
+                INTERIOR_SET,
+                vec![json!({"at": [1.5f32, -2.0f32, 30.0f32], "set": 0x0BAD_CAFEu32, "on": true})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 21;
+const VARIANTS: usize = 23;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -346,6 +374,8 @@ fn covered(order: &Order) -> usize {
         Order::Streets(_) => 18,
         Order::StreetAnswer(_) => 19,
         Order::Appearances(_) => 20,
+        Order::Animation(_) => 21,
+        Order::InteriorSet(_) => 22,
     }
 }
 

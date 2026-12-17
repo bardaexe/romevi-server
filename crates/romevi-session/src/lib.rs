@@ -15,6 +15,7 @@
 pub mod assets;
 pub mod blast;
 pub mod bones;
+pub mod clip;
 pub mod entity;
 mod motion;
 pub mod resource;
