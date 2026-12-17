@@ -9,6 +9,7 @@
 //! keeps it (`service`), the players' views (`views`), the motion checks (`motion`) and each
 //! feature's own parts sit beside it.
 pub(crate) mod blasts;
+pub(crate) mod body_poses;
 pub(crate) mod buckets;
 pub(crate) mod decisions;
 pub(crate) mod entities;

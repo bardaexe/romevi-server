@@ -90,6 +90,9 @@ pub(crate) struct Hub {
     pub(crate) profiles: profiles::Broker,
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// The players' newest body poses and what each game was passed of them. Its lock is taken
+    /// alone: never under the world's lock or a viewer's.
+    pub(crate) body_poses: Mutex<world::body_poses::board::Board>,
     /// Explosions, projectiles and fires.
     /// Each player's push stream channel, with the number of the connection it belongs to.
     pub(crate) streams:
