@@ -155,6 +155,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `GetPlayerRoutingBucket`, `SetPlayerRoutingBucket` | `player:GetBucket()`, `player:SetBucket(bucket)` |
 | `RegisterCommand(name, fn, restricted)` | `Command.Register(name, function(player, args, raw, options) end, { restricted = true })`: `player` is nil for the console |
 | `ExecuteCommand(line)` | `Command.Run(line)`; as a player `player:RunCommand(line)` |
+| `ExecuteCommand('sv_hostname ...')`, `ExecuteCommand('sv_maxclients ...')` | The same names: `Command.Run('sv_hostname "Name"')`, `Command.Run('sv_maxclients 16')`; any other server setting is `Command.Run('set <name> <value>')` (`set voice_radius 30`) |
 | `RegisterKeyMapping` with its command | `Key.OnPressed(key, function(player) end)`, `Key.OnReleased` |
 | `DisableControlAction` every frame | `player:DisableControls(controls, pad?)` until `task:Cancel()` |
 | `RequestModel` and a wait loop | `player:Preload({ models = { ... } }):Await()` |

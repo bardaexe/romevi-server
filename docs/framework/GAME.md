@@ -20,7 +20,7 @@ The runtime (`romevi_host.rs` in the runtime repository) loads the DLL named by
 1. `romevi_storage_context_v1(online, world, len)` when exported: 0 accepts the save scope
    (`online` 1 with the server's 32-hex world id, or 0 with none for single player).
 2. `romevi_attach_host_v1(&HostV1)`: register hooks now; this is the only time it is allowed.
-3. `romevi_ui_v1` / `romevi_ui_bitmap_v1` each frame, when exported (see `crates/client/src/abi.rs`).
+3. `romevi_ui_v1` / `romevi_ui_bitmap_v1` each frame, when exported (see `crates/romevi-abi/src/lib.rs`).
 
 ## Hooks
 
@@ -335,7 +335,7 @@ through `+0x4D9DAB0`; `framework.log` says `the game's native lock is checked`, 
 not read as expected.
 
 After any fault inside a native, or in the framework's own call under the lock, the game ends
-(`fatal::end`): the native may hold the lock, and if it reads let go what the native did is half
+(`platform::fatal::end`): the native may hold the lock, and if it reads let go what the native did is half
 done. The log names the resource, the native with its arguments, the fault, and whether the lock
 was still held (only believed once the check agreed); the launcher shows the player a short
 reason. The lock is not let go.

@@ -189,7 +189,9 @@ by name gives (`game/natives/named_tests.rs`), and the native-call pin reads `na
 `std::env::var` is read only in `platform/settings.rs`, `platform/launcher.rs` and `attach/`. The
 order of the per-frame steps (streets before vehicles before peds before objects before others;
 hits before the ordered fight and blasts) is behaviour: it lives in `frame/schedule.rs` alone and
-is pinned.
+is pinned. Its first step takes `Session::frame_view` (`platform/session.rs`), the session's
+status, own id, in-world flag, shared entities and other players under one lock; every later step
+reads that view, not the session, so a frame sees one session and takes its lock once.
 
 ## Sizes
 
@@ -246,7 +248,10 @@ the test's own write switch), and the commit message says why.
 - **A setting**: a `config::Setting` value in the module that owns it, in its module's list
   (`world/settings.rs` for the world's parts; `app/registry.rs` names each module's list). The
   reader, the console, `Server.GetSetting`, the reference and the docs follow.
-- **A console command**: one entry in the table of its group under `console/commands/`.
+- **A console command**: one entry in the table of its group under `console/commands/`. It is a
+  server.cfg line too unless it is `When::Console`, and a line read at start only is
+  `When::Start`. The reference and the editor extension follow; `config.api.toml` describes it
+  (`cargo run -p romevi-api -- --check` names one that is missing).
 - **An order from the server to a game**: one variant of `romevi_session::Order`
   (`romevi-session/src/order/mod.rs`), its body a typed struct in `order/bodies.rs` and its name
   a camelCase constant beside the others (the variant's serde tag). It travels as the packet
@@ -258,6 +263,18 @@ the test's own write switch), and the commit message says why.
   `tests/wire_pins.rs` (`ROMEVI_PIN_WRITE=1` rewrites `pins/wire.txt`, said in the commit). A new
   order changes the wire: raise `romevi_session::VERSION`. A game's answer is a `ToServer` packet
   (the answer to a spawn is `ToServer::Spawned`), not an order.
+- **A native call of the framework's own** (in `romevi-client`, outside the GPL files): name it
+  with `native!("NAME")` and pass that to the `Game` method (`game.call(native!("NAME"), ...)`,
+  `game.int(...)`, `game.entity(...)`): the call site finds the table's entry once and keeps it.
+  The name must be in `romevi-natives/data/natives.tsv` (`game/natives/named_tests.rs` reads every
+  `native!` from the source and fails on one that is not). The native-call pin
+  (`pins/natives.txt`) counts it per function: rewrite it with `pins.py --write` and say so.
+  Natives that only scripts call need nothing here: a script names them and they are searched at
+  each call.
+- **A crate**: a row in the table above with the crates it may use, `scripts/layers/<crate>.toml`
+  and `scripts/sizes/<crate>.toml`, its `license` line in `Cargo.toml` and its path in
+  `scripts/license-map.toml` when it is not the main license; a crate the runtime's build cache
+  must see is named in `.github/workflows/release.yml`'s paths.
 
 ## Commits
 

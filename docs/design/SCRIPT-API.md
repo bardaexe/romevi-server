@@ -1869,19 +1869,24 @@ After this, a check fails the build when a tracked file contains the name of ano
 
 ### 7.4 What each crate is for afterwards
 
+As they stand after the refactor (`docs/design/ARCHITECTURE.md` has the crates each may use).
+
 | Crate | Purpose |
 | --- | --- |
 | `romevi-abi` | The game runtime's contract with the client DLL. Unchanged. |
-| `romevi-api` | The reference: reads every `*.api.toml` and the natives table, generates the JSON, the editor's definitions and the checks. Rewritten for classes. |
-| `romevi-client` | The in-game client: joins servers, applies the shared world, runs in-game functions and pages. Loses client scripts. |
-| `romevi-game` | ROME VI's knowledge of the game: build, hooks, natives, memory layout. Unchanged. |
+| `romevi-api` | The reference: reads every `*.api.toml`, the natives table and the typed lists of `romevi_server::reference` and `romevi_script::reference`, and generates the JSON, the editor's definitions and the checks. Rewritten for classes. |
+| `romevi-client` | The in-game client: joins servers, applies the shared world and the server's orders, runs in-game functions and pages. Loses client scripts. |
+| `romevi-game` | ROME VI's knowledge of the game: build, hooks, natives by index, memory layout. Unchanged in behaviour; its files are in folders. |
+| `romevi-link` | The game's side of the protocol over QUIC: its connection, the push and files streams, the datagram lane, `inspect`, the in-memory pipe for tests, the pages' file cache. |
+| `romevi-natives` | The natives table (`data/natives.tsv`) and its signature model: search by name, the checks of a native's arguments and the layout of a call, the same on the server and in the game. |
 | `romevi-nui` | Renders resources' pages for the game. Loses the compatibility layer, gains the page's `Nui` object. |
+| `romevi-prompts` | The key prompts' icons (GPL). |
+| `romevi-quic` | The QUIC transport under the server and `romevi-link`. |
 | `romevi-script` | The sandboxed Lua runtime of the server's resources, the classes and groups of the API, and the in-game function runner's language side. |
 | `romevi-script-loader` | Loads the Lua runtime DLL into the client, for in-game functions only. |
 | `romevi-script-plugin` | The Lua runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
 | `romevi-server` | The dedicated server and every rule it decides; the world side of the classes (`Player`, `Vehicle`, `Bucket`...). |
-| `romevi-natives` | The natives table and its signature model: the checks of a native's arguments and the layout of a call. |
-| `romevi-session` | The session protocol. |
+| `romevi-session` | The protocol as plain types and codecs, protocol 19: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
 | `romevi-voice` | Voice. Unchanged. |
 
 ---
@@ -1891,6 +1896,17 @@ After this, a check fails the build when a tracked file contains the name of ano
 One source for everything a script can name. Each class is described beside the code that
 implements it, in a `*.api.toml` file, as functions are today. `crates/romevi-api` reads them all
 and generates everything else. Unknown fields are refused, as today.
+
+Where they are: the classes and groups in `crates/romevi-script/src/api/<class>.api.toml`, beside
+`<class>.lua` and `<class>.examples.toml` (one stem a class, also used by
+`romevi-script/src/classes/<class>.rs` and `romevi-server/src/resources/api/<class>.rs`); Lua's
+own globals in `romevi-script/src/globals.api.toml`; ACEs and principals in `ace.api.toml`; the
+manifest's keys in `manifest.api.toml`; the page's object in `romevi-script/src/ingame/nui.api.toml`;
+server.cfg's commands and settings in `romevi-server/src/config.api.toml`. There is no
+`events.api.toml` any more: since protocol 19 the reference has no events (`schema_version` 3).
+What resources hear is described in the hooks, what a hook hands over in a `[[shape]]`; the prose
+that only the events' file had (a vehicle proposed or being entered, a hit's `bone`, a death's
+`killer`) moved into those hooks and shapes.
 
 ### 8.1 The format
 
@@ -1984,7 +2000,8 @@ The classes are built by Lua files that ship inside the runtime (`api/*.lua` for
 file for the in-game side), over primitives that Rust registers in a table those files alone can
 reach. Each class is declared through one helper that records its functions, methods, properties
 and hooks. That record is the runtime's own list of the API, and the surface probe
-(`crates/romevi-script/src/surface.rs`) reads it, together with every global name.
+(`crates/romevi-script/src/surface.rs`, which `romevi-api` reads through
+`romevi_script::reference`) reads it, together with every global name.
 
 #### 8.3.1 Adding a class (for the streams of phase 3)
 
@@ -2189,8 +2206,9 @@ Stream 3b (entities) took these:
 
 - The entity classes are built over `P.entities`, which the server adds
   (`romevi-server/src/resources/api/entity.rs` and the class's own file beside it); their hooks are
-  fired from the events the server already hands the resources (`romevi:entityCreated`,
-  `romevi:pedDamaged`...), read into a notice by `resources/hooks.rs`, so the old named events and the new hooks always agree. Each entity in a hook's
+  fired from what the server hands the resources (an entity created, a ped damaged...), read
+  into a notice by `resources/hooks.rs`, so the server's word and the hooks always agree. Each
+  entity in a hook's
   arguments is a reference `{ id, kind, model }`, so `Entity.OnRemoved` (and any hook about an
   entity already gone) still gives an object whose properties read.
 - A door is not an entity of the API: `Entity.Get`, `Entity.All`, `Object.All` and the entity
@@ -2503,8 +2521,8 @@ Writing the documentation (phase 8) showed gaps, closed with these:
 | `docs/api/lua/server.lua` | Classes with side `server` | Completion and checking in server scripts. |
 | `docs/api/lua/ingame.lua` | Classes with side `ingame` | The same inside an `InGameFunction`. |
 | `docs/api/lua/natives.lua` | The natives table | `Native.<Domain>` for both sides (4.7). |
-| `docs/api/page/nui.d.ts` | `[[page]]` | Completion in a page's JavaScript. |
-| The class list and rules block of `tools/skills/romevi-resources/SKILL.md` | Classes | The skill for AI assistants; the rest of the skill is checked, not generated. |
+| `docs/api/page/nui.d.ts` | `[[page]]` | Completion in a page's JavaScript. Planned: not generated yet (the `[[page]]` entries are in the JSON). |
+| The class list and rules block of `tools/skills/romevi-resources/SKILL.md` | Classes | The skill for AI assistants. Planned: today the skill is written by hand and points at the reference. |
 | `tools/vscode/data/api` | A copy of `docs/api` | The extension. |
 
 The docs site (the `romevi-docs` repository, https://docs.romevi.net) copies

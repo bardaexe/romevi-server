@@ -235,7 +235,7 @@ drop the OneSync-style idea. From the game, use what exists:
 | --- | --- |
 | Entity, ped, vehicle, task and physics natives | Stand-ins for other players, copies of entities another game simulates, applying server orders |
 | The per-update hook and direct reads (GAME.md) | Sampling what the local game simulates each frame |
-| Population density getters (`hooks.rs`, `Population`) | Empty or reduced streets (P0) without script work |
+| Population density getters (the hooks in `romevi-game/src/hooks/`) | Empty or reduced streets (P0) without script work |
 | `_NETWORK_SPAWN_CONFIG_*`, `_NETWORK_SPAWN_SEARCH_*` (real code, `+0x4C1D100` and neighbours) | Finding safe spawn points for server-ordered respawns |
 | `NETWORK_RESURRECT_LOCAL_PLAYER` (handler `+0x4C15360`, worker `+0x4C1DAD0`), `NETWORK_SET_LOCAL_PLAYER_INVINCIBLE_TIME` | Respawn and spawn protection on the server's order |
 | `_SET_ENTITY_GHOSTED` (real, `+0x3C13AC0`) | Candidate for the no-contact option (question 13), to be tried |
@@ -247,7 +247,7 @@ Order to build in (no change to SERVER-AUTHORITY.md's phases, one study added):
 1. Phase 0 as planned: full motion, stand-ins, clock and weather.
 2. **Engine hook study** (replaces the network-layer study): locate, in this build, the functions
    that apply weapon damage to a ped or vehicle, create an explosion, launch a projectile and start
-   a fire, and confirm a hook can drop or redirect each. Record them in `hooks.rs`/GAME.md with
+   a fire, and confirm a hook can drop or redirect each. Record them in `romevi-game/src/hooks/` and GAME.md with
    expected entry bytes. This answers SERVER-AUTHORITY.md's open in-game questions (stand-ins
    harmless, damage by order) with hooks instead of per-frame natives.
 3. Phase 1 (fight) on those hooks: hit claims from local damage, damage and death as orders.

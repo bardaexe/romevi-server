@@ -82,6 +82,12 @@ If the MCP is not connected, ask the user to add it
   its name or its 64-bit key (`Hash.Model`); `Hash.Of` is a 32-bit hash, for weapons
   (`WEAPONSPEC_` names), relationship groups, controls and weather.
 - **Every server setting is a server.cfg line**, read with `Server.GetSetting(name, default)`.
+  server.cfg and the console share one table of commands: the name and the player limit are
+  `sv_hostname` and `sv_maxclients` in both, every other setting is `set <name> <value>` (voice is
+  `set voice_radius 30`). Lines read at start only (the license key, `endpoint_add_udp`,
+  `add_blocked_name`) are refused on the console and need a restart.
+- **Resources hear the server through hooks only.** There are no named server events for a
+  resource to handle; `Event` is for a resource's own events between resources.
 <!-- rules:end -->
 
 ## Every class and group

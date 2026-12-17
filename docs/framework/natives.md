@@ -10,7 +10,10 @@ sources and licences in `tools/natives/NOTICE.md`), listed for people in
 (`player.Native.<Domain>.<NAME>(...)`, see HOSTING.md), and in-game functions call them in the
 game (`Native.<Domain>.<NAME>(...)`); the game calls those by handler
 (`romevi_game::natives::invoke`), after checking the handler identifies itself as that native. The
-names below are the table's; a test checks that the two agree on every handler.
+names below are the table's; a test checks that the two agree on every handler. The framework's
+other calls in `romevi-client` name their native with `native!("NAME")`
+(`romevi-client/src/game/natives/named.rs`): each call site finds its entry in the table on its
+first call and keeps it, and a test checks that every such name is in the table.
 
 | # | Id | Name | Handler (image offset) | Used by |
 | --- | --- | --- | --- | --- |

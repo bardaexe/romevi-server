@@ -21,8 +21,10 @@ the reference (`docs/api`), the manifest's keys, and snippets. See `vscode/READM
 
 ## framework-re
 
-Scripts used to study the previous, source-less client DLL; see docs/framework/README.md.
+Scripts used to study the previous, source-less client DLL; see `docs/framework/README.md`.
 
 ## natives
 
-Scripts that build and check the natives table.
+`generate.py` builds the natives table, `crates/romevi-natives/data/natives.tsv`, and the native
+pages in `docs/natives/`; `natives/NOTICE.md` says where the table comes from and how to make it
+again.

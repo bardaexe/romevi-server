@@ -12,8 +12,8 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
 | `crates/romevi-prompts` | library | The key prompts, with no game: the framework's copy of the game's icon movie (a key cap for every key, PlayStation symbols, live icons), the bindings file read as the launcher writes it, and which key each pad button shows in menus, on foot and in vehicles. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
-| `crates/romevi-script-plugin` | `romevi-lua.dll` | The Lua runtime of in-game functions (C ABI 4, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function (`crates/romevi-client/src/ingame/scripts.rs`, `ingame.rs`). |
-| `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, started locked down (`launch.rs`), what its pages may load (`web.rs`), the picture it shares with the game, and the level of their sound. |
+| `crates/romevi-script-plugin` | `romevi-lua.dll` | The Lua runtime of in-game functions (C ABI 4, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function (`crates/romevi-client/src/ingame/scripts.rs`, `ingame/mailbox.rs`). |
+| `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, started locked down (`romevi-nui/src/launch/`), what its pages may load (`web.rs`), the picture it shares with the game, and the level of their sound. |
 
 `GAME.md` describes the game build and every address the framework uses; `natives.md` lists the
 script natives. `tools/framework-re` holds the scripts used to study the previous, source-less DLL.
@@ -42,9 +42,9 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 ## Push stream
 
 One QUIC connection to the server's UDP port carries a session (protocol 19; the messages in
-`romevi-session`, the connection in `romevi-link/src/connection/`, over `romevi-quic`). It is encrypted, and the game checks the
-server's certificate against the key the launcher gave before anything is sent. Its streams and
-datagrams:
+`romevi-session`, the connection in `romevi-link/src/connection/`, over `romevi-quic`). It is
+encrypted, and the game checks the server's certificate against the key the launcher gave before
+anything is sent. Its streams and datagrams:
 
 - **The control stream.** The session thread asks and the server answers: `JOIN` or `RESUME`,
   then the roster (`POLL`), the list of running resources, and packets (`PUSH`), the answer to a
@@ -58,8 +58,8 @@ datagrams:
   A lost one is not sent again: the next sync and view replace it.
 - **The push stream** (`LISTEN`, opened right after the join and again after the seat is taken
   back). The server sends the player what it has for it the moment it has it: packets (`DATA`),
-  its typed orders (`romevi-session/src/order/`) among them. Between two synchronisations the session thread waits
-  on that stream instead of sleeping, so an order or a page message is handled as soon as it
+  its typed orders (`romevi-session/src/order/`) among them. Between two synchronisations the
+  session thread waits on that stream instead of sleeping, so an order or a page message is handled as soon as it
   arrives, not at the next poll. On a local server an order reaches the game in about
   0.3 ms; the frame tick then acts on it at its next frame.
 - **Voice**, when the server has it, on a stream of its own.
@@ -117,13 +117,33 @@ The server owns the session: it orders, the game carries out and answers, and th
 asks the server to run anything. A server is not trusted with the player's computer. Both
 rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
 
+## The frame
+
+The session thread talks to the server; the game's main thread acts, once a frame, in the order
+`romevi-client/src/frame/schedule.rs` gives (pinned, so a change of it is seen in review):
+
+1. It reads what it needs of the session under one lock (`Session::frame_view`: the status, its
+   own player's id, whether it is in the world, the shared entities and the other players), so
+   every step of the frame sees the same session. Offline, or still not back well after the
+   reconnect window, the game closes.
+2. Its own player (`game/local.rs`), the key prompts' vehicle, the state the next sync sends, and
+   free roam.
+3. The server's orders for the player and the world's time and weather (`world/spawn/`), the
+   map's places, the natives the server asked for (`natives/`) and in-game functions
+   (`ingame/scripts.rs`).
+4. The shared world, in this order: the game's population read from its pools, the streets, the
+   vehicles, the peds, the objects, then the other players as stand-ins, then sprinting indoors.
+5. Resources' interactions, menus and notices (`gameui/`).
+6. The local player's hits, then the fight's and the blasts' orders, inside the game hooks' policy
+   (`combat/`), and last the frame's telemetry.
+
 ## Orders for the player
 
 `player:Spawn(position, heading)` and `player:SetPosition(position)` on the server reach the game
 as the orders `spawn` (a place, a heading and a one-time token) and `teleport`
 (`romevi-client/src/world/spawn/`). The frame tick puts the player's ped there with the game's
-natives; for a spawn the session thread then answers with the packet `spawned` and the token, and only
-then does the server show the player. An order that arrives before the player has a ped waits
+natives; for a spawn the session thread then answers with the packet `spawned` and the token,
+and only then does the server show the player. An order that arrives before the player has a ped waits
 for the next frame.
 
 ## Other players
@@ -589,8 +609,8 @@ as the runtime serves it (`prompts: the icon movie not built ...`).
 
 ## The game's own UI for resources
 
-`crate::world::gameui` shows what resources ask of the game's own UI (`Interaction`, `Menu`, `Dialog`,
-`player:Notify`, `player:SetObjective`; `docs/design/GAME-UI.md`). The server keeps everything
+`romevi-client/src/gameui/` shows what resources ask of the game's own UI (`Interaction`, `Menu`,
+`Dialog`, `player:Notify`, `player:SetObjective`; `docs/design/GAME-UI.md`). The server keeps everything
 (`romevi-server/src/world/gameui/`) and sends a game `ui.*` packets: the interactions near its player,
 the menu to show, notices. The game reports only what the player did (`ui.used`,
 `ui.menu.selected` with the opening's serial and the row, `ui.menu.closed`, `ui.dialog.answer`),
@@ -603,7 +623,7 @@ and the server checks each report before a resource hears it.
   button prompt's hold is measured here. Each made one is checked every second and made again
   when the game lost it.
 - **The list menu** is run here: the framework reads the menu buttons, keeps the highlight, turns
-  pages and opens categories (`ui/runner.rs`), and lends the game eleven rarely shown labels for
+  pages and opens categories (`romevi-client/src/gameui/runner.rs`), and lends the game eleven rarely shown labels for
   the rows' words while it is open (`romevi_game::ui::list_menu`). It closes as `busy` when the
   runtime says the game's own menu or map is up. A dialog is shown on it, its text as a card.
 - **Notices** are posted through the title's notice functions (SixM's recipe); the objective line
@@ -678,7 +698,7 @@ ever a string or a buffer made here, never a number the server sent; a number fo
 handler checked to identify itself, and called under a guard (`romevi-game/src/image/guard.rs`). A
 native that faults may hold the game's native lock (`romevi-game/src/image/lock.rs`), and then no native
 could run again and the game would freeze, so after any fault the game ends at once
-(`crate::fatal::end`): `framework.log` names the resource, the native with its arguments, the
+(`platform::fatal::end`): `framework.log` names the resource, the native with its arguments, the
 fault and whether the lock was still held, the server is told, and the launcher shows the player
 a short reason. Where the lock is read is checked once, on the first framework frame: the lock is
 taken through the game's own function, and its owner compared with this thread's index as read
