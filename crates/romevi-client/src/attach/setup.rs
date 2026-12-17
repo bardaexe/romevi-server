@@ -65,12 +65,29 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     if settings::switch(settings::GAME_HOOKS) {
         crate::combat::hits::install(image);
     }
+    // Started last, after every patch is placed and before the game's first frame.
+    load_natives();
     tracing::info!(
         "ROME VI attached: game {:#x} ({} bytes)",
         image.base,
         image.size
     );
     Ok(())
+}
+
+/// The natives' table parsed now, on a thread of its own, so the game's first frame only reads
+/// it instead of parsing it on the frame thread. Attach returns at once: the game waits for
+/// nothing; a first frame that comes before the parse is done waits only for the rest of it, as
+/// it waited for all of it before. Without a thread it is parsed here, while the game still
+/// waits for attach.
+fn load_natives() {
+    let started = std::thread::Builder::new()
+        .name("romevi-natives".into())
+        .spawn(romevi_natives::load);
+    if let Err(error) = started {
+        tracing::warn!("the natives' table is parsed at attach: no thread for it ({error})");
+        romevi_natives::load();
+    }
 }
 
 /// The environment the framework's parts read: the settings resolved, with the local voice

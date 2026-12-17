@@ -102,17 +102,31 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
     })
 }
 
-static SOURCE: &str = include_str!("../data/natives.tsv");
-static TABLE: LazyLock<Table> =
-    LazyLock::new(|| Table::parse(SOURCE).expect("the built-in native table"));
+pub(super) static SOURCE: &str = include_str!("../data/natives.tsv");
+static TABLE: LazyLock<Table> = LazyLock::new(|| {
+    #[cfg(test)]
+    PARSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Table::parse(SOURCE).expect("the built-in native table")
+});
 
-/// The supported build's natives.
+/// How often [`TABLE`] was parsed: once at most.
+#[cfg(test)]
+pub(super) static PARSES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The supported build's natives, parsed on first use unless [`load`] parsed them already.
 pub fn table() -> &'static Table {
     &TABLE
 }
 
+/// Parse the table now, so every later [`table`] only reads it. The game's client calls it at
+/// attach, off the game's frame thread, so its first native does not wait for the parse; calling
+/// it again, or after [`table`], does nothing.
+pub fn load() {
+    LazyLock::force(&TABLE);
+}
+
 impl Table {
-    fn parse(source: &'static str) -> Result<Self, String> {
+    pub(super) fn parse(source: &'static str) -> Result<Self, String> {
         let mut table = Self {
             natives: Vec::new(),
             by_hash: HashMap::new(),
