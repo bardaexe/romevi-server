@@ -16,6 +16,7 @@ mod flush;
 mod frames;
 mod gameui;
 mod lifecycle;
+mod looks;
 mod outbound;
 mod packets;
 mod pages;

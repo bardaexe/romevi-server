@@ -69,7 +69,7 @@ src/
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
-    gameui/  money/
+    gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
@@ -155,7 +155,7 @@ src/
   natives/      natives the server runs in this game (their queue and trace; running one is
                 game/natives/)
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
-                registry.rs (server id to game handle, for every kind), spawn/, others/,
+                registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/, peds/, objects/, streets/, places/, indoors
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
@@ -198,6 +198,40 @@ is pinned. Its first step takes `Session::frame_view` (`platform/session.rs`), t
 status, own id, in-world flag, shared entities and other players under one lock; every later step
 reads that view, not the session, so a frame sees one session and takes its lock once.
 
+## Looks (protocol 20)
+
+Who each player is drawn as. One path, server to games; extend it (an appearance of more than
+the wardrobe, for example) by adding to `romevi_session::Look` and these steps, not beside them.
+
+- **The value.** `romevi_session::Look`: a ped model key (u64) and up to `MAX_LOOK_PIECES` (64)
+  wardrobe pieces (u32 hashes), in the order they are put on. `Look::check` is the one rule of
+  what a look may be; the server checks a script's look with it, the game every order.
+- **Server, pure rules.** `world/looks/` (`Looks`): each player's current look, the orders
+  waiting for an answer (by token, with a deadline), the spawn holds by (player, resource),
+  and the previews by resource. `answers.rs` ends orders (answer, deadline, a game gone);
+  `holds.rs` is the hold. No clock: `now` is an argument.
+- **Server, carried out.** The resources host owns a `Looks` (`resources/host/looks.rs`):
+  `player:SetLook`/`ClearLook`/`PreviewLook` order the player's own game (`look`,
+  `lookPreview`) and settle the script's promise on `look.made`; a made look is told to every
+  game (`looks`, one entry), and a game whose push stream opens gets every look. A look made is
+  saved for the account (`app/looks/store.rs`, `db/world.sqlite`); at a returning player's
+  free roam the host orders it (`Asked::Join`) and their spawn waits for the answer or
+  `JOIN_WAIT`. `look_clear` (console) acts on the store only.
+- **Client, own player.** `world/look/`: `orders.rs` reads `look` and `lookPreview` into an
+  inbox; `own.rs` makes the ped hidden (`game::making`), dresses it (`game/dress.rs`, the
+  paced queue of `romevi_game::outfit`), then moves the player into it (`CHANGE_PLAYER_PED`),
+  the story ped hidden and frozen, and keeps it (moves back, or makes again) once a second;
+  `preview.rs` keeps the one preview person. Two changes are `MIN_BETWEEN_CHANGES` (8 s) apart.
+  The step runs inside `world::tick` (after the spawn step), not in `frame/schedule.rs`.
+- **Client, others.** `world/others/look.rs` keeps the `looks` entries; a stand-in whose
+  player has a look is made of that model and dressed the same way (`dress_stand_in`), and
+  made again when the look changes.
+- **Dressing.** `romevi_game::outfit` (GPL, ported from SixM): `queue.rs` paces put-ons per
+  ped and per frame; `strip.rs` plans what comes off; `mod.rs` holds the game addresses,
+  checked by their bytes (`supported`); a build without them makes people undressed and logs
+  `look: this game build does not have ...`. `game/dress.rs` (GPL) drives a job per ped:
+  strip, put on, read back (`IS_META_PED_USING_COMPONENT`), and reports what is missing.
+
 ## Sizes
 
 | What | Aim | Limit |
@@ -209,8 +243,9 @@ reads that view, not the session, so a frame sees one session and takes its lock
 | `lib.rs`, `main.rs` and `mod.rs` | the module list and re-exports | 150 |
 
 The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/callhook.rs`,
-`romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-client/src/prompts/**`,
-`romevi-client/src/gameui/mod.rs`, `romevi-game/src/guards/**`, `romevi-game/src/clock/**`); so are data tables and generated code, each listed with a reason.
+`romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-game/src/outfit/**`,
+`romevi-client/src/prompts/**`, `romevi-client/src/gameui/mod.rs`, `romevi-client/src/game/dress.rs`,
+`romevi-game/src/guards/**`, `romevi-game/src/clock/**`); so are data tables and generated code, each listed with a reason.
 
 ## The checks
 

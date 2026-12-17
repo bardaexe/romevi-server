@@ -41,6 +41,13 @@ set voice_radius 30
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
 
+# --- Players' characters ----------------------------------------------------------------
+
+# A new player chooses a face, a body and clothes on the character screen before their first
+# spawn, and comes back as that person. The screen is built into the server; turn it off to
+# have players start as the story character, or as your own resource makes them.
+# set character_creator off
+
 # --- World ------------------------------------------------------------------------------
 
 # The weather when the server starts: a weather type's hash. Leave it out for the game's own.

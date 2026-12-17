@@ -27,6 +27,8 @@ stated below.
      crates/romevi-client/src/gameui/mod.rs
      crates/romevi-game/src/guards/
      crates/romevi-game/src/clock/
+     crates/romevi-game/src/outfit/
+     crates/romevi-client/src/game/dress.rs
 
    The GPL Files are distributed in the hope that they will be useful, but WITHOUT ANY
    WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
@@ -62,14 +64,30 @@ stated below.
    Credit: "NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors", with the changes
    described in NOTICE.md.
 
-5. Third-party software
+5. Files under the GNU Lesser General Public License
+
+   The following path is free software: you can redistribute it and/or modify it under the
+   terms of the GNU Lesser General Public License as published by the Free Software
+   Foundation, either version 3 of the License, or (at your option) any later version
+   (LICENSES/LGPL-3.0-or-later.txt, which builds on LICENSES/GPL-3.0-or-later.txt):
+
+     builtin/resources/character/ (the built-in character creator, adapted from XEL's
+       xel_character, https://github.com/xel-framework/xel; its LICENSE.md says what changed)
+
+   The main license of section 1, and its limits on redistribution, do not apply to it. The
+   server program carries it as readable source, writes it out on request
+   (`romevi-server export-resource character`) and runs a changed copy put in its resources
+   folder instead of the built-in one. Its font keeps its own license (the SIL Open Font
+   License 1.1, beside the font files).
+
+6. Third-party software
 
    Other parts of this repository and of the programs built from it include software by third
-   parties under their own licenses. They are not covered by sections 1 to 4. Their
+   parties under their own licenses. They are not covered by sections 1 to 5. Their
    attributions and license texts are in NOTICE.md and, for each program, in the
    THIRD-PARTY-LICENSES file shipped with it.
 
-6. Names
+7. Names
 
    "ROME VI" and "Runtime Online Modding Engine VI" and the ROME VI logos are not licensed by any
    of the above.

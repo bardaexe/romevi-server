@@ -182,6 +182,16 @@ pub enum ToServer {
     /// What the player did in their phone ([`crate::phone::Event`]).
     #[serde(rename = "phone.event")]
     PhoneEvent(crate::phone::Event),
+    /// The game made the look of this token (the orders `look` and `lookPreview`): `made` when
+    /// the person stands drawn, with the pieces the game refused (`missing`, at most
+    /// [`crate::MAX_LOOK_PIECES`]); not made when it could not make the person at all.
+    #[serde(rename = "look.made")]
+    LookMade {
+        token: u32,
+        made: bool,
+        #[serde(default)]
+        missing: Vec<u32>,
+    },
 }
 
 /// The most ambient entities one `street.propose` carries.

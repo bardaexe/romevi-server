@@ -41,6 +41,10 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
 
 #[cfg(test)]
 mod health_tests;
+mod look;
+pub(in crate::resources) use look::{LOOK_MADE, with_looks};
+#[cfg(test)]
+mod look_tests;
 mod money;
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
@@ -82,6 +86,8 @@ pub(in crate::resources) struct Book {
     orders: Vec<(u64, Order)>,
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
     kicked: BTreeSet<u64>,
+    /// Who each player is drawn as, the look orders waiting for answers and the spawn holds.
+    looks: crate::world::looks::Looks,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -175,6 +181,7 @@ pub(in crate::resources) fn stopped(players: &Players, name: &str) {
     book(players)
         .teams
         .retain(|_, (_, resource)| resource != name);
+    look::stopped(players, name);
 }
 
 /// The orders to players' games waiting to be queued.
@@ -214,6 +221,7 @@ fn primitives(
     round_trip(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;
+    look::looks(name, lua, &primitives, players)?;
     let server = world.clone();
     primitives.set(
         "setPlayerHealth",

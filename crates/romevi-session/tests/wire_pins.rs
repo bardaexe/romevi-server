@@ -107,6 +107,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneSupport(_) => "phone_support",
         ToServer::PhoneState { .. } => "phone_state",
         ToServer::PhoneEvent(_) => "phone_event",
+        ToServer::LookMade { .. } => "look_made",
     }
 }
 
@@ -432,6 +433,11 @@ fn to_server() -> Vec<ToServer> {
             list: false,
             album: Some(1),
         }),
+        ToServer::LookMade {
+            token: 7,
+            made: true,
+            missing: vec![0x9656_D27C],
+        },
     ]
 }
 

@@ -113,6 +113,7 @@ impl Server {
             account_only: AtomicBool::new(account_only),
             world_store: Default::default(),
             money: Default::default(),
+            looks: Default::default(),
             // Account servers want the launcher from the start.
             require_launcher: AtomicBool::new(account_only),
             development: AtomicBool::new(false),
@@ -174,7 +175,7 @@ impl Server {
         Ok(())
     }
 
-    /// The shared world and the players' money, both in the database at `path`.
+    /// The shared world, the players' money and their kept looks, all in the database at `path`.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
         let wall = crate::app::hub::wall_clock();
         let stored = crate::store::world::open(path, weather, wall, world::service::NOON)?;
@@ -185,6 +186,10 @@ impl Server {
         let money = crate::app::money::Store::open(path)?;
         if self.shared.money.set(money).is_err() {
             anyhow::bail!("the money store is already configured");
+        }
+        let looks = crate::app::looks::Store::open(path)?;
+        if self.shared.looks.set(looks).is_err() {
+            anyhow::bail!("the looks store is already configured");
         }
         Ok(())
     }

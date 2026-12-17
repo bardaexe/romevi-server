@@ -72,6 +72,8 @@ pub(super) struct StandIn {
     /// (`super::phone`).
     pub(super) phone: Option<i32>,
     pub(super) phone_at: Option<Instant>,
+    /// The look it was dressed in (`super::look`).
+    pub(super) worn: super::look::Worn,
 }
 
 impl StandIn {
@@ -101,6 +103,7 @@ impl StandIn {
             snapped: false,
             phone: None,
             phone_at: None,
+            worn: None,
         }
     }
 

@@ -236,3 +236,32 @@ pub struct FlightRecord {}
 pub struct Appearances {
     pub looks: Vec<(u32, u32, Option<f32>)>,
 }
+
+/// Become this person: the player's ped made of `model` and drawn in `pieces` (a
+/// [`crate::Look`]), then answer with `token` ([`crate::packet::ToServer::LookMade`]). `model`
+/// 0: back to the game's own character.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Become {
+    pub model: u64,
+    pub pieces: Vec<u32>,
+    pub token: u32,
+}
+
+/// A person only this player sees, made of `model` and drawn in `pieces`, standing at
+/// `position` facing `heading` (radians); it replaces the one before. Answered with `token`
+/// like [`Become`]. `model` 0: remove it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LookPreview {
+    pub model: u64,
+    pub pieces: Vec<u32>,
+    pub position: [f32; 3],
+    pub heading: f32,
+    pub token: u32,
+}
+
+/// What these players are drawn as: `(player, model, pieces)`. An entry with model 0 or no
+/// pieces: the model's own look (a player who went back to the game's own character).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Looks {
+    pub looks: Vec<(u64, u64, Vec<u32>)>,
+}

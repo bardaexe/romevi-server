@@ -38,6 +38,19 @@ match = [
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",
+    # Dressing a ped in a look's pieces: ported from SixM's outfit code (with GotTwoApples' and
+    # Kerosene's MIT research, as SixM carries them).
+    "crates/romevi-game/src/outfit/**",
+    "crates/romevi-client/src/game/dress.rs",
+]
+
+# The built-in character creator: adapted from XEL's xel_character (LGPL-3.0-or-later). The new
+# files in the folder take the same license, so the folder has one.
+[[paths]]
+license = "LGPL-3.0-or-later"
+copyright = ""
+match = [
+    "builtin/resources/character/**",
 ]
 
 # Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions.

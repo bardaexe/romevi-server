@@ -29,10 +29,13 @@
 //! player holds theirs ([`phone`]). `framework.log` says
 //! when one is removed, when it is gone and made again (each making has its number), and has a
 //! check line for each 10 s after it is made and then once a minute ([`check::check_line`]).
+//!
+//! Each stand-in wears its player's look (the server's `looks`, [`look`]).
 
 mod acts;
 mod check;
 mod follow;
+pub(crate) mod look;
 mod model;
 mod perform;
 mod phone;

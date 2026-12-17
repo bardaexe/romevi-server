@@ -9,6 +9,7 @@ mod dispatch;
 mod entities;
 pub(crate) mod hub;
 pub(crate) mod lobby;
+pub(crate) mod looks;
 pub(crate) mod moderation;
 pub(crate) mod money;
 mod portal;

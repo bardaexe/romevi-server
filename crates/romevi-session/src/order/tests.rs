@@ -11,6 +11,11 @@ use std::collections::BTreeMap;
 const SKEL_HEAD: u32 = 0x34C5_3E77;
 /// A pistol's weapon key.
 const PISTOL: u32 = 0x1B06_D571;
+/// A street people's male body model, past the signed 64-bit range.
+const MALE_BODY: u64 = 0xF696_E2E6_6386_F821;
+/// Two of that body's pieces: a head and its eyes.
+const HEAD: u32 = 0xE90B_86E6;
+const EYES: u32 = 0x9656_D27C;
 
 /// A sample of each order, with the event protocol 18 carried it as (the same `json!` as the
 /// hand-written code the orders replaced): protocol 19's packet carries the same fields.
@@ -353,11 +358,48 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"name": "bank.icon", "png": "iVBORw0KGgo="})],
             ),
         ),
+        // Protocol 20's orders had no event before them: the event here is their fields.
+        (
+            Order::Look(Become {
+                model: MALE_BODY,
+                pieces: vec![HEAD, EYES],
+                token: 7,
+            }),
+            old(
+                LOOK,
+                vec![json!({"model": MALE_BODY, "pieces": [HEAD, EYES], "token": 7u32})],
+            ),
+        ),
+        (
+            Order::LookPreview(LookPreview {
+                model: MALE_BODY,
+                pieces: vec![HEAD],
+                position: [x, y, z],
+                heading,
+                token: 8,
+            }),
+            old(
+                LOOK_PREVIEW,
+                vec![json!({
+                    "model": MALE_BODY, "pieces": [HEAD], "position": [x, y, z],
+                    "heading": heading, "token": 8u32,
+                })],
+            ),
+        ),
+        (
+            Order::Looks(Looks {
+                looks: vec![(1, MALE_BODY, vec![HEAD, EYES]), (2, 0, vec![])],
+            }),
+            old(
+                LOOKS,
+                vec![json!({"looks": [[1u64, MALE_BODY, [HEAD, EYES]], [2u64, 0u64, []]]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 24;
+const VARIANTS: usize = 27;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -386,6 +428,9 @@ fn covered(order: &Order) -> usize {
         Order::FlightRecord(_) => 21,
         Order::Phone(_) => 22,
         Order::PhonePicture(_) => 23,
+        Order::Look(_) => 24,
+        Order::LookPreview(_) => 25,
+        Order::Looks(_) => 26,
     }
 }
 
@@ -466,5 +511,37 @@ fn the_answer_to_a_spawn_is_its_token_alone() {
 fn a_damage_s_cause_is_its_word() {
     for cause in [Cause::Explosion, Cause::Fire] {
         assert_eq!(json!(cause), json!(cause.as_str()));
+    }
+}
+
+#[test]
+fn the_answer_to_a_look_is_its_token_and_what_the_game_refused() {
+    let answer = ToServer::LookMade {
+        token: 9,
+        made: true,
+        missing: vec![EYES],
+    };
+    let bytes = answer.encode().unwrap();
+    assert_eq!(
+        bytes,
+        format!(r#"{{"t":"look.made","token":9,"made":true,"missing":[{EYES}]}}"#).as_bytes()
+    );
+    assert_eq!(ToServer::decode(&bytes).unwrap(), answer);
+    let bare = br#"{"t":"look.made","token":3,"made":false}"#;
+    assert_eq!(
+        ToServer::decode(bare).unwrap(),
+        ToServer::LookMade {
+            token: 3,
+            made: false,
+            missing: vec![],
+        }
+    );
+    for wrong in [
+        json!({"t": "look.made", "token": -1, "made": true}),
+        json!({"t": "look.made", "made": true}),
+        json!({"t": "look.made", "token": 1, "made": true, "missing": [-4]}),
+    ] {
+        let bytes = serde_json::to_vec(&wrong).unwrap();
+        assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
     }
 }

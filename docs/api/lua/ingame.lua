@@ -21,6 +21,7 @@
 ---| 'off' # The `phone` game system is off for this player (`set phone off`, or `player:SetGameSystem('phone', false)`).
 ---| 'refused' # A handler of a hook that asks refused it.
 ---| 'taken' # Someone or something already has it: a seat, a name.
+---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface.
@@ -117,6 +118,16 @@
 ---@field offset? Vector3|table From an entity or a player: where on them it is, in metres along the world's axes.
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
+
+---A person: a model and the pieces of its own wardrobe put on it.
+---@class Look
+---@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
+---@field pieces? (string|integer)[] Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0.
+
+---What a player's game made of a look.
+---@class LookResult
+---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
+---@field missing integer[] The pieces the game refused; the person is made without them.
 
 ---One item of a menu.
 ---@class MenuItem

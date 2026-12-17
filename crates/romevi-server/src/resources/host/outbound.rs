@@ -38,6 +38,8 @@ impl Host {
             }
         }
         self.drained = drained;
+        // A resource let go of a spawn hold.
+        self.send_released(std::time::Instant::now());
         // The runtime's errors stay for whoever consumes them: the service logs them once its
         // turn is done (`log_errors`), `try_resources` reports them.
         for hook in self.runtime.hooks() {
