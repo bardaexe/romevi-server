@@ -23,7 +23,7 @@ use crate::game::making::{Body, step};
 use crate::game::{Game, dress, entity, native};
 
 /// The least time between two changes of the player's ped. Four changes in 14 seconds froze
-/// and crashed the game (SixM's `skin.rs`, checked live), so changes are 8 seconds apart.
+/// and crashed the game, so changes are 8 seconds apart.
 pub(crate) const MIN_BETWEEN_CHANGES: Duration = Duration::from_secs(8);
 
 /// How often the player's ped is checked against the made one.
