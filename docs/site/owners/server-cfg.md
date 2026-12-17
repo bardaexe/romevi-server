@@ -286,6 +286,14 @@ set weapon_wheel off
 set stunt_jumps off
 ```
 
+The phone's stock apps have two settings of their own (resources change them for one player with
+`player.Phone:SetApp`):
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set phone_contacts taken\|hidden`](ref:setting/phone_contacts) | The stock Contacts app: `taken` keeps its tile but it opens nothing (a resource can show its own contacts there), `hidden` takes the tile away. The stock Contacts app is off on ROME VI servers; `shown` is refused with a warning | taken | live |
+| [`set phone_apps app=mode,...`](ref:setting/phone_apps) | The other stock apps: each `shown`, `taken` or `hidden`, such as `news=hidden,payments=taken`. Those not listed are shown | (none) | live |
+
 A change on the console reaches every game within a few seconds. Each game writes what it did to
 its log (`framework.log`) in `systems:` lines, such as
 `systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`.
