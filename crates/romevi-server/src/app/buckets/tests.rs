@@ -317,8 +317,9 @@ fn a_player_in_another_bucket_is_in_another_world() {
         .write()
         .unwrap()
         .insert("weather_change_seconds".into(), "20".into());
-    shared.set_bucket_weather(5, 3, None).unwrap();
-    let world = next(&b_stream, "world", |w| w["weather"] == 3);
+    // (The change to 4 has just begun, so 3 still shows most: the next goes to another.)
+    shared.set_bucket_weather(5, 5, None).unwrap();
+    let world = next(&b_stream, "world", |w| w["weather"] == 5);
     assert_eq!(world["blend"]["duration_ms"], 20_000);
     shared
         .set_bucket_weather(5, 3, Some(Duration::ZERO))

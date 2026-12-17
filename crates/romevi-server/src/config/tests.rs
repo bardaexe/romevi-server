@@ -478,6 +478,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("vehicle_abandon_seconds", "0"),
         ("ped_dead_remove_seconds", "90"),
         ("routing_bucket_idle_seconds", "600"),
+        ("weather_change_seconds", "30"),
         ("resource_entity_limit", "512"),
         ("resource_ped_limit", "64"),
         ("street_cell_peds", "10"),
