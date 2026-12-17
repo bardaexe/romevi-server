@@ -183,7 +183,7 @@ off, or its UDP port is not open to the internet. Some networks block UDP."
 | `the server is full` | Every slot is taken: raise `sv_maxclients` (within your plan). Also shown when one address opens too many connections at once |
 | `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
 | `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
-| `incompatible session protocol` | Their game build and your server speak different protocols. Update the server; see [Updating](updating.md) |
+| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 19: a protocol 18 game cannot join it, and a protocol 19 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
 | `This account is banned from this server.` | You banned them |
 | `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |
 | `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |
@@ -291,6 +291,30 @@ refused: it is not allowed command.kick; server.cfg needs `add_ace resource.admi
 
 Add the line it gives you to `permissions.cfg`. See
 [Permissions](permissions.md#6-let-a-resource-stop-and-start-other-resources).
+
+## A console command is not found
+
+```text
+there is no command hostname; type help for the list
+```
+
+Three console commands of earlier builds are gone. Use the names `server.cfg` uses:
+
+| Earlier builds | Now |
+| --- | --- |
+| `hostname <name>` | `sv_hostname <name>` |
+| `maxclients <n>` | `sv_maxclients <n>` |
+| `voice_radius <m>` | `set voice_radius <m>` |
+
+A resource that ran one of them with [`Command.Run`](ref:function/Command.Run) needs the new
+name, and its permission is the new command's: `add_ace resource.<name> command.sv_hostname
+allow`, `command.sv_maxclients`, or `command.set` for `set voice_radius`.
+
+```text
+license_key is read from server.cfg when the server starts; change it there and restart
+```
+
+That line is read at start only. Change it in `server.cfg` and restart the server.
 
 ## Still stuck
 

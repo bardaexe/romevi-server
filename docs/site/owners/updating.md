@@ -30,6 +30,50 @@ reset is needed between builds unless a build's notes say otherwise.
 The package also carries new example resources. Copy those over if you want them; nothing
 makes you.
 
+## What changed in this build
+
+This build speaks **protocol 19**. The server now sends its orders to a player's game (a spawn,
+a teleport, damage, the time and weather...) in a compact form of their own instead of as named
+messages. Players notice nothing, but their game build must be one made for protocol 19: a game
+of protocol 18 cannot join this server, and a protocol 19 game cannot join an older server. See
+[Which games can join which servers](#which-games-can-join-which-servers).
+
+Your files keep working:
+
+- `server.cfg` and `permissions.cfg` load exactly as before. Lines that are gone still get the
+  same note or warning as before (`endpoint_add_tcp`, `sets`, `set world_population`,
+  `set master_directory`, `sv_description` and the others): see
+  [Lines that are gone](server-cfg.md#lines-that-are-gone).
+- Resources need no change: their Lua and their `manifest.lua` work as they are. Their
+  authors find the details in [Moving to protocol 19](../developers/migrating.md).
+- No database needs a reset.
+
+What changed for you is on the console. `server.cfg` and the console now share one list of
+commands, so three console commands took their `server.cfg` names:
+
+| Earlier builds | This build |
+| --- | --- |
+| `hostname <name>` | `sv_hostname <name>` |
+| `maxclients <n>` | `sv_maxclients <n>` |
+| `voice_radius <m>` | `set voice_radius <m>` |
+
+What follows from that:
+
+- **Permissions.** An ACE for one of the old commands names the new one now:
+  `command.hostname` is `command.sv_hostname`, `command.maxclients` is `command.sv_maxclients`,
+  and changing the voice radius needs `command.set`. Rename them in `permissions.cfg` if you
+  gave someone, or a resource, these commands. Admins in `group.admin` may run every command
+  and need nothing.
+- **`set hostname` and `set maxclients`** only make variables for resources now, and change
+  nothing about the server. Use `sv_hostname` and `sv_maxclients`.
+- **Lines read at start only** (the license key, `endpoint_add_udp`, `add_blocked_name`, the
+  world's weather) are refused on the console, with a note to change them in `server.cfg` and
+  restart. Earlier builds took `set` of one of them as a variable that did nothing.
+- **`romevi-server inspect --name`** is gone: the option did nothing, and is now refused. Run
+  `romevi-server inspect --server <ip:port>` without it.
+- A resource that ran `hostname` or `maxclients` with `Command.Run` needs the new names. Tell
+  its author.
+
 ## This version listens on one UDP port
 
 Servers of this version speak protocol 19: everything (players' games, their launchers, voice
@@ -69,7 +113,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 18 (see below): players need this version's game client
+This version's session protocol is 19 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
