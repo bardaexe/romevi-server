@@ -328,6 +328,69 @@ src/entities/spawn/vehicles.rs: 0xBF80000000000000
 src/entities/spawn/vehicles.rs: const MINUS_ONE_AT_1C: u64 = 0xFFFF_FFFF_0000_0000
 src/entities/spawn/vehicles.rs: const CREATE_FLAGS: u64 = 0x10100
 src/entities/spawn/vehicles.rs: const MINUS_ONE_FLOAT_AT_54: u64 = 0xBF80_0000_0000_0000
+src/every_style/fit.rs: 0x1A49A1C5BB7DA0A2
+src/every_style/fit.rs: 0xF1F972A2338A2A96
+src/every_style/fit.rs: 0x9B29D574E588E437
+src/every_style/fit.rs: 0x2767914AD41EAA07
+src/every_style/fit.rs: 0xDB74B93326BEAF3F
+src/every_style/fit.rs: 0x6EB9DCFFA44D73E3
+src/every_style/fit.rs: 0xD2288F458AC8C7E2
+src/every_style/fit.rs: 0x010BEF701CBAF3B7
+src/every_style/fit.rs: 0xD2288F458AC8C7E2
+src/every_style/fit.rs: 0xD2288F458AC8C7E2
+src/every_style/fit.rs: 0x13B3A5B916AC7F30
+src/every_style/fit.rs: 0x8DC90D4805245ED9
+src/every_style/fit.rs: const MOST_DEPTH: usize = 4
+src/every_style/fit.rs: const MOST_PARTS: usize = 16
+src/every_style/fit.rs: const FEMALE_GRILL: u64 = 0x9B29_D574_E588_E437
+src/every_style/fit.rs: const MALE_GRILL: u64 = 0x2767_914A_D41E_AA07
+src/every_style/kits.rs: 0xF696E2E66386F821
+src/every_style/kits.rs: 0xF78BB15D0A04C78B
+src/every_style/kits.rs: 0xFBF1DAE41545B75D
+src/every_style/kits.rs: 0x6B13B6B43F959856
+src/every_style/kits.rs: const KIT_MODELS: &str = include_str!("data/kit_models.txt")
+src/every_style/kits.rs: const RIG_PAIRS: &str = include_str!("data/rig_pairs.txt")
+src/every_style/kits.rs: const COMMENT: char = '#'
+src/every_style/outfits.rs: 0xFB4C70
+src/every_style/outfits.rs: 0x27946F0
+src/every_style/outfits.rs: 0x7A0E80
+src/every_style/outfits.rs: const MODEL_INFO: Code = Code { name: "a model's outfits", rva: 0xFB_4C70, bytes: "56 57 53 48 83 EC 20 48 8B 3D", }
+src/every_style/outfits.rs: const OUTFIT_ID: Code = Code { name: "an outfit's id", rva: 0x279_46F0, bytes: "56 48 83 EC 20 48 89 CE 48 B8", }
+src/every_style/outfits.rs: const REQUEST_LOAD: Code = Code { name: "an outfit request's load", rva: 0x7A_0E80, bytes: "56 57 48 83 EC 78 4C 89 C8 4C 8B 8C 24", }
+src/every_style/outfits.rs: const OWNER: u8 = 6
+src/every_style/outfits.rs: const INFO_OUTFIT_COUNT: u64 = 4
+src/every_style/outfits.rs: const INFO_OUTFITS: u64 = 8
+src/every_style/outfits.rs: const DELEGATE_BYTES: usize = 32
+src/every_style/outfits.rs: const ZERO_BYTES: usize = 16
+src/every_style/store.rs: 0xAB566C0
+src/every_style/store.rs: 0x10
+src/every_style/store.rs: 0x18
+src/every_style/store.rs: 0x20
+src/every_style/store.rs: 0xD0
+src/every_style/store.rs: 0x10
+src/every_style/store.rs: 0x80
+src/every_style/store.rs: 0x58
+src/every_style/store.rs: 0x10
+src/every_style/store.rs: const KIT_STORES: u64 = 0xAB5_66C0
+src/every_style/store.rs: const STORE_RECORDS: u64 = 0x10
+src/every_style/store.rs: const STORE_GROUPS: u64 = 0x18
+src/every_style/store.rs: const STORE_CONTROL: u64 = 0x20
+src/every_style/store.rs: const GROUP_BYTES: usize = 0xD0
+src/every_style/store.rs: const GROUP_SLOTS: usize = 16
+src/every_style/store.rs: const SLOTS_START: usize = 0x10
+src/every_style/store.rs: const SLOT_BYTES: usize = 12
+src/every_style/store.rs: const SLOT_INDEX: usize = 4
+src/every_style/store.rs: const EMPTY: u8 = 0x80
+src/every_style/store.rs: const MOST_GROUPS: u32 = 1 << 20
+src/every_style/store.rs: const MOST_READ: usize = 1 << 20
+src/every_style/store.rs: const RECORD_BYTES: u64 = 0x58
+src/every_style/store.rs: const RECORD_BASE: u64 = 4
+src/every_style/store.rs: const RECORD_COUNT: u64 = 8
+src/every_style/store.rs: const RECORD_PARTS: u64 = 0x10
+src/every_style/store.rs: const PART_BYTES: u64 = 184
+src/every_style/store.rs: const PART_WORDS: u64 = 8
+src/every_style/store.rs: const WORDS_BYTES: usize = 32
+src/every_style/store.rs: const MOST_PARTS: u32 = 16
 src/hooks/decode.rs: const NONE: Entity = Entity { address: 0, kind: None, }
 src/hooks/handlers.rs: 0x28
 src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }

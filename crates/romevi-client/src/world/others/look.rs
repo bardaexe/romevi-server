@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use romevi_game::outfit::Source;
 use romevi_session::Order;
 
-use crate::game::dress;
+use crate::game::every_style;
 
 /// Each player's look: model and pieces.
 static LOOKS: Mutex<BTreeMap<u64, (u64, Vec<u32>)>> = Mutex::new(BTreeMap::new());
@@ -93,7 +93,7 @@ pub(super) fn dress_stand_in(player: u64, ped: u128, model: u64, worn: &mut Worn
                 "look: stand-in of player {player}: dressing it in its player's look ({} pieces)",
                 pieces.len()
             );
-            dress::dress(ped, model, &pieces, Source::Other);
+            every_style::dress(ped, model, &pieces, Source::Other);
             *worn = Some((ped, pieces));
             false
         }
@@ -102,7 +102,7 @@ pub(super) fn dress_stand_in(player: u64, ped: u128, model: u64, worn: &mut Worn
                 "look: stand-in of player {player}: its player went back to the game's own \
                  character; making it again"
             );
-            dress::forget(ped);
+            every_style::forget(ped);
             *worn = None;
             true
         }

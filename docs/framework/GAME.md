@@ -411,3 +411,30 @@ has none. The value is kept only when the game's lookup (`+0x7BA630`) names the 
 To confirm in the game: a resource's `GET_CLOSEST_VEHICLE` near a vehicle without a seat
 component (which models have none is to be found in the game) gives a result instead of ending the game, and `framework.log` says
 `GET_CLOSEST_VEHICLE is repaired` at start.
+
+## Every style on every body: the kit store and street people's outfits
+
+From ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit `1e21ca9e`, GPL-3.0), for
+the same build (its image size `0xB06D000` and its addresses of the dresser's ped lookup
+`+0x526E340` and kit store context `+0x2799490` are ours); ported in `romevi_game::every_style`.
+
+- A style's kit is in the kit store only while something holds it: the story characters' own,
+  or an outfit of a street person whose model wears it. `_GET_KIT_CATEGORY(kit)` is 0 for a kit
+  not in the store; putting such a kit on is refused.
+- Loading a model's first outfit without making the person: the model's info
+  (`+0xFB4C70`, `56 57 53 48 83 EC 20 48 8B 3D`, `fn(model) -> info`; outfit count u32 at
+  `+4`, outfits at `+8`, the outfit's hash first), the outfit's id (`+0x27946F0`,
+  `56 48 83 EC 20 48 89 CE 48 B8`, `fn(out, model, outfit hash) -> out`, a 12-byte request) and
+  the request load every outfit load ends in (`+0x7A0E80`, `56 57 48 83 EC 78 4C 89 C8 4C 8B 8C 24`,
+  `fn(out, request, owner 6, 16 zero bytes, on loaded, on failed)`, the callbacks 32-byte
+  delegates, zero for none). The request is taken when the load hands back the same 12 bytes;
+  `_RELEASE_OUTFIT_REQUEST(low, high)` gives it back, once. Loading takes a few seconds.
+- The kit store: a pointer at `+0xAB566C0` to the stores, 0x30 bytes each; store 0 has its
+  records at `+0x10` (0x58 bytes each: base kit u32 at `+4`, part count u32 at `+8`, parts at
+  `+0x10`, 184 bytes a part with four u64 at `+8`: 3D model, material set and two more), its
+  count of slot groups (u32) at `+0x18` and the groups at `+0x20` (0xD0 bytes: 16 control
+  bytes, a set high bit an empty slot, then 16 slots of 12 bytes: kit, record index, one more).
+- A part's 3D model is made for one body (`fr1`, `mr1` in its name). Writing the same model of
+  the other body into the part's first word makes the kit fit that body until it is written
+  back; the hidden head pieces only on kits made for the other body, and the grill models with
+  a material set each draws.

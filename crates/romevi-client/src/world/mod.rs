@@ -82,7 +82,7 @@ pub(crate) fn clear() {
     spawn::clear();
     look::clear();
     others::look::clear();
-    crate::game::dress::clear();
+    crate::game::every_style::clear();
     crate::combat::fight::clear();
     vehicles::clear();
     peds::clear();

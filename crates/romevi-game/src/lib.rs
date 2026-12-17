@@ -10,6 +10,7 @@
 
 pub mod callhook;
 pub mod entities;
+pub mod every_style;
 pub mod hooks;
 pub mod image;
 pub mod map;
