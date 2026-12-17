@@ -329,6 +329,44 @@ Command.Register('burn', function(player)
 end)
 '''
 
+[["ref:method/Player:SetGameSystem"]]
+title = "No phone and no weapon wheel until the player spawns"
+lua = '''
+Player.OnJoining(function(player)
+    player:SetGameSystem('phone', false)
+    player:SetGameSystem('weapon_wheel', false)
+end)
+
+Player.OnSpawned(function(player)
+    player:SetGameSystem('phone', nil)
+    player:SetGameSystem('weapon_wheel', nil)
+end)
+'''
+
+[["ref:method/Player:IsGameSystemEnabled"]]
+title = "Tell a player whether their phone is on"
+lua = '''
+Command.Register('phone', function(player)
+    if not player then return end
+    if player:IsGameSystemEnabled('phone') then
+        print(player.Name .. ' can use the phone')
+    else
+        print(player.Name .. ' has no phone')
+    end
+end)
+'''
+
+[["ref:method/Player:GetGameSystems"]]
+title = "Print every game system that is off for a player"
+lua = '''
+Command.Register('systems', function(player)
+    if not player then return end
+    for name, enabled in pairs(player:GetGameSystems()) do
+        if not enabled then print(name .. ' is off') end
+    end
+end)
+'''
+
 [["ref:hook/Player.OnLeft"]]
 title = "Print who left and why"
 lua = '''

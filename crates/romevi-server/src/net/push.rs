@@ -114,8 +114,8 @@ impl Hub {
     }
 
     /// The world's order and the features' on `id`'s push stream, when they are due: never sent,
-    /// [`CLOCK_EVERY`] since the last time, marked stale, or the settings, the features or the
-    /// player's place changed. Without a world service nothing is written.
+    /// [`CLOCK_EVERY`] since the last time, marked stale, or the settings, the features (the
+    /// owner's, with what resources set for this player) or the player's place changed. Without a world service nothing is written.
     pub(crate) fn push_world<S: Duplex>(
         &self,
         wire: &mut Wire<S>,
@@ -123,7 +123,7 @@ impl Hub {
         sent: &mut WorldSent,
     ) -> Result<(), Error> {
         let settings = self.world_settings();
-        let features = self.features();
+        let features = self.features_for(id);
         let (place, stamp) = self.place_of(id);
         let now = (settings, features, stamp);
         let due = sent.stale

@@ -53,6 +53,9 @@ mod seat_tests;
 mod server_tests;
 #[cfg(test)]
 mod start_tests;
+mod systems;
+#[cfg(test)]
+mod systems_tests;
 #[cfg(test)]
 mod tests;
 
@@ -209,6 +212,7 @@ fn primitives(
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
+    systems::systems(lua, &primitives, world.as_ref())?;
     let server = world.clone();
     primitives.set(
         "setPlayerHealth",

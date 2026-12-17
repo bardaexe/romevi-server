@@ -17,6 +17,7 @@ mod registry;
 pub(crate) mod server;
 mod settings;
 mod sync;
+pub(crate) mod systems;
 
 #[cfg(test)]
 mod tests;

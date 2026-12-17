@@ -23,8 +23,13 @@
 //!   shops, property, ...) until its missions release them, which never happens in free roam
 //!   ([`romevi_game::holds`]). Every few seconds the holds are read and logged when they change,
 //!   and each is released in the holding script's own scope (a release only removes the caller's
-//!   hold), unless its category's switch is off ([`holds::decide`]). This runs from the frame
-//!   driver, outside the framework's own scope ([`holds`]).
+//!   hold), unless its category's switches are all off ([`categories::decide`]). This runs from
+//!   the frame driver, outside the framework's own scope ([`holds`]).
+//! - **The framework's own holds.** A category whose switches are all off (cash machines, shops,
+//!   property, the activities' locations and basketball courts, collectibles, stunt jumps, photo
+//!   ops: [`categories::GOVERNED`]) is held by the framework's own thread too, once, inside its
+//!   own scope, and released once when a switch turns on again ([`own`]). The story's release
+//!   leaves the framework's holds alone; one no longer listed is made again.
 //! - **The places, activities and street events** are logged as they arrive; each place type
 //!   takes effect when it is released.
 //!
@@ -34,6 +39,7 @@ mod categories;
 mod fog;
 mod grid;
 mod holds;
+mod own;
 mod tick;
 
 #[cfg(test)]
