@@ -115,6 +115,15 @@ On Linux with `ufw`: `sudo ufw allow 46060/udp`.
 
 The port is yours to choose.
 
+**No access to your router?** Three things help without port forwarding
+([Reach](server-cfg.md#reach) has the details):
+
+- Players on your own PC or home network always find the server in their launcher, under
+  **On this network**.
+- `set sv_upnp on` asks your router to forward the port by itself (UPnP), if the router allows it.
+- `set sv_reach friends` and `invite` on the console give friends a code to join with, even when
+  no port is forwarded: the portal introduces their game and your server, and both send first.
+
 ## 5. Start the server
 
 On Windows, double-click `romevi-server.exe`, or run it from PowerShell:
