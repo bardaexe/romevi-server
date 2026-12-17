@@ -14,6 +14,7 @@ impl Host {
     /// now, and everything after as soon as it is ready. A newer stream replaces it.
     pub fn listen(&mut self, source: u64, connection: u64, to: mpsc::Sender<Outgoing>) {
         self.listeners.insert(source, (connection, to));
+        self.looks_for_new_stream(source);
         self.flush();
     }
 

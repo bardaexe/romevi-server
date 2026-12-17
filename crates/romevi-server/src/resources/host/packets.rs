@@ -93,6 +93,11 @@ impl Host {
             }),
             ToServer::UiSupport(support) => self.ui_support(source, support),
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
+            ToServer::LookMade {
+                token,
+                made,
+                missing,
+            } => self.look_made(source, token, made, missing),
             // The server takes shots, vehicles', peds', pickups' and the streets' packets,
             // explosions, projectiles, fire and the games' word on burning and hooks before
             // the resources see them.

@@ -56,3 +56,7 @@ summary = "They have less money than it takes; nothing was taken."
 [[reason]]
 name = "no-account"
 summary = "The player joined without a portal account, so the server keeps no money for them."
+
+[[reason]]
+name = "timeout"
+summary = "The player's game did not answer in time."
