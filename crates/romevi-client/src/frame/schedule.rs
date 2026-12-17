@@ -30,6 +30,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     if crate::net::reconnect::overdue(Instant::now()) {
         crate::platform::fatal::offline(crate::net::reconnect::LOST);
     }
+    // The world's clock: shared while this game is in the server's world.
+    super::clock::tick(image, &view);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
@@ -48,7 +50,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     unsafe { crate::natives::tick(image) };
     // SAFETY: as above.
     unsafe { crate::ingame::scripts::tick(image) };
-    let me = view.me;
     // The shared entities near this player: vehicles (copies, what this game simulates,
     // seats), then peds (which sit in the vehicles' copies) and objects.
     let entities = &view.entities;
@@ -57,15 +58,15 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The streets first: what this game's population gave is adopted before copies are made.
     crate::world::streets::tick(
         &game,
-        me,
+        view.me,
         view.in_world,
         entities,
         reading.as_ref(),
         population.as_ref(),
     );
-    crate::world::vehicles::tick(&game, me, view.in_world, entities, reading.as_ref());
-    crate::world::peds::tick(&game, me, view.in_world, entities);
-    crate::world::objects::tick(&game, me, view.in_world, entities, reading.as_ref());
+    crate::world::vehicles::tick(&game, view.me, view.in_world, entities, reading.as_ref());
+    crate::world::peds::tick(&game, view.me, view.in_world, entities);
+    crate::world::objects::tick(&game, view.me, view.in_world, entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = settings::guests() && view.in_world;
     let age = |player| session.sample_age(player);
@@ -82,14 +83,14 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     );
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices.
-    crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());
+    crate::gameui::tick(&game, view.me.is_some(), view.in_world, reading.as_ref());
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
-    unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };
+    unsafe { crate::combat::hits::tick(image, reading.as_ref(), view.me) };
     // The orders' damage, explosions and fires go through the game hooks' policy.
     romevi_game::hooks::ordered(|| {
-        crate::combat::fight::tick(&game, me);
-        crate::combat::blasts::tick(&game, me);
+        crate::combat::fight::tick(&game, view.me);
+        crate::combat::blasts::tick(&game, view.me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
 }
