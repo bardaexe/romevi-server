@@ -11,7 +11,7 @@ title = "Wave with a command (placeholder names)"
 lua = '''
 Command.Register('wave', function(player)
     if not player then return end
-    local ok, why = player:PlayAnimation('your@dictionary', 'your_wave', { duration = 3000 })
+    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })
     if not ok then return 'Not now: ' .. why end
 end)
 '''
@@ -40,14 +40,14 @@ end)
 [["ref:method/Player:IsPlayingAnimation"]]
 title = "Toggle a looping dance (placeholder names)"
 lua = '''
-local DANCE = 'your@dances'
+local DANCE = 'your@dictionary'
 
 Command.Register('dance', function(player)
     if not player then return end
     if player:IsPlayingAnimation(DANCE) then
         player:StopAnimation()
     else
-        player:PlayAnimation(DANCE, 'your_dance', { loop = true })
+        player:PlayAnimation(DANCE, 'your_clip', { loop = true })
     end
 end)
 '''

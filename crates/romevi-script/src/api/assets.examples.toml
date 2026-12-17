@@ -77,7 +77,7 @@ Command.Register('garage', function(player)
         return
     end
     if Assets.IsReady(player) then
-        Object.Create('garage_shelf', player:GetPosition())
+        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
     else
         print('Still downloading for', player.Name)
     end

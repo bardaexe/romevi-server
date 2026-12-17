@@ -45,6 +45,6 @@ reasons = ["limit"]
 
 [[class.method]]
 name = "IsEntitySetOn"
-summary = "Whether a resource turned this set on; nil when no resource changed it."
+summary = "Whether a resource turned this set on: false when one turned it off or none changed it."
 params = [{ name = "set", type = "string|integer", doc = "The set's name in the game, or its 32-bit hash." }]
-returns = [{ type = "boolean?" }]
+returns = [{ type = "boolean" }]

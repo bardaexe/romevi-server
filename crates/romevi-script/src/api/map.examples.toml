@@ -37,8 +37,10 @@ end, { restricted = true })
 [["ref:function/Map.IsLoaded"]]
 title = "Check whether a map is in the world"
 lua = '''
-if Map.IsLoaded('garage') then
-    print('The garage map is loaded')
+for _, name in ipairs(Map.List()) do
+    if Map.IsLoaded(name) then
+        print(name .. ' is loaded')
+    end
 end
 '''
 
@@ -51,9 +53,11 @@ end
 '''
 
 [["ref:function/Map.GetObjects"]]
-title = "Unfreeze every prop of a map"
+title = "Unfreeze every prop of the resource's maps"
 lua = '''
-for _, object in ipairs(Map.GetObjects('garage')) do
-    object:SetFrozen(false)
+for _, name in ipairs(Map.List()) do
+    for _, object in ipairs(Map.GetObjects(name)) do
+        object:SetFrozen(false)
+    end
 end
 '''

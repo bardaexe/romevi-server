@@ -184,6 +184,15 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `player:PlayAnimation` takes.
+---@class PlayerAnimationOptions
+---@field loop? boolean Repeat until stopped. False if left out.
+---@field duration? integer 1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out.
+---@field rate? number How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out.
+---@field startPhase? number Where in the clip it starts, 0 to 1. 0 if left out.
+---@field flags? integer The game's own animation flags, as they are. 0 if left out.
+---@field aiFlags? integer The game's animation task flags, as they are. 0 if left out.
+
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
 ---@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
@@ -253,6 +262,168 @@
 ---@field weapon integer The weapon's 32-bit hash.
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
+
+---What the running resources stream to players' games, and where each player's game is with it.
+---
+---A resource streams the game's own file formats by keeping them in its `stream/` folder (texture
+---dictionaries `.ztd`, models `.zdr`, archetypes `.ztyp` and more) or listing them in `data_files`.
+---Players' games download them by hash, check them, and give the game what this build supports.
+---A streamed model is spawned by its name like a stock one: `Object.Create('garage_shelf', ...)`.
+---
+---The custom assets guide on the docs site says, kind by kind, what works today.
+---
+---**Spawn a streamed prop once the player's game has it**
+---```lua
+---Assets.OnReady(function(player)
+---    if Assets.Has('garage_shelf') then
+---        Object.Create('garage_shelf', player:GetPosition())
+---    end
+---end)
+---```
+---@class Assets
+Assets = {}
+
+---Whether a running resource streams an asset of that name.
+---
+---The name is the file's name without its extension (`garage_shelf` for `garage_shelf.zdr`), any
+---case; for a data file, the game name it stands in for (`as`).
+---
+---**Check that a streamed model is there before using it**
+---```lua
+---Command.Register('shelf', function(player)
+---    if not player then
+---        return
+---    end
+---    if not Assets.Has('garage_shelf') then
+---        print('No running resource streams garage_shelf')
+---        return
+---    end
+---    Object.Create('garage_shelf', player:GetPosition())
+---end)
+---```
+---@param name string 1 to 128 bytes.
+---@return boolean
+function Assets.Has(name) end
+
+---What a running resource streams under that name: its resource, kind, size, hash and whether it replaces a stock asset.
+---
+---**Print where a streamed file comes from**
+---```lua
+---Command.Register('assetinfo', function(player)
+---    local info = Assets.Info('garage_shelf')
+---    if info then
+---        print(info.resource, info.kind, info.size, info.replace)
+---    end
+---end)
+---```
+---@param name string 1 to 128 bytes.
+---@return table? # `{ resource, kind, size, hash, replace }`, or nil when nothing of that name is streamed.
+function Assets.Info(name) end
+
+---The names the running resources stream, of one kind or of all.
+---
+---Kinds: `texture`, `model`, `bounds`, `archetypes`, `map`, `animation`, `metadata`, `kit` and
+---`data` (the files `data_files` lists, by their game name). Sorted, each name once.
+---
+---**Print every streamed model**
+---```lua
+---Command.Register('models', function(player)
+---    for _, name in ipairs(Assets.List('model')) do
+---        print(name)
+---    end
+---end)
+---```
+---@param kind? string One kind; all when left out.
+---@return string[]
+function Assets.List(kind) end
+
+---Where a player's game is with the running resources' assets.
+---
+---`ready`: every asset this build can use is live in their game (also when no resource streams
+---any). `downloading`: it is fetching or giving files to the game. `restart`: some apply only after
+---the player restarts the game (a stock asset that was already loaded). `refused`: their game will
+---not use the assets (`Assets.OnFailed` says why). `unknown`: their game has not said yet; it says
+---again whenever the running resources' assets change.
+---
+---**Tell a player where their download is**
+---```lua
+---Command.Register('assets', function(player)
+---    if not player then
+---        return
+---    end
+---    print(player.Name, Assets.GetState(player))
+---end)
+---```
+---@param player Player|integer
+---@return string
+function Assets.GetState(player) end
+
+---Whether every asset of every running resource is live in a player's game.
+---
+---**Wait with a spawn until the player's game has the assets**
+---```lua
+---Command.Register('garage', function(player)
+---    if not player then
+---        return
+---    end
+---    if Assets.IsReady(player) then
+---        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+---    else
+---        print('Still downloading for', player.Name)
+---    end
+---end)
+---```
+---@param player Player|integer
+---@return boolean
+function Assets.IsReady(player) end
+
+---How many bytes a player's game has of the running resources' assets.
+---
+---**Print how far a player's download is**
+---```lua
+---Command.Register('progress', function(player)
+---    if not player then
+---        return
+---    end
+---    local progress = Assets.GetProgress(player)
+---    print(player.Name, progress.bytes, 'of', progress.total, 'bytes')
+---end)
+---```
+---@param player Player|integer
+---@return table # `{ bytes, total }`; both 0 before their game has said.
+function Assets.GetProgress(player) end
+
+---A player's game says every asset it can use is live.
+---
+---Said again after the running resources' assets change and the game has caught up. A resource may
+---keep a player somewhere quiet until then: their game does not show an entity whose model it does
+---not have yet.
+---
+---**Greet a player once their game has every asset**
+---```lua
+---Assets.OnReady(function(player)
+---    print(player.Name, 'has every streamed asset')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Assets.OnReady(fn) end
+
+---A player's game refused the assets or could not finish them.
+---
+---Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the
+---format), `hash` (a file did not match what the server listed), `disk` (their disk is full or not
+---writable), `build` (their game build is not the one the loader knows; nothing is given to it).
+---
+---**Log why a player's game did not take the assets**
+---```lua
+---Assets.OnFailed(function(player, reason)
+---    print(player.Name, 'could not use the assets:', reason)
+---end)
+---```
+---@param fn fun(player: Player, reason: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Assets.OnFailed(fn) end
 
 ---A routing bucket: a separate copy of the world.
 ---
@@ -1985,6 +2156,97 @@ function Interaction.All() end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Interaction.OnUsed(fn) end
 
+---One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing.
+---
+---An entity set is a group of props an interior shows or hides as one: a shop's shelves full or
+---empty, a room furnished or bare. `interior:SetEntitySet` turns one on or off for every player:
+---the server keeps it, every game in the world applies it when the interior is loaded there, and a
+---game whose player enters the world later gets it too. When the resource stops, each set it
+---changed goes back the other way.
+---
+---The interior is the one at the place given, as each game finds it; a place outside every
+---interior changes nothing. New interiors cannot be added in this version of the game; a room of
+---props placed with `Map` or `Object.Create` stands in for one.
+---
+---**Furnish an interior for everyone (placeholder names)**
+---```lua
+---local shop = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---shop:SetEntitySet('your_shelves_full', true)
+---shop:SetEntitySet('your_shelves_empty', false)
+---```
+---@class Interior
+---@field Position Vector3 The place it was named by.
+local Interior_methods = {}
+
+---Turns an entity set on or off for every player.
+---
+---At most 1024 sets for all resources together; one more is refused with `'limit'`.
+---
+---**Switch a set with a command (placeholder names)**
+---```lua
+---local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---
+---Command.Register('party', function(_, args)
+---    local on = args[1] == 'on'
+---    local ok, why = club:SetEntitySet('your_party_lights', on)
+---    if not ok then return 'Not now: ' .. why end
+---    return on and 'Party on' or 'Party off'
+---end, { restricted = true })
+---```
+---@param set string|integer The set's name in the game, or its 32-bit hash.
+---@param on boolean
+---@return boolean
+---@return reason?
+function Interior_methods:SetEntitySet(set, on) end
+
+---Whether a resource turned this set on: false when one turned it off or none changed it.
+---
+---**Say whether a set is on (placeholder names)**
+---```lua
+---local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---club:SetEntitySet('your_party_lights', true)
+---print(club:IsEntitySetOn('your_party_lights'))
+---```
+---@param set string|integer The set's name in the game, or its 32-bit hash.
+---@return boolean
+function Interior_methods:IsEntitySetOn(set) end
+
+---One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing.
+---@class romevi.class.Interior
+Interior = {}
+
+---Whether a value is an `Interior`.
+---
+---**Check a value before using it as an interior**
+---```lua
+---local function describe(value)
+---    if Interior.Is(value) then
+---        return 'the interior at ' .. tostring(value.Position)
+---    end
+---    return tostring(value)
+---end
+---
+---print(describe(Interior.At(Vector3(-990.0, -2700.0, 20.0))))
+---```
+---@param value any Anything.
+---@return boolean
+function Interior.Is(value) end
+
+---The interior at this place.
+---
+---**Name an interior by the place a player stands**
+---```lua
+---Command.Register('here', function(player)
+---    local position = player and player:GetPosition()
+---    if not position then return end
+---    local interior = Interior.At(position)
+---    return 'Interior at ' .. tostring(interior.Position)
+---end, { restricted = true })
+---```
+---@param position Vector3|Vector4|table A place inside it, within 30000 m of the map's centre.
+---@return Interior
+function Interior.At(position) end
+
 ---Values as JSON text, and back.
 ---
 ---**Turn a table into JSON text and back**
@@ -2078,6 +2340,105 @@ function Key.OnPressed(key, fn) end
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Key.OnReleased(key, fn) end
+
+---Placements from the resource's map files: props the server puts in the world for every player.
+---
+---A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and
+---nothing else runs in it (no API, no globals):
+---
+---```lua
+----- maps/garage.lua
+---return {
+---    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },
+---    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },
+---}
+---```
+---
+---Each placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or
+---`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's
+---game simulates it and it stays exactly there). Every placement becomes an `Object` of this
+---resource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists
+---load before the resource's scripts run; their objects go when the resource stops, or with
+---`Map.Unload`. A map file has at most 1024 placements.
+---
+---**Say how many props the resource's maps placed**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    print(name .. ': ' .. #Map.GetObjects(name) .. ' objects')
+---end
+---```
+---@class Map
+Map = {}
+
+---Load one of the manifest's maps again (after `Map.Unload`): the number of objects it has.
+---
+---A map that is loaded already is not loaded twice. Raises when a placement is not valid or the
+---resource reaches its entity limit; then none of the map's objects stay.
+---
+---**Put the garage back with a command**
+---```lua
+---Command.Register('garage_on', function()
+---    local count = Map.Load('garage')
+---    return 'The garage is back: ' .. count .. ' props'
+---end, { restricted = true })
+---```
+---@param name string The map file's path in the manifest (`maps/garage.lua`), or its name without `.lua` (`garage`).
+---@return integer
+function Map.Load(name) end
+
+---Remove a map's objects; false when it was not loaded.
+---
+---**Clear the garage with a command**
+---```lua
+---Command.Register('garage_off', function()
+---    if Map.Unload('garage') then
+---        return 'The garage is gone'
+---    end
+---    return 'The garage was not loaded'
+---end, { restricted = true })
+---```
+---@param name string The map file's path or name.
+---@return boolean
+function Map.Unload(name) end
+
+---Whether a map's objects are in the world.
+---
+---**Check whether a map is in the world**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    if Map.IsLoaded(name) then
+---        print(name .. ' is loaded')
+---    end
+---end
+---```
+---@param name string The map file's path or name.
+---@return boolean
+function Map.IsLoaded(name) end
+
+---The map files the manifest lists, in its order.
+---
+---**List the resource's maps**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    print('map: ' .. name)
+---end
+---```
+---@return string[]
+function Map.List() end
+
+---The objects of a loaded map that are still there; an empty list when it is not loaded.
+---
+---**Unfreeze every prop of the resource's maps**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    for _, object in ipairs(Map.GetObjects(name)) do
+---        object:SetFrozen(false)
+---    end
+---end
+---```
+---@param name string The map file's path or name.
+---@return Object[]
+function Map.GetObjects(name) end
 
 ---A list of items shown in the game's own list menu, opened for one player at a time.
 ---
@@ -3778,7 +4139,7 @@ function Player_methods:SetArmour(armour) end
 ---    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
 ---end)
 ---```
----@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param weapon string|integer|Weapon A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values.
 ---@return boolean
 ---@return reason?
 function Player_methods:GiveWeapon(weapon) end
@@ -3806,7 +4167,7 @@ function Player_methods:RemoveWeapon() end
 ---    print(player.Name, 'holds hash', player:GetWeapon())
 ---end)
 ---```
----@return integer? # Its 32-bit hash; nil when none was given or it was taken.
+---@return integer|Weapon? # The `Weapon` when it was a defined one; else its 32-bit hash; nil when none was given or it was taken.
 function Player_methods:GetWeapon() end
 
 ---Their team, for friendly fire (`Fight.SetFriendlyFire`).
@@ -4077,6 +4438,81 @@ function Player_methods:Deposit(amount) end
 ---@return boolean
 ---@return reason?
 function Player_methods:Withdraw(amount) end
+
+---Plays a clip on the player's ped, seen by every player.
+---
+---The dictionary and the clip are the game's names (a dictionary streamed by a resource, a `.zcd`
+---file in its `stream/` folder, is named by its file's name without `.zcd`). Their own game plays it
+---and every other game shows it on their ped, a game whose player enters the world later too. One
+---animation a player: another call replaces it. It ends when `player:StopAnimation` is called, its
+---`duration` passed, the resource stops, or the player dies, spawns again or leaves.
+---
+---`loop` sets the game's looping flag; other flags of the game's are passed as they are with
+---`flags` (`eAnimFlags`) and `aiFlags` (its animation task's flags), and nothing translates another
+---game's.
+---
+---**Wave with a command (placeholder names)**
+---```lua
+---Command.Register('wave', function(player)
+---    if not player then return end
+---    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })
+---    if not ok then return 'Not now: ' .. why end
+---end)
+---```
+---@param dictionary string 1 to 64 printable characters without spaces.
+---@param clip string 1 to 64 printable characters without spaces.
+---@param options? PlayerAnimationOptions
+---@return boolean
+---@return reason?
+function Player_methods:PlayAnimation(dictionary, clip, options) end
+
+---Stops the animation a resource played on the player; false when none was playing.
+---
+---**Stop an animation with a command**
+---```lua
+---Command.Register('stop', function(player)
+---    if player and player:StopAnimation() then
+---        return 'Stopped'
+---    end
+---end)
+---```
+---@return boolean
+function Player_methods:StopAnimation() end
+
+---The dictionary and clip the player plays now, as a resource asked; nil when none.
+---
+---**Say what a player plays**
+---```lua
+---Command.Register('playing', function(player)
+---    if not player then return end
+---    local dictionary, clip = player:GetAnimation()
+---    if not dictionary then return 'Nothing' end
+---    return dictionary .. ' / ' .. clip
+---end)
+---```
+---@return string? # The dictionary.
+---@return string? # The clip.
+function Player_methods:GetAnimation() end
+
+---Whether the player plays an animation a resource asked for: any, or this dictionary's (and this clip).
+---
+---**Toggle a looping dance (placeholder names)**
+---```lua
+---local DANCE = 'your@dictionary'
+---
+---Command.Register('dance', function(player)
+---    if not player then return end
+---    if player:IsPlayingAnimation(DANCE) then
+---        player:StopAnimation()
+---    else
+---        player:PlayAnimation(DANCE, 'your_clip', { loop = true })
+---    end
+---end)
+---```
+---@param dictionary? string Any dictionary when left out.
+---@param clip? string Any clip when left out.
+---@return boolean
+function Player_methods:IsPlayingAnimation(dictionary, clip) end
 
 ---Loads in the player's game what is about to be used.
 ---
@@ -5952,6 +6388,204 @@ function Vehicle.OnPedLeft(fn) end
 ---@param fn fun(vehicle: Vehicle) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnDestroyed(fn) end
+
+---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
+---
+---Every game holds and fires the base weapon (its model, its place in the weapon wheel, its
+---animations and sounds); the server's referee takes the defined weapon's values for the player who
+---was given it with `player:GiveWeapon`:
+---
+---```lua
+---local heavy = Weapon.Define('heavy_service_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    label = 'Heavy service pistol',
+---    damage = 40,
+---    range = 60,
+---    headshot = 2.5,
+---})
+---player:GiveWeapon(heavy)
+---```
+---
+---A hit beyond `range` is refused; a hit on the head takes `damage` times `headshot`. Values left
+---out are the base weapon's (its damage as `Fight.SetWeaponDamage` or the server's table has it, the
+---referee's own range, no headshot multiplier). The definitions and who holds them go when the
+---resource stops. `clip`, `fireRate` and `recoil` are refused for now: this version of the game has
+---no verified way to apply them to a player's weapon.
+---
+---A defined weapon's own model comes with a streamed weapon model in the resource (`stream/`) once
+---replacing a stock weapon's model is proven in game.
+---
+---**Give every player a heavier service pistol**
+---```lua
+---local heavy = Weapon.Define('heavy_service_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    damage = 40,
+---    headshot = 2.5,
+---})
+---
+---Command.Register('heavy', function(player)
+---    if not player then return end
+---    player:GiveWeapon(heavy)
+---end)
+---```
+---@class Weapon
+---@field Name string The name it was defined with.
+---@field Base integer The 32-bit hash of the game's weapon it is a variant of.
+---@field Label string Its label; its name when none was given.
+local Weapon_methods = {}
+
+---Points of a 100-point bar a hit takes; nil: the base weapon's.
+---
+---**Say a defined weapon's damage**
+---```lua
+---local weapon = Weapon.Define('light_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    damage = 15,
+---})
+---print(weapon:GetDamage())
+---```
+---@return number?
+function Weapon_methods:GetDamage() end
+
+---Change its damage, for every player who holds it.
+---
+---**Make a defined weapon stronger with a command**
+---```lua
+---local weapon = Weapon.Define('event_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })
+---
+---Command.Register('event_damage', function(_, args)
+---    local damage = tonumber(args[1])
+---    if not damage then return 'Usage: event_damage <points>' end
+---    weapon:SetDamage(damage)
+---    return 'Event pistol damage: ' .. damage
+---end, { restricted = true })
+---```
+---@param damage? number 0 to 1000; nil for the base weapon's.
+---@return boolean
+function Weapon_methods:SetDamage(damage) end
+
+---The farthest a hit counts, in metres; nil: the referee's own range.
+---
+---**Say a defined weapon's range**
+---```lua
+---local weapon = Weapon.Define('close_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    range = 25,
+---})
+---print(weapon:GetRange())
+---```
+---@return number?
+function Weapon_methods:GetRange() end
+
+---Change its range, for every player who holds it.
+---
+---**Shorten a defined weapon's range**
+---```lua
+---local weapon = Weapon.Define('arena_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---})
+---weapon:SetRange(30)
+---```
+---@param range? number 1 to 1500 m; nil for the referee's own.
+---@return boolean
+function Weapon_methods:SetRange(range) end
+
+---What a hit on the head is multiplied by.
+---
+---**Say a defined weapon's headshot multiplier**
+---```lua
+---local weapon = Weapon.Define('sharp_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    headshot = 3,
+---})
+---print(weapon:GetHeadshot())
+---```
+---@return number
+function Weapon_methods:GetHeadshot() end
+
+---Change its headshot multiplier, for every player who holds it.
+---
+---**Turn headshots off for a defined weapon**
+---```lua
+---local weapon = Weapon.Define('soft_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    headshot = 2,
+---})
+---weapon:SetHeadshot(nil)
+---```
+---@param headshot? number 1 to 10; nil for 1.
+---@return boolean
+function Weapon_methods:SetHeadshot(headshot) end
+
+---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
+---@class romevi.class.Weapon
+Weapon = {}
+
+---Whether a value is a `Weapon`.
+---
+---**Name what a player holds**
+---```lua
+---Command.Register('holding', function(player)
+---    if not player then return end
+---    local weapon = player:GetWeapon()
+---    if Weapon.Is(weapon) then
+---        return 'You hold ' .. weapon.Label
+---    end
+---    return 'You hold no defined weapon'
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Weapon.Is(value) end
+
+---Define a weapon: the new `Weapon`.
+---
+---Raises when the name is taken, the definition has a key that is not one of `base`, `label`,
+---`damage`, `range`, `headshot`, or a value is out of its range.
+---
+---**A short-range marksman pistol**
+---```lua
+---Weapon.Define('marksman_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    label = 'Marksman pistol',
+---    range = 40,
+---    headshot = 4,
+---})
+---```
+---@param name string 1 to 64 letters, digits, `_`, `-` or `.`; unique on the server.
+---@param definition table `base` (a `WEAPONSPEC_` name or 32-bit hash, required), `label` (text, at most 128 bytes), `damage` (0 to 1000 points of a 100-point bar), `range` (1 to 1500 m), `headshot` (1 to 10).
+---@return Weapon
+function Weapon.Define(name, definition) end
+
+---A defined weapon by its name; nil when none has it.
+---
+---**Give a defined weapon by its name**
+---```lua
+---Weapon.Define('training_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', damage = 5 })
+---
+---Command.Register('give', function(player, args)
+---    if not player then return end
+---    local weapon = Weapon.Get(args[1] or '')
+---    if not weapon then return 'No such weapon' end
+---    player:GiveWeapon(weapon)
+---end)
+---```
+---@param name string The name it was defined with.
+---@return Weapon?
+function Weapon.Get(name) end
+
+---Every weapon defined on the server, by name.
+---
+---**List the server's defined weapons**
+---```lua
+---Command.Register('armorylist', function()
+---    for _, weapon in ipairs(Weapon.All()) do
+---        print(weapon.Name .. ': ' .. weapon.Label)
+---    end
+---end)
+---```
+---@return Weapon[]
+function Weapon.All() end
 
 ---Explosions, projectiles and fire.
 ---

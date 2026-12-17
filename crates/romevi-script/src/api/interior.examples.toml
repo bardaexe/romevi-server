@@ -42,7 +42,8 @@ end, { restricted = true })
 title = "Print where an interior was named"
 lua = '''
 local interior = Interior.At(Vector3(-990.0, -2700.0, 20.0))
-print(interior.Position)
+local position = interior.Position
+print(position.x, position.y, position.z)
 '''
 
 [["ref:method/Interior:SetEntitySet"]]

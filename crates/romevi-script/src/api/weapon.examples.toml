@@ -61,7 +61,7 @@ end)
 [["ref:function/Weapon.All"]]
 title = "List the server's defined weapons"
 lua = '''
-Command.Register('weapons', function()
+Command.Register('armorylist', function()
     for _, weapon in ipairs(Weapon.All()) do
         print(weapon.Name .. ': ' .. weapon.Label)
     end
@@ -71,14 +71,18 @@ end)
 [["ref:property/Weapon.Name"]]
 title = "Print a defined weapon's name"
 lua = '''
-local weapon = Weapon.Define('practice_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })
+local weapon = Weapon.Define('practice_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+})
 print(weapon.Name)
 '''
 
 [["ref:property/Weapon.Base"]]
 title = "Print the base weapon's hash"
 lua = '''
-local weapon = Weapon.Define('range_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })
+local weapon = Weapon.Define('range_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+})
 print(string.format('0x%08X', weapon.Base))
 '''
 
@@ -95,7 +99,10 @@ print(weapon.Label)
 [["ref:method/Weapon:GetDamage"]]
 title = "Say a defined weapon's damage"
 lua = '''
-local weapon = Weapon.Define('light_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', damage = 15 })
+local weapon = Weapon.Define('light_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    damage = 15,
+})
 print(weapon:GetDamage())
 '''
 
@@ -115,27 +122,38 @@ end, { restricted = true })
 [["ref:method/Weapon:GetRange"]]
 title = "Say a defined weapon's range"
 lua = '''
-local weapon = Weapon.Define('close_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', range = 25 })
+local weapon = Weapon.Define('close_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    range = 25,
+})
 print(weapon:GetRange())
 '''
 
 [["ref:method/Weapon:SetRange"]]
 title = "Shorten a defined weapon's range"
 lua = '''
-local weapon = Weapon.Define('arena_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })
+local weapon = Weapon.Define('arena_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+})
 weapon:SetRange(30)
 '''
 
 [["ref:method/Weapon:GetHeadshot"]]
 title = "Say a defined weapon's headshot multiplier"
 lua = '''
-local weapon = Weapon.Define('sharp_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', headshot = 3 })
+local weapon = Weapon.Define('sharp_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    headshot = 3,
+})
 print(weapon:GetHeadshot())
 '''
 
 [["ref:method/Weapon:SetHeadshot"]]
 title = "Turn headshots off for a defined weapon"
 lua = '''
-local weapon = Weapon.Define('soft_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', headshot = 2 })
+local weapon = Weapon.Define('soft_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    headshot = 2,
+})
 weapon:SetHeadshot(nil)
 '''

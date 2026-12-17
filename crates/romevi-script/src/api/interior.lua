@@ -67,5 +67,5 @@ Interior:Method('IsEntitySetOn', function(self, set)
     local hash = setHash(where, set)
     server(where)
     local at = place(self)
-    return P.interiorSet(at.x, at.y, at.z, hash)
+    return P.interiorSet(at.x, at.y, at.z, hash) == true
 end)
