@@ -1,17 +1,19 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Reaching the server (`sv_reach`, `sv_upnp`, `sv_stun`): what the hub keeps of it, and the
-//! workers a running server keeps for it.
+//! Reaching the server (`sv_upnp`, `sv_stun`): what the hub keeps of it, and the workers a
+//! running server keeps for it.
 //!
 //! - Launchers on this PC and the home network are answered ([`crate::net::lan`]).
 //! - With `sv_upnp on`, the router forwards the port ([`forward_port`], before the lease, so
 //!   the portal hears the port players use), renewed while the server runs.
-//! - Unless `sv_reach home`: every [`OUTSIDE_EVERY`] the server's own socket asks a STUN
-//!   server where its router puts it outside (which also keeps that way open), and the
-//!   heartbeat tells the portal the port; and the server waits on the portal for players
-//!   joining by invite and knocks on each one's address ([`KNOCKS`] times), so its router
-//!   lets them in.
+//! - Every [`OUTSIDE_EVERY`] the server's own socket asks two STUN servers, one after the other,
+//!   where its router puts it outside (which also keeps that way open). When both see the same
+//!   port, the router keeps one port for every address (it can be punched through), and the
+//!   heartbeat tells the portal that port: the portal then lists the server even when its own
+//!   probe cannot get in. A router that shows each address another port is not told.
+//! - The server waits on the portal for players joining it from the server list who cannot get
+//!   in directly, and knocks on each one's address ([`KNOCKS`] times), so its router lets them in.
 use std::{
     net::SocketAddr,
     sync::{Arc, Mutex, OnceLock, RwLock, Weak},
@@ -27,16 +29,16 @@ use crate::{
         reach::ReachSettings,
         upnp::{self, Mapping},
     },
-    portal::{Invite, Portal, Reached},
+    portal::{Portal, Reached},
 };
 use romevi_session::lan::Found;
-
-/// The longest an invite code lasts, in hours, as the portal allows.
-pub(crate) use crate::portal::MAX_INVITE_HOURS;
 
 /// How often the server asks where its router puts it outside: inside the shortest time a
 /// home router keeps an idle UDP way open (about half a minute).
 pub(crate) const OUTSIDE_EVERY: Duration = Duration::from_secs(20);
+/// How many STUN servers are asked each time: two seeing the same port show the router keeps
+/// one port for every address.
+const STEADY_CHECKS: usize = 2;
 /// How long one STUN question may take.
 const OUTSIDE_WITHIN: Duration = Duration::from_secs(3);
 /// Knocks sent for each player: one lost on the way is no loss.
@@ -55,21 +57,41 @@ pub(crate) struct Reachability {
     /// every LAN port was taken.
     pub(crate) lan_port: OnceLock<Option<u16>>,
     /// Where the server's router puts its socket outside, as STUN saw it last.
-    pub(crate) outside: RwLock<Option<SocketAddr>>,
+    pub(crate) outside: RwLock<Option<Outside>>,
     /// The port the router forwards, with `sv_upnp on`.
     pub(crate) router: OnceLock<RouterPort>,
-    /// The portal, for invites.
-    pub(crate) portal: OnceLock<Arc<Portal>>,
+}
+
+/// Where the router puts the server's socket outside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Outside {
+    /// The address the first STUN server saw.
+    pub(crate) address: SocketAddr,
+    /// Every STUN server asked answered and saw the same address: the router keeps one port
+    /// for every address it talks to, so players can punch through it.
+    pub(crate) steady: bool,
+}
+
+impl Outside {
+    /// What the `asked` STUN servers, asked one after the other, saw; `None` when none answered.
+    pub(crate) fn from_answers(seen: &[SocketAddr], asked: usize) -> Option<Self> {
+        let address = *seen.first()?;
+        Some(Self {
+            address,
+            steady: seen.len() == asked && seen.iter().all(|other| *other == address),
+        })
+    }
 }
 
 impl Reachability {
-    /// What each heartbeat tells the portal.
+    /// What each heartbeat tells the portal: the port outside, only when players can punch
+    /// through the router to it.
     pub(crate) fn reached(&self) -> Reached {
-        let settings = self.settings.get().cloned().unwrap_or_default();
         let outside = *self.outside.read().unwrap_or_else(|e| e.into_inner());
         Reached {
-            reach: settings.reach.word().to_owned(),
-            outside_port: outside.map(|address| address.port()),
+            outside_port: outside
+                .filter(|outside| outside.steady)
+                .map(|outside| outside.address.port()),
         }
     }
 }
@@ -112,7 +134,7 @@ pub fn forward_port(port: u16) -> Option<RouterPort> {
         Err(problem) => {
             warn!(
                 "reach",
-                "UPnP: {problem}; forward UDP port {port} in the router by hand, or invite friends with `invite`"
+                "UPnP: {problem}; forward UDP port {port} in the router by hand"
             );
             None
         }
@@ -121,8 +143,8 @@ pub fn forward_port(port: u16) -> Option<RouterPort> {
 
 impl Server {
     /// Starts reaching the server as `settings` say: the home network's answers, the
-    /// forward's renewal (`router`, from [`forward_port`]), and, unless `sv_reach home`, the
-    /// outside address and the punches for players joining by invite (`portal`).
+    /// forward's renewal (`router`, from [`forward_port`]), the outside address, and the punches
+    /// for players joining from the server list through the router (`portal`).
     pub fn start_reach(
         &self,
         settings: ReachSettings,
@@ -142,18 +164,14 @@ impl Server {
             ),
         }
         let _ = hub.reach.lan_port.set(lan_port);
-        let _ = hub.reach.portal.set(Arc::clone(&portal));
         if let Some(router) = router {
             let _ = hub.reach.router.set(router.clone());
             keep_forward(Arc::downgrade(hub), router)?;
         }
-        let outside = settings.reach.from_outside();
         let stun = settings.stun.clone();
         let _ = hub.reach.settings.set(settings);
-        if outside {
-            keep_outside(Arc::downgrade(hub), stun)?;
-            knock_for_punches(Arc::downgrade(hub), portal)?;
-        }
+        keep_outside(Arc::downgrade(hub), stun)?;
+        knock_for_punches(Arc::downgrade(hub), portal)?;
         Ok(())
     }
 }
@@ -191,8 +209,8 @@ fn keep_forward(weak: Weak<Hub>, router: RouterPort) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Asks the STUN servers where the router puts the server's socket outside, every
-/// [`OUTSIDE_EVERY`], until the server is gone.
+/// Asks the STUN servers (the first [`STEADY_CHECKS`], one after the other) where the router
+/// puts the server's socket outside, every [`OUTSIDE_EVERY`], until the server is gone.
 fn keep_outside(weak: Weak<Hub>, stun: Vec<String>) -> std::io::Result<()> {
     let names: Vec<String> = if stun.is_empty() {
         romevi_link::punch::DEFAULT_STUN
@@ -208,11 +226,21 @@ fn keep_outside(weak: Weak<Hub>, stun: Vec<String>) -> std::io::Result<()> {
             let mut failed_before = false;
             loop {
                 let Some(hub) = weak.upgrade() else { break };
-                let servers = romevi_link::punch::resolve(&names);
-                let seen = hub
-                    .endpoint
-                    .outside(&servers, Instant::now() + OUTSIDE_WITHIN);
-                note_outside(&hub, seen, &mut failed_before);
+                let asked = names.len().min(STEADY_CHECKS);
+                let seen: Vec<SocketAddr> = names
+                    .iter()
+                    .take(asked)
+                    .filter_map(|name| {
+                        let servers = romevi_link::punch::resolve(std::slice::from_ref(name));
+                        let deadline = Instant::now() + OUTSIDE_WITHIN;
+                        hub.endpoint.outside(&servers, deadline).ok()
+                    })
+                    .collect();
+                note_outside(
+                    &hub,
+                    Outside::from_answers(&seen, asked),
+                    &mut failed_before,
+                );
                 drop(hub);
                 thread::sleep(OUTSIDE_EVERY);
             }
@@ -221,33 +249,39 @@ fn keep_outside(weak: Weak<Hub>, stun: Vec<String>) -> std::io::Result<()> {
 }
 
 /// Keeps what STUN said, telling the log when it changes or first fails.
-fn note_outside(hub: &Hub, seen: std::io::Result<SocketAddr>, failed_before: &mut bool) {
-    match seen {
-        Ok(address) => {
-            *failed_before = false;
-            let mut outside = hub.reach.outside.write().unwrap_or_else(|e| e.into_inner());
-            if *outside != Some(address) {
-                info!(
-                    "reach",
-                    "outside, players by invite reach this server at {address}"
-                );
-                *outside = Some(address);
-            }
+fn note_outside(hub: &Hub, seen: Option<Outside>, failed_before: &mut bool) {
+    let Some(seen) = seen else {
+        if !*failed_before {
+            warn!(
+                "reach",
+                "no STUN server answered; players get in only if the port is forwarded"
+            );
         }
-        Err(error) => {
-            if !*failed_before {
-                warn!(
-                    "reach",
-                    "no STUN server answered ({error}); players by invite may not get through"
-                );
-            }
-            *failed_before = true;
-        }
+        *failed_before = true;
+        return;
+    };
+    *failed_before = false;
+    let mut outside = hub.reach.outside.write().unwrap_or_else(|e| e.into_inner());
+    if *outside == Some(seen) {
+        return;
+    }
+    *outside = Some(seen);
+    if seen.steady {
+        info!(
+            "reach",
+            "outside at {}: players from the server list get through the router", seen.address
+        );
+    } else {
+        warn!(
+            "reach",
+            "the router shows this server at another port to each address ({}): players get in only if the port is forwarded (by hand, or sv_upnp on)",
+            seen.address
+        );
     }
 }
 
-/// Waits on the portal for players joining by invite and knocks on each one's address, until
-/// the server is gone.
+/// Waits on the portal for players joining through the router and knocks on each one's
+/// address, until the server is gone.
 fn knock_for_punches(weak: Weak<Hub>, portal: Arc<Portal>) -> std::io::Result<()> {
     thread::Builder::new()
         .name("romevi-punches".into())
@@ -274,51 +308,13 @@ pub(crate) fn knock(hub: &Hub, addresses: &[SocketAddr]) {
         for _ in 0..KNOCKS {
             let _ = hub.endpoint.knock(*address);
         }
-        debug!("reach", "knocked for a player joining by invite");
+        debug!("reach", "knocked for a player joining through the router");
     }
 }
 
 impl Hub {
-    /// A new invite code for `hours`, from the portal; why not, in words for the console.
-    pub(crate) fn invite(&self, hours: u32) -> Result<Invite, String> {
-        self.invites_open()?
-            .create_invite(hours)
-            .map_err(|error| error.to_string())
-    }
-
-    /// Ends every invite code at once: how many were live.
-    pub(crate) fn uninvite(&self) -> Result<u64, String> {
-        self.invites_open()?
-            .revoke_invites()
-            .map_err(|error| error.to_string())
-    }
-
-    /// The portal, when invites are open on this server.
-    fn invites_open(&self) -> Result<&Arc<Portal>, String> {
-        let home = self
-            .reach
-            .settings
-            .get()
-            .is_some_and(|settings| !settings.reach.from_outside());
-        if home {
-            return Err(
-                "sv_reach is home: invites are off. Set sv_reach friends (or everyone) in server.cfg and restart"
-                    .into(),
-            );
-        }
-        self.reach
-            .portal
-            .get()
-            .ok_or_else(|| "the server is not on the portal yet".to_owned())
-    }
-
     /// One line about reaching the server, for `status` and `reach`.
     pub(crate) fn reach_line(&self) -> String {
-        let reach = self
-            .reach
-            .settings
-            .get()
-            .map_or("everyone", |settings| settings.reach.word());
         let lan = match self.reach.lan_port.get() {
             Some(Some(port)) => format!("home network on UDP {port}"),
             Some(None) => "home network: no free port".to_owned(),
@@ -335,9 +331,12 @@ impl Hub {
             .unwrap_or_else(|e| e.into_inner())
             .map_or_else(
                 || "outside unknown".to_owned(),
-                |address| format!("outside {address}"),
+                |outside| match outside.steady {
+                    true => format!("outside {} (punchable)", outside.address),
+                    false => format!("outside {} (the port changes)", outside.address),
+                },
             );
-        format!("{reach} · {lan} · {router} · {outside}")
+        format!("{lan} · {router} · {outside}")
     }
 }
 

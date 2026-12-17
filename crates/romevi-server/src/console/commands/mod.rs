@@ -114,8 +114,6 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             Err(why) => fail(&why),
         },
         "resources" => resources(shared),
-        "invite" => reach::invite(shared, args.first().copied()),
-        "uninvite" => reach::uninvite(shared),
         "reach" => reach::reach(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),
         "sv_maxclients" => slots(shared, args.first().copied()),

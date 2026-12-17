@@ -3,10 +3,7 @@
 
 //! What the home network hears, the knocks, and what the heartbeat and the console say.
 use super::*;
-use crate::{
-    ServerOptions,
-    net::reach::{Reach, ReachSettings},
-};
+use crate::ServerOptions;
 use std::net::UdpSocket;
 
 fn server() -> Server {
@@ -47,55 +44,41 @@ fn a_knock_leaves_from_the_server_s_own_socket() {
 }
 
 #[test]
-fn the_heartbeat_says_the_reach_and_the_port_outside_once_known() {
+fn the_heartbeat_says_the_port_outside_only_when_the_router_keeps_it() {
     let server = server();
     let hub = &server.shared;
-    assert_eq!(hub.reach.reached().reach, "everyone");
     assert_eq!(hub.reach.reached().outside_port, None);
-    hub.reach
-        .settings
-        .set(ReachSettings {
-            reach: Reach::Friends,
-            ..ReachSettings::default()
-        })
-        .unwrap();
+    let outside: SocketAddr = "203.0.113.4:61000".parse().unwrap();
     let mut failed_before = false;
     note_outside(
         hub,
-        Ok("203.0.113.4:61000".parse().unwrap()),
+        Outside::from_answers(&[outside, outside], 2),
         &mut failed_before,
     );
-    let reached = hub.reach.reached();
-    assert_eq!(reached.reach, "friends");
-    assert_eq!(reached.outside_port, Some(61000));
-    // A failed question keeps what was known.
-    note_outside(
-        hub,
-        Err(std::io::ErrorKind::TimedOut.into()),
-        &mut failed_before,
-    );
-    assert!(failed_before);
     assert_eq!(hub.reach.reached().outside_port, Some(61000));
     assert_eq!(
         hub.reach_line(),
-        "friends · home network off · UPnP off · outside 203.0.113.4:61000"
+        "home network off · UPnP off · outside 203.0.113.4:61000 (punchable)"
     );
+    // No answer keeps what was known.
+    note_outside(hub, Outside::from_answers(&[], 2), &mut failed_before);
+    assert!(failed_before);
+    assert_eq!(hub.reach.reached().outside_port, Some(61000));
+    // Another port to each STUN server: the router cannot be punched through.
+    let elsewhere: SocketAddr = "203.0.113.4:61007".parse().unwrap();
+    note_outside(
+        hub,
+        Outside::from_answers(&[outside, elsewhere], 2),
+        &mut failed_before,
+    );
+    assert_eq!(hub.reach.reached().outside_port, None);
+    assert!(hub.reach_line().ends_with("(the port changes)"));
 }
 
 #[test]
-fn invites_are_off_at_home_and_need_the_portal() {
-    let server = server();
-    let hub = &server.shared;
-    assert_eq!(
-        hub.invite(24).unwrap_err(),
-        "the server is not on the portal yet"
-    );
-    hub.reach
-        .settings
-        .set(ReachSettings {
-            reach: Reach::Home,
-            ..ReachSettings::default()
-        })
-        .unwrap();
-    assert!(hub.uninvite().unwrap_err().starts_with("sv_reach is home"));
+fn only_every_asked_stun_server_seeing_one_port_is_steady() {
+    let outside: SocketAddr = "203.0.113.4:61000".parse().unwrap();
+    assert!(Outside::from_answers(&[outside], 1).unwrap().steady);
+    assert!(!Outside::from_answers(&[outside], 2).unwrap().steady);
+    assert!(Outside::from_answers(&[], 2).is_none());
 }

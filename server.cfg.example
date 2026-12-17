@@ -21,6 +21,13 @@ set license_key ""
 # your firewall and router.
 endpoint_add_udp "127.0.0.1:46060"
 
+# Ask your router to forward the port above by itself (UPnP). Off unless you turn it on.
+# set sv_upnp on
+
+# The STUN servers that tell the server its address outside your router, so players get in
+# even when no port is forwarded (most home routers). Two public ones when this is left out.
+# set sv_stun "stun.cloudflare.com:3478 stun.l.google.com:19302"
+
 # --- Players ----------------------------------------------------------------------------
 
 # Player slots, 2 to 128. Your license's plan may allow fewer.

@@ -33,18 +33,14 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
 
 **Keep the launcher open.** It holds your connection to ROME VI. Closing it leaves the server.
 
-## Join with a code
+## Servers behind a router
 
-A server's owner can give you an invite code, such as `K7QM-3XRD-9WTC`. In **SERVERS**, press
-**Join with a code**, type it (dashes and case don't matter) and press **Join**. The code works
-for the time its owner chose (a day unless they said otherwise); a code that is wrong, expired
-or ended says "This code does not work".
-
-A code also gets you onto a server whose owner has not opened a port: the ROME VI portal tells
-the server where your game is, the server lets you in through its router, and your game
-connects. This needs your launcher signed in. Your address goes only to that server, when you
-join it. It works with most home networks; if it says "Could not reach the server", the
-server's router (or your mobile network) does not allow it, and the owner has to open the port.
+Some servers in the list run on a PC whose owner has not opened a port. Joining one works the
+same: the ROME VI portal tells the server where your game is, the server lets you in through its
+router, and your game connects. This needs your launcher signed in, and your address goes only
+to that server, when you join it. It works with most home networks; if it says "Could not reach
+the server", your own network (some mobile networks do this) does not allow it, and the owner
+has to open the port.
 
 ## On this network
 
@@ -77,8 +73,7 @@ not on the server.
 | Message | What to do |
 | --- | --- |
 | Could not reach the server at … It may be off, or its UDP port is not open to the internet. Some networks block UDP. | The server is not running, or its owner has not opened its port. If other servers fail the same way, your network may block UDP (some workplaces, schools, hotels and public Wi-Fi do): try another network |
-| This code does not work. | The invite code is wrong, has expired, or its owner ended it, or the server is not running. Ask the owner for a new one |
-| Too many tries. Wait a minute. | Codes can be tried a few times a minute. Wait, and check the code |
+| Too many tries. Wait a minute. | You joined servers behind a router many times in a minute. Wait, then join again |
 | This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner. | The game checks every server it joins against the ROME VI portal, and this one did not match, so nothing was sent to it. If the server just moved, it matches again within a minute |
 | Update the ROME VI launcher to join this server. | Your launcher is too old to join this server. Update it (**Settings › General › Updates**, **Update and restart**), then join again |
 | the server is full | Try again later, or another server |

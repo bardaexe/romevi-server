@@ -91,7 +91,7 @@ pub const TOPICS: [(&str, &str); 12] = [
     ("setting", "settings and variables changed"),
     (
         "reach",
-        "the home network's answers, the router's forward, invites and punches",
+        "the home network's answers, the router's forward, the address outside and punches",
     ),
     (
         "money",

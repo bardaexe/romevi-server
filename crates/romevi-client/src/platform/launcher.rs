@@ -234,7 +234,7 @@ pub struct Joined {
     /// that proves it. An older launcher sends none.
     #[serde(default)]
     pub key: Option<String>,
-    /// The server is behind a router that forwards no port (a player joining by invite code):
+    /// The server is behind a router that forwards no port (the portal lists it as punchable):
     /// the game punches through it ([`romevi_link::punch`]), asking these STUN servers. An
     /// older launcher sends none, and the game connects as always.
     #[serde(default)]

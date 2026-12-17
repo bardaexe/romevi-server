@@ -55,7 +55,6 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         port: listen.port(),
         max_players: settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS),
         key: server_key.to_string(),
-        reach: reach.reach.word().to_owned(),
     };
     let (router, lease, report) = forward_and_lease(&license, report, reach.upnp)?;
     let capacity = report.max_players;

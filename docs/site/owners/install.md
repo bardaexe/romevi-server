@@ -121,8 +121,8 @@ The port is yours to choose.
 - Players on your own PC or home network always find the server in their launcher, under
   **On this network**.
 - `set sv_upnp on` asks your router to forward the port by itself (UPnP), if the router allows it.
-- `set sv_reach friends` and `invite` on the console give friends a code to join with, even when
-  no port is forwarded: the portal introduces their game and your server, and both send first.
+- Even with no port forwarded, most home routers let players in from the server list: the
+  portal introduces their game and your server, and your server sends first (hole punching).
 
 ## 5. Start the server
 

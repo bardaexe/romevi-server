@@ -18,7 +18,7 @@ mod reach;
 pub use assets::load_assets;
 pub use client::{AssignedAsset, Portal, PortalError, Reached, Report};
 pub use lease::{Lease, open_lease};
-pub use reach::{Invite, MAX_INVITE_HOURS, PUNCH_WAIT};
+pub use reach::PUNCH_WAIT;
 
 #[cfg(test)]
 mod tests;

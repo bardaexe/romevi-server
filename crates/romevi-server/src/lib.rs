@@ -37,4 +37,4 @@ pub mod store;
 mod world;
 pub use app::reach::{RouterPort, forward_port};
 pub use app::server::{Closer, Server, ServerOptions};
-pub use net::reach::{Reach, ReachSettings};
+pub use net::reach::ReachSettings;
