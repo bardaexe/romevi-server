@@ -6,7 +6,7 @@
 use crate::{
     app::{Hub, Requester},
     net::connection::{Link, keep_gap, refusal},
-    resources::{AssetPace, AssetRules},
+    resources::service::{AssetPace, AssetRules},
 };
 use romevi_session::{Duplex, Error, VERSION, Wire};
 use std::{

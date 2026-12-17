@@ -24,8 +24,8 @@ mod player_list_tests;
 pub(crate) use host::Outgoing;
 mod probe;
 pub(crate) use probe::{surface, try_resources};
-mod service;
-pub(crate) use service::{AssetPace, AssetRules, Service};
+pub(crate) mod service;
+pub(crate) use service::Service;
 mod start;
 #[cfg(test)]
 mod streams_tests;
