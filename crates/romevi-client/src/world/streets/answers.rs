@@ -12,6 +12,7 @@ use romevi_session::{DRIVER, PlayerId};
 use serde_json::json;
 
 use crate::game::local::Reading;
+use crate::game::native;
 use crate::game::{Game, entity as handle};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
 use crate::world::registry;
@@ -104,7 +105,7 @@ pub(super) fn drive(
             && let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
         {
             game.run(
-                "TASK_VEHICLE_DRIVE_WANDER",
+                native!("TASK_VEHICLE_DRIVE_WANDER"),
                 &[
                     handle(ped),
                     handle(vehicle),
@@ -155,7 +156,7 @@ pub(super) fn dealt(
     for (id, ped, _) in registry::peds() {
         if listed.get(&id).is_some_and(|shared| shared.street)
             && game.bool(
-                "HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY",
+                native!("HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY"),
                 &[handle(ped), reading.ped.clone(), json!(true), json!(false)],
             )
         {

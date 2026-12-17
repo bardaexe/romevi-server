@@ -178,6 +178,14 @@ Each exception is written in `scripts/layers/romevi-client.toml` with its reason
 means changing which side calls which, a change of behaviour, so they stay until such a change is
 made for its own sake.
 
+The framework's own calls name their native with `native!("NAME")` (`game/natives/named.rs`):
+each call site keeps the table's entry in a `static` of its own, found on its first call, so a
+call in the frame does not search the table by name. Names that come from scripts are searched on
+every call; so are the plain names of the ported GPL files, which are not edited. A test reads
+every `native!` from the source and checks that each is in the table and gives the entry a search
+by name gives (`game/natives/named_tests.rs`), and the native-call pin reads `native!("NAME")` as
+`"NAME"`.
+
 `std::env::var` is read only in `platform/settings.rs`, `platform/launcher.rs` and `attach/`. The
 order of the per-frame steps (streets before vehicles before peds before objects before others;
 hits before the ordered fight and blasts) is behaviour: it lives in `frame/schedule.rs` alone and
@@ -767,3 +775,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-session/src/resource/ui.rs` (`MAX_LABEL`, `MAX_HOST`, `HTTPS_PORT`, `check_site`, `site_allows`) | `romevi-session/src/nui/sites.rs` |
 | `romevi-session/src/resource/ui.rs` (tests) | `romevi-session/src/nui/tests.rs` |
 | `romevi-server/src/resources/catalog/files.rs` (`load_ui`) | the same file, `load_page` (crate-private) |
+| `romevi-client`: `Game::{call, run, bool, int, float, vector, entity, raw}(name: &'static str, ..)`, `game::natives::run(image, name: &str, ..)`, a native found by name on every call | the same methods over `impl NativeName`: `native!("NAME")` (a `&'static NamedNative`, found once per call site) or a plain `&'static str` (searched every call, as the GPL files write it); `combat::blasts::explosion_args` and `world::spawn`'s `steps`, `select` give `&'static NamedNative` |

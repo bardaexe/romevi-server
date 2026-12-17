@@ -11,7 +11,7 @@ use romevi_game::map::{Applied, Patch};
 use romevi_session::features::Features;
 use serde_json::json;
 
-use crate::game::Game;
+use crate::game::{Game, native};
 
 use super::fog::{Reveal, fog_due, fog_of_war};
 use super::holds::HOLDS;
@@ -163,7 +163,7 @@ fn check_entry(game: &Game, done: &mut Done, features: &Features, now: Instant) 
 /// The radar's own fog flag, set when due ([`fog_due`]) and logged when it changes.
 fn radar_flag(game: &Game, done: &mut Done, revealed: bool, now: Instant) {
     if let Some(hidden) = fog_due(done, revealed, now) {
-        if game.run("SET_MINIMAP_HIDE_FOW", &[json!(hidden)]) {
+        if game.run(native!("SET_MINIMAP_HIDE_FOW"), &[json!(hidden)]) {
             if done.fog != Some(hidden) {
                 tracing::info!(
                     "map: radar fog flag {} (map_revealed {})",

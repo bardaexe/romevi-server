@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::stand_in::{REMAKE_FRAMES, StandIn, leave_car};
 use crate::game::making::{Body, step};
 use crate::game::motion::{Move, distance, put, vector, walk};
+use crate::game::native;
 use crate::game::{Game, entity};
 
 /// A passenger sits in a driver's copy whose vehicle is this near its own seat.
@@ -102,17 +103,20 @@ fn seat_driver(
             let vehicle = entity(guid);
             if stand_in.seated != Some((guid, DRIVER)) {
                 game.run(
-                    "SET_ENTITY_AS_MISSION_ENTITY",
+                    native!("SET_ENTITY_AS_MISSION_ENTITY"),
                     &[vehicle.clone(), json!(true), json!(true)],
                 );
                 game.run(
-                    "SET_PED_INTO_VEHICLE",
+                    native!("SET_PED_INTO_VEHICLE"),
                     &[ped.clone(), vehicle.clone(), json!(DRIVER)],
                 );
                 stand_in.seated = Some((guid, DRIVER));
             }
             put(game, &vehicle, ride.position, heading);
-            game.run("SET_ENTITY_VELOCITY", &[vehicle, vector(ride.velocity)]);
+            game.run(
+                native!("SET_ENTITY_VELOCITY"),
+                &[vehicle, vector(ride.velocity)],
+            );
             stand_in.told = "drive its car";
         }
         // Until its copy is made the driver stands where the vehicle is.
@@ -139,7 +143,7 @@ fn ride_along(
     match copy {
         Some(guid) if stand_in.seated != Some((guid, ride.seat)) => {
             game.run(
-                "SET_PED_INTO_VEHICLE",
+                native!("SET_PED_INTO_VEHICLE"),
                 &[ped.clone(), entity(guid), json!(ride.seat)],
             );
             stand_in.seated = Some((guid, ride.seat));
@@ -159,7 +163,7 @@ fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform) {
     leave_car(game, stand_in);
     if stand_in.seated.take().is_some() {
         game.run(
-            "CLEAR_PED_TASKS_IMMEDIATELY",
+            native!("CLEAR_PED_TASKS_IMMEDIATELY"),
             &[ped.clone(), json!(false), json!(false)],
         );
         stand_in.tasked = None;
@@ -173,7 +177,7 @@ fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform) {
     }
     let jumping = pose.action().has(action::JUMPING);
     if jumping && !stand_in.jumping {
-        game.run("TASK_JUMP", &[ped.clone(), json!(false)]);
+        game.run(native!("TASK_JUMP"), &[ped.clone(), json!(false)]);
     }
     stand_in.jumping = jumping;
     if let Some(told) = walk(game, ped, &mut stand_in.tasked, pose) {

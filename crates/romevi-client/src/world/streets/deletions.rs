@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use crate::game::Game;
+use crate::game::{Game, native};
 
 use super::state::{Deleting, Streets, handle_value};
 use super::tick::{Census, Framework};
@@ -97,7 +97,7 @@ pub(super) fn check_deletions(
             Next::Again => {
                 let entity = handle_value(one.guid);
                 game.run(
-                    "SET_ENTITY_AS_MISSION_ENTITY",
+                    native!("SET_ENTITY_AS_MISSION_ENTITY"),
                     &[entity, json!(true), json!(true)],
                 );
                 game.delete(one.guid);

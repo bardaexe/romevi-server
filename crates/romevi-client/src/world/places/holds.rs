@@ -12,6 +12,8 @@ use romevi_game::image::Image;
 use romevi_game::script;
 use romevi_session::features::Features;
 
+use crate::game::native;
+use crate::game::natives::run;
 use crate::platform::session::Session;
 use serde_json::json;
 
@@ -267,11 +269,9 @@ pub(crate) unsafe fn holds(image: &Image) {
         let Some(thread) = lookup(holder.thread) else {
             continue;
         };
-        let outcome = unsafe {
-            script::within(image, &thread, || {
-                crate::game::natives::run(image, HOLD, &[json!(holder.category), json!(false)])
-            })
-        };
+        let release = [json!(holder.category), json!(false)];
+        let outcome =
+            unsafe { script::within(image, &thread, || run(image, native!(HOLD), &release)) };
         match outcome {
             Ok(Ok(_)) => released.push(holder.category),
             Ok(Err(why)) => {

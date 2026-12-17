@@ -13,6 +13,7 @@ use romevi_session::entity::{self, EntityId, PackedBody, Report, status};
 use serde_json::{Value, json};
 
 use crate::game::local::Reading;
+use crate::game::native;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
@@ -206,12 +207,12 @@ fn simulate_or_follow(
 ) {
     if copy.simulating != Some(simulating) {
         game.run(
-            "SET_ENTITY_AS_MISSION_ENTITY",
+            native!("SET_ENTITY_AS_MISSION_ENTITY"),
             &[vehicle.clone(), json!(true), json!(true)],
         );
         // This game's own to drive and damage, or a copy only the server moves.
         game.run(
-            "SET_ENTITY_INVINCIBLE",
+            native!("SET_ENTITY_INVINCIBLE"),
             &[vehicle.clone(), json!(!simulating)],
         );
         if copy.simulating.is_some() {
@@ -272,7 +273,7 @@ fn seat_riders(
         };
         if seated.get(player) != Some(&(guid, *seat)) {
             game.run(
-                "SET_PED_INTO_VEHICLE",
+                native!("SET_PED_INTO_VEHICLE"),
                 &[handle(stand_in), vehicle.clone(), json!(seat)],
             );
         }
@@ -412,7 +413,7 @@ fn seat_answered(
     match copy.filter(|copy| inside == Some(*copy)) {
         Some(copy) => {
             game.run(
-                "TASK_LEAVE_VEHICLE",
+                native!("TASK_LEAVE_VEHICLE"),
                 &[
                     ped.clone(),
                     handle(copy),
@@ -425,7 +426,7 @@ fn seat_answered(
         }
         None => {
             game.run(
-                "CLEAR_PED_TASKS",
+                native!("CLEAR_PED_TASKS"),
                 &[ped.clone(), json!(false), json!(false)],
             );
         }
@@ -451,14 +452,14 @@ fn put_in_seat(
     match seat {
         Some(seat) => {
             game.run(
-                "SET_PED_INTO_VEHICLE",
+                native!("SET_PED_INTO_VEHICLE"),
                 &[ped.clone(), handle(copy), json!(seat)],
             );
             record(decision::SEAT_ORDERED, entity, f32::from(seat), 0);
         }
         None => {
             game.run(
-                "TASK_LEAVE_VEHICLE",
+                native!("TASK_LEAVE_VEHICLE"),
                 &[
                     ped.clone(),
                     handle(copy),

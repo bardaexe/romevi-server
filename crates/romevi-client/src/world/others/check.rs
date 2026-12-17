@@ -12,6 +12,7 @@ use serde_json::json;
 use super::stand_in::StandIn;
 use super::tick::Seen;
 use crate::game::motion::distance;
+use crate::game::native;
 use crate::game::{Game, entity};
 
 /// The first check line of a stand-in comes this long after it is made, then every
@@ -118,18 +119,18 @@ pub(super) fn check(
     let census = crate::game::census::check(game, population, &ped, &stand_in.name(player));
     let readings = Readings {
         wanted: pose.position(),
-        at: game.vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)]),
+        at: game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)]),
         me: seen.me,
         valid: game.valid(guid),
         census,
-        mission: game.bool("IS_ENTITY_A_MISSION_ENTITY", one),
-        visible: game.bool("IS_ENTITY_VISIBLE", one),
-        on_screen: game.bool("IS_ENTITY_ON_SCREEN", one),
-        alpha: game.int("GET_ENTITY_ALPHA", one),
-        health: game.int("GET_ENTITY_HEALTH", one),
+        mission: game.bool(native!("IS_ENTITY_A_MISSION_ENTITY"), one),
+        visible: game.bool(native!("IS_ENTITY_VISIBLE"), one),
+        on_screen: game.bool(native!("IS_ENTITY_ON_SCREEN"), one),
+        alpha: game.int(native!("GET_ENTITY_ALPHA"), one),
+        health: game.int(native!("GET_ENTITY_HEALTH"), one),
         // A hash: its 32 bits, however the native's int came back.
         outfit: game
-            .int("_GET_EQUIPPED_OUTFIT_FOR_PED", one)
+            .int(native!("_GET_EQUIPPED_OUTFIT_FOR_PED"), one)
             .map(|outfit| outfit as u32),
         told: stand_in.told,
         age: (seen.age)(player),

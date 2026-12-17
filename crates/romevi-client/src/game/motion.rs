@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use romevi_session::{Action, Gait, Transform, action};
 use serde_json::{Value, json};
 
-use crate::game::Game;
+use crate::game::{Game, native};
 
 /// Farther than this from where it should be, a stand-in is put there.
 pub(crate) const SNAP_DISTANCE: f32 = 3.0;
@@ -95,7 +95,7 @@ pub(crate) fn vector(v: [f32; 3]) -> Value {
 
 pub(crate) fn put(game: &Game, entity: &Value, at: [f32; 3], heading: f32) {
     game.run(
-        "SET_ENTITY_COORDS_NO_OFFSET",
+        native!("SET_ENTITY_COORDS_NO_OFFSET"),
         &[
             entity.clone(),
             vector(at),
@@ -105,7 +105,10 @@ pub(crate) fn put(game: &Game, entity: &Value, at: [f32; 3], heading: f32) {
             json!(0.0),
         ],
     );
-    game.run("SET_ENTITY_HEADING", &[entity.clone(), json!(heading)]);
+    game.run(
+        native!("SET_ENTITY_HEADING"),
+        &[entity.clone(), json!(heading)],
+    );
 }
 
 /// Move a ped this game does not simulate toward `pose` the way a stand-in on foot is moved:
@@ -120,7 +123,7 @@ pub(crate) fn walk(
     pose: &Transform,
 ) -> Option<&'static str> {
     let current = game
-        .vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)])
+        .vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])
         .unwrap_or([f32::MAX; 3]);
     let since = tasked.map(|at| at.elapsed());
     let told = plan(current, pose, since);
@@ -131,12 +134,15 @@ pub(crate) fn walk(
             *tasked = None;
         }
         Move::Face { heading } => {
-            game.run("SET_ENTITY_HEADING", &[ped.clone(), json!(heading)]);
+            game.run(
+                native!("SET_ENTITY_HEADING"),
+                &[ped.clone(), json!(heading)],
+            );
             *tasked = Some(Instant::now());
         }
         Move::Walk { to, speed, heading } => {
             game.run(
-                "TASK_GO_STRAIGHT_TO_COORD",
+                native!("TASK_GO_STRAIGHT_TO_COORD"),
                 &[
                     ped.clone(),
                     json!(to[0]),
@@ -155,7 +161,7 @@ pub(crate) fn walk(
         }
         Move::Aim { to, at } => {
             game.run(
-                "TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD",
+                native!("TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD"),
                 &[
                     ped.clone(),
                     vector(*to),

@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::game::local::ROTATION_ORDER;
 use crate::game::motion;
+use crate::game::native;
 use crate::game::{Game, entity as handle};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
@@ -87,15 +88,18 @@ pub(super) fn record(decision: u16, id: EntityId, value: f32, code: u32) {
 /// A prop's state as the game has it.
 pub(super) fn state(game: &Game, object: &Value) -> Option<State> {
     let state = State {
-        position: game.vector("GET_ENTITY_COORDS", &[object.clone(), json!(true)])?,
+        position: game.vector(native!("GET_ENTITY_COORDS"), &[object.clone(), json!(true)])?,
         rotation: game
             .vector(
-                "GET_ENTITY_ROTATION",
+                native!("GET_ENTITY_ROTATION"),
                 &[object.clone(), json!(ROTATION_ORDER)],
             )
             .unwrap_or_default(),
         velocity: game
-            .vector("GET_ENTITY_SPEED_VECTOR", &[object.clone(), json!(false)])
+            .vector(
+                native!("GET_ENTITY_SPEED_VECTOR"),
+                &[object.clone(), json!(false)],
+            )
             .unwrap_or_default(),
         engine: 0.0,
         body: 0.0,
@@ -123,7 +127,7 @@ pub(super) fn create(game: &Game, model: u64, position: [f32; 3]) -> Body {
 pub(super) fn made(game: &Game, guid: u128, position: [f32; 3], heading: f32) {
     let object = handle(guid);
     game.run(
-        "SET_ENTITY_AS_MISSION_ENTITY",
+        native!("SET_ENTITY_AS_MISSION_ENTITY"),
         &[object.clone(), json!(true), json!(true)],
     );
     motion::put(game, &object, position, heading);
@@ -148,7 +152,10 @@ pub(super) fn apply(
                     return false;
                 };
                 let locked = detail.flags & object_flag::LOCKED != 0;
-                game.run("_SET_DOOR_LOCK_STATE", &[door, json!(i32::from(locked))]);
+                game.run(
+                    native!("_SET_DOOR_LOCK_STATE"),
+                    &[door, json!(i32::from(locked))],
+                );
                 record(decision::DOOR_STATE, id, if locked { 1.0 } else { 0.0 }, 0);
             }
         }
@@ -156,13 +163,19 @@ pub(super) fn apply(
             let object = handle(guid);
             if changed(object_flag::FROZEN) {
                 let frozen = detail.flags & object_flag::FROZEN != 0;
-                game.run("FREEZE_ENTITY_POSITION", &[object.clone(), json!(frozen)]);
+                game.run(
+                    native!("FREEZE_ENTITY_POSITION"),
+                    &[object.clone(), json!(frozen)],
+                );
             }
             if changed(object_flag::HIDDEN) {
                 let shown = detail.flags & object_flag::HIDDEN == 0;
-                game.run("SET_ENTITY_VISIBLE", &[object.clone(), json!(shown)]);
                 game.run(
-                    "SET_ENTITY_COLLISION",
+                    native!("SET_ENTITY_VISIBLE"),
+                    &[object.clone(), json!(shown)],
+                );
+                game.run(
+                    native!("SET_ENTITY_COLLISION"),
                     &[object, json!(shown), json!(shown), json!(true)],
                 );
             }

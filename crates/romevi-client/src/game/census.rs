@@ -26,8 +26,8 @@ use romevi_game::image::Image;
 use romevi_game::pools::{self, Census, PED, Untrusted, VEHICLE};
 use serde_json::json;
 
-use crate::game::Game;
 use crate::game::local::Reading;
+use crate::game::{Game, native};
 
 /// How often the pools are read.
 pub(crate) const LOOK_EVERY: Duration = Duration::from_millis(250);
@@ -236,7 +236,7 @@ pub(crate) fn check(
         .into_iter()
         .filter_map(|census| census.as_ref().ok())
         .find_map(|census| census.at(address).map(|found| (census.kind, *found)));
-    let native = game.vector("GET_ENTITY_COORDS", &[value.clone(), json!(false)]);
+    let native = game.vector(native!("GET_ENTITY_COORDS"), &[value.clone(), json!(false)]);
     match (found, native) {
         (Some((kind, found)), Some(native)) => {
             let apart = distance(found.position, native);
@@ -281,7 +281,7 @@ fn seat_check(game: &Game, population: &Population, vehicle: &serde_json::Value)
     });
     let from_native = game
         .entity(
-            "GET_PED_IN_VEHICLE_SEAT",
+            native!("GET_PED_IN_VEHICLE_SEAT"),
             &[vehicle.clone(), json!(romevi_session::DRIVER)],
         )
         .and_then(|ped| guid(&ped))

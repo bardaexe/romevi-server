@@ -21,6 +21,7 @@ use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use serde_json::Value;
 
+use crate::game::native;
 use crate::game::natives::run;
 use crate::world::registry;
 
@@ -302,7 +303,7 @@ pub(crate) unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
     let id = romevi_session::PlayerId::new(player);
     if Some(id) == me() {
         // SAFETY: the caller's promise.
-        let ped = unsafe { run(image, "PLAYER_PED_ID", &[]) }.ok()?;
+        let ped = unsafe { run(image, native!("PLAYER_PED_ID"), &[]) }.ok()?;
         let guid = ped.first()?.as_str()?;
         return u128::from_str_radix(guid, 16)
             .ok()

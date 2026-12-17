@@ -12,9 +12,9 @@ use romevi_session::PlayerId;
 use romevi_session::entity::{self, EntityId, Kind};
 use romevi_session::packet::ToServer;
 
-use crate::game::Game;
 use crate::game::census::Population;
 use crate::game::local::Reading;
+use crate::game::{Game, native};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
@@ -268,7 +268,7 @@ pub(super) fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
     values.extend(guid(&reading.ped));
     values.extend(reading.vehicle.as_ref().and_then(guid));
     values.extend(
-        game.entity("GET_PLAYERS_LAST_VEHICLE", &[])
+        game.entity(native!("GET_PLAYERS_LAST_VEHICLE"), &[])
             .as_ref()
             .and_then(guid),
     );

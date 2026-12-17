@@ -11,7 +11,7 @@ use romevi_session::entity::{self, EntityId, Kind};
 use romevi_session::packet::{Appearance, MAX_APPEARANCES, ToServer};
 use serde_json::{Value, json};
 
-use crate::game::Game;
+use crate::game::{Game, native};
 use crate::world::registry;
 
 use super::state::{Dressing, handle_value};
@@ -28,13 +28,13 @@ pub(super) fn appearance(game: &Game, kind: Kind, entity: &Value) -> Appearance 
         // The outfit is a hash: its 32 bits, however the native's int came back.
         Kind::Ped => Appearance {
             outfit: game
-                .int("_GET_EQUIPPED_OUTFIT_FOR_PED", one)
+                .int(native!("_GET_EQUIPPED_OUTFIT_FOR_PED"), one)
                 .map_or(0, |outfit| outfit as u32),
             dirt: None,
         },
         Kind::Vehicle => Appearance {
             outfit: 0,
-            dirt: game.float("GET_VEHICLE_DIRT_LEVEL", one),
+            dirt: game.float(native!("GET_VEHICLE_DIRT_LEVEL"), one),
         },
         Kind::Object => Appearance::default(),
     }
@@ -96,7 +96,7 @@ pub(super) fn put_on(
         Kind::Ped if appearance.outfit != 0 => {
             // The game takes only an outfit it knows, and says so.
             let worn = game.bool(
-                "_SET_PRESET_OUTFIT_FOR_PED",
+                native!("_SET_PRESET_OUTFIT_FOR_PED"),
                 &[entity, json!(appearance.outfit as i32)],
             );
             let (before_worn, before_refused) = (dressing.worn, dressing.refused);
@@ -117,7 +117,7 @@ pub(super) fn put_on(
         }
         Kind::Vehicle => {
             if let Some(dirt) = appearance.dirt {
-                game.run("SET_VEHICLE_DIRT_LEVEL", &[entity, json!(dirt)]);
+                game.run(native!("SET_VEHICLE_DIRT_LEVEL"), &[entity, json!(dirt)]);
             }
         }
         _ => {}

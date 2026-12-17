@@ -12,6 +12,7 @@ use romevi_session::{DRIVER, PlayerId};
 use serde_json::json;
 
 use crate::game::local::Reading;
+use crate::game::native;
 use crate::game::{Game, entity as handle};
 
 use super::body::state;
@@ -49,11 +50,11 @@ pub(super) fn seat(
         .zip(reading.ride.map(|ride| ride.seat));
     let entering = || {
         let vehicle = game.entity(
-            "GET_VEHICLE_PED_IS_ENTERING",
+            native!("GET_VEHICLE_PED_IS_ENTERING"),
             &[reading.ped.clone(), json!(false)],
         )?;
         let seat = game.int(
-            "GET_SEAT_PED_IS_TRYING_TO_ENTER",
+            native!("GET_SEAT_PED_IS_TRYING_TO_ENTER"),
             std::slice::from_ref(&reading.ped),
         )?;
         Some((guid(&vehicle)?, i8::try_from(seat).ok()?))
