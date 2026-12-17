@@ -126,7 +126,7 @@ mod os {
             std::ptr::copy_nonoverlapping(stub.as_ptr(), at, stub.len());
             if !kernel::protect(at, stub.len(), EXECUTE_READ) {
                 kernel::free(at);
-                return Err("could not protect the stub");
+                return Err("the stub could not be protected");
             }
         }
         kernel::flush(at, stub.len());
