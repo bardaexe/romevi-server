@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 12] = [
+pub const SWITCHES: [(&str, &str); 13] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -24,6 +24,10 @@ pub const SWITCHES: [(&str, &str); 12] = [
     ("ROMEVI_SHARED_WORLD_PEDS", "0"),
     // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`).
     (GAME_HOOKS, "0"),
+    // The hooks that show other players' bodies as their games drew them
+    // (`romevi_game::pose`); `0` leaves the game unpatched there, and stand-ins animate
+    // themselves.
+    (BODY_POSE_HOOKS, "1"),
     // Strict handle checks in the pages' sandbox (`romevi_nui::launch::Options::strict_handles`).
     (PAGES_STRICT_HANDLES, "1"),
     // The game's key prompts show the player's own keys (`crate::prompts`); `0` leaves the
@@ -36,6 +40,9 @@ pub const SWITCHES: [(&str, &str); 12] = [
 
 /// The switch that installs the game hooks. Off unless the launcher turns it on.
 pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";
+
+/// The switch that places the body pose hooks at attach. On unless the launcher turns it off.
+pub const BODY_POSE_HOOKS: &str = "ROMEVI_BODY_POSE_HOOKS";
 
 /// The switch that keeps strict handle checks on the page host (`romevi-nui.exe`): `1`, as its
 /// sandbox has them; `0` turns them off, for graphics drivers that crash the host with them.
@@ -211,6 +218,7 @@ mod tests {
             out[GAME_HOOKS], "0",
             "the game hooks are off unless turned on"
         );
+        assert_eq!(out[BODY_POSE_HOOKS], "1", "the body pose hooks are on");
         assert_eq!(
             out[PAGES_STRICT_HANDLES], "1",
             "the page host keeps strict handle checks unless turned off"

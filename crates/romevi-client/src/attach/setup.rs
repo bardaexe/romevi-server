@@ -65,6 +65,11 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     if settings::switch(settings::GAME_HOOKS) {
         crate::combat::hits::install(image);
     }
+    // The body pose hooks, unless the switch says no: they pass through until a server shares
+    // poses.
+    if settings::switch(settings::BODY_POSE_HOOKS) {
+        install_body_poses(image);
+    }
     // Started last, after every patch is placed and before the game's first frame.
     load_natives();
     tracing::info!(
@@ -73,6 +78,26 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         image.size
     );
     Ok(())
+}
+
+/// The body pose hooks placed, and what the runtime refused told.
+fn install_body_poses(image: &Image) {
+    let report = romevi_game::pose::install(image);
+    if report.poses() {
+        tracing::info!(
+            "body poses: hooks placed (clips {})",
+            if report.clips {
+                "read and held"
+            } else {
+                "not hooked"
+            }
+        );
+    } else {
+        tracing::warn!(
+            "body poses: the runtime refused {:?}: stand-ins animate themselves",
+            report.refused
+        );
+    }
 }
 
 /// The natives' table parsed now, on a thread of its own, so the game's first frame only reads

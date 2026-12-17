@@ -80,6 +80,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
             now: Instant::now(),
         },
     );
+    // Their bodies as their own games drew them, and this player's for theirs.
+    crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices.
     crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());

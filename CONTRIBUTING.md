@@ -6,7 +6,7 @@ Thank you for helping. Please read this page before opening a pull request.
 
 | Where you contribute | License of that part | Agreement needed |
 |---|---|---|
-| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/` (the key prompts), `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs` (the game's own UI for server resources) | GPL-3.0-or-later | Sign-off only (below). Your contribution is licensed under GPL-3.0-or-later, like the rest of those paths |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/` (the key prompts), `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs` (the game's own UI for server resources), `crates/romevi-game/src/pose/` (other players' bodies as their games drew them) | GPL-3.0-or-later | Sign-off only (below). Your contribution is licensed under GPL-3.0-or-later, like the rest of those paths |
 | Examples, script API definitions, `crates/romevi-abi/`, `docs/api/`, the editor extension (`tools/vscode/`) | MIT | Sign-off **and** the contributor agreement (so that code can move between parts) |
 | Native table and native pages (`crates/romevi-natives/data/natives.tsv`, `docs/natives/`) | CC BY 4.0 (generated: change the generator, not the table) | As the generator's part |
 | Everything else | ROME VI Source-Available License | Sign-off **and** the contributor agreement |

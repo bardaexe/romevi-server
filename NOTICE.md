@@ -20,13 +20,13 @@ a shipped package:
 | Path | License |
 |---|---|
 | Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
-| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs`, `crates/romevi-game/src/pose/` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
 | `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-natives/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
 | `crates/romevi-natives/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
 
 In the programs built from this repository: `romevi-server` and `romevi-lua.dll` hold no GPL
-code; `romevi-client.dll` (the framework) holds the GPL key-prompt code and the game's own UI for server
-resources listed above.
+code; `romevi-client.dll` (the framework) holds the GPL key-prompt code, the game's own UI for server
+resources and the body pose code listed above.
 
 ## ROME VI contributors
 
@@ -44,6 +44,7 @@ ported from another project names its source in its first lines.
 | **larp** and its contributors (the CNF build, https://github.com/roystonfernz21/CNF-larp-GTA-6, and upstream https://github.com/larpcity/larp), as VODKA carries it | VODKA v0.7.3 | `crates/larp-loader/src/callhook.rs` → `crates/romevi-game/src/callhook.rs`, the thunks byte for byte | GPL-3.0-or-later |
 | **Darner** by tyr0nsur (TrustNo1) and contributors, https://git.gtahub.st/TrustNo1/Darner | as VODKA took it | `crates/darner-game/src/prompts/font.rs` and the prompt hooks, by way of VODKA → `crates/romevi-client/src/prompts/font.rs` | GPL-3.0-or-later |
 | **SixM** by traidy2222, https://github.com/traidy2222/sixm | commit `ad3eeab` | `mods/sixm/src/game_notice.rs`, `game_prompt.rs`, `game_interaction.rs`, `list_menu.rs` → the game's own UI for server resources: the check of a function's first bytes, the HUD notices, the words of a button prompt and of a world interaction, and the list menu's lent labels (`crates/romevi-game/src/ui/`), and the natives' recipes for prompts, interactions and the list menu (`crates/romevi-client/src/gameui/mod.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **FasterMP** (formerly SixM) by traidy2222 and its contributors, https://github.com/traidy2222/FasterMP | commit `8bb87d7` | `mods/sixm/src/pose.rs` → other players' bodies as their games drew them: a ped's skeleton through its getter and its layout (its shape, its bones' parents, the rig's print, the pose data's slots), the local body read and its bones chosen by reach and motion, the bones the game drives learned from its own step, a stand-in's pose held over and blended, and the two entries where the pose is built, the driven bones' step and the compose (`crates/romevi-game/src/pose/skeleton.rs`, `sample.rs`, `bones.rs`, `target.rs`, `hooks.rs`, `math.rs`, `mod.rs`); `mods/sixm/src/pool.rs` → the skeleton getter's check and its call under the native lock (`crates/romevi-game/src/pose/mod.rs`); `mods/sixm/src/anim.rs` → the clips a body plays read from the game's evaluation of them, and a stand-in's clip held to its player's time (`crates/romevi-game/src/pose/clips.rs`). The wire format, the server's relay and the framework's use of them are written anew in ROME VI's own code. Changed as each file's header says | GPL-3.0-or-later |
 | **VISE** by letilav0, https://github.com/letilav0/VISE, as SixM carries it | as SixM took it | The addresses, record layouts and recipes behind the SixM files above → `crates/romevi-game/src/ui/` | MIT, Copyright (c) 2026 letilav0 |
 | **vise-skate** by xdyujx, https://github.com/xdyujx/vise-skate, as SixM carries it | as SixM took it | The list menu's natives' arguments and the labels it lends → `crates/romevi-game/src/ui/list_menu.rs` | MIT, Copyright (c) 2026 xdyujx |
 | **Sprint Indoors & Hotel Fast Travel** by Derksniff and contributors, https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel | 1.0.1, commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second → `crates/romevi-client/src/game/ped_flags.rs` (the ids) and `crates/romevi-client/src/world/indoors.rs` (the check). No code: what is taken is written anew in Rust | MIT, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |

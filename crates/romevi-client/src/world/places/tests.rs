@@ -22,7 +22,8 @@ fn features(revealed: bool, idle: bool) -> Features {
     Features::parse(&json!({
         "schema": 1, "revision": 1, "mapRevealed": revealed, "mapIdleEntry": idle,
         "places": {"gun_shops": true, "real_estate": false, "banks": true},
-        "activities": false, "worldEvents": false
+        "activities": false, "worldEvents": false,
+        "bodyPoses": true, "bodyPoseClips": false
     }))
     .unwrap()
 }
@@ -181,7 +182,8 @@ fn places(on: &[&str]) -> Features {
         .collect();
     Features::parse(&json!({
         "schema": 1, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": places, "activities": false, "worldEvents": false
+        "places": places, "activities": false, "worldEvents": false,
+        "bodyPoses": true, "bodyPoseClips": false
     }))
     .unwrap()
 }

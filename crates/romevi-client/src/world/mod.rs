@@ -13,6 +13,7 @@ use romevi_session::entity::Report;
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
 
+pub(crate) mod body_poses;
 pub(crate) mod indoors;
 pub(crate) mod objects;
 pub(crate) mod others;
@@ -59,7 +60,8 @@ pub(crate) fn reports() -> Vec<Report> {
 }
 
 /// A seat taken back starts outside the world again: everything the server ordered before is
-/// forgotten, the fight's, the game's UI's and the blasts' among it, in this order.
+/// forgotten, the fight's, the game's UI's, the blasts' and the body poses' among it, in this
+/// order.
 pub(crate) fn clear() {
     spawn::clear();
     crate::combat::fight::clear();
@@ -72,6 +74,7 @@ pub(crate) fn clear() {
     crate::platform::shared_world::clear();
     crate::platform::features::clear();
     places::clear();
+    body_poses::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

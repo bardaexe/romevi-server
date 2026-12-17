@@ -53,7 +53,8 @@ mod tests {
         json!({
             "schema": 1, "revision": 7, "mapRevealed": true, "mapIdleEntry": false,
             "places": {"gun_shops": true, "banks": false},
-            "activities": false, "worldEvents": true
+            "activities": false, "worldEvents": true,
+            "bodyPoses": true, "bodyPoseClips": false
         })
     }
 

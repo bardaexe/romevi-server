@@ -14,6 +14,7 @@ pub mod hooks;
 pub mod image;
 pub mod map;
 pub mod natives;
+pub mod pose;
 pub mod probe;
 pub mod prompts;
 pub mod script;
