@@ -13,7 +13,7 @@
 ---| 'invalid' # The amount is not one: negative, or not a whole number.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
----| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
+---| 'no-account' # The player joined without a portal account, so the server keeps no money and saves no data for them.
 ---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
 ---| 'not-yours' # Another resource made it, and only that one may change it.
@@ -27,6 +27,26 @@
 ---@field duration? integer Milliseconds; as long as the clip lasts if left out.
 ---@field flags? integer The game's animation flags, passed as they are.
 ---@field aiFlags? integer The game's flags for the animation task, passed as they are.
+
+---What `Area.CreateBox` takes about a box.
+---@class AreaBoxOptions
+---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.
+
+---What `Area.CreatePolygon` takes about a polygon.
+---@class AreaPolygonOptions
+---@field floor? number The lowest height in it, in metres; no floor when left out.
+---@field ceiling? number The highest height in it, in metres, not below the floor; no ceiling when left out.
+
+---What `area:GetShape` gives: the kind, and the numbers of that kind.
+---@class AreaShape
+---@field kind 'sphere'|'box'|'polygon' Which shape.
+---@field center Vector3? A sphere's or a box's middle.
+---@field radius number? A sphere's radius.
+---@field size Vector3? A box's sides.
+---@field heading number? A box's heading.
+---@field corners Vector2[]? A polygon's corners.
+---@field floor number? A polygon's floor; `-math.huge` when it has none.
+---@field ceiling number? A polygon's ceiling; `math.huge` when it has none.
 
 ---One `--option` of a command.
 ---@class CommandFlag
@@ -48,6 +68,14 @@
 ---@field optional? boolean
 ---@field choices? string[] The only words it takes: at most 32, each 1 to 32 letters, digits, `_` or `-`.
 ---@field help? string One line, at most 200 characters.
+
+---What `Player.OnDataChanged` hands over about one key.
+---@class DataChange
+---@field key string The key.
+---@field value any The value now; nil when it was cleared.
+---@field old any The value before; nil when there was none.
+---@field persisted boolean Whether the value now is saved for their account.
+---@field resource string The resource that changed it.
 
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
@@ -184,6 +212,10 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `player:SetData` takes about an entry.
+---@class PlayerDataOptions
+---@field persist? boolean Save it for their portal account, to come back when they join again. False when left out.
+
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
 ---@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
@@ -253,6 +285,241 @@
 ---@field weapon integer The weapon's 32-bit hash.
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
+
+---A resource's own place in the world (a sphere, a box, or a polygon between a floor and a ceiling) that tells it who comes in and goes out.
+---
+---The server checks every area against where it last accepted each player, each time the players
+---move, and the resource that made the area hears `Area.OnEntered` and `Area.OnLeft`. A player who
+---has no place in the world yet is in no area. A player who leaves the server is taken out of every
+---area without `Area.OnLeft` (`Player.OnLeft` tells it). Players already inside when an area is made
+---are heard entering at the next check. Areas count every routing bucket alike: check
+---`player:GetBucket()` in the hook where buckets matter.
+---
+---An area belongs to the resource that made it: another resource's are not in `Get` or `All`, and
+---its hooks hear only its own. It goes when `area:Delete()` is called or its resource stops. A
+---resource has at most 1,024. Nothing of it reaches the players' games.
+---
+---**Greet players who walk into the airport's car park**
+---```lua
+---local carPark = Area.CreateBox(Vector3(-1000.0, -2700.0, 20.0), Vector3(40.0, 60.0, 10.0))
+---
+---Area.OnEntered(function(area, player)
+---    if area == carPark then
+---        print(player.Name, 'drove into the car park')
+---    end
+---end)
+---```
+---
+---See: ref:hook/Area.OnEntered, ref:hook/Area.OnLeft
+---@class Area
+---@field Id integer Its id, among this resource's areas.
+local Area_methods = {}
+
+---Its shape, as it was made.
+---
+---**Print what kind of shape an area is and where**
+---```lua
+---local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+---local shape = zone:GetShape()
+---print(shape.kind, shape.center, shape.radius)
+---```
+---@return AreaShape
+function Area_methods:GetShape() end
+
+---Whether a place is inside it, its edge included.
+---
+---**Check whether a place is inside a zone**
+---```lua
+---local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+---print(zone:Contains(Vector3(-985.0, -2700.0, 20.0))) -- true: 5 m from the center
+---print(zone:Contains(Vector3(-970.0, -2700.0, 20.0))) -- false: 20 m away
+---```
+---@param position Vector3|table The place.
+---@return boolean # False once it was deleted.
+function Area_methods:Contains(position) end
+
+---The players in it at the last check, by id.
+---
+---**List who is in a zone every ten seconds**
+---```lua
+---local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 30.0)
+---
+---Timer.Every(10000, function()
+---    for _, player in ipairs(zone:GetPlayers()) do
+---        print(player.Name, 'is in the zone')
+---    end
+---end)
+---```
+---@return Player[] # Empty once it was deleted.
+function Area_methods:GetPlayers() end
+
+---Whether a player was in it at the last check.
+---
+---**Refuse a command outside the shop**
+---```lua
+---local shop = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 10.0)
+---
+---Command.Register('buy', function(player)
+---    if not player then return end
+---    if not shop:HasPlayer(player) then
+---        print(player.Name, 'is not in the shop')
+---        return
+---    end
+---    print(player.Name, 'bought something')
+---end)
+---```
+---@param player Player|integer The player, or their id.
+---@return boolean
+function Area_methods:HasPlayer(player) end
+
+---Takes the area away; nobody in it hears `Area.OnLeft`.
+---
+---**Remove an event's zone when it ends**
+---```lua
+---local race = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 50.0)
+---
+---Timer.After(600000, function()
+---    race:Delete()
+---end)
+---```
+---@return boolean # False when it was deleted already.
+function Area_methods:Delete() end
+
+---A resource's own place in the world (a sphere, a box, or a polygon between a floor and a ceiling) that tells it who comes in and goes out.
+---@class romevi.class.Area
+Area = {}
+
+---Whether a value is an `Area`.
+---
+---**Check whether a value is an area**
+---```lua
+---local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+---print(Area.Is(zone))   -- true
+---print(Area.Is('zone')) -- false
+---```
+---@param value any Anything.
+---@return boolean
+function Area.Is(value) end
+
+---A new round area: everything within `radius` metres of `center`.
+---
+---**A round safe zone around a hospital door**
+---```lua
+---local hospital = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 25.0)
+---
+---Area.OnEntered(function(area, player)
+---    if area == hospital then
+---        player:SetHealth(200)
+---    end
+---end)
+---```
+---@param center Vector3|table Its middle.
+---@param radius number Metres, above 0, at most 10,000.
+---@return Area
+function Area.CreateSphere(center, radius) end
+
+---A new box-shaped area, turned by a heading.
+---
+---`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 10,000
+---metres. With a heading the box turns about the vertical as an entity does: its `y` side points
+---along the heading (0 north, 90 west).
+---
+---**A long box along a taxiway, turned to its heading**
+---```lua
+---local center = Vector3(-1000.0, -2710.0, 14.0)
+---local taxiway = Area.CreateBox(center, Vector3(20.0, 80.0, 30.0), { heading = 60.0 })
+---print('Taxiway area', taxiway.Id)
+---```
+---@param center Vector3|table Its middle.
+---@param size Vector3|table Its sides, in metres.
+---@param options? AreaBoxOptions Its heading.
+---@return Area
+function Area.CreateBox(center, size, options) end
+
+---A new area by its corners on the map, between a floor and a ceiling.
+---
+---The corners go round its edge in order, either way round; the edge may turn inwards (an L, a
+---U), but should not cross itself. Without a floor or a ceiling it reaches all the way down or
+---up.
+---
+---**A plot of land by its corners, from the ground up to 40 metres**
+---```lua
+---local plot = Area.CreatePolygon({
+---    Vector2(-1000.0, -2700.0),
+---    Vector2(-960.0, -2700.0),
+---    Vector2(-960.0, -2660.0),
+---    Vector2(-1000.0, -2640.0),
+---}, { floor = 10.0, ceiling = 50.0 })
+---
+---Area.OnLeft(function(area, player)
+---    if area == plot then
+---        print(player.Name, 'left the plot')
+---    end
+---end)
+---```
+---@param corners (Vector2|Vector3|table)[] 3 to 64 corners; only `x` and `y` count.
+---@param options? AreaPolygonOptions Its floor and ceiling.
+---@return Area
+function Area.CreatePolygon(corners, options) end
+
+---This resource's area with this id.
+---
+---**Find an area again by its id**
+---```lua
+---local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+---local id = zone.Id
+---print(Area.Get(id) == zone)
+---```
+---@param id integer
+---@return Area? # Nil when there is none, or it was deleted.
+function Area.Get(id) end
+
+---Every area of this resource, by id.
+---
+---**Count this resource's areas**
+---```lua
+---Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+---Area.CreateSphere(Vector3(-975.0, -2700.0, 20.0), 5.0)
+---print(#Area.All(), 'areas')
+---```
+---@return Area[]
+function Area.All() end
+
+---A player came into one of this resource's areas.
+---
+---Heard once each time they come in, after the server accepted a place of theirs inside it.
+---
+---**Tell everyone who reaches the finish line**
+---```lua
+---local finish = Area.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(20.0, 4.0, 10.0))
+---
+---Area.OnEntered(function(area, player)
+---    if area == finish then
+---        print(player.Name, 'finished')
+---    end
+---end)
+---```
+---@param fn fun(area: Area, player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Area.OnEntered(fn) end
+
+---A player went out of one of this resource's areas.
+---
+---Not heard when they leave the server, nor when the area is deleted.
+---
+---**Notice who walks out of a shop**
+---```lua
+---local shop = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 10.0)
+---
+---Area.OnLeft(function(area, player)
+---    if area == shop then
+---        print(player.Name, 'left the shop')
+---    end
+---end)
+---```
+---@param fn fun(area: Area, player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Area.OnLeft(fn) end
 
 ---A routing bucket: a separate copy of the world.
 ---
@@ -2528,6 +2795,31 @@ function Nui.SendAll(data) end
 ---@return boolean # False when the player is not here.
 function Nui.SetFocus(player, focus, cursor) end
 
+---Limits how often each player's page may call one of this resource's callbacks.
+---
+---From now on each player's page calls `name` at most `count` times in any `milliseconds`. One call
+---more is dropped before any `Nui.OnCallback` handler hears it, and the page's promise rejects
+---("too many calls"). Each player counts on their own. Leave `count` out to lift the limit.
+---
+---Without a limit of its own a callback has only the server's: 60 page calls a second from one
+---player, all resources together.
+---
+---**Let each player's shop page buy at most 3 times a second**
+---```lua
+---Nui.SetCallbackLimit('buy', 3, 1000)
+---
+---Nui.OnCallback('buy', function(player, data)
+---    print(player.Name, 'buys', data.item)
+---    return { ok = true }
+---end)
+---```
+---
+---See: ref:hook/Nui.OnCallback
+---@param name string The callback's name, as `Nui.OnCallback` takes it.
+---@param count? integer 1 to 10,000 calls; nil lifts the limit.
+---@param milliseconds? integer The window, 1 to 3,600,000; needed with `count`.
+function Nui.SetCallbackLimit(name, count, milliseconds) end
+
 ---The player took the keyboard and mouse back from this resource's page, by holding Escape.
 ---
 ---Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in
@@ -4012,6 +4304,101 @@ function Player_methods:Deposit(amount) end
 ---@return reason?
 function Player_methods:Withdraw(amount) end
 
+---Keeps a value on the player, by key, for every resource to read.
+---
+---Every resource of the server reads it with `player:GetData`, and `Player.OnDataChanged` tells
+---each of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as
+---JSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,
+---and an API object, a function or a table that holds itself raises. Nil clears the key, as
+---`player:ClearData(key)` does.
+---
+---With `{ persist = true }` the entry is saved for their portal account in the server's world file
+---(`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest
+---`SetData` of a key decides: setting it again without `persist` keeps it for this visit only and
+---forgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;
+---send a page what it needs with `Nui.Send`.
+---
+---A player has at most 256 keys. It raises when the server's database fails.
+---
+---**Keep a player's job, saved for their next visit**
+---```lua
+---Command.Register('job', function(player, args)
+---    if not player then return end
+---    local ok, reason = player:SetData('job', args[1], { persist = true })
+---    print(ok and ('Job set to ' .. args[1]) or ('Not set: ' .. reason))
+---end, { params = { { name = 'job', type = 'string' } } })
+---```
+---
+---See: ref:method/Player:GetData, ref:hook/Player.OnDataChanged
+---@param key string 1 to 64 bytes.
+---@param value string|number|boolean|table|nil Up to 64 KiB as JSON; nil clears the key.
+---@param options? PlayerDataOptions Whether to save it.
+---@return boolean
+---@return reason?
+function Player_methods:SetData(key, value, options) end
+
+---The value kept on the player under a key; nil when there is none.
+---
+---Whichever resource set it. A table comes back as a new table with the same contents; a vector set comes back as a table with `x`, `y` and `z`. Nil once they left.
+---
+---**Greet a player by the job saved for them**
+---```lua
+---Player.OnJoining(function(player)
+---    local job = player:GetData('job')
+---    print(player.Name, 'joined as', job or 'a civilian')
+---end)
+---```
+---@param key string 1 to 64 bytes.
+---@return any
+function Player_methods:GetData(key) end
+
+---Every value kept on the player, by key.
+---
+---A new table each call; empty once they left.
+---
+---**List every value kept on a player**
+---```lua
+---Command.Register('mydata', function(player)
+---    if not player then return end
+---    for key, value in pairs(player:GetAllData()) do
+---        print(key, Json.Encode(value))
+---    end
+---end)
+---```
+---@return table<string, any>
+function Player_methods:GetAllData() end
+
+---Clears one key of the player's data, or every key.
+---
+---What was saved for their account is forgotten too. `Player.OnDataChanged` follows for each key
+---that was there, with `value` nil. It raises when the server's database fails.
+---
+---**Forget a player's saved job**
+---```lua
+---Command.Register('quitjob', function(player)
+---    if not player then return end
+---    player:ClearData('job')
+---end)
+---```
+---@param key? string The key; every key when left out.
+---@return boolean
+---@return reason?
+function Player_methods:ClearData(key) end
+
+---Whether the value under a key is saved for their account, and comes back when they join again.
+---
+---**Say whether a player's job comes back on their next visit**
+---```lua
+---Player.OnSpawned(function(player)
+---    if player:GetData('job') and not player:IsDataPersisted('job') then
+---        print(player.Name, 'has a job for this visit only')
+---    end
+---end)
+---```
+---@param key string 1 to 64 bytes.
+---@return boolean # False when there is no such key.
+function Player_methods:IsDataPersisted(key) end
+
 ---Loads in the player's game what is about to be used.
 ---
 ---The task ends when everything is loaded, and fails after the timeout, naming what did not load,
@@ -4290,6 +4677,26 @@ function Player.OnDamaged(fn) end
 ---@param fn fun(player: Player, death: PlayerDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnDied(fn) end
+
+---A key of a player's shared data changed.
+---
+---Heard by every resource, shortly after the `player:SetData` or `player:ClearData` that changed
+---it, never in the middle of that call. Setting a key to the value and persistence it had already is
+---no change. What a player's saved entries bring back when they join is not heard.
+---
+---**Tell a player's page when their job changes**
+---```lua
+---Player.OnDataChanged(function(player, change)
+---    if change.key == 'job' then
+---        Nui.Send(player, { job = change.value })
+---    end
+---end)
+---```
+---
+---See: ref:method/Player:SetData
+---@param fn fun(player: Player, change: DataChange) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnDataChanged(fn) end
 
 ---A balance of a player's account changed.
 ---
@@ -4920,6 +5327,33 @@ function Task_methods:Await() end
 ---@return Task
 function Task_methods:OnReport(fn) end
 
+---Limits how often the run's `Server.Report` reaches the server.
+---
+---From now on the run's reports reach `task:OnReport` at most `count` times in any `milliseconds`;
+---one more is dropped before any handler hears it. Leave `count` out to lift the limit. Without a
+---limit of its own a run has only the server's: 30 reports a second from one player's game, all
+---runs together.
+---
+---**Hear a player's speedometer at most twice a second**
+---```lua
+---local Speed = InGameFunction(function()
+---    while true do
+---        Server.Report(Native.Entity.GET_ENTITY_SPEED(Native.Player.PLAYER_PED_ID()))
+---        Thread.Wait(100)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    Speed:Run(player):SetReportLimit(2, 1000):OnReport(function(speed)
+---        print(player.Name, 'goes', speed, 'm/s')
+---    end)
+---end)
+---```
+---@param count? integer 1 to 10,000 reports; nil lifts the limit.
+---@param milliseconds? integer The window, 1 to 3,600,000; needed with `count`.
+---@return Task
+function Task_methods:SetReportLimit(count, milliseconds) end
+
 ---Hands the running function `data`: its `Server.OnMessage` handlers get it.
 ---
 ---As JSON, like the arguments. Nothing is sent once the run ended.
@@ -4997,6 +5431,30 @@ local TaskGroup_methods = {}
 ---@param fn fun(player: Player, data: any) The handler.
 ---@return TaskGroup
 function TaskGroup_methods:OnReport(fn) end
+
+---Limits how often each player's run reports to the server.
+---
+---From now on each player's run of the group reaches `group:OnReport` at most `count` times in any
+---`milliseconds`; one more is dropped before any handler hears it. Each player counts on their own.
+---Leave `count` out to lift the limit.
+---
+---**Hear each player's position at most once a second**
+---```lua
+---local Where = InGameFunction(function()
+---    while true do
+---        Server.Report(Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true))
+---        Thread.Wait(250)
+---    end
+---end)
+---
+---Where:RunForAll():SetReportLimit(1, 1000):OnReport(function(player, position)
+---    print(player.Name, 'is at', position)
+---end)
+---```
+---@param count? integer 1 to 10,000 reports; nil lifts the limit.
+---@param milliseconds? integer The window, 1 to 3,600,000; needed with `count`.
+---@return TaskGroup
+function TaskGroup_methods:SetReportLimit(count, milliseconds) end
 
 ---Sends `data` to every run.
 ---

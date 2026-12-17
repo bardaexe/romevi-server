@@ -13,7 +13,7 @@
 ---| 'invalid' # The amount is not one: negative, or not a whole number.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
----| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
+---| 'no-account' # The player joined without a portal account, so the server keeps no money and saves no data for them.
 ---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
 ---| 'not-yours' # Another resource made it, and only that one may change it.
@@ -27,6 +27,26 @@
 ---@field duration? integer Milliseconds; as long as the clip lasts if left out.
 ---@field flags? integer The game's animation flags, passed as they are.
 ---@field aiFlags? integer The game's flags for the animation task, passed as they are.
+
+---What `Area.CreateBox` takes about a box.
+---@class AreaBoxOptions
+---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.
+
+---What `Area.CreatePolygon` takes about a polygon.
+---@class AreaPolygonOptions
+---@field floor? number The lowest height in it, in metres; no floor when left out.
+---@field ceiling? number The highest height in it, in metres, not below the floor; no ceiling when left out.
+
+---What `area:GetShape` gives: the kind, and the numbers of that kind.
+---@class AreaShape
+---@field kind 'sphere'|'box'|'polygon' Which shape.
+---@field center Vector3? A sphere's or a box's middle.
+---@field radius number? A sphere's radius.
+---@field size Vector3? A box's sides.
+---@field heading number? A box's heading.
+---@field corners Vector2[]? A polygon's corners.
+---@field floor number? A polygon's floor; `-math.huge` when it has none.
+---@field ceiling number? A polygon's ceiling; `math.huge` when it has none.
 
 ---One `--option` of a command.
 ---@class CommandFlag
@@ -48,6 +68,14 @@
 ---@field optional? boolean
 ---@field choices? string[] The only words it takes: at most 32, each 1 to 32 letters, digits, `_` or `-`.
 ---@field help? string One line, at most 200 characters.
+
+---What `Player.OnDataChanged` hands over about one key.
+---@class DataChange
+---@field key string The key.
+---@field value any The value now; nil when it was cleared.
+---@field old any The value before; nil when there was none.
+---@field persisted boolean Whether the value now is saved for their account.
+---@field resource string The resource that changed it.
 
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
@@ -183,6 +211,10 @@
 ---@field health number The health left.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
+
+---What `player:SetData` takes about an entry.
+---@class PlayerDataOptions
+---@field persist? boolean Save it for their portal account, to come back when they join again. False when left out.
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
