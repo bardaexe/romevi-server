@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 128, unsafe fn 36, unsafe impl 3
+romevi-client: blocks 129, unsafe fn 36, unsafe impl 3
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -112,6 +112,7 @@ romevi-client: SAFETY: the frame driver runs after the game's script scheduler, 
 romevi-client: SAFETY: the info is ours, of the size given.
 romevi-client: SAFETY: the list has room for `count` entries.
 romevi-client: SAFETY: the list has room for `count` entries.
+romevi-client: SAFETY: the one cell is a pointer to `settings`, the framework's own 0x50 aligned bytes (no script's number) that live through the call: what this build's `TASK_MELEE` reads.
 romevi-client: SAFETY: the one pointer is to `cell`, sixteen aligned bytes of the framework's own (not a script's number) that live through the call.
 romevi-client: SAFETY: the runtime attaches the framework before any game thread starts, and this DLL has started none: nothing else reads or writes the environment now.
 romevi-client: SAFETY: the runtime passes two live, initialised, disjoint buffers of these lengths for the length of the call.

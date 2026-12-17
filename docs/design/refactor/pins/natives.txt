@@ -56,10 +56,16 @@ src/world/objects/tick.rs::watch_door: _GET_DOOR_OPEN_RATIO/1
 src/world/others/check.rs::check: GET_ENTITY_COORDS/2 IS_ENTITY_A_MISSION_ENTITY IS_ENTITY_VISIBLE IS_ENTITY_ON_SCREEN GET_ENTITY_ALPHA GET_ENTITY_HEALTH _GET_EQUIPPED_OUTFIT_FOR_PED
 src/world/others/follow.rs::seat_driver: SET_ENTITY_AS_MISSION_ENTITY/3 SET_PED_INTO_VEHICLE/3 SET_ENTITY_VELOCITY/2
 src/world/others/follow.rs::ride_along: SET_PED_INTO_VEHICLE/3
-src/world/others/follow.rs::on_foot: CLEAR_PED_TASKS_IMMEDIATELY/3 TASK_JUMP/2
+src/world/others/follow.rs::on_foot: CLEAR_PED_TASKS_IMMEDIATELY/3
 src/world/others/model.rs::follow_model: REQUEST_MODEL/2 HAS_MODEL_LOADED/1
+src/world/others/perform.rs::perform: TASK_JUMP/2 TASK_CLIMB/2 TASK_DUCK/2 CLEAR_PED_TASKS/3
+src/world/others/perform.rs::reload: TASK_RELOAD_WEAPON/2 MAKE_PED_RELOAD
+src/world/others/perform.rs::fall_limp: SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT/2 SET_PED_CAN_RAGDOLL/2 TASK_KNOCKED_OUT/3
+src/world/others/perform.rs::shoot: GET_ENTITY_COORDS/2 SHOOT_SINGLE_BULLET_BETWEEN_COORDS/10
+src/world/others/perform.rs::swing: TASK_MELEE
 src/world/others/stand_in.rs::die: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/5
 src/world/others/stand_in.rs::own: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS/2 SET_PED_KEEP_TASK/2 SET_PED_CAN_RAGDOLL/2 SET_ENTITY_INVINCIBLE/2 SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA
+src/world/others/tick.rs::show: IS_PED_RAGDOLL
 src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the server says of a copy besides its task, carried out: its weapon given and selected,
-//! its group, outfit and the rest applied.
+//! What the server says of a copy besides its task and its weapon, carried out: its group,
+//! outfit and the rest applied. Its weapon is `crate::game::arming`'s.
 
 use romevi_session::entity::{PedDetail, ped_flag};
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ use crate::game::Game;
 use crate::game::native;
 
 /// Apply what the server decided of a copy (group, health's maximum, flags; the weapon is
-/// [`arm`]'s).
+/// [`crate::game::arming::arm`]'s).
 pub(super) fn apply(
     game: &Game,
     ped: &Value,

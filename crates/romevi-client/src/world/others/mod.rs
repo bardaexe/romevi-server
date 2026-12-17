@@ -5,10 +5,16 @@
 //! list them (players near this one), moved toward where their own game put them.
 //!
 //! A stand-in is the framework's: a mission entity that ignores the world's events, keeps its
-//! task, does not ragdoll and cannot be hurt by this game (`SET_ENTITY_INVINCIBLE`). Damage
-//! reaches it only through the server's orders. Positions come interpolated
-//! ([`romevi_session::remote`]); near its target a stand-in walks there with the gait its player
-//! has, far from it (or in a vehicle) it is put there.
+//! task and cannot be hurt by this game (`SET_ENTITY_INVINCIBLE`). Damage reaches it only
+//! through the server's orders, shown as hits (`crate::combat::fight`). Positions come
+//! interpolated ([`romevi_session::remote`]); near its target a stand-in walks there with the gait
+//! its player has, far from it (or in a vehicle) it is put there.
+//!
+//! A stand-in acts out what its player does ([`acts`], [`perform`]): the weapon in hand, shots
+//! drawn toward the aim point (no damage, never through the local player), melee swings, jumps,
+//! climbs, reloads, crouching, and falling limp while its player is down. It does not ragdoll
+//! until its player first falls; from then on it may, and while the game has it limp it is never
+//! moved, seated or put (the game crashes when a limp ped's ragdoll is ended that way).
 //!
 //! Vehicles: a stand-in whose player sits in a shared vehicle (phase 2) sits in this game's copy
 //! of it (`crate::world::vehicles`). In a vehicle that is not shared (one the server refused, or
@@ -23,12 +29,16 @@
 //! when one is removed, when it is gone and made again (each making has its number), and has a
 //! check line for each 10 s after it is made and then once a minute ([`check::check_line`]).
 
+mod acts;
 mod check;
 mod follow;
 mod model;
+mod perform;
 mod stand_in;
 mod tick;
 
+#[cfg(test)]
+mod acts_tests;
 #[cfg(test)]
 mod tests;
 
