@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Resources as the session sees them: bounded metadata, the rules for the names of resources
-//! and the paths of their scripts and data, and the framework's events. Pages are in [`ui`].
+//! and the paths of their scripts and data, and the framework's events. Pages are in [`crate::nui`].
 use crate::{Error, FRAME_LIMIT};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
@@ -50,7 +50,7 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
 }
 
 /// The extensions of a resource's scripts and their data. A page's files (`ui_page`) are sent
-/// to players apart and may be of any kind (see [`ui`]).
+/// to players apart and may be of any kind (see [`crate::nui`]).
 pub const EXTENSIONS: [&str; 3] = [".lua", ".json", ".txt"];
 
 /// Why a resource name is refused, in words for whoever named it.

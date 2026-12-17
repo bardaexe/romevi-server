@@ -65,8 +65,8 @@ pub enum ToClient {
     /// Stop a run (`task:cancel()`); nothing is answered.
     #[serde(rename = "fn.cancel")]
     Cancel { resource: String, task: u64 },
-    /// The interactions this player's game shows (`Interaction`, [`crate::ui`]): those to add
-    /// or change, and the ids to take away. At most [`crate::ui::MAX_SENT_INTERACTIONS`] at once.
+    /// The interactions this player's game shows (`Interaction`, [`crate::gameui`]): those to add
+    /// or change, and the ids to take away. At most [`crate::gameui::MAX_SENT_INTERACTIONS`] at once.
     #[serde(rename = "ui.interactions")]
     UiInteractions {
         #[serde(default)]
@@ -99,7 +99,7 @@ pub enum ToClient {
     /// Take this dialog down.
     #[serde(rename = "ui.dialog.close")]
     UiDialogClose { id: u32 },
-    /// Show a notice (`player:Notify`): its kind (one of [`crate::ui::NOTICE_KINDS`]), title,
+    /// Show a notice (`player:Notify`): its kind (one of [`crate::gameui::NOTICE_KINDS`]), title,
     /// text and how long, in ms (the kind's own when none).
     #[serde(rename = "ui.notice")]
     UiNotice {

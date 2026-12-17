@@ -23,7 +23,7 @@ pub struct Manifest {
     /// With a page: every `files` entry as written, patterns included; the server expands them.
     #[serde(default)]
     pub ui_files: Vec<String>,
-    /// With a page: the sites on the web it may reach, as `ui::check_site` keeps them.
+    /// With a page: the sites on the web it may reach, as `nui::check_site` keeps them.
     #[serde(default)]
     pub ui_sites: Vec<String>,
     #[serde(default)]

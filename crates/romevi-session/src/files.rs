@@ -63,7 +63,7 @@ impl<S: Duplex> Files<S> {
     }
 
     /// The next piece of the blob called `hash`, of `size` bytes, from `offset` (`BLOB`).
-    /// At most [`ui::BLOB_CHUNK`] bytes come back, and never none before the end.
+    /// At most [`nui::BLOB_CHUNK`] bytes come back, and never none before the end.
     pub fn blob_chunk(&mut self, hash: &str, size: usize, offset: usize) -> Result<Vec<u8>, Error> {
         validate_hash(hash)?;
         if size > nui::MAX_FILE || offset >= size {
