@@ -167,6 +167,7 @@ fn prepare_with(native: &Native, given: &[Value], exact: bool) -> Result<Vec<Val
     if given.next().is_some() {
         return Err(count());
     }
+    super::limits::check(native, &args)?;
     Ok(args)
 }
 

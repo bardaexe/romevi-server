@@ -240,10 +240,10 @@ end)
 '''
 
 [["ref:native/SET_TIME_SCALE"]]
-title = "Slow time down"
+title = "Put time back at normal speed (a server refuses slow motion, below 1.0)"
 lua = '''
 Player.OnSpawned(function(player)
-    player.Native.Misc.SET_TIME_SCALE(0.5)
+    player.Native.Misc.SET_TIME_SCALE(1.0)
 end)
 '''
 
