@@ -107,6 +107,36 @@ These are `Entity` methods: they work on every vehicle, ped, object and pickup.
 Every change a resource makes is the server's word: the simulating game takes it up, and reports
 it made before the change are dropped.
 
+## How other games show a vehicle
+
+One game drives a vehicle (see [Who made it, and who simulates it](#who-made-it-and-who-simulates-it));
+every other game near it shows a copy, which follows what that game reports:
+
+- **On wheels**, the copy is pushed by the driver's velocity, with a small correction toward where
+  the driver's car is, and left to its own wheels and suspension: it leans in corners, dips when
+  it brakes and rides over kerbs as the driver's car does. When it is too far off (12 metres at
+  rest, more the faster it goes) or has fallen under the road, it is put in place at once.
+- **Aircraft** (helicopters and planes) are flown on three axes: pushed toward the pilot's place,
+  turned toward the pilot's pitch, roll and heading, and held up against their weight. A landed
+  aircraft at its place is left alone. A running aircraft's rotors and propellers turn at full
+  speed. Put in place at once past 30 metres off.
+- **Boats** are pushed as cars are, and anchored while the driver's boat is still, so they do not
+  drift.
+- **What it shows** follows its driver: headlights and high beams, brake lights, the left and right
+  indicators and the hazard lights, the siren, the horn, and each door, the hood and the boot open
+  or shut. A parked car with nobody at the wheel shows nothing of this.
+- **The driver's controls** (steering, throttle, brake and handbrake) are copied to cars, quads and
+  motorbikes, so their wheels turn and spin as the driver's do, standing still too.
+
+None of this is a resource's to set or read: the server passes it on as the driver's game reports
+it and decides nothing by it. A resource that moves a vehicle
+([`vehicle:SetPosition`](ref:method/Entity:SetPosition) and the like) still puts it in place in
+every game.
+
+This is new and not yet tried in the game; how well each part looks needs checking there. What
+each game did is written to its `framework.log` (see
+[Debugging](debugging.md#in-a-players-game)).
+
 ## Health, engine and wrecks
 
 | Method | Returns | Meaning |
