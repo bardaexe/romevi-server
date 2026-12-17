@@ -7,6 +7,7 @@
 exempt = [
     "crates/romevi-client/src/prompts/**",
     "crates/romevi-client/src/gameui/mod.rs",
+    "crates/romevi-client/src/game/dress.rs",
 ]
 
 [[exception]]

@@ -204,8 +204,8 @@ reads that view, not the session, so a frame sees one session and takes its lock
 | `lib.rs`, `main.rs` and `mod.rs` | the module list and re-exports | 150 |
 
 The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/callhook.rs`,
-`romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-client/src/prompts/**`,
-`romevi-client/src/gameui/mod.rs`); so are data tables and generated code, each listed with a reason.
+`romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-game/src/outfit/**`,
+`romevi-client/src/prompts/**`, `romevi-client/src/gameui/mod.rs`, `romevi-client/src/game/dress.rs`); so are data tables and generated code, each listed with a reason.
 
 ## The checks
 

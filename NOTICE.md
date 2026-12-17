@@ -20,13 +20,16 @@ a shipped package:
 | Path | License |
 |---|---|
 | Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
-| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs`, `crates/romevi-game/src/outfit/`, `crates/romevi-client/src/game/dress.rs` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `builtin/resources/character/` (the built-in character creator, its font excepted) | `LGPL-3.0-or-later` (`LICENSES/LGPL-3.0-or-later.txt`) |
 | `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-natives/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
 | `crates/romevi-natives/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
 
 In the programs built from this repository: `romevi-server` and `romevi-lua.dll` hold no GPL
-code; `romevi-client.dll` (the framework) holds the GPL key-prompt code and the game's own UI for server
-resources listed above.
+code; `romevi-client.dll` (the framework) holds the GPL key-prompt code, the game's own UI for server
+resources and the dressing of peds listed above. `romevi-server` carries the character creator
+(LGPL) as readable files it runs as a resource and writes out on request
+(`romevi-server export-resource character`).
 
 ## ROME VI contributors
 
@@ -48,6 +51,15 @@ ported from another project names its source in its first lines.
 | **vise-skate** by xdyujx, https://github.com/xdyujx/vise-skate, as SixM carries it | as SixM took it | The list menu's natives' arguments and the labels it lends → `crates/romevi-game/src/ui/list_menu.rs` | MIT, Copyright (c) 2026 xdyujx |
 | **Sprint Indoors & Hotel Fast Travel** by Derksniff and contributors, https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel | 1.0.1, commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second → `crates/romevi-client/src/game/ped_flags.rs` (the ids) and `crates/romevi-client/src/world/indoors.rs` (the check). No code: what is taken is written anew in Rust | MIT, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |
 | **vicehook** (ViceHook) by Ethan Aldrich, https://github.com/0x000NULL/vicehook | the SDK as published in 2026 | The layouts of the object and weapon requests (`VI_CREATE_OBJECT_ASYNC`, giving a weapon) → `crates/romevi-game/src/entities/spawn/`; the weapon list and its classes → `crates/romevi-server/src/fights/weapons.rs` | MIT, Copyright (c) 2026 Ethan Aldrich |
+| **SixM** by traidy2222, https://github.com/traidy2222/sixm (its outfit code) | commit `8bb87d7b4cf63f05b6ec86d750ae46b15d38f507` | `mods/sixm/src/outfit.rs`, `outfit_own.rs`, `outfit_strip.rs`, `outfit_queue.rs`, `outfit_variants.rs` → dressing a ped in a list of wardrobe pieces: the first-bytes checks, reading what a ped wears, putting a piece on, taking clothes off by category, the paced queue and its tests (`crates/romevi-game/src/outfit/`), and the dresser's steps over them (`crates/romevi-client/src/game/dress.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **GotTwoApples** by TideOPL, https://github.com/TideOPL/GotTwoApples, as SixM carries it | as SixM took it | `mp/src/sync/players/looks.rs` and `crates/gottwoapples-game/src/ped/looks.rs`, portions of which SixM's outfit code ported → `crates/romevi-game/src/outfit/` | GPL-3.0-or-later |
+| **Kerosene** by ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene, as SixM carries it | as SixM took it | Its MetaPed research (`src/metaped.cpp`): the removal routine, its first bytes and flags, where a piece's category is kept, which categories are clothes → `crates/romevi-game/src/outfit/` | MIT, Copyright (c) 2026 ACDevkit and the Kerosene contributors |
+| **XEL** by Xeltax, https://github.com/xel-framework/xel (its `resources/xel_character`) | commit `2d36c50f04862a5b0ca751629302409180a04c50` | The character creator: its catalogue of faces, hair, clothes and colours for two bodies, its rules for a whole look, its page (HTML, CSS, JavaScript, icons) and its thumbnail sheets → `builtin/resources/character/`, adapted for ROME VI in December 2026 as its `LICENSE.md` and each file's header say | LGPL-3.0-or-later |
+
+XEL credits, for the data the character creator holds: "The hashes of vehicles and people come
+from Kerosene (https://github.com/ACDevkit/Kerosene) (MIT). The names of the clothes come from
+the community hash database of NotHGM (https://github.com/NotHGM) (MIT)." The character
+creator holds hashes only, no names.
 
 The working copy of Sprint Indoors & Hotel Fast Travel that was studied had no `LICENSE`
 file; the text below is the one in its commit (`git show 1d09979:LICENSE`), which its README
@@ -101,6 +113,7 @@ Built into the programs of this component. The full list with every license text
 | Item | Author | License |
 |---|---|---|
 | ROME VI name, logos and artwork | ROME VI | All rights reserved; not covered by any code license |
+| **Barlow Condensed** (600 and 700, Latin and Latin Extended, WOFF2), in the character creator's page (`builtin/resources/character/ui/fonts/`), as XEL carries it | The Barlow Project Authors, https://github.com/jpt/barlow | SIL Open Font License 1.1; its text is beside the font files (`barlow-condensed-OFL.txt`) |
 
 ## License texts
 
@@ -161,6 +174,30 @@ For VISE (Copyright (c) 2026 letilav0), vise-skate (Copyright (c) 2026 xdyujx), 
 openrage (Copyright (c) 2026 OpenRage contributors) and GTAVI-Native-Database (Copyright (c)
 2026 RAGEngineer & Contributors):
 
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+### MIT: Kerosene
+
+> MIT License
+>
+> Copyright (c) 2026 ACDevkit and the Kerosene contributors (https://github.com/ACDevkit/Kerosene, https://kerosene.gg)
+>
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
 > in the Software without restriction, including without limitation the rights
