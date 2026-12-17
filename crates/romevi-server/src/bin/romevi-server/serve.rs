@@ -21,13 +21,7 @@ const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_sec
 
 /// Runs the dedicated server until it is stopped; never returns once it is up.
 pub(crate) fn serve(options: ServeOptions) -> Result<()> {
-    let Some(path) = options.config.or_else(find_config) else {
-        bail!(
-            "No server.cfg in this folder or next to the program. Run `romevi-server init` to make one, then add your license key."
-        );
-    };
-    info!("server", "reading {}", path.display());
-    let mut settings = Settings::load(&path, &romevi_server::console::REGISTRY)?;
+    let mut settings = read_settings(options)?;
     if settings.development {
         return crate::development::serve_development(settings);
     }
@@ -91,6 +85,17 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     server.set_accounts(profiles);
     server.keep_lease(Arc::clone(&license), report, lease)?;
     run_until_stopped(server, Some(license), &db, Some(updates))
+}
+
+/// The server.cfg `options` name, else the one in this folder or next to the program, read.
+fn read_settings(options: ServeOptions) -> Result<Settings> {
+    let Some(path) = options.config.or_else(find_config) else {
+        bail!(
+            "No server.cfg in this folder or next to the program. Run `romevi-server init` to make one, then add your license key."
+        );
+    };
+    info!("server", "reading {}", path.display());
+    Settings::load(&path, &romevi_server::console::REGISTRY)
 }
 
 /// The portal client with server.cfg's license key, which leaves `settings`. Sign-in and the
