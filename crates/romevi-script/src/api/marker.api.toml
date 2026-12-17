@@ -1,0 +1,199 @@
+[[class]]
+name = "Marker"
+kind = "class"
+sides = ["server"]
+summary = "One of the game's own markers drawn in the world at a place, that can tell when players come inside it and go out."
+description = """
+The server keeps every marker and gives each game the ones its player should see: everyone, or
+the players in `visibleTo`, in every routing bucket or one. A game draws the 16 nearest within
+75 m of its player.
+
+The server, not the game, judges who is inside, from each player's position as the server has
+it, about ten times a second: within `radius` across, and from half a metre under its base to
+its `height`. A player inside stays inside until 0.3 m past its edge, so standing on the edge
+does not flicker. Only a player who sees it, spawned and alive, is inside. `Marker.OnEntered`
+and `Marker.OnLeft` run on the resource that made it; a marker made with `trigger = false` is
+only drawn.
+
+The game draws its markers in its own colours: `red`, `green`, `blue`, `yellow` or `white`.
+
+A marker belongs to the resource that made it: another resource's are not in `Get` or `All`,
+and its hooks hear only its own. It goes when its resource stops, and nobody hears they left it
+then. A server has at most 1,024 markers and a resource 256.
+"""
+see = ["ref:shape/MarkerOptions", "ref:hook/Marker.OnEntered", "ref:class/Blip"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Marker`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Create"
+summary = "A new marker at a place."
+description = "Raises when the server or the resource is at its marker limit, or an option is not what it should be."
+params = [
+  { name = "position", type = "Vector3|Vector4|table", doc = "Its base." },
+  { name = "options", type = "MarkerOptions", optional = true },
+]
+returns = [{ type = "Marker" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's marker with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Marker?", doc = "Nil when there is none, or it is gone." }]
+
+[[class.function]]
+name = "All"
+summary = "Every marker of this resource, by id."
+returns = [{ type = "Marker[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.method]]
+name = "Exists"
+summary = "Whether the server still has it."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetPosition"
+summary = "Its base."
+returns = [{ type = "Vector3?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetPosition"
+summary = "Moves it; who is inside is judged again."
+params = [{ name = "position", type = "Vector3|Vector4|table" }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetShape"
+summary = "Its shape: `cylinder`, `chevron` or `pink_cylinder`."
+returns = [{ type = "string?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "GetRadius"
+summary = "How wide it is, in metres from its middle."
+returns = [{ type = "number?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetRadius"
+summary = "Changes how wide it is."
+params = [{ name = "radius", type = "number", doc = "0.25 to 100 metres." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetHeight"
+summary = "How tall it is, in metres."
+returns = [{ type = "number?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetHeight"
+summary = "Changes how tall it is."
+params = [{ name = "height", type = "number", doc = "0.25 to 100 metres." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetRotation"
+summary = "How it is turned about x, y and z, in degrees."
+returns = [{ type = "Vector3?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetRotation"
+summary = "Turns it."
+description = "Who is inside is judged on its upright shape whatever its rotation."
+params = [{ name = "rotation", type = "Vector3|table", doc = "Degrees about x, y and z." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetColour"
+summary = "Its colour: `red`, `green`, `blue`, `yellow` or `white`."
+returns = [{ type = "string?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetColour"
+summary = "Changes its colour."
+params = [{ name = "colour", type = "string", doc = "`red`, `green`, `blue`, `yellow` or `white`." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetAlpha"
+summary = "How opaque it is: 0 to 1."
+returns = [{ type = "number?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetAlpha"
+summary = "Changes how opaque it is."
+params = [{ name = "alpha", type = "number", doc = "0 (unseen) to 1." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetVisibleTo"
+summary = "The players who see it, when only some do."
+returns = [{ type = "Player[]?", doc = "Nil when everyone may see it." }]
+
+[[class.method]]
+name = "SetVisibleTo"
+summary = "Shows it only to these players, or to everyone again."
+description = "A player who cannot see it is not inside it."
+params = [{ name = "players", type = "Player|Player[]", optional = true, doc = "Nil: everyone." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetBucket"
+summary = "The routing bucket it is shown in, when only one."
+returns = [{ type = "integer?", doc = "Nil when it is shown in every bucket." }]
+
+[[class.method]]
+name = "SetBucket"
+summary = "Shows it only to players in one routing bucket, or in every bucket again."
+params = [{ name = "bucket", type = "Bucket|integer", optional = true, doc = "Nil: every bucket." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetPlayers"
+summary = "The players inside it now."
+returns = [{ type = "Player[]" }]
+
+[[class.method]]
+name = "Delete"
+summary = "Takes it away from every game; the players inside it leave it (`Marker.OnLeft`)."
+returns = [{ type = "boolean", doc = "False when it was gone already." }]
+
+[[class.hook]]
+name = "OnEntered"
+summary = "A player came inside one of this resource's markers."
+asks = false
+args = [
+  { name = "marker", type = "Marker" },
+  { name = "player", type = "Player" },
+]
+
+[[class.hook]]
+name = "OnLeft"
+summary = "A player went out of one of this resource's markers: they walked out, died, left the server, or the marker was moved, hidden from them or deleted."
+asks = false
+args = [
+  { name = "marker", type = "Marker" },
+  { name = "player", type = "Player" },
+]
+
+[[shape]]
+name = "MarkerOptions"
+summary = "What `Marker.Create` takes about a marker."
+fields = [
+  { name = "shape", type = "string", optional = true, doc = "`cylinder`, `chevron` (an arrow) or `pink_cylinder`. `cylinder` if left out." },
+  { name = "radius", type = "number", optional = true, doc = "How wide, in metres from its middle: 0.25 to 100. 1 if left out." },
+  { name = "height", type = "number", optional = true, doc = "How tall, in metres: 0.25 to 100. 1 if left out." },
+  { name = "rotation", type = "Vector3|table", optional = true, doc = "Degrees about x, y and z. Upright if left out." },
+  { name = "colour", type = "string", optional = true, doc = "`red`, `green`, `blue`, `yellow` or `white`. `yellow` if left out." },
+  { name = "alpha", type = "number", optional = true, doc = "How opaque: 0 to 1. 1 if left out." },
+  { name = "trigger", type = "boolean", optional = true, doc = "False: only drawn, nobody is ever inside. True if left out." },
+  { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "Only players in this routing bucket see it. Every bucket if left out." },
+]

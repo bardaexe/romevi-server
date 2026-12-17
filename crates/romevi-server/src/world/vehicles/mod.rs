@@ -30,6 +30,7 @@
 //! named above (`events`); the `World` methods are `world::rules::vehicles`, and what the registry did
 //! is told by `world::rules::told`.
 mod events;
+pub(crate) mod looks;
 mod pending;
 
 pub(crate) use events::{entered, event, model_value, seat_order};

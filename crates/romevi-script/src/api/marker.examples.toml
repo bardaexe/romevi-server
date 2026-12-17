@@ -1,0 +1,256 @@
+# Examples of the entries marker.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/Marker"]]
+title = "Greet players who step on a marker"
+lua = '''
+local door = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 1.0, height = 1.5 })
+
+Marker.OnEntered(function(marker, player)
+    if marker == door then player:Notify('Welcome in.') end
+end)
+'''
+
+[["ref:function/Marker.Is"]]
+title = "Check whether a value is a marker"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+print(Marker.Is(spot), Marker.Is(spot.Id))
+'''
+
+[["ref:function/Marker.Create"]]
+title = "Put a red chevron over a drop-off that only draws"
+lua = '''
+local dropoff = Marker.Create(Vector3(-985.0, -2700.0, 22.0), {
+    shape = 'chevron', colour = 'red', radius = 0.6, height = 0.6,
+    rotation = Vector3(180.0, 0.0, 0.0), trigger = false,
+})
+print('Made marker', dropoff.Id)
+'''
+
+[["ref:function/Marker.Get"]]
+title = "Find a marker by its id from a command"
+lua = '''
+Command.Register('marker', function(player, args)
+    local marker = Marker.Get(args[1])
+    print(marker and marker:GetShape() or 'No marker with that id')
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Marker.All"]]
+title = "Hide every marker of this resource from everyone"
+lua = '''
+Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+for _, marker in ipairs(Marker.All()) do
+    marker:SetVisibleTo({})
+end
+'''
+
+[["ref:method/Marker:Exists"]]
+title = "Check that a marker is still there"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+spot:Delete()
+print(spot:Exists())
+'''
+
+[["ref:method/Marker:GetPosition"]]
+title = "Print where a marker is"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+print(spot:GetPosition())
+'''
+
+[["ref:method/Marker:SetPosition"]]
+title = "Move a checkpoint once someone reaches it"
+lua = '''
+local points = { Vector3(-990.0, -2700.0, 19.5), Vector3(-950.0, -2650.0, 19.5) }
+local next = 1
+local checkpoint = Marker.Create(points[next], { radius = 3.0 })
+
+Marker.OnEntered(function(marker, player)
+    if marker ~= checkpoint then return end
+    next = next % #points + 1
+    checkpoint:SetPosition(points[next])
+end)
+'''
+
+[["ref:method/Marker:GetShape"]]
+title = "Print a marker's shape"
+lua = '''
+local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })
+print(arrow:GetShape())
+'''
+
+[["ref:method/Marker:GetRadius"]]
+title = "Print how wide a marker is"
+lua = '''
+local ring = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.5 })
+print(ring:GetRadius())
+'''
+
+[["ref:method/Marker:SetRadius"]]
+title = "Widen a marker for a group"
+lua = '''
+local meeting = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+meeting:SetRadius(5.0)
+'''
+
+[["ref:method/Marker:GetHeight"]]
+title = "Print how tall a marker is"
+lua = '''
+local pillar = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { height = 10.0 })
+print(pillar:GetHeight())
+'''
+
+[["ref:method/Marker:SetHeight"]]
+title = "Make a marker a tall pillar"
+lua = '''
+local beacon = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+beacon:SetHeight(50.0)
+'''
+
+[["ref:method/Marker:GetRotation"]]
+title = "Print how a marker is turned"
+lua = '''
+local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron', rotation = Vector3(0.0, 0.0, 90.0) })
+print(arrow:GetRotation())
+'''
+
+[["ref:method/Marker:SetRotation"]]
+title = "Spin an arrow slowly"
+lua = '''
+local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })
+for degrees = 0, 360, 15 do
+    arrow:SetRotation(Vector3(0.0, 0.0, degrees))
+    Thread.Wait(250)
+end
+'''
+
+[["ref:method/Marker:GetColour"]]
+title = "Print a marker's colour"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'blue' })
+print(spot:GetColour())
+'''
+
+[["ref:method/Marker:SetColour"]]
+title = "Turn a marker green while someone stands in it"
+lua = '''
+local pad = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'red' })
+
+Marker.OnEntered(function(marker)
+    if marker == pad then pad:SetColour('green') end
+end)
+
+Marker.OnLeft(function(marker)
+    if marker == pad and #pad:GetPlayers() == 0 then pad:SetColour('red') end
+end)
+'''
+
+[["ref:method/Marker:GetAlpha"]]
+title = "Print how opaque a marker is"
+lua = '''
+local ghost = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { alpha = 0.3 })
+print(ghost:GetAlpha())
+'''
+
+[["ref:method/Marker:SetAlpha"]]
+title = "Fade a marker out"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+for step = 10, 0, -1 do
+    spot:SetAlpha(step / 10)
+    Thread.Wait(100)
+end
+'''
+
+[["ref:method/Marker:GetVisibleTo"]]
+title = "Print who sees a marker"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { visibleTo = Player.All() })
+for _, player in ipairs(spot:GetVisibleTo() or {}) do
+    print(player.Name)
+end
+'''
+
+[["ref:method/Marker:SetVisibleTo"]]
+title = "Show a job's marker only to the player who took the job"
+lua = '''
+local job = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { visibleTo = {} })
+
+Command.Register('job', function(player)
+    job:SetVisibleTo(player)
+end)
+'''
+
+[["ref:method/Marker:GetBucket"]]
+title = "Print the bucket a marker is shown in"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
+print(spot:GetBucket())
+'''
+
+[["ref:method/Marker:SetBucket"]]
+title = "Show a marker in every bucket again"
+lua = '''
+local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
+spot:SetBucket(nil)
+'''
+
+[["ref:method/Marker:GetPlayers"]]
+title = "Start a race when two players stand on the start"
+lua = '''
+local start = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 4.0 })
+
+Marker.OnEntered(function(marker)
+    if marker == start and #start:GetPlayers() >= 2 then
+        print('The race starts')
+    end
+end)
+'''
+
+[["ref:method/Marker:Delete"]]
+title = "Take a marker away after its first visitor"
+lua = '''
+local prize = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+
+Marker.OnEntered(function(marker, player)
+    if marker == prize then
+        player:Notify('You found it.')
+        prize:Delete()
+    end
+end)
+'''
+
+[["ref:hook/Marker.OnEntered"]]
+title = "Print who comes inside a marker"
+lua = '''
+Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.0 })
+
+Marker.OnEntered(function(marker, player)
+    print(player.Name, 'came inside marker', marker.Id)
+end)
+'''
+
+[["ref:hook/Marker.OnLeft"]]
+title = "Print who goes out of a marker"
+lua = '''
+Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.0 })
+
+Marker.OnLeft(function(marker, player)
+    print(player.Name, 'went out of marker', marker.Id)
+end)
+'''

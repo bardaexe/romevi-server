@@ -58,6 +58,8 @@ impl Host {
         player::install(&mut runtime, Arc::clone(&book), world.clone());
         let ui = crate::resources::gameui::Ui::default();
         crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
+        let marks = crate::resources::marks::Shared::default();
+        crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
         let mut host = Self {
             world,
             entries: entry::Entries::default(),
@@ -81,6 +83,8 @@ impl Host {
             book,
             ui,
             ui_maintained: None,
+            marks,
+            marks_maintained: None,
             connections: BTreeMap::new(),
             answers: BTreeMap::new(),
             #[cfg(test)]
@@ -343,6 +347,10 @@ impl Host {
     pub(super) fn stopped(&self, name: &str) {
         player::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)
+            .registry
+            .stopped(name);
+        // What it sends goes with the next turn's outgoing.
+        crate::resources::marks::lock(&self.marks)
             .registry
             .stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {

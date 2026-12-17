@@ -20,6 +20,7 @@ impl Host {
         let mut drained = std::mem::take(&mut self.drained);
         for _ in 0..MAX_PASSES {
             self.ui_outgoing();
+            self.marks_outgoing();
             self.runtime.drain_into(&mut drained);
             let orders = player::orders(&self.book);
             let changes = self.money_changes();

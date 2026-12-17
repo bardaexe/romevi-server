@@ -62,6 +62,13 @@ impl<L> World<L> {
         happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
+        let entities = &self.entities;
+        if let Some(gone) = self
+            .vehicle_looks
+            .forget_gone(|vehicle| entities.get(vehicle).is_some())
+        {
+            decisions.everyone.push(gone);
+        }
         Ok(Synced {
             decisions,
             death,
