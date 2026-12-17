@@ -6,7 +6,7 @@
 use crate::{
     app::{Lobby, Seat, catalog},
     identity::{auth, launcher, moderation},
-    net::{connection::Links, load::Load, voice},
+    net::{connection::Links, load::Load, traffic::Traffic, voice},
     portal::profiles,
     resources,
     world::{self, Moment},
@@ -54,6 +54,8 @@ pub(crate) struct Hub {
     pub(crate) slot_limit: AtomicUsize,
     /// What the syncs cost.
     pub(crate) load: Load,
+    /// The bytes each lane sent and received.
+    pub(crate) traffic: Arc<Traffic>,
     /// The join key; empty on account servers and open servers.
     pub(crate) key: String,
     /// The QUIC endpoint.

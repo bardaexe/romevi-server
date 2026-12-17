@@ -20,6 +20,7 @@ mod players;
 mod resources;
 mod server;
 mod settings;
+mod traffic;
 
 use permissions::{list_aces, list_principals, permission, test_ace};
 use players::{admin, admins, flight_record, players};

@@ -388,7 +388,11 @@ weapon, health and aim. It is sent the players within 250 m, as compact binary u
 changed.
 
 Each player near you appears in your game as a **stand-in**: a ped of their model that walks,
-runs and aims where they do, about 100 ms behind. A stand-in cannot be hurt or pushed around by
+runs and aims where they do, about 100 ms behind. Your game measures each player's updates as
+they arrive: a player whose updates come late or seldom (a poor connection, a slow game) is
+drawn further behind, up to 250 ms, so they still move smoothly instead of stopping and
+hurrying; once their line is steady again the delay comes back down slowly. A player standing
+still is sent to the others at most four times a second; their first move goes at once. A stand-in cannot be hurt or pushed around by
 your game on its own; what happens to the player is the server's decision (see
 [Fights and damage](fights.md)).
 

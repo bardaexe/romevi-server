@@ -4,7 +4,7 @@
 //! The world side of a seat ([`Seat`]), who is asking ([`Requester`]) and what the world asks of
 //! the connection that holds a seat ([`Sight`]).
 use crate::world::fights::Standing;
-use crate::world::motion::MotionCheck;
+use crate::world::motion::{IdlePose, MotionCheck};
 use romevi_session::{PlayerId, entity::EntityId};
 use std::time::{Duration, Instant};
 
@@ -58,6 +58,8 @@ pub(crate) struct Seat<L> {
     pub(crate) waiting: Instant,
     /// What judges the motion the game reports.
     pub(crate) motion: MotionCheck,
+    /// What the others are shown of the player while they stand still.
+    pub(crate) idle: IdlePose,
     /// The model of the player's last accepted sample (0 before any): the first pose of a
     /// spawn shows them in it.
     pub(crate) model: u64,
@@ -83,6 +85,7 @@ impl<L> Seat<L> {
             loaded: None,
             waiting: now,
             motion: MotionCheck::default(),
+            idle: IdlePose::default(),
             model: 0,
             standing: Standing::default(),
             heard: None,

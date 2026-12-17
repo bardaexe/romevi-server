@@ -16,7 +16,10 @@ keeps, and orders every game concerned to show it. **A game never names an amoun
 
 - The server checks the hit against where the target was **when the shooter saw it**, looking
   back at most [`hit_rewind_ms`](ref:setting/hit_rewind_ms) (200 ms by default, at most 1000). A
-  shooter on a slow connection is not punished for it, within that limit.
+  shooter on a slow connection is not punished for it, within that limit. The shooter's game
+  names the moment it drew that target at: about 100 ms back, up to 250 ms for a target whose
+  own connection is poor (see [Players](players.md)), so a server whose players often have poor
+  lines may raise `hit_rewind_ms` to 300.
 - It checks that the hit point was near the target then, that the shot's ray passed near it and
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.

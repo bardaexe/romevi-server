@@ -127,16 +127,17 @@ pub(crate) fn report(report: Report) {
     }
 }
 
-/// For the session thread: the shots to send, stamped with `seen` (the server's time of what
-/// the game shows now).
-pub(crate) fn reports(seen: u32) -> Vec<ToServer> {
+/// For the session thread: the shots to send, each stamped with `seen` of its target (the
+/// server's time of what the game shows now of that target: a player is drawn at their own
+/// delay; none for a shot that hit nothing).
+pub(crate) fn reports(seen: impl Fn(Option<u64>) -> u32) -> Vec<ToServer> {
     REPORTS
         .lock()
         .map(|mut reports| reports.drain(..).collect::<Vec<_>>())
         .unwrap_or_default()
         .into_iter()
         .map(|report| ToServer::Shot {
-            seen,
+            seen: seen(report.hit.map(|hit| hit.target)),
             weapon: report.weapon,
             origin: report.origin,
             direction: report.direction,
@@ -518,7 +519,8 @@ mod tests {
             }),
             shooter: None,
         });
-        let sent = reports(1234);
+        // Stamped with the moment its target (player 2) is drawn at.
+        let sent = reports(|target| if target == Some(2) { 1234 } else { 99 });
         assert!(matches!(
             sent.as_slice(),
             [ToServer::Shot {
@@ -528,6 +530,6 @@ mod tests {
                 ..
             }]
         ));
-        assert!(reports(1).is_empty());
+        assert!(reports(|_| 1).is_empty());
     }
 }
