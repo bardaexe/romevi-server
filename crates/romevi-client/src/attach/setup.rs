@@ -61,6 +61,15 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     }
     // The key prompts show the player's own keys, unless the switch is off.
     crate::prompts::install(image);
+    // The game's own phone for server resources, unless the switch is off.
+    if settings::switch(settings::GAME_PHONE) {
+        romevi_game::phone::install(image);
+    } else {
+        tracing::info!(
+            "phone: off ({}=0); the phone is the game's alone",
+            settings::GAME_PHONE
+        );
+    }
     // The game hooks only when the switch says so; without them the game runs unpatched.
     if settings::switch(settings::GAME_HOOKS) {
         crate::combat::hits::install(image);

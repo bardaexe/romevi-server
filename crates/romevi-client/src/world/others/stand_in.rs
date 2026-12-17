@@ -59,6 +59,10 @@ pub(super) struct StandIn {
     pub(super) checked: Option<Instant>,
     /// What it was last told, for the check line.
     pub(super) told: &'static str,
+    /// The phone state it holds (none: no phone), and when that last changed
+    /// (`super::phone`).
+    pub(super) phone: Option<i32>,
+    pub(super) phone_at: Option<Instant>,
 }
 
 impl StandIn {
@@ -83,6 +87,8 @@ impl StandIn {
             live_since: None,
             checked: None,
             told: "nothing",
+            phone: None,
+            phone_at: None,
         }
     }
 
@@ -214,6 +220,8 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.live_since = None;
     stand_in.checked = None;
     stand_in.told = "nothing";
+    stand_in.phone = None;
+    stand_in.phone_at = None;
     stand_in.car.take().and_then(|(_, car)| car.live())
 }
 

@@ -175,3 +175,48 @@ fn the_check_line_says_what_was_read() {
          told: nothing; newest sample of its player unknown; making 1"
     );
 }
+
+#[test]
+fn a_stand_in_holds_the_phone_its_player_holds() {
+    use super::phone::{MIN_CHANGE, Step, step, wanted};
+    use romevi_session::{Action, Gait, Transform, action, phone};
+    let on_foot = |flags: u16| {
+        Transform::new([0.0; 3], 0.0)
+            .unwrap()
+            .with_action(Action {
+                velocity: [0.0; 3],
+                gait: Gait::Still,
+                flags,
+            })
+            .unwrap()
+    };
+    let home = action::phone_bits(phone::HOME);
+    assert_eq!(wanted(&on_foot(home), false), Some(phone::HOME));
+    assert_eq!(wanted(&on_foot(home), true), None, "not while seated");
+    assert_eq!(wanted(&on_foot(home | action::DEAD), false), None);
+    assert_eq!(wanted(&on_foot(0), false), None);
+    let later = Some(MIN_CHANGE);
+    assert_eq!(
+        step(None, Some(phone::HOME), later),
+        Step::Create(phone::HOME)
+    );
+    assert_eq!(
+        step(None, Some(phone::HOME), None),
+        Step::Create(phone::HOME)
+    );
+    assert_eq!(
+        step(Some(phone::HOME), Some(phone::CAMERA), later),
+        Step::Put(phone::CAMERA)
+    );
+    assert_eq!(step(Some(phone::HOME), None, later), Step::Destroy);
+    // Nothing to take out for a closing phone; nothing changes faster than the limit.
+    assert_eq!(step(None, Some(phone::CLOSING), later), Step::Nothing);
+    assert_eq!(
+        step(Some(phone::HOME), None, Some(MIN_CHANGE / 2)),
+        Step::Nothing
+    );
+    assert_eq!(
+        step(Some(phone::HOME), Some(phone::HOME), later),
+        Step::Nothing
+    );
+}

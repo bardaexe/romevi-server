@@ -169,8 +169,10 @@ fn show(
         stand_in.checked = Some(seen.now);
         check(game, id, stand_in, guid, pose, seen);
     }
+    let rider = registry::rider(id);
+    super::phone::hold(game, stand_in, &ped, pose, rider.is_some(), seen.now);
     // In a shared vehicle: this game's copy of it seats the stand-in.
-    if let Some(seated) = registry::rider(id) {
+    if let Some(seated) = rider {
         leave_car(game, stand_in);
         stand_in.seated = Some(seated);
         stand_in.tasked = None;
