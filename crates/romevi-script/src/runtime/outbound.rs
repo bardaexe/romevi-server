@@ -9,6 +9,8 @@ use super::*;
 pub(crate) const STATUS_OK: u16 = 200;
 /// A page's call that nothing takes: HTTP's "not found".
 pub(crate) const STATUS_NOT_FOUND: u16 = 404;
+/// A page's call past the rate its resource set (`Nui.SetCallbackLimit`).
+pub(crate) const STATUS_LIMITED: u16 = 429;
 /// A page's call whose handler failed: HTTP's "internal server error".
 pub(crate) const STATUS_FAILED: u16 = 500;
 

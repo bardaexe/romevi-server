@@ -83,6 +83,8 @@ pub(crate) struct State {
     pub emitted: VecDeque<(String, mlua::Table)>,
     /// Handlers by hook id.
     pub listening: BTreeMap<String, i64>,
+    /// The rates the resource set on what players' games send it.
+    pub rates: super::rate::Rates,
 }
 
 impl State {

@@ -1343,6 +1343,10 @@ A resource's page in a player's game (`ui_page` in the manifest).
 | `Nui.SetFocus(player, focus, cursor?)` | `boolean` | Gives the player's page the keyboard, and the mouse too with `cursor`; `false` gives them back to the game. |
 | `Nui.OnCallback(name, fn)` | `Handler` | Answers the page's `Nui.call(name, data)`. `fn(player, data)` gets the page's data; what it returns is the answer, as JSON. It runs as a thread, so it may wait before answering. Names of 1 to 64 characters; at most 256. |
 
+`Nui.SetCallbackLimit(name, count?, milliseconds?)` limits each player's page to `count` calls of
+`name` in any `milliseconds` (1 to 10,000 in 1 to 3,600,000); a call past it gets status 429 before
+any handler hears it. No `count` lifts the limit. **New.**
+
 In an in-game function the same group has no player argument: `Nui.Send(data)`,
 `Nui.SetFocus(focus, cursor?)`, and `Nui.OnCallback(name, fn)` with `fn(data)`, which takes the
 page's calls of that name in that game while the function runs (at most 64).
@@ -1435,6 +1439,7 @@ returned and rejects with its error.
 | `task:Then(onDone?, onFailed?)` | `Promise` | Without waiting. |
 | `task:OnReport(fn)` | `Task` | `fn(data)` gets each `Server.Report(data)` of the run. |
 | `task:Send(data)` | `Task` | Hands the running function `data`: its `Server.OnMessage` handler gets it. |
+| `task:SetReportLimit(count?, milliseconds?)` | `Task` | At most `count` reports in any `milliseconds`; the rest are dropped before `OnReport`. No `count` lifts it. **New.** |
 | `task:Cancel()` | `boolean` | Stops the run in the game. |
 | `task:GetState()` | `string` | `'pending'` while it runs, then `'resolved'` or `'rejected'`. |
 
@@ -1444,6 +1449,7 @@ A `TaskGroup` is the runs of one function in everyone's games. It is not a promi
 | --- | --- | --- |
 | `group:OnReport(fn)` | `TaskGroup` | `fn(player, data)` gets each report, with the player it came from. |
 | `group:Send(data)` | `TaskGroup` | Sends `data` to every run. |
+| `group:SetReportLimit(count?, milliseconds?)` | `TaskGroup` | The same, for each player's run. **New.** |
 | `group:Cancel()` | `boolean` | Stops every run, and stops starting it for players who join. |
 | `group:GetTask(player)` | `Task?` | The run in one player's game. **New.** |
 

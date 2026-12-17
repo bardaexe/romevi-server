@@ -223,3 +223,35 @@ Player.OnSpawned(function(player)
     if InGameFunction.Is(hello) then hello:Run(player) end
 end)
 '''
+
+[["ref:method/Task:SetReportLimit"]]
+title = "Hear a player's speedometer at most twice a second"
+lua = '''
+local Speed = InGameFunction(function()
+    while true do
+        Server.Report(Native.Entity.GET_ENTITY_SPEED(Native.Player.PLAYER_PED_ID()))
+        Thread.Wait(100)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    Speed:Run(player):SetReportLimit(2, 1000):OnReport(function(speed)
+        print(player.Name, 'goes', speed, 'm/s')
+    end)
+end)
+'''
+
+[["ref:method/TaskGroup:SetReportLimit"]]
+title = "Hear each player's position at most once a second"
+lua = '''
+local Where = InGameFunction(function()
+    while true do
+        Server.Report(Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true))
+        Thread.Wait(250)
+    end
+end)
+
+Where:RunForAll():SetReportLimit(1, 1000):OnReport(function(player, position)
+    print(player.Name, 'is at', position)
+end)
+'''

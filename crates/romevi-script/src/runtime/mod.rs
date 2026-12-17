@@ -10,6 +10,7 @@ mod outbound;
 #[cfg(test)]
 mod outbound_tests;
 mod players;
+pub(crate) mod rate;
 mod resource;
 #[allow(clippy::module_inception)]
 mod runtime;

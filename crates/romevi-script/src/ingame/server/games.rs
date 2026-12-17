@@ -61,6 +61,7 @@ impl Runtime {
                 Some(resource) => match resource.state.lock() {
                     Ok(mut state) => {
                         state.functions.joined.remove(&player);
+                        state.rates.forget_player(player);
                         state
                             .functions
                             .waiting
@@ -123,9 +124,17 @@ impl Runtime {
             let run = state.functions.runs.get(&task)?;
             (run.player == player).then(|| (name.clone(), run.group))
         });
-        if let Some((name, group)) = found {
-            self.report_api(&name, (task, group, player), data);
+        let Some((name, group)) = found else {
+            return;
+        };
+        let rate = crate::runtime::rate::run;
+        // Both the run's own limit and its group's must allow it.
+        if !self.within_rate(&name, &rate(task), player)
+            || group.is_some_and(|group| !self.within_rate(&name, &rate(group), player))
+        {
+            return;
         }
+        self.report_api(&name, (task, group, player), data);
     }
 
     /// The resource `name` is stopping: its runs fail, and the games forget its functions.
@@ -212,6 +221,7 @@ impl Runtime {
                 return None;
             }
             state.functions.runs.remove(&task)?;
+            state.rates.forget(&crate::runtime::rate::run(task));
             Some(name.clone())
         })
     }

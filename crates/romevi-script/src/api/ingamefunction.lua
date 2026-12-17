@@ -137,6 +137,28 @@ Task:Method('OnReport', function(self, fn)
     return self
 end)
 
+-- A report limit: `count` nil lifts it, else 1 to MAX_REPORT_COUNT in 1 to MAX_REPORT_WINDOW ms.
+local MAX_REPORT_COUNT, MAX_REPORT_WINDOW = 10000, 3600000
+
+local function reportLimit(where, self, count, ms)
+    count = api.Arg(where, 1, count, 'integer?', 'count')
+    if count ~= nil then
+        ms = api.Arg(where, 2, ms, 'integer', 'milliseconds')
+        if count < 1 or count > MAX_REPORT_COUNT then
+            api.Fail('%s: argument 1 (count) must be 1 to %d, not %d', where, MAX_REPORT_COUNT, count)
+        end
+        if ms < 1 or ms > MAX_REPORT_WINDOW then
+            api.Fail('%s: argument 2 (milliseconds) must be 1 to %d, not %d', where, MAX_REPORT_WINDOW, ms)
+        end
+    end
+    P.fnReportLimit(api.Data(self).id, count, ms)
+    return self
+end
+
+Task:Method('SetReportLimit', function(self, count, ms)
+    return reportLimit('task:SetReportLimit', self, count, ms)
+end)
+
 Task:Method('Send', function(self, data)
     local state = api.Data(self)
     local wire = outward(data, state.playerId, 'task:Send', 0, {})
@@ -163,6 +185,10 @@ TaskGroup:Method('OnReport', function(self, fn)
     api.Arg('group:OnReport', 1, fn, 'function', 'fn')
     insert(api.Data(self).reports, fn)
     return self
+end)
+
+TaskGroup:Method('SetReportLimit', function(self, count, ms)
+    return reportLimit('group:SetReportLimit', self, count, ms)
 end)
 
 TaskGroup:Method('Send', function(self, data)

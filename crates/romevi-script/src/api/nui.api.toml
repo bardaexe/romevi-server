@@ -57,6 +57,25 @@ params = [
 returns = [{ type = "boolean", doc = "False when the player is not here." }]
 see = ["ref:hook/Nui.OnFocusLost"]
 
+[[class.function]]
+name = "SetCallbackLimit"
+side = "server"
+summary = "Limits how often each player's page may call one of this resource's callbacks."
+description = """
+From now on each player's page calls `name` at most `count` times in any `milliseconds`. One call
+more is dropped before any `Nui.OnCallback` handler hears it, and the page's promise rejects
+("too many calls"). Each player counts on their own. Leave `count` out to lift the limit.
+
+Without a limit of its own a callback has only the server's: 60 page calls a second from one
+player, all resources together.
+"""
+params = [
+  { name = "name", type = "string", doc = "The callback's name, as `Nui.OnCallback` takes it." },
+  { name = "count", type = "integer", optional = true, doc = "1 to 10,000 calls; nil lifts the limit." },
+  { name = "milliseconds", type = "integer", optional = true, doc = "The window, 1 to 3,600,000; needed with `count`." },
+]
+see = ["ref:hook/Nui.OnCallback"]
+
 [[class.hook]]
 name = "OnFocusLost"
 side = "server"
