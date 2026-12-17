@@ -341,3 +341,44 @@ fn examples_of_natives_with_64_bit_keys_pass_the_argument_check() {
     }
     assert!(checked >= written, "{checked} calls in {written} examples");
 }
+
+/// A domain as its fields: the name, the namespace and its natives' places in the table.
+fn domain_fields(domain: &Domain) -> (&str, &str, &[usize]) {
+    (&domain.name, domain.namespace, &domain.natives)
+}
+
+/// The table [`load`] parsed (at attach, in the game) is the table a fresh parse of the same
+/// file gives, in every index.
+#[test]
+fn the_loaded_table_equals_a_fresh_parse() {
+    load();
+    let loaded = table();
+    let fresh = table::Table::parse(table::SOURCE).unwrap();
+    assert_eq!(loaded.natives, fresh.natives);
+    assert_eq!(loaded.by_hash, fresh.by_hash);
+    assert_eq!(loaded.by_name, fresh.by_name);
+    assert_eq!(loaded.by_exact, fresh.by_exact);
+    assert!(
+        loaded
+            .domains
+            .iter()
+            .map(domain_fields)
+            .eq(fresh.domains.iter().map(domain_fields))
+    );
+    assert!(!loaded.natives.is_empty());
+}
+
+/// After [`load`] (the client's attach step, here on its own thread as there), what the first
+/// frame does with the table (find a native, look one up by hash, list a domain) only reads it:
+/// the table is parsed once, never again.
+#[test]
+fn after_the_attach_step_the_first_frame_only_reads_the_table() {
+    std::thread::spawn(load).join().unwrap();
+    let parsed = || table::PARSES.load(std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(parsed(), 1);
+    let native = table().find("PLAYER_PED_ID").unwrap();
+    assert_eq!(table().by_hash(native.hash), Some(native));
+    assert!(table().domain("Ped").is_some());
+    load();
+    assert_eq!(parsed(), 1);
+}

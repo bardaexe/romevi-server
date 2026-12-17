@@ -272,10 +272,12 @@ pub(super) fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
             .as_ref()
             .and_then(guid),
     );
-    values.extend(registry::kept_cars());
-    values.extend(registry::vehicles().into_iter().map(|(_, guid, _)| guid));
-    values.extend(registry::peds().into_iter().map(|(_, guid, _)| guid));
-    values.extend(registry::stand_ins().into_iter().map(|(_, guid)| guid));
+    registry::read_in_place((), |copies| {
+        values.extend(copies.kept_cars());
+        values.extend(copies.vehicles().map(|(_, guid, _)| guid));
+        values.extend(copies.peds().map(|(_, guid, _)| guid));
+        values.extend(copies.stand_ins().map(|(_, guid)| guid));
+    });
     values
         .into_iter()
         // SAFETY: from the features' tick, inside the framework's script scope on the game's
@@ -286,10 +288,7 @@ pub(super) fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
 
 /// The places of the stand-ins and copies being made (`Body::making`).
 pub(super) fn making() -> Vec<[f32; 3]> {
-    let mut places = registry::stand_ins_making();
-    places.extend(registry::peds_making());
-    places.extend(registry::vehicles_making());
-    places
+    registry::read_in_place(Vec::new(), |copies| copies.making().collect())
 }
 
 /// Whether `position` is within [`MAKING_REACH`] of a place where the framework makes

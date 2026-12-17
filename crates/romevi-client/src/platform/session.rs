@@ -5,9 +5,10 @@
 //! and entities near it, whether the game is in the server's world, and the session's status.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LockResult, Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
 
+use romevi_session::entity::Shared;
 use romevi_session::packet::ToServer;
 use romevi_session::remote::Remotes;
 use romevi_session::{PlayerId, Snapshot, Transform};
@@ -46,6 +47,22 @@ pub(crate) struct State {
     ending: Option<ToServer>,
 }
 
+/// What one frame reads of the session, taken under one lock at the top of the frame
+/// (`crate::frame::schedule`): each field is what its getter would give.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct FrameView {
+    /// As [`Session::status`].
+    pub(crate) status: Status,
+    /// This player's server id, while the status is online.
+    pub(crate) me: Option<PlayerId>,
+    /// As [`Session::in_world`].
+    pub(crate) in_world: bool,
+    /// The shared entities near this player, where they are shown now.
+    pub(crate) entities: Vec<Shared>,
+    /// As [`Session::others`].
+    pub(crate) others: Vec<(PlayerId, Transform)>,
+}
+
 /// What the game tick and the session thread share.
 #[derive(Clone, Default)]
 pub struct Session {
@@ -56,65 +73,107 @@ pub struct Session {
 impl Session {
     /// The local player's latest state, from the frame tick.
     pub fn publish(&self, pose: Option<Transform>) {
-        if let Ok(mut state) = self.state.lock() {
+        if let Ok(mut state) = self.lock() {
             state.pose = pose;
         }
     }
 
     /// Whether the game's story is ended (the frame tick's free roam).
     pub fn free_roam(&self, isolated: bool) {
-        if let Ok(mut state) = self.state.lock() {
+        if let Ok(mut state) = self.lock() {
             state.free_roam = isolated;
         }
     }
 
     /// Free roam cannot be reached: leave the server with `reason`.
     pub fn free_roam_failed(&self, reason: String) {
-        if let Ok(mut state) = self.state.lock() {
+        if let Ok(mut state) = self.lock() {
             state.free_roam_failed = Some(reason);
+        }
+    }
+
+    /// The session's state, locked. Every method takes it here, so a test can count the locks.
+    fn lock(&self) -> LockResult<MutexGuard<'_, State>> {
+        #[cfg(test)]
+        tests::LOCKS.with(|locks| locks.set(locks.get() + 1));
+        self.state.lock()
+    }
+
+    /// What this frame reads of the session, under one lock: every step of the frame sees the
+    /// same status, the same answer to whether the game is in the server's world, and the
+    /// entities and players near this one where they are shown now (interpolated).
+    pub(crate) fn frame_view(&self) -> FrameView {
+        self.frame_view_at(clock())
+    }
+
+    /// [`Session::frame_view`] at this game's `local` milliseconds.
+    fn frame_view_at(&self, local: f64) -> FrameView {
+        match self.lock() {
+            Ok(state) => {
+                let status = state.status.clone().unwrap_or(Status::Connecting);
+                FrameView {
+                    me: online(&status),
+                    status,
+                    in_world: state.in_world,
+                    entities: state.remotes.entities(local),
+                    others: state.remotes.poses(local),
+                }
+            }
+            Err(_) => FrameView {
+                status: Status::Connecting,
+                me: None,
+                in_world: false,
+                entities: Vec::new(),
+                others: Vec::new(),
+            },
         }
     }
 
     /// The other players near this one, where they are shown now (interpolated).
     pub fn others(&self) -> Vec<(PlayerId, Transform)> {
-        self.state
-            .lock()
-            .map(|state| state.remotes.poses(clock()))
+        self.others_at(clock())
+    }
+
+    /// [`Session::others`] at this game's `local` milliseconds.
+    fn others_at(&self, local: f64) -> Vec<(PlayerId, Transform)> {
+        self.lock()
+            .map(|state| state.remotes.poses(local))
             .unwrap_or_default()
     }
 
-    /// The shared vehicles near this player, where they are shown now (interpolated), with the
-    /// server's decisions as its newest view has them.
-    pub(crate) fn entities(&self) -> Vec<romevi_session::entity::Shared> {
-        self.state
-            .lock()
-            .map(|state| state.remotes.entities(clock()))
+    /// The shared vehicles near this player, where they are shown at this game's `local`
+    /// milliseconds (interpolated), with the server's decisions as its newest view has them.
+    /// The frame reads them through [`Session::frame_view`]; this getter is the reference it is
+    /// tested against.
+    #[cfg(test)]
+    fn entities_at(&self, local: f64) -> Vec<Shared> {
+        self.lock()
+            .map(|state| state.remotes.entities(local))
             .unwrap_or_default()
     }
 
     /// How old the newest sample of `player` is, in milliseconds (the stand-ins' check line).
     pub(crate) fn sample_age(&self, player: PlayerId) -> Option<f64> {
-        self.state.lock().ok()?.remotes.age(player, clock())
+        self.lock().ok()?.remotes.age(player, clock())
     }
 
     /// The server's time (its milliseconds) of what is shown now: what a hit report names.
     pub fn shown_at(&self) -> Option<u32> {
-        self.state.lock().ok()?.remotes.shown_at(clock())
+        self.lock().ok()?.remotes.shown_at(clock())
     }
 
     /// Whether this game is in the server's world: others are shown only then.
     pub fn in_world(&self) -> bool {
-        self.state.lock().is_ok_and(|state| state.in_world)
+        self.lock().is_ok_and(|state| state.in_world)
     }
 
     /// Who is on the server, as last read.
     pub fn roster(&self) -> Option<Snapshot> {
-        self.state.lock().ok()?.roster.clone()
+        self.lock().ok()?.roster.clone()
     }
 
     pub fn status(&self) -> Status {
-        self.state
-            .lock()
+        self.lock()
             .ok()
             .and_then(|s| s.status.clone())
             .unwrap_or(Status::Connecting)
@@ -129,28 +188,28 @@ impl Session {
     /// then leave as [`Session::leave`] does. The session goes offline with the notice's
     /// reason.
     pub fn end(&self, notice: ToServer) {
-        if let Ok(mut state) = self.state.lock() {
+        if let Ok(mut state) = self.lock() {
             state.ending = Some(notice);
         }
         self.stop.store(true, Ordering::Relaxed);
     }
 
     pub(crate) fn take_ending(&self) -> Option<ToServer> {
-        self.state.lock().ok()?.ending.take()
+        self.lock().ok()?.ending.take()
     }
 
     pub(crate) fn set_status(&self, status: Status) {
-        if let Ok(mut state) = self.state.lock() {
+        if let Ok(mut state) = self.lock() {
             state.status = Some(status);
         }
     }
 
     pub(crate) fn pose(&self) -> Option<Transform> {
-        self.state.lock().ok().and_then(|s| s.pose)
+        self.lock().ok().and_then(|s| s.pose)
     }
 
     pub(crate) fn set_in_world(&self, in_world: bool) {
-        if let Ok(mut state) = self.state.lock() {
+        if let Ok(mut state) = self.lock() {
             state.in_world = in_world;
             if !in_world {
                 state.remotes.clear();
@@ -161,7 +220,6 @@ impl Session {
     /// Whether the story is ended, or why it never will be.
     pub(crate) fn story(&self) -> Result<bool, String> {
         let state = self
-            .state
             .lock()
             .map_err(|_| "The session stopped.".to_string())?;
         match &state.free_roam_failed {
@@ -171,10 +229,163 @@ impl Session {
     }
 }
 
+/// The player's server id in `status`, when it is online.
+fn online(status: &Status) -> Option<PlayerId> {
+    match status {
+        Status::Online { player } => Some(PlayerId::new(*player)),
+        _ => None,
+    }
+}
+
 /// The session starts with the first tick: the player is in the world by then.
 pub(crate) static SESSION: OnceLock<Session> = OnceLock::new();
 
 /// The running session, if the game got far enough to start one.
 pub fn session() -> Option<&'static Session> {
     SESSION.get()
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::cell::Cell;
+
+    use romevi_session::entity::{Body, Detail, ENTITY_BASE, EntityId, Kind};
+
+    use super::*;
+
+    thread_local! {
+        /// The locks the session's methods took on this thread.
+        pub(crate) static LOCKS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// The locks `read` takes of the session's state.
+    fn locks_of(read: impl FnOnce()) -> usize {
+        let before = LOCKS.with(Cell::get);
+        read();
+        LOCKS.with(Cell::get) - before
+    }
+
+    /// This game's milliseconds the views arrive at, and the time the frames read them at.
+    const ARRIVED: f64 = 1_000.0;
+    const READ_AT: f64 = 1_180.0;
+    /// The server's milliseconds of the two views, and the time between them.
+    const SERVER_TIME: u32 = 50_000;
+    const VIEW_EVERY: u32 = 50;
+
+    fn shared(n: u32, kind: Kind, x: f32) -> Shared {
+        Shared {
+            id: EntityId::new(u64::from(ENTITY_BASE + n)).unwrap(),
+            kind,
+            model: u64::from(n),
+            body: Body::at([x, 0.0, 0.0], 0.0),
+            simulator: None,
+            generation: 1,
+            seats: Vec::new(),
+            street: false,
+            detail: Detail::None,
+        }
+    }
+
+    /// A session online and in the world, with two views of two players and three entities.
+    fn playing() -> Session {
+        let session = Session::default();
+        session.set_status(Status::Online { player: 7 });
+        session.set_in_world(true);
+        for (view, x) in [(0, 0.0_f32), (1, 4.0)] {
+            let players = [
+                (PlayerId::new(2), Transform::new([x, 1.0, 0.0], 0.0).ok()),
+                (PlayerId::new(3), Transform::new([0.0, x, 0.0], 0.0).ok()),
+            ];
+            let entities = [
+                shared(1, Kind::Vehicle, x),
+                shared(2, Kind::Ped, x + 1.0),
+                shared(3, Kind::Object, x + 2.0),
+            ];
+            session.state.lock().unwrap().remotes.receive(
+                SERVER_TIME + view * VIEW_EVERY,
+                ARRIVED + f64::from(view * VIEW_EVERY),
+                &players,
+                &entities,
+            );
+        }
+        session
+    }
+
+    /// The view as the getters give it, one lock each.
+    fn from_getters(session: &Session, local: f64) -> FrameView {
+        let status = session.status();
+        FrameView {
+            // As the frame read it from the status.
+            me: match status {
+                Status::Online { player } => Some(PlayerId::new(player)),
+                _ => None,
+            },
+            status,
+            in_world: session.in_world(),
+            entities: session.entities_at(local),
+            others: session.others_at(local),
+        }
+    }
+
+    #[test]
+    fn a_frame_s_view_is_what_the_getters_give() {
+        let session = playing();
+        let view = session.frame_view_at(READ_AT);
+        assert_eq!(view, from_getters(&session, READ_AT));
+        assert_eq!(view.status, Status::Online { player: 7 });
+        assert_eq!(view.me, Some(PlayerId::new(7)));
+        assert!(view.in_world);
+        assert_eq!(view.entities.len(), 3);
+        assert_eq!(view.others.len(), 2);
+    }
+
+    #[test]
+    fn a_session_offline_and_out_of_the_world_gives_the_same_view_as_its_getters() {
+        let session = playing();
+        session.set_in_world(false);
+        session.set_status(Status::Offline("The server closed.".into()));
+        let view = session.frame_view_at(READ_AT);
+        assert_eq!(view, from_getters(&session, READ_AT));
+        assert!(view.entities.is_empty() && view.others.is_empty());
+        let fresh = Session::default();
+        assert_eq!(fresh.frame_view_at(READ_AT), from_getters(&fresh, READ_AT));
+        assert_eq!(fresh.frame_view_at(READ_AT).status, Status::Connecting);
+    }
+
+    #[test]
+    fn a_poisoned_session_gives_the_same_view_as_its_getters() {
+        let session = playing();
+        let holder = session.clone();
+        let _ = std::thread::spawn(move || {
+            let _held = holder.state.lock();
+            panic!("poison the session's lock");
+        })
+        .join();
+        assert!(session.state.is_poisoned());
+        let view = session.frame_view_at(READ_AT);
+        assert_eq!(view, from_getters(&session, READ_AT));
+        assert_eq!(view.status, Status::Connecting);
+        assert!(!view.in_world && view.entities.is_empty() && view.others.is_empty());
+    }
+
+    /// The frame used to read the session through its getters: the status twice, whether the game
+    /// is in the world at each of ten steps, the entities and the players. Its view is one lock.
+    #[test]
+    fn a_frame_reads_the_session_under_one_lock() {
+        /// The steps that asked whether the game is in the server's world.
+        const IN_WORLD_READS: usize = 10;
+        let session = playing();
+        let getters = locks_of(|| {
+            let _ = session.status();
+            for _ in 0..IN_WORLD_READS {
+                let _ = session.in_world();
+            }
+            let _ = session.status();
+            let _ = session.entities_at(READ_AT);
+            let _ = session.others_at(READ_AT);
+        });
+        assert_eq!(getters, IN_WORLD_READS + 4);
+        assert_eq!(locks_of(|| drop(session.frame_view_at(READ_AT))), 1);
+        assert_eq!(locks_of(|| drop(session.frame_view())), 1);
+    }
 }

@@ -30,9 +30,9 @@ pub(super) const RELEASED_WITHIN: Duration = Duration::from_secs(2);
 /// `TASK_LEAVE_VEHICLE`'s `flags` for a player a resource takes out of a vehicle.
 const LEAVE_AT_ONCE: i32 = 16;
 
-/// Once a frame: the copies of `entities` (the server's vehicles near this player,
-/// interpolated), what this game simulates read back, and the local player's seat. `me` is
-/// this player's server id; with `shown` false (not in the server's world) there are none.
+/// Once a frame: the copies of the vehicles among `entities` (the server's entities near this
+/// player, interpolated), what this game simulates read back, and the local player's seat. `me`
+/// is this player's server id; with `shown` false (not in the server's world) there are none.
 /// The registry has the copies afterwards.
 pub(crate) fn tick(
     game: &Game,
@@ -74,7 +74,7 @@ fn advance(
     let mut starts = 0;
     let mut reports = Vec::new();
     let mut riders = BTreeMap::new();
-    for shared in entities {
+    for shared in vehicles_of(entities) {
         show(
             game,
             vehicles,
@@ -90,6 +90,14 @@ fn advance(
     if let (Some(me), Some(reading)) = (me, reading) {
         seat(game, vehicles, me, entities, reading);
     }
+}
+
+/// The vehicles among the shared `entities`, read in place: the others are the peds' and the
+/// objects'.
+pub(super) fn vehicles_of(entities: &[entity::Shared]) -> impl Iterator<Item = &entity::Shared> {
+    entities
+        .iter()
+        .filter(|shared| shared.kind == entity::Kind::Vehicle)
 }
 
 /// Every copy goes (the session ended, or the player is not in the server's world); the cars
@@ -111,9 +119,9 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     vehicles.released.clear();
 }
 
-/// Copies of what left this game's view go.
+/// Copies of the vehicles that left this game's view go.
 fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) {
-    let listed: BTreeSet<EntityId> = entities.iter().map(|entity| entity.id).collect();
+    let listed: BTreeSet<EntityId> = vehicles_of(entities).map(|entity| entity.id).collect();
     let gone: Vec<EntityId> = vehicles
         .copies
         .keys()
