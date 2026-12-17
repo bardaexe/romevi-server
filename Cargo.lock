@@ -5539,6 +5539,7 @@ dependencies = [
 name = "romevi-game"
 version = "0.1.0"
 dependencies = [
+ "png",
  "romevi-abi",
  "thiserror 2.0.21",
  "tracing",

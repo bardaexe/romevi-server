@@ -20,13 +20,13 @@ a shipped package:
 | Path | License |
 |---|---|
 | Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
-| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-game/src/phone/`, `crates/romevi-client/src/gameui/mod.rs` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
 | `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-natives/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
 | `crates/romevi-natives/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
 
 In the programs built from this repository: `romevi-server` and `romevi-lua.dll` hold no GPL
-code; `romevi-client.dll` (the framework) holds the GPL key-prompt code and the game's own UI for server
-resources listed above.
+code; `romevi-client.dll` (the framework) holds the GPL key-prompt code, the game's own UI for server
+resources and the game's own phone for server resources, listed above.
 
 ## ROME VI contributors
 
@@ -45,6 +45,9 @@ ported from another project names its source in its first lines.
 | **Darner** by tyr0nsur (TrustNo1) and contributors, https://git.gtahub.st/TrustNo1/Darner | as VODKA took it | `crates/darner-game/src/prompts/font.rs` and the prompt hooks, by way of VODKA → `crates/romevi-client/src/prompts/font.rs` | GPL-3.0-or-later |
 | **SixM** by traidy2222, https://github.com/traidy2222/sixm | commit `ad3eeab` | `mods/sixm/src/game_notice.rs`, `game_prompt.rs`, `game_interaction.rs`, `list_menu.rs` → the game's own UI for server resources: the check of a function's first bytes, the HUD notices, the words of a button prompt and of a world interaction, and the list menu's lent labels (`crates/romevi-game/src/ui/`), and the natives' recipes for prompts, interactions and the list menu (`crates/romevi-client/src/gameui/mod.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
 | **VISE** by letilav0, https://github.com/letilav0/VISE, as SixM carries it | as SixM took it | The addresses, record layouts and recipes behind the SixM files above → `crates/romevi-game/src/ui/` | MIT, Copyright (c) 2026 letilav0 |
+| **FasterMP** (SixM's new name) by traidy2222; the phone by RoxiiCz, https://github.com/traidy2222/FasterMP | pull requests 325 and 343, as merged at commit `8bb87d7` | `mods/sixm/src/game_phone.rs`, `game_home.rs`, `game_text.rs`, `game_picture.rs` → the game's own phone for server resources: the checks of the phone's functions, the home screen's tiles of ours and hidden stock tiles, the borrowed Settings and Gallery screens, our own words for the game's labels and our pictures in the game's picture store (`crates/romevi-game/src/phone/`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **FasterMP** pull request 514 by TideOPL, https://github.com/traidy2222/FasterMP | pull request 514 | The phone's state numbers as seen in the game (away, calling, in a call, closing, home, camera): facts, no code → `crates/romevi-session/src/phone/` | facts |
+| **VISE** by letilav0, https://github.com/letilav0/VISE, as FasterMP carries it | as FasterMP took it | The picture store's and the labels' recipes behind the FasterMP phone files above → `crates/romevi-game/src/phone/` | MIT, Copyright (c) 2026 letilav0 |
 | **vise-skate** by xdyujx, https://github.com/xdyujx/vise-skate, as SixM carries it | as SixM took it | The list menu's natives' arguments and the labels it lends → `crates/romevi-game/src/ui/list_menu.rs` | MIT, Copyright (c) 2026 xdyujx |
 | **Sprint Indoors & Hotel Fast Travel** by Derksniff and contributors, https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel | 1.0.1, commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second → `crates/romevi-client/src/game/ped_flags.rs` (the ids) and `crates/romevi-client/src/world/indoors.rs` (the check). No code: what is taken is written anew in Rust | MIT, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |
 | **vicehook** (ViceHook) by Ethan Aldrich, https://github.com/0x000NULL/vicehook | the SDK as published in 2026 | The layouts of the object and weapon requests (`VI_CREATE_OBJECT_ASYNC`, giving a weapon) → `crates/romevi-game/src/entities/spawn/`; the weapon list and its classes → `crates/romevi-server/src/fights/weapons.rs` | MIT, Copyright (c) 2026 Ethan Aldrich |

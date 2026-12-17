@@ -8,6 +8,7 @@ license = "LicenseRef-ROMEVI-1.0 AND GPL-3.0-or-later"
 publish.workspace = true
 
 [dependencies]
+png.workspace = true
 romevi-abi.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
