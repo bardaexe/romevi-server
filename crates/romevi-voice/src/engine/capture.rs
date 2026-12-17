@@ -28,7 +28,8 @@ pub(super) fn record(worker: &Worker, outgoing: &SyncSender<(Instant, Packet)>) 
     };
     let mut microphone: Option<Microphone> = None;
     // Every frame sent takes the next number, whether or not it reaches the server.
-    let mut sequence: u32 = 0;
+    // A datagram's sequence is never 0.
+    let mut sequence: u32 = 1;
     // After a failure, nothing is captured until push to talk is let go and pressed again.
     let mut failed = false;
     let fail = |message: String| {
@@ -69,7 +70,7 @@ pub(super) fn record(worker: &Worker, outgoing: &SyncSender<(Instant, Packet)>) 
             continue;
         }
         let number = sequence;
-        sequence = sequence.wrapping_add(1);
+        sequence = sequence.wrapping_add(1).max(1);
         match encoder.encode(&frame, number) {
             // A full queue means the network is behind: this frame is already too late.
             Ok(packet) => {

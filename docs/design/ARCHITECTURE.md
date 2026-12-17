@@ -25,7 +25,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe | `romevi-session`, `romevi-quic` |
-| `romevi-voice` | Proximity voice | none |
+| `romevi-voice` | Proximity voice | `romevi-session` (the `VOICE` datagram lane) |
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
 | `romevi-nui` | The page host and what the game shares with it | `romevi-session` |

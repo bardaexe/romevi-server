@@ -158,7 +158,7 @@ print('An empty bucket closes after', idle, 'seconds')
 | | In each bucket |
 | --- | --- |
 | Players | A game is sent only the players of its bucket |
-| Voice | Players hear only those near them in their bucket |
+| Voice | Players hear only those near them in their bucket; a [voice channel](voice.md#channels) reaches every bucket |
 | Vehicles, peds, objects, pickups | Seen, simulated, sat in and taken only by the bucket's players |
 | Street population | Each bucket's own pedestrians and traffic, on unless turned off |
 | Time and weather | Each bucket's own (bucket 0's are the server's); the server sends each game its bucket's |

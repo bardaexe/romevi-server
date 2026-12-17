@@ -6,6 +6,9 @@
 mod requests;
 mod resources;
 mod sync;
+mod voice;
+
+pub use voice::VoiceLane;
 
 use crate::connect::control;
 use crate::{Stream, error::transport};
@@ -25,6 +28,8 @@ pub struct Connection {
     pub(crate) wire: Wire<Stream>,
     /// The `MOTION` lane of the connection's datagrams.
     pub(super) lane: datagram::Lane,
+    /// The `VOICE` lane, shared with the voice worker.
+    pub(super) voice: std::sync::Arc<voice::Shared>,
     pub(super) deltas: Deltas,
     /// Views that came and could not be read, since the connection was made.
     pub(super) unread_views: u64,
@@ -94,10 +99,13 @@ impl Connection {
         trust: Trust,
         token: String,
     ) -> Self {
+        let shared = std::sync::Arc::new(voice::Shared::default());
+        shared.connected(&quic);
         Self {
             quic,
             wire,
             lane: datagram::Lane::new(Instant::now()),
+            voice: shared,
             deltas: Deltas::default(),
             unread_views: 0,
             player_id,
@@ -121,6 +129,7 @@ impl Connection {
             return Err(Error::BadFrame);
         }
         // Every resume gives a new token; the old one is spent.
+        self.voice.connected(&quic);
         self.quic = quic;
         self.wire = wire;
         self.token = token;

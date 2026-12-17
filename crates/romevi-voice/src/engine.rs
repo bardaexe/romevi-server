@@ -5,15 +5,14 @@
 //!
 //! - **capture** records while push to talk is held, encodes each 40 ms frame and offers it
 //!   to the network worker;
-//! - **network** runs the voice channel ([`Client`]): every 40 ms one exchange that sends at
-//!   most one fresh packet and brings back what waits for this player;
+//! - **network** runs the voice channel ([`Client`]): every 40 ms it sends at most one fresh
+//!   packet and takes what the server handed on since;
 //! - **playback** decodes what came back, keeps a short queue per speaker, and mixes everyone
 //!   audible into one stereo frame placed by the scene.
 //!
 //! Every queue between them is bounded and drops instead of waiting: late voice is worth
 //! nothing, and no worker may hold up another (or the game).
 use std::{
-    io::{Read, Write},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -23,13 +22,17 @@ use std::{
     time::Duration,
 };
 
-use crate::{VoiceError, client::Client, state::Voice};
+use crate::{
+    VoiceError,
+    client::{Client, Transport},
+    state::Voice,
+};
 
 mod capture;
 mod mixer;
 mod network;
 
-/// One exchange with the server per captured frame.
+/// One round of sending and taking per captured frame.
 const TICK: Duration = Duration::from_millis(crate::FRAME_MS as u64);
 /// Audio older than this is not sent or played any more.
 const STALE: Duration = Duration::from_millis(200);
@@ -42,11 +45,9 @@ const INCOMING_QUEUE: usize = 12;
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
 /// What voice needs to start.
-pub struct Options<S> {
-    /// A new stream of the game's connection to the server: the voice channel.
-    pub stream: S,
-    /// The session protocol version.
-    pub version: String,
+pub struct Options<T> {
+    /// The `VOICE` lane of the game's connection to the server.
+    pub transport: T,
     /// The key that talks, as the player should read it.
     pub talk_key: String,
 }
@@ -77,9 +78,9 @@ impl Worker {
 /// Starts voice: the playback, capture and network workers. Call it once the player turned
 /// voice on and the game joined a server; there is one voice per process. The launcher's
 /// switch for it is `ROMEVI_PROXIMITY_VOICE` (`1` on, `0` off), which the caller reads.
-pub fn start<S>(voice: Arc<Voice>, options: Options<S>) -> Result<Handle, VoiceError>
+pub fn start<T>(voice: Arc<Voice>, options: Options<T>) -> Result<Handle, VoiceError>
 where
-    S: Read + Write + Send + 'static,
+    T: Transport + Send + 'static,
 {
     if !cfg!(windows) {
         return Err(VoiceError::Start("voice needs Windows audio".into()));
@@ -88,11 +89,10 @@ where
         return Err(VoiceError::Start("voice is already running".into()));
     }
     let Options {
-        stream,
-        version,
+        transport,
         talk_key,
     } = options;
-    let run = voice.started(format!("Voice is connecting. Hold {talk_key} to talk."));
+    let run = voice.started(format!("Voice is on. Hold {talk_key} to talk."));
     let handle = Handle {
         worker: Worker {
             voice,
@@ -110,8 +110,7 @@ where
         capture::record(&w, &outgoing)
     })?;
     spawn("voice network", &handle.worker, move |w| {
-        let client = Client::attach_over(stream, &version);
-        network::exchange(&w, client, &talk_key, &to_send, &incoming)
+        network::exchange(&w, Client::new(transport), &to_send, &incoming)
     })?;
     Ok(handle)
 }

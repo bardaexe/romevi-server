@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The playback worker: decodes what arrives, keeps a short queue per speaker, and mixes every
-//! audible speaker into one stereo frame placed by the scene.
+//! audible speaker into one stereo frame: a voice near the player placed by the scene and faded
+//! out at its range, a voice on a channel at full volume in the middle.
 use std::{
     collections::{HashMap, VecDeque},
     sync::mpsc::{Receiver, RecvTimeoutError},
@@ -12,10 +13,10 @@ use std::{
 
 use super::{STALE, TICK, Worker};
 use crate::{
-    DEFAULT_RADIUS, FRAME_SAMPLES, VoiceError,
+    FRAME_SAMPLES, VoiceError,
     codec::{Decoder, gains},
     device::Speakers,
-    packet::{Received, is_newer},
+    packet::{Heard, Received, is_newer},
     state::Scene,
 };
 
@@ -27,6 +28,8 @@ const MAX_SPEAKERS: usize = 64;
 const MORE_PER_FRAME: usize = 12;
 /// How long to wait for a packet while a speaker still has frames to play.
 const BUSY_WAIT: Duration = Duration::from_millis(1);
+/// How loud a voice on a channel plays, on each side.
+const CHANNEL_GAIN: f32 = 0.8;
 /// The speakers close once nothing was audible for this long.
 const CLOSE_AFTER: Duration = Duration::from_secs(1);
 
@@ -39,6 +42,8 @@ pub(crate) struct Arrival {
 struct Speaker {
     decoder: Decoder,
     last: Option<u32>,
+    /// How their last packet was heard.
+    heard: Heard,
     /// Decoded frames and when their packets arrived, oldest first.
     frames: VecDeque<(Instant, Vec<f32>)>,
 }
@@ -59,7 +64,11 @@ impl Mixer {
         if now.saturating_duration_since(arrival.at) >= STALE {
             return Ok(());
         }
-        let Received { speaker, packet } = arrival.received;
+        let Received {
+            speaker,
+            heard,
+            packet,
+        } = arrival.received;
         if !self.speakers.contains_key(&speaker) {
             if self.speakers.len() >= MAX_SPEAKERS {
                 return Ok(());
@@ -70,6 +79,7 @@ impl Mixer {
                 Speaker {
                     decoder,
                     last: None,
+                    heard,
                     frames: VecDeque::new(),
                 },
             );
@@ -84,6 +94,7 @@ impl Mixer {
             return Ok(());
         }
         state.last = Some(packet.sequence());
+        state.heard = heard;
         let frame = state.decoder.decode(&packet)?;
         if state.frames.len() >= JITTER_FRAMES {
             state.frames.pop_front();
@@ -114,7 +125,8 @@ impl Mixer {
     }
 
     /// The next stereo frame (left and right interleaved), or none when nothing is audible.
-    /// Without a scene nothing can be placed: everything queued is dropped.
+    /// Without a scene nothing can be placed: everything queued is dropped. A speaker heard near
+    /// who is not in the scene is forgotten; one heard on a channel needs no place.
     fn mix(&mut self, scene: Option<&Scene>, now: Instant) -> Option<Vec<f32>> {
         let Some(scene) = scene else {
             for speaker in self.speakers.values_mut() {
@@ -122,8 +134,9 @@ impl Mixer {
             }
             return None;
         };
-        self.speakers
-            .retain(|id, _| scene.speakers.contains_key(id));
+        self.speakers.retain(|id, speaker| {
+            speaker.heard == Heard::Channel || scene.speakers.contains_key(id)
+        });
         let mut out = vec![0.0f32; FRAME_SAMPLES * 2];
         let mut audible = false;
         for (id, speaker) in &mut self.speakers {
@@ -133,10 +146,13 @@ impl Mixer {
             let Some((_, frame)) = speaker.frames.pop_front() else {
                 continue;
             };
-            let Some(&position) = scene.speakers.get(id) else {
-                continue;
+            let [left, right] = match speaker.heard {
+                Heard::Channel => [CHANNEL_GAIN; 2],
+                Heard::Near { range } => match scene.speakers.get(id) {
+                    Some(&position) => gains((scene.position, scene.heading), position, range),
+                    None => continue,
+                },
             };
-            let [left, right] = gains((scene.position, scene.heading), position, DEFAULT_RADIUS);
             if left <= 0.0 && right <= 0.0 {
                 continue;
             }
@@ -204,10 +220,21 @@ mod tests {
         encoder.encode(&[0; FRAME_SAMPLES], sequence).unwrap()
     }
 
+    /// How far voices carry in these tests, in metres.
+    const RANGE: f32 = 30.0;
+
     fn arrival(speaker: u64, packet: Packet) -> Arrival {
+        heard(speaker, packet, Heard::Near { range: RANGE })
+    }
+
+    fn heard(speaker: u64, packet: Packet, heard: Heard) -> Arrival {
         Arrival {
             at: Instant::now(),
-            received: Received { speaker, packet },
+            received: Received {
+                speaker,
+                heard,
+                packet,
+            },
         }
     }
 
@@ -307,9 +334,24 @@ mod tests {
             .accept(arrival(1, packet(&mut encoder, 2)), now)
             .unwrap();
         let far = Scene {
-            speakers: HashMap::from([(1, [DEFAULT_RADIUS, 0.0, 0.0])]),
+            speakers: HashMap::from([(1, [RANGE, 0.0, 0.0])]),
             ..scene
         };
         assert!(mixer.mix(Some(&far), now).is_none());
+
+        // Out of range for one range, within a longer one the server says it carries.
+        mixer
+            .accept(
+                heard(1, packet(&mut encoder, 3), Heard::Near { range: 60.0 }),
+                now,
+            )
+            .unwrap();
+        assert!(mixer.mix(Some(&far), now).is_some());
+        // On a channel: heard from anywhere, even out of the scene.
+        mixer
+            .accept(heard(7, packet(&mut encoder, 1), Heard::Channel), now)
+            .unwrap();
+        assert!(mixer.mix(Some(&far), now).is_some());
+        assert!(mixer.speakers.contains_key(&7));
     }
 }

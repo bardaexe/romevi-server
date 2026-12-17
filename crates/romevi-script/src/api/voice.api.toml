@@ -1,0 +1,126 @@
+[[class]]
+name = "Voice"
+kind = "group"
+sides = ["server"]
+summary = "How far each player's voice carries, and channels whose members hear each other anywhere."
+description = """
+Players hear the players near them, in their own routing bucket, as far as each speaker's voice
+carries: the server's own radius (`set voice_radius`), or a **range** a resource set for the
+speaker. A resource names as many ranges as it likes (`'whisper'`, `'shout'`, `'megaphone'`), each
+a distance in metres, and gives a player one; changing a range's metres changes it for everyone
+who has it.
+
+A **channel** is a radio, a phone call or a dispatch line: its members hear each other wherever
+they are in the world, whatever their bucket, at full volume. A player is in a channel to `talk`
+(heard whenever they speak), on the `radio` (heard only while transmitting), or to `listen` (never
+heard on it). There is no limit on the number of ranges or channels, nor on how many channels a
+player is in.
+
+The server decides everything: a player's game cannot choose its own range or channel. While the
+server has no voice (`set voice_radius` was never set) each change answers `false, 'unsupported'`
+and nothing is kept. Ranges and channels belong to the server, not to the resource that made
+them: they stay when it stops. A player's range, transmitting and channels go when they leave.
+"""
+see = ["ref:setting/voice_radius"]
+
+[[class.function]]
+name = "IsEnabled"
+summary = "Whether the server has voice."
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetDefaultRange"
+summary = "How far a voice carries without a range of its own: the server's `voice_radius`."
+returns = [{ type = "number?", doc = "Metres; nil when the server has no voice." }]
+
+[[class.function]]
+name = "SetRange"
+summary = "Makes a named range, or changes how far it carries."
+params = [
+  { name = "name", type = "string", doc = "1 to 64 letters, digits or signs, no spaces." },
+  { name = "metres", type = "number", doc = "1 to 1,000." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "`'unsupported'`." }]
+reasons = ["unsupported"]
+
+[[class.function]]
+name = "RemoveRange"
+summary = "Takes a named range away: its players carry the server's own radius again."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "boolean", doc = "False when there was no such range." }]
+
+[[class.function]]
+name = "GetRange"
+summary = "How far a named range carries."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "number?", doc = "Metres; nil when there is no such range." }]
+
+[[class.function]]
+name = "GetRanges"
+summary = "Every named range and its metres."
+returns = [{ type = "table<string, number>" }]
+
+[[class.function]]
+name = "SetPlayerRange"
+summary = "Gives a player a named range, or with none the server's own radius."
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "range", type = "string", optional = true, doc = "A range's name; nil for the server's own." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+name = "GetPlayerRange"
+summary = "A player's named range."
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "string?", doc = "Nil when they carry the server's own radius." }]
+
+[[class.function]]
+name = "SetTransmitting"
+summary = "Whether a player is heard on the channels they are in on the `radio`, as while a radio key is held."
+params = [
+  { name = "player", type = "Player|integer" },
+  { name = "transmitting", type = "boolean" },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "unsupported"]
+
+[[class.function]]
+name = "IsTransmitting"
+summary = "Whether a player is transmitting on their `radio` channels."
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "JoinChannel"
+summary = "Puts a player in a channel, or changes how they are in it."
+description = "A channel exists while it has members: the first to join makes it."
+params = [
+  { name = "player", type = "Player|integer" },
+  { name = "channel", type = "string", doc = "1 to 64 letters, digits or signs, no spaces." },
+  { name = "how", type = "'talk'|'radio'|'listen'", optional = true, doc = "`'talk'` if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "unsupported"]
+
+[[class.function]]
+name = "LeaveChannel"
+summary = "Takes a player out of a channel."
+params = [
+  { name = "player", type = "Player|integer" },
+  { name = "channel", type = "string" },
+]
+returns = [{ type = "boolean", doc = "False when they were not in it." }]
+
+[[class.function]]
+name = "GetPlayerChannels"
+summary = "The channels a player is in, and how."
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "table<string, string>", doc = "Each channel's name and `'talk'`, `'radio'` or `'listen'`." }]
+
+[[class.function]]
+name = "GetChannelPlayers"
+summary = "The players in a channel, by id."
+params = [{ name = "channel", type = "string" }]
+returns = [{ type = "Player[]" }]

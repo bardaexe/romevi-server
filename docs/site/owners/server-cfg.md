@@ -94,7 +94,7 @@ with a warning. Rename the line to `endpoint_add_udp` and the warning goes.
 | Command | What it does | Console |
 | --- | --- | --- |
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 2 to 128. 8 when not set. Your portal plan may allow fewer | live |
-| [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set | live |
+| [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | live |
 
 ```cfg
 sv_maxclients 32

@@ -1,35 +1,29 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Who hears whom: the voice relay's routing, apart from streams and clocks (the caller says
+//! Who hears whom: the voice relay's routing, apart from connections and clocks (the caller says
 //! what time it is, so tests can move it).
 //!
-//! Each request first brings the roster of players with a server-accepted position. A
-//! speaker's packet goes into the queue of every other player near it (same world, same
-//! routing bucket, within the radius), and each request takes the oldest few packets waiting
-//! for the one asking.
+//! Each frame a speaker sends comes with the roster of players with a server-accepted position.
+//! The frame goes at once to every other player near the speaker (same world, same routing
+//! bucket, within the speaker's range) and to the other members of each channel the speaker is
+//! heard on (same world, anywhere in it). Nothing waits: a frame no one can take is gone.
 use std::{
     collections::{BTreeMap, VecDeque},
     time::{Duration, Instant},
 };
 
-use romevi_voice::{
-    VoiceError,
-    packet::{MAX_PER_REPLY, Packet, Received, is_newer, reply},
-};
+use romevi_session::datagram::voice::Heard;
+use romevi_voice::{VoiceError, packet::is_newer};
+
+use crate::world::voice::Talk;
 
 /// Players the relay follows at once.
 const MAX_TRACKED: usize = 64;
 /// How far from the origin a position may be, in metres, on any axis.
 const MAX_COORDINATE: f32 = 100_000.0;
-/// The longest request line.
-const MAX_REQUEST: usize = 2048;
-/// Packets a speaker may send in any one second.
+/// Frames a speaker may send in any one second (a frame is 40 ms: 25 a second).
 const MAX_PER_SECOND: usize = 30;
-/// Packets waiting for one listener; one more pushes out the oldest.
-const MAX_QUEUED: usize = 12;
-/// How long a packet waits for its listener before it is too late to play.
-const FRESH: Duration = Duration::from_millis(500);
 /// The window [`MAX_PER_SECOND`] counts in.
 const RATE_WINDOW: Duration = Duration::from_secs(1);
 
@@ -55,39 +49,34 @@ impl Presence {
     }
 }
 
-/// A packet waiting for a listener.
-struct Queued {
-    at: Instant,
-    speaker: u64,
-    packet: Packet,
-}
-
-/// What the relay keeps for a player while they are in the roster.
-struct Member {
-    presence: Presence,
-    /// The sequence of the last packet taken from them.
+/// What the relay keeps for a speaker while they are in the roster.
+struct Speaker {
+    world: u64,
+    bucket: u32,
+    /// The sequence of the last frame taken from them.
     last: Option<u32>,
-    /// When their recent packets were taken, oldest first.
+    /// When their recent frames were taken, oldest first.
     sent: VecDeque<Instant>,
-    /// Packets waiting for them, oldest first.
-    queue: VecDeque<Queued>,
 }
 
-impl Member {
-    fn fresh(presence: Presence) -> Self {
+impl Speaker {
+    fn fresh(from: &Presence) -> Self {
         Self {
-            presence,
+            world: from.world,
+            bucket: from.bucket,
             last: None,
             sent: VecDeque::new(),
-            queue: VecDeque::new(),
         }
     }
 }
 
 /// The voice relay.
 pub struct Relay {
+    /// How far a voice carries when its player has no range of their own (`voice_radius`).
     radius: f32,
-    members: BTreeMap<u64, Member>,
+    /// Ranges, players' ranges and channels, as scripts set them.
+    pub(crate) talk: Talk,
+    speakers: BTreeMap<u64, Speaker>,
 }
 
 fn check_radius(radius: f32) -> Result<f32, VoiceError> {
@@ -110,15 +99,16 @@ fn near(a: &Presence, b: &Presence, radius: f32) -> bool {
 }
 
 impl Relay {
-    /// A relay that carries voices `radius` metres (1 to 100).
+    /// A relay whose voices carry `radius` metres (1 to 100) unless given a range.
     pub fn new(radius: f32) -> Result<Self, VoiceError> {
         Ok(Self {
             radius: check_radius(radius)?,
-            members: BTreeMap::new(),
+            talk: Talk::default(),
+            speakers: BTreeMap::new(),
         })
     }
 
-    /// How far voices carry, in metres.
+    /// How far voices without a range of their own carry, in metres.
     pub fn radius(&self) -> f32 {
         self.radius
     }
@@ -129,115 +119,70 @@ impl Relay {
         Ok(())
     }
 
-    /// The players now, in player-id order. A player new to it, or one who changed world or
-    /// bucket, starts afresh; one no longer in it is forgotten.
-    pub(crate) fn update(&mut self, roster: &[Presence]) {
-        let mut members = BTreeMap::new();
-        for presence in roster.iter().take(MAX_TRACKED).filter(|p| p.usable()) {
-            let member = match self.members.remove(&presence.id) {
-                Some(mut member)
-                    if member.presence.world == presence.world
-                        && member.presence.bucket == presence.bucket =>
-                {
-                    member.presence = *presence;
-                    member
-                }
-                _ => Member::fresh(*presence),
-            };
-            members.insert(presence.id, member);
-        }
-        self.members = members;
-    }
-
-    /// Answers `line` from `speaker` at `now`: takes the packet it carries (if any) and hands
-    /// over the packets waiting for the speaker.
-    pub(crate) fn answer(
+    /// Who hears frame `sequence` of `speaker` at `now`, the players being `roster` (in id
+    /// order), and how: each listener once, near before on a channel. Refused when the speaker
+    /// has no usable position, is past the rate, or sent a frame not newer than their last.
+    pub(crate) fn route(
         &mut self,
         speaker: u64,
-        line: &str,
+        sequence: u32,
+        roster: &[Presence],
         now: Instant,
-    ) -> Result<String, VoiceError> {
-        let Some(member) = self.members.get(&speaker) else {
-            return Err(VoiceError::Position);
-        };
-        let from = member.presence;
-        if line.len() > MAX_REQUEST {
-            return Err(VoiceError::Frame);
-        }
-        let fields: Vec<&str> = line.split_ascii_whitespace().collect();
-        match fields[..] {
-            ["VOICE", sequence, data] => {
-                let packet = Packet::parse(sequence, data)?;
-                self.take(speaker, packet, now)?;
-            }
-            ["VOICES"] => {}
-            _ => return Err(VoiceError::Frame),
-        }
-        // What waits for the speaker plays only while it is fresh and its own speaker is still
-        // in the roster and near: moving apart, or a change of world or bucket, drops it.
-        let audible: Vec<u64> = self
-            .members
-            .values()
-            .filter(|m| near(&m.presence, &from, self.radius))
-            .map(|m| m.presence.id)
+    ) -> Result<Vec<(u64, Heard)>, VoiceError> {
+        let tracked: Vec<&Presence> = roster
+            .iter()
+            .take(MAX_TRACKED)
+            .filter(|p| p.usable())
             .collect();
-        let Some(member) = self.members.get_mut(&speaker) else {
+        let Some(from) = tracked.iter().find(|p| p.id == speaker).copied() else {
             return Err(VoiceError::Position);
         };
-        member.queue.retain(|queued| {
-            now.saturating_duration_since(queued.at) <= FRESH
-                && audible.binary_search(&queued.speaker).is_ok()
-        });
-        let count = member.queue.len().min(MAX_PER_REPLY);
-        let entries: Vec<Received> = member
-            .queue
-            .drain(..count)
-            .map(|q| Received {
-                speaker: q.speaker,
-                packet: q.packet,
+        self.speakers
+            .retain(|id, _| tracked.iter().any(|p| p.id == *id));
+        self.take(from, sequence, now)?;
+        let range = self.talk.reach(speaker, self.radius);
+        let on_channel = self.talk.channel_listeners(speaker);
+        let listeners = tracked
+            .iter()
+            .filter(|listener| listener.id != speaker)
+            .filter_map(|listener| {
+                if near(listener, from, range) {
+                    Some((listener.id, Heard::Near { range }))
+                } else if listener.world == from.world && on_channel.contains(&listener.id) {
+                    Some((listener.id, Heard::Channel))
+                } else {
+                    None
+                }
             })
             .collect();
-        Ok(reply(&entries))
+        Ok(listeners)
     }
 
-    /// Takes a speaker's packet, within its rate and in order, into the queue of everyone near.
-    fn take(&mut self, speaker: u64, packet: Packet, now: Instant) -> Result<(), VoiceError> {
-        let radius = self.radius;
-        let Some(member) = self.members.get_mut(&speaker) else {
-            return Err(VoiceError::Position);
-        };
-        while member
+    /// Counts a frame of `from`, within the rate and in order. A speaker new to the relay, or
+    /// one who changed world or bucket, starts afresh.
+    fn take(&mut self, from: &Presence, sequence: u32, now: Instant) -> Result<(), VoiceError> {
+        let speaker = self
+            .speakers
+            .entry(from.id)
+            .or_insert_with(|| Speaker::fresh(from));
+        if speaker.world != from.world || speaker.bucket != from.bucket {
+            *speaker = Speaker::fresh(from);
+        }
+        while speaker
             .sent
             .front()
             .is_some_and(|at| now.saturating_duration_since(*at) >= RATE_WINDOW)
         {
-            member.sent.pop_front();
+            speaker.sent.pop_front();
         }
-        if member.sent.len() >= MAX_PER_SECOND {
+        if speaker.sent.len() >= MAX_PER_SECOND {
             return Err(VoiceError::Rate);
         }
-        if member
-            .last
-            .is_some_and(|last| !is_newer(last, packet.sequence()))
-        {
+        if speaker.last.is_some_and(|last| !is_newer(last, sequence)) {
             return Err(VoiceError::Sequence);
         }
-        member.sent.push_back(now);
-        member.last = Some(packet.sequence());
-        let from = member.presence;
-        for (id, listener) in &mut self.members {
-            if *id == speaker || !near(&listener.presence, &from, radius) {
-                continue;
-            }
-            if listener.queue.len() >= MAX_QUEUED {
-                listener.queue.pop_front();
-            }
-            listener.queue.push_back(Queued {
-                at: now,
-                speaker,
-                packet: packet.clone(),
-            });
-        }
+        speaker.sent.push_back(now);
+        speaker.last = Some(sequence);
         Ok(())
     }
 }

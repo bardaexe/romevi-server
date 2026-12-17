@@ -1,37 +1,26 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The network worker: one exchange with the server every 40 ms.
+//! The network worker: every 40 ms it sends the freshest captured packet, if any, and takes the
+//! frames the server handed on since.
 use std::{
-    io::{Read, Write},
     sync::mpsc::{Receiver, SyncSender},
     thread,
     time::Instant,
 };
 
 use super::{STALE, TICK, Worker, mixer::Arrival};
-use crate::{VoiceError, client::Client, packet::Packet};
+use crate::{
+    client::{Client, Transport},
+    packet::Packet,
+};
 
-pub(super) fn exchange<S: Read + Write>(
+pub(super) fn exchange<T: Transport>(
     worker: &Worker,
-    client: Result<Client<S>, VoiceError>,
-    talk_key: &str,
+    mut client: Client<T>,
     outgoing: &Receiver<(Instant, Packet)>,
     incoming: &SyncSender<Arrival>,
 ) {
-    let mut client = match client {
-        Ok(client) => client,
-        Err(error) => {
-            if !worker.stopping() {
-                worker.say(format!("Proximity voice is unavailable here: {error}."));
-            }
-            return;
-        }
-    };
-    let connected = format!("Voice is connected. Hold {talk_key} to talk.");
-    worker.say(connected.clone());
-    // The server has no position for this player: said once, until it has one again.
-    let mut waiting = false;
     while !worker.stopping() {
         let began = Instant::now();
         // Speech goes out only while the game knows where the player is, and only while fresh.
@@ -40,28 +29,19 @@ pub(super) fn exchange<S: Read + Write>(
                 && worker.voice.fresh_scene(began).is_some();
             fresh.then_some(packet)
         });
-        let answer = client.exchange(packet.as_ref());
+        let sent = packet.as_ref().map_or(Ok(()), |packet| client.send(packet));
+        let received = sent.and_then(|()| client.take());
         if worker.stopping() {
             return;
         }
-        match answer {
+        match received {
             Ok(received) => {
-                if waiting {
-                    waiting = false;
-                    worker.say(connected.clone());
-                }
                 let at = Instant::now();
                 for received in received {
-                    // Playback is behind: the rest of this reply would play too late.
+                    // Playback is behind: the rest would play too late.
                     if incoming.try_send(Arrival { at, received }).is_err() {
                         break;
                     }
-                }
-            }
-            Err(VoiceError::Position) => {
-                if !waiting {
-                    waiting = true;
-                    worker.say("Voice is waiting for your position in the world.".to_owned());
                 }
             }
             Err(error) => {

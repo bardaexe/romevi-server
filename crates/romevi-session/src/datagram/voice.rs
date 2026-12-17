@@ -1,0 +1,197 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The `VOICE` lane: one datagram for each 40 ms frame of speech, each way, never answered and
+//! never sent again. A lost frame is a moment of silence.
+//!
+//! A game's frame is the header (lane 1, no flags, the frame's sequence, part 0 of 1) and the
+//! Opus bytes. The server hands it to each player who hears it with what the game needs to play
+//! it (the header's answer flag set, the speaker's sequence kept):
+//!
+//! ```text
+//! [8..16]  speaker   u64 little-endian, the player who spoke
+//! [16]     how       0 = near (positioned, fading out at the range), 1 = on a channel
+//! [17..21] range     f32 little-endian, metres: how far the voice carries (0 on a channel)
+//! [21..]   the Opus bytes
+//! ```
+use super::{CHUNK, HEADER, Packet, VOICE, decode, encode};
+use crate::Error;
+
+/// What the server puts before the Opus bytes of a frame it hands on.
+pub const RELAYED_HEADER: usize = 13;
+/// The most Opus bytes one frame of speech may carry, either way.
+pub const MAX_SPEECH: usize = CHUNK - RELAYED_HEADER;
+/// `how`: heard near the speaker.
+const NEAR: u8 = 0;
+/// `how`: heard on a channel.
+const CHANNEL: u8 = 1;
+
+/// How a listener hears a frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Heard {
+    /// Near the speaker, who carries `range` metres: placed and faded by distance.
+    Near { range: f32 },
+    /// On a channel both are in: at full volume, wherever the speaker is.
+    Channel,
+}
+
+/// A frame of speech as a listener's game receives it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Relayed<'a> {
+    pub speaker: u64,
+    pub heard: Heard,
+    pub sequence: u32,
+    pub speech: &'a [u8],
+}
+
+/// The datagram of a game's frame `sequence` (not 0) of 1 to [`MAX_SPEECH`] Opus bytes.
+pub fn speak(sequence: u32, speech: &[u8]) -> Result<Vec<u8>, Error> {
+    if speech.is_empty() || speech.len() > MAX_SPEECH {
+        return Err(Error::BadFrame);
+    }
+    encode(&Packet {
+        lane: VOICE,
+        response: false,
+        sequence,
+        part: 0,
+        count: 1,
+        payload: speech,
+    })
+}
+
+/// A game's frame, as the server reads it: its sequence and Opus bytes.
+pub fn spoken<'a>(packet: &Packet<'a>) -> Result<(u32, &'a [u8]), Error> {
+    if packet.lane != VOICE
+        || packet.response
+        || packet.payload.is_empty()
+        || packet.payload.len() > MAX_SPEECH
+    {
+        return Err(Error::BadFrame);
+    }
+    Ok((packet.sequence, packet.payload))
+}
+
+/// The datagram that hands `frame` to a listener.
+pub fn relay(frame: &Relayed<'_>) -> Result<Vec<u8>, Error> {
+    if frame.speech.is_empty() || frame.speech.len() > MAX_SPEECH {
+        return Err(Error::BadFrame);
+    }
+    let (how, range) = match frame.heard {
+        Heard::Near { range } if range.is_finite() && range > 0.0 => (NEAR, range),
+        Heard::Near { .. } => return Err(Error::BadFrame),
+        Heard::Channel => (CHANNEL, 0.0),
+    };
+    let mut payload = Vec::with_capacity(RELAYED_HEADER + frame.speech.len());
+    payload.extend_from_slice(&frame.speaker.to_le_bytes());
+    payload.push(how);
+    payload.extend_from_slice(&range.to_le_bytes());
+    payload.extend_from_slice(frame.speech);
+    encode(&Packet {
+        lane: VOICE,
+        response: true,
+        sequence: frame.sequence,
+        part: 0,
+        count: 1,
+        payload: &payload,
+    })
+}
+
+/// A datagram the server handed on, as the listener's game reads it; anything else is refused.
+pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
+    let packet = decode(bytes)?;
+    let payload = packet.payload;
+    if packet.lane != VOICE || !packet.response || payload.len() <= RELAYED_HEADER {
+        return Err(Error::BadFrame);
+    }
+    let speaker = u64::from_le_bytes(payload[..8].try_into().map_err(|_| Error::BadFrame)?);
+    let range = f32::from_le_bytes(payload[9..13].try_into().map_err(|_| Error::BadFrame)?);
+    let heard = match payload[8] {
+        NEAR if range.is_finite() && range > 0.0 => Heard::Near { range },
+        CHANNEL => Heard::Channel,
+        _ => return Err(Error::BadFrame),
+    };
+    if speaker == 0 {
+        return Err(Error::BadFrame);
+    }
+    Ok(Relayed {
+        speaker,
+        heard,
+        sequence: packet.sequence,
+        speech: &payload[RELAYED_HEADER..],
+    })
+}
+
+/// Whether a datagram is of the `VOICE` lane, by its first byte.
+pub fn is_voice(bytes: &[u8]) -> bool {
+    bytes.first() == Some(&VOICE) && bytes.len() >= HEADER
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_frame_goes_up_and_comes_down_with_who_spoke_and_how() {
+        let up = speak(7, b"opus").unwrap();
+        assert_eq!(&up[..HEADER], &[VOICE, 0, 7, 0, 0, 0, 0, 1]);
+        assert!(is_voice(&up));
+        let packet = decode(&up).unwrap();
+        assert_eq!(spoken(&packet).unwrap(), (7, &b"opus"[..]));
+
+        let near = Relayed {
+            speaker: 3,
+            heard: Heard::Near { range: 8.5 },
+            sequence: 7,
+            speech: b"opus",
+        };
+        let down = relay(&near).unwrap();
+        assert_eq!(&down[..HEADER], &[VOICE, 1, 7, 0, 0, 0, 0, 1]);
+        assert_eq!(&down[HEADER..HEADER + 9], &[3, 0, 0, 0, 0, 0, 0, 0, NEAR]);
+        assert_eq!(relayed(&down).unwrap(), near);
+        let radio = Relayed {
+            heard: Heard::Channel,
+            ..near.clone()
+        };
+        assert_eq!(relayed(&relay(&radio).unwrap()).unwrap(), radio);
+        // A frame going down is not one going up, and the reverse.
+        assert!(spoken(&decode(&down).unwrap()).is_err());
+        assert!(relayed(&up).is_err());
+    }
+
+    #[test]
+    fn frames_out_of_bounds_are_refused() {
+        let most = vec![1; MAX_SPEECH];
+        assert_eq!(
+            speak(1, &most).unwrap().len(),
+            super::super::MAX_DATAGRAM - RELAYED_HEADER
+        );
+        assert!(speak(1, &[1; MAX_SPEECH + 1]).is_err());
+        assert!(speak(1, &[]).is_err());
+        assert!(speak(0, b"x").is_err());
+        let frame = |heard| Relayed {
+            speaker: 3,
+            heard,
+            sequence: 1,
+            speech: &most,
+        };
+        let down = relay(&frame(Heard::Channel)).unwrap();
+        assert_eq!(down.len(), super::super::MAX_DATAGRAM);
+        for heard in [
+            Heard::Near { range: 0.0 },
+            Heard::Near { range: f32::NAN },
+            Heard::Near { range: -1.0 },
+        ] {
+            assert!(relay(&frame(heard)).is_err(), "{heard:?}");
+        }
+        // Speech in more than one part, an unknown way of hearing, or speaker 0.
+        let mut parts = down.clone();
+        parts[7] = 2;
+        assert!(decode(&parts).is_err());
+        let mut how = down.clone();
+        how[HEADER + 8] = 2;
+        assert!(relayed(&how).is_err());
+        let mut nobody = down;
+        nobody[HEADER..HEADER + 8].fill(0);
+        assert!(relayed(&nobody).is_err());
+    }
+}

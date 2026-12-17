@@ -6,7 +6,10 @@
 
 use super::{Host, WorldAction};
 use crate::identity::moderation;
-use crate::resources::{api::player, entry};
+use crate::resources::{
+    api::{player, voice},
+    entry,
+};
 use romevi_script::ScriptPlayer;
 use romevi_session::order::{Order, SpawnTaken};
 use romevi_session::resource::{self, Event};
@@ -45,6 +48,7 @@ impl Host {
         self.runtime.share_players(players);
         for id in leaving {
             self.runtime.player_left(id);
+            voice::left(self.world.as_ref(), id);
             self.reports.remove(&id);
             let reason = if player::left(&self.book, id) {
                 "kicked"

@@ -18,10 +18,11 @@ const SYNC_AGAIN: Duration = Duration::from_millis(250);
 const SYNC_RETRY: Duration = Duration::from_millis(5);
 
 impl Connection {
-    /// The datagrams that arrived: answers to this game's syncs, kept until taken.
+    /// The datagrams that arrived: answers to this game's syncs, kept until taken, and frames
+    /// of the voice lane (`Connection::voice_lane`).
     fn receive(&mut self, now: Instant) -> Result<(), Error> {
         while let Some(bytes) = self.quic.try_recv_datagram().map_err(transport)? {
-            self.lane.incoming(&bytes, now)?;
+            self.arrived(&bytes, now)?;
         }
         Ok(())
     }
@@ -83,7 +84,7 @@ impl Connection {
                 return Err(io::Error::new(io::ErrorKind::TimedOut, "no view came").into());
             }
             match self.quic.recv_datagram(Some(again.min(deadline))) {
-                Ok(bytes) => self.lane.incoming(&bytes, Instant::now())?,
+                Ok(bytes) => self.arrived(&bytes, Instant::now())?,
                 Err(error)
                     if error.kind() == io::ErrorKind::TimedOut && Reason::of(&error).is_none() => {}
                 Err(error) => return Err(transport(error).into()),

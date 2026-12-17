@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Pins of the protocol's bytes (refactor stage S0): one sample of every packet both ways, a
-//! sync and a view, in full and as deltas, a datagram, every order of the server's, and the
-//! control-frame words it formats or reads, written to
+//! sync and a view, in full and as deltas, a datagram of each lane, every order of the server's,
+//! and the control-frame words it formats or reads, written to
 //! `docs/design/refactor/pins/wire.txt` (`name<TAB>value`, one a line; binary as hex).
 //!
 //! A change here is a change of the protocol. When one is meant, write the file again and
@@ -738,6 +738,26 @@ fn pin_datagrams(pins: &mut Pins, sync: &[u8]) {
     let bytes = datagram::encode(&answer).unwrap();
     assert_eq!(datagram::decode(&bytes).unwrap(), answer);
     pins.bytes("datagram.answer_part", &bytes);
+    // Speech: a game's frame, and the frame handed on near and on a channel.
+    let spoken = datagram::voice::speak(9, &[0x01, 0x02, 0x03]).unwrap();
+    pins.bytes("datagram.voice", &spoken);
+    for (name, heard) in [
+        (
+            "datagram.voice_near",
+            datagram::voice::Heard::Near { range: 30.0 },
+        ),
+        ("datagram.voice_channel", datagram::voice::Heard::Channel),
+    ] {
+        let frame = datagram::voice::Relayed {
+            speaker: 3,
+            heard,
+            sequence: 9,
+            speech: &[0x01, 0x02, 0x03],
+        };
+        let bytes = datagram::voice::relay(&frame).unwrap();
+        assert_eq!(datagram::voice::relayed(&bytes).unwrap(), frame);
+        pins.bytes(name, &bytes);
+    }
 }
 
 // ---- Control frames ----

@@ -51,7 +51,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -61,7 +61,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 36 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 37 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -1558,6 +1558,28 @@ Methods of `Player`. **New.**
 | `player:ClearNotices(kind?)` | `true`, or `false, why` | Takes down the notices shown, of one kind or all. |
 | `player:SetObjective(text?)` | `true`, or `false, why` | The game's objective line; nil clears it. |
 
+### 3.37 `Voice`
+
+How far each player's voice carries, and channels. **New.** Speech travels on the `VOICE`
+datagram lane (protocol 20); the server's relay hands each frame on at once.
+
+- Ranges: `Voice.SetRange(name, metres)` (1 to 1,000 m; any number of names),
+  `Voice.RemoveRange(name)`, `Voice.GetRange(name)`, `Voice.GetRanges()`,
+  `Voice.GetDefaultRange()` (`set voice_radius`, the range of a player without one),
+  `Voice.SetPlayerRange(player, name?)` (`invalid` for an unknown name),
+  `Voice.GetPlayerRange(player)`.
+- Channels: `Voice.JoinChannel(player, channel, how?)` with `how` `'talk'` (default), `'radio'`
+  (heard only while `Voice.SetTransmitting(player, true)`) or `'listen'`;
+  `Voice.LeaveChannel`, `Voice.GetPlayerChannels(player)`, `Voice.GetChannelPlayers(channel)`,
+  `Voice.IsTransmitting(player)`. Members hear each other anywhere in the world, across buckets,
+  unfaded; no limit on channels or memberships.
+- Near voices stay within the speaker's routing bucket and range; the frame tells the listener's
+  game the range, so it fades out at the right distance. A listener near the speaker and on a
+  shared channel hears them once, near.
+- `Voice.IsEnabled()`; without voice every change answers `false, 'unsupported'`. Ranges and
+  channels are the server's (they outlive the resource that set them); a player's choices go
+  when they leave.
+
 ## 4. Natives
 
 The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives
@@ -1877,7 +1899,7 @@ As they stand after the refactor (`docs/design/ARCHITECTURE.md` has the crates e
 | `romevi-api` | The reference: reads every `*.api.toml`, the natives table and the typed lists of `romevi_server::reference` and `romevi_script::reference`, and generates the JSON, the editor's definitions and the checks. Rewritten for classes. |
 | `romevi-client` | The in-game client: joins servers, applies the shared world and the server's orders, runs in-game functions and pages. Loses client scripts. |
 | `romevi-game` | ROME VI's knowledge of the game: build, hooks, natives by index, memory layout. Unchanged in behaviour; its files are in folders. |
-| `romevi-link` | The game's side of the protocol over QUIC: its connection, the push and files streams, the datagram lane, `inspect`, the in-memory pipe for tests, the pages' file cache. |
+| `romevi-link` | The game's side of the protocol over QUIC: its connection, the push and files streams, the datagram lanes (motion and voice), `inspect`, the in-memory pipe for tests, the pages' file cache. |
 | `romevi-natives` | The natives table (`data/natives.tsv`) and its signature model: search by name, the checks of a native's arguments and the layout of a call, the same on the server and in the game. |
 | `romevi-nui` | Renders resources' pages for the game. Loses the compatibility layer, gains the page's `Nui` object. |
 | `romevi-prompts` | The key prompts' icons (GPL). |
@@ -1886,8 +1908,8 @@ As they stand after the refactor (`docs/design/ARCHITECTURE.md` has the crates e
 | `romevi-script-loader` | Loads the Lua runtime DLL into the client, for in-game functions only. |
 | `romevi-script-plugin` | The Lua runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
 | `romevi-server` | The dedicated server and every rule it decides; the world side of the classes (`Player`, `Vehicle`, `Bucket`...). |
-| `romevi-session` | The protocol as plain types and codecs, protocol 19: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
-| `romevi-voice` | Voice. Unchanged. |
+| `romevi-session` | The protocol as plain types and codecs, protocol 20: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
+| `romevi-voice` | Voice in the game: the microphone, Opus, and the mixer; its frames travel on the session's `VOICE` datagram lane (protocol 20). |
 
 ---
 

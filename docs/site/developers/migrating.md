@@ -1,6 +1,6 @@
 ---
 title: Moving to protocol 19
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocol 19, and what stays the same.
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocol 19, then to protocol 20, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
@@ -11,6 +11,20 @@ section: Moving over
 This build of ROME VI speaks protocol 19. It changes how the server and the game talk, three
 console commands, and the reference that tools read. **Your Lua and your manifests do not
 change.**
+
+## Protocol 20
+
+The build after it speaks protocol 20. Voice travels as datagrams of the game's connection
+instead of a stream of its own, and resources gained the [`Voice`](voice.md) group (ranges and
+channels). Nothing else changed:
+
+| Where | Before | Now | What you do |
+| --- | --- | --- | --- |
+| Protocol | 19: voice on a stream of its own | 20: voice on the `VOICE` datagram lane | Nothing in a resource. Players need a game build of protocol 20 |
+| Console | [`set voice_radius <m>`](ref:setting/voice_radius): everyone's range | The same, and the range of every player a resource gave none | Nothing |
+| Reference | `protocol` 19 | `protocol` 20; schema 3 as before | Nothing |
+
+The rest of this page is the move from protocol 18 to 19.
 
 ## What changed
 

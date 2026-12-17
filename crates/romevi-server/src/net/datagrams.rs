@@ -1,14 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Players' state as QUIC datagrams: the `romevi-state` thread takes each datagram from the
-//! endpoint, answers a game's sync ([`Hub::sync`]) and sends the view back in up to nine
-//! parts. The connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS
-//! authenticates every datagram and QUIC stops replays, so only the sequence is checked here.
+//! Players' state and speech as QUIC datagrams: the `romevi-state` thread takes each datagram
+//! from the endpoint, answers a game's sync ([`Hub::sync`]) and sends the view back in up to nine
+//! parts, and hands each frame of speech on to those who hear it (`crate::net::voice`). The
+//! connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS authenticates
+//! every datagram and QUIC stops replays, so only the sequence is checked here.
 use crate::app::{Arrival, Hub, Requester};
 use romevi_session::{
     Error,
-    datagram::{self, Answer},
+    datagram::{self, Answer, voice},
 };
 use std::{
     sync::Arc,
@@ -90,6 +91,10 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                     id,
                     connection: number,
                 };
+                if voice::is_voice(&bytes) {
+                    shared.hand_on_voice(&member, &bytes, Instant::now());
+                    continue;
+                }
                 if shared
                     .answer_datagram(&member, &bytes, Instant::now(), &mut answer)
                     .is_err()
@@ -107,6 +112,29 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
 }
 
 impl Hub {
+    /// A frame of speech of `member`'s connection: sent on to each connection that hears it.
+    /// A frame that is refused, or a listener whose connection cannot take it, is dropped.
+    fn hand_on_voice(&self, member: &Requester, bytes: &[u8], now: Instant) {
+        let Ok(packet) = datagram::decode(bytes) else {
+            return;
+        };
+        let Ok(frames) = self.voice_datagram(member, &packet, now) else {
+            return;
+        };
+        // Sent outside the lock of the connections, as every other send.
+        let sends: Vec<(romevi_quic::Connection, Vec<u8>)> = {
+            let links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            frames
+                .into_iter()
+                .filter_map(|(number, frame)| Some((links.by_number.get(&number)?.clone(), frame)))
+                .collect()
+        };
+        for (quic, frame) in sends {
+            // A listener whose connection cannot take it loses this frame alone.
+            let _ = quic.send_datagram(&frame);
+        }
+    }
+
     /// A datagram of `member`'s connection: a sync, answered with the member's view in parts,
     /// written into `answer` in place of the last answer's.
     pub(crate) fn answer_datagram(

@@ -32,11 +32,16 @@ makes you.
 
 ## What changed in this build
 
-This build speaks **protocol 19**. The server now sends its orders to a player's game (a spawn,
+This build speaks **protocol 20**. Voice now travels as datagrams on the server's UDP port, as
+players' movement does, so it is not held up behind a lost packet; and resources can give players
+voice ranges and channels ([Voice](../developers/voice.md)). `set voice_radius` works as before
+and is the range of every player a resource gave none. Players' game builds must be ones made for
+protocol 20: a game of protocol 19 cannot join this server, and a protocol 20 game cannot join an
+older server. See [Which games can join which servers](#which-games-can-join-which-servers).
+
+The build before it (protocol 19) made the server send its orders to a player's game (a spawn,
 a teleport, damage, the time and weather...) in a compact form of their own instead of as named
-messages. Players notice nothing, but their game build must be one made for protocol 19: a game
-of protocol 18 cannot join this server, and a protocol 19 game cannot join an older server. See
-[Which games can join which servers](#which-games-can-join-which-servers).
+messages.
 
 Your files keep working:
 
@@ -76,7 +81,7 @@ What follows from that:
 
 ## This version listens on one UDP port
 
-Servers of this version speak protocol 19: everything (players' games, their launchers, voice
+Servers of this version speak protocol 20: everything (players' games, their launchers, voice
 and the portal's check) goes over one **UDP** port. Nothing listens on TCP any more. When you
 update a server from an earlier version:
 
@@ -113,7 +118,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 19 (see below): players need this version's game client
+This version's session protocol is 20 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
@@ -133,9 +138,9 @@ Game builds are numbered too ("Build 12" on the Downloads page).
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 19, so it needs a game build of
-protocol 19 as well: protocol 18 games cannot join it, nor can this build's games join a protocol
-18 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 20, so it needs a game build of
+protocol 20 as well: protocol 19 games cannot join it, nor can this build's games join a protocol
+19 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

@@ -1,6 +1,6 @@
 [package]
 name = "romevi-voice"
-description = "Proximity voice for ROME VI: the voice stream's protocol, its Opus packets, and the game's capture, playback and mixing workers"
+description = "Proximity voice for ROME VI: the voice datagrams' channel, its Opus packets, and the game's capture, playback and mixing workers"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license = "LicenseRef-ROMEVI-1.0"
 publish.workspace = true
 
 [dependencies]
-base64 = "0.22"
+romevi-session.workspace = true
 opus-pure.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

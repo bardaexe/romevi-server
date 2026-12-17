@@ -28,6 +28,7 @@ pub(crate) mod streets;
 pub(crate) mod sync;
 pub(crate) mod vehicles;
 pub(crate) mod views;
+pub(crate) mod voice;
 pub(crate) use service::{Service, Settings};
 #[cfg(test)]
 pub(crate) use settings::setting;

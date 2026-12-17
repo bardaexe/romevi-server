@@ -28,7 +28,7 @@ pub(crate) const MAX_STREAM_WORKERS: usize = 5 * romevi_session::PLAYER_CEILING 
 pub(crate) const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
 
 /// The QUIC connection a stream arrived on, and the seat bound to it once `JOIN` or `RESUME`
-/// succeeded on its control stream: `LISTEN`, `FILES` and `VOICEJOIN` act for that seat.
+/// succeeded on its control stream: `LISTEN`, `FILES` and its datagrams act for that seat.
 pub(crate) struct Link {
     /// None for a test's in-memory streams.
     pub(crate) quic: Option<romevi_quic::Connection>,
@@ -219,7 +219,6 @@ impl Hub {
         }
         match hello.split_whitespace().next() {
             Some("LAUNCHER") => self.serve_launcher(wire, hello),
-            Some("VOICEJOIN") => self.serve_voice(wire, hello, link),
             Some("LISTEN") => self.serve_listen(wire, hello, link),
             Some("FILES") => self.serve_files(wire, hello, link),
             Some("INSPECT") => {

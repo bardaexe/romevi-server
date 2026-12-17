@@ -41,7 +41,7 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-One QUIC connection to the server's UDP port carries a session (protocol 19; the messages in
+One QUIC connection to the server's UDP port carries a session (protocol 20; the messages in
 `romevi-session`, the connection in `romevi-link/src/connection/`, over `romevi-quic`). It is
 encrypted, and the game checks the server's certificate against the key the launcher gave before
 anything is sent. Its streams and datagrams:
@@ -62,7 +62,7 @@ anything is sent. Its streams and datagrams:
   session thread waits on that stream instead of sleeping, so an order or a page message is handled as soon as it
   arrives, not at the next poll. On a local server an order reaches the game in about
   0.3 ms; the frame tick then acts on it at its next frame.
-- **Voice**, when the server has it, on a stream of its own.
+- **Voice**, when the server has it, as datagrams of the same connection.
 
 The connection says by itself that it is alive (every 2 seconds), and ends after 5 seconds
 without an answer. The server closes it with a code when it removes the player (kicked 1,

@@ -13,7 +13,6 @@ mod launcher;
 pub(crate) mod load;
 pub(crate) mod push;
 pub(crate) mod voice;
-pub(crate) use connection::Link;
 
 #[cfg(test)]
 mod tests;
