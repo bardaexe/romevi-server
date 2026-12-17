@@ -5,8 +5,8 @@
 
 use serde_json::{Value, json};
 
-use crate::game::Game;
 use crate::game::motion;
+use crate::game::{Game, native};
 
 /// A door counts as opened past this share of its swing.
 pub(super) const OPENED: f32 = 0.1;
@@ -35,12 +35,12 @@ pub(super) fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value>
         .ok()
         .or_else(|| i32::try_from(model as i64).ok().map(|hash| hash as u32));
     if let Some(door) =
-        hash.and_then(|hash| found(game.call("_GET_DOOR_FROM_HASH", &[json!(hash)])))
+        hash.and_then(|hash| found(game.call(native!("_GET_DOOR_FROM_HASH"), &[json!(hash)])))
     {
         return Some(door);
     }
     let object = game.entity(
-        "GET_CLOSEST_OBJECT_OF_TYPE",
+        native!("GET_CLOSEST_OBJECT_OF_TYPE"),
         &[
             motion::vector(position),
             json!(DOOR_SEARCH),
@@ -50,5 +50,5 @@ pub(super) fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value>
             json!(false),
         ],
     )?;
-    found(game.call("_GET_DOOR_FROM_ENTITY", &[object]))
+    found(game.call(native!("_GET_DOOR_FROM_ENTITY"), &[object]))
 }

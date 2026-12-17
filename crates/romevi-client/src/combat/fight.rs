@@ -20,7 +20,7 @@ use romevi_session::entity::EntityId;
 use romevi_session::packet::{Hit, ToServer};
 use serde_json::{Value, json};
 
-use crate::game::Game;
+use crate::game::{Game, native};
 use crate::platform::telemetry::{self, Entity, Record};
 
 /// Orders and reports kept between frames.
@@ -310,7 +310,7 @@ fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
     if let Some(ped) = game.ped() {
         let amount = if dead { 0 } else { health.round() as i64 };
         game.run(
-            "SET_ENTITY_HEALTH",
+            native!("SET_ENTITY_HEALTH"),
             &[ped, json!(amount), killer, json!(false), json!(false)],
         );
     }

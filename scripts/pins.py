@@ -42,9 +42,19 @@ GAME = ROOT / "crates" / "romevi-game"
 FRAME = [("src/frame/schedule.rs", "tick")]
 
 NATIVE = re.compile(r'"(_?[A-Z][A-Z0-9_]{2,})"')
+# A call names its native as text (`"NAME"`), by a constant (`NAME`), or through the macro that
+# finds it once (`native!("NAME")`, `native!(NAME)`): all three read the same, as `NAME`.
+NAMED = r'"?_?[A-Z][A-Z0-9_]{2,}"?'
 CALL = re.compile(
-    r'\.(?:run|call|bool|int|float|vector|entity|first)\(\s*("?_?[A-Z][A-Z0-9_]{2,}"?)\s*,\s*&\['
+    r"\.(?:run|call|bool|int|float|vector|entity|first)\(\s*"
+    rf"(?:native!\(\s*(?P<macro>{NAMED})\s*\)|(?P<plain>{NAMED}))"
+    r"\s*,\s*&\["
 )
+
+
+def named(call: re.Match) -> str:
+    """The group of a CALL match that holds the native's name, however it is written."""
+    return "macro" if call.group("macro") else "plain"
 
 
 def norm(s: str) -> str:
@@ -95,7 +105,7 @@ def natives() -> list[str]:
         for fn in fns:
             inner = [f for f in fns if f is not fn and fn.open < f.start < fn.end]
             names = []
-            calls = {m.start(1): m for m in CALL.finditer(code, fn.open, fn.end)}
+            calls = {m.start(named(m)): m for m in CALL.finditer(code, fn.open, fn.end)}
             for m in NATIVE.finditer(code, fn.open, fn.end):
                 if any(f.open < m.start() < f.end for f in inner):
                     continue
@@ -105,8 +115,9 @@ def natives() -> list[str]:
                 else:
                     names.append(m.group(1))
             for cm in calls.values():
-                if not cm.group(1).startswith('"') and not any(f.open < cm.start() < f.end for f in inner):
-                    names.append(f"{cm.group(1)}/{array_len(code, cm.end() - 1)}")
+                name = cm.group(named(cm))
+                if not name.startswith('"') and not any(f.open < cm.start() < f.end for f in inner):
+                    names.append(f"{name}/{array_len(code, cm.end() - 1)}")
             if names:
                 lines.append(f"{rel}::{fn.name}: {' '.join(names)}")
     return lines

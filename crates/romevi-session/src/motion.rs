@@ -216,7 +216,7 @@ pub struct Motion {
 }
 
 impl Motion {
-    /// Whether this sample came after `old` ([`newer`] of their numbers).
+    /// Whether this sample came after `old` (`newer` of their numbers).
     pub const fn is_newer_than(self, old: Self) -> bool {
         newer(self.sequence, old.sequence)
     }

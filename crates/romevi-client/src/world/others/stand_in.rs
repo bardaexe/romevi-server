@@ -12,6 +12,7 @@ use romevi_session::PlayerId;
 use serde_json::{Value, json};
 
 use crate::game::making::Body;
+use crate::game::native;
 use crate::game::{Game, entity};
 use crate::world::registry;
 
@@ -148,9 +149,12 @@ pub(super) fn die(game: &Game, stand_in: &mut StandIn, killer: &Value) {
     }
     stand_in.dead = true;
     let ped = entity(guid);
-    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(false)]);
     game.run(
-        "SET_ENTITY_HEALTH",
+        native!("SET_ENTITY_INVINCIBLE"),
+        &[ped.clone(), json!(false)],
+    );
+    game.run(
+        native!("SET_ENTITY_HEALTH"),
         &[ped, json!(0), killer.clone(), json!(false), json!(false)],
     );
 }
@@ -167,19 +171,22 @@ pub(super) fn remove(game: &Game, stand_in: StandIn) {
 /// Make a stand-in the framework's own, out of the game's hands.
 pub(super) fn own(game: &Game, ped: &Value) {
     game.run(
-        "SET_ENTITY_AS_MISSION_ENTITY",
+        native!("SET_ENTITY_AS_MISSION_ENTITY"),
         &[ped.clone(), json!(true), json!(true)],
     );
     game.run(
-        "SET_BLOCKING_OF_NON_TEMPORARY_EVENTS",
+        native!("SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"),
         &[ped.clone(), json!(true)],
     );
-    game.run("SET_PED_KEEP_TASK", &[ped.clone(), json!(true)]);
-    game.run("SET_PED_CAN_RAGDOLL", &[ped.clone(), json!(false)]);
-    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(true)]);
+    game.run(native!("SET_PED_KEEP_TASK"), &[ped.clone(), json!(true)]);
+    game.run(native!("SET_PED_CAN_RAGDOLL"), &[ped.clone(), json!(false)]);
+    game.run(
+        native!("SET_ENTITY_INVINCIBLE"),
+        &[ped.clone(), json!(true)],
+    );
     // Shown, whatever the creation left it as (harmless when it was).
-    game.run("SET_ENTITY_VISIBLE", &[ped.clone(), json!(true)]);
-    game.run("RESET_ENTITY_ALPHA", std::slice::from_ref(ped));
+    game.run(native!("SET_ENTITY_VISIBLE"), &[ped.clone(), json!(true)]);
+    game.run(native!("RESET_ENTITY_ALPHA"), std::slice::from_ref(ped));
     crate::game::ped_flags::free(game, ped);
 }
 

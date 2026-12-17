@@ -15,6 +15,7 @@ use serde_json::json;
 
 use crate::game::local::{ROTATION_ORDER, Reading};
 use crate::game::motion;
+use crate::game::native;
 use crate::game::{Game, entity as handle};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
 
@@ -179,8 +180,8 @@ fn make(game: &Game, copy: &mut Copy, shared: &entity::Shared, starts: &mut usiz
     match &mut copy.body {
         Body::Loading(frames) => {
             let key = json!(shared.model as i64);
-            game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
-            if game.bool("HAS_MODEL_LOADED", std::slice::from_ref(&key)) {
+            game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
+            if game.bool(native!("HAS_MODEL_LOADED"), std::slice::from_ref(&key)) {
                 if *starts < STARTS_PER_FRAME {
                     *starts += 1;
                     copy.body = create(game, shared.model, shared.body.position);
@@ -254,7 +255,7 @@ fn simulate_or_follow(
         copy.generation = shared.generation;
         motion::put(game, &object, shared.body.position, shared.body.heading());
         game.run(
-            "SET_ENTITY_ROTATION",
+            native!("SET_ENTITY_ROTATION"),
             &[
                 object,
                 motion::vector(shared.body.rotation),
@@ -276,7 +277,7 @@ fn watch_door(
     let near = reading.is_some_and(|me| distance(me.position, shared.body.position) <= DOOR_NEAR);
     if near && let Some(door) = door(game, shared.model, shared.body.position) {
         let open = game
-            .float("_GET_DOOR_OPEN_RATIO", &[door])
+            .float(native!("_GET_DOOR_OPEN_RATIO"), &[door])
             .is_some_and(|ratio| ratio.abs() > OPENED);
         if open && !copy.open {
             telemetry::record(Record::Action {

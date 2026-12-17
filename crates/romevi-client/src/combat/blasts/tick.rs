@@ -11,7 +11,7 @@ use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use serde_json::{Value, json};
 
-use crate::game::Game;
+use crate::game::{Game, NamedNative, native};
 use crate::platform::telemetry::{self, Entity, Record};
 
 use super::local::Flying;
@@ -63,7 +63,7 @@ fn burning(game: &Game) {
     if hooks::installed() {
         let burning = game
             .ped()
-            .is_some_and(|ped| game.bool("IS_ENTITY_ON_FIRE", &[ped]));
+            .is_some_and(|ped| game.bool(native!("IS_ENTITY_ON_FIRE"), &[ped]));
         if burning {
             let until = hooks::frame() + BURNING_NEAR_FRAMES;
             hooks::with_policy(|policy| policy.blast_near(until));
@@ -150,7 +150,7 @@ pub(crate) fn explosion_args(
     kind: u32,
     at: [f32; 3],
     scale: f32,
-) -> (&'static str, Vec<Value>) {
+) -> (&'static NamedNative, Vec<Value>) {
     let tail = [
         json!(kind),
         json!(scale),
@@ -160,14 +160,14 @@ pub(crate) fn explosion_args(
     ];
     match owner {
         Some(owner) => (
-            "ADD_OWNED_EXPLOSION",
+            native!("ADD_OWNED_EXPLOSION"),
             [owner.clone(), vector(at)]
                 .into_iter()
                 .chain(tail)
                 .collect(),
         ),
         None => (
-            "ADD_EXPLOSION",
+            native!("ADD_EXPLOSION"),
             [vector(at)].into_iter().chain(tail).collect(),
         ),
     }
@@ -233,7 +233,7 @@ fn explode(
     drop(local);
     if !others && let Some(stand_in) = crate::world::registry::stand_in(copy.owner) {
         game.run(
-            "_REMOVE_ALL_PROJECTILES_OWNED_BY_PED",
+            native!("_REMOVE_ALL_PROJECTILES_OWNED_BY_PED"),
             &[crate::game::entity(stand_in)],
         );
     }
@@ -254,7 +254,7 @@ fn fly(
         return;
     };
     game.run(
-        "SHOOT_SINGLE_BULLET_BETWEEN_COORDS",
+        native!("SHOOT_SINGLE_BULLET_BETWEEN_COORDS"),
         &copy_args(&crate::game::entity(stand_in), weapon, at, velocity),
     );
     if let Ok(mut local) = LOCAL.lock() {
@@ -288,7 +288,7 @@ fn ignite(
     match entity {
         Some(entity) => {
             game.run(
-                "START_ENTITY_FIRE",
+                native!("START_ENTITY_FIRE"),
                 &[entity, json!(1.0), json!(0), json!(0)],
             );
         }
@@ -296,7 +296,7 @@ fn ignite(
         // of burns where it is said to be.
         None if player.is_none() => {
             game.run(
-                "START_SCRIPT_FIRE",
+                native!("START_SCRIPT_FIRE"),
                 &[vector(at), json!(1.0), json!(""), json!(1.0), json!(0)],
             );
         }

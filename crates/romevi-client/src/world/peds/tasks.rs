@@ -10,6 +10,7 @@ use romevi_session::PlayerId;
 use romevi_session::entity::{EntityId, Task};
 use serde_json::{Value, json};
 
+use crate::game::native;
 use crate::game::{Game, entity as handle, motion};
 use crate::world::registry;
 
@@ -56,13 +57,13 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
     match task {
         Task::Stand => {
             game.run(
-                "CLEAR_PED_TASKS",
+                native!("CLEAR_PED_TASKS"),
                 &[ped.clone(), json!(false), json!(false)],
             );
-            game.run("TASK_STAND_STILL", &[ped, json!(-1)])
+            game.run(native!("TASK_STAND_STILL"), &[ped, json!(-1)])
         }
         Task::Wander => game.run(
-            "TASK_WANDER_STANDARD",
+            native!("TASK_WANDER_STANDARD"),
             &[ped, json!(WANDER_HEADING), json!(WANDER_FLAGS)],
         ),
         Task::GoTo { to, speed } => go_to(game, ped, *to, *speed),
@@ -87,7 +88,7 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
                 return false;
             };
             game.run(
-                "TASK_LEAVE_VEHICLE",
+                native!("TASK_LEAVE_VEHICLE"),
                 &[ped, handle(car), json!(0), json!(0), json!(0), json!(0)],
             )
         }
@@ -104,7 +105,7 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             };
             let flags = json!(COMBAT_FLAGS);
             game.run(
-                "TASK_COMBAT_PED",
+                native!("TASK_COMBAT_PED"),
                 &[ped, other, json!(0), flags, json!(0), json!(0)],
             )
         }
@@ -114,7 +115,7 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
 /// `TASK_GO_TO_COORD_ANY_MEANS`: `ped` goes to `to` (f32 bits) at `speed` (cm/s).
 fn go_to(game: &Game, ped: Value, to: [u32; 3], speed: u16) -> bool {
     game.run(
-        "TASK_GO_TO_COORD_ANY_MEANS",
+        native!("TASK_GO_TO_COORD_ANY_MEANS"),
         &[
             ped,
             motion::vector(to.map(f32::from_bits)),
@@ -130,7 +131,7 @@ fn go_to(game: &Game, ped: Value, to: [u32; 3], speed: u16) -> bool {
 /// `TASK_FOLLOW_TO_OFFSET_OF_ENTITY`: `ped` follows `other` at `offset` (cm) and `speed` (cm/s).
 fn follow(game: &Game, ped: Value, other: Value, offset: [i16; 3], speed: u16) -> bool {
     game.run(
-        "TASK_FOLLOW_TO_OFFSET_OF_ENTITY",
+        native!("TASK_FOLLOW_TO_OFFSET_OF_ENTITY"),
         &[
             ped,
             other,
@@ -150,7 +151,7 @@ fn follow(game: &Game, ped: Value, other: Value, offset: [i16; 3], speed: u16) -
 /// `TASK_ENTER_VEHICLE`: `ped` gets into `seat` of `car`.
 fn enter(game: &Game, ped: Value, car: u128, seat: i8) -> bool {
     game.run(
-        "TASK_ENTER_VEHICLE",
+        native!("TASK_ENTER_VEHICLE"),
         &[
             ped,
             handle(car),
@@ -188,12 +189,12 @@ pub(super) fn animate(
 ) -> bool {
     let block = animation(dictionary, name, flags, ai_flags);
     let hash = json!(romevi_natives::joaat(dictionary));
-    if !game.bool("DOES_ANIM_DICT_EXIST", std::slice::from_ref(&hash)) {
+    if !game.bool(native!("DOES_ANIM_DICT_EXIST"), std::slice::from_ref(&hash)) {
         tracing::debug!("no animation dictionary {dictionary}");
         return true;
     }
-    game.run("REQUEST_ANIM_DICT", std::slice::from_ref(&hash));
-    if !game.bool("HAS_ANIM_DICT_LOADED", &[hash]) {
+    game.run(native!("REQUEST_ANIM_DICT"), std::slice::from_ref(&hash));
+    if !game.bool(native!("HAS_ANIM_DICT_LOADED"), &[hash]) {
         return false;
     }
     // SAFETY: the entity's two cells, then the address of the framework's own block, which
@@ -201,7 +202,7 @@ pub(super) fn animate(
     // what it keeps).
     unsafe {
         game.raw(
-            "PLAY_ENTITY_SCRIPTED_ANIM",
+            native!("PLAY_ENTITY_SCRIPTED_ANIM"),
             &[
                 guid as u64,
                 (guid >> HIGH_HALF) as u64,
@@ -227,10 +228,13 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
             // A duration ends it here (the game plays the clip's own length).
             if *duration > 0 && since.elapsed().as_millis() >= u128::from(duration.unsigned_abs()) {
                 if block.secondary() {
-                    game.run("CLEAR_PED_SECONDARY_TASK", std::slice::from_ref(ped));
+                    game.run(
+                        native!("CLEAR_PED_SECONDARY_TASK"),
+                        std::slice::from_ref(ped),
+                    );
                 } else {
                     game.run(
-                        "CLEAR_PED_TASKS",
+                        native!("CLEAR_PED_TASKS"),
                         &[ped.clone(), json!(false), json!(false)],
                     );
                 }
@@ -239,7 +243,7 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
             // Or the game no longer runs it: played out, interrupted, or never started.
             since.elapsed() >= SETTLE
                 && game.int(
-                    "GET_SCRIPT_TASK_STATUS",
+                    native!("GET_SCRIPT_TASK_STATUS"),
                     &[ped.clone(), json!(block.task_id())],
                 ) == Some(NO_TASK)
         }
@@ -249,12 +253,14 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
             let distance: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
             // Or the game no longer runs it (given up, or taken over).
             distance <= ARRIVED
-                || game.int("GET_SCRIPT_TASK_STATUS", &[ped.clone(), json!(GO_TO_TASK)])
-                    == Some(NO_TASK)
+                || game.int(
+                    native!("GET_SCRIPT_TASK_STATUS"),
+                    &[ped.clone(), json!(GO_TO_TASK)],
+                ) == Some(NO_TASK)
         }
         Task::EnterVehicle { vehicle, .. } => registry::vehicle(*vehicle).is_some_and(|car| {
             game.bool(
-                "IS_PED_IN_VEHICLE",
+                native!("IS_PED_IN_VEHICLE"),
                 &[
                     ped.clone(),
                     handle(car),
@@ -265,7 +271,7 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
             )
         }),
         Task::LeaveVehicle { .. } => !game.bool(
-            "IS_PED_IN_ANY_VEHICLE",
+            native!("IS_PED_IN_ANY_VEHICLE"),
             &[ped.clone(), json!(false), json!(false), json!(false)],
         ),
         Task::Stand | Task::Wander | Task::Follow { .. } | Task::Combat { .. } => false,

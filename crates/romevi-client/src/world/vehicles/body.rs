@@ -8,38 +8,54 @@ use romevi_session::entity::{Body as State, EntityId, status};
 use serde_json::{Value, json};
 
 use crate::game::local::ROTATION_ORDER;
+use crate::game::native;
 use crate::game::{Game, motion};
 use crate::platform::telemetry::{self, Entity, Record};
 
 /// A vehicle's state as the game has it. `known` is what the server has: a wreck stays one, and
 /// a parked car stays parked while nobody drives it, its engine is off and it is at rest.
 pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
-    let position = game.vector("GET_ENTITY_COORDS", &[vehicle.clone(), json!(true)])?;
+    let position = game.vector(
+        native!("GET_ENTITY_COORDS"),
+        &[vehicle.clone(), json!(true)],
+    )?;
     let rotation = game
         .vector(
-            "GET_ENTITY_ROTATION",
+            native!("GET_ENTITY_ROTATION"),
             &[vehicle.clone(), json!(ROTATION_ORDER)],
         )
         .unwrap_or_default();
     let velocity = game
-        .vector("GET_ENTITY_SPEED_VECTOR", &[vehicle.clone(), json!(false)])
+        .vector(
+            native!("GET_ENTITY_SPEED_VECTOR"),
+            &[vehicle.clone(), json!(false)],
+        )
         .unwrap_or_default();
     let engine = game
-        .float("GET_VEHICLE_ENGINE_HEALTH", std::slice::from_ref(vehicle))
+        .float(
+            native!("GET_VEHICLE_ENGINE_HEALTH"),
+            std::slice::from_ref(vehicle),
+        )
         .unwrap_or(FULL_HEALTH)
         .clamp(ENGINE_DESTROYED, FULL_HEALTH);
     let body = game
-        .float("GET_VEHICLE_BODY_HEALTH", std::slice::from_ref(vehicle))
+        .float(
+            native!("GET_VEHICLE_BODY_HEALTH"),
+            std::slice::from_ref(vehicle),
+        )
         .unwrap_or(FULL_HEALTH)
         .clamp(0.0, FULL_HEALTH);
     let mut flags = known & status::DESTROYED;
     if game.bool(
-        "GET_IS_VEHICLE_ENGINE_RUNNING",
+        native!("GET_IS_VEHICLE_ENGINE_RUNNING"),
         std::slice::from_ref(vehicle),
     ) {
         flags |= status::ENGINE;
     }
-    if game.bool("IS_VEHICLE_SIREN_ON", std::slice::from_ref(vehicle)) {
+    if game.bool(
+        native!("IS_VEHICLE_SIREN_ON"),
+        std::slice::from_ref(vehicle),
+    ) {
         flags |= status::SIREN;
     }
     if engine <= ENGINE_DESTROYED {
@@ -72,7 +88,7 @@ pub(crate) fn parked(game: &Game, vehicle: &Value, flags: u16, velocity: [f32; 3
         && velocity.iter().map(|v| v * v).sum::<f32>().sqrt() < AT_REST
         && game
             .entity(
-                "GET_PED_IN_VEHICLE_SEAT",
+                native!("GET_PED_IN_VEHICLE_SEAT"),
                 &[vehicle.clone(), json!(romevi_session::DRIVER)],
             )
             .is_none()
@@ -82,7 +98,7 @@ pub(crate) fn parked(game: &Game, vehicle: &Value, flags: u16, velocity: [f32; 3
 pub(super) fn place(game: &Game, vehicle: &Value, state: &State) {
     motion::put(game, vehicle, state.position, state.heading());
     game.run(
-        "SET_ENTITY_VELOCITY",
+        native!("SET_ENTITY_VELOCITY"),
         &[vehicle.clone(), motion::vector(state.velocity)],
     );
 }
@@ -91,16 +107,16 @@ pub(super) fn place(game: &Game, vehicle: &Value, state: &State) {
 pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State) {
     place(game, vehicle, state);
     game.run(
-        "SET_VEHICLE_ENGINE_HEALTH",
+        native!("SET_VEHICLE_ENGINE_HEALTH"),
         &[vehicle.clone(), json!(state.engine)],
     );
     game.run(
-        "SET_VEHICLE_BODY_HEALTH",
+        native!("SET_VEHICLE_BODY_HEALTH"),
         &[vehicle.clone(), json!(state.body)],
     );
     let on = state.flags & status::ENGINE != 0;
     game.run(
-        "SET_VEHICLE_ENGINE_ON",
+        native!("SET_VEHICLE_ENGINE_ON"),
         &[vehicle.clone(), json!(on), json!(true), json!(!on)],
     );
 }
@@ -114,9 +130,12 @@ pub(super) fn wreck(game: &Game, vehicle: &Value) {
         return;
     }
     romevi_game::hooks::ordered(|| {
-        game.run("SET_ENTITY_INVINCIBLE", &[vehicle.clone(), json!(false)]);
         game.run(
-            "EXPLODE_VEHICLE",
+            native!("SET_ENTITY_INVINCIBLE"),
+            &[vehicle.clone(), json!(false)],
+        );
+        game.run(
+            native!("EXPLODE_VEHICLE"),
             &[vehicle.clone(), json!(false), json!(true)],
         );
     });

@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::fault::{CALLING, RUNNING, faulted, running_name};
 use super::memory::{MEMORY, with_memory};
+use super::named::NativeName;
 
 /// The framework's own calls.
 pub(crate) const FRAMEWORK: &str = "ROME VI";
@@ -123,13 +124,17 @@ pub(crate) unsafe fn execute(
     }
 }
 
-/// Run one native now, checked like the ones the server sends.
+/// Run one of the framework's own natives now, checked like the ones the server sends.
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
-pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Vec<Value>, String> {
-    let native = romevi_natives::table()
-        .find(name)
+pub(crate) unsafe fn run(
+    image: &Image,
+    name: impl NativeName,
+    args: &[Value],
+) -> Result<Vec<Value>, String> {
+    let native = name
+        .native()
         .ok_or_else(|| "this game build has no such native".to_owned())?;
     // The framework's own calls are written as a script writes them: arguments left off
     // the end are zero.

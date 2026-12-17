@@ -13,3 +13,4 @@ pub(crate) mod natives;
 pub(crate) mod ped_flags;
 
 pub(crate) use calls::{Game, entity};
+pub(crate) use natives::{NamedNative, native};

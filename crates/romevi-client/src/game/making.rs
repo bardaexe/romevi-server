@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use romevi_game::spawn::{Creation, Progress};
 use serde_json::json;
 
-use crate::game::Game;
+use crate::game::{Game, native};
 
 /// The story player's model: the stand-in of a player whose model did not load.
 pub(crate) const FALLBACK_MODEL: u64 = 0x6B13_B6B4_3F95_9856;
@@ -99,8 +99,8 @@ pub(crate) fn step(
     match body {
         Body::Loading { model, frames } => {
             let key = json!(*model as i64);
-            game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
-            if game.bool("HAS_MODEL_LOADED", &[key]) {
+            game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
+            if game.bool(native!("HAS_MODEL_LOADED"), &[key]) {
                 if *starts >= STARTS_PER_FRAME {
                     return;
                 }

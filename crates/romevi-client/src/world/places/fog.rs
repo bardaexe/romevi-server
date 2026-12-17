@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::game::Game;
+use crate::game::{Game, native};
 
 use super::grid;
 use super::tick::Done;
@@ -187,11 +187,11 @@ pub(super) fn fog_of_war(game: &Game, done: &mut Done, revealed: bool) {
         &mut state,
         grid::PER_FRAME,
         |x, y| {
-            game.call(IS_REVEALED, &[at(x, y), json!(FOG_ID)])?
+            game.call(native!(IS_REVEALED), &[at(x, y), json!(FOG_ID)])?
                 .first()
                 .and_then(Value::as_bool)
         },
-        |x, y| game.run(REVEAL, &[at(x, y), json!(FOG_ID)]),
+        |x, y| game.run(native!(REVEAL), &[at(x, y), json!(FOG_ID)]),
     );
     match progress {
         Progress::More => done.reveal = Reveal::Walking(state),
@@ -223,7 +223,7 @@ fn reset_fog(game: &Game, done: &mut Done) {
     done.reveal = Reveal::Due;
     done.opened = false;
     tracing::info!("map: resetting the fog of war {FOG_ID:08X} (map_revealed off)");
-    if game.run(RESET, &[json!(FOG_ID)]) {
+    if game.run(native!(RESET), &[json!(FOG_ID)]) {
         tracing::info!(
             "map: fog of war reset (map_revealed off): the map is fogged again, places \
              already visited included"
@@ -249,7 +249,7 @@ fn start_fog(game: &Game, done: &mut Done) -> bool {
         grid::PER_FRAME
     );
     // A script ended half-way may have left the fog's updates off.
-    if !game.run(SHOULD_UPDATE, &[json!(true), json!(FOG_ID)]) {
+    if !game.run(native!(SHOULD_UPDATE), &[json!(true), json!(FOG_ID)]) {
         tracing::warn!(
             "map: {SHOULD_UPDATE} was not run: the fog of war is not revealed this session"
         );

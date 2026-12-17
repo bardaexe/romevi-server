@@ -6,8 +6,8 @@
 use serde_json::json;
 
 use super::stand_in::StandIn;
-use crate::game::Game;
 use crate::game::making::{FALLBACK_MODEL, LOAD_FRAMES, RETRY_FRAMES, Told, first};
+use crate::game::{Game, native};
 
 /// Frames a new stand-in waits for a sample that names its player's model (the first pose is
 /// usually the server's spawn pose, which has none) before the story player's is used.
@@ -67,8 +67,8 @@ pub(super) fn follow_model(game: &Game, stand_in: &mut StandIn, wanted: u64, nam
     };
     let loaded = wanted != 0 && wanted != stand_in.model && {
         let key = json!(wanted as i64);
-        game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
-        game.bool("HAS_MODEL_LOADED", &[key])
+        game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
+        game.bool(native!("HAS_MODEL_LOADED"), &[key])
     };
     match model_step(stand_in.model, wanted, loaded, waited) {
         ModelStep::Keep => {

@@ -2,11 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Running the game's natives: one call through the game's native lock ([`execute`], [`run`]),
-//! the memory its pointers use, and a native that faulted ([`faulted`], [`native_fault`]).
+//! the memory its pointers use, a native that faulted ([`faulted`], [`native_fault`]), and the
+//! natives the framework names itself, each found once ([`native!`], [`NamedNative`]).
 
 mod execute;
 mod fault;
 mod memory;
+mod named;
+#[cfg(test)]
+mod named_tests;
 
 pub(crate) use execute::{check_lock, execute, run};
 pub(crate) use fault::{described, faulted, native_fault};
+pub(crate) use named::{NamedNative, NativeName, native};

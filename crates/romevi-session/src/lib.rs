@@ -26,7 +26,7 @@ pub mod state;
 /// differ do not talk.
 ///
 /// Everything travels over one QUIC connection a game makes to the server's UDP port (ALPN
-/// `romevi/1`, TLS 1.3, the server's key pinned: [`quic::Trust`]). Each conversation is a
+/// `romevi/1`, TLS 1.3, the server's key pinned: `romevi_quic::Trust`). Each conversation is a
 /// bidirectional stream the game opens, and its first line says what it is:
 ///
 /// - The control stream: `JOIN 17 guest <name> <key> [ticket] [lease]`, answered `JOINED <id>
@@ -73,7 +73,7 @@ pub mod state;
 /// its seat is taken back on another connection. A server or client of another version answers
 /// `ERROR version`, and the client never falls back.
 ///
-/// The server ends a connection with a code ([`quic::Close`]): a kick, a ban, the story, the
+/// The server ends a connection with a code (`romevi_quic::Close`): a kick, a ban, the story, the
 /// launcher's lease, the seat taken back elsewhere, the server stopping. A game reads the code as
 /// the matching [`Error`] at once, with no request of its own in flight.
 ///

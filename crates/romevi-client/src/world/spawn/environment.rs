@@ -8,6 +8,8 @@ use std::sync::Mutex;
 
 use serde_json::json;
 
+use crate::game::native;
+
 /// The world settings in force (the server's world, the reading, its clock, its routing bucket
 /// and its weather) and when they arrived, for the clock between two of them.
 pub(super) static RECEIVED: Mutex<Option<(Reading, std::time::Instant)>> = Mutex::new(None);
@@ -85,19 +87,31 @@ pub(crate) fn environment(game: &crate::game::Game) {
         world.population()
     };
     for (native, value) in [
-        ("SET_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),
-        ("SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),
-        ("SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
-        ("SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
-        ("SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
+        (native!("SET_PED_DENSITY_MULTIPLIER_THIS_FRAME"), crowd),
+        (
+            native!("SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME"),
+            crowd,
+        ),
+        (
+            native!("SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"),
+            traffic,
+        ),
+        (
+            native!("SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"),
+            traffic,
+        ),
+        (
+            native!("SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"),
+            traffic,
+        ),
     ] {
         game.run(native, &[json!(value)]);
     }
     // The clock: the game's own is held, and set to the server's.
     let seconds = time_of_day(&world, elapsed);
-    game.run("PAUSE_CLOCK", &[json!(true), json!(false)]);
+    game.run(native!("PAUSE_CLOCK"), &[json!(true), json!(false)]);
     game.run(
-        "SET_CLOCK_TIME",
+        native!("SET_CLOCK_TIME"),
         &[
             json!(seconds / SECONDS_PER_HOUR),
             json!(seconds / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE),
@@ -145,7 +159,7 @@ fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
 fn weather_and_wanted(game: &crate::game::Game, world: &romevi_session::shared_world::Environment) {
     if world.weather != 0 {
         game.run(
-            "SET_CURR_WEATHER_STATE",
+            native!("SET_CURR_WEATHER_STATE"),
             &[
                 json!(world.weather),
                 json!(world.weather),
@@ -154,10 +168,10 @@ fn weather_and_wanted(game: &crate::game::Game, world: &romevi_session::shared_w
             ],
         );
     }
-    game.run("SET_MAX_WANTED_LEVEL", &[json!(0)]);
-    if let Some(player) = game.int("PLAYER_ID", &[]) {
+    game.run(native!("SET_MAX_WANTED_LEVEL"), &[json!(0)]);
+    if let Some(player) = game.int(native!("PLAYER_ID"), &[]) {
         game.run(
-            "CLEAR_PLAYER_WANTED_LEVEL",
+            native!("CLEAR_PLAYER_WANTED_LEVEL"),
             &[json!(format!("{:032X}", player as u32))],
         );
     }

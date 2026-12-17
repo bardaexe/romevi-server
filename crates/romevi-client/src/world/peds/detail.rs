@@ -8,6 +8,7 @@ use romevi_game::spawn::{Creation, Progress};
 use romevi_session::entity::{PedDetail, ped_flag};
 use serde_json::{Value, json};
 
+use crate::game::native;
 use crate::game::{Game, entity as handle};
 
 use super::copies::Armed;
@@ -18,7 +19,7 @@ pub(super) const GIVES_PER_FRAME: usize = 1;
 /// Select `weapon` on `ped` (`SET_CURRENT_PED_WEAPON` selects only a weapon the ped has).
 pub(super) fn select(game: &Game, ped: &Value, weapon: u32) {
     game.run(
-        "SET_CURRENT_PED_WEAPON",
+        native!("SET_CURRENT_PED_WEAPON"),
         &[
             ped.clone(),
             json!(weapon),
@@ -94,25 +95,31 @@ pub(super) fn apply(
 ) {
     if before.is_none_or(|b| b.max_health != detail.max_health) {
         game.run(
-            "SET_PED_MAX_HEALTH",
+            native!("SET_PED_MAX_HEALTH"),
             &[ped.clone(), json!(detail.max_health)],
         );
     }
     if detail.group != 0 && before.is_none_or(|b| b.group != detail.group) {
         // A group the game does not have yet takes nobody: it is added first (it adds or
         // finds, so a group already there is kept).
-        game.run("ADD_RELATIONSHIP_GROUP", &[json!(detail.group)]);
+        game.run(native!("ADD_RELATIONSHIP_GROUP"), &[json!(detail.group)]);
         game.run(
-            "SET_PED_RELATIONSHIP_GROUP_HASH",
+            native!("SET_PED_RELATIONSHIP_GROUP_HASH"),
             &[ped.clone(), json!(detail.group)],
         );
     }
     let frozen = detail.flags & ped_flag::FROZEN != 0;
     if before.is_none_or(|b| (b.flags & ped_flag::FROZEN != 0) != frozen) {
-        game.run("FREEZE_ENTITY_POSITION", &[ped.clone(), json!(frozen)]);
+        game.run(
+            native!("FREEZE_ENTITY_POSITION"),
+            &[ped.clone(), json!(frozen)],
+        );
     }
     // A copy this game does not simulate is never hurt here; a simulated one as the server
     // says (its hits are claims all the same).
     let invincible = !simulating || detail.flags & ped_flag::INVINCIBLE != 0;
-    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(invincible)]);
+    game.run(
+        native!("SET_ENTITY_INVINCIBLE"),
+        &[ped.clone(), json!(invincible)],
+    );
 }

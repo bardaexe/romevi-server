@@ -9,7 +9,7 @@
 use romevi_session::{Action, Combat, DRIVER, Gait, MAX_SEAT, Ride, Transform, action};
 use serde_json::{Value, json};
 
-use crate::game::Game;
+use crate::game::{Game, NamedNative, native};
 
 /// The rotation order the framework reads and sets rotations in (`GET_ENTITY_ROTATION`).
 pub(crate) const ROTATION_ORDER: i64 = 2;
@@ -61,19 +61,24 @@ pub(crate) fn gait(sprinting: bool, running: bool, walking: bool) -> Gait {
 pub(crate) fn read(game: &Game) -> Option<Reading> {
     let ped = game.ped()?;
     let one = [ped.clone()];
-    let position = game.vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)])?;
-    let heading = game.float("GET_ENTITY_HEADING", &one).unwrap_or(0.0);
-    let model = game.int("GET_ENTITY_MODEL", &one).unwrap_or(0) as u64;
+    let position = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])?;
+    let heading = game
+        .float(native!("GET_ENTITY_HEADING"), &one)
+        .unwrap_or(0.0);
+    let model = game.int(native!("GET_ENTITY_MODEL"), &one).unwrap_or(0) as u64;
     let velocity = game
-        .vector("GET_ENTITY_SPEED_VECTOR", &[ped.clone(), json!(false)])
+        .vector(
+            native!("GET_ENTITY_SPEED_VECTOR"),
+            &[ped.clone(), json!(false)],
+        )
         .unwrap_or_default();
-    let is = |name: &'static str| game.bool(name, &one);
+    let is = |name: &'static NamedNative| game.bool(name, &one);
     let gait = gait(
-        is("IS_PED_SPRINTING"),
-        is("IS_PED_RUNNING"),
-        is("IS_PED_WALKING"),
+        is(native!("IS_PED_SPRINTING")),
+        is(native!("IS_PED_RUNNING")),
+        is(native!("IS_PED_WALKING")),
     );
-    let player = game.int("PLAYER_ID", &[]).unwrap_or(0);
+    let player = game.int(native!("PLAYER_ID"), &[]).unwrap_or(0);
     let flags = action_flags(game, &ped, player);
     let (ride, vehicle) = if flags & action::IN_VEHICLE != 0 {
         ride(game, &ped).map_or((None, None), |(ride, vehicle)| (Some(ride), Some(vehicle)))
@@ -81,13 +86,16 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
         (None, None)
     };
     let weapon = weapon_of(game, &ped);
-    let health = game.int("GET_ENTITY_HEALTH", &one).unwrap_or(0);
+    let health = game.int(native!("GET_ENTITY_HEALTH"), &one).unwrap_or(0);
     let max_health = game
-        .int("GET_ENTITY_MAX_HEALTH", &[ped.clone(), json!(false)])
+        .int(
+            native!("GET_ENTITY_MAX_HEALTH"),
+            &[ped.clone(), json!(false)],
+        )
         .unwrap_or(0);
     let camera = game
-        .vector("GET_GAMEPLAY_CAM_COORD", &[])
-        .zip(game.vector("GET_GAMEPLAY_CAM_ROT", &[json!(ROTATION_ORDER)]))
+        .vector(native!("GET_GAMEPLAY_CAM_COORD"), &[])
+        .zip(game.vector(native!("GET_GAMEPLAY_CAM_ROT"), &[json!(ROTATION_ORDER)]))
         .map(|(at, rotation)| (at, direction(rotation)));
     Some(Reading {
         ped,
@@ -109,32 +117,32 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
 /// The local player's actions as [`action`] flags; `player` is their player id.
 fn action_flags(game: &Game, ped: &Value, player: i64) -> u16 {
     let one = [ped.clone()];
-    let is = |name: &'static str| game.bool(name, &one);
+    let is = |name: &'static NamedNative| game.bool(name, &one);
     let mut flags = 0;
     for (flag, on) in [
-        (action::JUMPING, is("IS_PED_JUMPING")),
-        (action::IN_AIR, is("IS_PED_FALLING")),
-        (action::SWIMMING, is("IS_PED_SWIMMING")),
-        (action::RAGDOLL, is("IS_PED_RAGDOLL")),
+        (action::JUMPING, is(native!("IS_PED_JUMPING"))),
+        (action::IN_AIR, is(native!("IS_PED_FALLING"))),
+        (action::SWIMMING, is(native!("IS_PED_SWIMMING"))),
+        (action::RAGDOLL, is(native!("IS_PED_RAGDOLL"))),
         (
             action::DEAD,
-            game.bool("IS_PED_DEAD_OR_DYING", &[ped.clone(), json!(true)]),
+            game.bool(native!("IS_PED_DEAD_OR_DYING"), &[ped.clone(), json!(true)]),
         ),
         (
             action::AIMING,
-            game.bool("IS_PLAYER_FREE_AIMING", &[json!(player)]),
+            game.bool(native!("IS_PLAYER_FREE_AIMING"), &[json!(player)]),
         ),
-        (action::SHOOTING, is("IS_PED_SHOOTING")),
+        (action::SHOOTING, is(native!("IS_PED_SHOOTING"))),
         (
             action::IN_VEHICLE,
             game.bool(
-                "IS_PED_IN_ANY_VEHICLE",
+                native!("IS_PED_IN_ANY_VEHICLE"),
                 &[ped.clone(), json!(false), json!(false), json!(false)],
             ),
         ),
-        (action::MELEE, is("IS_PED_IN_MELEE_COMBAT")),
-        (action::RELOADING, is("IS_PED_RELOADING")),
-        (action::CLIMBING, is("IS_PED_CLIMBING")),
+        (action::MELEE, is(native!("IS_PED_IN_MELEE_COMBAT"))),
+        (action::RELOADING, is(native!("IS_PED_RELOADING"))),
+        (action::CLIMBING, is(native!("IS_PED_CLIMBING"))),
     ] {
         if on {
             flags |= flag;
@@ -146,7 +154,7 @@ fn action_flags(game: &Game, ped: &Value, player: i64) -> u16 {
 /// The weapon in the ped's hand (0: none).
 fn weapon_of(game: &Game, ped: &Value) -> u32 {
     game.call(
-        "GET_CURRENT_PED_WEAPON",
+        native!("GET_CURRENT_PED_WEAPON"),
         &[ped.clone(), json!({"out": "int"}), json!(0), json!(false)],
     )
     .and_then(|results| results.get(1)?.as_i64())
@@ -155,31 +163,43 @@ fn weapon_of(game: &Game, ped: &Value) -> u32 {
 
 /// The vehicle the ped is in and its seat.
 fn ride(game: &Game, ped: &Value) -> Option<(Ride, Value)> {
-    let vehicle = game.entity("GET_VEHICLE_PED_IS_USING", &[ped.clone(), json!(false)])?;
+    let vehicle = game.entity(
+        native!("GET_VEHICLE_PED_IS_USING"),
+        &[ped.clone(), json!(false)],
+    )?;
     let passengers = game
         .int(
-            "GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS",
+            native!("GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS"),
             std::slice::from_ref(&vehicle),
         )
         .unwrap_or(0)
         .clamp(0, i64::from(MAX_SEAT));
     let seat = (i64::from(DRIVER)..passengers).find(|&seat| {
-        game.entity("GET_PED_IN_VEHICLE_SEAT", &[vehicle.clone(), json!(seat)])
-            .as_ref()
+        game.entity(
+            native!("GET_PED_IN_VEHICLE_SEAT"),
+            &[vehicle.clone(), json!(seat)],
+        )
+        .as_ref()
             == Some(ped)
     })? as i8;
     let ride = Ride {
-        model: game.int("GET_ENTITY_MODEL", std::slice::from_ref(&vehicle))? as u64,
+        model: game.int(native!("GET_ENTITY_MODEL"), std::slice::from_ref(&vehicle))? as u64,
         seat,
-        position: game.vector("GET_ENTITY_COORDS", &[vehicle.clone(), json!(true)])?,
+        position: game.vector(
+            native!("GET_ENTITY_COORDS"),
+            &[vehicle.clone(), json!(true)],
+        )?,
         rotation: game
             .vector(
-                "GET_ENTITY_ROTATION",
+                native!("GET_ENTITY_ROTATION"),
                 &[vehicle.clone(), json!(ROTATION_ORDER)],
             )
             .unwrap_or_default(),
         velocity: game
-            .vector("GET_ENTITY_SPEED_VECTOR", &[vehicle.clone(), json!(false)])
+            .vector(
+                native!("GET_ENTITY_SPEED_VECTOR"),
+                &[vehicle.clone(), json!(false)],
+            )
             .unwrap_or_default(),
     };
     Some((ride, vehicle))

@@ -26,7 +26,7 @@ pub const FREE_ROAM: &str = "free-roam";
 pub const RECONNECT_WINDOW: Duration = Duration::from_secs(60);
 /// How long opening a stream on a connection may take (control, files, push, voice, inspect).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
-/// How long one whole frame may take to arrive, and how long a write on a [`Wire`] may wait.
+/// How long one whole frame may take to arrive, and how long a write on a [`Wire`](crate::Wire) may wait.
 pub const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 /// The only game mode: the word `STATE`, the server list and the portal use.
 pub const MODE: &str = "free-roam";

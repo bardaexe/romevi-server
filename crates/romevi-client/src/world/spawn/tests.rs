@@ -57,15 +57,15 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
     );
     let ped = json!("000000000000000000000000000000A1");
     let steps = steps(&order, &ped);
-    assert_eq!(steps[0].0, "RESURRECT_PED");
-    assert_eq!(steps[1].0, "SET_ENTITY_COORDS");
+    assert_eq!(steps[0].0.name(), "RESURRECT_PED");
+    assert_eq!(steps[1].0.name(), "SET_ENTITY_COORDS");
     assert_eq!(
-        steps[2],
-        ("SET_ENTITY_HEADING", vec![ped.clone(), json!(180.0)])
+        (steps[2].0.name(), &steps[2].1),
+        ("SET_ENTITY_HEADING", &vec![ped.clone(), json!(180.0)])
     );
     // Every step is a call the game's own check accepts.
-    for (name, args) in &steps {
-        let native = romevi_natives::table().find(name).unwrap();
+    for (native, args) in &steps {
+        let native = native.native().unwrap();
         let wire = romevi_natives::prepare(native, args).unwrap();
         let mut scratch = romevi_natives::Scratch::heap(1 << 16);
         romevi_natives::marshal(native, &wire, &mut scratch).unwrap();
@@ -93,8 +93,8 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
         }
     );
     for order in [&armour, &weapon] {
-        for (name, args) in &super::tick::steps(order, &ped) {
-            let native = romevi_natives::table().find(name).unwrap();
+        for (native, args) in &super::tick::steps(order, &ped) {
+            let native = native.native().unwrap();
             let wire = romevi_natives::prepare(native, args).unwrap();
             let mut scratch = romevi_natives::Scratch::heap(1 << 16);
             romevi_natives::marshal(native, &wire, &mut scratch).unwrap();

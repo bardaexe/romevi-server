@@ -8,13 +8,15 @@ use romevi_game::image::Image;
 use romevi_game::spawn::{Creation, Progress};
 use serde_json::{Value, json};
 
+use crate::game::{NamedNative, native};
+
 use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, WAIT_LOG_EVERY, WAIT_LOGGED};
 
 /// The natives that carry an order out, in order, given the player's ped.
-pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static str, Vec<Value>)> {
+pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static NamedNative, Vec<Value>)> {
     let place = |position: &[f64; 3]| {
         (
-            "SET_ENTITY_COORDS",
+            native!("SET_ENTITY_COORDS"),
             vec![
                 ped.clone(),
                 json!({"x": position[0], "y": position[1], "z": position[2]}),
@@ -30,25 +32,27 @@ pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static str, Vec<Value>
             position, heading, ..
         } => vec![
             // Back to life first, if dead (a respawn); it does nothing to the living.
-            ("RESURRECT_PED", vec![ped.clone()]),
+            (native!("RESURRECT_PED"), vec![ped.clone()]),
             place(position),
             // The game's headings are degrees.
             (
-                "SET_ENTITY_HEADING",
+                native!("SET_ENTITY_HEADING"),
                 vec![ped.clone(), json!(heading.to_degrees())],
             ),
         ],
         Order::Teleport { position } => vec![place(position)],
-        Order::Armour { amount } => vec![("SET_PED_ARMOUR", vec![ped.clone(), json!(amount)])],
+        Order::Armour { amount } => {
+            vec![(native!("SET_PED_ARMOUR"), vec![ped.clone(), json!(amount)])]
+        }
         // Given by the game's give task ([`give`]); this puts it in hand after.
         Order::Weapon { weapon } => vec![select(ped, *weapon)],
     }
 }
 
 /// Put `weapon` in `ped`'s hand.
-pub(super) fn select(ped: &Value, weapon: u32) -> (&'static str, Vec<Value>) {
+pub(super) fn select(ped: &Value, weapon: u32) -> (&'static NamedNative, Vec<Value>) {
     (
-        "SET_CURRENT_PED_WEAPON",
+        native!("SET_CURRENT_PED_WEAPON"),
         vec![
             ped.clone(),
             json!(weapon),
@@ -173,7 +177,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     let mut batch = batch.into_iter();
     while let Some(order) = batch.next() {
         // SAFETY: the caller's promise, passed on.
-        let done = unsafe { crate::game::natives::run(image, "PLAYER_PED_ID", &[]) }
+        let done = unsafe { crate::game::natives::run(image, native!("PLAYER_PED_ID"), &[]) }
             .and_then(|results| {
                 results
                     .into_iter()

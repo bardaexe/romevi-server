@@ -13,6 +13,7 @@ use romevi_session::entity::{Body as State, EntityId, PedDetail, Report, ped};
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
+use crate::game::native;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
@@ -136,7 +137,7 @@ pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer
         }
     } else if copy.simulating == Some(true) {
         game.run(
-            "SET_ENTITY_HEALTH",
+            native!("SET_ENTITY_HEALTH"),
             &[
                 ped,
                 json!(health.round() as i64),
@@ -149,9 +150,12 @@ pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer
 }
 
 pub(super) fn kill(game: &Game, ped: &Value, killer: &Value) {
-    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(false)]);
     game.run(
-        "SET_ENTITY_HEALTH",
+        native!("SET_ENTITY_INVINCIBLE"),
+        &[ped.clone(), json!(false)],
+    );
+    game.run(
+        native!("SET_ENTITY_HEALTH"),
         &[
             ped.clone(),
             json!(0),
@@ -175,19 +179,22 @@ pub(super) fn record(decision: u16, id: EntityId, value: f32, code: u32) {
 /// A ped's state as the game has it. Armour is not readable in this build: the server's is
 /// kept.
 pub(super) fn state(game: &Game, ped: &Value, server: &State) -> Option<State> {
-    let position = game.vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)])?;
+    let position = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])?;
     let heading = game
-        .float("GET_ENTITY_HEADING", std::slice::from_ref(ped))
+        .float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(ped))
         .unwrap_or(0.0);
     let velocity = game
-        .vector("GET_ENTITY_SPEED_VECTOR", &[ped.clone(), json!(false)])
+        .vector(
+            native!("GET_ENTITY_SPEED_VECTOR"),
+            &[ped.clone(), json!(false)],
+        )
         .unwrap_or_default();
     let health = game
-        .int("GET_ENTITY_HEALTH", std::slice::from_ref(ped))
+        .int(native!("GET_ENTITY_HEALTH"), std::slice::from_ref(ped))
         .map_or(server.engine, |h| h as f32)
         .clamp(0.0, ped::MAX_HEALTH);
     let mut flags = server.flags & ped::DEAD;
-    if health <= 0.0 || game.bool("IS_PED_DEAD_OR_DYING", &[ped.clone(), json!(true)]) {
+    if health <= 0.0 || game.bool(native!("IS_PED_DEAD_OR_DYING"), &[ped.clone(), json!(true)]) {
         flags |= ped::DEAD;
     }
     let state = State {

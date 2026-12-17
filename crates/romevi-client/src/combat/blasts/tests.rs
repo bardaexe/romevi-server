@@ -466,11 +466,12 @@ fn the_natives_the_orders_call_take_these_arguments() {
         romevi_natives::prepare(native, args).unwrap_or_else(|error| panic!("{name}: {error}"));
     };
     let ped = crate::game::entity(0xA1);
-    let (name, args) = explosion_args(Some(&ped), 4, [1.0, 2.0, 3.0], 1.0);
-    check(name, &args);
-    assert_eq!(name, "ADD_OWNED_EXPLOSION");
-    let (name, args) = explosion_args(None, 4, [1.0, 2.0, 3.0], 1.0);
-    check(name, &args);
+    let (native, args) = explosion_args(Some(&ped), 4, [1.0, 2.0, 3.0], 1.0);
+    check(native.name(), &args);
+    assert_eq!(native.name(), "ADD_OWNED_EXPLOSION");
+    let (native, args) = explosion_args(None, 4, [1.0, 2.0, 3.0], 1.0);
+    check(native.name(), &args);
+    assert_eq!(native.name(), "ADD_EXPLOSION");
     check(
         "SHOOT_SINGLE_BULLET_BETWEEN_COORDS",
         &copy_args(&ped, 7, [0.0; 3], [40.0, 0.0, 0.0]),

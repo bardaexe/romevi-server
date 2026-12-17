@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 use romevi_game::image::Image;
 use serde_json::{Value, json};
 
-use crate::game::Game;
+use crate::game::{Game, native};
 
 /// A ped config flag: where its record is in the game's table of their names
 /// (`ePedScriptConfigFlags`, records of a case-kept joaat of the name, the value, and a zero),
@@ -86,14 +86,17 @@ pub(crate) fn flags(image: &Image) -> (bool, bool) {
 }
 
 pub(crate) fn get(game: &Game, ped: &Value, flag: &Flag) -> Option<bool> {
-    game.call("GET_PED_CONFIG_FLAG", &[ped.clone(), json!(flag.id)])?
-        .first()?
-        .as_bool()
+    game.call(
+        native!("GET_PED_CONFIG_FLAG"),
+        &[ped.clone(), json!(flag.id)],
+    )?
+    .first()?
+    .as_bool()
 }
 
 pub(crate) fn set(game: &Game, ped: &Value, flag: &Flag, on: bool) {
     game.run(
-        "SET_PED_CONFIG_FLAG",
+        native!("SET_PED_CONFIG_FLAG"),
         &[ped.clone(), json!(flag.id), json!(on)],
     );
 }

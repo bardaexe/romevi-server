@@ -10,7 +10,7 @@ use romevi_session::resource::hash;
 use super::process::{nui, start};
 
 /// A page of the framework's own, not a resource's: its files are in this DLL, and its server
-/// is [`BUILTIN_SERVER`], which no server's cache folder is named (those are `s` and hex).
+/// is `BUILTIN_SERVER`, which no server's cache folder is named (those are `s` and hex).
 pub struct Builtin {
     /// The name it goes by, as a resource's page would: one no resource takes.
     pub resource: &'static str,

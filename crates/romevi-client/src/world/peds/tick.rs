@@ -14,6 +14,7 @@ use romevi_session::entity::{
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
+use crate::game::native;
 use crate::game::{Game, entity as handle, making, motion};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
@@ -93,11 +94,11 @@ fn relate(game: &Game, peds: &mut Peds) {
     {
         let (groups, table) = &relations;
         for group in groups {
-            game.run("ADD_RELATIONSHIP_GROUP", &[json!(group)]);
+            game.run(native!("ADD_RELATIONSHIP_GROUP"), &[json!(group)]);
         }
         for (relation, group, other) in table {
             game.run(
-                "SET_RELATIONSHIP_BETWEEN_GROUPS",
+                native!("SET_RELATIONSHIP_BETWEEN_GROUPS"),
                 &[json!(relation), json!(group), json!(other)],
             );
         }
@@ -220,21 +221,27 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
     let (ped, simulating) = (&this.ped, this.simulating);
     if copy.simulating != Some(simulating) {
         game.run(
-            "SET_ENTITY_AS_MISSION_ENTITY",
+            native!("SET_ENTITY_AS_MISSION_ENTITY"),
             &[ped.clone(), json!(true), json!(true)],
         );
         // A copy only the server moves does not react to the world on its own, keeps the
         // walk it is given and does not fall over by itself.
         game.run(
-            "SET_BLOCKING_OF_NON_TEMPORARY_EVENTS",
+            native!("SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"),
             &[ped.clone(), json!(!simulating)],
         );
-        game.run("SET_PED_KEEP_TASK", &[ped.clone(), json!(!simulating)]);
-        game.run("SET_PED_CAN_RAGDOLL", &[ped.clone(), json!(simulating)]);
+        game.run(
+            native!("SET_PED_KEEP_TASK"),
+            &[ped.clone(), json!(!simulating)],
+        );
+        game.run(
+            native!("SET_PED_CAN_RAGDOLL"),
+            &[ped.clone(), json!(simulating)],
+        );
         if !simulating && copy.simulating.is_some() {
             // Its task was this game's: the walk takes over.
             game.run(
-                "CLEAR_PED_TASKS",
+                native!("CLEAR_PED_TASKS"),
                 &[ped.clone(), json!(false), json!(false)],
             );
         }
@@ -264,7 +271,7 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     if seat != copy.seated && !dead && (!simulating || !entering) {
         if let Some((car, seat)) = seat {
             game.run(
-                "SET_PED_INTO_VEHICLE",
+                native!("SET_PED_INTO_VEHICLE"),
                 &[ped.clone(), handle(car), json!(seat)],
             );
         }
@@ -289,7 +296,7 @@ fn simulate(
         }
         if !dead {
             game.run(
-                "SET_ENTITY_HEALTH",
+                native!("SET_ENTITY_HEALTH"),
                 &[
                     ped.clone(),
                     json!(shared.body.engine.round() as i64),
@@ -299,7 +306,7 @@ fn simulate(
                 ],
             );
             game.run(
-                "SET_PED_ARMOUR",
+                native!("SET_PED_ARMOUR"),
                 &[ped.clone(), json!(shared.body.body.round() as i64)],
             );
         }

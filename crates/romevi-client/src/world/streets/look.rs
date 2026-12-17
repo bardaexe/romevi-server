@@ -13,8 +13,8 @@ use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
 use romevi_session::{DRIVER, MAX_SEAT};
 use serde_json::{Value, json};
 
-use crate::game::Game;
 use crate::game::local::{ROTATION_ORDER, Reading};
+use crate::game::{Game, native};
 
 use super::appearance::appearance;
 use super::deletions::delete;
@@ -90,13 +90,13 @@ impl Look<'_> {
         let value =
             unsafe { romevi_game::hooks::entity_value(self.game.image(), found.address, kind) }?;
         let entity = handle_value(value);
-        let script = self
-            .game
-            .bool("IS_ENTITY_A_MISSION_ENTITY", std::slice::from_ref(&entity))
-            || (kind == pools::PED
-                && self
-                    .game
-                    .bool("IS_PED_A_PLAYER", std::slice::from_ref(&entity)));
+        let script = self.game.bool(
+            native!("IS_ENTITY_A_MISSION_ENTITY"),
+            std::slice::from_ref(&entity),
+        ) || (kind == pools::PED
+            && self
+                .game
+                .bool(native!("IS_PED_A_PLAYER"), std::slice::from_ref(&entity)));
         (!script).then_some(value)
     }
 
@@ -107,7 +107,7 @@ impl Look<'_> {
         let passengers = self
             .game
             .int(
-                "GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS",
+                native!("GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS"),
                 std::slice::from_ref(&vehicle),
             )
             .unwrap_or(0)
@@ -116,7 +116,10 @@ impl Look<'_> {
         for seat in DRIVER..passengers as i8 {
             let Some(ped) = self
                 .game
-                .entity("GET_PED_IN_VEHICLE_SEAT", &[vehicle.clone(), json!(seat)])
+                .entity(
+                    native!("GET_PED_IN_VEHICLE_SEAT"),
+                    &[vehicle.clone(), json!(seat)],
+                )
                 .as_ref()
                 .and_then(guid)
             else {
@@ -129,8 +132,10 @@ impl Look<'_> {
                 || self.known.contains(&address)
                 || self
                     .game
-                    .bool("IS_ENTITY_A_MISSION_ENTITY", &[handle_value(ped)])
-                || self.game.bool("IS_PED_A_PLAYER", &[handle_value(ped)])
+                    .bool(native!("IS_ENTITY_A_MISSION_ENTITY"), &[handle_value(ped)])
+                || self
+                    .game
+                    .bool(native!("IS_PED_A_PLAYER"), &[handle_value(ped)])
             {
                 return None;
             }
@@ -231,7 +236,7 @@ impl Look<'_> {
             };
             // A pedestrian in a car comes with the car, or not at all.
             if self.game.bool(
-                "IS_PED_IN_ANY_VEHICLE",
+                native!("IS_PED_IN_ANY_VEHICLE"),
                 &[
                     handle_value(value),
                     json!(false),
@@ -267,7 +272,7 @@ impl Look<'_> {
         let game = self.game;
         let entity = handle_value(value);
         let one = std::slice::from_ref(&entity);
-        let model = game.int("GET_ENTITY_MODEL", one).unwrap_or(0) as u64;
+        let model = game.int(native!("GET_ENTITY_MODEL"), one).unwrap_or(0) as u64;
         if model == 0 {
             return None;
         }
@@ -343,7 +348,7 @@ impl Look<'_> {
             };
             // One in a car goes with it.
             if self.game.bool(
-                "IS_PED_IN_ANY_VEHICLE",
+                native!("IS_PED_IN_ANY_VEHICLE"),
                 &[
                     handle_value(value),
                     json!(false),
@@ -371,17 +376,22 @@ fn proposed_state(game: &Game, kind: Kind, entity: &Value) -> Option<Body> {
             Some(state)
         }
         _ => Some(Body {
-            position: game.vector("GET_ENTITY_COORDS", &[entity.clone(), json!(true)])?,
+            position: game.vector(native!("GET_ENTITY_COORDS"), &[entity.clone(), json!(true)])?,
             rotation: game
                 .vector(
-                    "GET_ENTITY_ROTATION",
+                    native!("GET_ENTITY_ROTATION"),
                     &[entity.clone(), json!(ROTATION_ORDER)],
                 )
                 .unwrap_or_default(),
             velocity: game
-                .vector("GET_ENTITY_SPEED_VECTOR", &[entity.clone(), json!(false)])
+                .vector(
+                    native!("GET_ENTITY_SPEED_VECTOR"),
+                    &[entity.clone(), json!(false)],
+                )
                 .unwrap_or_default(),
-            engine: game.int("GET_ENTITY_HEALTH", one).unwrap_or(DEFAULT_HEALTH) as f32,
+            engine: game
+                .int(native!("GET_ENTITY_HEALTH"), one)
+                .unwrap_or(DEFAULT_HEALTH) as f32,
             body: 0.0,
             flags: 0,
         }),
