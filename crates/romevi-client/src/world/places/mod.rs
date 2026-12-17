@@ -30,6 +30,7 @@
 //!
 //! Until the server's features arrive, nothing here changes the game.
 
+mod categories;
 mod fog;
 mod grid;
 mod holds;

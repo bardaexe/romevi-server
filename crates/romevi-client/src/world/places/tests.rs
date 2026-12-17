@@ -8,14 +8,13 @@ use romevi_game::map::{Applied, Patch};
 use romevi_session::features::Features;
 use serde_json::{Value, json};
 
+use super::categories::{ATMS, Decision, REAL_ESTATE, SHOP_TYPES, SHOPS, decide};
 use super::fog::{
     FOG_EVERY, IS_REVEALED, Progress, REVEAL, Reveal, Step, Walk, fog_due, reveal_step,
     revealed_line, walk,
 };
 use super::grid;
-use super::holds::{
-    ATMS, Decision, Found, Holding, REAL_ESTATE, SHOP_TYPES, SHOPS, decide, held_line,
-};
+use super::holds::{Found, Holding, held_line};
 use super::tick::{Done, describe, entry_line, wanted_entry};
 
 fn features(revealed: bool, idle: bool) -> Features {
