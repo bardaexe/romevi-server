@@ -62,6 +62,7 @@ romevi-client: static RUNNING_NAMES: Mutex<Vec<&'static str>> = Mutex::new(Vec::
 romevi-client: static SAVES: Mutex<(u64, u64)> = Mutex::new((0, 0))
 romevi-client: static SCOPE: OnceLock<Scope> = OnceLock::new()
 romevi-client: static SESSION: OnceLock<Session> = OnceLock::new()
+romevi-client: static SETTLE: Mutex<Option<Settle>> = Mutex::new(None)
 romevi-client: static SET_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None)
 romevi-client: static SHOWN: AtomicU8 = AtomicU8::new(0)
 romevi-client: static SONY_AT: AtomicU64 = AtomicU64::new(0)

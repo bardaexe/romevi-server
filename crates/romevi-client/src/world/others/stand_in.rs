@@ -11,6 +11,8 @@ use std::time::Instant;
 use romevi_session::PlayerId;
 use serde_json::{Value, json};
 
+use super::acts::Acting;
+use crate::game::arming::Armed;
 use crate::game::making::Body;
 use crate::game::native;
 use crate::game::{Game, entity};
@@ -32,7 +34,10 @@ pub(super) struct StandIn {
     /// The copy of the vehicle this stand-in drives.
     pub(super) car: Option<(u64, Body)>,
     pub(super) tasked: Option<Instant>,
-    pub(super) jumping: bool,
+    /// What it acts out of its player's flags ([`super::acts`]).
+    pub(super) acting: Acting,
+    /// Its player's weapon, given to its ped or being given.
+    pub(super) armed: Armed,
     /// The vehicle and seat it was put in.
     pub(super) seated: Option<(u128, i8)>,
     /// Made the framework's own ([`own`]).
@@ -74,7 +79,8 @@ impl StandIn {
             ped: Body::Resting(0),
             car: None,
             tasked: None,
-            jumping: false,
+            acting: Acting::default(),
+            armed: Armed::Unarmed,
             seated: None,
             owned: false,
             dead: false,
@@ -212,7 +218,8 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.dead = false;
     stand_in.tasked = None;
     stand_in.seated = None;
-    stand_in.jumping = false;
+    stand_in.acting = Acting::default();
+    stand_in.armed = Armed::Unarmed;
     stand_in.placed = false;
     stand_in.seen_valid = false;
     stand_in.car_valid = false;

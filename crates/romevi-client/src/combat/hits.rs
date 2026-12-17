@@ -43,7 +43,7 @@ use crate::combat::fight::{self, Report};
 use crate::game::local::Reading;
 
 /// Frames a pass for an order's damage waits.
-const PASS_FRAMES: u64 = 30;
+pub(crate) const PASS_FRAMES: u64 = 30;
 /// Damages a pass lets through.
 const PASS_DAMAGES: u32 = 4;
 /// Shots or hits kept from one frame; more are dropped.

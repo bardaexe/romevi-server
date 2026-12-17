@@ -136,9 +136,10 @@ pub mod state;
 /// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone.
 /// Protocol 20 adds the game systems to the order `features` (schema 2,
 /// [`features::Features::systems`]): the phone, the wheels, the law and the rest, each on or off,
-/// as the owner set them or a resource set them for one player; and orders of its own (the
-/// flight recorder's, [`order::FlightRecord`], among them). Only a game and a server that are
-/// both 20 talk.
+/// as the owner set them or a resource set them for one player; orders of its own (the flight
+/// recorder's, [`order::FlightRecord`], among them); and to a player's state whether the player
+/// crouches ([`action::CROUCHING`]), as the player's own game reports it, so the other games show
+/// it. Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;

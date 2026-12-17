@@ -10,15 +10,18 @@ use std::time::Instant;
 use romevi_session::{DRIVER, PlayerId, Transform, action};
 use serde_json::Value;
 
+use super::acts::SHOTS_PER_FRAME;
 use super::check::{check, check_due};
 use super::follow::follow;
 use super::model::{first_model, follow_model};
+use super::perform::{Round, act};
 use super::stand_in::{
     REMAKE_FRAMES, STAND_INS, StandIn, StandIns, die, leave_car, next_making, own, publish, remove,
     restart,
 };
 use crate::game::census::Population;
 use crate::game::making::{Body, Told, first, step};
+use crate::game::native;
 use crate::game::{Game, entity};
 use crate::platform::recorder::{self, Sample, Track};
 use crate::world::registry;
@@ -82,11 +85,38 @@ fn advance(game: &Game, shown: bool, players: &[(PlayerId, Transform)], seen: &S
     if !shown {
         return;
     }
-    let mut starts = 0;
     let copies = drivers_copies(list, players);
+    let mut round = Round {
+        starts: 0,
+        gives: 0,
+        shots: SHOTS_PER_FRAME,
+        targets: targets(game, list, players, seen.me),
+        me: seen.me,
+    };
     for player in players {
-        show(game, list, made, player, seen, &copies, &mut starts);
+        show(game, list, made, player, seen, &copies, &mut round);
     }
+}
+
+/// What a swing may reach this frame: every live stand-in where its player is, and the local
+/// player.
+fn targets(
+    game: &Game,
+    list: &BTreeMap<PlayerId, StandIn>,
+    players: &[(PlayerId, Transform)],
+    me: Option<[f32; 3]>,
+) -> Vec<(u128, [f32; 3])> {
+    let mut targets: Vec<(u128, [f32; 3])> = players
+        .iter()
+        .filter_map(|(id, pose)| Some((list.get(id)?.ped.live()?, pose.position())))
+        .collect();
+    let local = game
+        .ped()
+        .and_then(|ped| u128::from_str_radix(ped.as_str()?, 16).ok());
+    if let Some((guid, at)) = local.zip(me) {
+        targets.push((guid, at));
+    }
+    targets
 }
 
 /// The stand-ins of the players no longer listed go; with `shown` false, every one.
@@ -141,7 +171,7 @@ fn show(
     player: &(PlayerId, Transform),
     seen: &Seen,
     copies: &[(u128, [f32; 3])],
-    starts: &mut usize,
+    round: &mut Round,
 ) {
     let (id, pose) = (player.0, &player.1);
     let stand_in = match list.entry(id) {
@@ -150,7 +180,7 @@ fn show(
             entry.insert(StandIn::new(next_making(made, id)))
         }
     };
-    let Some((guid, name)) = make(game, stand_in, id, pose, starts) else {
+    let Some((guid, name)) = make(game, stand_in, id, pose, &mut round.starts) else {
         return;
     };
     if !kept(game, stand_in, made, id, guid, &name, seen) {
@@ -178,7 +208,25 @@ fn show(
         stand_in.told = "sit in a shared vehicle";
         (stand_in.actual, stand_in.snapped) = (None, false);
     } else {
-        follow(game, stand_in, &ped, pose, copies, starts);
+        let held = act(
+            game,
+            (name.as_str(), guid),
+            (&mut stand_in.acting, &mut stand_in.armed),
+            pose,
+            round,
+            seen.now,
+        );
+        // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
+        // ended that way while it is in use); it gets up by itself.
+        if stand_in.acting.ragdoll_allowed
+            && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(&ped))
+        {
+            stand_in.tasked = None;
+            stand_in.told = "lie limp";
+            (stand_in.actual, stand_in.snapped) = (None, false);
+        } else {
+            follow(game, stand_in, &ped, pose, copies, &mut round.starts, held);
+        }
     }
     record(id, stand_in, pose, seen.now);
 }

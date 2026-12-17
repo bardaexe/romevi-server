@@ -8,9 +8,10 @@
 //! - **Reports.** [`report`] queues a shot of the local player's, with what it hit; the session
 //!   thread sends it (`fight.shot`) with the server's time of what the game was showing. The game
 //!   hooks feed it (`crate::combat::hits`), when `ROMEVI_GAME_HOOKS` is on.
-//! - **Orders.** `Order::Damage` sets a player's health: the local player's own with
-//!   `SET_ENTITY_HEALTH`; a stand-in, which this game cannot hurt, dies when the order says so.
-//!   `Order::Refused` says a hit was not taken. Both are recorded for telemetry.
+//! - **Orders.** `Order::Damage` is shown as a hit the game plays (`crate::combat::shown`): on
+//!   the local player, and on a stand-in, which this game cannot hurt otherwise; the health is
+//!   the server's afterwards, and a death is the server's alone. `Order::Refused` says a hit was
+//!   not taken. Both are recorded for telemetry.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -18,9 +19,10 @@ use std::sync::Mutex;
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use romevi_session::packet::{Hit, ToServer};
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::game::{Game, native};
+use crate::combat::shown::{self, Settle};
+use crate::game::Game;
 use crate::platform::telemetry::{self, Entity, Record};
 
 /// Orders and reports kept between frames.
@@ -45,6 +47,8 @@ pub(crate) enum Order {
 }
 
 static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
+/// The local player's health held at the server's after a hit ([`Settle`]).
+static SETTLE: Mutex<Option<Settle>> = Mutex::new(None);
 /// Shots waiting for the session thread, and whether each still needs its time.
 static REPORTS: Mutex<VecDeque<Report>> = Mutex::new(VecDeque::new());
 
@@ -158,6 +162,9 @@ pub(crate) fn clear() {
     if let Ok(mut reports) = REPORTS.lock() {
         reports.clear();
     }
+    if let Ok(mut settle) = SETTLE.lock() {
+        *settle = None;
+    }
 }
 
 fn entity_of(player: Option<PlayerId>) -> Entity {
@@ -170,6 +177,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
         Ok(mut orders) => orders.drain(..).collect(),
         Err(_) => return,
     };
+    settle(game);
     for order in batch {
         match order {
             Order::Refused { target, code } => refused(target, code),
@@ -296,7 +304,8 @@ fn shared_ped_damaged(
     }
 }
 
-/// The local player: the server's health, and at 0 the death, in this game.
+/// The local player: the hit shown, the server's health after it (held a while), and at 0 the
+/// death, in this game.
 fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
     let Dealt {
         attacker,
@@ -308,11 +317,25 @@ fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
         ..
     } = *dealt;
     if let Some(ped) = game.ped() {
-        let amount = if dead { 0 } else { health.round() as i64 };
-        game.run(
-            native!("SET_ENTITY_HEALTH"),
-            &[ped, json!(amount), killer, json!(false), json!(false)],
+        let before = shown::health_of(game, &ped);
+        let plan = shown::plan(before, health, dead, damage);
+        let after = shown::show(game, &ped, plan, (bone, weapon), &killer);
+        tracing::info!(
+            "hit shown on this player: weapon {weapon:08X}, bone {bone:08X}, the game took {} \
+             ({before:?} to {after:?}); health set to the server's {}{}",
+            plan.hit
+                .map_or_else(|| "nothing".to_owned(), |amount| amount.to_string()),
+            plan.health,
+            if dead { ", dead" } else { "" }
         );
+        if !dead && shown::dying(game, &ped) {
+            tracing::warn!(
+                "the game shows this player dying after a hit the server says they survive"
+            );
+        }
+        if let Ok(mut settle) = SETTLE.lock() {
+            *settle = Settle::after(plan, dead);
+        }
     }
     if damage > 0.0 {
         telemetry::record(Record::Damage {
@@ -334,7 +357,30 @@ fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
     }
 }
 
-/// Another player: their stand-in dies when the order says so.
+/// Once a frame after a hit: the local player's health back to the server's when the game took
+/// more for that hit later.
+fn settle(game: &Game) {
+    let Ok(mut held) = SETTLE.lock() else {
+        return;
+    };
+    let Some(settle) = held.as_mut() else {
+        return;
+    };
+    let Some(ped) = game.ped() else {
+        *held = None;
+        return;
+    };
+    let (set, going) = settle.step(shown::health_of(game, &ped));
+    if let Some(health) = set {
+        tracing::info!("this player's health held at the server's {health} after a hit");
+        shown::set_health(game, &ped, health, &Value::Null);
+    }
+    if !going {
+        *held = None;
+    }
+}
+
+/// Another player: the hit shown on their stand-in, which dies when the order says so.
 fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &Value) {
     let Dealt {
         target,
@@ -345,6 +391,26 @@ fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &V
         dead,
         bone,
     } = *dealt;
+    if damage > 0.0
+        && let Some(guid) = crate::world::registry::stand_in(target)
+    {
+        let ped = crate::game::entity(guid);
+        // A hit dealt by this player is shown with no one as its source: the hooks would take
+        // the local player's damage to a stand-in for a new hit to report.
+        let source = if attacker.is_some() && attacker == me {
+            Value::Null
+        } else {
+            killer.clone()
+        };
+        let plan = shown::plan(shown::health_of(game, &ped), health, dead, damage);
+        let after = shown::show_on_stand_in(game, &ped, plan, (bone, weapon), &source);
+        tracing::info!(
+            "hit shown on the stand-in of player {}: weapon {weapon:08X}, bone {bone:08X}, \
+             health {after:?} set to the server's {}",
+            target.get(),
+            plan.health
+        );
+    }
     if dead {
         crate::world::others::kill(game, target, killer);
     }
@@ -364,6 +430,7 @@ fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     /// The order named `name` with the fields `args` holds, as the server's packet carries it.
     fn wire(name: &str, args: Vec<Value>) -> Option<romevi_session::Order> {

@@ -14,13 +14,14 @@ use romevi_session::entity::{
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
+use crate::game::arming::{Armed, arm};
 use crate::game::native;
 use crate::game::{Game, entity as handle, making, motion};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
 
-use super::copies::{Armed, Copy, PEDS, Peds, kill, publish, record, state};
-use super::detail::{apply, arm};
+use super::copies::{Copy, PEDS, Peds, kill, publish, record, state};
+use super::detail::apply;
 use super::tasks::{ended, start};
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what

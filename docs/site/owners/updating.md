@@ -113,8 +113,10 @@ ops' icons, the police and the rest, each a switch in `server.cfg` (see
 story's character wheel, which is off; and `activities off` (the default) now also takes the
 activities' icons off the map. It also adds one order from the server to a player's game: write
 the flight recorder (the console's `flightrecord`, see [Testing with bots](testing-with-bots.md)).
-Players need a game build made for protocol 20: a game of protocol 19 cannot join this server,
-and a protocol 20 game cannot join an older server. See
+A player's game now also tells the server when the player crouches, so the other players see
+them crouch; other players act out what they do (their shots, punches, jumps, climbs, reloads,
+falls), and a hit looks like a hit. Players need a game build made for protocol 20: a game of
+protocol 19 cannot join this server, and a protocol 20 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
 
 New for testing: a **development server** (`set development_mode on`) that runs on your own PC

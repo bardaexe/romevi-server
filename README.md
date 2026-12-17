@@ -14,9 +14,9 @@ shared-world updates as datagrams. Games check the server's key, which the
 portal lists, before they send anything.
 
 Protocol 20 adds the order that asks a game for its flight recorder (the console's
-`flightrecord`) to protocol 19, which sends the server's orders to a game as typed packets
-instead of named events; they follow protocol 17 (QUIC) and protocol 16, which brought this
-scripting API. A client and a
+`flightrecord`), the game systems a server turns off, and whether a player crouches, to
+protocol 19, which sends the server's orders to a game as typed packets instead of named events;
+they follow protocol 17 (QUIC) and protocol 16, which brought this scripting API. A client and a
 server talk only when their protocols match: players need the game client built from the same
 framework commit. A resource's Lua and its manifest do not change for protocol 20. No
 account, character, economy or world database needs a reset. Shared traffic and switching the

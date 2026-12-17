@@ -1,6 +1,6 @@
 ---
 title: In the game
-description: Running and sprinting indoors, the keys the game shows, the map, and a world that never pauses, on every server.
+description: Running and sprinting indoors, how other players are shown, the keys the game shows, the map, and a world that never pauses, on every server.
 audience: players
 order: 5
 section: Playing
@@ -21,6 +21,24 @@ it.
 ## It cannot be turned off
 
 Running indoors is part of ROME VI on every server. Neither you nor a server can turn it off.
+
+## Other players
+
+Other players are shown as they play in their own game:
+
+- **Their weapon** is in their hand, the one they hold.
+- **Their shots** are drawn from them toward where they aim. A shot you see is only a picture: it
+  hurts no one in your game. The server decides every hit.
+- **Punches and melee swings**, **jumps**, **climbs and vaults**, **reloads** and **crouching**
+  play on them as they do them. A player crouching while walking is shown walking.
+- **When they fall** (knocked down, thrown by a car, after a long drop) they go limp until they
+  get up.
+- **Hits look like hits.** When the server takes health off a player, you see the game's own
+  flinch and reaction for that weapon and that part of the body, on them and on you. Your health
+  afterwards is exactly what the server says, and only the server decides that you die.
+
+How smooth this looks depends on the connection of the player you watch: what they do reaches you
+a moment after they do it.
 
 ## Keys the game shows
 
