@@ -85,6 +85,16 @@ fn player(account: Option<&str>) -> ScriptPlayer {
     }
 }
 
+/// The player joins (again): what `jobs`'s joining hook read of their job.
+fn join(host: &mut Host, account: Option<&str>) -> Value {
+    host.players(vec![player(account)]);
+    host.outgoing();
+    let seen = crate::resources::tests::seen(host);
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert_eq!(seen[0][0], json!("joining"));
+    seen[0][1].clone()
+}
+
 fn run(host: &mut Host, line: &str) -> Vec<Vec<Value>> {
     host.console(line).unwrap();
     let errors: Vec<String> = host.runtime.errors.iter().cloned().collect();
@@ -128,7 +138,7 @@ const HUD: &str = r#"
 fn data_is_shared_by_every_resource_and_saved_by_the_latest_setting() {
     let fixture = Fixture::new(JOBS, HUD);
     let mut host = fixture.host();
-    host.players(vec![player(Some(ACCOUNT))]);
+    assert_eq!(join(&mut host, Some(ACCOUNT)), Value::Null);
     let job = json!({ "name": "police", "rank": 2 });
     let changed = |key: &str, value: Value, persisted: bool| {
         vec![
@@ -167,24 +177,14 @@ fn data_is_shared_by_every_resource_and_saved_by_the_latest_setting() {
 
     // The player leaves and joins again: the saved job is there before the joining hook runs.
     host.players(Vec::new());
-    host.players(vec![player(Some(ACCOUNT))]);
-    host.outgoing();
-    assert_eq!(
-        crate::resources::tests::seen(&mut host),
-        vec![vec![json!("joining"), job.clone()]]
-    );
+    assert_eq!(join(&mut host, Some(ACCOUNT)), job);
     assert_eq!(run(&mut host, "read")[0][2], Value::Null);
 
     // Set again without persist: kept for the visit, gone on the next.
     let told = run(&mut host, "visit");
     assert_eq!(told[0], vec![json!("visit"), json!("ok"), json!(false)]);
     host.players(Vec::new());
-    host.players(vec![player(Some(ACCOUNT))]);
-    host.outgoing();
-    assert_eq!(
-        crate::resources::tests::seen(&mut host),
-        vec![vec![json!("joining"), Value::Null]]
-    );
+    assert_eq!(join(&mut host, Some(ACCOUNT)), Value::Null);
     assert!(
         fixture
             .server
@@ -200,7 +200,7 @@ fn data_is_shared_by_every_resource_and_saved_by_the_latest_setting() {
 fn clearing_and_refusals() {
     let fixture = Fixture::new(JOBS, HUD);
     let mut host = fixture.host();
-    host.players(vec![player(None)]);
+    assert_eq!(join(&mut host, None), Value::Null);
     // Without a portal account, a persisted entry is refused and nothing changes.
     let told = run(&mut host, "set");
     assert_eq!(

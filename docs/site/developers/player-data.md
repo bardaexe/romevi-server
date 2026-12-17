@@ -56,10 +56,13 @@ no longer saved: it stays for this visit and is gone at the next one. Set it aga
 `persist = true` to save it once more.
 
 ```lua
--- Saved: the player is still a mechanic tomorrow.
-player:SetData('job', 'mechanic', { persist = true })
--- For this visit only: the saved job is forgotten.
-player:SetData('job', 'unemployed')
+Command.Register('quitjob', function(player)
+    if not player then return end
+    -- Saved: the player is a mechanic on every visit.
+    player:SetData('job', 'mechanic', { persist = true })
+    -- For this visit only: the saved job is forgotten.
+    player:SetData('job', 'unemployed')
+end)
 ```
 
 - A player who joined without a portal account keeps values for their visit, but a value set
