@@ -24,6 +24,7 @@ stated below.
      crates/romevi-client/src/prompts/
      crates/romevi-game/src/ui/
      crates/romevi-client/src/gameui/mod.rs
+     crates/romevi-game/src/vehicle_input/
 
    The GPL Files are distributed in the hope that they will be useful, but WITHOUT ANY
    WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR

@@ -18,6 +18,7 @@ pub mod probe;
 pub mod prompts;
 pub mod script;
 pub mod ui;
+pub mod vehicle_input;
 
 pub use entities::{player, pools, spawn};
 pub use image::{guard, lock, memory, repair};
