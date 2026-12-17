@@ -16,15 +16,19 @@
 [["ref:class/Blip"]]
 title = "Mark a garage on every player's map"
 lua = '''
-local garage = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.2 })
-print('The garage is blip', garage.Id)
+Command.Register('blip-class/-blip', function()
+    local garage = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.2 })
+    print('The garage is blip', garage.Id)
+end)
 '''
 
 [["ref:function/Blip.Is"]]
 title = "Check whether a value is a blip"
 lua = '''
-local shop = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
-print(Blip.Is(shop), Blip.Is('shop'))
+Command.Register('blip-is', function()
+    local shop = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+    print(Blip.Is(shop), Blip.Is('shop'))
+end)
 '''
 
 [["ref:function/Blip.Create"]]
@@ -52,7 +56,7 @@ end, { params = { { name = 'id', type = 'integer' } } })
 title = "Count this resource's blips"
 lua = '''
 Blip.Create(Vector3(-990.0, -2700.0, 20.0))
-Blip.Create(Vector3(-950.0, -2650.0, 20.0))
+Blip.Create(Vector3(-970.0, -2690.0, 20.0))
 print(#Blip.All(), 'blips')
 '''
 
@@ -69,8 +73,10 @@ print('Still there:', blip:Exists())
 [["ref:method/Blip:GetTarget"]]
 title = "Print what a blip is on"
 lua = '''
-local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
-print(blip:GetTarget())
+Command.Register('blip-get-target', function()
+    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+    print(blip:GetTarget())
+end)
 '''
 
 [["ref:method/Blip:SetTarget"]]
@@ -96,29 +102,37 @@ end)
 [["ref:method/Blip:SetPosition"]]
 title = "Move a meeting point"
 lua = '''
-local meeting = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
-meeting:SetPosition(Vector3(-950.0, -2650.0, 20.0))
+Command.Register('blip-set-position', function()
+    local meeting = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+    meeting:SetPosition(Vector3(-970.0, -2690.0, 20.0))
+end)
 '''
 
 [["ref:method/Blip:GetSprite"]]
 title = "Print a blip's icon"
 lua = '''
-local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })
-print(bank:GetSprite() == Hash.Of('blip_ambient_atm'))
+Command.Register('blip-get-sprite', function()
+    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })
+    print(bank:GetSprite() == Hash.Of('blip_ambient_atm'))
+end)
 '''
 
 [["ref:method/Blip:SetSprite"]]
 title = "Change a blip to the plain blip"
 lua = '''
-local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })
-bank:SetSprite(nil)
+Command.Register('blip-set-sprite', function()
+    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })
+    bank:SetSprite(nil)
+end)
 '''
 
 [["ref:method/Blip:GetScale"]]
 title = "Print how big a blip is"
 lua = '''
-local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.5 })
-print(blip:GetScale())
+Command.Register('blip-get-scale', function()
+    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.5 })
+    print(blip:GetScale())
+end)
 '''
 
 [["ref:method/Blip:SetScale"]]
@@ -134,8 +148,10 @@ end
 [["ref:method/Blip:GetRadius"]]
 title = "Print the size of a zone"
 lua = '''
-local zone = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { radius = 150.0 })
-print(zone:GetRadius(), 'metres')
+Command.Register('blip-get-radius', function()
+    local zone = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { radius = 150.0 })
+    print(zone:GetRadius(), 'metres')
+end)
 '''
 
 [["ref:method/Blip:SetRadius"]]
@@ -151,8 +167,10 @@ end
 [["ref:method/Blip:IsFlashing"]]
 title = "Print whether a blip flashes"
 lua = '''
-local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { flashing = true })
-print(alarm:IsFlashing())
+Command.Register('blip-is-flashing', function()
+    local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { flashing = true })
+    print(alarm:IsFlashing())
+end)
 '''
 
 [["ref:method/Blip:SetFlashing"]]
@@ -186,15 +204,19 @@ end)
 [["ref:method/Blip:GetBucket"]]
 title = "Print the bucket a blip is shown in"
 lua = '''
-local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { bucket = 3 })
-print(blip:GetBucket())
+Command.Register('blip-get-bucket', function()
+    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { bucket = 3 })
+    print(blip:GetBucket())
+end)
 '''
 
 [["ref:method/Blip:SetBucket"]]
 title = "Show a blip only in bucket 5"
 lua = '''
-local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
-blip:SetBucket(5)
+Command.Register('blip-set-bucket', function()
+    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+    blip:SetBucket(5)
+end)
 '''
 
 [["ref:method/Blip:Delete"]]

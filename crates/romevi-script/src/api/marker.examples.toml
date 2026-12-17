@@ -26,8 +26,10 @@ end)
 [["ref:function/Marker.Is"]]
 title = "Check whether a value is a marker"
 lua = '''
-local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
-print(Marker.Is(spot), Marker.Is(spot.Id))
+Command.Register('marker-is', function()
+    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+    print(Marker.Is(spot), Marker.Is(spot.Id))
+end)
 '''
 
 [["ref:function/Marker.Create"]]
@@ -35,7 +37,7 @@ title = "Put a red chevron over a drop-off that only draws"
 lua = '''
 local dropoff = Marker.Create(Vector3(-985.0, -2700.0, 22.0), {
     shape = 'chevron', colour = 'red', radius = 0.6, height = 0.6,
-    rotation = Vector3(180.0, 0.0, 0.0), trigger = false,
+    rotation = { x = 180.0, y = 0.0, z = 0.0 }, trigger = false,
 })
 print('Made marker', dropoff.Id)
 '''
@@ -69,14 +71,16 @@ print(spot:Exists())
 [["ref:method/Marker:GetPosition"]]
 title = "Print where a marker is"
 lua = '''
-local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
-print(spot:GetPosition())
+Command.Register('marker-get-position', function()
+    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+    print(spot:GetPosition())
+end)
 '''
 
 [["ref:method/Marker:SetPosition"]]
 title = "Move a checkpoint once someone reaches it"
 lua = '''
-local points = { Vector3(-990.0, -2700.0, 19.5), Vector3(-950.0, -2650.0, 19.5) }
+local points = { Vector3(-990.0, -2700.0, 19.5), Vector3(-970.0, -2690.0, 19.5) }
 local next = 1
 local checkpoint = Marker.Create(points[next], { radius = 3.0 })
 
@@ -90,43 +94,55 @@ end)
 [["ref:method/Marker:GetShape"]]
 title = "Print a marker's shape"
 lua = '''
-local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })
-print(arrow:GetShape())
+Command.Register('marker-get-shape', function()
+    local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })
+    print(arrow:GetShape())
+end)
 '''
 
 [["ref:method/Marker:GetRadius"]]
 title = "Print how wide a marker is"
 lua = '''
-local ring = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.5 })
-print(ring:GetRadius())
+Command.Register('marker-get-radius', function()
+    local ring = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.5 })
+    print(ring:GetRadius())
+end)
 '''
 
 [["ref:method/Marker:SetRadius"]]
 title = "Widen a marker for a group"
 lua = '''
-local meeting = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
-meeting:SetRadius(5.0)
+Command.Register('marker-set-radius', function()
+    local meeting = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+    meeting:SetRadius(5.0)
+end)
 '''
 
 [["ref:method/Marker:GetHeight"]]
 title = "Print how tall a marker is"
 lua = '''
-local pillar = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { height = 10.0 })
-print(pillar:GetHeight())
+Command.Register('marker-get-height', function()
+    local pillar = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { height = 10.0 })
+    print(pillar:GetHeight())
+end)
 '''
 
 [["ref:method/Marker:SetHeight"]]
 title = "Make a marker a tall pillar"
 lua = '''
-local beacon = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
-beacon:SetHeight(50.0)
+Command.Register('marker-set-height', function()
+    local beacon = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+    beacon:SetHeight(50.0)
+end)
 '''
 
 [["ref:method/Marker:GetRotation"]]
 title = "Print how a marker is turned"
 lua = '''
-local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron', rotation = Vector3(0.0, 0.0, 90.0) })
-print(arrow:GetRotation())
+Command.Register('marker-get-rotation', function()
+    local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron', rotation = Vector3(0.0, 0.0, 90.0) })
+    print(arrow:GetRotation())
+end)
 '''
 
 [["ref:method/Marker:SetRotation"]]
@@ -142,8 +158,10 @@ end
 [["ref:method/Marker:GetColour"]]
 title = "Print a marker's colour"
 lua = '''
-local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'blue' })
-print(spot:GetColour())
+Command.Register('marker-get-colour', function()
+    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'blue' })
+    print(spot:GetColour())
+end)
 '''
 
 [["ref:method/Marker:SetColour"]]
@@ -163,8 +181,10 @@ end)
 [["ref:method/Marker:GetAlpha"]]
 title = "Print how opaque a marker is"
 lua = '''
-local ghost = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { alpha = 0.3 })
-print(ghost:GetAlpha())
+Command.Register('marker-get-alpha', function()
+    local ghost = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { alpha = 0.3 })
+    print(ghost:GetAlpha())
+end)
 '''
 
 [["ref:method/Marker:SetAlpha"]]
@@ -199,15 +219,19 @@ end)
 [["ref:method/Marker:GetBucket"]]
 title = "Print the bucket a marker is shown in"
 lua = '''
-local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
-print(spot:GetBucket())
+Command.Register('marker-get-bucket', function()
+    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
+    print(spot:GetBucket())
+end)
 '''
 
 [["ref:method/Marker:SetBucket"]]
 title = "Show a marker in every bucket again"
 lua = '''
-local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
-spot:SetBucket(nil)
+Command.Register('marker-set-bucket', function()
+    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
+    spot:SetBucket(nil)
+end)
 '''
 
 [["ref:method/Marker:GetPlayers"]]

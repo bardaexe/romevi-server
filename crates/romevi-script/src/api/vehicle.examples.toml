@@ -156,9 +156,8 @@ end)
 '''
 
 [["ref:method/Vehicle:SetLook"]]
-title = "Give the car a player sits in the version and parts named in a command"
+title = "Give the car a player sits in the version and parts named after /dress"
 lua = '''
--- /dress <version> <part> <part>...: names or hashes of the game's own versions and parts.
 Command.Register('dress', function(player, args)
     if not player then return end
     local vehicle = player:GetVehicle()
