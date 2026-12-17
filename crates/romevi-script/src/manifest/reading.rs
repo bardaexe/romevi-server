@@ -28,6 +28,8 @@ pub(super) struct Reading {
     /// The first `files` entry only a page may have (a pattern, an image...): refused at
     /// the end unless the manifest has `ui_page`.
     pub(super) page_only: Option<ManifestError>,
+    /// `data_files`: each file and the game's name it stands in for.
+    pub(super) data_files: Vec<DataFile>,
 }
 
 /// The manifest line that called into Rust (level 1: the caller of this function).

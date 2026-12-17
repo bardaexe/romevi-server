@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 128, unsafe fn 36, unsafe impl 3
+romevi-client: blocks 130, unsafe fn 37, unsafe impl 3
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -32,6 +32,7 @@ romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
+romevi-client: SAFETY: as above. The server's streamed assets that arrived go to the game.
 romevi-client: SAFETY: as above. What it found is logged, and kept for the lock's reading.
 romevi-client: SAFETY: as above; `guid` is this game's ped.
 romevi-client: SAFETY: as above; the default handling frees what `WM_INPUT` holds.
@@ -103,6 +104,7 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise; `guid` is this game's player's ped.
 romevi-client: SAFETY: the description points at live data through the call.
 romevi-client: SAFETY: the description points at live data; the blob's bytes are used before it goes; plain object creation.
@@ -127,7 +129,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 229, unsafe fn 120, unsafe impl 0
+romevi-game: blocks 237, unsafe fn 136, unsafe impl 0
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
 romevi-game: SAFETY: `argument` is a `Body` on `guarded`'s stack, alive through the call.
@@ -181,8 +183,15 @@ romevi-game: SAFETY: as above; the before-hooks only read.
 romevi-game: SAFETY: as above; the replacement has the target's ABI.
 romevi-game: SAFETY: as in `query`.
 romevi-game: SAFETY: as in `read`; `out` is ours and exactly `out.len()` bytes long.
+romevi-game: SAFETY: both are the module's own vtable entries inside the title's code; the module, key and out value live through the calls.
 romevi-game: SAFETY: both functions were checked against their bytes; the prompt is the game's, found by its handle; the words outlive the call (the setter copies them).
 romevi-game: SAFETY: called from the detour's routine.
+romevi-game: SAFETY: checked against its bytes; only called after `find` missed, so the slot it makes does not exist (the case it traps on is never reached).
+romevi-game: SAFETY: checked against its bytes; reads the state of a streaming index.
+romevi-game: SAFETY: checked against its bytes; takes a type id and returns a pointer or null.
+romevi-game: SAFETY: checked against their bytes; the record is the store's own (its slot getter), the permanent bit is what the game's own data loader sets before the same request, and every argument lives through the call.
+romevi-game: SAFETY: checked against their bytes; the slot exists and is not loaded (`loaded`).
+romevi-game: SAFETY: each function was compared with its bytes and is the one the streamer's own vtable names; the streamer is the game's, the path outlives the calls.
 romevi-game: SAFETY: every function was checked against its bytes; the record is the title's own, of its kind's size, built by its own constructor before any field is written; the strings outlive the calls (the setter copies them).
 romevi-game: SAFETY: inside the arena.
 romevi-game: SAFETY: no arguments, no memory.
@@ -266,6 +275,7 @@ romevi-game: SAFETY: the caller's promise; `write` lives on this frame through t
 romevi-game: SAFETY: the caller's promise; both arrays are aligned and live through the call.
 romevi-game: SAFETY: the caller's promise; only the jump's address changes.
 romevi-game: SAFETY: the caller's promise; only the jump's address changes.
+romevi-game: SAFETY: the caller's promise; the body calls only checked functions.
 romevi-game: SAFETY: the caller's promise; the body calls only the checked function.
 romevi-game: SAFETY: the caller's promise; the body calls only the checked functions.
 romevi-game: SAFETY: the caller's promise; the body calls only the checked functions.

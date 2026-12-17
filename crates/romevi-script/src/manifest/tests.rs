@@ -185,3 +185,40 @@ fn manifests_of_a_folder_of_resources_are_read() {
     println!("{read} manifests read ({pages} with a page)");
     assert!(refused.is_empty(), "{refused:#?}");
 }
+
+#[test]
+fn streamed_assets_and_maps_are_read_and_checked() {
+    let manifest = Manifest::parse(
+        b"script 'server.lua'\nreplace { 'garage_sign.ztd' }\nreplace 'stock_prop.zdr'\n\
+          data_file { file = 'data/shelf.zmt', as = 'Zion2/HandlingInfo' }\n\
+          data_files { { file = 'data/list.xml', as = 'common:/data/dlclist.xml' } }\n\
+          maps { 'maps/garage.lua' }",
+    )
+    .unwrap();
+    assert_eq!(manifest.replace, ["garage_sign.ztd", "stock_prop.zdr"]);
+    assert_eq!(manifest.maps, ["maps/garage.lua"]);
+    let named: Vec<(&str, &str)> = manifest
+        .data_files
+        .iter()
+        .map(|data| (data.file.as_str(), data.game_name.as_str()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("data/shelf.zmt", "zion2/handlinginfo"),
+            ("data/list.xml", "common:/data/dlclist.xml")
+        ]
+    );
+    let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
+    assert!(error("replace 'run.lua'").contains("in `replace`"));
+    assert!(error("replace 'a.meta'").contains("not a file `stream/` holds"));
+    assert!(error("maps 'maps/a.json'").contains("not a .lua file"));
+    assert!(error("data_file { file = 'data/a.zmt' }").contains("needs `file` and `as`"));
+    assert!(error("data_file { file = 'data/a.dll', as = 'x' }").contains("in `data_file`"));
+    assert!(error("data_file { file = 'data/a.zmt', as = '../x' }").contains("game name"));
+    assert!(
+        error("data_files { { file = 'a.zmt', as = 'x/y' }, { file = 'b.zmt', as = 'X/Y' } }")
+            .contains("both stand in for `x/y`")
+    );
+    assert!(error("data_files 'a.zmt'").contains("takes { file"));
+}

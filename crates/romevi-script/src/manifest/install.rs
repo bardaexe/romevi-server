@@ -14,6 +14,7 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     install_texts(lua, reading)?;
     install_page(lua, reading)?;
     install_sites(lua, reading)?;
+    super::streamed::install_data_files(lua, reading)?;
     refuse_unknown(lua, reading)
 }
 

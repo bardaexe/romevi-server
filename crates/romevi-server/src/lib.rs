@@ -28,6 +28,7 @@ mod heard;
 mod net;
 mod resources;
 pub use resources::Assets;
+pub use resources::asset_tools;
 pub mod config;
 pub mod identity;
 pub mod portal;

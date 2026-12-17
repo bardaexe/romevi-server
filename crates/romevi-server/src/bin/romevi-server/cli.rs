@@ -52,6 +52,9 @@ pub(crate) enum Command {
         #[arg(long, default_value = ACCOUNTS)]
         accounts: PathBuf,
     },
+    /// Check streamed assets: a resource against the server's rules, or a folder of game files
+    #[command(subcommand)]
+    Asset(AssetCommand),
     /// List who is on a running server, without taking a seat
     Inspect {
         /// The server's address
@@ -60,6 +63,21 @@ pub(crate) enum Command {
         /// The server's key (what its server-key prints); needed for a server on another PC
         #[arg(long)]
         server_key: Option<Fingerprint>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum AssetCommand {
+    /// Run the server's rules on a resource's streamed assets without starting a server: each
+    /// file's kind and size, or why the resource would not start
+    Check {
+        /// The resource's folder
+        resource: PathBuf,
+    },
+    /// Count the header versions and sizes of the game files in a folder, by extension
+    Survey {
+        /// A folder of files extracted from your own game
+        folder: PathBuf,
     },
 }
 
@@ -120,6 +138,14 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(parse(&["inspect", "--server-key", "not-a-key"]).is_err());
+        assert!(matches!(
+            parse(&["asset", "check", "resources/garage"])
+                .unwrap()
+                .command,
+            Some(Command::Asset(AssetCommand::Check { .. }))
+        ));
+        assert!(parse(&["asset", "survey", "extracted"]).is_ok());
+        assert!(parse(&["asset"]).is_err());
         for accounts in ["server-key", "auth-key", "profiles"] {
             assert!(parse(&[accounts]).is_ok(), "{accounts}");
             assert!(

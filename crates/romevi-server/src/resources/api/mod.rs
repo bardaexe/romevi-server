@@ -5,6 +5,7 @@
 //! class's files in `romevi-script/src/api/` (`player.lua`, `player.api.toml`...). Each adds the
 //! primitives its class file builds on.
 
+pub(super) mod assets;
 pub(super) mod bucket;
 pub(super) mod database;
 pub(super) mod dialog;

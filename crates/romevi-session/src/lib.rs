@@ -12,6 +12,7 @@
 //! this crate (never the other way round). The format functions here are public so the server
 //! can share them; they only check that a message is well formed, not whether it is allowed.
 
+pub mod assets;
 pub mod blast;
 pub mod bones;
 pub mod entity;
@@ -138,6 +139,13 @@ pub mod state;
 /// Protocol 20 adds the game systems to the order `features` (schema 2,
 /// [`features::Features::systems`]): the phone, the wheels, the law and the rest, each on or off,
 /// as the owner set them or a resource set them for one player.
+/// Also 20 (nothing of 20 has shipped): streamed assets ([`assets`]). The files stream answers
+/// `ASSETS` (the asset index's size and hash, `ASSETS 0 -` when no running resource streams
+/// any) and `ASSET <hash> <offset>` (a piece of the index or of an asset file, as `DATA`), and
+/// a seat may open a second files stream for them alone, `FILES <version> assets`; a
+/// launcher fetches the same before the game starts on a stream of its own, `ASSETFILES
+/// <version> <lease>` (its lease from `LAUNCHER`), answered `ASSETFILES`. A game reports its
+/// assets' state with the packet `assets.state`.
 pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;

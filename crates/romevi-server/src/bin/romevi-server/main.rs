@@ -10,7 +10,7 @@ use anyhow::Result;
 use clap::Parser;
 use romevi_server::config::Settings;
 
-use cli::{Cli, Command, ServeOptions};
+use cli::{AssetCommand, Cli, Command, ServeOptions};
 use inspect::inspect;
 use keys::{open_accounts, server_identity};
 use serve::serve;
@@ -47,6 +47,20 @@ fn main() -> Result<()> {
                     profile.id, profile.name, profile.account, profile.last_seen
                 );
             }
+            Ok(())
+        }
+        Some(Command::Asset(AssetCommand::Check { resource })) => {
+            match romevi_server::asset_tools::check_resource(&resource) {
+                Ok(text) => {
+                    print!("{text}");
+                    Ok(())
+                }
+                Err(why) => anyhow::bail!("{} would not start: {why}", resource.display()),
+            }
+        }
+        Some(Command::Asset(AssetCommand::Survey { folder })) => {
+            let found = romevi_server::asset_tools::survey(&folder)?;
+            print!("{}", romevi_server::asset_tools::survey_text(&found));
             Ok(())
         }
         Some(Command::Inspect { server, server_key }) => inspect(server, server_key),

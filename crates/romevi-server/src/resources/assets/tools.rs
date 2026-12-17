@@ -1,0 +1,127 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The asset tools of the program: `asset check` runs the server's rules on one resource without
+//! a server, `asset survey` counts the header versions and sizes of a folder of game files (the
+//! numbers behind the header checks).
+
+use super::hash_cache::HashCache;
+use super::problems::mebibytes;
+use super::scan::Scan;
+use super::settings::Rules;
+use romevi_script::manifest::Manifest;
+use romevi_session::assets::header::{HEADER_LEN, Rsc8};
+use romevi_session::assets::kind::extension_of;
+use std::collections::BTreeMap;
+use std::io::Read;
+use std::path::Path;
+
+/// The resource in `folder` as the server would stream it with the default rules: one line a
+/// file (kind, size, name), then the totals; or why it would not start.
+pub fn check_resource(folder: &Path) -> Result<String, String> {
+    let folder = folder
+        .canonicalize()
+        .map_err(|error| format!("{}: {error}", folder.display()))?;
+    let manifest = std::fs::read(folder.join("manifest.lua"))
+        .map_err(|error| format!("manifest.lua: {error}"))?;
+    let manifest = Manifest::parse(&manifest).map_err(|error| error.to_string())?;
+    let mut cache = HashCache::default();
+    let mut scan = Scan {
+        rules: Rules::default(),
+        cache: &mut cache,
+    };
+    let files = scan
+        .resource(&folder, &manifest)
+        .map_err(|problem| problem.to_string())?;
+    let mut out = String::new();
+    let mut weight = 0u64;
+    for scanned in &files {
+        let file = &scanned.file;
+        weight += file.size;
+        let replace = if file.replace {
+            "  replaces the game's own"
+        } else {
+            ""
+        };
+        let game_name = file
+            .game_name
+            .as_ref()
+            .map_or(String::new(), |name| format!("  as {name}"));
+        out.push_str(&format!(
+            "{:<11} {:>10}  {}{game_name}{replace}\n",
+            file.kind.word(),
+            mebibytes(file.size),
+            file.path
+        ));
+    }
+    out.push_str(&format!("{} files, {}\n", files.len(), mebibytes(weight)));
+    Ok(out)
+}
+
+/// What a survey found for one extension: header version words and how many files had each,
+/// and the files' sizes.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Surveyed {
+    pub versions: BTreeMap<u32, usize>,
+    pub files: usize,
+    pub smallest: u64,
+    pub largest: u64,
+    pub not_resources: usize,
+}
+
+/// Every streamable file under `folder`, by extension.
+pub fn survey(folder: &Path) -> std::io::Result<BTreeMap<String, Surveyed>> {
+    let mut found: BTreeMap<String, Surveyed> = BTreeMap::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(next) = folders.pop() {
+        for entry in std::fs::read_dir(&next)? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                folders.push(entry.path());
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            let Some(extension) = extension_of(&name) else {
+                continue;
+            };
+            let size = entry.metadata()?.len();
+            let mut header = [0u8; HEADER_LEN];
+            let read = std::fs::File::open(entry.path())?.read(&mut header)?;
+            let one = found.entry(extension.extension.to_owned()).or_default();
+            one.smallest = if one.files == 0 {
+                size
+            } else {
+                one.smallest.min(size)
+            };
+            one.largest = one.largest.max(size);
+            one.files += 1;
+            match Rsc8::read(&header[..read]) {
+                Ok(rsc8) => *one.versions.entry(rsc8.version).or_default() += 1,
+                Err(_) => one.not_resources += 1,
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// A survey as text: one line an extension.
+pub fn survey_text(found: &BTreeMap<String, Surveyed>) -> String {
+    let mut out = String::new();
+    for (extension, one) in found {
+        let versions: Vec<String> = one
+            .versions
+            .iter()
+            .map(|(version, count)| format!("{version:#06x}×{count}"))
+            .collect();
+        out.push_str(&format!(
+            ".{extension}: {} files, {} to {}, versions {}, {} without a resource header\n",
+            one.files,
+            mebibytes(one.smallest),
+            mebibytes(one.largest),
+            versions.join(" "),
+            one.not_resources
+        ));
+    }
+    out
+}

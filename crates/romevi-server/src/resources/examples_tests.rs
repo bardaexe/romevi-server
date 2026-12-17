@@ -62,6 +62,7 @@ fn every_example_resource_starts_without_an_error() {
             "arena",
             "coffee-shop",
             "compound",
+            "garage-props",
             "hud-demo",
             "nui-demo",
             "valet"

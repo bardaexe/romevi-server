@@ -12,6 +12,8 @@
 /// trusts it.
 pub use romevi_quic as quic;
 
+pub mod asset_cache;
+pub mod asset_fetch;
 mod connect;
 mod connection;
 pub mod discovery;
@@ -30,6 +32,8 @@ pub use inspect::inspect;
 pub use push::Listener;
 pub use stream::Stream;
 
+#[cfg(test)]
+mod asset_tests;
 #[cfg(test)]
 mod datagram_tests;
 #[cfg(test)]

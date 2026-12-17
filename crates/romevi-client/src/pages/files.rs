@@ -38,6 +38,8 @@ pub struct Pages {
     files: Option<Fetcher>,
     /// When it was last started.
     started: Option<Instant>,
+    /// The server's streamed assets, on a files stream of their own.
+    assets: crate::assets::Assets,
 }
 
 impl Pages {
@@ -56,6 +58,7 @@ impl Pages {
             seen: BTreeMap::new(),
             files: None,
             started: None,
+            assets: crate::assets::Assets::new(home.map(std::path::Path::to_path_buf)),
         }
     }
 
@@ -67,6 +70,7 @@ impl Pages {
         crate::ingame::mailbox::reconnected();
         self.restart();
         self.started = None;
+        self.assets.reconnected();
     }
 
     /// The game left: no page stays.
@@ -91,6 +95,7 @@ impl Pages {
     /// connection's.
     pub fn turn(&mut self, connection: &mut Connection) -> Result<(), Error> {
         self.talk(connection)?;
+        self.assets.turn(connection)?;
         if self.cache.is_none() {
             return Ok(());
         }

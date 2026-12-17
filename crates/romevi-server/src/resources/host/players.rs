@@ -46,6 +46,7 @@ impl Host {
         for id in leaving {
             self.runtime.player_left(id);
             self.reports.remove(&id);
+            self.forget_assets(id);
             let reason = if player::left(&self.book, id) {
                 "kicked"
             } else {

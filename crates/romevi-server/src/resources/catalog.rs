@@ -1,6 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use super::assets::{
+    problems::ScanProblem,
+    scan::{Scan, ScannedFile},
+};
 use romevi_script::manifest::{self, Manifest, ManifestError};
 use romevi_session::nui;
 use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedResource};
@@ -22,6 +26,8 @@ pub(super) struct Bundle {
     pub manifest: Manifest,
     /// Its page, when it has one.
     pub ui: Option<Ui>,
+    /// Its streamed assets (its `stream/` folder and `data_files`), checked and hashed.
+    pub streamed: Vec<ScannedFile>,
 }
 
 /// A resource's page as players download it: the index, and every file by its hash.
@@ -128,6 +134,8 @@ pub(super) enum LoadError {
     Cycle(Vec<String>),
     #[error("{0}")]
     Again(String),
+    #[error("{0}")]
+    Assets(ScanProblem),
     #[error(
         "more than {} resources would run; that is the most a server runs",
         resource::MAX_RESOURCES
@@ -155,16 +163,26 @@ pub(super) struct Loaded {
     pub failed: Vec<(String, String)>,
 }
 
-/// [`load_with_assets`] without portal assets.
+/// [`load_with_assets`] without portal assets, with the default rules for streamed assets.
 #[cfg(test)]
 pub(super) fn load_selected(root: &Path, names: &[String]) -> Loaded {
-    load_with_assets(root, names, &Assets::new())
+    let mut hashes = super::assets::hash_cache::HashCache::default();
+    let mut scan = Scan {
+        rules: super::assets::Rules::default(),
+        cache: &mut hashes,
+    };
+    load_with_assets(root, names, &Assets::new(), &mut scan)
 }
 
 /// Loads the resources `names` (resource names and categories), their dependencies first, from
-/// the portal's `assets` or the resources folder `root`. Never fails: what cannot load is in
-/// [`Loaded::failed`], with why.
-pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -> Loaded {
+/// the portal's `assets` or the resources folder `root`, their streamed assets checked by `scan`.
+/// Never fails: what cannot load is in [`Loaded::failed`], with why.
+pub(super) fn load_with_assets(
+    root: &Path,
+    names: &[String],
+    assets: &Assets,
+    scan: &mut Scan<'_>,
+) -> Loaded {
     let index = Index::scan(root);
     let mut loader = Loader {
         folders: Folders {
@@ -173,6 +191,7 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
             index,
         },
         assets,
+        scan,
         bundles: BTreeMap::new(),
         order: Vec::new(),
         failed: BTreeMap::new(),
@@ -198,7 +217,7 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
 
 /// The resources `names` asks for, each once, its categories' members in their place; a
 /// category that does not exist goes to the loader's failures.
-fn wanted(loader: &mut Loader<'_>, root: &Path, names: &[String]) -> Vec<String> {
+fn wanted(loader: &mut Loader<'_, '_>, root: &Path, names: &[String]) -> Vec<String> {
     let mut wanted: Vec<String> = Vec::new();
     for name in names {
         if !is_category(name) {
@@ -279,9 +298,10 @@ fn take_in_order(
 }
 
 /// One loading of resources: a depth-first walk over their dependencies.
-struct Loader<'a> {
+struct Loader<'a, 'b> {
     folders: Folders,
     assets: &'a Assets,
+    scan: &'a mut Scan<'b>,
     /// What loaded, by name.
     bundles: BTreeMap<String, Bundle>,
     /// The names that loaded, each after its dependencies.
@@ -292,7 +312,7 @@ struct Loader<'a> {
     chain: Vec<String>,
 }
 
-impl Loader<'_> {
+impl Loader<'_, '_> {
     /// Load `name` within the walk.
     fn visit(&mut self, name: &str) -> Result<(), LoadError> {
         resource::check_name(name)?;
@@ -333,9 +353,10 @@ impl Loader<'_> {
         let manifest = Manifest::parse(&text)?;
         self.load_dependencies(&manifest)?;
         let (files, ui) = read_listed(&source, &manifest, text)?;
+        let streamed = self.streamed(&source, &manifest)?;
         let info = ResourceInfo {
             name: name.to_owned(),
-            version_hash: version_of(&manifest, ui.as_ref()),
+            version_hash: version_of(&manifest, ui.as_ref(), &streamed),
         };
         let bundle = Bundle {
             scripts: CachedResource {
@@ -345,10 +366,34 @@ impl Loader<'_> {
             info,
             manifest,
             ui,
+            streamed,
         };
         self.bundles.insert(name.to_owned(), bundle);
         self.order.push(name.to_owned());
         Ok(())
+    }
+
+    /// The resource's streamed assets: read from its folder; the portal's copies stream none.
+    fn streamed(
+        &mut self,
+        source: &Source,
+        manifest: &Manifest,
+    ) -> Result<Vec<ScannedFile>, LoadError> {
+        match source {
+            Source::Folder(folder, _) => self
+                .scan
+                .resource(folder, manifest)
+                .map_err(LoadError::Assets),
+            Source::Memory(files) => {
+                let streams = files
+                    .keys()
+                    .any(|path| path.starts_with(romevi_session::assets::name::STREAM_FOLDER));
+                if streams || !manifest.data_files.is_empty() || !manifest.replace.is_empty() {
+                    return Err(LoadError::Assets(ScanProblem::Memory));
+                }
+                Ok(Vec::new())
+            }
+        }
     }
 
     /// Load what `manifest` depends on first.
@@ -408,14 +453,20 @@ fn read_listed(
     Ok((files, ui))
 }
 
-/// A resource's version. Players see a resource only through its page, so the page names it.
-fn version_of(manifest: &Manifest, ui: Option<&Ui>) -> String {
-    match (&manifest.ui_page, ui) {
-        (Some(page), Some(ui)) => {
-            resource::hash(format!("ui_page {page}\npage {}\n", ui.hash).as_bytes())
-        }
-        _ => resource::hash(b""),
+/// A resource's version. Players see a resource through its page and its streamed assets, so
+/// they name it: a changed page or asset is a changed resource.
+fn version_of(manifest: &Manifest, ui: Option<&Ui>, streamed: &[ScannedFile]) -> String {
+    let mut text = match (&manifest.ui_page, ui) {
+        (Some(page), Some(ui)) => format!("ui_page {page}\npage {}\n", ui.hash),
+        _ => String::new(),
+    };
+    for scanned in streamed {
+        text.push_str(&format!(
+            "asset {} {}\n",
+            scanned.file.path, scanned.file.hash
+        ));
     }
+    resource::hash(text.as_bytes())
 }
 
 /// Bytes in a MiB, for the sizes a resource's owner is told.

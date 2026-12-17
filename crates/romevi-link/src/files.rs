@@ -23,6 +23,17 @@ impl FilesLink {
         stream.set_priority(PRIORITY);
         Files::over(Wire::over(Stream::from(stream))?)
     }
+
+    /// A new stream on the connection, asking for the seat's asset files (`FILES <version>
+    /// assets`), beside its pages' files stream.
+    pub fn open_assets(&self) -> Result<Files<Stream>, Error> {
+        let stream = self
+            .0
+            .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
+            .map_err(transport)?;
+        stream.set_priority(PRIORITY);
+        Files::over_assets(Wire::over(Stream::from(stream))?)
+    }
 }
 
 #[cfg(test)]
