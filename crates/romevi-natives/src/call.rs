@@ -28,7 +28,7 @@ pub enum Failure {
     /// What was given is not what the native takes; the message names the native.
     #[error("{0}")]
     Refused(String),
-    /// The call's memory ran out. Never expected ([`SCRATCH_BYTES`] fits every native); the
+    /// The call's memory ran out. Never expected ([`SCRATCH_BYTES`](crate::SCRATCH_BYTES) fits every native); the
     /// game ends on it rather than drop calls.
     #[error("{0}")]
     Exhausted(#[from] Exhausted),
@@ -201,7 +201,7 @@ impl Call<'_> {
     }
 }
 
-/// Lay out wire arguments (see [`prepare`]) for `native`'s handler, in `scratch`. Nothing is
+/// Lay out wire arguments (see [`prepare`](crate::prepare)) for `native`'s handler, in `scratch`. Nothing is
 /// taken on trust: a value of the wrong kind is refused, a number a script gave is cut to the
 /// 32 bits of its cell, and no cell is ever an address the server chose.
 pub fn marshal<'a>(

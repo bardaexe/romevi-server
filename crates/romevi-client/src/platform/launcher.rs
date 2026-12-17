@@ -205,7 +205,7 @@ pub enum Request {
     Offline { reason: String },
     /// The profile prompt the player is being asked now (`GetPlayerProfile`, the server's
     /// `romevi-server` `profiles.rs`), with the words to show it in, in the launcher's language:
-    /// answered `{prompt: null}` or `{prompt: {...}}` ([`crate::pages::profile_prompt`]). An older
+    /// answered `{prompt: null}` or `{prompt: {...}}` (`crate::pages::profile_prompt`). An older
     /// launcher does not know it and refuses.
     ProfilePrompt,
     /// The player's answer to prompt `id`, given in the game: the fields shared, "Don't ask

@@ -14,13 +14,13 @@
 //! files of a page are read here, from the cache, when the host asks for one of a page it
 //! shows. It runs above normal priority, so a game that fills the processor does not starve it.
 //! It says once a second how long ago its main loop last turned and in which step
-//! ([`FromHost::Alive`]); a host that goes silent (no processor time, or frozen), whose loop
+//! ([`FromHost::Alive`](romevi_nui::ipc::FromHost::Alive)); a host that goes silent (no processor time, or frozen), whose loop
 //! stops, that crashes, or has a page whose script never returns is ended and started again
 //! (without that page, until its resource sends it again). Five failures in ten minutes make
-//! the next start wait a minute, then longer, up to five ([`Backoff`]); a host that runs five
+//! the next start wait a minute, then longer, up to five (`watchdog::Backoff`); a host that runs five
 //! minutes clears them. Pages come one after
 //! another as they download: a start waits until they stop coming, and a host started without
-//! the network a page's sites need is started again once for all of them ([`Arrivals`]). One
+//! the network a page's sites need is started again once for all of them (`watchdog::Arrivals`). One
 //! host runs at a time.
 //!
 //! The framework has pages of its own too ([`Builtin`]: the profile prompt,

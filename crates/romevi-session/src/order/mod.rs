@@ -4,7 +4,7 @@
 //! The server's orders to a player's game, and the game's answer: one definition for both sides.
 //!
 //! The server builds an [`Order`] wherever a rule decides one; the game matches on it. Each
-//! variant carries a body of its own ([`bodies`]), the same fields both sides read. An order
+//! variant carries a body of its own (`bodies`), the same fields both sides read. An order
 //! travels on the push stream as the packet `ToClient::Order` (`{"t":"order","order":"spawn",
 //! ...}`: its name and its body's fields). The game's one answer, that it carried out a spawn, is
 //! the packet `ToServer::Spawned` ([`Spawned`]).

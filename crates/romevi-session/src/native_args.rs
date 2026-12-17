@@ -30,7 +30,7 @@ pub fn player_of(value: &Value) -> Option<u64> {
 /// The key of the wire form of a player as a native's entity argument: `{"player": id}`.
 pub const PLAYER: &str = "player";
 
-/// In a game: turn the shared entities a server's call names (`{"entity": id}`, as [`prepare`]
+/// In a game: turn the shared entities a server's call names (`{"entity": id}`, as `romevi_natives::prepare`
 /// writes them) into the game's own entities for them; `local` finds one. A call naming an
 /// entity the game does not have is refused.
 pub fn resolve_entities(

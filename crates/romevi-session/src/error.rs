@@ -44,7 +44,7 @@ pub enum Error {
     Identity,
 }
 
-/// An I/O error. One a transport raised as a session error ([`transport`] puts it there) reads
+/// An I/O error. One a transport raised as a session error (`romevi_link::error::transport` puts it there) reads
 /// as that error; anything else stays [`Error::Io`].
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {

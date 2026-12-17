@@ -82,7 +82,7 @@ pub struct Parameter {
 
 impl Parameter {
     /// A `Hash64` parameter that takes a model key (`modelKey`), which a script may also give
-    /// as the model's name ([`model_key`]). The other `Hash64` parameters (a door's handle, an
+    /// as the model's name ([`model_key`](crate::model_key)). The other `Hash64` parameters (a door's handle, an
     /// IPL's key) take a number only.
     pub fn takes_model(&self) -> bool {
         self.kind == Kind::Hash64 && self.name == "modelKey"
