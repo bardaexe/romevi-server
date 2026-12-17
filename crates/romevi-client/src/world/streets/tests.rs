@@ -7,16 +7,15 @@ use std::time::Instant;
 use romevi_game::pools;
 use romevi_session::entity::{EntityId, Kind};
 use romevi_session::packet::Appearance;
-use romevi_session::resource::Event;
 use serde_json::json;
 
 use super::deletions::{Next, deletes, second_try};
 use super::orders::{Order, forget_bucket};
 use romevi_session::order::{APPEARANCES as APPEARANCE, STREET_ANSWER as ANSWER, STREETS};
 
-/// The streets' order in `event`, read as the session thread reads it.
-fn read(event: &Event) -> Option<Order> {
-    romevi_session::Order::from_event(event).and_then(|order| super::orders::read(&order))
+/// The streets' order in `order`, read as the session thread reads it.
+fn read(order: &Option<romevi_session::Order>) -> Option<Order> {
+    order.as_ref().and_then(super::orders::read)
 }
 use super::state::{Proposed, Streets, cell_of};
 use super::tick::{Census, Framework, forget_gone, near_making};
@@ -121,11 +120,10 @@ fn another_bucket_forgets_the_old_one_s_streets() {
 
 #[test]
 fn the_server_s_word_is_read() {
-    let cells = Event::new(
+    let cells = crate::world::order_from(
         STREETS,
-        vec![json!({"on": true, "empty": false, "size": 128.0, "cells": [[0, 0], [-1, 2]], "peds": 12, "vehicles": 8})],
-    )
-    .unwrap();
+        json!({"on": true, "empty": false, "size": 128.0, "cells": [[0, 0], [-1, 2]], "peds": 12, "vehicles": 8}),
+    );
     assert_eq!(
         read(&cells),
         Some(Order::Cells {
@@ -136,20 +134,18 @@ fn the_server_s_word_is_read() {
         })
     );
     // A routing bucket without population.
-    let empty = Event::new(
+    let empty = crate::world::order_from(
         STREETS,
-        vec![json!({"on": false, "empty": true, "size": 128.0, "cells": [], "peds": 0, "vehicles": 0})],
-    )
-    .unwrap();
+        json!({"on": false, "empty": true, "size": 128.0, "cells": [], "peds": 0, "vehicles": 0}),
+    );
     assert!(matches!(
         read(&empty),
         Some(Order::Cells { on: false, empty: true, ref cells, .. }) if cells.is_empty()
     ));
-    let answer = Event::new(
+    let answer = crate::world::order_from(
         ANSWER,
-        vec![json!({"accepted": [[3, 1_048_576]], "refused": [[4, 11], [5, 12]]})],
-    )
-    .unwrap();
+        json!({"accepted": [[3, 1_048_576]], "refused": [[4, 11], [5, 12]]}),
+    );
     assert_eq!(
         read(&answer),
         Some(Order::Answer {
@@ -158,13 +154,10 @@ fn the_server_s_word_is_read() {
         })
     );
     assert_eq!(
-        read(
-            &Event::new(
-                STREETS,
-                vec![json!({"on": true, "empty": false, "size": 0.0, "cells": [], "peds": 0, "vehicles": 0})]
-            )
-            .unwrap()
-        ),
+        read(&crate::world::order_from(
+            STREETS,
+            json!({"on": true, "empty": false, "size": 0.0, "cells": [], "peds": 0, "vehicles": 0})
+        )),
         None
     );
 }
@@ -172,23 +165,18 @@ fn the_server_s_word_is_read() {
 #[test]
 fn appearances_are_read_as_they_can_be_used() {
     let base = 1u64 << 20;
-    let looks = Event::new(
+    let looks = crate::world::order_from(
         APPEARANCE,
-        vec![json!({"looks": [
+        json!({"looks": [
             [base, 0xABCD, null],
             [base + 1, 0, 4.5],
             // Dirt past 15 is none; an id that is not one is left out.
             [base + 2, 0, 99.0],
             [7, 1, null]
-        ]})],
-    )
-    .unwrap();
+        ]}),
+    );
     // An outfit past 32 bits is no appearance: the order is not read.
-    let past = Event::new(
-        APPEARANCE,
-        vec![json!({"looks": [[base, 1u64 << 40, null]]})],
-    )
-    .unwrap();
+    let past = crate::world::order_from(APPEARANCE, json!({"looks": [[base, 1u64 << 40, null]]}));
     assert_eq!(read(&past), None);
     let id = |n: u64| EntityId::new(base + n).unwrap();
     assert_eq!(

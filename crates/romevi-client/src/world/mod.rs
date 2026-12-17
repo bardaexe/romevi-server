@@ -97,3 +97,19 @@ pub(crate) fn features(received: &[Order]) {
 pub(crate) fn answers() -> Vec<Spawned> {
     spawn::answers()
 }
+
+/// For tests: the order named `name` with `fields`, read as the session thread reads the
+/// server's packet; none when it is no order.
+#[cfg(test)]
+pub(crate) fn order_from(name: &str, fields: serde_json::Value) -> Option<Order> {
+    let serde_json::Value::Object(mut fields) = fields else {
+        return None;
+    };
+    fields.insert("t".into(), "order".into());
+    fields.insert("order".into(), name.into());
+    let bytes = serde_json::to_vec(&fields).ok()?;
+    match romevi_session::packet::ToClient::decode(&bytes).ok()? {
+        romevi_session::packet::ToClient::Order(order) => Some(order),
+        _ => None,
+    }
+}

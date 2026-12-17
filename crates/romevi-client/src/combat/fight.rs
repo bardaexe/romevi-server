@@ -365,16 +365,15 @@ fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &V
 mod tests {
     use super::*;
 
-    use romevi_session::resource::Event;
-
-    /// An event as the server's wire carries it.
-    fn wire(name: &str, args: Vec<Value>) -> Event {
-        Event::new(name, args).unwrap()
+    /// The order named `name` with the fields `args` holds, as the server's packet carries it.
+    fn wire(name: &str, args: Vec<Value>) -> Option<romevi_session::Order> {
+        let fields = args.into_iter().next()?;
+        crate::world::order_from(name, fields)
     }
 
-    /// The fight's order in `event`, read as the session thread reads it.
-    fn read_wire(event: &Event) -> Option<Order> {
-        romevi_session::Order::from_event(event).and_then(|order| read(&order))
+    /// The fight's order in `order`, read as the session thread reads it.
+    fn read_wire(order: &Option<romevi_session::Order>) -> Option<Order> {
+        order.as_ref().and_then(read)
     }
 
     #[test]

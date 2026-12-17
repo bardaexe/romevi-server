@@ -148,27 +148,18 @@ impl ViewLog {
     }
 }
 
-/// The server's events for this player: its orders (spawn, teleport) and their answers.
+/// The server's orders for this player (spawn, teleport, answers) carried out, and what this
+/// game has to tell the server sent.
 pub(super) fn turn(
     connection: &mut Connection,
-    events: &[romevi_session::resource::Event],
+    orders: &[Order],
     seen: Option<u32>,
 ) -> Result<(), String> {
-    let orders: Vec<Order> = events
-        .iter()
-        .filter_map(|event| {
-            let order = Order::from_event(event);
-            if order.is_none() {
-                tracing::warn!("the server's {} was not understood", event.name);
-            }
-            order
-        })
-        .collect();
     // The server's clock, weather, population and telemetry settings: those of the player's
     // routing bucket, which a resource may change.
     let world = orders.iter().any(|order| matches!(order, Order::World(_)));
     let before = world.then(crate::platform::shared_world::current).flatten();
-    if let Err(error) = crate::platform::shared_world::receive(&orders) {
+    if let Err(error) = crate::platform::shared_world::receive(orders) {
         tracing::warn!("the server's world settings were not understood: {error}");
     }
     if world
@@ -182,8 +173,8 @@ pub(super) fn turn(
         crate::world::moved();
     }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
-    crate::world::features(&orders);
-    crate::world::orders(&orders);
+    crate::world::features(orders);
+    crate::world::orders(orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
@@ -206,11 +197,9 @@ pub(super) fn turn(
             Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
         }
     }
+    // Each answer to a spawn on its own: one the server refuses does not take the others along.
     for answer in crate::world::answers() {
-        let Ok(answer) = answer.to_event() else {
-            continue;
-        };
-        match connection.send_event(&answer) {
+        match connection.push(&romevi_session::packet::ToServer::Spawned(answer)) {
             Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),
             Err(error) => tracing::warn!("answering a spawn: {error}"),

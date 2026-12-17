@@ -168,8 +168,25 @@ impl Session {
             };
             match stream.wait(left) {
                 None => return Ok(()),
-                Some(Pushed::Events(events)) => turn(connection, &events, self.shown_at())?,
-                Some(Pushed::Packets(packets)) => crate::pages::files::deliver(packets),
+                Some(Pushed::Packets(packets)) => {
+                    // The server's orders are the session's; the rest go to the pages, the
+                    // natives, the in-game functions and the game's UI.
+                    let mut orders = Vec::new();
+                    let others: Vec<romevi_session::packet::ToClient> = packets
+                        .into_iter()
+                        .filter_map(|packet| match packet {
+                            romevi_session::packet::ToClient::Order(order) => {
+                                orders.push(order);
+                                None
+                            }
+                            other => Some(other),
+                        })
+                        .collect();
+                    if !orders.is_empty() {
+                        turn(connection, &orders, self.shown_at())?;
+                    }
+                    crate::pages::files::deliver(others);
+                }
                 // The server removed the player: the connection closed with why.
                 Some(Pushed::Closed(error)) if final_error(&error) => {
                     return Err(error.to_string());

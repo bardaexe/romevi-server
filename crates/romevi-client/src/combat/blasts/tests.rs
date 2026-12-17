@@ -10,7 +10,6 @@ use romevi_session::PlayerId;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch};
 use romevi_session::entity::EntityId;
 use romevi_session::packet::ToServer;
-use romevi_session::resource::Event as Pushed;
 use serde_json::{Value, json};
 
 use super::claims::{Sighting, decide, measure, sightings};
@@ -19,9 +18,9 @@ use super::local::{ASSUMED_SPEED, CHAIN_TIME, Local};
 use super::orders::{Claim, Order, Pending, claim, claims, clear, hooks_status};
 use romevi_session::order::{BLAST_REFUSED as REFUSED, EXPLOSION, FIRE, PROJECTILE};
 
-/// The blasts' order in `event`, read as the session thread reads it.
-fn read(event: &Pushed) -> Option<Order> {
-    romevi_session::Order::from_event(event).and_then(|order| super::orders::read(&order))
+/// The blasts' order in `order`, read as the session thread reads it.
+fn read(order: &Option<romevi_session::Order>) -> Option<Order> {
+    order.as_ref().and_then(super::orders::read)
 }
 use super::tick::{COPY_RANGE, copy_args, explosion_args, vector};
 
@@ -67,7 +66,7 @@ fn fire(at: [f32; 3]) -> Event {
 
 #[test]
 fn the_server_s_blast_orders_are_read_and_anything_else_is_not() {
-    let order = |name: &str, body: Value| read(&Pushed::new(name, vec![body]).unwrap());
+    let order = |name: &str, body: Value| read(&crate::world::order_from(name, body));
     assert_eq!(
         order(
             EXPLOSION,
@@ -136,7 +135,10 @@ fn the_server_s_blast_orders_are_read_and_anything_else_is_not() {
             json!({"id": 3, "owner": 0, "weapon": 7, "at": [0, 0, 0], "velocity": [0, 0, 0]}),
         ),
         (REFUSED, json!({"claim": "weather", "code": 1})),
-        ("romevi:damage", json!({"target": 2})),
+        (
+            romevi_session::order::REFUSED,
+            json!({"target": 2, "code": 1}),
+        ),
     ] {
         assert_eq!(order(name, body), None, "{name}");
     }

@@ -20,7 +20,7 @@ pub fn clear() {
     *held() = None;
 }
 
-/// What the server last said; none before it said anything (an older server never does).
+/// What the server last said; none before it said anything.
 pub fn current() -> Option<Features> {
     held().clone()
 }

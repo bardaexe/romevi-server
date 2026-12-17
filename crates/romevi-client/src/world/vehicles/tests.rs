@@ -4,7 +4,6 @@
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, ENTITY_BASE, EntityId, Kind, Shared};
-use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
 use crate::game::making;
@@ -14,14 +13,14 @@ use super::orders::Order;
 use super::tick::{left_behind, vehicles_of};
 use romevi_session::order::{PROPOSAL, SEAT, SEAT_ORDER};
 
-/// The vehicles' order in `event`, read as the session thread reads it.
-fn read(event: &Event) -> Option<Order> {
-    romevi_session::Order::from_event(event).and_then(|order| super::orders::read(&order))
+/// The vehicles' order in `order`, read as the session thread reads it.
+fn read(order: &Option<romevi_session::Order>) -> Option<Order> {
+    order.as_ref().and_then(super::orders::read)
 }
 
 #[test]
 fn the_server_s_answers_and_orders_are_read_and_nothing_else() {
-    let event = |name: &str, body: Value| Event::new(name, vec![body]).unwrap();
+    let event = |name: &str, body: Value| crate::world::order_from(name, body);
     assert_eq!(
         read(&event(
             PROPOSAL,
@@ -68,7 +67,13 @@ fn the_server_s_answers_and_orders_are_read_and_nothing_else() {
         read(&event(SEAT_ORDER, json!({"entity": 3, "seat": 0}))),
         None
     );
-    assert_eq!(read(&event("romevi:damage", json!({}))), None);
+    assert_eq!(
+        read(&event(
+            romevi_session::order::REFUSED,
+            json!({"target": 2, "code": 1})
+        )),
+        None
+    );
 }
 
 #[test]

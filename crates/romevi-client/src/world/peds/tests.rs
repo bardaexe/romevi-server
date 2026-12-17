@@ -1,34 +1,34 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use romevi_session::resource::Event;
 use serde_json::json;
 
 use romevi_session::order::RELATIONSHIPS;
 
-/// The relationship table in `event`, read as the session thread reads it.
-fn read_relations(event: &Event) -> Option<super::orders::Relations> {
-    romevi_session::Order::from_event(event).and_then(|order| super::orders::read_relations(&order))
+/// The relationship table in `order`, read as the session thread reads it.
+fn read_relations(order: &Option<romevi_session::Order>) -> Option<super::orders::Relations> {
+    order.as_ref().and_then(super::orders::read_relations)
 }
 
 #[test]
 fn the_relationship_table_is_read_and_nothing_else() {
-    let event = Event::new(
+    let event = crate::world::order_from(
         RELATIONSHIPS,
-        vec![json!({"groups": {"1": "GUARDS"}, "relations": [[5, 1, 2], [0, 1, 1]]})],
-    )
-    .unwrap();
+        json!({"groups": {"1": "GUARDS"}, "relations": [[5, 1, 2], [0, 1, 1]]}),
+    );
     assert_eq!(
         read_relations(&event),
         Some((vec![1], vec![(5, 1, 2), (0, 1, 1)]))
     );
     // A table with a row that is not one is not taken at all.
-    let malformed = Event::new(
+    let malformed = crate::world::order_from(
         RELATIONSHIPS,
-        vec![json!({"groups": {"1": "GUARDS"}, "relations": [[5, 1, 2], ["x"]]})],
-    )
-    .unwrap();
+        json!({"groups": {"1": "GUARDS"}, "relations": [[5, 1, 2], ["x"]]}),
+    );
     assert_eq!(read_relations(&malformed), None);
-    let other = Event::new("romevi:damage", vec![json!({})]).unwrap();
+    let other = crate::world::order_from(
+        romevi_session::order::REFUSED,
+        json!({"target": 2, "code": 1}),
+    );
     assert_eq!(read_relations(&other), None);
 }
