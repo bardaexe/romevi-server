@@ -1,12 +1,12 @@
 ---
-title: Licenses and credits
-description: What each part of ROME VI is licensed under, what you may do with your own resources and with the code examples, where the source of each build is, and whose work ROME VI is built on.
+title: Licenses
+description: What each part of ROME VI is licensed under, what you may do with your own resources and with the code examples, and where the source of each build is.
 audience: players
 order: 10
 section: About ROME VI
 ---
 
-# Licenses and credits
+# Licenses
 
 ROME VI is made of several programs. Its own code is **source-available** under the ROME VI
 Source-Available License: you can read it, but it is not open source. The parts that come from
@@ -19,7 +19,7 @@ free software stay free software under the GNU General Public License (GPL), ver
 | The game client runtime (the program that runs the game) | GPL. It is a changed version of VODKA |
 | The launcher | Mostly GPL: it grew from VILauncher and Mandyhub. Its online features (accounts, friends, servers, downloads) are under the ROME VI Source-Available License |
 | The game server and its framework | The ROME VI Source-Available License, except the parts below |
-| The key-prompt code of the framework | GPL: it comes from VODKA, larp and Darner |
+| The key-prompt code of the framework, and the game's own UI it shows for server resources | GPL: they come from VODKA, larp and Darner, and from SixM |
 | The script examples, the scripting API definitions, the editor extension, and the code examples in these docs | MIT License |
 | The native reference data and the native pages | Creative Commons Attribution 4.0 (CC BY 4.0) |
 | The portal, romevi.net, these docs and the community bot | The ROME VI Source-Available License |
@@ -54,20 +54,10 @@ official builds only.
 
 ## Credits
 
-| Who | What | License |
-| --- | --- | --- |
-| VODKA, by skuza and contributors, a fork of larp | The game client runtime, and the key-prompt code | GPL |
-| larp, and Darner by tyr0nsur (TrustNo1) and contributors | Parts of the key-prompt code, by way of VODKA | GPL |
-| VILauncher by the VIPortLive team, and Mandyhub by Zettrox and the Mandyhub contributors | The launcher ROME VI's launcher grew from | GPL |
-| AutumnSoftwares | The first version of the server, the session protocol, the script runtime and the voice code. It was replaced in December 2026 by code written anew; builds published before then held it and stay GPL for those versions | GPL (earlier builds only) |
-| vicehook, by Ethan Aldrich | The layouts of the object and weapon requests, and the weapon list | MIT |
-| Sprint Indoors & Hotel Fast Travel contributors | The flags for sprinting indoors and running in shops | MIT |
-| ScriptHook VI contributors | The native reference data: "NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors", reduced to the columns ROME VI uses, with names added from VISE and gta6-hash-database | CC BY 4.0 |
-| VISE by letilav0, and gta6-hash-database by NotHGM | More native names | MIT |
-| Servo and mozjs | In-game pages, unchanged; source at the Servo project, tag v0.9.0 | Mozilla Public License 2.0 |
-| GStreamer | Video and sound in in-game pages, as separate libraries | LGPL 2.1 or later |
-| Lua 5.4, by Lua.org, PUC-Rio | The script engine | MIT |
-| Inter, Schibsted Grotesk, Yellowtail | The fonts | SIL Open Font License 1.1; Apache License 2.0 |
+ROME VI is built on the work of many people: VODKA, larp, Darner and SixM for the framework's
+game code, VILauncher, Mandyhub, XSEmu and Ignition for the launcher, AutumnSoftwares for the
+first version of the server, the ScriptHook VI NativeDB for the native data, and more.
+[Credits](credits.md) names them all, with what ROME VI uses of theirs and its license.
 
 Every program also carries the list of the libraries it is built with, and their license
 texts, in `THIRD-PARTY-LICENSES`: beside the programs in the server and game client packages,

@@ -30,19 +30,25 @@ in its first lines.
 5. **Keep notices.** Do not remove or change copyright, license or credit lines. A new source
    file starts with the copyright and `SPDX-License-Identifier` lines of its path
    (`python scripts/check-licenses.py --fix` adds them).
-6. **AI-assisted code** is welcome if you have read it, understand it, and can make the
+6. **No magic numbers.** A number whose meaning is not obvious gets a named constant with a
+   short comment saying what it is (for game offsets and hashes, also where it comes from).
+   Obvious numbers (0, 1, a clear index, a loop step) can stay.
+7. **No cryptic short names.** Names say what the thing is. Do not bind a long path or value to
+   a short name to save typing (not `D = rust.machine.defines`); imports are fine, cryptic
+   aliases are not.
+8. **AI-assisted code** is welcome if you have read it, understand it, and can make the
    promises in the agreement for it.
-7. **Security problems** are reported privately, not in a public issue: through "Report a
+9. **Security problems** are reported privately, not in a public issue: through "Report a
    vulnerability" on the repository's Security tab, or the support page of the ROME VI portal.
-8. **The checks pass** before review, the same ones CI runs (`.github/workflows/checks.yml`):
-   `cargo fmt --all` (whole crates), `cargo clippy --workspace --all-targets --locked -- -D
-   warnings`, `cargo test --workspace --locked`, `cargo run -p romevi-api --locked -- --check`,
-   and `python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py` and
-   `pins.py --check`.
-9. **Code goes where the architecture puts it.** `docs/design/ARCHITECTURE.md` says which crate
-   and folder each thing belongs in, which layers a module may use, how large files and
-   functions may grow, and how to add a class, a setting, a console command, an order to a game
-   or a native call. A commit either moves code or changes it, never both.
+10. **The checks pass** before review, the same ones CI runs (`.github/workflows/checks.yml`):
+    `cargo fmt --all` (whole crates), `cargo clippy --workspace --all-targets --locked -- -D
+    warnings`, `cargo test --workspace --locked`, `cargo run -p romevi-api --locked -- --check`,
+    and `python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py` and
+    `pins.py --check`.
+11. **Code goes where the architecture puts it.** `docs/design/ARCHITECTURE.md` says which crate
+    and folder each thing belongs in, which layers a module may use, how large files and
+    functions may grow, and how to add a class, a setting, a console command, an order to a game
+    or a native call. A commit either moves code or changes it, never both.
 
 ## Sign-off
 
@@ -107,10 +113,9 @@ which records your account, the date and the version of the agreement.
 > License (its section 12.4).
 
 Why the Project asks for this: most of ROME VI is published under a license that does not
-allow redistribution, and some parts (networking, sign-in, the official services) are closed.
-Without the right to choose the license of contributed code, one contribution under different
-terms would block the Project from changing its own code's license or moving code between its
-open and closed parts.
+allow redistribution. Without the right to choose the license of contributed code, one
+contribution under different terms would block the Project from changing its own code's
+license or moving code between its parts.
 
 ### For people who contributed before this agreement existed
 
