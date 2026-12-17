@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: LGPL-3.0-or-later -->
+<!-- From XEL's xel_character, ui/index.html (github.com/xel-framework/xel, commit 2d36c50f), by Xeltax; adapted for ROME VI, December 2026. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character</title>
+<link rel="stylesheet" href="character.css">
+<script src="icons.js" defer></script>
+<script src="character.js" defer></script>
+</head>
+<body>
+<!-- Filled in by character.js. Everything from a message goes in as text, never as markup. -->
+<main id="creator" hidden>
+  <div id="stage"></div>
+  <nav id="rail"></nav>
+  <section id="tray">
+    <header><h1 id="title"></h1><span id="count"></span></header>
+    <div id="tabs" role="tablist"></div>
+    <div id="chips"></div>
+    <div id="scroll"></div>
+    <div id="extras"></div>
+  </section>
+  <aside id="sheet">
+    <header><h2 id="who"></h2><span id="sub"></span></header>
+    <ul id="chosen"></ul>
+    <div id="tools"></div>
+    <button id="done"></button>
+  </aside>
+  <div id="hints"></div>
+  <div id="wait" role="status" aria-live="polite" hidden></div>
+</main>
+</body>
+</html>
