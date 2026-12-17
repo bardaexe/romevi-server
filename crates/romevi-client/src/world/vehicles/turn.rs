@@ -51,13 +51,13 @@ impl Turn {
         Self::new(-self.x, -self.y, -self.z, self.w)
     }
 
-    fn dot(self, other: Self) -> f32 {
-        self.x * other.x + self.y * other.y + self.z * other.z + self.w * other.w
-    }
-
     /// The angle between two rotations, in degrees (0 to 180).
     pub(super) fn degrees_to(self, other: Self) -> f32 {
-        (2.0 * self.dot(other).abs().clamp(0.0, 1.0).acos()).to_degrees()
+        // Through the vector part of the gap, not acos of a dot product: that
+        // reads a rotation to itself as a fraction of a degree off.
+        let gap = other.then(self.inverse());
+        let sine = (gap.x * gap.x + gap.y * gap.y + gap.z * gap.z).sqrt();
+        (2.0 * sine.atan2(gap.w.abs())).to_degrees()
     }
 
     /// The world axis and angle (radians, 0 to π) that turn `self` into `other`.
