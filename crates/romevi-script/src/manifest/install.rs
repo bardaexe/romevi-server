@@ -5,7 +5,7 @@
 
 use super::*;
 use mlua::{Lua, Value};
-use romevi_session::resource::ui;
+use romevi_session::nui;
 use std::sync::Arc;
 
 /// The key functions, and an error for every other name the manifest reads.
@@ -95,7 +95,7 @@ fn install_page(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
                 "`ui_page` is set twice; a resource has one page".to_owned()
             ));
         }
-        if let Err(why) = ui::check_path(&path) {
+        if let Err(why) = nui::check_path(&path) {
             return Ok(Err(format!("in `ui_page`, {why}")));
         }
         reading.page = Some((path, at));
@@ -134,15 +134,15 @@ fn install_sites(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
             };
             let mut sites = Vec::with_capacity(given.len());
             for site in given {
-                match ui::check_site(&site) {
+                match nui::check_site(&site) {
                     Ok(site) => sites.push(site),
                     Err(why) => return Ok(Err(format!("in `{name}`, {why}"))),
                 }
             }
-            if reading.sites.len() + sites.len() > ui::MAX_SITES {
+            if reading.sites.len() + sites.len() > nui::MAX_SITES {
                 return Ok(Err(format!(
                     "a page reaches at most {} sites",
-                    ui::MAX_SITES
+                    nui::MAX_SITES
                 )));
             }
             if reading.sites_at.is_none() {

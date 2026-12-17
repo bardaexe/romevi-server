@@ -62,9 +62,9 @@ fn packets_round_trip_in_both_directions() {
             task: 9,
         },
         ToClient::UiInteractions {
-            set: vec![crate::ui::Interaction {
+            set: vec![crate::gameui::Interaction {
                 id: 4,
-                target: crate::ui::Target::Entity {
+                target: crate::gameui::Target::Entity {
                     id: 1 << 20,
                     offset: [0.0, 0.0, 0.5],
                 },
@@ -76,17 +76,17 @@ fn packets_round_trip_in_both_directions() {
             }],
             remove: vec![2, 3],
         },
-        ToClient::UiMenu(crate::ui::Menu {
+        ToClient::UiMenu(crate::gameui::Menu {
             serial: 7,
             title: "Bean Machine".into(),
             rows: vec![
-                crate::ui::Row {
+                crate::gameui::Row {
                     label: "Espresso".into(),
                     description: "Small and strong.".into(),
                     price: "$4".into(),
                     ..Default::default()
                 },
-                crate::ui::Row {
+                crate::gameui::Row {
                     label: "Beans".into(),
                     category: "To take home".into(),
                     disabled: true,
@@ -238,7 +238,7 @@ fn packets_round_trip_in_both_directions() {
         ToServer::UiMenuHighlighted { serial: 7, row: 1 },
         ToServer::UiMenuClosed {
             serial: 7,
-            reason: crate::ui::Closed::Back,
+            reason: crate::gameui::Closed::Back,
         },
         ToServer::UiDialogAnswer {
             id: 2,
@@ -248,7 +248,7 @@ fn packets_round_trip_in_both_directions() {
             id: 2,
             choice: None,
         },
-        ToServer::UiSupport(crate::ui::Support::ALL),
+        ToServer::UiSupport(crate::gameui::Support::ALL),
     ] {
         assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
     }

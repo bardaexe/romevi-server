@@ -4,8 +4,8 @@
 //! Dialogs: a question to a player and the choice their game answers.
 use std::time::{Duration, Instant};
 
+use romevi_session::gameui as wire;
 use romevi_session::packet::ToClient;
-use romevi_session::ui as wire;
 
 use super::registry::{Fired, Refused, Registry};
 use super::view::View;

@@ -759,3 +759,11 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi_session::resource::{MAX_EVENTS_PER_SECOND, Event::{token, parse, request, from_request}}`, `push::MAX_EVENTS`, `Pushed::Events`, `shared_world::WORLD`, `features::EVENT` | `resource::MAX_ANSWERS_PER_SECOND` (answers to spawns); the rest is gone: orders come as `Pushed::Packets` holding `ToClient::Order`, and `Order::name()` names one |
 | `romevi_link::Connection::send_event` | `Connection::push(&ToServer::Spawned(..))` |
 | `crates/romevi-server/src/events.api.toml`, `events.examples.toml` | removed; what only they said of the hooks' payloads is in the classes' `*.api.toml` (`Vehicle.OnProposed`, `Vehicle.OnEntering`, `PlayerHit.bone`, `PlayerDeath.killer`) |
+| `romevi-session/src/ui.rs` (`romevi_session::ui`: the game's own interactions, menus, dialogs, notices and their limits) | `romevi-session/src/gameui.rs` (`romevi_session::gameui`; the old path is not kept) |
+| `romevi-session/src/resource/ui.rs` (module doc) | `romevi-session/src/nui/mod.rs` (`romevi_session::nui`, which re-exports every public item below; `romevi_session::resource::ui` is not kept) |
+| `romevi-session/src/resource/ui.rs` (`MAX_FILES`, `MAX_FILE`, `MAX_BUNDLE`, `MAX_DOWNLOAD`, `MAX_INDEX`, `BLOB_CHUNK`, `MAX_SITES`) | `romevi-session/src/nui/limits.rs` |
+| `romevi-session/src/resource/ui.rs` (`UiFile`, `UiIndex`, `UiEntry`, `UiIndex::{build, encode, parse, check, file, size}`) | `romevi-session/src/nui/index.rs` |
+| `romevi-session/src/resource/ui.rs` (`MAX_PATH`, `check_path`, `mime`, `glob`, `is_glob`) | `romevi-session/src/nui/paths.rs` |
+| `romevi-session/src/resource/ui.rs` (`MAX_LABEL`, `MAX_HOST`, `HTTPS_PORT`, `check_site`, `site_allows`) | `romevi-session/src/nui/sites.rs` |
+| `romevi-session/src/resource/ui.rs` (tests) | `romevi-session/src/nui/tests.rs` |
+| `romevi-server/src/resources/catalog/files.rs` (`load_ui`) | the same file, `load_page` (crate-private) |

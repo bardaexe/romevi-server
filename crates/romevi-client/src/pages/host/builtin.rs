@@ -4,10 +4,8 @@
 //! The framework's own pages, whose files are in this DLL (the profile prompt).
 
 use romevi_nui::ipc::ToHost;
-use romevi_session::resource::{
-    hash,
-    ui::{UiFile, UiIndex},
-};
+use romevi_session::nui::{UiFile, UiIndex};
+use romevi_session::resource::hash;
 
 use super::process::{nui, start};
 

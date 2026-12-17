@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The world as the registry sees it: players' places, life and buckets, entities' places.
-use romevi_session::ui::Target;
+use romevi_session::gameui::Target;
 
 /// A player as the registry needs them.
 #[derive(Clone, Copy, Debug, PartialEq)]

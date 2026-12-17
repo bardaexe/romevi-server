@@ -7,7 +7,7 @@
 use crate::resources::gameui::{Primitives, answer, limits, with};
 use crate::world::gameui::{Anchor, Spec};
 use romevi_script::mlua::{self, Lua, LuaSerdeExt, Value};
-use romevi_session::ui::Target;
+use romevi_session::gameui::Target;
 use serde::Deserialize;
 
 /// An interaction as `interaction.lua` hands it over.

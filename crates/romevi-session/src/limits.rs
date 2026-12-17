@@ -3,7 +3,7 @@
 
 //! The protocol's limits, timeouts and fixed words.
 
-use crate::{packet, resource};
+use crate::{nui, packet};
 use std::time::Duration;
 
 /// Where a server listens when its owner sets no address.
@@ -35,8 +35,8 @@ pub const MODE: &str = "free-roam";
 pub const PLAYER_ROLE: &str = "guest";
 
 /// The most raw bytes one frame may be followed by: a blob chunk or a packet.
-pub const MAX_DATA: usize = if resource::ui::BLOB_CHUNK > packet::MAX_PACKET {
-    resource::ui::BLOB_CHUNK
+pub const MAX_DATA: usize = if nui::BLOB_CHUNK > packet::MAX_PACKET {
+    nui::BLOB_CHUNK
 } else {
     packet::MAX_PACKET
 };

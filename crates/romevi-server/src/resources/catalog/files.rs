@@ -5,6 +5,7 @@
 //! loader's limits, and its page's files.
 use super::{Index, LoadError, Ui};
 use romevi_script::manifest;
+use romevi_session::nui;
 use romevi_session::resource;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -140,26 +141,25 @@ impl Source<'_> {
 }
 
 /// The page of a resource: `page` and everything `patterns` (its `files`) name.
-pub(super) fn load_ui(
+pub(super) fn load_page(
     source: &Source,
     page: &str,
     patterns: &[String],
     sites: &[String],
     server_files: &BTreeSet<&String>,
 ) -> Result<Ui, LoadError> {
-    use resource::ui;
     let listed = source.list()?;
     let mut paths = BTreeSet::new();
     for pattern in patterns {
-        if ui::is_glob(pattern) {
+        if nui::is_glob(pattern) {
             let before = paths.len();
             paths.extend(
                 listed
                     .iter()
-                    .filter(|path| ui::glob(pattern, path) && ui::check_path(path).is_ok())
+                    .filter(|path| nui::glob(pattern, path) && nui::check_path(path).is_ok())
                     .cloned(),
             );
-            if paths.len() == before && !listed.iter().any(|path| ui::glob(pattern, path)) {
+            if paths.len() == before && !listed.iter().any(|path| nui::glob(pattern, path)) {
                 return Err(LoadError::NoMatch(pattern.clone()));
             }
         } else {
@@ -176,20 +176,20 @@ pub(super) fn load_ui(
     paths.insert(page.to_owned());
     // A pattern never hands players the server's scripts or the manifest.
     paths.retain(|path| !server_files.contains(path) && path != manifest::FILE);
-    if paths.len() > ui::MAX_FILES {
+    if paths.len() > nui::MAX_FILES {
         return Err(LoadError::PageFiles(paths.len()));
     }
     let mut files = BTreeMap::new();
     let mut total = 0usize;
     for path in paths {
-        let bytes = source.read_limited("files", &path, ui::MAX_FILE)?;
+        let bytes = source.read_limited("files", &path, nui::MAX_FILE)?;
         total += bytes.len();
-        if total > ui::MAX_BUNDLE {
+        if total > nui::MAX_BUNDLE {
             return Err(LoadError::PageSize(total));
         }
         files.insert(path, bytes);
     }
-    let mut index = ui::UiIndex::build(page, &files)
+    let mut index = nui::UiIndex::build(page, &files)
         .map_err(|_| LoadError::PageList("two of its files differ only in case".into()))?;
     index.sites = sites.to_vec();
     let encoded = index
@@ -319,14 +319,14 @@ mod tests {
             .unwrap();
         let page = fs::File::create(folder.join("big.png")).unwrap();
         // Far past a page's file: only one byte past the limit is ever read.
-        page.set_len(u64::try_from(resource::ui::MAX_FILE).unwrap() * 4)
+        page.set_len(u64::try_from(nui::MAX_FILE).unwrap() * 4)
             .unwrap();
         let canonical = folder.canonicalize().unwrap();
         let location = (canonical.as_path(), folder.as_path());
         let script = read(location, "scripts", "big.lua")
             .unwrap_err()
             .to_string();
-        let page = read_limited(location, "files", "big.png", resource::ui::MAX_FILE)
+        let page = read_limited(location, "files", "big.png", nui::MAX_FILE)
             .unwrap_err()
             .to_string();
         let missing = read(location, "scripts", "nope.lua")

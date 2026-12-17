@@ -10,8 +10,8 @@
 
 use std::time::{Duration, Instant};
 
+use romevi_session::gameui::{Closed, Row};
 use romevi_session::packet::ToServer;
-use romevi_session::ui::{Closed, Row};
 
 use super::runner::{Button, Outcome, Runner, Shown};
 

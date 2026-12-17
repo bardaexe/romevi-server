@@ -5,8 +5,8 @@
 
 use super::registry::Fired;
 use super::*;
+use romevi_session::gameui::{self as wire, Closed, Row, Support, Target};
 use romevi_session::packet::ToClient;
-use romevi_session::ui::{self as wire, Closed, Row, Support, Target};
 use std::collections::BTreeMap;
 use std::time::Instant;
 

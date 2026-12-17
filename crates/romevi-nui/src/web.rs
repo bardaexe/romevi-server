@@ -13,7 +13,7 @@
 //!
 //! A page's calls (`Nui.call(name, data)`) go, through the bridge every page is given, to its
 //! own address with its secret, which no other page has.
-use romevi_session::resource::ui;
+use romevi_session::nui;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -179,7 +179,7 @@ impl Pages {
                 token: token.clone(),
                 sites: sites
                     .iter()
-                    .filter(|site| ui::check_site(site).as_deref() == Ok(site.as_str()))
+                    .filter(|site| nui::check_site(site).as_deref() == Ok(site.as_str()))
                     .cloned()
                     .collect(),
             },
@@ -200,7 +200,7 @@ impl Pages {
         self.hosts
             .values()
             .flat_map(|shown| &shown.sites)
-            .any(|site| ui::site_allows(site, host, port))
+            .any(|site| nui::site_allows(site, host, port))
     }
 
     /// What to do with a request. `top` is a request for the holder's own document (the
@@ -359,7 +359,7 @@ impl Pages {
         let Some(shown) = self.hosts.values().find(|shown| shown.resource == resource) else {
             return Answer::text(STATUS_NOT_FOUND, "not a file of this page");
         };
-        let mime = ui::mime(path);
+        let mime = nui::mime(path);
         if mime != "text/html" {
             return Answer::new(STATUS_OK, mime, bytes);
         }
