@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 ROME VI and the ROME VI contributors.
 
-ROME VI (Rage Online Modding Engine VI) is not affiliated with, approved or endorsed by the
+ROME VI (Runtime Online Modding Engine VI) is not affiliated with, approved or endorsed by the
 publisher of the game it works with. All game names and marks belong to their owners.
 
 This file is shipped inside every package made from this repository (the server, and the

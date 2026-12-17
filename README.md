@@ -1,4 +1,4 @@
-# ROME VI dedicated server (Rage Online Modding Engine VI)
+# ROME VI dedicated server (Runtime Online Modding Engine VI)
 
 Dedicated multiplayer server, using protocol **19**. There is one mode, free roam:
 players join, up to the server's player limit, and go around the map using the
@@ -121,6 +121,6 @@ are welcome: see `CONTRIBUTING.md`.
 
 ## Trademarks
 
-"ROME VI" and "Rage Online Modding Engine VI" and the ROME VI logos are not licensed by any of
+"ROME VI" and "Runtime Online Modding Engine VI" and the ROME VI logos are not licensed by any of
 the licenses above. ROME VI is not affiliated with, approved or endorsed by the publisher of
 the game it works with; all game names and marks belong to their owners.
