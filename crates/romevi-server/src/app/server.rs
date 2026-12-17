@@ -120,6 +120,7 @@ impl Server {
             capacity: AtomicUsize::new(options.capacity),
             slot_limit: AtomicUsize::new(MAX_PLAYERS),
             load: Load::default(),
+            traffic: Default::default(),
             key: options.key,
             endpoint,
             server_key,

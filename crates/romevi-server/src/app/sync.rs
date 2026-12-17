@@ -7,8 +7,9 @@
 //! load's account. A sync takes the world's lock once: its datagram's number, the launcher
 //! lease, the lobby's expiry and the sync itself are all looked at in that one lock.
 use crate::app::{Hub, Lobby, Requester};
+use crate::net::traffic::Lane;
 use crate::world::{Moment, sync::Synced, views::Viewer};
-use romevi_session::{Error, state::Sync};
+use romevi_session::{Error, PlayerId, state::Sync};
 use std::{
     sync::{Arc, Mutex},
     time::Instant,
@@ -86,12 +87,17 @@ impl Hub {
         } = taken?;
         self.load.held(since);
         let parts = synced.view;
-        let view = viewer.lock().unwrap_or_else(|e| e.into_inner()).view_of(
-            parts.at,
-            (&parts.others, &parts.candidates),
-            parts.header,
-            sync.ack,
-        );
+        let view = {
+            let mut viewer = viewer.lock().unwrap_or_else(|e| e.into_inner());
+            let view = viewer.view_of(
+                parts.at,
+                (&parts.others, &parts.candidates),
+                parts.header,
+                sync.ack,
+            );
+            self.count_view(&viewer, &view, &parts.held);
+            view
+        };
         self.dispatch(synced.decisions);
         if let Some(death) = synced.death {
             let decisions = self.world(|world| world.reported_death(id, death));
@@ -103,6 +109,16 @@ impl Hub {
             self.dispatch(decisions);
         }
         Ok(view)
+    }
+
+    /// The bytes of a view `viewer` made, by lane, and the still players it showed as before.
+    fn count_view(&self, viewer: &Viewer, view: &[u8], held: &[PlayerId]) {
+        let players = viewer.players_bytes().min(view.len());
+        self.traffic.sent(Lane::Players, players);
+        self.traffic.sent(Lane::Entities, view.len() - players);
+        let shown = viewer.shown();
+        self.traffic
+            .held(held.iter().filter(|id| shown.contains(id)).count());
     }
 
     /// A sync's part under the world's lock: the datagram's number taken (when it came as one)

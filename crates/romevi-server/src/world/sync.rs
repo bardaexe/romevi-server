@@ -32,6 +32,8 @@ pub(crate) struct ViewParts {
     pub(crate) at: Option<Transform>,
     /// The other players of the viewer's bucket, as the viewer is shown them.
     pub(crate) others: Vec<(PlayerId, Option<Transform>)>,
+    /// Those of them shown an older pose, as they stand still.
+    pub(crate) held: Vec<PlayerId>,
     pub(crate) header: views::Header,
     /// The entities that may be in the view.
     pub(crate) candidates: Vec<Candidate>,
@@ -158,6 +160,7 @@ impl<L> World<L> {
     fn view_parts(&self, id: PlayerId, seeing: bool, moment: Moment) -> ViewParts {
         let at = if seeing { self.pose(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
+        let mut held = Vec::new();
         let others: Vec<(PlayerId, Option<Transform>)> = self
             .players
             .values()
@@ -165,7 +168,13 @@ impl<L> World<L> {
             .map(|other| {
                 let pose = other.motion.and_then(|motion| motion.transform);
                 let shown = pose.map(|pose| match self.seats.get(&other.id) {
-                    Some(seat) => seat.standing.apply(seat.idle.show(pose, moment.now)),
+                    Some(seat) => {
+                        let shown = seat.idle.show(pose, moment.now);
+                        if shown != pose {
+                            held.push(other.id);
+                        }
+                        seat.standing.apply(shown)
+                    }
                     None => pose,
                 });
                 (other.id, shown)
@@ -174,6 +183,7 @@ impl<L> World<L> {
         ViewParts {
             at,
             others,
+            held,
             header: views::Header {
                 time: moment.clock,
                 revision: self.revision,

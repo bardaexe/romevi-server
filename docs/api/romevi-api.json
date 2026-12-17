@@ -16039,7 +16039,7 @@
         "resource"
       ],
       "group": "Server",
-      "summary": "The server at a glance: name, address, server key, connections, players, resources",
+      "summary": "The server at a glance: name, address, server key, connections, players, bytes by lane, resources",
       "description": "",
       "usage": "status",
       "params": [],
