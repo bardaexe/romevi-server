@@ -39,17 +39,10 @@ impl Host {
     /// The setups and pictures that changed, queued for the games; the phone's hooks fired.
     /// Whether there was anything.
     pub(super) fn phone_outgoing(&mut self) -> bool {
-        let (defaults, problems) = phone::defaults(self.world.as_ref());
-        if self.phone_problems != problems {
-            for problem in &problems {
-                warn!("resource", "{problem}");
-            }
-            self.phone_problems = problems;
-        }
-        let world = self.world.clone();
+        let defaults = phone::defaults(self.world.as_ref());
         let (out, fired) = {
             let mut registry = phone::lock(&self.phones);
-            registry.flush(&defaults, |id| phone::on(world.as_ref(), id));
+            registry.flush(&defaults);
             (registry.take_out(), registry.take_fired())
         };
         let any = !out.is_empty() || !fired.is_empty();

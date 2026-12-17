@@ -33,18 +33,18 @@ pub(in crate::resources) fn on(world: Option<&Weak<Hub>>, id: u64) -> bool {
     })
 }
 
-/// The settings `phone_contacts` and `phone_apps` as they are now, and what of them does not
-/// hold.
-pub(in crate::resources) fn defaults(world: Option<&Weak<Hub>>) -> (Defaults, Vec<String>) {
+/// The stock apps' switches (`phone_contacts`, `phone_app_<app>`) as they are now.
+pub(in crate::resources) fn defaults(world: Option<&Weak<Hub>>) -> Defaults {
     let Some(hub) = world.and_then(Weak::upgrade) else {
-        return (Defaults::default(), Vec::new());
+        return Defaults::default();
     };
     let convars = hub.convars.read().ok();
-    let read = |name: &str| convars.as_ref().and_then(|c| c.get(name).cloned());
-    Defaults::read(
-        read("phone_contacts").as_deref(),
-        read("phone_apps").as_deref(),
-    )
+    Defaults::read(|name| {
+        convars
+            .as_ref()
+            .and_then(|c| c.get(name))
+            .and_then(|value| crate::config::switch(value))
+    })
 }
 
 /// `true`, or `false` and why.
@@ -200,7 +200,7 @@ fn stock_primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result
         table,
         "stockMode",
         |_, (player, word): (u64, String), c| {
-            let (defaults, _) = defaults(c.world.as_ref());
+            let defaults = defaults(c.world.as_ref());
             Ok(c.registry()
                 .stock_mode(player, &word, &defaults)
                 .map(Mode::word))

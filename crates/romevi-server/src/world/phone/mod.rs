@@ -13,8 +13,8 @@
 //! an app that player has and a row it shows ([`Registry::event`]), within
 //! [`phone::REPORTS_PER_SECOND`].
 //!
-//! The `phone` game system off (for the server or that player) sends an empty setup, keeps what
-//! the resources asked for, and refuses new apps with `'off'`; on again, it is all sent again.
+//! The `phone` game system off (for the server or that player) refuses new apps with `'off'`; the
+//! game, which is told its game systems, shows none of the setup until it is on again.
 //!
 //! Here: the settings and the words of refusal; `registry`: each phone and what resources ask
 //! of it; `reports`: what the games report; `stock`: the stock apps; `filling`, `parts`,
@@ -39,20 +39,32 @@ pub(crate) use reports::Fired;
 pub(crate) use stock::{Defaults, Mode, Part, StockChange};
 pub(crate) use stories::{Article, GalleryAlbum, Message, Thread};
 
-/// The settings of the stock apps for every player (`Defaults::read` checks their values).
+/// A stock app's switch: on unless server.cfg says otherwise.
+const fn switch(name: &'static str) -> crate::config::Setting {
+    crate::config::Setting::live(
+        name,
+        crate::config::Takes::Switch,
+        crate::config::Value::Switch(true),
+        module_path!(),
+    )
+}
+
+/// The switches of the stock apps for every player (`stock::Defaults::read` reads them).
 pub(crate) const SETTINGS: &[crate::config::Setting] = &[
-    crate::config::Setting::live(
-        "phone_contacts",
-        crate::config::Takes::Text,
-        crate::config::Value::Unset,
-        module_path!(),
-    ),
-    crate::config::Setting::live(
-        "phone_apps",
-        crate::config::Takes::Text,
-        crate::config::Value::Unset,
-        module_path!(),
-    ),
+    switch(stock::CONTACTS_SWITCH),
+    switch(stock::APP_SWITCHES[0].0),
+    switch(stock::APP_SWITCHES[1].0),
+    switch(stock::APP_SWITCHES[2].0),
+    switch(stock::APP_SWITCHES[3].0),
+    switch(stock::APP_SWITCHES[4].0),
+    switch(stock::APP_SWITCHES[5].0),
+    switch(stock::APP_SWITCHES[6].0),
+    switch(stock::APP_SWITCHES[7].0),
+    switch(stock::APP_SWITCHES[8].0),
+    switch(stock::APP_SWITCHES[9].0),
+    switch(stock::APP_SWITCHES[10].0),
+    switch(stock::APP_SWITCHES[11].0),
+    switch(stock::APP_SWITCHES[12].0),
 ];
 
 /// Why a resource's call was not carried out: the word its script gets.

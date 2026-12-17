@@ -31,11 +31,12 @@ fn rows(rows: &[&str]) -> AppSpec {
 fn registry() -> Registry {
     let mut registry = Registry::default();
     registry.joined(PLAYER);
+    registry.support(PLAYER, Support::ALL);
     registry
 }
 
 fn sent(registry: &mut Registry) -> Option<Setup> {
-    registry.flush(&Defaults::default(), |_| true);
+    registry.flush(&Defaults::default());
     registry
         .take_out()
         .into_iter()
@@ -81,11 +82,7 @@ fn an_app_is_sent_once_and_contacts_stays_taken_by_default() {
         sent(&mut registry).is_none(),
         "nothing changed: nothing is sent"
     );
-    // Off: an empty setup, and no new app.
-    registry.flush(&Defaults::default(), |_| false);
-    assert!(
-        matches!(&registry.take_out()[..], [(_, Order::Phone(setup))] if *setup == Setup::default())
-    );
+    // Off: no new app.
     assert_eq!(
         registry.add_app(false, PLAYER, "bank", rows(&["a", "b"])),
         Err(OFF)
@@ -255,7 +252,7 @@ fn pictures_are_checked_named_by_contents_and_sent_before_the_setup() {
     let mut spec = rows(&["a", "b"]);
     spec.icon = Some("icon".into());
     registry.add_app(true, PLAYER, "r", spec).unwrap();
-    registry.flush(&Defaults::default(), |_| true);
+    registry.flush(&Defaults::default());
     let out = registry.take_out();
     let (Order::PhonePicture(picture), Order::Phone(setup)) = (&out[0].1, &out[1].1) else {
         panic!("a picture, then the setup")
@@ -269,7 +266,13 @@ fn pictures_are_checked_named_by_contents_and_sent_before_the_setup() {
         .set_picture(true, PLAYER, "r", "icon", &png(64))
         .unwrap();
     registry.reconnected(PLAYER);
-    registry.flush(&Defaults::default(), |_| true);
+    registry.flush(&Defaults::default());
+    assert!(
+        registry.take_out().is_empty(),
+        "nothing before the game says what it can do"
+    );
+    registry.support(PLAYER, Support::ALL);
+    registry.flush(&Defaults::default());
     assert_eq!(registry.take_out().len(), 2);
     for side in 1..=phone::MAX_PICTURES as u32 {
         let _ = registry.set_picture(true, PLAYER, "r", &format!("p{side}"), &png(side));
@@ -282,10 +285,13 @@ fn pictures_are_checked_named_by_contents_and_sent_before_the_setup() {
 
 #[test]
 fn the_settings_and_resources_set_the_stock_apps() {
-    let (defaults, problems) =
-        Defaults::read(Some("shown"), Some("news=hidden,camera=taken,nope=x"));
-    assert_eq!(defaults.contacts, Mode::Taken, "shown counts as taken");
-    assert_eq!(problems.len(), 2);
+    let defaults = Defaults::read(|name| {
+        ["phone_app_news", "phone_contacts"]
+            .contains(&name)
+            .then_some(false)
+    });
+    assert_eq!(defaults.contacts, Mode::Hidden);
+    assert_eq!(defaults.apps.get("news"), Some(&Mode::Hidden));
     let mut registry = registry();
     registry
         .stock(PLAYER, "r", "news", StockChange::Mode(Some(Mode::Shown)))
@@ -305,15 +311,12 @@ fn the_settings_and_resources_set_the_stock_apps() {
         ),
         Err(UNSUPPORTED)
     );
-    registry.flush(&defaults, |_| true);
+    registry.flush(&defaults);
     let Some((_, Order::Phone(setup))) = registry.take_out().pop() else {
         panic!()
     };
-    assert_eq!(setup.hidden, Vec::<String>::new());
-    assert_eq!(
-        setup.taken,
-        vec!["contacts".to_owned(), "camera".to_owned()]
-    );
+    assert_eq!(setup.hidden, vec!["contacts".to_owned()]);
+    assert_eq!(setup.taken, Vec::<String>::new());
     assert_eq!(
         (setup.badges, setup.disabled),
         (vec!["taxi".to_owned()], vec!["camera".to_owned()])

@@ -96,6 +96,9 @@ fn report(state: &mut State, packet: ToServer) {
     }
 }
 
+/// The game system that turns the phone off (`phone` in `server.cfg`).
+const PHONE_SYSTEM: &str = "phone";
+
 /// Once a frame on the game's thread. `online`: the player has a seat on the server.
 pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
     let image = game.image();
@@ -107,8 +110,16 @@ pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
     if let Some(picture) = state.pictures.pop_front() {
         load(&picture);
     }
-    if state.wanted.is_some() && state.wanted != state.applied {
-        let setup = state.wanted.clone().unwrap_or_default();
+    // On a server, before its first setup, the empty one: the stock Contacts stays hidden. The
+    // `phone` game system off: none of the resources' apps until it is on again.
+    let wanted = match (&state.wanted, online) {
+        (Some(_), _) if switched_off() => Some(Setup::default()),
+        (Some(setup), _) => Some(setup.clone()),
+        (None, true) => Some(Setup::default()),
+        (None, false) => None,
+    };
+    if wanted.is_some() && wanted != state.applied {
+        let setup = wanted.unwrap_or_default();
         let game_setup = convert::setup(&setup, diagnostic::on());
         if let Err(error) = romevi_game::phone::apply(&game_setup) {
             tracing::warn!("phone: the resources' apps are not shown: {error}");
@@ -163,4 +174,10 @@ fn load(picture: &Picture) {
     if let Err(error) = romevi_game::phone::picture(&picture.name, &png) {
         tracing::warn!("phone: picture {} not loaded: {error}", picture.name);
     }
+}
+
+/// Whether the server switched the `phone` game system off for this game.
+fn switched_off() -> bool {
+    crate::platform::features::current()
+        .is_some_and(|features| features.systems.get(PHONE_SYSTEM) == Some(&false))
 }

@@ -165,9 +165,7 @@ impl Registry {
             }
             if let Some(replies) = &replies
                 && (replies.len() > super::stories::MAX_REPLIES
-                    || !replies
-                        .iter()
-                        .all(|r| super::parts::named(r, MAX_TEXT)))
+                    || !replies.iter().all(|r| super::parts::named(r, MAX_TEXT)))
             {
                 return Err(INVALID);
             }

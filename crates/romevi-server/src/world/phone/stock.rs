@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The stock apps on a player's phone: shown, taken or hidden (the server's settings
-//! `phone_contacts` and `phone_apps`, then what resources set for one player), their dot and
+//! The stock apps on a player's phone: shown, taken or hidden (the server's switches
+//! `phone_contacts` and `phone_app_<app>`, then what resources set for one player), their dot and
 //! whether they are greyed out; the parts the server fills in place of some (`parts`,
 //! `stories`); and the whole setup a game is sent.
 
@@ -11,6 +11,27 @@ use std::collections::BTreeMap;
 use romevi_session::phone::{self, App, CONTACTS, GALLERY, Icon, MAX_APPS, Screen, Setup, Target};
 
 use super::{INVALID, Phone, Refused, Registry, UNSUPPORTED};
+
+/// The switch of the stock Contacts app: on, its tile is taken (it opens nothing, or the
+/// server's contacts); off, it is hidden.
+pub(crate) const CONTACTS_SWITCH: &str = "phone_contacts";
+
+/// The switches of the other stock apps, and each one's word: off, the app is hidden.
+pub(crate) const APP_SWITCHES: [(&str, &str); 13] = [
+    ("phone_app_messages", "messages"),
+    ("phone_app_vehicles", "vehicles"),
+    ("phone_app_taxi", "taxi"),
+    ("phone_app_camera", "camera"),
+    ("phone_app_payments", "payments"),
+    ("phone_app_fitness", "fitness"),
+    ("phone_app_gallery", "gallery"),
+    ("phone_app_photos", "photos"),
+    ("phone_app_news", "news"),
+    ("phone_app_weather", "weather"),
+    ("phone_app_realestate", "realestate"),
+    ("phone_app_video", "video"),
+    ("phone_app_settings", "settings"),
+];
 
 /// What a stock app is on a phone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,13 +63,12 @@ impl Mode {
     }
 }
 
-/// The server's settings for the stock apps, for every player.
+/// The server's switches for the stock apps, for every player.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Defaults {
-    /// `phone_contacts`: `taken` unless set; `shown` counts as `taken` until the stock Contacts
-    /// is safe in free roam.
+    /// `phone_contacts`: taken when on (the stock Contacts is never shown), hidden when off.
     pub contacts: Mode,
-    /// `phone_apps`: the others, `shown` unless set.
+    /// The apps whose `phone_app_<app>` is off: hidden.
     pub apps: BTreeMap<String, Mode>,
 }
 
@@ -62,43 +82,18 @@ impl Default for Defaults {
 }
 
 impl Defaults {
-    /// The settings as server.cfg gives them: `phone_contacts` one mode, `phone_apps` a list of
-    /// `app=mode` with commas between (`news=hidden,payments=taken`). What does not hold is left
-    /// out and said in the second value.
-    pub(crate) fn read(contacts: Option<&str>, apps: Option<&str>) -> (Defaults, Vec<String>) {
-        let mut problems = Vec::new();
+    /// The switches as the server holds them now (`switch`: a switch's value, none when unset).
+    pub(crate) fn read(switch: impl Fn(&str) -> Option<bool>) -> Defaults {
         let mut defaults = Defaults::default();
-        match contacts.map(str::trim).filter(|w| !w.is_empty()).map(|w| (w, Mode::parse(w))) {
-            None | Some((_, Some(Mode::Taken))) => {}
-            Some((_, Some(Mode::Hidden))) => defaults.contacts = Mode::Hidden,
-            Some((_, Some(Mode::Shown))) => problems.push(
-                "phone_contacts shown is not available yet: the stock Contacts app can end the game in free roam; it stays taken".to_owned(),
-            ),
-            Some((word, None)) => problems.push(format!(
-                "phone_contacts must be taken or hidden, not '{word}'"
-            )),
+        if switch(CONTACTS_SWITCH) == Some(false) {
+            defaults.contacts = Mode::Hidden;
         }
-        for pair in apps
-            .unwrap_or_default()
-            .split(',')
-            .map(str::trim)
-            .filter(|p| !p.is_empty())
-        {
-            let parsed = pair.split_once('=').and_then(|(app, mode)| {
-                let app = app.trim();
-                let mode = Mode::parse(mode.trim())?;
-                (phone::is_stock(app) && app != CONTACTS).then(|| (app.to_owned(), mode))
-            });
-            match parsed {
-                Some((app, mode)) => {
-                    defaults.apps.insert(app, mode);
-                }
-                None => problems.push(format!(
-                    "phone_apps: '{pair}' is not app=shown|taken|hidden for a stock app other than contacts"
-                )),
+        for (name, word) in APP_SWITCHES {
+            if switch(name) == Some(false) {
+                defaults.apps.insert(word.to_owned(), Mode::Hidden);
             }
         }
-        (defaults, problems)
+        defaults
     }
 }
 

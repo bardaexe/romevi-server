@@ -236,11 +236,11 @@ PhoneNews:Method('Set', function(self, articles, newTitle)
     local out = {}
     for i, article in ipairs(list(where, 'articles', articles, MAX_ARTICLES)) do
         local what = 'article ' .. i
-        only('An article', article, { id = true, headline = true, source = true, text = true })
+        only('An article', article, { id = true, headline = true, byline = true, text = true })
         out[i] = {
             id = text(where, what .. '.id', article.id, MAX_ID, true),
             headline = text(where, what .. '.headline', article.headline, MAX_TEXT, true),
-            source = text(where, what .. '.source', article.source, MAX_TEXT, false) or '',
+            byline = text(where, what .. '.byline', article.byline, MAX_TEXT, false) or '',
             text = text(where, what .. '.text', article.text, MAX_MESSAGE, false) or '',
         }
     end

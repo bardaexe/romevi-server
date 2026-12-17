@@ -184,7 +184,7 @@ sides = ["server"]
 summary = "The server's News on one player's phone: `player.Phone.News`."
 description = """
 With articles, a News app of the server's takes the stock app's place, on the game's own list
-screen: the headlines, and an article's source and first 120 bytes of text. At most 32 articles.
+screen: the headlines, and an article's byline and first 120 bytes of text. At most 32 articles.
 """
 see = ["ref:hook/Phone.OnNewsOpened"]
 
@@ -379,7 +379,7 @@ summary = "One article of `player.Phone.News`."
 fields = [
   { name = "id", type = "string", doc = "1 to 64 bytes." },
   { name = "headline", type = "string", doc = "1 to 120 bytes." },
-  { name = "source", type = "string", optional = true, doc = "At most 120 bytes." },
+  { name = "byline", type = "string", optional = true, doc = "Who wrote it, at most 120 bytes." },
   { name = "text", type = "string", optional = true, doc = "At most 200 bytes." },
 ]
 

@@ -66,15 +66,15 @@ name it again. Setting a name again with other bytes makes a new picture.
 
 [`phone:SetApp(app, mode)`](ref:method/PlayerPhone:SetApp) makes a stock app `'shown'`,
 `'taken'` (its tile stays, but opening it opens nothing: `Phone.OnAppOpened` hears it, with the
-app's word) or `'hidden'`; `nil` gives it back to the server's
-[`phone_apps`](ref:setting/phone_apps) setting.
+app's word) or `'hidden'`; `nil` gives it back to the server's switch for it
+([`phone_app_news`](ref:setting/phone_app_news) and the others: off hides the app).
 [`phone:SetAppBadge`](ref:method/PlayerPhone:SetAppBadge) puts a dot on a stock tile and
 [`phone:SetAppEnabled`](ref:method/PlayerPhone:SetAppEnabled) greys one out. The words are
 `messages`, `vehicles`, `taxi`, `contacts`, `camera`, `payments`, `fitness`, `gallery`, `photos`,
 `news`, `weather`, `realestate`, `video` and `settings`.
 
 The stock Contacts app is off on ROME VI servers: it is taken (or hidden, with
-[`phone_contacts`](ref:setting/phone_contacts)), never shown as the game has it. A resource can
+[`phone_contacts off`](ref:setting/phone_contacts)), never shown as the game has it. A resource can
 give players contacts of its own (below).
 
 Some stock apps show the story's own content (Messages, Snapmatic, News, BuckMe, Real Estate,
@@ -122,7 +122,7 @@ phone in the player's hand when they are on foot.
 
 ## When the phone cannot
 
-[`phone:IsSupported()`](ref:method/PlayerPhone:IsSupported) says whether a player's phone takes a
+[`phone:CanAddApps()`](ref:method/PlayerPhone:CanAddApps) says whether a player's phone takes a
 resource's apps: `false, 'off'` while the `phone` game system is off for them (see
 [Game systems per player](game-systems.md)), `false, 'unsupported'` when their game's build does
 not have what the phone needs. Then the phone is the game's own, and the methods answer the same

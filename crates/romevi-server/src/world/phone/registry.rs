@@ -244,18 +244,19 @@ impl Registry {
         phone.state.map(phone::state_word)
     }
 
-    /// The setups and pictures that changed, for the games (`on`: the `phone` game system for a
-    /// player; `defaults`: the server's settings for the stock apps).
-    pub(crate) fn flush(&mut self, defaults: &Defaults, on: impl Fn(u64) -> bool) {
+    /// The setups and pictures that changed, for the games (`defaults`: the server's settings for
+    /// the stock apps). A game whose `phone` game system is off shows none of it until it is on;
+    /// a game that has not said what its phone can do yet is sent nothing.
+    pub(crate) fn flush(&mut self, defaults: &Defaults) {
         for (&player, phone) in &mut self.phones {
-            let setup = if on(player) {
-                for picture in phone.pictures.take_unsent() {
-                    self.out.push((player, Order::PhonePicture(picture)));
-                }
-                phone.setup(defaults)
-            } else {
-                Setup::default()
-            };
+            // A game is sent its phone once it said what its phone can do.
+            if phone.support.is_none() {
+                continue;
+            }
+            for picture in phone.pictures.take_unsent() {
+                self.out.push((player, Order::PhonePicture(picture)));
+            }
+            let setup = phone.setup(defaults);
             if phone.sent.as_ref() == Some(&setup) {
                 continue;
             }

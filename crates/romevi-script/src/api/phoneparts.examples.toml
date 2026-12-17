@@ -272,7 +272,7 @@ end)
 title = "Show the server's news to every player"
 lua = '''
 Player.OnSpawned(function(player)
-    player.Phone.News:Set({ { id = 'event', headline = 'Race tonight', source = 'Server' } })
+    player.Phone.News:Set({ { id = 'event', headline = 'Race tonight', byline = 'Server' } })
 end)
 '''
 
@@ -282,7 +282,7 @@ lua = '''
 Player.OnSpawned(function(player)
     player.Phone.News:Set({
         { id = 'rules', headline = 'Read the rules', text = 'Be kind to each other.' },
-        { id = 'race', headline = 'Race tonight', source = 'Events' },
+        { id = 'race', headline = 'Race tonight', byline = 'Events' },
     }, 'Server news')
 end)
 '''

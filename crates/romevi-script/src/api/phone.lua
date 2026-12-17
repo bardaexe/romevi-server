@@ -117,8 +117,8 @@ api.PhonePlayerId = id
 
 PlayerPhone:Property('Player', function(self) return api.Data(self).player end)
 
-PlayerPhone:Method('IsSupported', function(self)
-    return done(phone('phone:IsSupported').supported(id(self)))
+PlayerPhone:Method('CanAddApps', function(self)
+    return done(phone('phone:CanAddApps').supported(id(self)))
 end)
 
 PlayerPhone:Method('GetState', function(self)

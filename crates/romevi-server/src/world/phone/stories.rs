@@ -268,7 +268,7 @@ const MAX_LIST_ROWS: usize = romevi_session::phone::MAX_LIST;
 pub(crate) struct Article {
     pub id: String,
     pub headline: String,
-    pub source: String,
+    pub byline: String,
     pub text: String,
 }
 
@@ -300,7 +300,7 @@ impl News {
         let ok = |a: &Article| {
             named(&a.id, MAX_ID)
                 && named(&a.headline, MAX_TEXT)
-                && a.source.len() <= MAX_TEXT
+                && a.byline.len() <= MAX_TEXT
                 && a.text.len() <= MAX_MESSAGE
         };
         if !articles.iter().all(ok) {
@@ -321,7 +321,7 @@ impl News {
             };
             return screen(
                 &article.headline,
-                &article.source,
+                &article.byline,
                 &[body, BACK],
                 Vec::new(),
             );

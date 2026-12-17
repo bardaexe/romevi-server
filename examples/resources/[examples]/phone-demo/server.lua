@@ -41,7 +41,7 @@ Player.OnSpawned(function(player)
     phone.Messages:Push('office', { from = 'them', text = 'Welcome to the demo. Open me and reply.' })
     phone.Messages:SetReplies('office', { 'Thanks', 'Call me' })
     phone.News:Set({
-        { id = 'welcome', headline = 'The phone is the server\'s', source = 'Demo', text = 'Every row here came from a resource.' },
+        { id = 'welcome', headline = 'The phone is the server\'s', byline = 'Demo', text = 'Every row here came from a resource.' },
     })
 end)
 

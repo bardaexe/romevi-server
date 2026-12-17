@@ -144,12 +144,12 @@ Player.OnSpawned(function(player)
 end)
 '''
 
-[["ref:method/PlayerPhone:IsSupported"]]
+[["ref:method/PlayerPhone:CanAddApps"]]
 title = "Say whether a player's phone takes apps"
 lua = '''
 Command.Register('phone', function(player)
     if not player then return end
-    print(player.Phone:IsSupported())
+    print(player.Phone:CanAddApps())
 end)
 '''
 

@@ -136,7 +136,7 @@ The stock Contacts app is never shown as the game has it (it can end the game in
 taken unless the server's `phone_contacts` hides it, and a resource can give players a Contacts of
 its own with `player.Phone.Contacts`.
 """
-see = ["ref:class/Phone", "ref:setting/phone_apps", "ref:setting/phone_contacts"]
+see = ["ref:class/Phone", "ref:setting/phone_contacts", "ref:setting/phone_app_news"]
 
 [[class.property]]
 name = "Player"
@@ -174,7 +174,7 @@ type = "PhoneCamera"
 summary = "The phone's camera."
 
 [[class.method]]
-name = "IsSupported"
+name = "CanAddApps"
 summary = "Whether resources can put apps in this player's phone."
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "off", "unsupported"]
@@ -228,8 +228,9 @@ reasons = ["gone", "off", "unsupported", "limit", "not-png", "too-large"]
 
 [[class.method]]
 name = "SetApp"
-summary = "Shows, takes or hides a stock app on this phone; nil gives it back to the server's setting."
+summary = "Shows, takes or hides a stock app on this phone; nil gives it back to the server's switch."
 description = """
+The server's switches (`phone_contacts`, `phone_app_news` and the others) hide an app when off.
 `'taken'` keeps the tile, but opening it opens nothing: `Phone.OnAppOpened` hears it. Contacts
 cannot be `'shown'` (`false, 'unsupported'`).
 """

@@ -84,7 +84,6 @@ impl Host {
             ui,
             ui_maintained: None,
             phones,
-            phone_problems: Vec::new(),
             connections: BTreeMap::new(),
             answers: BTreeMap::new(),
             #[cfg(test)]

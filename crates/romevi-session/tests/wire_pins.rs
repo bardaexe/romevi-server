@@ -423,20 +423,6 @@ fn to_server() -> Vec<ToServer> {
         ToServer::PhoneState { state: 9 },
         ToServer::PhoneEvent(romevi_session::phone::Event {
             kind: romevi_session::phone::Kind::Selected,
-            app: romevi_session::phone::Target::App(1),
-            row: 1,
-            list: true,
-            album: None,
-        }),
-        ToServer::PhoneEvent(romevi_session::phone::Event {
-            kind: romevi_session::phone::Kind::Opened,
-            app: romevi_session::phone::Target::Stock("camera".into()),
-            row: 0,
-            list: false,
-            album: None,
-        }),
-        ToServer::PhoneEvent(romevi_session::phone::Event {
-            kind: romevi_session::phone::Kind::Selected,
             app: romevi_session::phone::Target::App(2),
             row: 4,
             list: false,
