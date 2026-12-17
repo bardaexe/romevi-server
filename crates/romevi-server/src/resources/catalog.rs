@@ -7,7 +7,7 @@ use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedRes
 mod files;
 mod index;
 
-use files::{Folders, Source, load_ui};
+use files::{Folders, Source, load_page};
 pub(super) use index::Index;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -388,7 +388,7 @@ fn read_listed(
     let ui = match &manifest.ui_page {
         Some(page) => {
             let scripts: BTreeSet<&String> = manifest.scripts.iter().collect();
-            Some(load_ui(
+            Some(load_page(
                 source,
                 page,
                 &manifest.ui_files,

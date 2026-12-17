@@ -141,7 +141,7 @@ impl Source<'_> {
 }
 
 /// The page of a resource: `page` and everything `patterns` (its `files`) name.
-pub(super) fn load_ui(
+pub(super) fn load_page(
     source: &Source,
     page: &str,
     patterns: &[String],

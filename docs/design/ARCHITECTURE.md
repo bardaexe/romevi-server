@@ -766,3 +766,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-session/src/resource/ui.rs` (`MAX_PATH`, `check_path`, `mime`, `glob`, `is_glob`) | `romevi-session/src/nui/paths.rs` |
 | `romevi-session/src/resource/ui.rs` (`MAX_LABEL`, `MAX_HOST`, `HTTPS_PORT`, `check_site`, `site_allows`) | `romevi-session/src/nui/sites.rs` |
 | `romevi-session/src/resource/ui.rs` (tests) | `romevi-session/src/nui/tests.rs` |
+| `romevi-server/src/resources/catalog/files.rs` (`load_ui`) | the same file, `load_page` (crate-private) |
