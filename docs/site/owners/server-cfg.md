@@ -335,6 +335,26 @@ folder when moving the server.
   balance your server has; money the game takes and moves between cash and bank still counts.
   Players' games do not report money of their own yet, so for now this setting changes nothing.
 
+## Updates
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set sv_autoupdate on\|off`](ref:setting/sv_autoupdate) | Install newer builds by itself; off, only name them in the log | off | start only |
+| [`set sv_updatechannel name`](ref:setting/sv_updatechannel) | The channel whose builds count: `release`, `beta` or `alpha` | `release` | start only |
+| [`set sv_autoupdate_restart on\|off`](ref:setting/sv_autoupdate_restart) | Restart into an installed build as soon as no player is on | off | start only |
+
+```cfg
+set sv_autoupdate on
+set sv_autoupdate_restart on
+```
+
+The server looks for a newer build of its channel at start and every six hours. With
+`sv_autoupdate off` it only says so in its log. With it on, it downloads the build, checks it
+and keeps it ready; the next start puts it in place, and with `sv_autoupdate_restart on` the
+server restarts into it by itself once nobody is playing. Your `server.cfg`,
+`permissions.cfg`, `resources` and `db` are never touched. In Docker, the image is updated
+instead. See [Updating](updating.md#automatic-updates).
+
 ## Logging
 
 | Command | What it does | Default | Console |
@@ -346,8 +366,9 @@ set verbosity debug
 ```
 
 On the console, `verbosity debug resource` raises one topic only, and `verbosity default
-resource` puts it back. The topics are `server`, `portal`, `player`, `admin`, `resource`,
-`script`, `hook`, `event`, `command`, `setting` and `money`. See [The console](console.md).
+resource` puts it back. The topics are `server`, `portal`, `update`, `player`, `admin`,
+`resource`, `script`, `hook`, `event`, `command`, `setting` and `money`. See
+[The console](console.md).
 
 ## Resources and permissions
 
@@ -426,6 +447,10 @@ set vehicle_abandon_seconds 600
 # Money
 set money_start_cash 500
 set money_start_bank 0
+
+# Updates
+set sv_autoupdate on
+set sv_autoupdate_restart on
 
 # Logging
 set verbosity info

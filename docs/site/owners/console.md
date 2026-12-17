@@ -93,8 +93,8 @@ romevi › verbosity debug resource     # only the resource topic at debug
 romevi › verbosity default resource   # put that topic back
 ```
 
-The topics are `server`, `portal`, `player`, `admin`, `resource`, `script`, `hook`, `event`,
-`command`, `setting` and `money`. `set verbosity debug` in `server.cfg` sets the level at start.
+The topics are `server`, `portal`, `update`, `player`, `admin`, `resource`, `script`, `hook`,
+`event`, `command`, `setting` and `money`. `set verbosity debug` in `server.cfg` sets the level at start.
 
 ## Money
 
