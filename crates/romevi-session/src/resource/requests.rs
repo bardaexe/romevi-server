@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What a player's game asks of the server's resources on the control stream: which run
-//! (`RESOURCES`) and the framework's own events (`EVENT`). Their pages' files come on the files
-//! stream ([`crate::files`]).
+//! (`RESOURCES`). Their pages' files come on the files stream ([`crate::files`]).
 use super::*;
 use crate::parse_field;
 

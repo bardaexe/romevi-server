@@ -121,14 +121,14 @@ impl Drop for Listener {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::{packet, resource};
+    use romevi_session::{Order, order, packet};
 
     #[test]
     fn what_the_server_pushes_arrives_in_order_until_the_stream_ends() {
         let (ours, theirs) = crate::memory::pipe();
         let close = ours.closer();
-        let event = resource::Event::new("pong", vec![7.into()]).unwrap();
-        let token = event.token().unwrap();
+        let armour = packet::ToClient::Order(Order::Armour(order::Armour { amount: 7 }));
+        let order = armour.encode().unwrap();
         let packet = packet::ToClient::NuiMessage {
             resource: "hud".into(),
             data: serde_json::json!({"show": true}),
@@ -139,7 +139,9 @@ mod tests {
             let mut wire = Wire::over(theirs).unwrap();
             assert_eq!(wire.read().unwrap(), format!("LISTEN {VERSION}"));
             wire.write("LISTENING").unwrap();
-            wire.write(&format!("EVENTS {token} {token}")).unwrap();
+            let both = [order.as_slice(), b"\n", order.as_slice()].concat();
+            wire.write_with_bytes(&format!("DATA {}", both.len()), &both)
+                .unwrap();
             wire.write_with_bytes(&format!("DATA {}", packet.len()), &packet)
                 .unwrap();
             wire.write("ERROR kicked").unwrap();
@@ -147,7 +149,7 @@ mod tests {
         let listener = Listener::over(Wire::over(ours).unwrap(), close).unwrap();
         let second = Duration::from_secs(5);
         match listener.wait(second) {
-            Some(Pushed::Events(events)) => assert_eq!(events, vec![event.clone(), event]),
+            Some(Pushed::Packets(packets)) => assert_eq!(packets, vec![armour.clone(), armour]),
             other => panic!("{other:?}"),
         }
         match listener.wait(second) {

@@ -4,8 +4,21 @@
 //! What each order carries. A player or an entity the wire may leave out is its id, 0 for none;
 //! the game checks every value before it acts on it.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
+
+/// A map keyed by hashes, read from JSON's text keys: a packet is read through serde's buffer
+/// (its tag comes first), which leaves a key text, so each is read as a number here.
+fn hash_keys<'de, D: Deserializer<'de>>(reader: D) -> Result<BTreeMap<u32, String>, D::Error> {
+    BTreeMap::<String, String>::deserialize(reader)?
+        .into_iter()
+        .map(|(key, name)| {
+            key.parse()
+                .map(|hash| (hash, name))
+                .map_err(serde::de::Error::custom)
+        })
+        .collect()
+}
 
 /// Put the player at `x`, `y`, `z` facing `heading` (radians), then answer with `token`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -177,6 +190,7 @@ pub struct SeatOrder {
 /// `(relation, group, other)`: 0 companion to 5 hate.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Relationships {
+    #[serde(deserialize_with = "hash_keys")]
     pub groups: BTreeMap<u32, String>,
     pub relations: Vec<(u8, u32, u32)>,
 }

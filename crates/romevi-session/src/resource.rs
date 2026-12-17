@@ -15,8 +15,8 @@ pub mod ui;
 pub const MAX_PAYLOAD: usize = 4096;
 /// The most events the server queues for one player; a full queue drops its oldest.
 pub const MAX_PENDING: usize = 32;
-/// The most `EVENT` requests one player may make in any one second.
-pub const MAX_EVENTS_PER_SECOND: usize = 20;
+/// The most answers to spawns (`spawned`) one player's game may send in any one second.
+pub const MAX_ANSWERS_PER_SECOND: usize = 20;
 /// The most a resource's script or data file may weigh.
 pub const MAX_FILE: usize = 1024 * 1024;
 /// The most resources a server starts.
@@ -199,8 +199,8 @@ pub fn decode(text: &str) -> Result<Vec<u8>, Error> {
     STANDARD.decode(text).map_err(|_| Error::BadFrame)
 }
 
-/// One of the framework's events: a name and its arguments. As JSON it is
-/// `{"name": ..., "args": [...]}`; other keys are ignored when one is read.
+/// One of the server's events for the resources' hooks: a name and its arguments. As JSON it
+/// is `{"name": ..., "args": [...]}`; other keys are ignored when one is read.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Event {
     pub name: String,
@@ -232,41 +232,6 @@ impl Event {
             return Err(Error::BadFrame);
         }
         Ok(())
-    }
-
-    /// The event as one word of the push stream's `EVENTS` frame: base64 of its JSON.
-    pub fn token(&self) -> Result<String, Error> {
-        self.check()?;
-        Ok(encode(&json(self)?))
-    }
-
-    /// An event from a word [`Event::token`] wrote.
-    pub fn parse(token: &str) -> Result<Self, Error> {
-        let event: Self = serde_json::from_slice(&decode(token)?).map_err(|_| Error::BadFrame)?;
-        event.check()?;
-        Ok(event)
-    }
-
-    /// The control-stream request that sends this event to the server:
-    /// `EVENT <name> <base64 of the arguments' JSON>`.
-    pub fn request(&self) -> Result<String, Error> {
-        self.check()?;
-        Ok(format!(
-            "EVENT {} {}",
-            self.name,
-            encode(&json(&self.args)?)
-        ))
-    }
-
-    /// The event an `EVENT <name> <payload>` request sends.
-    pub fn from_request(name: &str, payload: &str) -> Result<Self, Error> {
-        let bytes = decode(payload)?;
-        if bytes.len() > MAX_PAYLOAD {
-            return Err(Error::BadFrame);
-        }
-        let args: Vec<serde_json::Value> =
-            serde_json::from_slice(&bytes).map_err(|_| Error::BadFrame)?;
-        Self::new(name, args)
     }
 }
 
@@ -326,12 +291,6 @@ mod tests {
             assert!(matches!(validate_name(bad), Err(Error::BadFrame)), "{bad}");
         }
 
-        let event = Event::new(
-            "romevi:spawned",
-            vec![serde_json::json!({"x": 1}), 2.into()],
-        )
-        .unwrap();
-        assert_eq!(Event::parse(&event.token().unwrap()).unwrap(), event);
         let big = serde_json::Value::String("x".repeat(MAX_PAYLOAD));
         assert!(Event::new("big", vec![big]).is_err());
         // Exactly at the bound: `["` and `"]` around the text.
@@ -340,15 +299,6 @@ mod tests {
         for name in ["", "two words", "a/b", &"n".repeat(129)] {
             assert!(Event::new(name, vec![]).is_err(), "{name}");
         }
-        assert!(Event::from_request("x", &encode(b"{}")).is_err());
-        assert!(Event::from_request("x", "not base64!").is_err());
-        let request = event.request().unwrap();
-        let payload = request.strip_prefix("EVENT romevi:spawned ").unwrap();
-        assert_eq!(
-            Event::from_request("romevi:spawned", payload).unwrap(),
-            event
-        );
-        assert!(Event::parse("e30=").is_err());
 
         assert!(validate_hash(&"ab".repeat(32)).is_ok());
         assert!(validate_hash(&"AB".repeat(32)).is_err());

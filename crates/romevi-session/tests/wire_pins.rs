@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Pins of the protocol's bytes (refactor stage S0): one sample of every packet both ways, a
-//! sync and a view, in full and as deltas, a datagram, the named events this crate builds and
-//! the control-frame words it formats or reads, written to
+//! sync and a view, in full and as deltas, a datagram, every order of the server's, and the
+//! control-frame words it formats or reads, written to
 //! `docs/design/refactor/pins/wire.txt` (`name<TAB>value`, one a line; binary as hex).
 //!
 //! A change here is a change of the protocol. When one is meant, write the file again and
@@ -27,11 +27,10 @@ use romevi_session::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
         Report, Role, Task,
     },
-    features::{self, Features},
+    order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
     parse_snapshot,
-    resource::{self, Event, ui::UiIndex},
-    shared_world::Environment,
+    resource::{self, ui::UiIndex},
     state::{self, Packed, Seen, Sync, View},
     ui,
 };
@@ -39,6 +38,9 @@ use serde_json::json;
 
 mod common;
 use common::{Pins, golden};
+#[path = "wire_pins/orders.rs"]
+mod orders;
+use orders::orders;
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -69,6 +71,7 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiNotice { .. } => "ui_notice",
         ToClient::UiNoticeClear { .. } => "ui_notice_clear",
         ToClient::UiObjective { .. } => "ui_objective",
+        ToClient::Order(_) => "order",
     }
 }
 
@@ -100,6 +103,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiMenuClosed { .. } => "ui_menu_closed",
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
+        ToServer::Spawned(_) => "spawned",
     }
 }
 
@@ -406,6 +410,9 @@ fn to_server() -> Vec<ToServer> {
             notices: false,
             objective: true,
         }),
+        ToServer::Spawned(order::Spawned {
+            token: "ab".repeat(16),
+        }),
     ]
 }
 
@@ -444,6 +451,16 @@ fn pin_packets(pins: &mut Pins) {
             format!("packet.to_client.{}", to_client_name(&packet)),
             text,
         );
+    }
+    for order in orders() {
+        let packet = ToClient::Order(order);
+        let bytes = packet.encode().unwrap();
+        assert_eq!(ToClient::decode(&bytes).unwrap(), packet);
+        let ToClient::Order(order) = &packet else {
+            unreachable!()
+        };
+        let text = String::from_utf8(bytes).unwrap();
+        pins.text(format!("packet.to_client.order.{}", order.name()), text);
     }
     for packet in to_server() {
         let bytes = packet.encode().unwrap();
@@ -723,59 +740,7 @@ fn pin_datagrams(pins: &mut Pins, sync: &[u8]) {
     pins.bytes("datagram.answer_part", &bytes);
 }
 
-// ---- Events and control frames ----
-
-fn pin_events(pins: &mut Pins) {
-    let spawned = Event::new("romevi:spawned", vec![json!(1), json!("hud")]).unwrap();
-    let token = spawned.token().unwrap();
-    assert_eq!(Event::parse(&token).unwrap(), spawned);
-    pins.text("event.token.romevi:spawned", token);
-    let request = spawned.request().unwrap();
-    let (name, payload) = request
-        .strip_prefix("EVENT ")
-        .and_then(|rest| rest.split_once(' '))
-        .unwrap();
-    assert_eq!(Event::from_request(name, payload).unwrap(), spawned);
-    pins.text("control.event", request);
-
-    let world = Environment {
-        schema: 2,
-        id: "0123456789abcdef0123456789abcdef".into(),
-        seconds: 43_200,
-        weather: 669_657_108,
-        revision: 7,
-        crowd: 1.0,
-        traffic: 0.5,
-        telemetry: true,
-        bucket: 2,
-        frozen: true,
-    };
-    let event = Event::new("romevi:world", vec![serde_json::to_value(&world).unwrap()]).unwrap();
-    assert_eq!(Environment::parse(&event.args[0]).unwrap(), world);
-    pins.text("event.romevi:world", serde_json::to_string(&event).unwrap());
-    pins.text("event.token.romevi:world", event.token().unwrap());
-
-    let features = Features {
-        schema: features::SCHEMA,
-        revision: 3,
-        map_revealed: true,
-        map_idle_entry: false,
-        places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
-        activities: true,
-        world_events: false,
-    };
-    let event = Event::new(
-        features::EVENT,
-        vec![serde_json::to_value(&features).unwrap()],
-    )
-    .unwrap();
-    assert_eq!(Features::parse(&event.args[0]).unwrap(), features);
-    pins.text(
-        "event.romevi:features",
-        serde_json::to_string(&event).unwrap(),
-    );
-    pins.text("event.token.romevi:features", event.token().unwrap());
-}
+// ---- Control frames ----
 
 fn pin_control(pins: &mut Pins) {
     pins.text("protocol.version", VERSION);
@@ -867,7 +832,6 @@ fn the_protocol_s_bytes_are_as_pinned() {
     pin_packets(&mut pins);
     let sync = pin_state(&mut pins);
     pin_datagrams(&mut pins, &sync);
-    pin_events(&mut pins);
     pin_control(&mut pins);
     golden(GOLDEN, WRITE, &pins.render());
 }

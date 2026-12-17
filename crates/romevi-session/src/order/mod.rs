@@ -4,16 +4,14 @@
 //! The server's orders to a player's game, and the game's answer: one definition for both sides.
 //!
 //! The server builds an [`Order`] wherever a rule decides one; the game matches on it. Each
-//! variant carries a body of its own ([`bodies`]), the same fields both sides read. Today an
-//! order travels on the push stream as a named event ([`Order::to_event`], read back with
-//! [`Order::from_event`]), with the names and JSON the protocol has always used. The game's one
-//! answer, that it carried out a spawn, is [`Spawned`].
+//! variant carries a body of its own ([`bodies`]), the same fields both sides read. An order
+//! travels on the push stream as the packet `ToClient::Order` (`{"t":"order","order":"spawn",
+//! ...}`: its name and its body's fields). The game's one answer, that it carried out a spawn, is
+//! the packet `ToServer::Spawned` ([`Spawned`]).
 //!
-//! Script-facing events are not orders: what the server tells the resources' hooks, and the
-//! names of the framework's in-game functions, stay events.
+//! What the server tells the resources' hooks is no order: those stay the server's own events.
 
 mod bodies;
-mod event;
 #[cfg(test)]
 mod tests;
 
@@ -25,9 +23,11 @@ pub use bodies::{
 
 use crate::features::Features;
 use crate::shared_world::Environment;
+use serde::{Deserialize, Serialize};
 
-/// An order from the server to a player's game.
-#[derive(Clone, Debug, PartialEq)]
+/// An order from the server to a player's game, named on the wire by its constant below.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "order", rename_all = "camelCase")]
 pub enum Order {
     /// The world's clock, weather, population and telemetry for the player's routing bucket:
     /// when the push stream opens, every minute, and when they change.
@@ -75,50 +75,48 @@ pub enum Order {
     Appearances(Appearances),
 }
 
-/// `romevi:world`.
-pub const WORLD: &str = crate::shared_world::WORLD;
-/// `romevi:features`.
-pub const FEATURES: &str = crate::features::EVENT;
-/// `romevi:spawn`.
-pub const SPAWN: &str = "romevi:spawn";
-/// `romevi:playerSpawned`: the same name is what the server tells the resources of a spawn.
-pub const SPAWN_TAKEN: &str = "romevi:playerSpawned";
-/// `romevi:teleport`.
-pub const TELEPORT: &str = "romevi:teleport";
-/// `romevi:giveWeapon`.
-pub const GIVE_WEAPON: &str = "romevi:giveWeapon";
-/// `romevi:armour`.
-pub const ARMOUR: &str = "romevi:armour";
-/// `romevi:damage`.
-pub const DAMAGE: &str = "romevi:damage";
-/// `romevi:refused`.
-pub const REFUSED: &str = "romevi:refused";
-/// `romevi:explosion`: the same name is what the server tells the resources of one.
-pub const EXPLOSION: &str = "romevi:explosion";
-/// `romevi:projectile`: the same name is what the server tells the resources of one.
-pub const PROJECTILE: &str = "romevi:projectile";
-/// `romevi:fire`: the same name is what the server tells the resources of one.
-pub const FIRE: &str = "romevi:fire";
-/// `romevi:blastRefused`.
-pub const BLAST_REFUSED: &str = "romevi:blastRefused";
-/// `romevi:proposal`.
-pub const PROPOSAL: &str = "romevi:proposal";
-/// `romevi:seat`.
-pub const SEAT: &str = "romevi:seat";
-/// `romevi:seatOrder`.
-pub const SEAT_ORDER: &str = "romevi:seatOrder";
-/// `romevi:relationships`.
-pub const RELATIONSHIPS: &str = "romevi:relationships";
-/// `romevi:pickup`.
-pub const PICKUP: &str = "romevi:pickup";
-/// `romevi:streets`.
-pub const STREETS: &str = "romevi:streets";
-/// `romevi:street`.
-pub const STREET_ANSWER: &str = "romevi:street";
-/// `romevi:appearance`.
-pub const APPEARANCES: &str = "romevi:appearance";
-/// `romevi:spawned`: the game's answer to a spawn.
-pub const SPAWNED: &str = "romevi:spawned";
+/// [`Order::World`]'s name.
+pub const WORLD: &str = "world";
+/// [`Order::Features`]'s name.
+pub const FEATURES: &str = "features";
+/// [`Order::Spawn`]'s name.
+pub const SPAWN: &str = "spawn";
+/// [`Order::SpawnTaken`]'s name.
+pub const SPAWN_TAKEN: &str = "spawnTaken";
+/// [`Order::Teleport`]'s name.
+pub const TELEPORT: &str = "teleport";
+/// [`Order::GiveWeapon`]'s name.
+pub const GIVE_WEAPON: &str = "giveWeapon";
+/// [`Order::Armour`]'s name.
+pub const ARMOUR: &str = "armour";
+/// [`Order::Damage`]'s name.
+pub const DAMAGE: &str = "damage";
+/// [`Order::Refused`]'s name.
+pub const REFUSED: &str = "refused";
+/// [`Order::Explosion`]'s name.
+pub const EXPLOSION: &str = "explosion";
+/// [`Order::Projectile`]'s name.
+pub const PROJECTILE: &str = "projectile";
+/// [`Order::Fire`]'s name.
+pub const FIRE: &str = "fire";
+/// [`Order::BlastRefused`]'s name.
+pub const BLAST_REFUSED: &str = "blastRefused";
+/// [`Order::Proposal`]'s name.
+pub const PROPOSAL: &str = "proposal";
+/// [`Order::Seat`]'s name.
+pub const SEAT: &str = "seat";
+/// [`Order::SeatOrder`]'s name.
+pub const SEAT_ORDER: &str = "seatOrder";
+/// [`Order::Relationships`]'s name.
+pub const RELATIONSHIPS: &str = "relationships";
+/// [`Order::Pickup`]'s name.
+pub const PICKUP: &str = "pickup";
+/// [`Order::Streets`]'s name.
+pub const STREETS: &str = "streets";
+/// [`Order::StreetAnswer`]'s name.
+pub const STREET_ANSWER: &str = "streetAnswer";
+/// [`Order::Appearances`]'s name.
+pub const APPEARANCES: &str = "appearances";
 
 /// Every order's name, in the order of [`Order`]'s variants.
 pub const NAMES: [&str; 21] = [
@@ -146,7 +144,7 @@ pub const NAMES: [&str; 21] = [
 ];
 
 impl Order {
-    /// The order's name, as its event is named.
+    /// The order's name, as the wire names it.
     pub fn name(&self) -> &'static str {
         match self {
             Self::World(_) => WORLD,

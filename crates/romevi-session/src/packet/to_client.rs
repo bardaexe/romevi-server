@@ -116,6 +116,9 @@ pub enum ToClient {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kind: Option<String>,
     },
+    /// An order of the server's ([`crate::order`]): its name (`order`) and its fields.
+    #[serde(rename = "order")]
+    Order(crate::Order),
     /// The objective line (`player:SetObjective`); none clears it.
     #[serde(rename = "ui.objective")]
     UiObjective {

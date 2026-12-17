@@ -2,19 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What exists in this game, as the server's owner set it: the map (fog, the game's own idle
-//! entry), each place type, the game's activities and its street events. It arrives as the event
-//! `romevi:features` (schema 1) with `romevi:world`: when the push stream opens, every minute and
-//! when a setting changes.
+//! entry), each place type, the game's activities and its street events. It arrives as the order
+//! `features` ([`crate::Order::Features`], schema 1) with the world's: when the push stream
+//! opens, every minute and when a setting changes.
 //!
-//! Read tolerantly, so a later server can add to it without a new schema: fields this game does
-//! not know are ignored, and so are place types it does not know; a place type the server does
-//! not name is off. The types of the fields it knows are strict.
+//! Only a server of the same protocol sends it, so every field is there and of its type. Place
+//! types this game does not know are kept and ignored; a place type the server does not name is
+//! off.
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// The event's name.
-pub const EVENT: &str = "romevi:features";
 /// The schema this game reads.
 pub const SCHEMA: u32 = 1;
 /// The most place types one message names, and the longest name.
@@ -31,19 +29,16 @@ pub struct Features {
     /// The game's own "Explore Leonida" entry is left on the map.
     pub map_idle_entry: bool,
     /// Each place type by its setting's name (`gun_shops`, `banks`, ...): on or off.
-    #[serde(default)]
     pub places: BTreeMap<String, bool>,
     /// The game's activities (gym, golf, races, ...).
-    #[serde(default)]
     pub activities: bool,
     /// The game's random street events.
-    #[serde(default)]
     pub world_events: bool,
 }
 
 impl Features {
-    /// Read the event's argument. Fields and place types this game does not know are ignored;
-    /// the ones it knows must have their types, and the schema must be [`SCHEMA`].
+    /// Read the order's fields: every one must be there with its type, and the schema must be
+    /// [`SCHEMA`]. Place types this game does not know are kept.
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
         Self::deserialize(value)
             .map_err(|_| Error::BadFrame)?
@@ -106,18 +101,16 @@ mod tests {
     }
 
     #[test]
-    fn unknown_fields_and_places_are_ignored() {
-        let mut later = good();
-        later["weatherMachine"] = json!({"on": true});
-        later["places"]["space_stations"] = json!(true);
-        let features = Features::parse(&later).unwrap();
+    fn unknown_places_are_kept_and_every_field_is_needed() {
+        let mut more = good();
+        more["places"]["space_stations"] = json!(true);
+        let features = Features::parse(&more).unwrap();
         assert!(features.place("gun_shops"));
         // Kept, but nothing in this game asks for it.
         assert!(features.place("space_stations"));
-        // Without places, activities or world events: all off.
+        // Without places, activities or world events: not this protocol's features.
         let bare = json!({"schema": 1, "revision": 1, "mapRevealed": false, "mapIdleEntry": true});
-        let features = Features::parse(&bare).unwrap();
-        assert!(features.places.is_empty() && !features.activities && !features.world_events);
+        assert!(Features::parse(&bare).is_err());
     }
 
     #[test]

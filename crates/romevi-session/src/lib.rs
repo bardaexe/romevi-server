@@ -42,10 +42,11 @@ pub mod state;
 ///   the same error.
 /// - `INSPECT 17 <key>` (on a stream of its own): read the roster without taking a seat.
 /// - `RESOURCES`, answered `RESOURCES <count>` and `<name>:<version>` for each running
-///   resource (its version is the hash of its page), and `EVENT romevi:spawned <args>`,
-///   answered `OK`: the game is in the world after a spawn. A resource's scripts stay on the
-///   server; what a game gets of a resource is its page.
-/// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
+///   resource (its version is the hash of its page). A resource's scripts stay on the server;
+///   what a game gets of a resource is its page.
+/// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`;
+///   among them the game's answer to a spawn (`spawned`, [`order::Spawned`]): the game is in
+///   the world.
 ///
 /// The pages' files come on a stream of their own, the files stream (`romevi_link::Connection::files`):
 /// `FILES 17` (the seat is the connection's), answered `FILES`, and then, one request at a time:
@@ -66,9 +67,9 @@ pub mod state;
 ///
 /// What the server sends a player on its own comes on a second stream, the push stream
 /// (`romevi_link::Connection::listen`): `LISTEN 17` (the seat is the connection's), answered `LISTENING`,
-/// and then, as soon as each is ready, `EVENTS <token>...` (resource events, oldest first, as
-/// [`resource::Event::token`] writes them) and `DATA <length>` followed by packets
-/// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes). A stream ends when
+/// and then, as soon as each is ready, `DATA <length>` followed by packets
+/// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes): the server's orders
+/// ([`order::Order`], the packet `order`) among them. A stream ends when
 /// its seat is taken back on another connection. A server or client of another version answers
 /// `ERROR version`, and the client never falls back.
 ///
@@ -128,9 +129,13 @@ pub mod state;
 /// (`ui.support`); an older game would refuse the new packets.
 /// Protocols 12, 13, 14 and 15 never shipped; neither did 16 outside its owner's tests. A game
 /// and a server talk only when both are 18.
-/// The push stream also carries `romevi:features` beside `romevi:world` ([`features`]); a game
-/// that does not know it ignores it, and one that does applies nothing without it.
-pub const VERSION: &str = "18";
+/// The push stream also carries `romevi:features` beside `romevi:world` ([`features`]).
+/// Protocol 19 types the server's orders ([`order`]): what went as named events with JSON
+/// arguments (`EVENTS`, `romevi:spawn`, `romevi:damage` and the rest) is the packet `order`
+/// ([`packet::ToClient::Order`]), and the game's answer to a spawn, once `EVENT romevi:spawned`,
+/// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone. Only a
+/// game and a server that are both 19 talk.
+pub const VERSION: &str = "19";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::*;
+use crate::packet::{ToClient, ToServer};
 use crate::resource::Event;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -11,8 +12,8 @@ const SKEL_HEAD: u32 = 0x34C5_3E77;
 /// A pistol's weapon key.
 const PISTOL: u32 = 0x1B06_D571;
 
-/// A sample of each order, with the event the server wrote by hand for it before the orders were
-/// typed (the same `json!` as the code it replaced).
+/// A sample of each order, with the event protocol 18 carried it as (the same `json!` as the
+/// hand-written code the orders replaced): protocol 19's packet carries the same fields.
 fn samples() -> Vec<(Order, Event)> {
     let old = |name: &str, args: Vec<Value>| Event::new(name, args).unwrap();
     let world = Environment {
@@ -313,6 +314,9 @@ fn samples() -> Vec<(Order, Event)> {
     ]
 }
 
+/// How many variants [`Order`] has.
+const VARIANTS: usize = 21;
+
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
     match order {
@@ -340,61 +344,76 @@ fn covered(order: &Order) -> usize {
     }
 }
 
+/// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;
+/// a spawn as its place and its token, the player's own orders as their one value.
+fn fields_of(order: &Order, old: &Event) -> Value {
+    match order {
+        Order::Spawn(_) => {
+            let mut place = old.args[0].clone();
+            place["token"] = old.args[1].clone();
+            place
+        }
+        Order::SpawnTaken(_) => json!({"token": old.args[0]}),
+        Order::Teleport(_) => json!({"position": old.args[0]}),
+        Order::GiveWeapon(_) => json!({"weapon": old.args[0]}),
+        Order::Armour(_) => json!({"amount": old.args[0]}),
+        _ => old.args[0].clone(),
+    }
+}
+
 #[test]
-fn every_order_is_its_old_event_to_the_byte_and_reads_back() {
-    let samples = samples();
-    let mut seen = [false; NAMES.len()];
-    for (order, old) in &samples {
-        seen[covered(order)] = true;
-        let event = order.to_event().unwrap();
-        assert_eq!(event.name, NAMES[covered(order)], "{order:?}");
-        assert_eq!(
-            event.token().unwrap(),
-            old.token().unwrap(),
-            "{}: the bytes changed",
-            event.name
-        );
-        assert_eq!(Order::from_event(&event).as_ref(), Some(order));
-        assert_eq!(Order::from_event(old).as_ref(), Some(order));
+fn every_order_is_a_packet_of_its_name_and_its_old_event_s_fields() {
+    let mut seen = [false; VARIANTS];
+    for (order, old) in samples() {
+        seen[covered(&order)] = true;
+        let packet = ToClient::Order(order.clone());
+        let mut value = serde_json::to_value(&packet).unwrap();
+        let fields = value.as_object_mut().unwrap();
+        assert_eq!(fields.remove("t"), Some(json!("order")));
+        assert_eq!(fields.remove("order"), Some(json!(order.name())));
+        assert_eq!(value, fields_of(&order, &old), "{}", order.name());
+        let bytes = packet.encode().unwrap();
+        let back = ToClient::decode(&bytes);
+        assert_eq!(back.ok(), Some(packet), "{}", order.name());
     }
     assert!(seen.iter().all(|seen| *seen), "a variant has no sample");
 }
 
 #[test]
 fn what_is_no_order_is_not_read_as_one() {
-    for event in [
-        Event::new("chat:message", vec![json!("hi")]).unwrap(),
-        Event::new(DAMAGE, vec![json!({"target": 2})]).unwrap(),
-        Event::new(DAMAGE, vec![]).unwrap(),
-        Event::new(SPAWN, vec![json!({"x": 1.0}), json!("t")]).unwrap(),
-        Event::new(TELEPORT, vec![json!([1.0, 2.0])]).unwrap(),
-        Event::new(GIVE_WEAPON, vec![json!(-1)]).unwrap(),
-        Event::new(
-            BLAST_REFUSED,
-            vec![json!({"claim": "rain", "code": 1, "id": 0})],
-        )
-        .unwrap(),
-        Event::new(SPAWNED, vec![json!("t")]).unwrap(),
+    for line in [
+        json!({"t": "order", "order": "chat", "text": "hi"}),
+        json!({"t": "order", "order": DAMAGE, "target": 2}),
+        json!({"t": "order", "order": SPAWN, "x": 1.0, "token": "t"}),
+        json!({"t": "order", "order": TELEPORT, "position": [1.0, 2.0]}),
+        json!({"t": "order", "order": GIVE_WEAPON, "weapon": -1}),
+        json!({"t": "order", "order": BLAST_REFUSED, "claim": "rain", "code": 1, "id": 0}),
+        json!({"t": "order", "token": "t"}),
     ] {
-        assert_eq!(Order::from_event(&event), None, "{}", event.name);
+        let bytes = serde_json::to_vec(&line).unwrap();
+        assert!(ToClient::decode(&bytes).is_err(), "{line}");
     }
 }
 
 #[test]
 fn the_answer_to_a_spawn_is_its_token_alone() {
-    let spawned = Spawned {
-        token: "ef".repeat(16),
-    };
-    let event = spawned.to_event().unwrap();
-    let old = Event::new(SPAWNED, vec![json!("ef".repeat(16))]).unwrap();
-    assert_eq!(event.token().unwrap(), old.token().unwrap());
-    assert_eq!(Spawned::from_event(&event), Some(spawned));
+    let token = "ef".repeat(16);
+    let answer = ToServer::Spawned(Spawned {
+        token: token.clone(),
+    });
+    let bytes = answer.encode().unwrap();
+    assert_eq!(
+        bytes,
+        format!(r#"{{"t":"spawned","token":"{token}"}}"#).as_bytes()
+    );
+    assert_eq!(ToServer::decode(&bytes).unwrap(), answer);
     for wrong in [
-        Event::new(SPAWNED, vec![json!(1)]).unwrap(),
-        Event::new(SPAWNED, vec![json!("a"), json!("b")]).unwrap(),
-        Event::new(SPAWN_TAKEN, vec![json!("a")]).unwrap(),
+        json!({"t": "spawned", "token": 1}),
+        json!({"t": "spawned"}),
+        json!({"t": "spawned", "token": ["a", "b"]}),
     ] {
-        assert_eq!(Spawned::from_event(&wrong), None);
+        let bytes = serde_json::to_vec(&wrong).unwrap();
+        assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
     }
 }
 
