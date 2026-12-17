@@ -201,6 +201,18 @@ Settings {
             "telemetry",
             "on",
         ),
+        (
+            "sv_autoupdate",
+            "off",
+        ),
+        (
+            "sv_updatechannel",
+            "release",
+        ),
+        (
+            "sv_autoupdate_restart",
+            "off",
+        ),
     ],
 }
 listen: 127.0.0.1:46060

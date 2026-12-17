@@ -50,7 +50,7 @@ and the page host has no QUIC, rustls or aws-lc in its build.
 ```
 src/
   lib.rs              the module list and the public names
-  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs
+  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs, updates.rs
   log.rs
   config/             server.cfg: registry.rs (what a command and a setting are, the
                       Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
@@ -72,6 +72,8 @@ src/
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
+  update/             newer server builds: the portal's newest, checked, staged in
+                      `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
                       (what it publishes for the console)
@@ -84,7 +86,7 @@ src/
                       through the resources' thread first), entities.rs (the script API's
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
-                      tests/ (the server's tests of the rules over loopback)
+                      update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
 
@@ -114,6 +116,7 @@ reference read it.
 | `world` | `log`, `config` |
 | `identity` | `log`, `config`, `store` |
 | `portal` | `log`, `config`, `identity` |
+| `update` | `log`, `config` |
 | `resources` | `log`, `config`, `store`, `world`, `identity` |
 | `net` | `log`, `config`, `world`, `identity`, `resources::service` |
 | `app` | everything above |

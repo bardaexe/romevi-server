@@ -11,6 +11,7 @@
       pages:
         - owners/index.md
         - owners/install.md
+        - owners/docker.md
     - title: Configuration
       pages:
         - owners/server-cfg.md

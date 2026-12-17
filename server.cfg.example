@@ -127,6 +127,17 @@ set interaction_resource_limit 256
 # launcher. "off" turns it off for your server.
 set telemetry on
 
+# --- Updates ----------------------------------------------------------------------------
+
+# The server looks for a newer build at start and every six hours. off: it only says so in the
+# log. on: it downloads and checks the build, which takes over at the next start (server.cfg,
+# resources and db are never touched). In Docker, pull the new image instead.
+set sv_autoupdate off
+# Which builds count: release, beta or alpha.
+set sv_updatechannel release
+# on: restart into a downloaded build by itself as soon as no player is on.
+set sv_autoupdate_restart off
+
 # --- Logging ----------------------------------------------------------------------------
 
 # How much the log shows: error, warn, info, debug or trace.

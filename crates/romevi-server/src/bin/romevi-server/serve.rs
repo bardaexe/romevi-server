@@ -11,6 +11,7 @@ use std::{env, path::PathBuf, sync::Arc};
 
 use crate::cli::ServeOptions;
 use crate::keys::{open_accounts, server_identity};
+use crate::updates::Updates;
 use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
 /// The server's name when server.cfg gives none.
@@ -27,6 +28,8 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     };
     info!("server", "reading {}", path.display());
     let mut settings = Settings::load(&path, &romevi_server::console::REGISTRY)?;
+    // Before anything is opened: a staged build may take this run's place.
+    let updates = Updates::at_start(&settings)?;
     let license = Arc::new(license(&mut settings)?);
 
     let (listen, warning) = settings.listen();
@@ -84,7 +87,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     );
     server.set_accounts(profiles);
     server.keep_lease(Arc::clone(&license), report, lease)?;
-    run_until_stopped(server, license, &db)
+    run_until_stopped(server, license, &db, updates)
 }
 
 /// The portal client with server.cfg's license key, which leaves `settings`. Sign-in and the
@@ -183,15 +186,25 @@ fn configure(
     Ok(())
 }
 
-/// Runs `server` with its console (its history in `db`) until the console, Ctrl+C or the window
-/// closing stops it, then closes it once (`Shutdown`); never returns.
-fn run_until_stopped(server: Server, license: Arc<portal::Portal>, db: &Path) -> Result<()> {
+/// Runs `server` with its console (its history in `db`) and its updater until the console,
+/// Ctrl+C, the window closing or a restart into a new build stops it, then closes it once
+/// (`Shutdown`); never returns.
+fn run_until_stopped(
+    server: Server,
+    license: Arc<portal::Portal>,
+    db: &Path,
+    updates: Updates,
+) -> Result<()> {
+    let updater = updates.updater();
     let shutdown = Arc::new(Shutdown {
         resources: server.handle(),
         connections: server.closer(),
         license,
+        updates,
         started: false.into(),
     });
+    let on_update = Arc::clone(&shutdown);
+    server.keep_updated(updater, Arc::new(move |build| on_update.restart(build)))?;
     let on_signal = Arc::clone(&shutdown);
     ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
         .context("installing the shutdown handler")?;
@@ -219,11 +232,27 @@ struct Shutdown {
     /// once when it comes back.
     connections: romevi_server::Closer,
     license: Arc<portal::Portal>,
+    updates: Updates,
     started: std::sync::atomic::AtomicBool,
 }
 
 impl Shutdown {
     fn close(&self, why: &str, code: i32) -> ! {
+        self.stop(why);
+        std::process::exit(code);
+    }
+
+    /// Closes the server, then runs the build staged in its place (the same program when that
+    /// fails to be put in place); exits when the program cannot be started.
+    fn restart(&self, build: u64) {
+        self.stop(&format!("restarting into build {build}"));
+        self.updates.restart();
+        std::process::exit(1);
+    }
+
+    /// Stops the resources, releases the license and closes every connection, once: a second
+    /// caller waits for the first to end the process.
+    fn stop(&self, why: &str) {
         use std::sync::atomic::Ordering;
         if self.started.swap(true, Ordering::AcqRel) {
             // Someone else is closing it; wait for them to exit.
@@ -243,7 +272,6 @@ impl Shutdown {
         self.connections.close();
         info!("server", "stopped");
         romevi_server::console::restore_terminal();
-        std::process::exit(code);
     }
 }
 
