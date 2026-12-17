@@ -46,8 +46,8 @@ holding Escape. A new player cannot close it: Done is the way out.
 
 | Console | What it does |
 | --- | --- |
-| [`look_clear <account>`](ref:command/look_clear) | Removes the look kept for one portal account. |
-| `look_clear all` | Removes every kept look. |
+| [`look_clear <player id>`](ref:command/look_clear) | Removes the look kept for the account of a player on the server now (`players` lists their ids). |
+| `look_clear all` | Removes every kept look, also those of players who are not on. |
 
 The players affected are the story character at their next join, and see the screen again if
 it is on. Someone on the server now keeps their look until they leave.

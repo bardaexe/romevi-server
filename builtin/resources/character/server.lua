@@ -23,7 +23,9 @@ local BODIES = { 'm', 'f' }
 
 local choosing = {}  -- player id -> what they are choosing (see open)
 local ready = {}     -- player id -> their page has loaded
-local waiting = {}   -- player id -> fresh: the screen opens once their page has loaded
+local waiting = {}   -- player id -> fresh: the screen opens once their page and the catalogues are
+local catalogues = {} -- sex -> the screen's tabs, built once at start (see the end of the file)
+local built = false
 
 local function words()
     local out = {}
@@ -94,6 +96,7 @@ local Stage = InGameFunction(function(spot, far, nearest, farthest, zoomOut, zoo
 end)
 
 -- The tabs of the screen for body `sex`, in the page's words, without what Config.Drop drops.
+-- Too long for one go of a script: it waits a tick after each part.
 local function catalogue(sex, said)
     local tabs, sheets = {}, Sheets[sex] or {}
     for _, tab in ipairs(Pieces.tabs) do
@@ -119,6 +122,7 @@ local function catalogue(sex, said)
                         none = Pieces.optional(part), options = options, sheet = sheets[part],
                     })
                 end
+                Thread.Wait(0)
             end
         end
         if #parts > 0 then
@@ -205,7 +209,7 @@ local function opening(player, state)
     end
     return {
         action = 'open',
-        catalogue = catalogue(state.sex, said),
+        catalogue = catalogues[state.sex],
         look = Pieces.forPage(state.look),
         name = player.Name,
         ready = said[state.fresh and 'ready' or 'keep'],
@@ -221,7 +225,7 @@ local function open(player, fresh)
     if choosing[player.Id] then
         return
     end
-    if not ready[player.Id] then
+    if not ready[player.Id] or not built then
         waiting[player.Id] = fresh
         return
     end
@@ -281,15 +285,32 @@ Player.OnLeft(function(player)
     choosing[player.Id], ready[player.Id], waiting[player.Id] = nil, nil, nil
 end)
 
--- The page loaded: a screen that waited for it opens.
-Nui.OnCallback('ready', function(player)
-    ready[player.Id] = true
+-- The screens that waited for their page or for the catalogues, now both are there.
+local function openWaiting(player)
     local fresh = waiting[player.Id]
-    if fresh ~= nil then
+    if fresh ~= nil and ready[player.Id] and built then
         waiting[player.Id] = nil
         open(player, fresh)
     end
+end
+
+-- The page loaded: a screen that waited for it opens.
+Nui.OnCallback('ready', function(player)
+    ready[player.Id] = true
+    openWaiting(player)
     return 'ok'
+end)
+
+-- Both bodies' catalogues, once, then the screens that waited for them.
+Thread.Create(function()
+    local said = words()
+    for _, sex in ipairs(BODIES) do
+        catalogues[sex] = catalogue(sex, said)
+    end
+    built = true
+    for _, player in ipairs(Player.All()) do
+        openWaiting(player)
+    end
 end)
 
 -- What the page sends is read through Pieces.checked: never shown or worn as it came.

@@ -67,8 +67,8 @@ What to know:
 - A look raises an error at once when it is no look: no model, more than 64 pieces, a piece 0
   or the same piece twice.
 - A player without a portal account keeps their look for this visit only.
-- The console's [`look_clear`](ref:command/look_clear) removes kept looks, for one account or
-  all. The players affected are the story character at their next join.
+- The console's [`look_clear`](ref:command/look_clear) removes kept looks, for one player on
+  the server or all. The players affected are the story character at their next join.
 
 ## A screen before the spawn
 

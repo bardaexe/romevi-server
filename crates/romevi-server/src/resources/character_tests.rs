@@ -13,6 +13,12 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
+/// The scripts' clock, in milliseconds: every host's ticks move it on.
+static CLOCK: AtomicU64 = AtomicU64::new(0);
+/// One server tick, in milliseconds.
+const TICK_MS: u64 = 20;
+/// Ticks enough for the screen's scripts to build both catalogues (one part a tick).
+const SETTLE_TICKS: u64 = 100;
 
 /// The male body, and the first male face's head and the piece always worn under the clothes.
 const MALE: u64 = 0xF696_E2E6_6386_F821;
@@ -101,8 +107,21 @@ fn player(id: u64) -> ScriptPlayer {
     }
 }
 
-/// A turn of the server, then the page's messages to player 1 since the last call.
+/// The scripts' threads run on for [`SETTLE_TICKS`] ticks.
+fn settle(host: &mut Host) {
+    for _ in 0..SETTLE_TICKS {
+        let now = CLOCK.fetch_add(TICK_MS, Ordering::Relaxed) + TICK_MS;
+        host.runtime.tick(
+            std::time::Duration::from_millis(now),
+            std::time::Duration::from_millis(TICK_MS),
+        );
+    }
+}
+
+/// A turn of the server (the scripts' threads run on), then the page's messages to player 1
+/// since the last call.
 fn heard(host: &mut Host) -> Vec<ToClient> {
+    settle(host);
     host.outgoing();
     assert!(host.runtime.errors.is_empty(), "{:#?}", host.runtime.errors);
     let bytes = host.pull(1);
