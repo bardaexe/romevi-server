@@ -5,11 +5,11 @@
 //! world's side of each turn around them.
 
 use super::api::bucket;
-use super::exchange::{apply, publish, script_players, synchronize_connections};
+use super::exchange::{PlayerList, Seen, apply, publish};
 use super::service::Request;
 use super::{hooks, host};
 use crate::app::Hub;
-use romevi_session::{Error, PlayerId};
+use romevi_session::Error;
 use std::{
     sync::{Weak, mpsc},
     time::{Duration, Instant},
@@ -31,6 +31,7 @@ const MAX_REQUESTS: usize = 32;
 pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Receiver<Request>) {
     let started = Instant::now();
     let mut entity_hooks = hooks::EntityHooks::default();
+    let mut list = PlayerList::default();
     let mut published: Option<Instant> = None;
     let mut console_ran = false;
     loop {
@@ -43,13 +44,11 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
             published = Some(Instant::now());
             console_ran = false;
         }
-        let players = {
-            let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let mut seen = server.world(|lobby| {
             lobby.expire(Instant::now());
-            script_players(&server, &lobby)
-        };
-        host.players(players);
-        synchronize_connections(&server, &mut host);
+            Seen::read(&server, lobby, &mut list)
+        });
+        seen.tell(&mut host);
         server.close_idle_buckets(Instant::now());
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
         for answer in server.profiles.take_done() {
@@ -76,22 +75,41 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
                 Err(_) => break,
             }
         }
-        for request in batch {
-            // A JOIN or RESUME may have happened while the thread waited.
-            let players = {
-                let lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                script_players(&server, &lobby)
-            };
-            host.players(players);
-            synchronize_connections(&server, &mut host);
-            if handle(&server, &mut host, &mut entity_hooks, request) {
-                console_ran = true;
-            }
-            apply(&server, &mut host);
+        let lists = (&mut entity_hooks, &mut list);
+        if serve(&server, &mut host, lists, (Some(seen), batch)) {
+            console_ran = true;
         }
         host.ui_maintain(Instant::now());
         apply(&server, &mut host);
     }
+}
+
+/// A turn's requests, one by one; true when one was a console line. `seen` is what the turn
+/// read of the players and the seats; before each request they are read again, under one lock,
+/// only when something they show changed since (a JOIN or RESUME while the thread waited, a
+/// resource's change in an earlier request, another thread's), which is checked without the lock.
+pub(super) fn serve(
+    server: &Hub,
+    host: &mut host::Host,
+    (entity_hooks, list): (&mut hooks::EntityHooks, &mut PlayerList),
+    (mut seen, batch): (Option<Seen>, Vec<Request>),
+) -> bool {
+    let mut console_ran = false;
+    for request in batch {
+        if !list.current(server) {
+            seen = None;
+        }
+        let current = seen.get_or_insert_with(|| {
+            let mut fresh = server.world(|lobby| Seen::read(server, lobby, list));
+            fresh.tell(host);
+            fresh
+        });
+        if handle(server, host, entity_hooks, (request, current)) {
+            console_ran = true;
+        }
+        apply(server, host);
+    }
+    console_ran
 }
 
 /// One request of the service; true when it was a console line (the console's catalog is
@@ -100,21 +118,21 @@ fn handle(
     server: &Hub,
     host: &mut host::Host,
     entity_hooks: &mut hooks::EntityHooks,
-    request: Request,
+    (request, seen): (Request, &Seen),
 ) -> bool {
     match request {
         Request::Frame(id, connection, frame, reply) => {
-            answer_frame(server, host, (id, connection), &frame, &reply);
+            answer_frame(seen, host, (id, connection), &frame, &reply);
         }
         Request::Listen(id, connection, sender) => {
             // Otherwise the sender is dropped, which ends the stream at once.
-            if seated(server, id, connection) {
+            if seen.seated(id, connection) {
                 host.connection(id, connection);
                 host.listen(id, connection, sender);
             }
         }
         Request::Push(id, connection, bytes, reply) => {
-            answer_push(server, host, (id, connection), &bytes, &reply);
+            answer_push(seen, host, (id, connection), &bytes, &reply);
         }
         Request::Events(events) => tell_events(server, host, entity_hooks, events),
         Request::Decide(pending) => {
@@ -146,13 +164,13 @@ fn handle(
 
 /// A player's text request, answered when their seat holds on that connection.
 fn answer_frame(
-    server: &Hub,
+    seen: &Seen,
     host: &mut host::Host,
     (id, connection): (u64, u64),
     frame: &str,
     reply: &mpsc::SyncSender<Result<String, Error>>,
 ) {
-    let answer = if seated(server, id, connection) {
+    let answer = if seen.seated(id, connection) {
         host.connection(id, connection);
         host.frame(frame)
     } else {
@@ -165,13 +183,13 @@ fn answer_frame(
 
 /// A packet from a player's page, taken when their seat holds on that connection.
 fn answer_push(
-    server: &Hub,
+    seen: &Seen,
     host: &mut host::Host,
     (id, connection): (u64, u64),
     bytes: &[u8],
     reply: &mpsc::SyncSender<Result<Vec<u8>, Error>>,
 ) {
-    let answer = if seated(server, id, connection) {
+    let answer = if seen.seated(id, connection) {
         host.connection(id, connection);
         host.push(id, bytes).map(|()| Vec::new())
     } else {
@@ -220,14 +238,4 @@ fn run_console(host: &mut host::Host, line: &str) {
             None => error!("command", "{line}: {error:#}"),
         }
     }
-}
-
-/// Whether `connection` holds player `id`'s seat, and the seat has not left.
-fn seated(server: &Hub, id: u64, connection: u64) -> bool {
-    server.lobby.lock().is_ok_and(|lobby| {
-        lobby
-            .seats
-            .get(&PlayerId::new(id))
-            .is_some_and(|seat| seat.connection == connection && seat.left.is_none())
-    })
 }

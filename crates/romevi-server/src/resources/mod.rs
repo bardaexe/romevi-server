@@ -16,6 +16,8 @@ mod examples_tests;
 mod hooks;
 mod host;
 pub(crate) mod listing;
+#[cfg(test)]
+mod player_list_tests;
 pub(crate) use host::Outgoing;
 mod probe;
 pub(crate) use probe::{surface, try_resources};

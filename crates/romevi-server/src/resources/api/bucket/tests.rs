@@ -92,10 +92,11 @@ pub(in crate::resources) fn join(server: &Server, name: &str) -> Connection {
 
 /// Tell the resources who is here, as the server's resource worker does every turn.
 pub(in crate::resources) fn listed(server: &Server, host: &mut Host) {
-    let players = {
-        let lobby = server.shared.lobby.lock().unwrap();
-        crate::resources::exchange::script_players(&server.shared, &lobby)
-    };
+    let hub = &server.shared;
+    let mut list = crate::resources::exchange::PlayerList::default();
+    let players = hub
+        .world(|lobby| list.changed(hub, lobby))
+        .expect("a list never made is made");
     host.players(players);
 }
 

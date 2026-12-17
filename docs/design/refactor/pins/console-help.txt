@@ -191,7 +191,7 @@ sv_hostname [name...]
 # help sv_maxclients
 sv_maxclients [slots]
   Player slots, or change them
-  slots         2 up to what the license's plan allows
+  slots         2 to 128; the license's plan may allow fewer
 
 # help set
 set [variable] [value...]

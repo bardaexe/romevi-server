@@ -132,7 +132,7 @@ impl Hub {
         seat.profile = admitted.profile;
         seat.account = admitted.account.clone();
         lobby.seats.insert(id, seat);
-        lobby.revision += 1;
+        lobby.roster_changed();
         let signed_as = admitted
             .account
             .as_deref()

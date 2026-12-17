@@ -56,8 +56,8 @@ pub(crate) struct State {
     pub tasks: Vec<Task>,
     /// What the resource queued for the server.
     pub outgoing: VecDeque<Outbound>,
-    /// The players, as last given.
-    pub players: Vec<ScriptPlayer>,
+    /// The players, as last given: the runtime's own list, shared.
+    pub players: Arc<[ScriptPlayer]>,
     /// The runtime's clock at the last tick.
     pub now: Duration,
     /// Commands: handler, and whether they are restricted.
@@ -128,7 +128,7 @@ pub struct Runtime {
     /// What stopped resources left, and debug lines of the runtime's own.
     pub(super) outgoing: VecDeque<Outbound>,
     /// The player list as last given, for resources that start later.
-    pub(super) players: Mutex<Vec<ScriptPlayer>>,
+    pub(super) players: Mutex<Arc<[ScriptPlayer]>>,
 }
 
 impl Default for Runtime {
@@ -155,7 +155,7 @@ impl Runtime {
             initializers: Vec::new(),
             cursor: 0,
             outgoing: VecDeque::new(),
-            players: Mutex::new(Vec::new()),
+            players: Mutex::new(Arc::default()),
         }
     }
     /// Share `convars` with whoever else sets them (the server console). Before any start.

@@ -116,6 +116,9 @@ impl<L> World<L> {
                 });
             }
         }
+        if accepted {
+            self.pose_changed();
+        }
         Ok((happenings, death))
     }
 
