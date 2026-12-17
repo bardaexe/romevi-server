@@ -186,6 +186,17 @@ fn set_lines_store_variables_and_check_the_servers_own_settings() {
     run(&mut key, &format!("set license_key {longest}")).unwrap();
     assert!(fails(&format!("set license_key {longest}a")).contains("license_key must be"));
 
+    // The built-in character screen's switch: checked, and kept for the start.
+    let mut character = Settings::default();
+    run(&mut character, "set character_creator off").unwrap();
+    assert!(
+        character
+            .convars
+            .iter()
+            .any(|(name, value)| name == "character_creator" && value == "off")
+    );
+    assert!(fails("set character_creator maybe").contains("character_creator"));
+
     let mut ignored = Settings::default();
     for line in [
         "set master_directory on",
@@ -527,6 +538,20 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_from_game", "off"),
         ("interaction_limit", "4096"),
         ("interaction_resource_limit", "100"),
+        ("phone_contacts", "off"),
+        ("phone_app_messages", "off"),
+        ("phone_app_vehicles", "on"),
+        ("phone_app_taxi", "off"),
+        ("phone_app_camera", "on"),
+        ("phone_app_payments", "off"),
+        ("phone_app_fitness", "on"),
+        ("phone_app_gallery", "off"),
+        ("phone_app_photos", "on"),
+        ("phone_app_news", "off"),
+        ("phone_app_weather", "on"),
+        ("phone_app_realestate", "off"),
+        ("phone_app_video", "on"),
+        ("phone_app_settings", "off"),
     ];
     assert_eq!(
         good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),

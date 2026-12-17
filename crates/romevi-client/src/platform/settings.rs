@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 13] = [
+pub const SWITCHES: [(&str, &str); 15] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -33,10 +33,23 @@ pub const SWITCHES: [(&str, &str); 13] = [
     // The game's key prompts show the player's own keys (`crate::prompts`); `0` leaves the
     // runtime's prompts as they are.
     (KEY_PROMPTS, "1"),
+    // The game's own phone for server resources (`crate::world::phone`); `0` leaves the phone
+    // as the game has it.
+    (GAME_PHONE, "1"),
+    // The Contacts diagnostic: the stock Contacts app is left to the game and logged when it
+    // opens (`crate::world::phone`). For the owner's test runs only.
+    (PHONE_CONTACTS_DIAGNOSTIC, "0"),
     // Every interaction at a place is a button prompt rather than the game's interaction
     // (`crate::gameui`): for trying which looks right.
     (crate::gameui::POSITION_PROMPTS, "0"),
 ];
+
+/// The switch that puts the phone's hooks in for the resources' apps: on unless the launcher
+/// turns it off.
+pub const GAME_PHONE: &str = "ROMEVI_GAME_PHONE";
+
+/// The developer switch of the Contacts diagnostic: off unless the launcher turns it on.
+pub const PHONE_CONTACTS_DIAGNOSTIC: &str = "ROMEVI_PHONE_CONTACTS_DIAGNOSTIC";
 
 /// The switch that installs the game hooks. Off unless the launcher turns it on.
 pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";

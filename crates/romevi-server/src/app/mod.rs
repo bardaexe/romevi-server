@@ -10,6 +10,7 @@ mod dispatch;
 mod entities;
 pub(crate) mod hub;
 pub(crate) mod lobby;
+pub(crate) mod looks;
 pub(crate) mod moderation;
 pub(crate) mod money;
 mod portal;
@@ -18,8 +19,8 @@ mod registry;
 pub(crate) mod server;
 mod settings;
 mod sync;
-mod update;
 pub(crate) mod systems;
+mod update;
 
 #[cfg(test)]
 mod tests;

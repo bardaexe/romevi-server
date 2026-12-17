@@ -194,14 +194,25 @@ fn show(
         own(game, &ped);
         stand_in.owned = true;
     }
+    if super::look::dress_stand_in(id.get(), guid, stand_in.model, &mut stand_in.worn) {
+        game.delete(guid);
+        let making = next_making(made, id);
+        let model = stand_in.model;
+        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+            game.delete(car);
+        }
+        return;
+    }
     if let Some(live_since) = stand_in.live_since
         && check_due(live_since, stand_in.checked, seen.now)
     {
         stand_in.checked = Some(seen.now);
         check(game, id, stand_in, guid, pose, seen);
     }
+    let rider = registry::rider(id);
+    super::phone::hold(game, stand_in, &ped, pose, rider.is_some(), seen.now);
     // In a shared vehicle: this game's copy of it seats the stand-in.
-    if let Some(seated) = registry::rider(id) {
+    if let Some(seated) = rider {
         leave_car(game, stand_in);
         stand_in.seated = Some(seated);
         stand_in.tasked = None;

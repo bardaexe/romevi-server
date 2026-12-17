@@ -20,13 +20,17 @@ a shipped package:
 | Path | License |
 |---|---|
 | Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
-| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs`, `crates/romevi-game/src/guards/`, `crates/romevi-game/src/clock/`, `crates/romevi-game/src/pose/` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-game/src/phone/`, `crates/romevi-client/src/gameui/mod.rs`, `crates/romevi-game/src/guards/`, `crates/romevi-game/src/clock/`, `crates/romevi-game/src/outfit/`, `crates/romevi-client/src/game/dress.rs`, `crates/romevi-game/src/pose/` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `builtin/resources/character/` (the built-in character creator, its font excepted) | `LGPL-3.0-or-later` (`LICENSES/LGPL-3.0-or-later.txt`) |
 | `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-natives/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
 | `crates/romevi-natives/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
 
 In the programs built from this repository: `romevi-server` and `romevi-lua.dll` hold no GPL
 code; `romevi-client.dll` (the framework) holds the GPL key-prompt code, the game's own UI for server
-resources, the game's crash guards, the shared clock's hooks and the body pose code listed above.
+resources, the game's own phone for server resources, the game's crash guards, the shared
+clock's hooks, the dressing of peds and the body pose code listed above. `romevi-server` carries the character
+creator (LGPL) as readable files it runs as a resource and writes out on request
+(`romevi-server export-resource character`).
 
 ## ROME VI contributors
 
@@ -46,9 +50,20 @@ ported from another project names its source in its first lines.
 | **SixM** by traidy2222, https://github.com/traidy2222/sixm | commit `ad3eeab` | `mods/sixm/src/game_notice.rs`, `game_prompt.rs`, `game_interaction.rs`, `list_menu.rs` → the game's own UI for server resources: the check of a function's first bytes, the HUD notices, the words of a button prompt and of a world interaction, and the list menu's lent labels (`crates/romevi-game/src/ui/`), and the natives' recipes for prompts, interactions and the list menu (`crates/romevi-client/src/gameui/mod.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
 | **FasterMP** (formerly SixM) by traidy2222 and its contributors, https://github.com/traidy2222/FasterMP | commit `8bb87d7` | `mods/sixm/src/code_patch.rs` → writing a jump over the game's code while every other thread is stopped and none is inside it, and rechecking the bytes (`crates/romevi-game/src/guards/patch.rs`); `mods/sixm/src/crashfix.rs` → putting a guard's stub in memory of its own that outlives a reload, the exact-bytes check, and the guards of the list walk, part update, empty getter, part place, vehicle update lookup and missing movement (`crates/romevi-game/src/guards/place.rs`, `title.rs`, `sites.rs`, `code.rs`, `mod.rs`); `mods/sixm/src/native_guards.rs` and its tests → the guards of the update allocation, update record, update array, update array scan, vehicle update boundary, vehicle later consumer, vehicle motion boundary, vehicle motion consumer, vehicle part set, vehicle collision target, vehicle part physics, linked object, ground check, world unload, vehicle contact surface, contacts given back, held object, vehicle piece, missing list, model part, driver's animation, handbrake, vehicle controls, blip lookup and missing model info (`crates/romevi-game/src/guards/vehicle.rs`, `world.rs`, `update.rs`, `stub_tests.rs`); its seat walk guard (vehicle search) is not taken; `mods/sixm/src/live_pause.rs` → the pause menu's and the map's pause token refused on a server (`crates/romevi-game/src/clock/pause.rs`); `mods/sixm/src/slow_time.rs` → the quick menu's, the easing's, the scripts', focus's and the camera's slow motion kept off on a server (`crates/romevi-game/src/clock/slow_time.rs`, `mod.rs`, `tests.rs`).; `mods/sixm/src/pose.rs` → other players' bodies as their games drew them: a ped's skeleton through its getter and its layout (its shape, its bones' parents, the rig's print, the pose data's slots), the local body read and its bones chosen by reach and motion, the bones the game drives learned from its own step, a stand-in's pose held over and blended, and the two entries where the pose is built, the driven bones' step and the compose (`crates/romevi-game/src/pose/skeleton.rs`, `sample.rs`, `bones.rs`, `target.rs`, `hooks.rs`, `math.rs`, `mod.rs`); `mods/sixm/src/pool.rs` → the skeleton getter's check and its call under the native lock (`crates/romevi-game/src/pose/mod.rs`); `mods/sixm/src/anim.rs` → the clips a body plays read from the game's evaluation of them, and a stand-in's clip held to its player's time (`crates/romevi-game/src/pose/clips.rs`). The wire format, the server's relay and the framework's use of them are written anew in ROME VI's own code. Changed as each file's header says | GPL-3.0-or-later |
 | **VISE** by letilav0, https://github.com/letilav0/VISE, as SixM carries it | as SixM took it | The addresses, record layouts and recipes behind the SixM files above → `crates/romevi-game/src/ui/` | MIT, Copyright (c) 2026 letilav0 |
+| **FasterMP** (SixM's new name) by traidy2222; the phone by RoxiiCz, https://github.com/traidy2222/FasterMP | pull requests 325 and 343, as merged at commit `8bb87d7` | `mods/sixm/src/game_phone.rs`, `game_home.rs`, `game_text.rs`, `game_picture.rs` → the game's own phone for server resources: the checks of the phone's functions, the home screen's tiles of ours and hidden stock tiles, the borrowed Settings and Gallery screens, our own words for the game's labels and our pictures in the game's picture store (`crates/romevi-game/src/phone/`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **VISE** by letilav0, https://github.com/letilav0/VISE, as FasterMP carries it | as FasterMP took it | The picture store's and the labels' recipes behind the FasterMP phone files above → `crates/romevi-game/src/phone/` | MIT, Copyright (c) 2026 letilav0 |
 | **vise-skate** by xdyujx, https://github.com/xdyujx/vise-skate, as SixM carries it | as SixM took it | The list menu's natives' arguments and the labels it lends → `crates/romevi-game/src/ui/list_menu.rs` | MIT, Copyright (c) 2026 xdyujx |
 | **Sprint Indoors & Hotel Fast Travel** by Derksniff and contributors, https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel | 1.0.1, commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second → `crates/romevi-client/src/game/ped_flags.rs` (the ids) and `crates/romevi-client/src/world/indoors.rs` (the check). No code: what is taken is written anew in Rust | MIT, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |
 | **vicehook** (ViceHook) by Ethan Aldrich, https://github.com/0x000NULL/vicehook | the SDK as published in 2026 | The layouts of the object and weapon requests (`VI_CREATE_OBJECT_ASYNC`, giving a weapon) → `crates/romevi-game/src/entities/spawn/`; the weapon list and its classes → `crates/romevi-server/src/fights/weapons.rs` | MIT, Copyright (c) 2026 Ethan Aldrich |
+| **SixM** by traidy2222, https://github.com/traidy2222/sixm (its outfit code) | commit `8bb87d7b4cf63f05b6ec86d750ae46b15d38f507` | `mods/sixm/src/outfit.rs`, `outfit_own.rs`, `outfit_strip.rs`, `outfit_queue.rs`, `outfit_variants.rs` → dressing a ped in a list of wardrobe pieces: the first-bytes checks, reading what a ped wears, putting a piece on, taking clothes off by category, the paced queue and its tests (`crates/romevi-game/src/outfit/`), and the dresser's steps over them (`crates/romevi-client/src/game/dress.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **GotTwoApples** by TideOPL, https://github.com/TideOPL/GotTwoApples, as SixM carries it | as SixM took it | `mp/src/sync/players/looks.rs` and `crates/gottwoapples-game/src/ped/looks.rs`, portions of which SixM's outfit code ported → `crates/romevi-game/src/outfit/` | GPL-3.0-or-later |
+| **Kerosene** by ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene, as SixM carries it | as SixM took it | Its MetaPed research (`src/metaped.cpp`): the removal routine, its first bytes and flags, where a piece's category is kept, which categories are clothes → `crates/romevi-game/src/outfit/` | MIT, Copyright (c) 2026 ACDevkit and the Kerosene contributors |
+| **XEL** by Xeltax, https://github.com/xel-framework/xel (its `resources/xel_character`) | commit `2d36c50f04862a5b0ca751629302409180a04c50` | The character creator: its catalogue of faces, hair, clothes and colours for two bodies, its rules for a whole look, its page (HTML, CSS, JavaScript, icons) and its thumbnail sheets → `builtin/resources/character/`, adapted for ROME VI in December 2026 as its `LICENSE.md` and each file's header say | LGPL-3.0-or-later |
+
+XEL credits, for the data the character creator holds: "The hashes of vehicles and people come
+from Kerosene (https://github.com/ACDevkit/Kerosene) (MIT). The names of the clothes come from
+the community hash database of NotHGM (https://github.com/NotHGM) (MIT)." The character
+creator holds hashes only, no names.
 
 The working copy of Sprint Indoors & Hotel Fast Travel that was studied had no `LICENSE`
 file; the text below is the one in its commit (`git show 1d09979:LICENSE`), which its README
@@ -102,6 +117,7 @@ Built into the programs of this component. The full list with every license text
 | Item | Author | License |
 |---|---|---|
 | ROME VI name, logos and artwork | ROME VI | All rights reserved; not covered by any code license |
+| **Barlow Condensed** (600 and 700, Latin and Latin Extended, WOFF2), in the character creator's page (`builtin/resources/character/ui/fonts/`), as XEL carries it | The Barlow Project Authors, https://github.com/jpt/barlow | SIL Open Font License 1.1; its text is beside the font files (`barlow-condensed-OFL.txt`) |
 
 ## License texts
 
@@ -162,6 +178,30 @@ For VISE (Copyright (c) 2026 letilav0), vise-skate (Copyright (c) 2026 xdyujx), 
 openrage (Copyright (c) 2026 OpenRage contributors) and GTAVI-Native-Database (Copyright (c)
 2026 RAGEngineer & Contributors):
 
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+### MIT: Kerosene
+
+> MIT License
+>
+> Copyright (c) 2026 ACDevkit and the Kerosene contributors (https://github.com/ACDevkit/Kerosene, https://kerosene.gg)
+>
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
 > in the Software without restriction, including without limitation the rights

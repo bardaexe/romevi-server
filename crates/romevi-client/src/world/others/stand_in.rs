@@ -68,6 +68,12 @@ pub(super) struct StandIn {
     /// player is because it was too far: for the flight recorder.
     pub(super) actual: Option<[f32; 3]>,
     pub(super) snapped: bool,
+    /// The phone state it holds (none: no phone), and when that last changed
+    /// (`super::phone`).
+    pub(super) phone: Option<i32>,
+    pub(super) phone_at: Option<Instant>,
+    /// The look it was dressed in (`super::look`).
+    pub(super) worn: super::look::Worn,
 }
 
 impl StandIn {
@@ -95,6 +101,9 @@ impl StandIn {
             told: "nothing",
             actual: None,
             snapped: false,
+            phone: None,
+            phone_at: None,
+            worn: None,
         }
     }
 
@@ -227,6 +236,8 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.live_since = None;
     stand_in.checked = None;
     stand_in.told = "nothing";
+    stand_in.phone = None;
+    stand_in.phone_at = None;
     stand_in.car.take().and_then(|(_, car)| car.live())
 }
 

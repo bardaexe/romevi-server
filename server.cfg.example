@@ -41,6 +41,13 @@ set voice_radius 30
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
 
+# --- Players' characters ----------------------------------------------------------------
+
+# A new player chooses a face, a body and clothes on the character screen before their first
+# spawn, and comes back as that person. The screen is built into the server; turn it off to
+# have players start as the story character, or as your own resource makes them.
+# set character_creator off
+
 # --- World ------------------------------------------------------------------------------
 
 # The weather when the server starts: a weather type's hash. Leave it out for the game's own.
@@ -120,6 +127,21 @@ set police_incidents on
 set police off
 set robberies off
 set money_hud on
+# The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
+set phone_contacts on
+set phone_app_messages on
+set phone_app_vehicles on
+set phone_app_taxi on
+set phone_app_camera on
+set phone_app_payments on
+set phone_app_fitness on
+set phone_app_gallery on
+set phone_app_photos on
+set phone_app_news on
+set phone_app_weather on
+set phone_app_realestate on
+set phone_app_video on
+set phone_app_settings on
 
 # --- Money ------------------------------------------------------------------------------
 

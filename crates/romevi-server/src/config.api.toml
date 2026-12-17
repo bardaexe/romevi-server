@@ -516,6 +516,104 @@ summary = "The phone's camera in every player's game. Off: the camera key of the
 example = "off"
 
 [[setting]]
+name = "phone_contacts"
+summary = "The stock Contacts app's tile in every player's phone. Off: hidden. On: its tile opens nothing, or the contacts a resource gives the player."
+description = "The stock Contacts app can end the game in free roam, so it is never shown as the game has it. A resource that gives a player contacts (`player.Phone.Contacts`) shows its own Contacts in its place."
+example = "off"
+see = ["ref:class/PhoneContacts"]
+
+[[setting]]
+name = "phone_app_messages"
+summary = "The stock Messages app (WhatUp) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('messages', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_vehicles"
+summary = "The stock vehicles app (Scooter Bros) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('vehicles', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_taxi"
+summary = "The stock taxi app (RydeMe) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('taxi', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_camera"
+summary = "The stock camera app's tile (the camera's key is `phone_camera`) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('camera', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_payments"
+summary = "The stock payments app (BuckMe) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('payments', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_fitness"
+summary = "The stock fitness app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('fitness', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_gallery"
+summary = "The stock Gallery in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('gallery', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_photos"
+summary = "The stock photos app (Snapmatic) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('photos', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_news"
+summary = "The stock News app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('news', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_weather"
+summary = "The stock weather app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('weather', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_realestate"
+summary = "The stock real estate app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('realestate', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_video"
+summary = "The stock video app (WAiNK) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('video', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_settings"
+summary = "The stock Settings app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('settings', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
 name = "weapon_wheel"
 summary = "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays."
 example = "off"
@@ -586,6 +684,13 @@ summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a r
 description = "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. Until players' games report money of their own, it changes nothing."
 example = "off"
 see = ["ref:hook/Player.OnMoneyChanging"]
+
+[[setting]]
+name = "character_creator"
+summary = "Whether the server's built-in character screen runs: a new player chooses a face, a body and clothes before their first spawn."
+description = "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; looks kept for accounts are still made when their players come back (`look_clear` removes them). Read at start."
+example = "off"
+see = ["ref:method/Player:SetLook", "ref:method/Player:SetSpawnHold", "ref:command/look_clear"]
 
 [[setting]]
 name = "interaction_limit"

@@ -399,6 +399,60 @@ params = [
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["invalid", "limit"]
 
+[[class.method]]
+name = "SetLook"
+summary = "Makes them this person, in their game and for everyone; kept for their account once made."
+description = """
+Their game makes a person of the look's model where they stand, dressed in its pieces, and they
+play as that person. The promise resolves once their game made it, with what it refused. Once
+made, every other player sees them as that person, and the look is kept for their portal account:
+at their next join on this server it is made again before they spawn. A player without a portal
+account keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a
+newer look replaces one not made yet (the older one resolves with `made = false`).
+Raises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).
+"""
+params = [{ name = "look", type = "Look" }]
+returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds." }]
+reasons = ["gone", "timeout"]
+
+[[class.method]]
+name = "GetLook"
+summary = "The look they have: the one made last, or the one kept for their account from the moment they join."
+returns = [{ type = "Look?", doc = "Nil for the game's own character, and once they left." }]
+
+[[class.method]]
+name = "ClearLook"
+summary = "Back to the game's own character; the look kept for their account is removed."
+params = []
+returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+reasons = ["gone", "timeout"]
+
+[[class.method]]
+name = "PreviewLook"
+summary = "Shows a person only they see, standing still: a character screen's preview."
+description = """
+One a player: a new one replaces the one before (the new person is made before the old one goes).
+It stays until replaced, removed with nil, or the resource stops. Others never see it.
+"""
+params = [
+  { name = "look", type = "Look", optional = true, doc = "Nil removes the person shown." },
+  { name = "position", type = "Vector3|Vector4|table", optional = true, doc = "Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading." },
+  { name = "heading", type = "number", optional = true, doc = "Degrees; 0 when left out." },
+]
+returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+reasons = ["gone", "timeout"]
+
+[[class.method]]
+name = "SetSpawnHold"
+summary = "Holds their spawn while this resource needs it, or lets go."
+description = """
+While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out
+once every resource let go: a screen of its own before the player enters the world. A hold goes
+by itself when the resource stops, when the player leaves and when their game reconnects.
+"""
+params = [{ name = "held", type = "boolean" }]
+returns = [{ type = "boolean", doc = "False once they left." }]
+
 [[class.hook]]
 name = "OnJoining"
 summary = "A player's game reached the server's world."
@@ -508,4 +562,20 @@ summary = "What `Player.GetMoney` gives: both balances of an account."
 fields = [
   { name = "cash", type = "integer", doc = "Cash, 0 to 2,147,483,647." },
   { name = "bank", type = "integer", doc = "The bank balance, 0 to 2,147,483,647." },
+]
+
+[[shape]]
+name = "Look"
+summary = "A person: a model and the pieces of its own wardrobe put on it."
+fields = [
+  { name = "model", type = "string|integer", doc = "A ped model's name or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "pieces", type = "(string|integer)[]", optional = true, doc = "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0." },
+]
+
+[[shape]]
+name = "LookResult"
+summary = "What a player's game made of a look."
+fields = [
+  { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)." },
+  { name = "missing", type = "integer[]", doc = "The pieces the game refused; the person is made without them." },
 ]

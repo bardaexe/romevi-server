@@ -10,5 +10,7 @@ exempt = [
     "crates/romevi-game/src/ui/**",
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",
+    "crates/romevi-game/src/phone/**",
+    "crates/romevi-game/src/outfit/**",
     "crates/romevi-game/src/pose/**",
 ]

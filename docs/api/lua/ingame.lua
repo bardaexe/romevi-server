@@ -15,11 +15,15 @@
 ---| 'locked' # It is locked.
 ---| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
 ---| 'not-enough' # They have less money than it takes; nothing was taken.
+---| 'not-png' # The bytes are not a PNG picture.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
 ---| 'not-yours' # Another resource made it, and only that one may change it.
+---| 'off' # The `phone` game system is off for this player (`set phone off`, or `player:SetGameSystem('phone', false)`).
 ---| 'refused' # A handler of a hook that asks refused it.
 ---| 'taken' # Someone or something already has it: a seat, a name.
+---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
+---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface.
 
 ---How `ped:PlayAnimation` plays a clip.
@@ -115,6 +119,16 @@
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
 
+---A person: a model and the pieces of its own wardrobe put on it.
+---@class Look
+---@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
+---@field pieces? (string|integer)[] Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0.
+
+---What a player's game made of a look.
+---@class LookResult
+---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
+---@field missing integer[] The pieces the game refused; the person is made without them.
+
 ---One item of a menu.
 ---@class MenuItem
 ---@field id string|integer Unique in the menu.
@@ -183,6 +197,65 @@
 ---@field health number The health left.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
+
+---An action of a contact, with its own label.
+---@class PhoneAction
+---@field id string What `Phone.OnContactAction` hears, 1 to 64 bytes.
+---@field label string What the row says, 1 to 120 bytes.
+
+---One album of `app:ShowGallery`.
+---@class PhoneAlbum
+---@field title string At most 120 bytes.
+---@field pictures? string[] Up to 19 pictures' names.
+
+---What `phone:AddApp` takes.
+---@class PhoneAppOptions
+---@field label string The word under its tile, 1 to 32 bytes.
+---@field icon? string A stock app's icon, or a picture's name.
+---@field badge? boolean The dot of something new.
+
+---One article of `player.Phone.News`.
+---@class PhoneArticle
+---@field id string 1 to 64 bytes.
+---@field headline string 1 to 120 bytes.
+---@field byline? string Who wrote it, at most 120 bytes.
+---@field text? string At most 200 bytes.
+
+---What `calls:Start` and `calls:Ring` take.
+---@class PhoneCallOptions
+---@field name string Who is on the other side, 1 to 120 bytes.
+---@field status? string `Calling` or `Incoming call` if left out.
+
+---One contact of `player.Phone.Contacts`.
+---@class PhoneContact
+---@field id string The resource's id for it, 1 to 64 bytes.
+---@field name string 1 to 120 bytes.
+---@field actions? (string|PhoneAction)[] Up to 8: `'call'` (shown `Call`), `'message'` (`Message`), any other word as it is, or an id with a label.
+
+---One album of `player.Phone.Gallery`.
+---@class PhoneGalleryAlbum
+---@field id string 1 to 64 bytes.
+---@field title string 1 to 120 bytes.
+---@field pictures? string[] Up to 19 pictures' names.
+
+---One message of a thread.
+---@class PhoneMessage
+---@field from 'me'|'them'
+---@field text string 1 to 200 bytes.
+
+---What `app:ShowRows` takes. Every text is at most 120 bytes.
+---@class PhoneRows
+---@field rows string[] Two or three rows.
+---@field title? string The app's label if left out.
+---@field subtitle? string
+---@field section? string The title above the third row.
+---@field list? string[] Up to 11 rows of the list page the second row opens.
+
+---One thread of `player.Phone.Messages`.
+---@class PhoneThread
+---@field id string 1 to 64 bytes.
+---@field title string Who it is with, 1 to 120 bytes.
+---@field unread? integer Messages not read yet.
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath

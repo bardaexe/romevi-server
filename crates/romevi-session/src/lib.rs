@@ -139,9 +139,14 @@ pub mod state;
 /// Protocol 20 adds the game systems to the order `features` (schema 2,
 /// [`features::Features::systems`]): the phone, the wheels, the law and the rest, each on or off,
 /// as the owner set them or a resource set them for one player; orders of its own (the flight
-/// recorder's, [`order::FlightRecord`], among them); and to a player's state whether the player
+/// recorder's, [`order::FlightRecord`], among them); to a player's state whether the player
 /// crouches ([`action::CROUCHING`]), as the player's own game reports it, so the other games show
-/// it. Only a game and a server that are both 20 talk.
+/// it; the game's own phone for server resources ([`phone`]): the orders `phone` and
+/// `phonePicture`, the reports `phone.support`, `phone.state` and `phone.event`, and the phone in
+/// a player's hand as three bits of their action flags ([`action::PHONE`]), so the others' copies
+/// hold it too; and looks ([`look`]): the orders `look` (become this person), `lookPreview` (a
+/// person only this player sees) and `looks` (what every player is drawn as), and the game's
+/// answer `look.made`. Only a game and a server that are both 20 talk.
 /// Also 20 (nothing of 20 has shipped): players' body poses ([`body_pose`]) on a datagram lane of
 /// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
 /// played, and the server passes each player's newest on to the games near them, the nearest
@@ -153,11 +158,14 @@ pub mod discovery;
 pub mod features;
 pub mod files;
 pub use files::Files;
+pub mod look;
 pub mod native_args;
+pub use look::Look;
 pub mod nui;
 pub mod order;
 pub use order::Order;
 pub mod packet;
+pub mod phone;
 pub mod push;
 pub use push::Pushed;
 mod wire;
@@ -176,7 +184,7 @@ pub use error::Error;
 pub use ids::{Player, PlayerId};
 pub use limits::{
     CONNECT_TIMEOUT, DEFAULT_ADDRESS, FRAME_LIMIT, FRAME_TIMEOUT, FREE_ROAM, FREE_ROAM_WITHIN,
-    MAX_DATA, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
+    MAX_DATA, MAX_LOOK_PIECES, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
 };
 pub use validate::{
     check_lease, check_token, key_word, parse_field, validate_key, validate_name, validate_ticket,

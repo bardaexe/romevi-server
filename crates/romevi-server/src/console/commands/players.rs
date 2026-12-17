@@ -150,6 +150,20 @@ pub(super) const TABLE: Table = Table {
             when: When::Console,
             runs: Runs::Here,
         },
+        Command {
+            name: "look_clear",
+            aliases: &[],
+            group: GROUP,
+            help: "Remove the look kept for a player's account, or every kept look",
+            params: &[Param::new(
+                "player",
+                ParamKind::String,
+                false,
+                "A player's id (players lists them), or all",
+            )],
+            when: When::Console,
+            runs: Runs::Here,
+        },
     ],
 };
 

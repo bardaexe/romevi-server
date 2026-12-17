@@ -113,6 +113,10 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             Ok(text) => done(&text),
             Err(why) => fail(&why),
         },
+        "look_clear" => match crate::app::looks::command(shared, args) {
+            Ok(text) => done(&text),
+            Err(why) => fail(&why),
+        },
         "resources" => resources(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),
         "sv_maxclients" => slots(shared, args.first().copied()),

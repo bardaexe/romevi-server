@@ -17,6 +17,7 @@ Players
   admins                              Who may run admin commands
   admin <add|remove> <account>        Let a portal account run admin commands, or stop it (until restart)
   money <player> [cash|bank] [set|add|remove] [amount]  A player's cash and bank, or change one
+  look_clear <player>                 Remove the look kept for a player's account, or every kept look
 
 Permissions
   add_ace <principal> <object> <allow|deny>  Allow or deny a principal an object (until restart)
@@ -120,6 +121,11 @@ money <player> [cash|bank] [set|add|remove] [amount]
   account       cash or bank (cash, bank)
   action        set, add or remove (set, add, remove)
   amount        Whole dollars, 0 to 2147483647
+
+# help look_clear
+look_clear <player>
+  Remove the look kept for a player's account, or every kept look
+  player        A player's id (players lists them), or all
 
 # help add_ace
 add_ace <principal> <object> <allow|deny>
@@ -225,6 +231,7 @@ flightrecord | Players |  | here
 admins | Players |  | here
 admin | Players |  | here
 money | Players |  | here
+look_clear | Players |  | here
 add_ace | Permissions |  | here
 remove_ace | Permissions |  | here
 add_principal | Permissions |  | here

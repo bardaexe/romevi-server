@@ -415,6 +415,7 @@ mod tests {
             health: 200,
             max_health: 200,
             camera: Some(([0.0, 0.0, 1.5], [0.0, 1.0, 0.0])),
+            phone: romevi_session::phone::AWAY,
         }
     }
 

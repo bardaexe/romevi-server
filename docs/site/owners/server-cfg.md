@@ -96,6 +96,7 @@ with a warning. Rename the line to `endpoint_add_udp` and the warning goes.
 | --- | --- | --- |
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 2 to 128. 8 when not set. Your portal plan may allow fewer | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set | live |
+| [`set character_creator on\|off`](ref:setting/character_creator) | The built-in character screen, where a new player chooses a face, a body and clothes before their first spawn. On when not set: see [Players' characters](characters.md) | restart |
 
 ```cfg
 sv_maxclients 32
@@ -313,6 +314,20 @@ your switch for that player.
 set phone off
 set weapon_wheel off
 set stunt_jumps off
+```
+
+The phone's stock apps have switches of their own; off hides an app (a resource can still show,
+take or hide one for one player with `player.Phone:SetApp`):
+
+| Command | What off does | Default | Console |
+| --- | --- | --- | --- |
+| [`set phone_contacts on\|off`](ref:setting/phone_contacts) | The stock Contacts app's tile is hidden. On, its tile opens nothing, or the contacts a resource gives the player: the stock Contacts app can end the game in free roam, so it is never shown as the game has it | on | live |
+| `set phone_app_messages on\|off`, and `phone_app_vehicles`, `phone_app_taxi`, `phone_app_camera`, `phone_app_payments`, `phone_app_fitness`, `phone_app_gallery`, `phone_app_photos`, [`phone_app_news`](ref:setting/phone_app_news), `phone_app_weather`, `phone_app_realestate`, `phone_app_video`, `phone_app_settings` | That stock app's tile is hidden | on | live |
+
+```cfg
+# No story news and no real estate on the phone.
+set phone_app_news off
+set phone_app_realestate off
 ```
 
 A change on the console reaches every game within a few seconds. Each game writes what it did to

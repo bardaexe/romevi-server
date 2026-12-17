@@ -79,6 +79,15 @@ and mouse, ROME VI shows your key there instead, drawn as a key cap: `Space`, `E
 
 Punctuation keys show the character your keyboard layout prints on them.
 
+## Your character
+
+On many servers you play as a person of your own. The first time you join one, a character
+screen may open before you enter the world: choose a face, skin, hair, a beard or make-up, the
+body's shape, tattoos and clothes, for a male or female body, then **Done**. The mouse turns the
+person and the wheel brings them closer; **Before** shows where you started. The server keeps
+the person for your account: next time you join, you are them again, without the screen. Other
+players see you as that person.
+
 ## Prompts, menus and notices of servers
 
 A server can put the game's own prompts in the world ("Buy a coffee" with your use key), open
