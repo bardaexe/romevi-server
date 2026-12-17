@@ -104,6 +104,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
         ToServer::Spawned(_) => "spawned",
+        ToServer::AssetsState(_) => "assets_state",
     }
 }
 
@@ -412,6 +413,12 @@ fn to_server() -> Vec<ToServer> {
         }),
         ToServer::Spawned(order::Spawned {
             token: "ab".repeat(16),
+        }),
+        ToServer::AssetsState(romevi_session::assets::state::Report {
+            state: romevi_session::assets::state::State::Downloading,
+            bytes: 1_048_576,
+            total: 4_194_304,
+            failure: None,
         }),
     ]
 }
