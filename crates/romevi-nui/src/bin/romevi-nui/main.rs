@@ -143,10 +143,7 @@ fn main() {
         canvas: Canvas::new(webview, context, picture),
         delegate,
         pages,
-        views: Views {
-            stats,
-            ..Views::default()
-        },
+        views: Views::new(stats),
         versions: BTreeMap::new(),
         outbox: Vec::new(),
         files: BTreeMap::new(),

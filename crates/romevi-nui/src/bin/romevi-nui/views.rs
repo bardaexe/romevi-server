@@ -226,12 +226,20 @@ pub(super) struct Views {
     /// The view painting starts at next turn (in turn, by number).
     next: u32,
     /// Whether views say where their pictures' time goes (`ROMEVI_NUI_STATS=1`).
-    pub(super) stats: bool,
+    stats: bool,
     /// What went wrong, for the game's log.
     notes: Vec<String>,
 }
 
 impl Views {
+    /// No views yet; `stats`: say where each view's pictures' time goes.
+    pub(super) fn new(stats: bool) -> Self {
+        Self {
+            stats,
+            ..Self::default()
+        }
+    }
+
     /// The game asked for a view: opened now, or once its resource's page comes. The same number
     /// again replaces it.
     pub(super) fn order(&mut self, servo: &Servo, order: Order) {
