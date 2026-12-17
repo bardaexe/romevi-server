@@ -8,8 +8,7 @@ section: Playing
 
 # In the game
 
-On every ROME VI server you can run indoors, and the game's button prompts show your own keys.
- The map is the server's: see [The map](#the-map). On a server the world never pauses or slows down: see [One world, one clock](#one-world-one-clock).
+On every ROME VI server you can run indoors, and the game's button prompts show your own keys. The map is the server's: see [The map](#the-map). On a server the world never pauses or slows down: see [One world, one clock](#one-world-one-clock).
 
 ## Running indoors
 
