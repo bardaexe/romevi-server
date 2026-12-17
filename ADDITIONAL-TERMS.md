@@ -14,7 +14,7 @@ additional terms apply, as section 7 of that license permits:
    as the original. It must be marked, in a way its users can reasonably see, as changed and
    as not coming from the ROME VI project.
 3. **Names and marks (section 7(e)).** No right is given to use the names "ROME VI" and
-   "Rage Online Modding Engine VI" or the ROME VI logos. A changed version must use another
+   "Runtime Online Modding Engine VI" or the ROME VI logos. A changed version must use another
    name and other artwork, except to state truthfully what it is based on.
 4. **Artwork.** Logos, icons, backdrops and other brand artwork are not part of these paths
    and are not licensed under the GNU General Public License. All rights in them are
