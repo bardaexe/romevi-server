@@ -1,6 +1,7 @@
 src/frame/schedule.rs::tick
 frame_view
 Status::Offline
+clock::tick
 local::read
 prompts::ride
 publish
