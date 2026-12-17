@@ -6,8 +6,8 @@
 //! (a lower send priority, [`PRIORITY`], on both ends), so a large page never holds up a
 //! request's answer, a push or the players' state.
 use crate::{
-    Duplex, Error, VERSION, Wire, parse_field,
-    resource::{hash, ui, validate_hash, validate_name},
+    Duplex, Error, VERSION, Wire, nui, parse_field,
+    resource::{hash, validate_hash, validate_name},
 };
 
 /// The send priority of a files stream, on both ends: below the control and push streams (0),
@@ -33,7 +33,7 @@ impl<S: Duplex> Files<S> {
     }
 
     /// The index of `name`'s page, when it has one (`UI`).
-    pub fn ui(&mut self, name: &str) -> Result<Option<ui::UiEntry>, Error> {
+    pub fn ui(&mut self, name: &str) -> Result<Option<nui::UiEntry>, Error> {
         validate_name(name)?;
         self.wire.write(&format!("UI {name}"))?;
         let frame = self.wire.read()?;
@@ -53,10 +53,10 @@ impl<S: Duplex> Files<S> {
             return Ok(None);
         }
         validate_hash(hash)?;
-        if !(1..=ui::MAX_INDEX).contains(&size) {
+        if !(1..=nui::MAX_INDEX).contains(&size) {
             return Err(Error::BadFrame);
         }
-        Ok(Some(ui::UiEntry {
+        Ok(Some(nui::UiEntry {
             size,
             hash: hash.to_owned(),
         }))
@@ -66,12 +66,12 @@ impl<S: Duplex> Files<S> {
     /// At most [`ui::BLOB_CHUNK`] bytes come back, and never none before the end.
     pub fn blob_chunk(&mut self, hash: &str, size: usize, offset: usize) -> Result<Vec<u8>, Error> {
         validate_hash(hash)?;
-        if size > ui::MAX_FILE || offset >= size {
+        if size > nui::MAX_FILE || offset >= size {
             return Err(Error::BadFrame);
         }
         self.wire.write(&format!("BLOB {hash} {offset}"))?;
         let chunk = self.wire.read_data()?;
-        if chunk.is_empty() || chunk.len() > ui::BLOB_CHUNK || chunk.len() > size - offset {
+        if chunk.is_empty() || chunk.len() > nui::BLOB_CHUNK || chunk.len() > size - offset {
             return Err(Error::BadFrame);
         }
         Ok(chunk)

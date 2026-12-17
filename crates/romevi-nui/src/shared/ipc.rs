@@ -123,7 +123,7 @@ pub fn write_bytes(output: &mut impl Write, bytes: &[u8]) -> std::io::Result<()>
 
 /// Read the `size` bytes that follow a [`ToHost::File`] line (at most a page's largest file).
 pub fn read_bytes(input: &mut impl BufRead, size: u64) -> std::io::Result<Vec<u8>> {
-    if size > romevi_session::resource::ui::MAX_FILE as u64 {
+    if size > romevi_session::nui::MAX_FILE as u64 {
         return Err(std::io::Error::other("file too large"));
     }
     let mut bytes = vec![0; size as usize];

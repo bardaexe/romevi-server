@@ -33,7 +33,7 @@ use romevi_nui::{
     launch::{self, Limits, Options, Priority},
     shm::Shared,
 };
-use romevi_session::resource::ui::UiIndex;
+use romevi_session::nui::UiIndex;
 use std::{
     collections::BTreeMap,
     io::{BufReader, Write},

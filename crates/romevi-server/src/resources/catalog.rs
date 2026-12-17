@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use romevi_script::manifest::{self, Manifest, ManifestError};
+use romevi_session::nui;
 use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedResource};
 mod files;
 mod index;
@@ -25,7 +26,7 @@ pub(super) struct Bundle {
 
 /// A resource's page as players download it: the index, and every file by its hash.
 pub(super) struct Ui {
-    pub index: resource::ui::UiIndex,
+    pub index: nui::UiIndex,
     /// The index as sent, and its hash: the name of this version of the page.
     pub encoded: std::sync::Arc<Vec<u8>>,
     pub hash: String,
@@ -96,7 +97,7 @@ pub(super) enum LoadError {
     #[error(
         "{path} is {}; a page's file can be at most {}",
         mebibytes(*.size),
-        mebibytes(resource::ui::MAX_FILE)
+        mebibytes(nui::MAX_FILE)
     )]
     PageFileTooBig { path: String, size: usize },
     #[error(
@@ -106,12 +107,12 @@ pub(super) enum LoadError {
     NoPage { page: String, folder: String },
     #[error("in `files`, `{0}` matches no file of the resource; the page would miss it")]
     NoMatch(String),
-    #[error("its page has {0} files; a page has at most {max}", max = resource::ui::MAX_FILES)]
+    #[error("its page has {0} files; a page has at most {max}", max = nui::MAX_FILES)]
     PageFiles(usize),
     #[error(
         "its page weighs {}; a page can be at most {}",
         mebibytes(*.0),
-        mebibytes(resource::ui::MAX_BUNDLE)
+        mebibytes(nui::MAX_BUNDLE)
     )]
     PageSize(usize),
     #[error("its page could not be listed: {0}")]
@@ -252,7 +253,7 @@ fn take_in_order(
             continue;
         }
         let page = bundle.ui.as_ref().map_or(0, |ui| ui.index.size());
-        if pages + page > resource::ui::MAX_DOWNLOAD {
+        if pages + page > nui::MAX_DOWNLOAD {
             failed.insert(
                 name,
                 format!(
@@ -260,7 +261,7 @@ fn take_in_order(
                      all pages together can be at most {}",
                     mebibytes(page),
                     mebibytes(pages),
-                    mebibytes(resource::ui::MAX_DOWNLOAD)
+                    mebibytes(nui::MAX_DOWNLOAD)
                 ),
             );
             continue;

@@ -4,7 +4,8 @@
 //! The keys a manifest has: the ones that are gone, the closest one to a mistyped key, and
 //! what a value of each may be.
 
-use romevi_session::resource::{check_name, check_path, ui};
+use romevi_session::nui;
+use romevi_session::resource::{check_name, check_path};
 
 /// What a key that is no more says instead of "unknown key".
 pub(super) fn gone(key: &str) -> Option<String> {
@@ -83,5 +84,5 @@ pub(super) fn check_page_file(value: &str) -> Result<(), String> {
             "in `files`, `{value}` is not a pattern ROME VI reads"
         ));
     }
-    ui::check_path(&plain).map_err(|why| format!("in `files`, {why}"))
+    nui::check_path(&plain).map_err(|why| format!("in `files`, {why}"))
 }

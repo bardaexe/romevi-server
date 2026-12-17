@@ -9,7 +9,8 @@ use std::{
 };
 
 use romevi_nui::ipc::ToHost;
-use romevi_session::resource::{hash, ui::UiIndex};
+use romevi_session::nui::UiIndex;
+use romevi_session::resource::hash;
 
 use super::builtin::{Builtin, remove_builtin};
 use super::focus::{focused, picture, release_focus, released};

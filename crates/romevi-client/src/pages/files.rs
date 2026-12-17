@@ -466,10 +466,7 @@ pub fn deliver(packets: Vec<ToClient>) {
 mod tests {
     use super::*;
     use romevi_link::memory;
-    use romevi_session::{
-        VERSION, Wire,
-        resource::{hash, ui::UiIndex},
-    };
+    use romevi_session::{VERSION, Wire, nui::UiIndex, resource::hash};
 
     /// A server's files stream in memory: `hud` has a page, `plain` none, `gone` is not running.
     /// It answers until the game's end goes.
@@ -492,9 +489,7 @@ mod tests {
                     } else {
                         &blobs[*name]
                     };
-                    let end = bytes
-                        .len()
-                        .min(offset + romevi_session::resource::ui::BLOB_CHUNK);
+                    let end = bytes.len().min(offset + romevi_session::nui::BLOB_CHUNK);
                     wire.write_with_bytes(&format!("DATA {}", end - offset), &bytes[offset..end])
                         .unwrap();
                 }

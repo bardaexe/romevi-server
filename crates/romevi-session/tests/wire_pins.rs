@@ -27,10 +27,11 @@ use romevi_session::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
         Report, Role, Task,
     },
-    gameui, order,
+    gameui,
+    nui::UiIndex,
+    order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
-    parse_snapshot,
-    resource::{self, ui::UiIndex},
+    parse_snapshot, resource,
     state::{self, Packed, Seen, Sync, View},
 };
 use serde_json::json;
