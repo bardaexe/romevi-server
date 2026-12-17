@@ -2608,7 +2608,9 @@ reference.
 | `porting.md` | Rewritten | Porting a resource written for another platform: what changes, a table from its calls to their new homes, a short before-and-after. The one page that names another platform. |
 
 Navigation (`docs/site/_nav.yml`): Getting started, Scripting, In players' games, The shared world,
-Going further. The section "Moving over" stays, with `porting.md` only.
+Going further. The section "Moving over" stays, with `porting.md`, and since the refactor of
+2026-12-16 `migrating.md` (protocol 19: the renamed console commands, schema 3 without events; a
+resource's Lua and manifest do not change).
 
 The reference section is generated, not written: one page per class and group (its functions,
 methods, properties and hooks, each with its example), the natives by domain, the manifest, the
