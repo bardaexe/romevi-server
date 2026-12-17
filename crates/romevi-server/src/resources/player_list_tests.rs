@@ -169,9 +169,11 @@ fn each_change_the_list_shows_makes_it_once_and_a_bucket_does_not() {
     assert_eq!(players.len(), 1);
 }
 
-/// The players are made once for a turn's requests, not before each of them.
+/// The players and the seats are read once for a turn's requests, under one lock of the world,
+/// not before each of them; a request is still answered only on the connection that holds its
+/// seat.
 #[test]
-fn a_turn_of_requests_makes_the_players_once() {
+fn a_turn_of_requests_reads_the_players_and_seats_under_one_lock() {
     let server = server();
     let hub = &server.shared;
     let game = joined(&server, "first", 0.0);
@@ -181,29 +183,44 @@ fn a_turn_of_requests_makes_the_players_once() {
     let mut entity_hooks = hooks::EntityHooks::default();
     let mut list = PlayerList::default();
     let mut answers = Vec::new();
-    let mut batch = || {
+    let mut batch = |connection: u64| {
         (0..REQUESTS)
             .map(|_| {
                 let (reply, answer) = mpsc::sync_channel(1);
-                answers.push(answer);
+                answers.push((connection, answer));
                 Request::Frame(game.player_id.get(), connection, "RESOURCES".into(), reply)
             })
             .collect::<Vec<_>>()
     };
-    let requests = batch();
+    let requests = batch(connection);
     let before = world_locks();
     thread::serve(hub, &mut host, (&mut entity_hooks, &mut list), requests);
-    // The players once; then each request's seat and the seats' connections.
-    assert_eq!(world_locks() - before, 1 + 2 * REQUESTS);
+    // Before O-S5 each request also read its seat and the seats' connections: 1 + 2 * 8.
+    assert_eq!(
+        world_locks() - before,
+        1,
+        "one lock for {REQUESTS} requests"
+    );
     assert_eq!(
         list.made, 1,
         "the players made once for {REQUESTS} requests"
     );
-    let requests = batch();
+    // Another connection than the seat's: refused, at the same one lock.
+    let requests = batch(connection + 1);
+    let before = world_locks();
     thread::serve(hub, &mut host, (&mut entity_hooks, &mut list), requests);
-    assert_eq!(list.made, 1, "and not again with nothing changed");
-    for answer in answers {
+    assert_eq!(
+        world_locks() - before,
+        1,
+        "one lock for {REQUESTS} requests"
+    );
+    assert_eq!(list.made, 1, "and not made again with nothing changed");
+    for (asked_on, answer) in answers {
         let answer: Result<String, Error> = answer.try_recv().unwrap();
-        assert!(answer.unwrap().starts_with("RESOURCES"));
+        if asked_on == connection {
+            assert!(answer.unwrap().starts_with("RESOURCES"));
+        } else {
+            assert!(matches!(answer, Err(Error::Key)));
+        }
     }
 }

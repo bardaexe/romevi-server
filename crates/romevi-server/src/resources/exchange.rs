@@ -9,20 +9,57 @@ use crate::app::Hub;
 use crate::world::decisions::Decisions;
 use romevi_script::ScriptPlayer;
 use romevi_session::PlayerId;
-use std::time::Instant;
+use std::{collections::BTreeMap, time::Instant};
 
-/// Tell the host which connection holds each seat, and whether its game is in free roam in
-/// the current world.
-pub(super) fn synchronize_connections(server: &Hub, host: &mut host::Host) {
-    server.world(|lobby| {
-        for (id, seat) in &lobby.seats {
-            if seat.left.is_some() || seat.connection == 0 {
+/// What the script thread reads of the world for a turn or its requests, under one lock: the
+/// players when they changed, and the seats held now.
+pub(super) struct Seen {
+    /// The players as resources see them, when they changed since the host was last told.
+    players: Option<Vec<ScriptPlayer>>,
+    /// Each seat whose connection has not ended, by player: the connection that holds it, and
+    /// whether its game is in free roam in the current world.
+    seats: BTreeMap<u64, (u64, bool)>,
+}
+
+impl Seen {
+    /// Read the world, under its lock: the players from `list`, and the seats.
+    pub(super) fn read(server: &Hub, lobby: &crate::app::Lobby, list: &mut PlayerList) -> Self {
+        let seats = lobby
+            .seats
+            .iter()
+            .filter(|(_, seat)| seat.left.is_none())
+            .map(|(id, seat)| {
+                let in_world = seat.loaded == Some(lobby.world_epoch);
+                (id.get(), (seat.connection, in_world))
+            })
+            .collect();
+        Self {
+            players: list.changed(server, lobby),
+            seats,
+        }
+    }
+
+    /// Tell the host the players, when they changed, then which connection holds each seat and
+    /// whether its game is in free roam in the current world.
+    pub(super) fn tell(&mut self, host: &mut host::Host) {
+        if let Some(players) = self.players.take() {
+            host.players(players);
+        }
+        for (id, (connection, in_world)) in &self.seats {
+            if *connection == 0 {
                 continue;
             }
-            host.connection(id.get(), seat.connection);
-            host.in_world(id.get(), seat.loaded == Some(lobby.world_epoch));
+            host.connection(*id, *connection);
+            host.in_world(*id, *in_world);
         }
-    });
+    }
+
+    /// Whether `connection` holds player `id`'s seat, and the seat has not left.
+    pub(super) fn seated(&self, id: u64, connection: u64) -> bool {
+        self.seats
+            .get(&id)
+            .is_some_and(|(held, _)| *held == connection)
+    }
 }
 
 /// Carry out what the resources asked of the world, hand the push streams what the resources

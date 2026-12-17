@@ -5,12 +5,11 @@
 //! world's side of each turn around them.
 
 use super::api::bucket;
-use super::exchange::{PlayerList, apply, publish, synchronize_connections};
+use super::exchange::{PlayerList, Seen, apply, publish};
 use super::service::Request;
 use super::{hooks, host};
 use crate::app::Hub;
-use romevi_script::ScriptPlayer;
-use romevi_session::{Error, PlayerId};
+use romevi_session::Error;
 use std::{
     sync::{Weak, mpsc},
     time::{Duration, Instant},
@@ -45,12 +44,12 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
             published = Some(Instant::now());
             console_ran = false;
         }
-        let players = server.world(|lobby| {
-            lobby.expire(Instant::now());
-            list.changed(&server, lobby)
-        });
-        tell_players(&mut host, players);
-        synchronize_connections(&server, &mut host);
+        server
+            .world(|lobby| {
+                lobby.expire(Instant::now());
+                Seen::read(&server, lobby, &mut list)
+            })
+            .tell(&mut host);
         server.close_idle_buckets(Instant::now());
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
         for answer in server.profiles.take_done() {
@@ -85,16 +84,9 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
     }
 }
 
-/// Tell the host the players, when they changed.
-fn tell_players(host: &mut host::Host, players: Option<Vec<ScriptPlayer>>) {
-    if let Some(players) = players {
-        host.players(players);
-    }
-}
-
-/// A turn's requests, one by one; true when one was a console line. The players are read once
-/// for them all (a JOIN or RESUME may have happened while the thread waited), and again only
-/// after a request whose resources changed the world.
+/// A turn's requests, one by one; true when one was a console line. The players and the seats
+/// are read once for them all, under one lock (a JOIN or RESUME may have happened while the
+/// thread waited), and again only after a request whose resources changed the world.
 pub(super) fn serve(
     server: &Hub,
     host: &mut host::Host,
@@ -102,19 +94,19 @@ pub(super) fn serve(
     batch: Vec<Request>,
 ) -> bool {
     let mut console_ran = false;
-    let mut current = false;
+    let mut current: Option<Seen> = None;
     for request in batch {
-        if !current {
-            tell_players(host, server.world(|lobby| list.changed(server, lobby)));
-            current = true;
-        }
-        synchronize_connections(server, host);
-        if handle(server, host, entity_hooks, request) {
+        let seen = current.get_or_insert_with(|| {
+            let mut seen = server.world(|lobby| Seen::read(server, lobby, list));
+            seen.tell(host);
+            seen
+        });
+        if handle(server, host, entity_hooks, (request, seen)) {
             console_ran = true;
         }
         if apply(server, host) {
             // Its actions may have moved, hurt or removed a player.
-            current = false;
+            current = None;
         }
     }
     console_ran
@@ -126,21 +118,21 @@ fn handle(
     server: &Hub,
     host: &mut host::Host,
     entity_hooks: &mut hooks::EntityHooks,
-    request: Request,
+    (request, seen): (Request, &Seen),
 ) -> bool {
     match request {
         Request::Frame(id, connection, frame, reply) => {
-            answer_frame(server, host, (id, connection), &frame, &reply);
+            answer_frame(seen, host, (id, connection), &frame, &reply);
         }
         Request::Listen(id, connection, sender) => {
             // Otherwise the sender is dropped, which ends the stream at once.
-            if seated(server, id, connection) {
+            if seen.seated(id, connection) {
                 host.connection(id, connection);
                 host.listen(id, connection, sender);
             }
         }
         Request::Push(id, connection, bytes, reply) => {
-            answer_push(server, host, (id, connection), &bytes, &reply);
+            answer_push(seen, host, (id, connection), &bytes, &reply);
         }
         Request::Events(events) => tell_events(server, host, entity_hooks, events),
         Request::Decide(pending) => {
@@ -172,13 +164,13 @@ fn handle(
 
 /// A player's text request, answered when their seat holds on that connection.
 fn answer_frame(
-    server: &Hub,
+    seen: &Seen,
     host: &mut host::Host,
     (id, connection): (u64, u64),
     frame: &str,
     reply: &mpsc::SyncSender<Result<String, Error>>,
 ) {
-    let answer = if seated(server, id, connection) {
+    let answer = if seen.seated(id, connection) {
         host.connection(id, connection);
         host.frame(frame)
     } else {
@@ -191,13 +183,13 @@ fn answer_frame(
 
 /// A packet from a player's page, taken when their seat holds on that connection.
 fn answer_push(
-    server: &Hub,
+    seen: &Seen,
     host: &mut host::Host,
     (id, connection): (u64, u64),
     bytes: &[u8],
     reply: &mpsc::SyncSender<Result<Vec<u8>, Error>>,
 ) {
-    let answer = if seated(server, id, connection) {
+    let answer = if seen.seated(id, connection) {
         host.connection(id, connection);
         host.push(id, bytes).map(|()| Vec::new())
     } else {
@@ -246,14 +238,4 @@ fn run_console(host: &mut host::Host, line: &str) {
             None => error!("command", "{line}: {error:#}"),
         }
     }
-}
-
-/// Whether `connection` holds player `id`'s seat, and the seat has not left.
-fn seated(server: &Hub, id: u64, connection: u64) -> bool {
-    server.world(|lobby| {
-        lobby
-            .seats
-            .get(&PlayerId::new(id))
-            .is_some_and(|seat| seat.connection == connection && seat.left.is_none())
-    })
 }
