@@ -59,6 +59,8 @@ pub(super) struct StandIn {
     pub(super) checked: Option<Instant>,
     /// What it was last told, for the check line.
     pub(super) told: &'static str,
+    /// The look it was dressed in (`super::look`).
+    pub(super) worn: super::look::Worn,
 }
 
 impl StandIn {
@@ -83,6 +85,7 @@ impl StandIn {
             live_since: None,
             checked: None,
             told: "nothing",
+            worn: None,
         }
     }
 

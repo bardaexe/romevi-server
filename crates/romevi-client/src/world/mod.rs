@@ -14,6 +14,7 @@ use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
 
 pub(crate) mod indoors;
+pub(crate) mod look;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
@@ -25,12 +26,27 @@ pub(crate) mod systems;
 pub(crate) mod vehicles;
 
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
-pub(crate) use spawn::{environment, tick};
+pub(crate) use spawn::environment;
+
+/// Once a frame: the server's orders for the local player ([`spawn::tick`]), then the player's
+/// look and the preview person ([`look::tick`]).
+///
+/// # Safety
+/// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
+pub(crate) unsafe fn tick(image: &romevi_game::image::Image, in_world: bool) {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { spawn::tick(image, in_world) };
+    // SAFETY: as above; `game` is dropped before this returns.
+    let game = unsafe { crate::game::Game::new(image) };
+    look::tick(&game, in_world);
+}
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
 /// fight's and the blasts' among them: `crate::combat`).
 pub(crate) fn orders(received: &[Order]) {
     spawn::orders(received);
+    look::orders(received);
+    others::look::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
     peds::orders(received);
@@ -40,14 +56,15 @@ pub(crate) fn orders(received: &[Order]) {
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
-/// pickups, street population, and what the player did with the game's UI for resources
-/// (`crate::gameui`).
+/// pickups, street population, what the player did with the game's UI for resources
+/// (`crate::gameui`), and the answers to look orders.
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
     asked.extend(objects::requests());
     asked.extend(streets::requests());
     asked.extend(crate::gameui::requests());
+    asked.extend(look::requests());
     asked
 }
 
@@ -63,6 +80,9 @@ pub(crate) fn reports() -> Vec<Report> {
 /// forgotten, the fight's, the game's UI's and the blasts' among it, in this order.
 pub(crate) fn clear() {
     spawn::clear();
+    look::clear();
+    others::look::clear();
+    crate::game::dress::clear();
     crate::combat::fight::clear();
     vehicles::clear();
     peds::clear();

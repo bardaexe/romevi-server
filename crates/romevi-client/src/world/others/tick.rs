@@ -163,6 +163,15 @@ fn show(
         own(game, &ped);
         stand_in.owned = true;
     }
+    if super::look::dress_stand_in(id.get(), guid, stand_in.model, &mut stand_in.worn) {
+        game.delete(guid);
+        let making = next_making(made, id);
+        let model = stand_in.model;
+        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+            game.delete(car);
+        }
+        return;
+    }
     if let Some(live_since) = stand_in.live_since
         && check_due(live_since, stand_in.checked, seen.now)
     {
