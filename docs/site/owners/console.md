@@ -43,6 +43,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
+| `flightrecord [player]` | Ask a player's game (or every game) to write its flight recorder: see [Testing with bots](testing-with-bots.md#the-flight-recorder) |
 | [`money <player> [cash\|bank set\|add\|remove <amount>]`](ref:command/money) | A player's cash and bank, or change one (see below) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
@@ -146,3 +147,4 @@ The program has a few commands of its own, run from a terminal in the server's f
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |
 | `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot. For a server on another PC, add `--server-key <key>` (its `server-key`); it is checked like a game checks it |
+| `romevi-server bot [options]` | Headless players that join a development server on this PC and stand, walk, replay a path or sit in a vehicle; runs beside the server. See [Testing with bots](testing-with-bots.md) |

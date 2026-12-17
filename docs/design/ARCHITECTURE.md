@@ -24,7 +24,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-quic` | QUIC transport | none |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
-| `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe | `romevi-session`, `romevi-quic` |
+| `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
 | `romevi-voice` | Proximity voice | none |
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
@@ -50,7 +50,8 @@ and the page host has no QUIC, rustls or aws-lc in its build.
 ```
 src/
   lib.rs              the module list and the public names
-  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs
+  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs, development.rs
+                      (a server started with development_mode), bot.rs (the bot command)
   log.rs
   config/             server.cfg: registry.rs (what a command and a setting are, the
                       Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
@@ -143,7 +144,8 @@ src/
   lib.rs
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
-                (what the frame and the session thread share), telemetry (the records)
+                (what the frame and the session thread share), telemetry (the records),
+                recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)

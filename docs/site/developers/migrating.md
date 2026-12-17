@@ -12,6 +12,10 @@ This build of ROME VI speaks protocol 19. It changes how the server and the game
 console commands, and the reference that tools read. **Your Lua and your manifests do not
 change.**
 
+Protocol 20, which followed, only adds an order from the server to a game (write the flight
+recorder, for the console's `flightrecord`): nothing changes for resources or for tools that
+read the reference, and players need a game build of protocol 20.
+
 ## What changed
 
 | Where | Before | Now | What you do |
