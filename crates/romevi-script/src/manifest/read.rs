@@ -36,6 +36,15 @@ pub struct Manifest {
     pub author: Option<String>,
     #[serde(default)]
     pub version: Option<String>,
+    /// Asset files of `stream/`, by name, allowed to stand in for a stock asset of that name.
+    #[serde(default)]
+    pub replace: Vec<String>,
+    /// Game data files the resource streams, each with the game's name it stands in for.
+    #[serde(default)]
+    pub data_files: Vec<DataFile>,
+    /// Map files: placements the server creates as static objects when the resource starts.
+    #[serde(default)]
+    pub maps: Vec<String>,
     /// Lines that were read but do nothing, each saying where and why.
     #[serde(default, skip)]
     pub notes: Vec<String>,
@@ -84,6 +93,10 @@ impl Manifest {
         };
         let mut list = |name: &str| reading.lists.remove(name).unwrap_or_default();
         let (scripts, files, dependencies) = (list("scripts"), list("files"), list("dependencies"));
+        let (replace, maps) = (list("replace"), list("maps"));
+        if let Some(why) = super::streamed::too_many_replaced(replace.len()) {
+            return Err(Read::Manifest(ManifestError::new(None, why)));
+        }
         let listed = scripts.len() + files.len();
         if listed > FILES {
             return Err(Read::Manifest(ManifestError::new(
@@ -106,9 +119,23 @@ impl Manifest {
             description,
             author,
             version,
+            replace,
+            data_files: reading.data_files,
+            maps,
             notes: reading.notes,
         })
     }
+}
+
+/// One entry of `data_files`: a file of the resource and the game's own name it stands in for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DataFile {
+    /// Its path in the resource.
+    pub file: String,
+    /// The game's name, lowercase: an archive path without extension (`zion2/handlinginfo`) or a
+    /// mount path (`common:/data/dlclist.xml`).
+    #[serde(rename = "as")]
+    pub game_name: String,
 }
 
 pub(super) enum Read {

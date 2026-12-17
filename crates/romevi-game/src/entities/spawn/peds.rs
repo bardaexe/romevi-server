@@ -213,6 +213,14 @@ impl ScriptedAnim {
         block
     }
 
+    /// Start `phase` (0 to 1) through the clip and play it at `rate` times its own speed. Which
+    /// of the block's floats the task reads as each is traced, not yet seen in the game.
+    pub fn at(mut self, phase: f32, rate: f32) -> Self {
+        self.put(anim_field::PHASE, &phase.clamp(0.0, 1.0).to_le_bytes());
+        self.put(anim_field::RATE, &rate.to_le_bytes());
+        self
+    }
+
     pub(super) fn put(&mut self, at: usize, bytes: &[u8]) {
         self.0[at..at + bytes.len()].copy_from_slice(bytes);
     }

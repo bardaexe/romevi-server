@@ -16,11 +16,12 @@ pub mod hooks;
 pub mod image;
 pub mod map;
 pub mod natives;
-pub mod phone;
 pub mod outfit;
+pub mod phone;
 pub mod probe;
 pub mod prompts;
 pub mod script;
+pub mod stream;
 pub mod ui;
 
 pub use entities::{player, pools, spawn};

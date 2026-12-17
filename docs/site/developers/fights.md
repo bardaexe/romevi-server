@@ -91,6 +91,35 @@ stops: the weapon's damage to the table, friendly fire on, its teams and safe zo
 A player's health can also be set directly with [`player:SetHealth(health)`](ref:method/Player:SetHealth)
 (see [Players](players.md#health)).
 
+## Your own weapons
+
+[`Weapon.Define`](ref:function/Weapon.Define) makes a weapon of your own from one of the game's:
+the game holds and fires the base weapon (its model, its place in the weapon wheel, its sounds),
+and the referee takes your weapon's values for the player you give it to.
+
+```lua
+local heavy = Weapon.Define('heavy_service_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    label = 'Heavy service pistol',
+    damage = 40,     -- points of a 100-point bar; left out: the base weapon's
+    range = 60,      -- metres; a hit farther away is refused
+    headshot = 2.5,  -- a hit on the head takes damage x 2.5
+})
+
+Command.Register('heavy', function(player)
+    if player then player:GiveWeapon(heavy) end
+end)
+```
+
+- [`player:GiveWeapon`](ref:method/Player:GiveWeapon) takes the `Weapon` (or its name);
+  [`player:GetWeapon`](ref:method/Player:GetWeapon) gives it back.
+- [`weapon:SetDamage`](ref:method/Weapon:SetDamage), [`SetRange`](ref:method/Weapon:SetRange) and
+  [`SetHeadshot`](ref:method/Weapon:SetHeadshot) change it for everyone who holds it.
+- Only players' shots take a defined weapon's values; peds fire the game's weapons.
+- `clip`, `fireRate` and `recoil` are refused for now: this version of the game has no verified way
+  to apply them.
+- Definitions and who holds them go when the resource stops.
+
 ## Damage and deaths
 
 [`Player.OnDamaged`](ref:hook/Player.OnDamaged) hears every time the server lowered a player's

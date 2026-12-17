@@ -11,6 +11,7 @@ use super::{
     entry,
 };
 use crate::identity::moderation;
+mod assets;
 mod commands;
 mod flush;
 mod frames;
@@ -69,6 +70,10 @@ pub(super) struct Host {
     pushes: BTreeMap<u64, VecDeque<Instant>>,
     reports: BTreeMap<u64, VecDeque<Instant>>,
     published: Option<Vec<String>>,
+    /// The asset files' hashes, kept between starts.
+    hashes: crate::resources::assets::hash_cache::HashCache,
+    /// The running resources with assets, by version, as last published.
+    assets_published: Option<Vec<String>>,
     /// Per player: the connection its push stream was opened on, and the stream.
     pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
     in_world: std::collections::BTreeSet<u64>,

@@ -192,6 +192,10 @@ pub enum ToServer {
         #[serde(default)]
         missing: Vec<u32>,
     },
+    /// Where the game is with the running resources' assets ([`crate::assets::state`]): sent
+    /// when it changes, at most once a second while downloading.
+    #[serde(rename = "assets.state")]
+    AssetsState(crate::assets::state::Report),
 }
 
 /// The most ambient entities one `street.propose` carries.

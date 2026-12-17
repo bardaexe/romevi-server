@@ -12,8 +12,10 @@
 //! this crate (never the other way round). The format functions here are public so the server
 //! can share them; they only check that a message is well formed, not whether it is allowed.
 
+pub mod assets;
 pub mod blast;
 pub mod bones;
+pub mod clip;
 pub mod entity;
 mod motion;
 pub mod resource;
@@ -144,7 +146,15 @@ pub mod state;
 /// a player's hand as three bits of their action flags ([`action::PHONE`]), so the others' copies
 /// hold it too; and looks ([`look`]): the orders `look` (become this person), `lookPreview` (a
 /// person only this player sees) and `looks` (what every player is drawn as), and the game's
-/// answer `look.made`. Only a game and a server that are both 20 talk.
+/// answer `look.made`.
+/// Also 20: streamed assets ([`assets`]). The files stream answers
+/// `ASSETS` (the asset index's size and hash, `ASSETS 0 -` when no running resource streams
+/// any) and `ASSET <hash> <offset>` (a piece of the index or of an asset file, as `DATA`), and
+/// a seat may open a second files stream for them alone, `FILES <version> assets`; a
+/// launcher fetches the same before the game starts on a stream of its own, `ASSETFILES
+/// <version> <lease>` (its lease from `LAUNCHER`), answered `ASSETFILES`. A game reports its
+/// assets' state with the packet `assets.state`.
+/// Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;

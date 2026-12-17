@@ -161,6 +161,22 @@ set resource_ped_limit 128
 set interaction_limit 2048
 set interaction_resource_limit 256
 
+# Streamed assets: a resource's stream/ folder (models, textures, maps, animations) and its
+# data_files. Players' games download them before they play and keep them by hash. off: a
+# resource that streams any does not start. assets_replace off: a resource may add its own
+# assets but not replace the game's.
+set assets on
+set assets_replace on
+# The largest file, the most one resource and every resource together stream (MiB), and the
+# most files of the server.
+set assets_max_file_mb 256
+set assets_max_resource_mb 2048
+set assets_max_total_mb 8192
+set assets_max_files 4096
+# How fast one player and every player together download them, in KiB a second; 0 no limit.
+set assets_download_kib_player 0
+set assets_download_kib_total 0
+
 # Resources start in the order listed. `ensure [category]` starts every resource in a
 # [category] folder.
 # ensure my-resource

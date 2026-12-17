@@ -195,6 +195,15 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `player:PlayAnimation` takes.
+---@class PlayerAnimationOptions
+---@field loop? boolean Repeat until stopped. False if left out.
+---@field duration? integer 1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out.
+---@field rate? number How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out.
+---@field startPhase? number Where in the clip it starts, 0 to 1. 0 if left out.
+---@field flags? integer The game's own animation flags, as they are. 0 if left out.
+---@field aiFlags? integer The game's animation task flags, as they are. 0 if left out.
+
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
 ---@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).

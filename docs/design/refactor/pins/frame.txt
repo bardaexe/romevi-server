@@ -11,6 +11,7 @@ world::environment
 places::tick
 systems::tick
 natives::tick
+assets::tick
 scripts::tick
 census::tick
 streets::tick

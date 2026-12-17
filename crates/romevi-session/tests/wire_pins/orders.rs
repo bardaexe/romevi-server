@@ -163,6 +163,22 @@ pub(crate) fn orders() -> Vec<Order> {
                 (2, 0, vec![]),
             ],
         }),
+        Order::Animation(order::Animation {
+            player: 3,
+            clip: Some(romevi_session::clip::Clip::script(
+                0xDEAD_BEEF,
+                0x1234_5678,
+                1,
+            )),
+            ai_flags: 0,
+            duration: 2500,
+            elapsed: 400,
+        }),
+        Order::InteriorSet(order::InteriorSet {
+            at: [-990.0, -2700.0, 20.5],
+            set: 0x0BAD_CAFE,
+            on: true,
+        }),
     ]
 }
 

@@ -1,0 +1,108 @@
+[[class]]
+name = "Weapon"
+kind = "class"
+sides = ["server"]
+summary = "A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier."
+description = """
+Every game holds and fires the base weapon (its model, its place in the weapon wheel, its
+animations and sounds); the server's referee takes the defined weapon's values for the player who
+was given it with `player:GiveWeapon`:
+
+```lua
+local heavy = Weapon.Define('heavy_service_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    label = 'Heavy service pistol',
+    damage = 40,
+    range = 60,
+    headshot = 2.5,
+})
+player:GiveWeapon(heavy)
+```
+
+A hit beyond `range` is refused; a hit on the head takes `damage` times `headshot`. Values left
+out are the base weapon's (its damage as `Fight.SetWeaponDamage` or the server's table has it, the
+referee's own range, no headshot multiplier). The definitions and who holds them go when the
+resource stops. `clip`, `fireRate` and `recoil` are refused for now: this version of the game has
+no verified way to apply them to a player's weapon.
+
+A defined weapon's own model comes with a streamed weapon model in the resource (`stream/`) once
+replacing a stock weapon's model is proven in game.
+"""
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Weapon`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Define"
+summary = "Define a weapon: the new `Weapon`."
+description = """
+Raises when the name is taken, the definition has a key that is not one of `base`, `label`,
+`damage`, `range`, `headshot`, or a value is out of its range.
+"""
+params = [
+    { name = "name", type = "string", doc = "1 to 64 letters, digits, `_`, `-` or `.`; unique on the server." },
+    { name = "definition", type = "table", doc = "`base` (a `WEAPONSPEC_` name or 32-bit hash, required), `label` (text, at most 128 bytes), `damage` (0 to 1000 points of a 100-point bar), `range` (1 to 1500 m), `headshot` (1 to 10)." },
+]
+returns = [{ type = "Weapon" }]
+
+[[class.function]]
+name = "Get"
+summary = "A defined weapon by its name; nil when none has it."
+params = [{ name = "name", type = "string", doc = "The name it was defined with." }]
+returns = [{ type = "Weapon?" }]
+
+[[class.function]]
+name = "All"
+summary = "Every weapon defined on the server, by name."
+returns = [{ type = "Weapon[]" }]
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "The name it was defined with."
+
+[[class.property]]
+name = "Base"
+type = "integer"
+summary = "The 32-bit hash of the game's weapon it is a variant of."
+
+[[class.property]]
+name = "Label"
+type = "string"
+summary = "Its label; its name when none was given."
+
+[[class.method]]
+name = "GetDamage"
+summary = "Points of a 100-point bar a hit takes; nil: the base weapon's."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetDamage"
+summary = "Change its damage, for every player who holds it."
+params = [{ name = "damage", type = "number", optional = true, doc = "0 to 1000; nil for the base weapon's." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetRange"
+summary = "The farthest a hit counts, in metres; nil: the referee's own range."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetRange"
+summary = "Change its range, for every player who holds it."
+params = [{ name = "range", type = "number", optional = true, doc = "1 to 1500 m; nil for the referee's own." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetHeadshot"
+summary = "What a hit on the head is multiplied by."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "SetHeadshot"
+summary = "Change its headshot multiplier, for every player who holds it."
+params = [{ name = "headshot", type = "number", optional = true, doc = "1 to 10; nil for 1." }]
+returns = [{ type = "boolean" }]

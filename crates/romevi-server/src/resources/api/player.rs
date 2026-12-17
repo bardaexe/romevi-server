@@ -39,10 +39,16 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
     }
 }
 
+mod animation;
+#[cfg(test)]
+mod animation_tests;
 #[cfg(test)]
 mod health_tests;
 mod look;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
+mod interiors;
+#[cfg(test)]
+mod interiors_tests;
 #[cfg(test)]
 mod look_tests;
 mod money;
@@ -82,6 +88,10 @@ pub(in crate::resources) struct Book {
     /// Each player's team, and the resource that set it (its teams go when it stops).
     teams: BTreeMap<u64, (String, String)>,
     kits: BTreeMap<u64, Kit>,
+    /// The animation each player plays, as a resource asked (`animation`).
+    animations: BTreeMap<u64, animation::Playing>,
+    /// The interiors' entity sets resources changed, by place (whole centimetres) and set.
+    interiors: BTreeMap<([i32; 3], u32), interiors::Changed>,
     /// Orders to players' games, until the host queues them.
     orders: Vec<(u64, Order)>,
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
@@ -121,6 +131,7 @@ impl Book {
 /// Player `id` is gone: the server forgets what it kept.
 pub(in crate::resources) fn left(players: &Players, id: u64) -> bool {
     let mut book = book(players);
+    book.stop_animation(id);
     book.spawned.remove(&id);
     book.teams.remove(&id);
     book.kits.remove(&id);
@@ -147,8 +158,11 @@ pub(in crate::resources) fn despawned(players: &Players, id: u64) {
 /// weapon and armour again.
 pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     let mut book = book(players);
+    book.stop_animation(id);
     book.spawned.insert(id);
     book.kit_orders(id);
+    book.show_animations(id);
+    book.show_interiors(id);
 }
 
 /// A removal was ordered for player `id`.
@@ -176,11 +190,15 @@ pub(in crate::resources) fn rule(
     }
 }
 
-/// Resource `name` stopped: the teams it set go, as the referee's do.
+/// Resource `name` stopped: the teams it set go, as the referee's do, and the animations it
+/// started stop.
 pub(in crate::resources) fn stopped(players: &Players, name: &str) {
-    book(players)
-        .teams
-        .retain(|_, (_, resource)| resource != name);
+    {
+        let mut book = book(players);
+        book.teams.retain(|_, (_, resource)| resource != name);
+        book.stop_animations_of(name);
+        book.stop_interiors_of(name);
+    }
     look::stopped(players, name);
 }
 
@@ -189,7 +207,8 @@ pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)
 }
 
-/// Add the primitives of `Player`, `Server` and `Streets` to every server resource of `runtime`.
+/// Add the primitives of `Player`, `Server`, `Assets` and `Streets` to every server resource of
+/// `runtime`.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     players: Players,
@@ -198,6 +217,7 @@ pub(in crate::resources) fn install(
     runtime.also_configure(move |name, lua| {
         primitives(name, lua, &players, world.as_ref())?;
         super::server::primitives(lua, world.as_ref())?;
+        super::assets::primitives(lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())
     });
 }
@@ -216,6 +236,8 @@ fn primitives(
     let primitives = romevi_script::primitives(lua)?;
     team_primitives(name, lua, &primitives, players)?;
     kit_primitives(lua, &primitives, players)?;
+    animation::primitives(name, lua, &primitives, players)?;
+    interiors::primitives(name, lua, &primitives, players)?;
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
@@ -444,9 +466,12 @@ pub(in crate::resources) fn fire(
             hook(runtime, "Player.OnDamaged", &[json!(source), first]);
         }
         PLAYER_DIED => {
-            if let Some(kit) = book(players).kits.get_mut(&source) {
+            let mut book = book(players);
+            if let Some(kit) = book.kits.get_mut(&source) {
                 kit.armour = 0;
             }
+            book.stop_animation(source);
+            drop(book);
             hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
         EXPLOSION => {

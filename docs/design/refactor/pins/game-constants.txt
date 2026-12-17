@@ -3112,6 +3112,83 @@ src/script/story.rs: const PLAYER_ACTIVE: usize = 78
 src/script/story.rs: const PLAYER_HELD: usize = 79
 src/script/story.rs: const SCREEN_TAKEN: usize = 90
 src/script/story.rs: const PLAYER_POSITION: usize = 91
+src/stream/code.rs: 0x07BC7FC0
+src/stream/code.rs: 0x0631CDD0
+src/stream/code.rs: 0x0764B240
+src/stream/code.rs: 0x07C21AC8
+src/stream/code.rs: 0x4A
+src/stream/code.rs: 0x2A8
+src/stream/code.rs: 0x2B0
+src/stream/code.rs: 0x2B8
+src/stream/code.rs: 0x2C0
+src/stream/code.rs: 0x308
+src/stream/code.rs: 0x13DEF20
+src/stream/code.rs: 0x9ED480
+src/stream/code.rs: 0x1FBF160
+src/stream/code.rs: 0x2A89930
+src/stream/code.rs: 0xF63B0
+src/stream/code.rs: 0x55AEC90
+src/stream/code.rs: 0x4D9EDB0
+src/stream/code.rs: 0x4E51F40
+src/stream/code.rs: 0x5561790
+src/stream/code.rs: 0x55AEC40
+src/stream/code.rs: 0x258E220
+src/stream/code.rs: 0x4DA24A0
+src/stream/code.rs: 0x1A24810
+src/stream/code.rs: const RAW_STREAMER: u64 = 0x07BC_7FC0
+src/stream/code.rs: const RAW_VTABLE: u64 = 0x0631_CDD0
+src/stream/code.rs: const STREAMING_MANAGER: u64 = 0x0764_B240
+src/stream/code.rs: const MAP_TYPES_STORE: u64 = 0x07C2_1AC8
+src/stream/code.rs: const MAP_TYPES_TYPE: u32 = 0x4A
+src/stream/code.rs: const SLOT_ENTRY: u64 = 0x2A8
+src/stream/code.rs: const SLOT_HASH32: u64 = 0x2B0
+src/stream/code.rs: const SLOT_HASH64: u64 = 0x2B8
+src/stream/code.rs: const SLOT_TYPE: u64 = 0x2C0
+src/stream/code.rs: const SLOT_RESOURCE: u64 = 0x308
+src/stream/code.rs: const ENTRY: Code = Code { name: "the raw streamer's entry index", rva: 0x13D_EF20, bytes: "45 31 C0 41 B9 FF 00 00 00 E9 02 00 00 00", }
+src/stream/code.rs: const HASH32: Code = Code { name: "the raw streamer's 32-bit name", rva: 0x9E_D480, bytes: "56 48 81 EC 30 01 00 00 48 8D 74 24 30 41 B9 00 01 00 00 C7 44 24 20 00", }
+src/stream/code.rs: const HASH64: Code = Code { name: "the raw streamer's 64-bit name", rva: 0x1FB_F160, bytes: "56 48 81 EC 30 01 00 00 48 8D 74 24 30 41 B9 00 01 00 00 C7 44 24 20 00", }
+src/stream/code.rs: const FILE_TYPE: Code = Code { name: "the raw streamer's file type", rva: 0x2A8_9930, bytes: "56 48 81 EC 30 01 00 00 B8 0A 06 00 00 41 89 D0 C4 E2 78 F7 C2 41 81 E0", }
+src/stream/code.rs: const IS_RESOURCE: Code = Code { name: "the raw streamer's resource flag", rva: 0xF_63B0, bytes: "B8 0A 06 00 00 C4 E2 78 F7 C2 81 E2 FF 03 00 00 48 8B 84 C1 A8 25 00 00", }
+src/stream/code.rs: const MODULE: Code = Code { name: "the streaming module of a file type", rva: 0x55A_EC90, bytes: "81 F9 FF 00 00 00 74 0F 48 63 C1 48 8D 15 ?? ?? ?? ?? 48 8B 04 C2 C3 31 C0 C3", }
+src/stream/code.rs: const MAKE_INDEX: Code = Code { name: "a streaming index from a module slot", rva: 0x4D9_EDB0, bytes: "41 81 E0 FF FF 3F 00 41 81 F8 FF FF 3F 00 74 0E 41 01 C8 48 89 D1 44 89 C2 E9", }
+src/stream/code.rs: const IS_LOADED: Code = Code { name: "whether a streaming index is loaded", rva: 0x4E5_1F40, bytes: "56 48 83 EC 20 89 CE E8 ?? ?? ?? ?? 81 E6 FF FF FF 0F 81 FE FF FF FF 0F 74 45", }
+src/stream/code.rs: const SET_HANDLE: Code = Code { name: "pointing a streaming index at a file", rva: 0x556_1790, bytes: "56 57 48 83 EC 28 48 89 CF 8B 09 89 D6 E8 ?? ?? ?? ?? 84 C0 75 25 B8 FF FF FF 0F", }
+src/stream/code.rs: const SET_RESOURCE: Code = Code { name: "a streaming index's resource flag", rva: 0x55A_EC40, bytes: "81 E1 FF FF FF 0F B8 FF FF FF FF 81 F9 FF FF FF 0F 0F 45 C1 B9 01 00 00 00", }
+src/stream/code.rs: const REGISTER: Code = Code { name: "registering a streaming file", rva: 0x258_E220, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 49 89 CE 48 8B 0D ?? ?? ?? ?? 89 D6", }
+src/stream/code.rs: const MODULE_SLOT: Code = Code { name: "a store's slot record", rva: 0x4DA_24A0, bytes: "89 D0 25 FF FF 3F 00 3D FF FF 3F 00 74 26 48 8B 51 60 41 89 C0 41 C1 E8 03", }
+src/stream/code.rs: const REQUEST_MAP_TYPES: Code = Code { name: "the permanent archetype request", rva: 0x1A2_4810, bytes: "41 56 56 57 53 48 83 EC 28 49 89 CE 48 89 D3 4C 89 C6 48 8D 0D ?? ?? ?? ?? 4C 89 CF 4C 89 F2 49 89 D8 E8", }
+src/stream/live.rs: 0xFFFF
+src/stream/live.rs: 0xFF
+src/stream/live.rs: 0x3FFFFF
+src/stream/live.rs: 0xFFFFFFFF
+src/stream/live.rs: 0x0FFFFFFF
+src/stream/live.rs: 0x08
+src/stream/live.rs: 0x0C
+src/stream/live.rs: 0x10
+src/stream/live.rs: 0xC8
+src/stream/live.rs: 0x3F
+src/stream/live.rs: 0xC
+src/stream/live.rs: 0x1000
+src/stream/live.rs: 0x5F40966
+src/stream/live.rs: const NO_ENTRY: u16 = 0xFFFF
+src/stream/live.rs: const NO_TYPE: u32 = 0xFF
+src/stream/live.rs: const NO_SLOT: u32 = 0x3F_FFFF
+src/stream/live.rs: const NO_INDEX: u32 = 0xFFFF_FFFF
+src/stream/live.rs: const INDEX_MASK: u32 = 0x0FFF_FFFF
+src/stream/live.rs: const MODULE_BASE_INDEX: u64 = 0x08
+src/stream/live.rs: const MODULE_POOL: u64 = 0x0C
+src/stream/live.rs: const MODULE_FIND: u64 = 0x10
+src/stream/live.rs: const MODULE_USES_HASH64: u64 = 0xC8
+src/stream/live.rs: const KEY_HASH32: u32 = 3
+src/stream/live.rs: const KEY_HASH64: u32 = 4
+src/stream/live.rs: const POOL_MASK: u32 = 0x3F
+src/stream/live.rs: const POOL_SHIFT: u32 = 22
+src/stream/live.rs: const SLOT_PERMANENT_BYTE: usize = 0xC
+src/stream/live.rs: const SLOT_PERMANENT_BIT: u8 = 1
+src/stream/live.rs: const REQUEST_FLAGS: u16 = 2
+src/stream/live.rs: const REQUEST_TAKEN: u8 = 1
+src/stream/live.rs: const TEXT: std::ops::Range<u64> = 0x1000..0x5F4_0966
 src/ui/code.rs: 0x3C
 src/ui/code.rs: b"PE\0\0"
 src/ui/interaction.rs: 0x86466347

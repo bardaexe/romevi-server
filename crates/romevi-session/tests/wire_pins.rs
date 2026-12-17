@@ -108,6 +108,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneState { .. } => "phone_state",
         ToServer::PhoneEvent(_) => "phone_event",
         ToServer::LookMade { .. } => "look_made",
+        ToServer::AssetsState(_) => "assets_state",
     }
 }
 
@@ -438,6 +439,12 @@ fn to_server() -> Vec<ToServer> {
             made: true,
             missing: vec![0x9656_D27C],
         },
+        ToServer::AssetsState(romevi_session::assets::state::Report {
+            state: romevi_session::assets::state::State::Downloading,
+            bytes: 1_048_576,
+            total: 4_194_304,
+            failure: None,
+        }),
     ]
 }
 

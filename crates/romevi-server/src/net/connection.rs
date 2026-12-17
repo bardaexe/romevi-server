@@ -43,6 +43,8 @@ pub(crate) struct Link {
     pub(crate) control: AtomicBool,
     /// A files stream is open on it (one at a time).
     pub(crate) files: AtomicBool,
+    /// Whether its asset files stream (`FILES <version> assets`) is open.
+    pub(crate) asset_files: AtomicBool,
 }
 
 impl Link {
@@ -52,6 +54,7 @@ impl Link {
             seat: Mutex::new(None),
             control: AtomicBool::new(false),
             files: AtomicBool::new(false),
+            asset_files: AtomicBool::new(false),
         }
     }
 
@@ -258,6 +261,7 @@ impl Hub {
             Some("VOICEJOIN") => self.serve_voice(wire, hello, link),
             Some("LISTEN") => self.serve_listen(wire, hello, link),
             Some("FILES") => self.serve_files(wire, hello, link),
+            Some("ASSETFILES") => self.serve_asset_files(wire, hello),
             Some("INSPECT") => {
                 let answer = self.authenticate(hello).and_then(|()| self.state(None));
                 match answer {

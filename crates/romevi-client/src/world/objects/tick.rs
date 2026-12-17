@@ -179,6 +179,10 @@ fn copy_of<'a>(
 fn make(game: &Game, copy: &mut Copy, shared: &entity::Shared, starts: &mut usize) {
     match &mut copy.body {
         Body::Loading(frames) => {
+            // A streamed model whose files are not live yet is not asked of the game.
+            if crate::assets::waiting(shared.model) {
+                return;
+            }
             let key = json!(shared.model as i64);
             game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
             if game.bool(native!("HAS_MODEL_LOADED"), std::slice::from_ref(&key)) {
