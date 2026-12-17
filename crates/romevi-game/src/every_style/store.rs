@@ -80,7 +80,7 @@ fn index(image: &Image) -> Option<HashMap<u32, u64>> {
         if !image.read_into(control + (group * GROUP_BYTES) as u64, &mut bytes) {
             return None;
         }
-        for one in bytes.chunks_exact(GROUP_BYTES) {
+        for one in bytes.as_chunks::<GROUP_BYTES>().0 {
             for (slot, control) in one[..GROUP_SLOTS].iter().enumerate() {
                 if control & EMPTY != 0 {
                     continue;
