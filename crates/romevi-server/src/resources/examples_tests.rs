@@ -64,7 +64,8 @@ fn every_example_resource_starts_without_an_error() {
             "compound",
             "hud-demo",
             "nui-demo",
-            "valet"
+            "valet",
+            "world-clock"
         ],
         "a new example is started by this test too"
     );

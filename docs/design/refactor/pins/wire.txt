@@ -70,6 +70,10 @@ page.focus	{"t":"focus","resource":"hud","focus":true,"cursor":true}
 page.reply	{"t":"reply","id":4,"status":404,"body":null}
 page.callback	{"t":"callback","resource":"hud","name":"close"}
 page.release	{"t":"release","resource":"hud"}
+page.dui_create	{"t":"dui_create","id":3,"resource":"hud","page":"ui/screen.html","picture":{"width":1280,"height":720,"transparent":false,"fps":30}}
+page.dui_surface	{"t":"dui_surface","id":3,"name":"wall","quad":{"position":[-990.0,-2700.0,24.0],"rotation":[0.0,0.0,90.0],"width":8.0,"height":4.5}}
+page.dui_message	{"t":"dui_message","id":3,"data":{"clock":"12:00"}}
+page.dui_delete	{"t":"dui_delete","id":3}
 packet.lines	7b2274223a226e75692e72656c6561736564222c227265736f75726365223a22687564227d0a7b2274223a22666e2e646f6e65222c227461736b223a31312c22726573756c7473223a5b34325d7d0a
 state.sync.full	5309000000000000000100000000000000000000007f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f8410181804002000020410000a0410000f041000000009411000000000000e803e8030000
 state.sync.delta	5309000000000000000200000005000000010000000300000040000020c00000f241222900

@@ -868,3 +868,6 @@ fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function
         assert_eq!(call.cells(), [3, item]);
     }
 }
+
+#[path = "dui_tests.rs"]
+mod dui_tests;

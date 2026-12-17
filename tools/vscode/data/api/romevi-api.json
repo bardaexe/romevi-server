@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "20",
+  "protocol": "19",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22,18 +22,18 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 32,
-    "classes": 39,
-    "commands": 35,
+    "aces": 31,
+    "classes": 40,
+    "commands": 34,
     "convars": 42,
     "globals": 2,
-    "manifest": 8,
-    "members": 360,
+    "manifest": 9,
+    "members": 369,
     "natives": 6829,
-    "page": 3,
+    "page": 4,
     "principals": 7,
     "reasons": 14,
-    "settings": 66,
+    "settings": 65,
     "shapes": 31
   },
   "classes": [
@@ -1469,6 +1469,277 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/door.api.toml"
+    },
+    {
+      "id": "ref:class/Dui",
+      "name": "Dui",
+      "kind": "class",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.",
+      "description": "A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game\nand shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs\nits own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows\nits DUI's number as `Nui.dui`. What it draws only shows; it cannot be clicked yet.\n\nA DUI belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources\ntogether; their pictures together hold at most two pictures of 1920 x 1080 pixels.\n\nEach player's game draws its own copy of the page. A surface is drawn over the game's picture\n(things in front of it do not hide it yet), up to 60 metres from the camera, and only from its\nfront.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Dui.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The DUI's number in this game: what its page sees as `Nui.dui`.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Page",
+          "name": "Page",
+          "type": "string",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The page it shows.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Width",
+          "name": "Width",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Its width in pixels.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Height",
+          "name": "Height",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Its height in pixels.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Dui.Create",
+          "name": "Create",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Loads one of the resource's `dui_pages` into a new DUI; it shows once it is on a surface.",
+          "description": "The size is the page's own, in pixels: 64 to 1920 wide and 64 to 1080 high, 1280 by 720 when not\ngiven. `fps` is how often the page is drawn, 5 to 60 times a second (30 by default); a page that\ndoes not change is not drawn again. A page is opaque, black behind its content, unless\n`transparent` is true. Raises outside a run, past a limit, or for an option it does not know.\nA page that is not one of the resource's `dui_pages` shows nothing, and the game's log says why.",
+          "params": [
+            {
+              "name": "page",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One of the resource's `dui_pages`, such as `'ui/clock.html'`."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`width`, `height` (pixels), `transparent` (boolean), `fps`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Dui",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Load a page into a small transparent DUI and print its number",
+              "lua": "local makeHint = InGameFunction(function()\n    local hint = Dui.Create('ui/hint.html', { width = 512, height = 256, transparent = true })\n    print('DUI ' .. hint.Id .. ' shows ' .. hint.Page)\nend)\n\nPlayer.OnSpawned(function(player)\n    makeHint:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:function/Dui.Is",
+          "name": "Is",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Dui`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check that a value is a DUI",
+              "lua": "local check = InGameFunction(function()\n    local screen = Dui.Create('ui/screen.html')\n    print(Dui.Is(screen), Dui.Is('ui/screen.html'))\nend)\n\nPlayer.OnSpawned(function(player)\n    check:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Dui:AddQuad",
+          "name": "AddQuad",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on a flat rectangle in the world; the same name again moves that one.",
+          "description": "`position` is the rectangle's centre. `rotation` turns it as an entity is turned, in degrees:\npitch, roll and heading (x, y and z); with none it stands upright, its page facing north. `width`\nand `height` are its size in metres, more than 0 and at most 200; match them to the page's own\nproportions, or the page is stretched. A DUI is shown on at most 8 surfaces.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The surface's name, 1 to 64 bytes."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`position` (Vector3), `rotation` (Vector3, optional), `width` and `height` (metres)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a screen on a wall facing east for a minute",
+              "lua": "local showScreen = InGameFunction(function()\n    local screen = Dui.Create('ui/screen.html')\n    screen:AddQuad('wall', {\n        position = Vector3(-990.0, -2700.0, 24.0),\n        rotation = Vector3(0.0, 0.0, -90.0),\n        width = 8.0, height = 4.5,\n    })\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    showScreen:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:Send",
+          "name": "Send",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sends the DUI's page a message: its `Nui.onMessage` handler gets `data`.",
+          "description": "Sent as JSON, up to 256 KiB.",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show the game's timer on a sign, updated every second",
+              "lua": "local showClock = InGameFunction(function()\n    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })\n    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })\n    while true do\n        clock:Send({ seconds = Timer.Now() // 1000 })\n        Thread.Wait(1000)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showClock:Run(player)\nend)\n",
+              "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.seconds + ' s'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:Delete",
+          "name": "Delete",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Removes the DUI from the world and unloads its page.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a sign for ten seconds, then remove it",
+              "lua": "local flash = InGameFunction(function()\n    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })\n    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })\n    Thread.Wait(10000)\n    sign:Delete()\nend)\n\nPlayer.OnSpawned(function(player)\n    flash:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:manifest/dui_pages",
+        "ref:page/dui"
+      ],
+      "examples": [
+        {
+          "title": "Show a page on a sign near the spawn for every player who spawns",
+          "lua": "local showSign = InGameFunction(function()\n    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })\n    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })\n    while true do Thread.Wait(1000) end\nend)\n\nPlayer.OnSpawned(function(player)\n    showSign:Run(player)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
     },
     {
       "id": "ref:class/Entity",
@@ -15096,6 +15367,22 @@
       "defined_in": "crates/romevi-script/src/api/nui.api.toml"
     },
     {
+      "id": "ref:page/dui",
+      "name": "dui",
+      "kind": "property",
+      "type": "number | null",
+      "summary": "The number of the DUI this page is drawn into (`dui.Id` in the game), or null in the resource's page over the screen.",
+      "description": "A page listed in `dui_pages` can tell which DUI it is drawn into, when one resource shows it on several.",
+      "params": [],
+      "since": null,
+      "see": [
+        "ref:class/Dui",
+        "ref:manifest/dui_pages"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+    },
+    {
       "id": "ref:page/onMessage",
       "name": "onMessage",
       "kind": "function",
@@ -15521,37 +15808,6 @@
       "example": "exec permissions.cfg",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:command/flightrecord",
-      "name": "flightrecord",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Players",
-      "summary": "Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles",
-      "description": "",
-      "usage": "flightrecord [player]",
-      "params": [
-        {
-          "name": "player",
-          "type": "player",
-          "optional": true,
-          "choices": [],
-          "doc": "The player's id (players lists them); none for everyone"
-        }
-      ],
-      "options": [],
-      "ace": "command.flightrecord",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/help",
@@ -16070,7 +16326,7 @@
         "resource"
       ],
       "group": "Server",
-      "summary": "The server at a glance: name, address, server key, connections, players, bytes by lane, resources",
+      "summary": "The server at a glance: name, address, server key, connections, players, resources",
       "description": "",
       "usage": "status",
       "params": [],
@@ -16500,23 +16756,6 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/development_mode",
-      "name": "development_mode",
-      "summary": "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join.",
-      "description": "Off by default. With it on, server.cfg must not set `license_key` (the server refuses to start\nwith both) and the server listens on this PC only (`endpoint_add_udp \"127.0.0.1:46060\"`; another\naddress refuses to start). Players from the launcher still sign in with their account as on any\nserver; no launcher lease is asked for. Permissions come from permissions.cfg alone: there is no\nowner from the portal. Changing it needs a restart.",
-      "type": "text",
-      "takes": "`on` or `off`",
-      "range": null,
-      "default": "off",
-      "live": false,
-      "console": null,
-      "convar": false,
-      "status": "active",
-      "example": "set development_mode \"on\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
       "id": "ref:setting/directory_endpoint",
       "name": "directory_endpoint",
       "summary": "Skipped with a note: advertising to another server list was removed; the portal runs the server list.",
@@ -16722,7 +16961,7 @@
     {
       "id": "ref:setting/license_key",
       "name": "license_key",
-      "summary": "The server's key from the portal (Servers › New server): a server does not start without one, unless it is a development server (`development_mode`).",
+      "summary": "The server's key from the portal (Servers › New server): a server does not start without one.",
       "description": "One key runs one server at a time. Changing it needs a restart.",
       "type": "text",
       "takes": "`romevi_sk_...`, up to 96 characters; empty for none yet",
@@ -17918,14 +18157,31 @@
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
+      "id": "ref:manifest/dui_pages",
+      "name": "dui_pages",
+      "aliases": [
+        "dui_page"
+      ],
+      "status": "read",
+      "summary": "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen.",
+      "description": "Only the pages named here can be shown with `Dui.Create`; a resource may name up to 32. They\nneed not be listed in `files` again, and they share `files` and `ui_sites` with `ui_page`: a\nresource can have both, or only these. Each page drawn knows its number as `Nui.dui`.",
+      "takes": "list",
+      "example": "dui_page 'ui/clock.html'",
+      "see": [
+        "ref:function/Dui.Create",
+        "ref:manifest/ui_page"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
       "id": "ref:manifest/files",
       "name": "files",
       "aliases": [
         "file"
       ],
       "status": "read",
-      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind.",
-      "description": "With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
+      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
+      "description": "With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
       "takes": "list",
       "example": "files { 'data/items.json' }",
       "see": [
@@ -17972,7 +18228,7 @@
         "ui_site"
       ],
       "status": "read",
-      "summary": "The sites on the web the page may reach; none by default.",
+      "summary": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
       "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.",
       "takes": "list",
       "example": "ui_sites { 'https://example.com' }",
@@ -18057,13 +18313,6 @@
       "summary": "Run the console command `exec` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/exec"
-    },
-    {
-      "id": "ref:ace/command.flightrecord",
-      "object": "command.flightrecord",
-      "summary": "Run the console command `flightrecord` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/flightrecord"
     },
     {
       "id": "ref:ace/command.help",

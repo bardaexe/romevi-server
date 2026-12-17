@@ -1,0 +1,14 @@
+/* Copyright (c) 2026 ROME VI and the ROME VI contributors. */
+/* SPDX-License-Identifier: MIT */
+
+/* The page fills its picture: 512 x 256 pixels. */
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden;
+             font-family: "Segoe UI", Arial, sans-serif; color: #f2f2f2;
+             background: linear-gradient(135deg, #1b1d24, #2b1a17); }
+main { height: 100%; display: flex; flex-direction: column; align-items: center;
+       justify-content: center; gap: 6px; }
+#label { font-size: 28px; color: #ff5a3c; letter-spacing: 4px; text-transform: uppercase; }
+#time { font-size: 120px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* The colon blinks, so the picture visibly moves. */
+#time .colon { animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }

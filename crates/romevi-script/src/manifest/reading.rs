@@ -22,11 +22,13 @@ pub(super) struct Reading {
     pub(super) page: Option<(String, Option<usize>)>,
     /// Every `files` entry as written, for the page.
     pub(super) ui_files: Vec<String>,
+    /// `dui_pages`, checked, each once.
+    pub(super) dui_pages: Vec<String>,
     /// `ui_sites`, checked, and the line of the first.
     pub(super) sites: Vec<String>,
     pub(super) sites_at: Option<usize>,
     /// The first `files` entry only a page may have (a pattern, an image...): refused at
-    /// the end unless the manifest has `ui_page`.
+    /// the end unless the manifest has `ui_page` or `dui_pages`.
     pub(super) page_only: Option<ManifestError>,
 }
 
@@ -97,10 +99,10 @@ pub(super) fn names(
         Value::String(text) => return Ok(Ok(vec![text.to_string_lossy()])),
         Value::Table(table) => sequence(table)?,
         other => {
-            let example = if plural == "dependencies" {
-                "other"
-            } else {
-                "file.lua"
+            let example = match plural {
+                "dependencies" => "other",
+                "dui_pages" => "ui/screen.html",
+                _ => "file.lua",
             };
             return Ok(Err(format!(
                 "`{singular}` takes a quoted name ('{example}') or a list ({{ 'a', 'b' }}), not {}",

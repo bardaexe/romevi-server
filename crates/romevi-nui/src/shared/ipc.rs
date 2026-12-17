@@ -37,10 +37,35 @@ pub enum ToHost {
     /// The file [`FromHost::Read`] asked for: its `size` bytes follow this line. `None`: the
     /// page has no such file.
     File { id: u64, size: Option<u64> },
-    /// The resource stopped: its page goes.
+    /// The resource stopped: its page goes, and its views.
     Unload { resource: String },
-    /// `SendNUIMessage`.
-    Message { resource: String, data: Value },
+    /// A message to `resource`'s page: the one over the screen, or with `view`, the page of that
+    /// view.
+    Message {
+        resource: String,
+        data: Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        view: Option<u32>,
+    },
+    /// Show `page` (one of the `dui_pages` of `resource`'s index) in a view of its own: a page
+    /// drawn into the world (a DUI), `width` x `height` pixels, painted at most `fps` times a
+    /// second, over an opaque black background unless `transparent`. `view` is its number (1 or
+    /// more; the screen's pages have none) and the page's `Nui.dui`; `frame` is the number of the
+    /// handle of its picture's memory in the host (`shm::Shared::create_sized`), which the game
+    /// put there. The same number again replaces the view. A view of a resource whose page the
+    /// host was not given yet waits for it.
+    View {
+        view: u32,
+        resource: String,
+        page: String,
+        width: u32,
+        height: u32,
+        transparent: bool,
+        fps: u32,
+        frame: u64,
+    },
+    /// The view goes (its page and its picture's memory).
+    ViewClose { view: u32 },
     /// `SetNuiFocus`.
     Focus {
         resource: String,
@@ -91,14 +116,21 @@ pub enum FromHost {
         path: String,
     },
     /// `resource`'s page stopped answering (its script runs without end): the host has to be
-    /// ended to stop it, and started again without it.
-    Hung { resource: String },
-    /// A page called `fetch('https://<resource>/<name>')`; answer with [`ToHost::Reply`].
+    /// ended to stop it, and started again without it. With `view`: the page of that view.
+    Hung {
+        resource: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        view: Option<u32>,
+    },
+    /// A page called `fetch('https://<resource>/<name>')`; answer with [`ToHost::Reply`]. With
+    /// `view`: the page of that view called.
     Callback {
         resource: String,
         name: String,
         id: u64,
         body: Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        view: Option<u32>,
     },
     /// Something worth the game's log (a page's script error, a page that did not load).
     Log { text: String },
@@ -158,7 +190,24 @@ mod tests {
             ToHost::Message {
                 resource: "hud".into(),
                 data: json!({"action": "open\n", "n": 1}),
+                view: None,
             },
+            ToHost::Message {
+                resource: "hud".into(),
+                data: json!({"clock": "12:00"}),
+                view: Some(3),
+            },
+            ToHost::View {
+                view: 3,
+                resource: "hud".into(),
+                page: "ui/screen.html".into(),
+                width: 1280,
+                height: 720,
+                transparent: false,
+                fps: 30,
+                frame: 0x1a4,
+            },
+            ToHost::ViewClose { view: 3 },
             ToHost::Focus {
                 resource: "hud".into(),
                 focus: true,
@@ -231,5 +280,52 @@ mod tests {
             })
         );
         assert!(PHASES.contains(&"start") && PHASES.contains(&"read"));
+    }
+
+    #[test]
+    fn words_without_a_view_read_as_before_and_with_one_carry_it() {
+        // An older game's message and an older host's callback and hung page: no view.
+        let older = b"{\"t\":\"message\",\"resource\":\"hud\",\"data\":1}\n\
+            {\"t\":\"callback\",\"resource\":\"hud\",\"name\":\"x\",\"id\":2,\"body\":null}\n\
+            {\"t\":\"hung\",\"resource\":\"hud\"}\n";
+        let mut input = std::io::BufReader::new(&older[..]);
+        assert_eq!(
+            read::<ToHost>(&mut input).unwrap(),
+            Some(ToHost::Message {
+                resource: "hud".into(),
+                data: json!(1),
+                view: None
+            })
+        );
+        assert!(matches!(
+            read::<FromHost>(&mut input).unwrap(),
+            Some(FromHost::Callback { view: None, .. })
+        ));
+        assert!(matches!(
+            read::<FromHost>(&mut input).unwrap(),
+            Some(FromHost::Hung { view: None, .. })
+        ));
+        // A word for the screen is written as before: no `view` in it.
+        let mut wire = Vec::new();
+        write(
+            &mut wire,
+            &FromHost::Hung {
+                resource: "hud".into(),
+                view: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(wire, b"{\"t\":\"hung\",\"resource\":\"hud\"}\n");
+        let mut wire = Vec::new();
+        let called = FromHost::Callback {
+            resource: "hud".into(),
+            name: "vote".into(),
+            id: 5,
+            body: json!({"yes": true}),
+            view: Some(7),
+        };
+        write(&mut wire, &called).unwrap();
+        let mut input = std::io::BufReader::new(wire.as_slice());
+        assert_eq!(read::<FromHost>(&mut input).unwrap(), Some(called));
     }
 }

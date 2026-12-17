@@ -7,13 +7,12 @@
 use romevi_nui::{
     audio,
     ipc::FromHost,
-    shm::Shared,
     web::{self, Answer, Pages, Route},
 };
 use servo::{
     ClipboardDelegate, ConsoleLogLevel, DevicePoint, EventLoopWaker, JSValue, LoadStatus,
-    Modifiers, NavigationRequest, PermissionRequest, RenderingContext, StringRequest,
-    WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate,
+    Modifiers, NavigationRequest, PermissionRequest, Preferences, StringRequest, WebResourceLoad,
+    WebResourceResponse, WebView, WebViewDelegate,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -24,6 +23,9 @@ use std::{
 };
 
 use super::*;
+
+/// HTTP's "Not Found": the answer to a file of a view that closed meanwhile.
+const STATUS_NOT_FOUND: u16 = 404;
 
 #[derive(Clone)]
 pub(super) struct Waker;
@@ -110,17 +112,20 @@ impl WebViewDelegate for Delegate {
 }
 
 pub(super) struct Host {
-    pub(super) webview: WebView,
-    pub(super) context: Rc<dyn RenderingContext>,
+    pub(super) servo: Servo,
+    /// The screen's pages: one view, a frame for each resource's page.
+    pub(super) canvas: Canvas,
     pub(super) delegate: Rc<Delegate>,
     pub(super) pages: Rc<RefCell<Pages>>,
-    pub(super) picture: Shared,
+    /// The pages drawn into the world, a view each.
+    pub(super) views: Views,
     /// The version of each resource's page shown.
     pub(super) versions: BTreeMap<String, String>,
     /// What to tell the game.
     pub(super) outbox: Vec<FromHost>,
-    /// Files asked of the game, and the loads waiting for them.
-    pub(super) files: BTreeMap<u64, (WebResourceLoad, String, String)>,
+    /// Files asked of the game, and the loads waiting for them: the load, the view it is
+    /// for (`None`: the screen's), the resource and the path.
+    pub(super) files: BTreeMap<u64, (WebResourceLoad, Option<u32>, String, String)>,
     /// Callbacks sent to the server, and the loads waiting for its answer.
     pub(super) calls: BTreeMap<u64, (WebResourceLoad, Instant)>,
     pub(super) next: u64,
@@ -130,10 +135,6 @@ pub(super) struct Host {
     pub(super) scripts: VecDeque<String>,
     pub(super) pointer: DevicePoint,
     pub(super) modifiers: Modifiers,
-    pub(super) pixels: Vec<u8>,
-    /// How the picture is read ([`Host::read_direct`]); `None` until the engine's graphics
-    /// were asked what they can do.
-    pub(super) direct: Option<Read>,
     /// The pages' sound level, for the thread that sets it ([`sound`]).
     pub(super) sound: mpsc::Sender<audio::Level>,
     /// How long making the pictures took (`ROMEVI_NUI_STATS=1`: said every 5 seconds).
@@ -143,6 +144,8 @@ pub(super) struct Host {
 /// Where the time of the pictures went since the last word on it.
 #[derive(Default)]
 pub(super) struct Stats {
+    /// What the pictures are of, before the word on them (empty: the screen's pages).
+    pub(super) label: String,
     pub(super) since: Option<Instant>,
     pub(super) pictures: u32,
     pub(super) paint: Duration,
@@ -157,12 +160,14 @@ impl Stats {
         if since.elapsed() < Duration::from_secs(5) {
             return None;
         }
+        let label = std::mem::take(&mut self.label);
         let taken = std::mem::take(self);
         self.since = Some(Instant::now());
+        self.label.clone_from(&label);
         let each =
             |total: Duration| total.as_secs_f64() * 1000.0 / f64::from(taken.pictures.max(1));
         Some(format!(
-            "pictures: {:.1} a second; each: painting {:.1} ms, reading back {:.1} ms, \
+            "{label}pictures: {:.1} a second; each: painting {:.1} ms, reading back {:.1} ms, \
              converting {:.1} ms, handing over {:.1} ms",
             f64::from(taken.pictures) / since.elapsed().as_secs_f64(),
             each(taken.paint),
@@ -202,16 +207,19 @@ impl Host {
     }
 
     pub(super) fn flush(&mut self) {
+        self.views.flush();
         if !self.delegate.ready.get() {
             return;
         }
         while let Some(script) = self.scripts.pop_front() {
             let delegate = Rc::clone(&self.delegate);
-            self.webview.evaluate_javascript(script, move |result| {
-                if let Err(error) = result {
-                    delegate.note(format!("the frame holder refused a call: {error:?}"));
-                }
-            });
+            self.canvas
+                .webview
+                .evaluate_javascript(script, move |result| {
+                    if let Err(error) = result {
+                        delegate.note(format!("the frame holder refused a call: {error:?}"));
+                    }
+                });
         }
     }
 
@@ -249,9 +257,36 @@ impl Host {
         load.intercept(WebResourceResponse::new(url)).cancel();
     }
 
-    /// Every load the pages asked for since the last turn.
+    /// Every load the pages asked for since the last turn: the screen's, then each view's.
     pub(super) fn serve(&mut self) {
         let loads: Vec<WebResourceLoad> = self.delegate.loads.borrow_mut().drain(..).collect();
+        let pages = Rc::clone(&self.pages);
+        self.serve_loads(loads, &pages.borrow(), None);
+        for (view, loads, pages) in self.views.loads() {
+            self.serve_loads(loads, &pages.borrow(), Some(view));
+        }
+        // The server did not answer in time.
+        let late: Vec<u64> = self
+            .calls
+            .iter()
+            .filter(|(_, (_, since))| since.elapsed() > CALLBACK_TIMEOUT)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in late {
+            if let Some((load, _)) = self.calls.remove(&id) {
+                Self::respond(
+                    load,
+                    Answer::json(
+                        504,
+                        &serde_json::json!({"error": "the server did not answer"}),
+                    ),
+                );
+            }
+        }
+    }
+
+    /// Answer `loads` of the pages `pages` hold: those of view `view`, or the screen's (`None`).
+    fn serve_loads(&mut self, loads: Vec<WebResourceLoad>, pages: &Pages, view: Option<u32>) {
         for load in loads {
             let request = load.request();
             let url = request.url.as_str().to_owned();
@@ -262,7 +297,7 @@ impl Host {
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_owned)
             };
-            let route = self.pages.borrow().route(
+            let route = pages.route(
                 request.method.as_str(),
                 &url,
                 request.is_for_main_frame,
@@ -297,7 +332,7 @@ impl Host {
                         resource: resource.clone(),
                         path: path.clone(),
                     });
-                    self.files.insert(self.next, (load, resource, path));
+                    self.files.insert(self.next, (load, view, resource, path));
                 }
                 Route::Callback {
                     resource,
@@ -310,35 +345,25 @@ impl Host {
                         name,
                         id: self.next,
                         body,
+                        view,
                     });
                     self.calls.insert(self.next, (load, Instant::now()));
                 }
             }
         }
-        // The server did not answer in time.
-        let late: Vec<u64> = self
-            .calls
-            .iter()
-            .filter(|(_, (_, since))| since.elapsed() > CALLBACK_TIMEOUT)
-            .map(|(id, _)| *id)
-            .collect();
-        for id in late {
-            if let Some((load, _)) = self.calls.remove(&id) {
-                Self::respond(
-                    load,
-                    Answer::json(
-                        504,
-                        &serde_json::json!({"error": "the server did not answer"}),
-                    ),
-                );
-            }
-        }
     }
 
-    /// The file the game read for a page (`None`: there is none).
+    /// The file the game read for a page (`None`: there is none). A view closed since has none.
     pub(super) fn file(&mut self, id: u64, bytes: Option<Vec<u8>>) {
-        if let Some((load, resource, path)) = self.files.remove(&id) {
-            let answer = self.pages.borrow().file(&resource, &path, bytes);
+        if let Some((load, view, resource, path)) = self.files.remove(&id) {
+            let pages = match view {
+                None => Some(Rc::clone(&self.pages)),
+                Some(view) => self.views.pages(view),
+            };
+            let answer = match pages {
+                Some(pages) => pages.borrow().file(&resource, &path, bytes),
+                None => Answer::text(STATUS_NOT_FOUND, "the view is closed"),
+            };
             Self::respond(load, answer);
         }
     }
@@ -348,12 +373,18 @@ impl Host {
     pub(super) fn tick(&mut self) {
         for resource in self.delegate.hung.borrow_mut().drain(..) {
             if self.versions.contains_key(&resource) {
-                self.outbox.push(FromHost::Hung { resource });
+                self.outbox.push(FromHost::Hung {
+                    resource,
+                    view: None,
+                });
             }
         }
+        let hung = self.views.tick();
+        self.outbox.extend(hung);
         if self.delegate.ready.get() {
             let delegate = Rc::clone(&self.delegate);
-            self.webview
+            self.canvas
+                .webview
                 .evaluate_javascript("__nui.tick()", move |result| {
                     if let Ok(JSValue::String(names)) = result {
                         delegate
@@ -409,4 +440,31 @@ pub(super) fn prepare_media() {
     romevi_nui::h264::register();
     // Ogg sound at the right speed (see romevi_nui::ogg).
     romevi_nui::ogg::register();
+}
+
+/// The engine's preferences: what a page has no use for over a game is off.
+pub(super) fn preferences() -> Preferences {
+    Preferences {
+        // Nothing behind the pages: the game shows through.
+        shell_background_color_rgba: [0.0, 0.0, 0.0, 0.0],
+        // What a page has no use for over a game, and should not reach.
+        dom_webrtc_enabled: false,
+        dom_bluetooth_enabled: false,
+        dom_geolocation_enabled: false,
+        dom_notification_enabled: false,
+        dom_serviceworker_enabled: false,
+        dom_sharedworker_enabled: false,
+        dom_webxr_enabled: false,
+        dom_webgpu_enabled: false,
+        dom_gamepad_enabled: false,
+        dom_async_clipboard_enabled: false,
+        dom_allow_scripts_to_close_windows: false,
+        devtools_server_enabled: false,
+        network_local_directory_listing_enabled: false,
+        network_http_disk_cache: String::new(),
+        // Each page runs on a script thread of its own (each is its own site): this much
+        // JavaScript memory each, in MiB.
+        js_mem_max: 256,
+        ..Preferences::default()
+    }
 }

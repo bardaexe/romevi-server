@@ -29,6 +29,32 @@ fn an_index_round_trips_and_names_its_page() {
 }
 
 #[test]
+fn an_index_may_have_pages_for_the_world_with_or_without_one_over_the_screen() {
+    let files = files(&[
+        ("ui/index.html", b"<html></html>"),
+        ("ui/screen.html", b"<html>screen</html>"),
+    ]);
+    let screen = vec!["ui/screen.html".to_owned()];
+    // Only a page drawn into the world: no `page` in its JSON.
+    let index = UiIndex::build_pages(None, &screen, &files).unwrap();
+    let bytes = index.encode().unwrap();
+    let text = String::from_utf8(bytes.clone()).unwrap();
+    assert!(!text.contains("\"page\"") && text.contains("\"dui_pages\":[\"ui/screen.html\"]"));
+    assert_eq!(UiIndex::parse(&bytes).unwrap(), index);
+    // Both; and an index with only a page over the screen reads and writes as it always did.
+    let both = UiIndex::build_pages(Some("ui/index.html"), &screen, &files).unwrap();
+    assert_eq!(UiIndex::parse(&both.encode().unwrap()).unwrap(), both);
+    let plain = UiIndex::build("ui/index.html", &files).unwrap();
+    let text = String::from_utf8(plain.encode().unwrap()).unwrap();
+    assert!(text.starts_with("{\"page\":\"ui/index.html\",\"files\":") && !text.contains("dui"));
+    // No page at all, a page for the world that is not a file, or too many.
+    assert!(UiIndex::build_pages(None, &[], &files).is_err());
+    assert!(UiIndex::build_pages(None, &["ui/missing.html".to_owned()], &files).is_err());
+    let many = vec!["ui/screen.html".to_owned(); MAX_DUI_PAGES + 1];
+    assert!(UiIndex::build_pages(None, &many, &files).is_err());
+}
+
+#[test]
 fn an_index_out_of_bounds_is_refused() {
     let parse = |json: serde_json::Value| UiIndex::parse(json.to_string().as_bytes());
     let hash = "0".repeat(64);
