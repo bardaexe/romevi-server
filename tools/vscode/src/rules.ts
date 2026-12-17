@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The server's rules for names, paths and sites, as crates/romevi-session/src/resource.rs and
-// resource/ui.rs write them, with the same words. Kept in step by tests on the shipped
+// nui/ (paths.rs, sites.rs) write them, with the same words. Kept in step by tests on the shipped
 // examples and by reading those files when they change.
 
 /** Script and data paths: what `scripts` and (without a page) `files` take. */
@@ -41,7 +41,7 @@ export function checkScriptPath(path: string): string | undefined {
   return undefined;
 }
 
-/** Why a page's file path is refused (ui.rs `check_path`), or undefined. */
+/** Why a page's file path is refused (nui/paths.rs `check_path`), or undefined. */
 export function checkPagePath(path: string): string | undefined {
   if (path.length > 192) return `\`${path}\` is longer than 192 characters`;
   if (path.startsWith('@')) {
@@ -104,7 +104,7 @@ export function isCategory(name: string): boolean {
 /** The most sites a page may reach. */
 export const MAX_SITES = 32;
 
-/** Why a `ui_sites` entry is refused (ui.rs `check_site`), or undefined. */
+/** Why a `ui_sites` entry is refused (nui/sites.rs `check_site`), or undefined. */
 export function checkSite(site: string): string | undefined {
   const refuse = (why: string) => `\`${site}\` ${why}`;
   const lower = site.trim().toLowerCase();
@@ -137,7 +137,7 @@ export function checkSite(site: string): string | undefined {
   return undefined;
 }
 
-/** Whether a page's `files` pattern matches a path (ui.rs `glob`): `*` within a folder, `**` across. */
+/** Whether a page's `files` pattern matches a path (nui/paths.rs `glob`): `*` within a folder, `**` across. */
 export function globMatch(pattern: string, path: string): boolean {
   const memo = new Map<string, boolean>();
   const go = (p: number, s: number): boolean => {

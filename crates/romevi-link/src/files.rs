@@ -30,12 +30,13 @@ mod tests {
     use super::*;
     use crate::memory;
     use romevi_session::VERSION;
-    use romevi_session::resource::{hash, ui};
+    use romevi_session::nui;
+    use romevi_session::resource::hash;
 
     #[test]
     fn a_files_stream_asks_for_a_page_and_its_pieces() {
         let (ours, theirs) = memory::pipe();
-        let bytes: Vec<u8> = (0..=255u8).cycle().take(ui::BLOB_CHUNK + 10).collect();
+        let bytes: Vec<u8> = (0..=255u8).cycle().take(nui::BLOB_CHUNK + 10).collect();
         let name = hash(&bytes);
         let sent = bytes.clone();
         let side = std::thread::spawn(move || {
@@ -48,12 +49,12 @@ mod tests {
             wire.write(&format!("UI 10 {}", hash(b"index"))).unwrap();
             assert_eq!(wire.read().unwrap(), "UI gone");
             wire.write("ERROR resource").unwrap();
-            for offset in [0, ui::BLOB_CHUNK] {
+            for offset in [0, nui::BLOB_CHUNK] {
                 assert_eq!(
                     wire.read().unwrap(),
                     format!("BLOB {} {offset}", hash(&sent))
                 );
-                let end = sent.len().min(offset + ui::BLOB_CHUNK);
+                let end = sent.len().min(offset + nui::BLOB_CHUNK);
                 wire.write_with_bytes(&format!("DATA {}", end - offset), &sent[offset..end])
                     .unwrap();
             }
@@ -71,7 +72,7 @@ mod tests {
             Err(Error::BadFrame)
         ));
         assert!(matches!(
-            files.blob_chunk(&name, ui::MAX_FILE + 1, 0),
+            files.blob_chunk(&name, nui::MAX_FILE + 1, 0),
             Err(Error::BadFrame)
         ));
     }
@@ -83,7 +84,7 @@ mod tests {
         let answers = [
             format!("UI 0 {index}"),
             "UI 5 -".to_string(),
-            format!("UI {} {index}", ui::MAX_INDEX + 1),
+            format!("UI {} {index}", nui::MAX_INDEX + 1),
             format!("UI 10 {index} extra"),
             "UI 10".to_string(),
             format!("UI x {index}"),
@@ -101,7 +102,7 @@ mod tests {
                 wire.write(&answer).unwrap();
             }
             assert_eq!(wire.read().unwrap(), "UI hud");
-            wire.write(&format!("UI {} {index}", ui::MAX_INDEX))
+            wire.write(&format!("UI {} {index}", nui::MAX_INDEX))
                 .unwrap();
         });
         let mut files = Files::over(Wire::over(ours).unwrap()).unwrap();
@@ -110,7 +111,7 @@ mod tests {
             assert!(matches!(files.ui("hud"), Err(Error::BadFrame)));
         }
         let entry = files.ui("hud").unwrap().unwrap();
-        assert_eq!(entry.size, ui::MAX_INDEX);
+        assert_eq!(entry.size, nui::MAX_INDEX);
         side.join().unwrap();
     }
 

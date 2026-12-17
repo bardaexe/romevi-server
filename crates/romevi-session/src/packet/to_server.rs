@@ -140,7 +140,7 @@ pub enum ToServer {
         native: Option<String>,
     },
     /// The player used interaction `id` (pressed it, or held it its time). The server decides
-    /// whether that counts ([`crate::ui`]).
+    /// whether that counts ([`crate::gameui`]).
     #[serde(rename = "ui.used")]
     UiUsed { id: u32 },
     /// The player chose row `row` (from 0, of the rows sent) of the menu of opening `serial`.
@@ -153,7 +153,7 @@ pub enum ToServer {
     #[serde(rename = "ui.menu.closed")]
     UiMenuClosed {
         serial: u32,
-        reason: crate::ui::Closed,
+        reason: crate::gameui::Closed,
     },
     /// The player answered dialog `id`: the choice (1 the first), or none when they dismissed
     /// it.
@@ -163,10 +163,10 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         choice: Option<u32>,
     },
-    /// What this game can show of the game's own UI ([`crate::ui::Support`]): sent once a
+    /// What this game can show of the game's own UI ([`crate::gameui::Support`]): sent once a
     /// session.
     #[serde(rename = "ui.support")]
-    UiSupport(crate::ui::Support),
+    UiSupport(crate::gameui::Support),
     /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
     #[serde(rename = "spawned")]
     Spawned(crate::order::Spawned),

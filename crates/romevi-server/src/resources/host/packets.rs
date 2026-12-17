@@ -188,8 +188,8 @@ impl Host {
     }
 
     /// What of the game's own UI `source`'s game can show.
-    fn ui_support(&mut self, source: u64, support: romevi_session::ui::Support) {
-        if support != romevi_session::ui::Support::ALL {
+    fn ui_support(&mut self, source: u64, support: romevi_session::gameui::Support) {
+        if support != romevi_session::gameui::Support::ALL {
             info!(
                 "resource",
                 "#{source}'s game cannot show all of the game's own UI (interactions {}, menus {}, notices {}, objective {}): resources are told 'unsupported' for what it cannot",

@@ -8,7 +8,7 @@ use super::interaction::{AtIn, list};
 use crate::resources::gameui::{Primitives, answer, with};
 use crate::world::gameui::Anchor;
 use romevi_script::mlua::{self, LuaSerdeExt, Value};
-use romevi_session::ui::Row;
+use romevi_session::gameui::Row;
 
 /// `Menu`'s primitives in `P.ui`.
 pub(in crate::resources) fn primitives(primitives: &Primitives) -> mlua::Result<()> {

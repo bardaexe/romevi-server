@@ -52,9 +52,9 @@ pub mod state;
 /// `FILES 17` (the seat is the connection's), answered `FILES`, and then, one request at a time:
 ///
 /// - `UI <resource>`, answered `UI <size> <hash>`: the index of the resource's page
-///   ([`resource::ui::UiIndex`]), or `UI 0 -` when it has none.
+///   ([`nui::UiIndex`]), or `UI 0 -` when it has none.
 /// - `BLOB <hash> <offset>`, answered `DATA <length>` and then `length` raw bytes: a piece
-///   (at most [`resource::ui::BLOB_CHUNK`]) of the index or of a page's file, named by its
+///   (at most [`nui::BLOB_CHUNK`]) of the index or of a page's file, named by its
 ///   BLAKE3 hash.
 ///
 /// Both ends send the files stream's bytes after those of every other stream
@@ -123,7 +123,7 @@ pub mod state;
 /// server closes a connection with a code when it removes a player.
 /// Phase 6, still 17 (nothing of 17 had shipped): the pages' files (`UI`, `BLOB`) left the
 /// control stream for a stream of their own (`FILES`), sent after the others.
-/// Protocol 18 adds the game's own UI for server resources ([`ui`]): the server sends a game
+/// Protocol 18 adds the game's own UI for server resources ([`gameui`]): the server sends a game
 /// the interactions it shows, a menu, a dialog, notices and the objective line (`ui.*`), and the
 /// game reports what the player used, chose and answered, and once a session what it can show
 /// (`ui.support`); an older game would refuse the new packets.
@@ -142,6 +142,7 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod native_args;
+pub mod nui;
 pub mod order;
 pub use order::Order;
 pub mod packet;
@@ -149,8 +150,8 @@ pub mod push;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
+pub mod gameui;
 pub mod shared_world;
-pub mod ui;
 
 mod control;
 pub mod error;

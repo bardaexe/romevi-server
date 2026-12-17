@@ -128,9 +128,7 @@ impl Hub {
         if offset > file.len() {
             return Err(Error::BadFrame);
         }
-        let end = file
-            .len()
-            .min(offset + romevi_session::resource::ui::BLOB_CHUNK);
+        let end = file.len().min(offset + romevi_session::nui::BLOB_CHUNK);
         Ok((file, offset..end))
     }
 }

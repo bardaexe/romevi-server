@@ -9,7 +9,7 @@ use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     web::{self, Answer},
 };
-use romevi_session::resource::ui::UiIndex;
+use romevi_session::nui::UiIndex;
 use servo::{
     DeviceIntRect, DevicePoint, InputEvent, KeyState, KeyboardEvent, Location, Modifiers,
     MouseButton, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, WheelDelta, WheelEvent,

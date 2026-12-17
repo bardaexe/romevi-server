@@ -3,11 +3,8 @@
 
 //! Pages kept on the player's disk: every file under its content hash, shared by all the
 //! resources of a server, downloaded once.
-use romevi_session::resource::{
-    hash,
-    ui::{self, UiEntry, UiIndex},
-    validate_hash, validate_name,
-};
+use romevi_session::nui::{self, UiEntry, UiIndex};
+use romevi_session::resource::{hash, validate_hash, validate_name};
 use romevi_session::{Duplex, Error, Files};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -221,7 +218,7 @@ impl Download {
 
 /// Every byte a page would download: for a progress line.
 pub fn size(index: &UiIndex) -> usize {
-    ui::UiIndex::size(index)
+    nui::UiIndex::size(index)
 }
 
 #[cfg(test)]

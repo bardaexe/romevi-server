@@ -5,8 +5,8 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use romevi_session::gameui::{self as wire, Closed, Row, Support};
 use romevi_session::packet::ToClient;
-use romevi_session::ui::{self as wire, Closed, Row, Support};
 
 use super::registry::{Fired, PlayerUi, Refused, Registry};
 use super::view::{PlayerView, View, distance};

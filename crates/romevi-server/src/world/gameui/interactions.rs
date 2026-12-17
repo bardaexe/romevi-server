@@ -5,8 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+use romevi_session::gameui::{self as wire, Support, Target};
 use romevi_session::packet::ToClient;
-use romevi_session::ui::{self as wire, Support, Target};
 
 use super::registry::{Fired, PlayerUi, Refused, Registry};
 use super::view::{PlayerView, View, distance, target_position};

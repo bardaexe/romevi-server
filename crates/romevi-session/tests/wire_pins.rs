@@ -27,12 +27,12 @@ use romevi_session::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
         Report, Role, Task,
     },
+    gameui,
+    nui::UiIndex,
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
-    parse_snapshot,
-    resource::{self, ui::UiIndex},
+    parse_snapshot, resource,
     state::{self, Packed, Seen, Sync, View},
-    ui,
 };
 use serde_json::json;
 
@@ -128,8 +128,8 @@ fn function() -> Function {
     }
 }
 
-fn row(label: &str) -> ui::Row {
-    ui::Row {
+fn row(label: &str) -> gameui::Row {
+    gameui::Row {
         label: label.into(),
         description: "Hot".into(),
         price: "$3".into(),
@@ -184,18 +184,18 @@ fn to_client() -> Vec<ToClient> {
         },
         ToClient::UiInteractions {
             set: vec![
-                ui::Interaction {
+                gameui::Interaction {
                     id: 1,
-                    target: ui::Target::Position([1.0, 2.0, 3.0]),
+                    target: gameui::Target::Position([1.0, 2.0, 3.0]),
                     label: "Open".into(),
                     hold: 500,
                     radius: 2.5,
                     facing: true,
                     on_foot: false,
                 },
-                ui::Interaction {
+                gameui::Interaction {
                     id: 2,
-                    target: ui::Target::Entity {
+                    target: gameui::Target::Entity {
                         id: 1_048_577,
                         offset: [0.0, 0.0, 1.0],
                     },
@@ -205,9 +205,9 @@ fn to_client() -> Vec<ToClient> {
                     facing: false,
                     on_foot: true,
                 },
-                ui::Interaction {
+                gameui::Interaction {
                     id: 3,
-                    target: ui::Target::Player {
+                    target: gameui::Target::Player {
                         id: 4,
                         offset: [0.5, 0.0, 0.0],
                     },
@@ -220,15 +220,15 @@ fn to_client() -> Vec<ToClient> {
             ],
             remove: vec![9, 10],
         },
-        ToClient::UiMenu(ui::Menu {
+        ToClient::UiMenu(gameui::Menu {
             serial: 5,
             title: "Coffee".into(),
             rows: vec![
                 row("Espresso"),
-                ui::Row {
+                gameui::Row {
                     label: "Sold out".into(),
                     disabled: true,
-                    ..ui::Row::default()
+                    ..gameui::Row::default()
                 },
             ],
             highlight: 1,
@@ -398,13 +398,13 @@ fn to_server() -> Vec<ToServer> {
         ToServer::UiMenuHighlighted { serial: 5, row: 1 },
         ToServer::UiMenuClosed {
             serial: 5,
-            reason: ui::Closed::Busy,
+            reason: gameui::Closed::Busy,
         },
         ToServer::UiDialogAnswer {
             id: 2,
             choice: Some(1),
         },
-        ToServer::UiSupport(ui::Support {
+        ToServer::UiSupport(gameui::Support {
             interactions: true,
             menu: true,
             notices: false,

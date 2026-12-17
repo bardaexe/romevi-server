@@ -25,7 +25,7 @@ pub const PHASES: [&str; 8] = [
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum ToHost {
     /// Show `resource`'s page: `index` is its list of files and the sites it may reach
-    /// (`romevi_session::resource::ui::UiIndex`). Its files are asked for with
+    /// (`romevi_session::nui::UiIndex`). Its files are asked for with
     /// [`FromHost::Read`]. `server` names the server it comes from (letters and digits): the
     /// page's address, so its storage, is its own for each server and resource.
     Page {
@@ -123,7 +123,7 @@ pub fn write_bytes(output: &mut impl Write, bytes: &[u8]) -> std::io::Result<()>
 
 /// Read the `size` bytes that follow a [`ToHost::File`] line (at most a page's largest file).
 pub fn read_bytes(input: &mut impl BufRead, size: u64) -> std::io::Result<Vec<u8>> {
-    if size > romevi_session::resource::ui::MAX_FILE as u64 {
+    if size > romevi_session::nui::MAX_FILE as u64 {
         return Err(std::io::Error::other("file too large"));
     }
     let mut bytes = vec![0; size as usize];

@@ -472,7 +472,7 @@ fn a_page_downloads_on_its_own_stream_and_holds_up_no_request_push_or_view() {
     let mut game = enter(&server, "player", 0.0);
     let pushed = game.listen().unwrap();
     // The largest file a page may have.
-    let size = romevi_session::resource::ui::MAX_FILE;
+    let size = romevi_session::nui::MAX_FILE;
     let bytes = noise(size);
     let name = serve_blob(&server, bytes.clone());
     // With nothing else on the connection: every kind of round trip made once, then measured.
@@ -530,7 +530,7 @@ fn a_page_downloads_on_its_own_stream_and_holds_up_no_request_push_or_view() {
 fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
     let server = serve(4);
     let address = server.local_addr().unwrap();
-    let name = serve_blob(&server, noise(3 * romevi_session::resource::ui::BLOB_CHUNK));
+    let name = serve_blob(&server, noise(3 * romevi_session::nui::BLOB_CHUNK));
     // A connection without a seat has no files.
     let stranger = romevi_link::connect(address, Trust::Loopback).unwrap();
     let open = |quic: &romevi_quic::Connection| {
@@ -581,7 +581,7 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
             .is_err_and(|error| matches!(error, Error::Resource))
     );
     // A piece is at most `BLOB_CHUNK`, and requests keep the control stream's gap.
-    let size = 3 * romevi_session::resource::ui::BLOB_CHUNK;
+    let size = 3 * romevi_session::nui::BLOB_CHUNK;
     let started = Instant::now();
     assert_eq!(files.blob(&name, size).unwrap().len(), size);
     let requests = 4;
@@ -608,7 +608,7 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
     };
     assert_eq!(
         files.blob_chunk(&name, size, 0).unwrap().len(),
-        romevi_session::resource::ui::BLOB_CHUNK
+        romevi_session::nui::BLOB_CHUNK
     );
 
     // A seat taken back on another connection: the old connection's files stream ends, and the
@@ -635,7 +635,7 @@ fn a_page_downloads_whole_on_a_network_that_loses_and_reorders() {
         network.link(address),
     );
     server.serve_in_background();
-    let size = 4 * romevi_session::resource::ui::BLOB_CHUNK + 1;
+    let size = 4 * romevi_session::nui::BLOB_CHUNK + 1;
     let bytes = noise(size);
     let name = serve_blob(&server, bytes.clone());
     let endpoint = romevi_quic::Endpoint::client_on(
