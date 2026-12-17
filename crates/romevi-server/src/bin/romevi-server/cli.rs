@@ -79,6 +79,17 @@ pub(crate) enum AssetCommand {
         /// A folder of files extracted from your own game
         folder: PathBuf,
     },
+    /// Write a copy of a metadata file (.zmt) with scalar values changed at byte offsets
+    Patch {
+        /// The file to copy, extracted from your own game
+        source: PathBuf,
+        /// The new file to write
+        #[arg(long)]
+        out: PathBuf,
+        /// An edit: <offset>:<type>=<value>, types u8, u16, u32, i32, u64, f32 (0x1A4:f32=1.25)
+        #[arg(long = "set", required = true)]
+        set: Vec<String>,
+    },
 }
 
 #[derive(Args, Debug, Default)]
@@ -145,6 +156,19 @@ mod tests {
             Some(Command::Asset(AssetCommand::Check { .. }))
         ));
         assert!(parse(&["asset", "survey", "extracted"]).is_ok());
+        assert!(
+            parse(&[
+                "asset",
+                "patch",
+                "a.zmt",
+                "--out",
+                "b.zmt",
+                "--set",
+                "0x20:f32=1"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["asset", "patch", "a.zmt", "--out", "b.zmt"]).is_err());
         assert!(parse(&["asset"]).is_err());
         for accounts in ["server-key", "auth-key", "profiles"] {
             assert!(parse(&[accounts]).is_ok(), "{accounts}");

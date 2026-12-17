@@ -9,6 +9,7 @@
 
 pub(crate) mod hash_cache;
 pub(crate) mod pacing;
+pub mod patch;
 pub(crate) mod problems;
 mod published;
 pub(crate) mod scan;

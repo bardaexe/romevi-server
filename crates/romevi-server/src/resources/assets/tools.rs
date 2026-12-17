@@ -3,9 +3,11 @@
 
 //! The asset tools of the program: `asset check` runs the server's rules on one resource without
 //! a server, `asset survey` counts the header versions and sizes of a folder of game files (the
-//! numbers behind the header checks).
+//! numbers behind the header checks), `asset patch` changes scalar values in a copy of a metadata
+//! file ([`patch`](super::patch)).
 
 use super::hash_cache::HashCache;
+pub use super::patch::{Edit, parse_edit, patch_file};
 use super::problems::mebibytes;
 use super::scan::Scan;
 use super::settings::Rules;

@@ -253,3 +253,71 @@ fn the_tools_check_a_resource_and_survey_a_folder() {
     assert!(super::tools::survey_text(&found).contains(".ztd: 1 files"));
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn a_patch_changes_scalars_past_the_header_and_nothing_else() {
+    use super::patch::{Edit, Scalar, apply, parse_edit};
+    let mut bytes = resource_file(0x1F03, 0x40, 0, 0);
+    let before = bytes.clone();
+    let edits = [
+        parse_edit("0x20:f32=1.5").unwrap(),
+        parse_edit("40:u16=513").unwrap(),
+    ];
+    assert_eq!(
+        edits[0],
+        Edit {
+            offset: 0x20,
+            value: Scalar::F32(1.5)
+        }
+    );
+    let said = apply(&mut bytes, &edits).unwrap();
+    assert_eq!(said[0], "0x20: 00000000 -> 0000c03f");
+    assert_eq!(&bytes[0x20..0x24], &1.5f32.to_le_bytes());
+    assert_eq!(&bytes[40..42], &[1, 2]);
+    let changed: Vec<usize> = (0..bytes.len())
+        .filter(|&i| bytes[i] != before[i])
+        .collect();
+    assert_eq!(changed, [0x22, 0x23, 40, 41]);
+    // The header stays; nothing past the end; only a game resource.
+    assert!(
+        apply(&mut bytes, &[parse_edit("4:u32=1").unwrap()])
+            .unwrap_err()
+            .contains("header")
+    );
+    assert!(
+        apply(&mut bytes, &[parse_edit("0x4E:u32=1").unwrap()])
+            .unwrap_err()
+            .contains("past")
+    );
+    assert!(apply(&mut b"plain text file".to_vec(), &edits).is_err());
+    assert!(apply(&mut bytes, &[]).is_err());
+    for refused in [
+        "0x20",
+        "0x20:f32",
+        "0x20:f64=1",
+        "zz:u8=1",
+        "0x20:u8=300",
+        "0x20:f32=inf",
+    ] {
+        assert!(parse_edit(refused).is_err(), "{refused}");
+    }
+}
+
+#[test]
+fn a_patch_writes_a_new_file_and_never_the_source() {
+    use super::patch::{parse_edit, patch_file};
+    let root = folder("patch");
+    let source = root.join("handlinginfo.zmt");
+    fs::write(&source, resource_file(0x1F03, 0x40, 0, 7)).unwrap();
+    let out = root.join("patched.zmt");
+    let edits = [parse_edit("0x30:u8=9").unwrap()];
+    patch_file(&source, &out, &edits).unwrap();
+    assert_eq!(fs::read(&out).unwrap()[0x30], 9);
+    assert_eq!(fs::read(&source).unwrap()[0x30], 7);
+    assert!(
+        patch_file(&source, &out, &edits)
+            .unwrap_err()
+            .contains("exists")
+    );
+    assert!(patch_file(&source, &source, &edits).is_err());
+}

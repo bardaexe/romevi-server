@@ -58,6 +58,20 @@ fn main() -> Result<()> {
                 Err(why) => anyhow::bail!("{} would not start: {why}", resource.display()),
             }
         }
+        Some(Command::Asset(AssetCommand::Patch { source, out, set })) => {
+            let edits = set
+                .iter()
+                .map(|text| romevi_server::asset_tools::parse_edit(text))
+                .collect::<Result<Vec<_>, String>>()
+                .map_err(anyhow::Error::msg)?;
+            let said = romevi_server::asset_tools::patch_file(&source, &out, &edits)
+                .map_err(anyhow::Error::msg)?;
+            for line in said {
+                println!("{line}");
+            }
+            println!("Wrote {}", out.display());
+            Ok(())
+        }
         Some(Command::Asset(AssetCommand::Survey { folder })) => {
             let found = romevi_server::asset_tools::survey(&folder)?;
             print!("{}", romevi_server::asset_tools::survey_text(&found));
