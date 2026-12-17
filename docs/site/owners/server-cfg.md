@@ -279,6 +279,7 @@ your switch for that player.
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
 | [`set money_hud on\|off`](ref:setting/money_hud) | The game's own cash and bank display. Not yet active | on | live |
+| [`set name_plates on\|off`](ref:setting/name_plates) | Other players' names over their heads: the four nearest within 50 m that the player can see. Off: no names | on | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.

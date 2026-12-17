@@ -872,6 +872,9 @@ it.
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
+| `vehicle:SetLook({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty. **New.** |
+| `vehicle:GetLook()` | `{ preset, parts }?` | The look a resource gave it. |
+| `vehicle:ClearLook()` | `boolean` | Forgets the look; what was fitted stays. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
@@ -1565,6 +1568,21 @@ Methods of `Player`. **New.**
 | `player:Notify(text, { kind, title, duration })` | `true`, or `false, why` | A notice of the game's own: `'toast'` (the default), `'tip'`, `'card'`, `'big'` or `'banner'`; `duration` 1000 to 30000 ms. At most ten a second a player (`'limit'`). |
 | `player:ClearNotices(kind?)` | `true`, or `false, why` | Takes down the notices shown, of one kind or all. |
 | `player:SetObjective(text?)` | `true`, or `false, why` | The game's objective line; nil clears it. |
+
+### 3.36 `Blip` and `Marker`
+
+Marks kept by the server and given to each game that should see them. **New.**
+
+- `Blip.Create(target, { sprite, scale, radius, flashing, visibleTo, bucket })`: a mark on the
+  map and radar at a place, or following a player or an entity. `Blip.Get`, `Blip.All`; methods
+  `Get`/`Set` for `Target`, `Position`, `Sprite`, `Scale`, `Radius`, `Flashing` (`IsFlashing`),
+  `VisibleTo`, `Bucket`; `Exists`, `Delete`.
+- `Marker.Create(position, { shape, radius, height, rotation, colour, alpha, trigger, visibleTo,
+  bucket })`: one of the game's markers (`cylinder`, `chevron`, `pink_cylinder`; colours `red`,
+  `green`, `blue`, `yellow`, `white`). Methods as the blip's, plus `GetPlayers`.
+  `Marker.OnEntered(fn(marker, player))` and `Marker.OnLeft(fn(marker, player))`: the server
+  judges who is inside about ten times a second.
+- Each belongs to its resource and goes when it stops; 1,024 of each on a server, 256 a resource.
 
 ## 4. Natives
 

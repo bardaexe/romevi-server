@@ -82,6 +82,7 @@ end)
 | `police` | No wanted level (off by default). On: this player's game runs its own police, which no other player sees. |
 | `robberies` | The game's own robberies. Not yet active. |
 | `money_hud` | The game's own cash and bank display. Not yet active. |
+| `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
 
 **Kinds of place:** `gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
 `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`,
