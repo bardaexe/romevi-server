@@ -217,6 +217,11 @@ pub enum Request {
         never_ask: bool,
         dismiss: bool,
     },
+    /// The server is reached through its router ([`Joined::punch`]): this is where the game's
+    /// new socket is seen from outside (`ip:port`), for the launcher to give the portal, which
+    /// has the server knock on it. Answered once the server has been asked. An older launcher
+    /// never asks the game to punch, so never hears this.
+    Punch { outside: String },
 }
 
 /// The launcher's answer to [`Request::Join`].
@@ -229,6 +234,19 @@ pub struct Joined {
     /// that proves it. An older launcher sends none.
     #[serde(default)]
     pub key: Option<String>,
+    /// The server is behind a router that forwards no port (a player joining by invite code):
+    /// the game punches through it ([`romevi_link::punch`]), asking these STUN servers. An
+    /// older launcher sends none, and the game connects as always.
+    #[serde(default)]
+    pub punch: Option<PunchWith>,
+}
+
+/// How the launcher says to punch through the server's router.
+#[derive(Debug, Deserialize, Default)]
+pub struct PunchWith {
+    /// The STUN servers to ask (`host:port`); the default ones when empty.
+    #[serde(default)]
+    pub stun: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -361,6 +379,13 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(older.key, None);
+        assert!(older.punch.is_none());
+        let punched: Joined = serde_json::from_value(serde_json::json!({
+            "name": "player", "ticket": "t", "lease": "l1.x", "key": key,
+            "punch": { "stun": ["stun.example.net:3478"] }
+        }))
+        .unwrap();
+        assert_eq!(punched.punch.unwrap().stun, ["stun.example.net:3478"]);
     }
 
     #[test]
@@ -401,6 +426,13 @@ mod tests {
             .unwrap(),
             serde_json::json!({"op": "profile-answer", "id": "0193b7d2-aaaa-7000-8000-000000000001",
                 "share": ["nickname"], "never_ask": false, "dismiss": false})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::Punch {
+                outside: "203.0.113.4:51000".into()
+            })
+            .unwrap(),
+            serde_json::json!({"op": "punch", "outside": "203.0.113.4:51000"})
         );
     }
 }
