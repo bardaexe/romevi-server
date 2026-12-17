@@ -109,8 +109,11 @@ takes = "list"
 summary = "Map files: Lua files that return placements the server creates as static objects when the resource starts."
 description = """
 A map file returns a list of placements, each `{ model = 'name', position = { x, y, z },
-rotation = { x, y, z } }`. The objects belong to the resource, stay where they are put, are
-streamed to players by distance and go when the resource stops. Models may be stock or streamed by
-a resource.
+heading = 90.0, frozen = true }`, and nothing else runs in it. The maps load before the resource's
+scripts run; each placement becomes an object of the resource (frozen unless it says
+`frozen = false`), counts toward its entity limit, is streamed to players by distance and goes
+when the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads
+them by name.
 """
 example = "maps { 'maps/garage.lua' }"
+see = ["ref:class/Map"]

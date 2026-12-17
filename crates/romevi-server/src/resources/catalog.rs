@@ -450,6 +450,10 @@ fn read_listed(
         }
         files.insert(path.clone(), source.read("scripts", path)?);
     }
+    // Map files are read by the server's `Map` (romevi-script/src/api/map.lua) alone.
+    for path in &manifest.maps {
+        files.insert(path.clone(), source.read("maps", path)?);
+    }
     Ok((files, ui))
 }
 
