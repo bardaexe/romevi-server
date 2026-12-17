@@ -264,14 +264,16 @@ fn only_games_in_free_roam_enter_the_world_and_stuck_ones_are_removed() {
     assert!(shared.removals.take(roaming.connection).is_none());
 }
 
-/// What `listener` is pushed for `wait`, by event name (pings and packets are passed over).
+/// The orders `listener` is pushed for `wait`, each as its name and fields (other packets are
+/// passed over).
 fn heard(listener: &romevi_link::Listener, wait: Duration) -> Vec<romevi_session::resource::Event> {
     let until = Instant::now() + wait;
     let mut heard = Vec::new();
     while let Some(left) = until.checked_duration_since(Instant::now()) {
         match listener.wait(left) {
-            Some(romevi_session::Pushed::Events(events)) => heard.extend(events),
-            Some(romevi_session::Pushed::Packets(_)) => {}
+            Some(romevi_session::Pushed::Packets(packets)) => {
+                heard.extend(crate::heard::orders(packets));
+            }
             Some(romevi_session::Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
             None => break,
         }
@@ -279,7 +281,7 @@ fn heard(listener: &romevi_link::Listener, wait: Duration) -> Vec<romevi_session
     heard
 }
 
-/// The first event named `name` within 5 s.
+/// The first order named `name` within 5 s.
 fn heard_one(listener: &romevi_link::Listener, name: &str) -> romevi_session::resource::Event {
     let until = Instant::now() + Duration::from_secs(5);
     loop {
@@ -287,12 +289,12 @@ fn heard_one(listener: &romevi_link::Listener, name: &str) -> romevi_session::re
             .checked_duration_since(Instant::now())
             .unwrap_or_else(|| panic!("no {name} arrived"));
         match listener.wait(left) {
-            Some(romevi_session::Pushed::Events(events)) => {
-                if let Some(event) = events.into_iter().find(|event| event.name == name) {
+            Some(romevi_session::Pushed::Packets(packets)) => {
+                let orders = crate::heard::orders(packets);
+                if let Some(event) = orders.into_iter().find(|event| event.name == name) {
                     return event;
                 }
             }
-            Some(romevi_session::Pushed::Packets(_)) => {}
             Some(romevi_session::Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
             None => panic!("no {name} arrived"),
         }
@@ -352,23 +354,23 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
     // Loading: its story still runs, and no spawn comes.
     let early = heard(&listener, Duration::from_millis(1500));
     assert!(
-        !early.iter().any(|event| event.name == "romevi:spawn"),
+        !early.iter().any(|event| event.name == "spawn"),
         "{early:?}"
     );
     // Free roam: the spawn the game mode ordered at join arrives.
     game.report_loaded(0).expect("free roam");
-    let spawn = heard_one(&listener, "romevi:spawn");
+    let spawn = heard_one(&listener, "spawn");
     assert_eq!(
         (spawn.args[0]["x"].as_f64(), spawn.args[0]["y"].as_f64()),
         (Some(12.0), Some(34.0))
     );
     // Carried out and answered: the server takes it, and the game mode hears of it.
-    game.send_event(
-        &romevi_session::resource::Event::new("romevi:spawned", vec![spawn.args[1].clone()])
-            .unwrap(),
-    )
+    let token = spawn.args[0]["token"].as_str().unwrap().to_owned();
+    game.push(&romevi_session::packet::ToServer::Spawned(
+        romevi_session::order::Spawned { token },
+    ))
     .expect("answered");
-    heard_one(&listener, "romevi:armour");
+    heard_one(&listener, "armour");
     drop(listener);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -378,7 +380,7 @@ fn other_protocol_versions_roles_and_story_frames_are_refused() {
     let server = bind(4);
     let shared = &server.shared;
     let member = join(shared, &format!("JOIN {VERSION} guest first -")).expect("first");
-    for version in (3..=17).chain([19]) {
+    for version in (3..=18).chain([20]) {
         assert!(
             matches!(
                 join(shared, &format!("JOIN {version} guest other -")),

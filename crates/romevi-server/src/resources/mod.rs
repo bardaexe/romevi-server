@@ -28,9 +28,5 @@ mod streams_tests;
 mod tests;
 mod thread;
 
-/// The events the script host tells the resources by name (the world's are `world::EVENTS`;
-/// its orders to games are `romevi_session::order`'s): the reference lists them
-/// (`crate::reference::events`).
-pub(crate) const EVENTS: &[&str] = &[entry::PLAYER_SPAWNED];
 #[cfg(test)]
 mod thread_tests;

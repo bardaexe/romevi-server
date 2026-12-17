@@ -139,7 +139,6 @@ impl Features {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::features::Features as Received;
 
     fn convars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs
@@ -200,16 +199,21 @@ mod tests {
     }
 
     #[test]
-    fn the_event_is_what_the_game_reads() {
-        use romevi_session::resource::Event;
+    fn the_order_is_what_the_game_reads() {
+        use romevi_session::packet::ToClient;
         let features = Features::from_convars(&convars(&[
             ("map_revealed", "off"),
             ("gun_shops", "off"),
             ("activities", "on"),
         ]));
-        let event = features.order(42).to_event().unwrap();
-        assert_eq!(event.name, romevi_session::order::FEATURES);
-        let received = Received::parse(&event.args[0]).unwrap();
+        // It goes the way every order goes: a packet the game decodes.
+        let packet = ToClient::Order(features.order(42)).encode().unwrap();
+        let ToClient::Order(romevi_session::Order::Features(received)) =
+            ToClient::decode(&packet).unwrap()
+        else {
+            panic!("the features' order");
+        };
+        let received = received.checked().unwrap();
         assert_eq!(received.revision, 42);
         assert!(!received.map_revealed && !received.map_idle_entry);
         assert!(received.activities && !received.world_events);
@@ -217,9 +221,6 @@ mod tests {
         assert!(received.place("banks"));
         assert!(!received.place("real_estate"));
         assert_eq!(received.places.len(), PLACES.len());
-        // It goes the way every event goes.
-        let token = event.token().unwrap();
-        assert_eq!(Event::parse(&token).unwrap(), event);
     }
 
     #[test]

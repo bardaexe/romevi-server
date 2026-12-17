@@ -252,6 +252,7 @@ fn the_hud_demo_example_runs_in_a_game() {
 
 #[test]
 fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_their_runs() {
+    use romevi_session::packet::ToServer;
     let fixture = Fixture::new();
     fixture.resource(
         "mode",
@@ -285,17 +286,15 @@ fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_th
         at += 16;
         game_frame(host, game, at)
     };
-    // The spawn is answered, and the server confirms it: `romevi:playerSpawned` runs Effects.
+    // The spawn is answered, and the server confirms it: `Player.OnSpawned` runs Effects.
     let spawn_and_confirm = |host: &mut Host, events: &[Event]| {
         let spawn = events
             .iter()
-            .find(|event| event.name == "romevi:spawn")
+            .find(|event| event.name == "spawn")
             .expect("a spawn is ordered");
-        let answer = Event::new("romevi:spawned", vec![spawn.args[1].clone()])
-            .unwrap()
-            .request()
-            .unwrap();
-        assert_eq!(host.frame(1, &answer).unwrap(), "OK");
+        let token = spawn.args[0]["token"].as_str().unwrap().to_owned();
+        let answer = ToServer::Spawned(romevi_session::order::Spawned { token });
+        host.push(1, &answer.encode().unwrap()).unwrap();
         let prepared = host
             .outgoing()
             .into_iter()

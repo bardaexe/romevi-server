@@ -3,9 +3,10 @@
 
 //! The push streams: a player's stream opened, and what waits for each game handed to it.
 
-use super::{EVENTS, Host};
+use super::Host;
 use crate::world::decisions::Outgoing;
-use romevi_session::{FRAME_LIMIT, Order, push};
+use romevi_session::Order;
+use romevi_session::packet::{self, ToClient};
 use std::sync::mpsc;
 
 impl Host {
@@ -43,34 +44,29 @@ impl Host {
             .get_mut(&id)
             .map(|queue| queue.drain(..).collect())
             .unwrap_or_default();
-        let mut batch: Vec<String> = Vec::new();
-        let mut size = EVENTS.len();
+        let mut batch: Vec<u8> = Vec::new();
         for order in waiting {
-            let Ok(token) = order.to_event().and_then(|event| event.token()) else {
-                continue;
-            };
-            if EVENTS.len() + 1 + token.len() > FRAME_LIMIT {
+            let Ok(packet) = ToClient::Order(order).encode() else {
                 warn!(
                     "event",
                     "an order for player {id} is too large to send; it was dropped"
                 );
                 continue;
-            }
-            if !batch.is_empty()
-                && (size + 1 + token.len() > FRAME_LIMIT || batch.len() >= push::MAX_EVENTS)
-            {
-                if to
-                    .send(Outgoing::Events(std::mem::take(&mut batch)))
+            };
+            let full = !batch.is_empty() && batch.len() + 1 + packet.len() > packet::MAX_PACKET;
+            if full
+                && to
+                    .send(Outgoing::Packets(std::mem::take(&mut batch)))
                     .is_err()
-                {
-                    return false;
-                }
-                size = EVENTS.len();
+            {
+                return false;
             }
-            size += 1 + token.len();
-            batch.push(token);
+            if !batch.is_empty() {
+                batch.push(b'\n');
+            }
+            batch.extend_from_slice(&packet);
         }
-        if !batch.is_empty() && to.send(Outgoing::Events(batch)).is_err() {
+        if !batch.is_empty() && to.send(Outgoing::Packets(batch)).is_err() {
             return false;
         }
         loop {

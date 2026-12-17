@@ -50,11 +50,9 @@ impl Decisions {
 
 /// What a player's push stream sends next (`LISTEN`).
 pub(crate) enum Outgoing {
-    /// Event tokens, oldest first, as many as fit in one frame.
-    Events(Vec<String>),
-    /// Packets, one a line, at most `packet::MAX_PACKET` bytes.
+    /// Packets, one a line, at most `packet::MAX_PACKET` bytes: the server's orders among them.
     Packets(Vec<u8>),
     /// The player's world changed (their routing bucket, or its time, weather or population):
-    /// the stream sends `romevi:world` again (`crate::world::buckets`).
+    /// the stream sends the world's order again (`crate::world::buckets`).
     World,
 }

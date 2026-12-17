@@ -6,7 +6,6 @@
 //! does. A resource reports what it saw with `seen` (`resources::tests::SEEN`).
 use crate::resources::host::{Host, WorldAction};
 use romevi_script::ScriptPlayer;
-use romevi_session::resource::Event;
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -113,7 +112,7 @@ pub(super) fn taken(host: &mut Host, id: u64, name: &str) -> Vec<Vec<Value>> {
     let mut found = Vec::new();
     queue.retain(|order| {
         if order.name() == name {
-            found.push(order.to_event().expect("an order fits an event").args);
+            found.push(crate::heard::as_event(order).args);
             false
         } else {
             true
@@ -347,7 +346,7 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
     turn(&mut host);
     run(&mut host, "spawn");
     assert_eq!(seen(&mut host), [vec![json!("ordered"), json!(false)]]);
-    let spawn = taken(&mut host, 2, "romevi:spawn")
+    let spawn = taken(&mut host, 2, "spawn")
         .pop()
         .expect("the spawn is sent");
     // Degrees in the API, radians on the wire.
@@ -357,11 +356,10 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
         (heading - std::f64::consts::FRAC_PI_2).abs() < 1e-5,
         "{heading}"
     );
-    let answer = Event::new("romevi:spawned", vec![spawn[1].clone()])
-        .unwrap()
-        .request()
-        .unwrap();
-    assert_eq!(host.frame(2, &answer).unwrap(), "OK");
+    let token = spawn[0]["token"].as_str().unwrap().to_owned();
+    let answer =
+        romevi_session::packet::ToServer::Spawned(romevi_session::order::Spawned { token });
+    host.push(2, &answer.encode().unwrap()).unwrap();
     let prepared = turn(&mut host)
         .into_iter()
         .find_map(|action| match action {
@@ -382,16 +380,19 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
         [vec![json!("armed"), json!(pistol), json!(100)]]
     );
     assert_eq!(
-        taken(&mut host, 2, "romevi:giveWeapon"),
-        [vec![json!(pistol)]]
+        taken(&mut host, 2, "giveWeapon"),
+        [vec![json!({"weapon": pistol})]]
     );
-    assert_eq!(taken(&mut host, 2, "romevi:armour"), [vec![json!(100)]]);
+    assert_eq!(
+        taken(&mut host, 2, "armour"),
+        [vec![json!({"amount": 100})]]
+    );
 
     // A new spawn gives their game the weapon and armour again.
     host.entered(2, &prepared);
     turn(&mut host);
-    assert_eq!(taken(&mut host, 2, "romevi:giveWeapon").len(), 1);
-    assert_eq!(taken(&mut host, 2, "romevi:armour").len(), 1);
+    assert_eq!(taken(&mut host, 2, "giveWeapon").len(), 1);
+    assert_eq!(taken(&mut host, 2, "armour").len(), 1);
     seen(&mut host);
 
     let actions = run(&mut host, "move");

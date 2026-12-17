@@ -25,7 +25,7 @@ const RETRY: Duration = Duration::from_millis(5);
 
 /// What the resource service is asked.
 pub(super) enum Request {
-    /// `RESOURCES`, `EVENT` or `UI` from a player: the seat, its connection, the frame.
+    /// `RESOURCES` or `UI` from a player: the seat, its connection, the frame.
     Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
     /// A player's push stream opened, on that connection.
     Listen(u64, u64, mpsc::Sender<Outgoing>),
@@ -49,7 +49,7 @@ pub(super) enum Request {
 pub(crate) struct Service(pub(super) mpsc::SyncSender<Request>);
 
 impl Service {
-    /// Answer a player's text request (`RESOURCES`, `EVENT`, `UI`) for the seat `id` that
+    /// Answer a player's text request (`RESOURCES`, `UI`) for the seat `id` that
     /// `connection` holds.
     pub fn frame(&self, id: PlayerId, connection: u64, frame: &str) -> Result<String, Error> {
         self.call(|reply| Request::Frame(id.get(), connection, frame.to_owned(), reply))

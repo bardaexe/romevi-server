@@ -35,8 +35,6 @@ const NOT_PERMITTED: &str = "Command unavailable or not permitted.";
 /// The most passes of one frame step: a chain of handlers that keeps answering itself goes on
 /// in the next turn.
 const MAX_PASSES: usize = 16;
-/// The word a push frame of events starts with.
-const EVENTS: &str = "EVENTS";
 
 /// The resource host: the runtime, and everything the server keeps per player for the
 /// resources. Used on the resource service's thread only (and by tests).
@@ -77,8 +75,8 @@ pub(super) struct Host {
     ui_maintained: Option<Instant>,
     /// Per player: the connection that holds their seat, as last seen.
     connections: BTreeMap<u64, u64>,
-    /// Per player: when their `EVENT` requests within the last second came.
-    events: BTreeMap<u64, VecDeque<Instant>>,
+    /// Per player: when their game's answers to spawns within the last second came.
+    answers: BTreeMap<u64, VecDeque<Instant>>,
     /// What the resources printed, as `(resource, message)`.
     #[cfg(test)]
     pub(super) printed: Vec<(String, String)>,

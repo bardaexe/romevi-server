@@ -26,8 +26,10 @@ fn pose(x: f32) -> Transform {
 fn next(stream: &romevi_link::Listener, name: &str) -> Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events.into_iter().find(|event| event.name == name)
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = crate::heard::orders(packets)
+                .into_iter()
+                .find(|event| event.name == name)
         {
             return event.args[0].clone();
         }
@@ -106,7 +108,7 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
 
     // A takes a car from traffic and proposes it: shared, with A at the wheel.
     propose(&mut a, 7, MODEL, 1.0);
-    let answer = next(&a_stream, "romevi:proposal");
+    let answer = next(&a_stream, "proposal");
     assert_eq!(
         (answer["reference"].as_u64(), answer["code"].as_u64()),
         (Some(7), Some(0))
@@ -153,20 +155,20 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
             .unwrap();
     };
     ask(&mut b, car, DRIVER);
-    let answer = next(&b_stream, "romevi:seat");
+    let answer = next(&b_stream, "seat");
     assert_eq!(
         (answer["granted"].as_bool(), answer["code"].as_u64()),
         (Some(false), Some(2))
     );
     ask(&mut b, car, 0);
-    let answer = next(&b_stream, "romevi:seat");
+    let answer = next(&b_stream, "seat");
     assert_eq!(answer["granted"].as_bool(), Some(true));
     // A car far away: too far to get in.
     let far = shared
         .create_vehicle("test", MODEL, &Body::at([200.0, 0.0, 0.0], 0.0))
         .unwrap();
     ask(&mut b, far, 0);
-    assert_eq!(next(&b_stream, "romevi:seat")["code"].as_u64(), Some(7));
+    assert_eq!(next(&b_stream, "seat")["code"].as_u64(), Some(7));
     // A resource refuses (as a `Vehicle.OnEntering` handler that returns false does).
     let connection = shared.lobby.lock().unwrap().seats[&b_id].connection;
     shared.settle(
@@ -178,17 +180,14 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
         },
         true,
     );
-    assert_eq!(next(&b_stream, "romevi:seat")["code"].as_u64(), Some(4));
+    assert_eq!(next(&b_stream, "seat")["code"].as_u64(), Some(4));
 
     // A gets out; B moves over to the wheel: B's game simulates it now, a new generation.
     a.connection
         .push(&ToServer::Leave { entity: car.get() })
         .unwrap();
     ask(&mut b, car, DRIVER);
-    assert_eq!(
-        next(&b_stream, "romevi:seat")["granted"].as_bool(),
-        Some(true)
-    );
+    assert_eq!(next(&b_stream, "seat")["granted"].as_bool(), Some(true));
     let view = b.sync(&[]);
     let theirs = entity(&view, car).unwrap().clone();
     assert_eq!(theirs.simulator, Some(b_id));
@@ -219,10 +218,7 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
 
     // Proposals that are not one: no model, or not for the wheel.
     propose(&mut a, 8, 0, 0.0);
-    assert_eq!(
-        next(&a_stream, "romevi:proposal")["code"].as_u64(),
-        Some(10)
-    );
+    assert_eq!(next(&a_stream, "proposal")["code"].as_u64(), Some(10));
     a.connection
         .push(&ToServer::Propose {
             reference: 9,
@@ -236,7 +232,7 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
             seat: 0,
         })
         .unwrap();
-    assert_eq!(next(&a_stream, "romevi:proposal")["code"].as_u64(), Some(8));
+    assert_eq!(next(&a_stream, "proposal")["code"].as_u64(), Some(8));
 
     // A resource deletes the car: both games forget it; B is out of it.
     assert!(shared.delete_entity(car));

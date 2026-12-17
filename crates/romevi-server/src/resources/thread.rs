@@ -154,7 +154,7 @@ fn answer_frame(
 ) {
     let answer = if seated(server, id, connection) {
         host.connection(id, connection);
-        host.frame(id, frame)
+        host.frame(frame)
     } else {
         Err(Error::Key)
     };

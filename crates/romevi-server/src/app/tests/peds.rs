@@ -33,8 +33,10 @@ fn pose(x: f32) -> Transform {
 fn next(stream: &romevi_link::Listener, name: &str) -> Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events.into_iter().find(|event| event.name == name)
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = crate::heard::orders(packets)
+                .into_iter()
+                .find(|event| event.name == name)
         {
             return event.args[0].clone();
         }
@@ -215,7 +217,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
             .unwrap();
     };
     shoot(&mut b);
-    let damage = next(&b_stream, "romevi:damage");
+    let damage = next(&b_stream, "damage");
     assert_eq!(damage["target"], u64::from(guard.get()));
     assert_eq!(damage["attacker"], b_id.get());
     assert_eq!(damage["health"], 150.0);
@@ -231,7 +233,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
     for left in [100.0, 50.0, 0.0] {
         b.sync(&[]);
         shoot(&mut b);
-        let damage = next(&b_stream, "romevi:damage");
+        let damage = next(&b_stream, "damage");
         assert_eq!(damage["health"], left);
         assert_eq!(damage["dead"], left == 0.0);
     }
@@ -240,7 +242,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
     });
     // Dead: a hit on it is refused.
     shoot(&mut b);
-    assert_eq!(next(&b_stream, "romevi:refused")["code"], 3);
+    assert_eq!(next(&b_stream, "refused")["code"], 3);
 
     // An invincible ped refuses every hit.
     let other = shared
@@ -264,7 +266,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
             shooter: None,
         })
         .unwrap();
-    assert_eq!(next(&b_stream, "romevi:refused")["code"], 10);
+    assert_eq!(next(&b_stream, "refused")["code"], 10);
 
     // A pickup between them, with no respawn: the first to claim it has it, once.
     a.x = 11.0;
@@ -289,14 +291,14 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
             entity: pickup.get(),
         })
         .unwrap();
-    let answer = next(&b_stream, "romevi:pickup");
+    let answer = next(&b_stream, "pickup");
     assert_eq!(answer["granted"], true);
     a.connection
         .push(&ToServer::Take {
             entity: pickup.get(),
         })
         .unwrap();
-    let answer = next(&a_stream, "romevi:pickup");
+    let answer = next(&a_stream, "pickup");
     assert_eq!(answer["granted"], false);
     assert!(
         matches!(answer["code"].as_u64(), Some(1 | 2)),

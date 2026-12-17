@@ -131,7 +131,7 @@ pub(super) fn game_frame(
         .map(|queue| {
             queue
                 .drain(..)
-                .map(|order| order.to_event().unwrap())
+                .map(|order| crate::heard::as_event(&order))
                 .collect()
         })
         .unwrap_or_default();

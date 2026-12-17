@@ -52,7 +52,7 @@ impl Host {
                 player::leaving(&mut self.runtime, &player, reason);
             }
             self.queues.remove(&id);
-            self.events.remove(&id);
+            self.answers.remove(&id);
             self.packets.remove(&id);
             self.pushes.remove(&id);
             self.entries.remove(id);
@@ -90,7 +90,7 @@ impl Host {
         if let Some(queue) = self.queues.get_mut(&source) {
             queue.clear();
         }
-        self.events.remove(&source);
+        self.answers.remove(&source);
         self.packets.remove(&source);
         self.pushes.remove(&source);
         self.reports.remove(&source);

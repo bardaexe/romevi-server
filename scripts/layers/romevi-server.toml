@@ -8,6 +8,8 @@ uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romev
 
 [modules]
 log = []
+# Test-only: what a game hears in the server's orders, read back as events for the tests.
+heard = []
 config = ["log"]
 store = ["log", "config"]
 # The world's rules. Inside it: the base parts use no other part; features use the base parts and
@@ -33,10 +35,10 @@ world = ["log", "config", "world"]
 "world/sync" = ["log", "config", "world"]
 identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]
-resources = ["log", "config", "store", "world", "identity"]
-net = ["log", "config", "world", "identity", "resources/service"]
+resources = ["log", "config", "store", "world", "identity", "heard"]
+net = ["log", "config", "world", "identity", "resources/service", "heard"]
 "resources/service" = ["log", "config", "store", "world", "identity", "resources"]
-app = ["log", "config", "store", "world", "identity", "portal", "resources", "net"]
+app = ["log", "config", "store", "world", "identity", "portal", "resources", "net", "heard"]
 console = ["log", "config", "app"]
 reference = ["log", "config", "store", "world", "identity", "portal", "resources", "net", "app", "console"]
 

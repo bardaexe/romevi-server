@@ -82,7 +82,7 @@ impl Host {
             ui,
             ui_maintained: None,
             connections: BTreeMap::new(),
-            events: BTreeMap::new(),
+            answers: BTreeMap::new(),
             #[cfg(test)]
             printed: Vec::new(),
         };

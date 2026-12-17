@@ -7,7 +7,7 @@ use crate::{
     net::connection::Link,
     world::{self, decisions},
 };
-use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire, push};
+use romevi_session::{Duplex, Error, Order, PlayerId, VERSION, Wire, packet::ToClient, push};
 use std::time::{Duration, Instant};
 
 /// How often a push stream carries the world's clock (`Order::World`).
@@ -26,8 +26,8 @@ pub(crate) struct WorldSent {
 
 impl Hub {
     /// `LISTEN <version>`: the push stream of the seat its connection holds. Everything the
-    /// server sends this player on its own goes here as soon as it is ready: the resources'
-    /// events and packets (through `resources::Service::listen`), and the world's clock when the
+    /// server sends this player on its own goes here as soon as it is ready: its orders and the
+    /// resources' packets (through `resources::Service::listen`), and the world's clock when the
     /// stream opens and every [`CLOCK_EVERY`]. The stream ends when its seat is freed or taken
     /// back on another connection.
     pub(crate) fn serve_listen<S: Duplex>(
@@ -73,7 +73,7 @@ impl Hub {
     }
 
     /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups,
-    /// then the world's event whenever it is due and everything that comes on `pushed`, until
+    /// then the world's order whenever it is due and everything that comes on `pushed`, until
     /// the seat is no longer this connection's or the channel closes.
     pub(crate) fn serve_pushes<S: Duplex>(
         &self,
@@ -86,15 +86,12 @@ impl Hub {
         use std::sync::mpsc::RecvTimeoutError;
         wire.write("LISTENING")?;
         if let Some(groups) = self.world(|world| world.relations.order()) {
-            wire.write(&format!("EVENTS {}", groups.to_event()?.token()?))?;
+            write_orders(wire, [groups])?;
         }
         let mut world = WorldSent::default();
         loop {
             self.push_world(wire, id, &mut world)?;
             match pushed.recv_timeout(push::SEAT_CHECK_EVERY) {
-                Ok(Outgoing::Events(tokens)) => {
-                    wire.write(&format!("EVENTS {}", tokens.join(" ")))?;
-                }
                 Ok(Outgoing::Packets(bytes)) => {
                     wire.write_with_bytes(&format!("DATA {}", bytes.len()), &bytes)?;
                 }
@@ -116,7 +113,7 @@ impl Hub {
         }
     }
 
-    /// The world's event and the features' on `id`'s push stream, when they are due: never sent,
+    /// The world's order and the features' on `id`'s push stream, when they are due: never sent,
     /// [`CLOCK_EVERY`] since the last time, marked stale, or the settings, the features or the
     /// player's place changed. Without a world service nothing is written.
     pub(crate) fn push_world<S: Duplex>(
@@ -137,9 +134,8 @@ impl Hub {
         }
         if let Some(world) = self.world_store.get() {
             let wall = crate::app::hub::wall_clock();
-            let event = world.order_in(settings, &place, wall).to_event()?;
-            let present = features.order(wall).to_event()?;
-            wire.write(&format!("EVENTS {} {}", event.token()?, present.token()?))?;
+            let orders = [world.order_in(settings, &place, wall), features.order(wall)];
+            write_orders(wire, orders)?;
         }
         *sent = WorldSent {
             at: Some(Instant::now()),
@@ -148,4 +144,19 @@ impl Hub {
         };
         Ok(())
     }
+}
+
+/// `orders` as one `DATA` frame of the push stream: one packet a line.
+fn write_orders<S: Duplex>(
+    wire: &mut Wire<S>,
+    orders: impl IntoIterator<Item = Order>,
+) -> Result<(), Error> {
+    let mut bytes = Vec::new();
+    for order in orders {
+        if !bytes.is_empty() {
+            bytes.push(b'\n');
+        }
+        bytes.extend_from_slice(&ToClient::Order(order).encode()?);
+    }
+    wire.write_with_bytes(&format!("DATA {}", bytes.len()), &bytes)
 }

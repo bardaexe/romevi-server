@@ -46,8 +46,10 @@ fn next(stream: &romevi_link::Listener, name: &str) -> serde_json::Value {
     use romevi_session::Pushed;
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events.into_iter().find(|event| event.name == name)
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = crate::heard::orders(packets)
+                .into_iter()
+                .find(|event| event.name == name)
         {
             return event.args[0].clone();
         }
@@ -152,10 +154,7 @@ fn two_games_whose_areas_overlap_share_one_street() {
     // Each game is told its own cells, none of them the other's: A, in the world first, has
     // every cell near it, and keeps them while near (B is not given cell (1, 0), which it
     // stands in).
-    let (a_told, b_told) = (
-        next(&a_stream, "romevi:streets"),
-        next(&b_stream, "romevi:streets"),
-    );
+    let (a_told, b_told) = (next(&a_stream, "streets"), next(&b_stream, "streets"));
     assert_eq!(a_told["on"], true);
     assert_eq!(a_told["size"].as_f64(), Some(f64::from(CELL)));
     assert_eq!(a_told["peds"].as_u64(), Some(u64::from(DEFAULT_CELL_PEDS)));
@@ -172,7 +171,7 @@ fn two_games_whose_areas_overlap_share_one_street() {
             entities: vec![walker(1, 40.0), walker(2, 40.5), walker(3, 60.0)],
         })
         .unwrap();
-    let (accepted, refused) = answer(&next(&a_stream, "romevi:street"));
+    let (accepted, refused) = answer(&next(&a_stream, "streetAnswer"));
     assert_eq!(accepted.iter().map(|p| p.0).collect::<Vec<_>>(), [1, 3]);
     assert_eq!(refused, [(2, Refusal::Duplicate as u64)]);
     b.connection
@@ -180,7 +179,7 @@ fn two_games_whose_areas_overlap_share_one_street() {
             entities: vec![walker(1, 40.0), walker(2, 258.0)],
         })
         .unwrap();
-    let (b_accepted, refused) = answer(&next(&b_stream, "romevi:street"));
+    let (b_accepted, refused) = answer(&next(&b_stream, "streetAnswer"));
     assert_eq!(refused, [(1, Refusal::NotYours as u64)]);
     assert_eq!(b_accepted.iter().map(|p| p.0).collect::<Vec<_>>(), [2]);
     let a_ped = EntityId::new(accepted[0].1).unwrap();
@@ -216,8 +215,10 @@ fn two_games_whose_areas_overlap_share_one_street() {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
         b.settle();
-        if let Some(Pushed::Events(events)) = b_stream.wait(Duration::from_millis(50))
-            && let Some(event) = events.iter().find(|e| e.name == "romevi:streets")
+        if let Some(Pushed::Packets(packets)) = b_stream.wait(Duration::from_millis(50))
+            && let Some(event) = crate::heard::orders(packets)
+                .into_iter()
+                .find(|e| e.name == "streets")
         {
             taken = Some(cells(&event.args[0]));
             break;
@@ -237,7 +238,7 @@ fn two_games_whose_areas_overlap_share_one_street() {
             entities: vec![walker(4, 40.3)],
         })
         .unwrap();
-    let (_, refused) = answer(&next(&b_stream, "romevi:street"));
+    let (_, refused) = answer(&next(&b_stream, "streetAnswer"));
     assert_eq!(refused, [(4, Refusal::Duplicate as u64)]);
 }
 
@@ -254,7 +255,7 @@ fn a_crowd_of_games_shares_the_simulation_of_its_street() {
     let a_stream = a.connection.listen().unwrap();
     a.sync();
     a.settle();
-    let told = next(&a_stream, "romevi:streets");
+    let told = next(&a_stream, "streets");
     assert!(
         told["cells"]
             .as_array()
@@ -291,7 +292,7 @@ fn a_crowd_of_games_shares_the_simulation_of_its_street() {
                 .collect(),
         })
         .unwrap();
-    let answer = next(&a_stream, "romevi:street");
+    let answer = next(&a_stream, "streetAnswer");
     assert_eq!(answer["accepted"].as_array().unwrap().len(), 9, "{answer}");
     // A few rounds: the three games share them.
     for _ in 0..6 {
@@ -331,7 +332,7 @@ fn a_model_kept_out_of_the_streets_is_refused_with_its_car() {
     let stream = a.connection.listen().unwrap();
     a.sync();
     a.settle();
-    next(&stream, "romevi:streets");
+    next(&stream, "streets");
     server
         .shared
         .set_street_model_allowed("tidy", Some(0xBEEF), false);
@@ -348,7 +349,7 @@ fn a_model_kept_out_of_the_streets_is_refused_with_its_car() {
             entities: vec![car(1, 30.0, 30.0), driver, walker],
         })
         .unwrap();
-    let answer = next(&stream, "romevi:street");
+    let answer = next(&stream, "streetAnswer");
     let refused: Vec<(u64, u64)> = answer["refused"]
         .as_array()
         .unwrap()
@@ -373,6 +374,6 @@ fn a_model_kept_out_of_the_streets_is_refused_with_its_car() {
             ],
         })
         .unwrap();
-    let answer = next(&stream, "romevi:street");
+    let answer = next(&stream, "streetAnswer");
     assert_eq!(answer["accepted"].as_array().unwrap().len(), 2, "{answer}");
 }

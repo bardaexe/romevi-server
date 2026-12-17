@@ -29,8 +29,8 @@ fn pose(x: f32) -> Transform {
 fn order(stream: &romevi_link::Listener) -> (String, serde_json::Value) {
     let until = std::time::Instant::now() + Duration::from_secs(5);
     while std::time::Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events.into_iter().find(|event| {
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = crate::heard::orders(packets).into_iter().find(|event| {
                 event.name == romevi_session::order::DAMAGE
                     || event.name == romevi_session::order::REFUSED
             })

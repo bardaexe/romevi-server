@@ -37,7 +37,7 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
         let mut heard = host.queues[&id]
             .iter()
             .map(|order| {
-                let event = order.to_event().unwrap();
+                let event = crate::heard::as_event(order);
                 (event.name, event.args.first().cloned())
             })
             .collect::<Vec<_>>();

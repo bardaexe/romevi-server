@@ -113,8 +113,8 @@ fn next_order(
 ) -> Option<(String, serde_json::Value)> {
     let until = Instant::now() + wait;
     while Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(50))
-            && let Some(event) = events
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(50))
+            && let Some(event) = crate::heard::orders(packets)
                 .into_iter()
                 .find(|event| ORDERS.contains(&event.name.as_str()))
         {

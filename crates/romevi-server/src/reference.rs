@@ -251,19 +251,6 @@ pub fn log_topics() -> Vec<(&'static str, &'static str)> {
     crate::log::TOPICS.to_vec()
 }
 
-/// The events the server raises or hears by name: what the world and the script host tell the
-/// resources (each a constant beside the code that uses it), and the orders to games and the
-/// games' answer (`romevi_session::order`).
-pub fn events() -> Vec<&'static str> {
-    crate::world::EVENTS
-        .iter()
-        .chain(crate::resources::EVENTS)
-        .chain(&romevi_session::order::NAMES)
-        .chain(&[romevi_session::order::SPAWNED])
-        .copied()
-        .collect()
-}
-
 /// Whether the server would start with a server.cfg holding only `line`: the reference checks
 /// every directive and setting example it shows so (`crates/romevi-api`).
 pub fn check_config_line(line: &str) -> anyhow::Result<()> {
@@ -346,94 +333,6 @@ mod tests {
         assert_eq!(
             super::start_only(),
             ["endpoint_add_udp", "endpoint_add_tcp", "add_blocked_name"]
-        );
-    }
-
-    /// The string literals of `text`, in order.
-    fn literals(text: &str) -> Vec<&str> {
-        let mut found = Vec::new();
-        let mut rest = text;
-        while let Some(start) = rest.find('"') {
-            let after = &rest[start + 1..];
-            let Some(end) = after.find('"') else { break };
-            found.push(&after[..end]);
-            rest = &after[end + 1..];
-        }
-        found
-    }
-
-    /// The event names a source file's code (its test module left out) writes: `"romevi:..."`
-    /// literals, and the plain names it raises (`Event::new("name", ...)`).
-    fn written_events(text: &str, names: &mut std::collections::BTreeSet<String>) {
-        // The code ends at the first test module written inside the file.
-        let marker = "#[cfg(test)]\nmod ";
-        let code = text
-            .match_indices(marker)
-            .find(|(at, _)| {
-                let rest = &text[at + marker.len()..];
-                rest.lines()
-                    .next()
-                    .is_some_and(|line| line.trim_end().ends_with('{'))
-            })
-            .map_or(text, |(at, _)| &text[..at]);
-        for literal in literals(code) {
-            if let Some(rest) = literal.strip_prefix("romevi:")
-                && !rest.is_empty()
-                && rest
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || b"+-_".contains(&byte))
-            {
-                names.insert(literal.to_owned());
-            }
-        }
-        let raise = "Event::new(\"";
-        for (at, _) in code.match_indices(raise) {
-            let after = &code[at + raise.len()..];
-            if let Some(end) = after.find('"') {
-                names.insert(after[..end].to_owned());
-            }
-        }
-    }
-
-    /// Every `.rs` file under `folder`.
-    fn sources(folder: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
-        for entry in std::fs::read_dir(folder).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                sources(&path, found);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                found.push(path);
-            }
-        }
-    }
-
-    #[test]
-    fn the_events_list_holds_every_event_the_code_names() {
-        let mut files = Vec::new();
-        sources(
-            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut files,
-        );
-        let mut written = std::collections::BTreeSet::new();
-        for file in files {
-            let name = file.file_name().unwrap().to_string_lossy().into_owned();
-            let in_tests_folder = file.components().any(|part| part.as_os_str() == "tests");
-            if name == "tests.rs" || name.ends_with("_tests.rs") || in_tests_folder {
-                continue;
-            }
-            let text = std::fs::read_to_string(&file)
-                .unwrap()
-                .replace("\r\n", "\n");
-            written_events(&text, &mut written);
-        }
-        // The list names constants, so it holds nothing the code lost; a name written by hand
-        // and left out of it is what this finds.
-        let listed: std::collections::BTreeSet<String> =
-            super::events().into_iter().map(str::to_owned).collect();
-        let unlisted: Vec<_> = written.difference(&listed).collect();
-        assert!(
-            unlisted.is_empty(),
-            "not in world::EVENTS, resources::EVENTS or the orders: {unlisted:?}"
         );
     }
 

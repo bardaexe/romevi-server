@@ -108,16 +108,14 @@ fn packets(listener: &Listener) -> Vec<ToClient> {
     while taken.is_empty() {
         let left = until.saturating_duration_since(Instant::now());
         match listener.wait(left) {
-            Some(Pushed::Packets(packets)) => taken.extend(packets),
-            Some(Pushed::Events(_)) => {}
+            Some(Pushed::Packets(packets)) => taken.extend(not_orders(packets)),
             Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
             None => panic!("no packet arrived"),
         }
     }
     while let Some(pushed) = listener.wait(Duration::from_millis(50)) {
         match pushed {
-            Pushed::Packets(packets) => taken.extend(packets),
-            Pushed::Events(_) => {}
+            Pushed::Packets(packets) => taken.extend(not_orders(packets)),
             Pushed::Closed(error) => panic!("the push stream ended: {error}"),
         }
     }
@@ -129,8 +127,12 @@ fn no_packets(listener: &Listener) -> bool {
     loop {
         match listener.wait(Duration::from_millis(200)) {
             None => return true,
+            // The server's orders (its world's clock among them) come on their own.
+            Some(Pushed::Packets(packets))
+                if packets
+                    .iter()
+                    .all(|packet| matches!(packet, ToClient::Order(_))) => {}
             Some(Pushed::Packets(_)) => return false,
-            Some(Pushed::Events(_)) => {}
             Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
         }
     }
@@ -292,4 +294,13 @@ fn the_scripting_api_sends_natives_from_the_player_and_awaits_their_results() {
         native(&asked[0]).2[..2],
         [json!({ "player": me }), json!(7)]
     );
+}
+
+/// The packets of `packets` that are not the server's orders, which come on their own (the
+/// world's clock, the relationship groups) and are not what these tests look at.
+fn not_orders(packets: Vec<ToClient>) -> Vec<ToClient> {
+    packets
+        .into_iter()
+        .filter(|packet| !matches!(packet, ToClient::Order(_)))
+        .collect()
 }
