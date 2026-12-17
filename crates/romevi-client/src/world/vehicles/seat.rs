@@ -16,6 +16,7 @@ use crate::game::{Game, entity as handle};
 
 use super::body::state;
 use super::copies::{Vehicles, guid};
+use super::tick::vehicles_of;
 
 /// A seat asked for and not answered is asked again after this.
 pub(super) const ASK_AGAIN: Duration = Duration::from_secs(1);
@@ -33,7 +34,7 @@ pub(super) fn seat(
     reading: &Reading,
 ) {
     let now = Instant::now();
-    let given = entities.iter().find_map(|shared| {
+    let given = vehicles_of(entities).find_map(|shared| {
         shared
             .seats
             .iter()

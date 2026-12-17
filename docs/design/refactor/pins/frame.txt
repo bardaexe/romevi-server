@@ -1,4 +1,5 @@
 src/frame/schedule.rs::tick
+frame_view
 Status::Offline
 local::read
 prompts::ride

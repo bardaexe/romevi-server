@@ -127,40 +127,44 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
     }
     hooks::next_frame();
     let mut known: BTreeMap<u64, u64> = BTreeMap::new();
-    for (player, value) in crate::world::registry::stand_ins() {
-        // SAFETY: the caller's promise.
-        if let Some(address) = unsafe { hooks::entity_address(image, value) } {
-            known.insert(address, player.get());
-        }
-    }
-    // Shared peds: the copies are stand-ins, the ones this game simulates its own to claim for.
     let mut peds: BTreeMap<u64, EntityId> = BTreeMap::new();
     let mut ped_copies = Vec::new();
-    for (id, guid, simulating) in crate::world::registry::peds() {
-        // SAFETY: the caller's promise.
-        if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
-            if simulating {
-                peds.insert(address, id);
-            } else {
-                ped_copies.push(address);
-            }
-            known.insert(address, u64::from(id.get()));
-        }
-    }
-    // The shared vehicles' copies: the ones this game simulates are named in its claims, the
-    // others are withheld from harm.
     let mut simulated: BTreeMap<u64, EntityId> = BTreeMap::new();
     let mut copies = Vec::new();
-    for (id, guid, simulating) in crate::world::registry::vehicles() {
-        // SAFETY: the caller's promise.
-        if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
-            if simulating {
-                simulated.insert(address, id);
-            } else {
-                copies.push(address);
+    // The copies read in place, under the registry's one lock.
+    crate::world::registry::read_in_place((), |registry| {
+        for (player, value) in registry.stand_ins() {
+            // SAFETY: the caller's promise.
+            if let Some(address) = unsafe { hooks::entity_address(image, value) } {
+                known.insert(address, player.get());
             }
         }
-    }
+        // Shared peds: the copies are stand-ins, the ones this game simulates its own to claim
+        // for.
+        for (id, guid, simulating) in registry.peds() {
+            // SAFETY: the caller's promise.
+            if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
+                if simulating {
+                    peds.insert(address, id);
+                } else {
+                    ped_copies.push(address);
+                }
+                known.insert(address, u64::from(id.get()));
+            }
+        }
+        // The shared vehicles' copies: the ones this game simulates are named in its claims,
+        // the others are withheld from harm.
+        for (id, guid, simulating) in registry.vehicles() {
+            // SAFETY: the caller's promise.
+            if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
+                if simulating {
+                    simulated.insert(address, id);
+                } else {
+                    copies.push(address);
+                }
+            }
+        }
+    });
     let local = image.read_u64(image.at(player::LOCAL_PLAYER)).unwrap_or(0);
     set_policy(&known, &peds, copies);
     if let Some(me) = me

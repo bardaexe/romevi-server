@@ -78,9 +78,66 @@ fn made<K: Ord + Clone>(entries: &BTreeMap<K, Entry>) -> Vec<(K, u128, bool)> {
         .collect()
 }
 
-/// The places of the copies being made.
+/// The places of the copies being made. Test-only: the reference [`Copies::making`] is checked
+/// against.
+#[cfg(test)]
 fn making<K>(entries: &BTreeMap<K, Entry>) -> Vec<[f32; 3]> {
     entries.values().filter_map(|entry| entry.making).collect()
+}
+
+/// Every copy that is made, as [`made`] lists them, read in place.
+fn made_in_place<K: Ord + Clone>(
+    entries: &BTreeMap<K, Entry>,
+) -> impl Iterator<Item = (K, u128, bool)> + '_ {
+    entries
+        .iter()
+        .filter_map(|(key, entry)| Some((key.clone(), entry.live?, entry.simulating)))
+}
+
+/// The places of the copies being made, read in place.
+fn making_in_place<K>(entries: &BTreeMap<K, Entry>) -> impl Iterator<Item = [f32; 3]> + '_ {
+    entries.values().filter_map(|entry| entry.making)
+}
+
+/// The copies as the features wrote them, read in place under the registry's one lock
+/// ([`read_in_place`]): no list is built for them.
+pub(crate) struct Copies<'a> {
+    registry: &'a Registry,
+}
+
+impl<'a> Copies<'a> {
+    /// Every vehicle copy this game has, as [`vehicles`] lists them.
+    pub(crate) fn vehicles(&self) -> impl Iterator<Item = (EntityId, u128, bool)> + 'a {
+        made_in_place(&self.registry.vehicles)
+    }
+
+    /// Every ped copy, as [`peds`] lists them.
+    pub(crate) fn peds(&self) -> impl Iterator<Item = (EntityId, u128, bool)> + 'a {
+        made_in_place(&self.registry.peds)
+    }
+
+    /// Every stand-in that is made, with its player.
+    pub(crate) fn stand_ins(&self) -> impl Iterator<Item = (PlayerId, u128)> + 'a {
+        made_in_place(&self.registry.stand_ins).map(|(player, guid, _)| (player, guid))
+    }
+
+    /// The cars of the player's own this game keeps: never proposed, never removed.
+    pub(crate) fn kept_cars(&self) -> impl Iterator<Item = u128> + 'a {
+        self.registry.kept.iter().copied()
+    }
+
+    /// The places of what is being made: the stand-ins', then the ped copies', then the vehicle
+    /// copies'.
+    pub(crate) fn making(&self) -> impl Iterator<Item = [f32; 3]> + 'a {
+        making_in_place(&self.registry.stand_ins)
+            .chain(making_in_place(&self.registry.peds))
+            .chain(making_in_place(&self.registry.vehicles))
+    }
+}
+
+/// Read the copies in place under one lock; `none` when the registry cannot be read.
+pub(crate) fn read_in_place<T>(none: T, reader: impl FnOnce(&Copies<'_>) -> T) -> T {
+    read(none, |registry| reader(&Copies { registry }))
 }
 
 /// Read the registry; `none` when it cannot be read.
@@ -149,12 +206,16 @@ pub(crate) fn vehicles() -> Vec<(EntityId, u128, bool)> {
     read(Vec::new(), |registry| made(&registry.vehicles))
 }
 
-/// The places of the vehicle copies being made.
+/// The places of the vehicle copies being made. Test-only: the reference [`Copies::making`] is
+/// checked against.
+#[cfg(test)]
 pub(crate) fn vehicles_making() -> Vec<[f32; 3]> {
     read(Vec::new(), |registry| making(&registry.vehicles))
 }
 
-/// The cars of the player's own this game keeps: never proposed, never removed.
+/// The cars of the player's own this game keeps: never proposed, never removed. Test-only: the
+/// reference [`Copies::kept_cars`] is checked against.
+#[cfg(test)]
 pub(crate) fn kept_cars() -> Vec<u128> {
     read(Vec::new(), |registry| registry.kept.clone())
 }
@@ -174,7 +235,9 @@ pub(crate) fn peds() -> Vec<(EntityId, u128, bool)> {
     read(Vec::new(), |registry| made(&registry.peds))
 }
 
-/// The places of the ped copies being made.
+/// The places of the ped copies being made. Test-only: the reference [`Copies::making`] is
+/// checked against.
+#[cfg(test)]
 pub(crate) fn peds_making() -> Vec<[f32; 3]> {
     read(Vec::new(), |registry| making(&registry.peds))
 }
@@ -189,7 +252,9 @@ pub(crate) fn stand_in(player: PlayerId) -> Option<u128> {
     read(None, |registry| live(&registry.stand_ins, &player))
 }
 
-/// Every stand-in that is made, with its player.
+/// Every stand-in that is made, with its player. Test-only: the reference [`Copies::stand_ins`]
+/// is checked against.
+#[cfg(test)]
 pub(crate) fn stand_ins() -> Vec<(PlayerId, u128)> {
     read(Vec::new(), |registry| {
         made(&registry.stand_ins)
@@ -199,7 +264,9 @@ pub(crate) fn stand_ins() -> Vec<(PlayerId, u128)> {
     })
 }
 
-/// The places of the stand-ins whose ped or car is being made.
+/// The places of the stand-ins whose ped or car is being made. Test-only: the reference
+/// [`Copies::making`] is checked against.
+#[cfg(test)]
 pub(crate) fn stand_ins_making() -> Vec<[f32; 3]> {
     read(Vec::new(), |registry| making(&registry.stand_ins))
 }
@@ -313,6 +380,64 @@ mod tests {
         assert!(!registry.streets_empty);
     }
 
+    /// A registry with copies of every kind, some made and some being made.
+    fn filled() -> Registry {
+        let player = |n| PlayerId::new(n);
+        Registry {
+            vehicles: sample(),
+            peds: BTreeMap::from([
+                (id(5), entry(Some(0x55), true, None)),
+                (id(6), entry(None, false, Some([7.0, 8.0, 9.0]))),
+                (id(7), entry(Some(0x57), false, None)),
+            ]),
+            objects: BTreeMap::from([(id(8), 0x88)]),
+            stand_ins: BTreeMap::from([
+                (player(2), entry(Some(0x72), false, None)),
+                (player(3), entry(None, false, Some([4.0, 5.0, 6.0]))),
+                (player(4), entry(Some(0x74), false, Some([0.5, 0.5, 0.5]))),
+            ]),
+            riders: BTreeMap::new(),
+            kept: vec![0x50, 0x51],
+            streets_empty: false,
+        }
+    }
+
+    /// The lists the streets and the hits built each frame, from the old list builders (kept as
+    /// the test-only reference), equal what the in-place read gives: the same items, in the same
+    /// order.
+    #[test]
+    fn the_in_place_read_gives_what_the_list_builders_gave() {
+        for registry in [filled(), Registry::new()] {
+            let copies = Copies {
+                registry: &registry,
+            };
+            assert_eq!(
+                copies.vehicles().collect::<Vec<_>>(),
+                made(&registry.vehicles)
+            );
+            assert_eq!(copies.peds().collect::<Vec<_>>(), made(&registry.peds));
+            let stand_ins: Vec<_> = made(&registry.stand_ins)
+                .into_iter()
+                .map(|(player, guid, _)| (player, guid))
+                .collect();
+            assert_eq!(copies.stand_ins().collect::<Vec<_>>(), stand_ins);
+            assert_eq!(copies.kept_cars().collect::<Vec<_>>(), registry.kept);
+            // The streets' places: the stand-ins', then the peds', then the vehicles'.
+            let mut places = making(&registry.stand_ins);
+            places.extend(making(&registry.peds));
+            places.extend(making(&registry.vehicles));
+            assert_eq!(copies.making().collect::<Vec<_>>(), places);
+        }
+        assert_eq!(
+            Copies {
+                registry: &filled()
+            }
+            .making()
+            .count(),
+            4
+        );
+    }
+
     /// The one test that goes through the shared registry: each feature's write replaces its own
     /// entries only, and the readers give them back.
     #[test]
@@ -341,6 +466,22 @@ mod tests {
         assert_eq!(stand_in(player), Some(0x77));
         assert_eq!(stand_ins(), vec![(player, 0x77)]);
         assert_eq!(stand_ins_making(), vec![[4.0, 5.0, 6.0]]);
+        // The in-place read, under one lock, gives what the builders gave (each built under its
+        // own lock, before the in-place read takes it).
+        let built = (vehicles(), peds(), stand_ins(), kept_cars());
+        let places = [stand_ins_making(), peds_making(), vehicles_making()].concat();
+        let in_place = read_in_place(None, |copies| {
+            Some((
+                (
+                    copies.vehicles().collect::<Vec<_>>(),
+                    copies.peds().collect::<Vec<_>>(),
+                    copies.stand_ins().collect::<Vec<_>>(),
+                    copies.kept_cars().collect::<Vec<_>>(),
+                ),
+                copies.making().collect::<Vec<_>>(),
+            ))
+        });
+        assert_eq!(in_place, Some((built, places)));
         write_streets_empty(true);
         assert!(streets_empty());
 

@@ -47,4 +47,4 @@ pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
 pub use hash::{joaat, model_key};
 pub use kinds::{Kind, Native, Parameter, Pointee};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
-pub use table::{Domain, Table, domain_name, table};
+pub use table::{Domain, Table, domain_name, load, table};
