@@ -111,6 +111,8 @@ impl Connection {
     /// dropped seat for [`RECONNECT_WINDOW`]; after that this fails and the game joins again.
     /// On failure the connection is left as it was. Streams of the old connection (push,
     /// files) are their owners' to open again.
+    ///
+    /// [`RECONNECT_WINDOW`]: romevi_session::RECONNECT_WINDOW
     pub fn resume(&mut self) -> Result<(), Error> {
         let (quic, mut wire) = control(self.address, self.trust)?;
         let answer = ask(&mut wire, &format!("RESUME {VERSION} {}", self.token))?;

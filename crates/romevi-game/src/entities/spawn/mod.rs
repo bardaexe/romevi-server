@@ -40,6 +40,9 @@
 //! table ([`HANDLES`]), not through whatever the polling thread's block holds then.
 //!
 //! None of this was tried in the game by ROME VI yet: see `docs/framework/README.md`.
+//!
+//! [`Image::read_into`]: crate::image::Image::read_into
+//! [`script::field::PROGRAM`]: crate::script::field::PROGRAM
 
 mod create;
 mod objects;
