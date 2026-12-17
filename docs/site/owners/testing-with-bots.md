@@ -79,6 +79,10 @@ With none of `--walk`, `--path` or `--vehicle`, a bot stands where it was put. E
 what happens to it: when it joined and its player id, where it was spawned, the seat it got or
 why it was refused.
 
+When a bot stops, its slot is kept for a little over a minute, as for any player whose
+connection ended, and then freed: the server's log says `bot1 (player 1) did not come back: the
+seat is free`. Bots started again within that time take new player ids and new slots.
+
 ```text
 romevi-server bot --count 4 --walk --seconds 300
 romevi-server bot --name rider --vehicle 1048577 --seat 0
