@@ -287,6 +287,20 @@ set weapon_wheel off
 set stunt_jumps off
 ```
 
+The phone's stock apps have switches of their own; off hides an app (a resource can still show,
+take or hide one for one player with `player.Phone:SetApp`):
+
+| Command | What off does | Default | Console |
+| --- | --- | --- | --- |
+| [`set phone_contacts on\|off`](ref:setting/phone_contacts) | The stock Contacts app's tile is hidden. On, its tile opens nothing, or the contacts a resource gives the player: the stock Contacts app can end the game in free roam, so it is never shown as the game has it | on | live |
+| `set phone_app_messages on\|off`, and `phone_app_vehicles`, `phone_app_taxi`, `phone_app_camera`, `phone_app_payments`, `phone_app_fitness`, `phone_app_gallery`, `phone_app_photos`, [`phone_app_news`](ref:setting/phone_app_news), `phone_app_weather`, `phone_app_realestate`, `phone_app_video`, `phone_app_settings` | That stock app's tile is hidden | on | live |
+
+```cfg
+# No story news and no real estate on the phone.
+set phone_app_news off
+set phone_app_realestate off
+```
+
 A change on the console reaches every game within a few seconds. Each game writes what it did to
 its log (`framework.log`) in `systems:` lines, such as
 `systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`.

@@ -70,7 +70,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::objects::tick(&game, me, view.in_world, entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = settings::guests() && view.in_world;
-    let age = |player| session.sample_age(player);
     crate::world::others::tick(
         &game,
         shown,
@@ -78,13 +77,14 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         &crate::world::others::Seen {
             population: population.as_ref(),
             me: reading.as_ref().map(|reading| reading.position),
-            age: &age,
+            age: &|player| session.sample_age(player),
             now: Instant::now(),
         },
     );
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
-    // Resources' interactions, menus and notices.
+    // Resources' interactions, menus and notices, then their apps in the game's own phone.
     crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());
+    crate::world::phone::tick(&game, me.is_some(), reading.as_ref());
     // The camera the pages in the world are drawn from.
     crate::pages::dui::tick(&game);
     // The local player's shots and hits, and the server's fight orders: health, deaths.

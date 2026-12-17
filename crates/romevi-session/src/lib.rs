@@ -137,9 +137,12 @@ pub mod state;
 /// Protocol 20 adds the game systems to the order `features` (schema 2,
 /// [`features::Features::systems`]): the phone, the wheels, the law and the rest, each on or off,
 /// as the owner set them or a resource set them for one player; orders of its own (the flight
-/// recorder's, [`order::FlightRecord`], among them); and to a player's state whether the player
+/// recorder's, [`order::FlightRecord`], among them); to a player's state whether the player
 /// crouches ([`action::CROUCHING`]), as the player's own game reports it, so the other games show
-/// it. Only a game and a server that are both 20 talk.
+/// it; and the game's own phone for server resources ([`phone`]): the orders `phone` and
+/// `phonePicture`, the reports `phone.support`, `phone.state` and `phone.event`, and the phone in
+/// a player's hand as three bits of their action flags ([`action::PHONE`]), so the others' copies
+/// hold it too. Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;
@@ -151,6 +154,7 @@ pub mod nui;
 pub mod order;
 pub use order::Order;
 pub mod packet;
+pub mod phone;
 pub mod push;
 pub use push::Pushed;
 mod wire;

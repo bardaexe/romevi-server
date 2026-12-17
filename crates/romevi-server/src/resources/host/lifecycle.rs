@@ -58,6 +58,8 @@ impl Host {
         player::install(&mut runtime, Arc::clone(&book), world.clone());
         let ui = crate::resources::gameui::Ui::default();
         crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
+        let phones = crate::resources::api::phone::Phones::default();
+        crate::resources::api::phone::install(&mut runtime, Arc::clone(&phones), world.clone());
         let mut host = Self {
             world,
             entries: entry::Entries::default(),
@@ -81,6 +83,7 @@ impl Host {
             book,
             ui,
             ui_maintained: None,
+            phones,
             connections: BTreeMap::new(),
             answers: BTreeMap::new(),
             #[cfg(test)]
@@ -341,6 +344,7 @@ impl Host {
 
     /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
     pub(super) fn stopped(&self, name: &str) {
+        crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)
             .registry

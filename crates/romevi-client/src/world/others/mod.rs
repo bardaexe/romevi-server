@@ -25,7 +25,8 @@
 //! A stand-in heals and reports itself: one whose ped (or car) leaves the game is noticed and
 //! made again after [`stand_in::REMAKE_FRAMES`]; a new one is put where its player is once it
 //! is made; it waits a moment for a sample that names its player's model before falling back to
-//! the story player's, and follows its player's model when it changes. `framework.log` says
+//! the story player's, and follows its player's model when it changes. It holds a phone as its
+//! player holds theirs ([`phone`]). `framework.log` says
 //! when one is removed, when it is gone and made again (each making has its number), and has a
 //! check line for each 10 s after it is made and then once a minute ([`check::check_line`]).
 
@@ -34,6 +35,7 @@ mod check;
 mod follow;
 mod model;
 mod perform;
+mod phone;
 mod stand_in;
 mod tick;
 

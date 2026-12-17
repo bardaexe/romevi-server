@@ -15,6 +15,7 @@ pub(super) mod menu;
 pub(super) mod notice;
 pub(super) mod object;
 pub(super) mod ped;
+pub(super) mod phone;
 pub(super) mod pickup;
 pub(super) mod player;
 pub(super) mod relationshipgroup;

@@ -66,8 +66,39 @@ pub mod action {
     pub const CLIMBING: u16 = 1 << 10;
     /// Crouched (protocol 20), as the player's own game reports it.
     pub const CROUCHING: u16 = 1 << 11;
+    /// The phone in the character's hand, three bits from [`PHONE_SHIFT`]: 0 none, else 1 and
+    /// up for the place of its state in [`PHONE_STATES`]. Only states a game shows travel, so no
+    /// game can make the others' copies take a state no game showed.
+    pub const PHONE: u16 = 0b111 << PHONE_SHIFT;
+    /// The first bit of [`PHONE`], after [`CROUCHING`].
+    pub const PHONE_SHIFT: u16 = 12;
+    /// The phone states that travel, by the game's own numbers (`crate::phone`): calling, in a
+    /// call, closing, the home screen, the camera, closing from the camera.
+    pub const PHONE_STATES: [i32; 6] = [
+        crate::phone::CALLING,
+        crate::phone::CALL,
+        crate::phone::CLOSING,
+        crate::phone::HOME,
+        crate::phone::CAMERA,
+        crate::phone::CLOSING_FROM_CAMERA,
+    ];
     /// Every flag this protocol knows; others are dropped when a sample is read.
-    pub const KNOWN: u16 = (1 << 12) - 1;
+    pub const KNOWN: u16 = (1 << 15) - 1;
+
+    /// The [`PHONE`] bits for the game's phone state `state` (none for a state that does not
+    /// travel, the phone away among them).
+    pub fn phone_bits(state: i32) -> u16 {
+        PHONE_STATES
+            .iter()
+            .position(|known| *known == state)
+            .map_or(0, |at| ((at as u16) + 1) << PHONE_SHIFT)
+    }
+
+    /// The phone state `flags` carry: none when the phone is away.
+    pub fn phone_state(flags: u16) -> Option<i32> {
+        let place = usize::from((flags & PHONE) >> PHONE_SHIFT);
+        PHONE_STATES.get(place.checked_sub(1)?).copied()
+    }
 }
 
 /// How a character moves, beside where it stands.

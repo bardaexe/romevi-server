@@ -172,6 +172,16 @@ pub enum ToServer {
     /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
     #[serde(rename = "spawned")]
     Spawned(crate::order::Spawned),
+    /// What this game's phone can do ([`crate::phone::Support`]): sent once a session.
+    #[serde(rename = "phone.support")]
+    PhoneSupport(crate::phone::Support),
+    /// How the player holds their phone now, by the game's own state number
+    /// ([`crate::phone::state_word`]): sent when it changes.
+    #[serde(rename = "phone.state")]
+    PhoneState { state: i32 },
+    /// What the player did in their phone ([`crate::phone::Event`]).
+    #[serde(rename = "phone.event")]
+    PhoneEvent(crate::phone::Event),
 }
 
 /// The most ambient entities one `street.propose` carries.

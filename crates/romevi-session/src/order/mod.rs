@@ -75,6 +75,10 @@ pub enum Order {
     Appearances(Appearances),
     /// Write the flight recorder now.
     FlightRecord(FlightRecord),
+    /// What the player's phone shows of the resources ([`crate::phone::Setup`]).
+    Phone(crate::phone::Setup),
+    /// A picture for the phone ([`crate::phone::Picture`]), before the setup that names it.
+    PhonePicture(crate::phone::Picture),
 }
 
 /// [`Order::World`]'s name.
@@ -121,9 +125,13 @@ pub const STREET_ANSWER: &str = "streetAnswer";
 pub const APPEARANCES: &str = "appearances";
 /// [`Order::FlightRecord`]'s name.
 pub const FLIGHT_RECORD: &str = "flightRecord";
+/// [`Order::Phone`]'s name.
+pub const PHONE: &str = "phone";
+/// [`Order::PhonePicture`]'s name.
+pub const PHONE_PICTURE: &str = "phonePicture";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 22] = [
+pub const NAMES: [&str; 24] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -146,6 +154,8 @@ pub const NAMES: [&str; 22] = [
     STREET_ANSWER,
     APPEARANCES,
     FLIGHT_RECORD,
+    PHONE,
+    PHONE_PICTURE,
 ];
 
 impl Order {
@@ -174,6 +184,8 @@ impl Order {
             Self::StreetAnswer(_) => STREET_ANSWER,
             Self::Appearances(_) => APPEARANCES,
             Self::FlightRecord(_) => FLIGHT_RECORD,
+            Self::Phone(_) => PHONE,
+            Self::PhonePicture(_) => PHONE_PICTURE,
         }
     }
 }

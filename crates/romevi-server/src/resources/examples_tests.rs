@@ -64,6 +64,7 @@ fn every_example_resource_starts_without_an_error() {
             "compound",
             "hud-demo",
             "nui-demo",
+            "phone-demo",
             "valet",
             "world-clock"
         ],

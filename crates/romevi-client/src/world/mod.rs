@@ -17,6 +17,7 @@ pub(crate) mod indoors;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
+pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod registry;
 pub(crate) mod spawn;
@@ -37,17 +38,19 @@ pub(crate) fn orders(received: &[Order]) {
     objects::orders(received);
     streets::orders(received);
     crate::combat::blasts::orders(received);
+    phone::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
-/// pickups, street population, and what the player did with the game's UI for resources
-/// (`crate::gameui`).
+/// pickups, street population, what the player did with the game's UI for resources
+/// (`crate::gameui`) and with the phone ([`phone`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
     asked.extend(objects::requests());
     asked.extend(streets::requests());
     asked.extend(crate::gameui::requests());
+    asked.extend(phone::requests());
     asked
 }
 
@@ -74,6 +77,7 @@ pub(crate) fn clear() {
     crate::platform::features::clear();
     places::clear();
     systems::clear();
+    phone::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

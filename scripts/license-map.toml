@@ -31,6 +31,9 @@ match = [
     # The game's own UI for server resources: ported from SixM (with VISE's and vise-skate's
     # MIT recipes), until it moves into a GPL crate of its own beside romevi-prompts.
     "crates/romevi-game/src/ui/**",
+    # The game's own phone for server resources: ported from FasterMP (SixM's new name), with
+    # VISE's MIT recipes.
+    "crates/romevi-game/src/phone/**",
     "crates/romevi-client/src/gameui/mod.rs",
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",

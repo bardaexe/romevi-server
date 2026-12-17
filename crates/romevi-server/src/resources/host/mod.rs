@@ -19,6 +19,7 @@ mod lifecycle;
 mod outbound;
 mod packets;
 mod pages;
+mod phone;
 mod players;
 mod presence;
 pub(crate) use crate::world::decisions::Outgoing;
@@ -73,6 +74,8 @@ pub(super) struct Host {
     pub(super) book: crate::resources::api::player::Players,
     pub(super) ui: super::gameui::Ui,
     ui_maintained: Option<Instant>,
+    /// The game's own phone for the resources.
+    pub(super) phones: super::api::phone::Phones,
     /// Per player: the connection that holds their seat, as last seen.
     connections: BTreeMap<u64, u64>,
     /// Per player: when their game's answers to spawns within the last second came.

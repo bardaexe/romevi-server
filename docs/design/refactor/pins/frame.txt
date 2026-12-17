@@ -20,6 +20,7 @@ objects::tick
 others::tick
 indoors::tick
 gameui::tick
+phone::tick
 dui::tick
 hits::tick
 hooks::ordered
