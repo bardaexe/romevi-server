@@ -14,7 +14,7 @@ headers = ["rs", "lua", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css", "html"
 
 # Code ported, taken or copied from these projects (GPL-3.0-or-later) may live only in the GPL
 # paths below.
-gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode"]
+gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode", "FasterMP"]
 # The early outside contributor's code (AutumnSoftwares, GPL-3.0-or-later) was replaced by a
 # clean-room rewrite in December 2026 (docs/design/rewrite/), so no path is held under the GPL
 # for it any more.
@@ -32,6 +32,9 @@ match = [
     # MIT recipes), until it moves into a GPL crate of its own beside romevi-prompts.
     "crates/romevi-game/src/ui/**",
     "crates/romevi-client/src/gameui/mod.rs",
+    # The game's crash guards and the shared clock's hooks: ported from FasterMP.
+    "crates/romevi-game/src/guards/**",
+    "crates/romevi-game/src/clock/**",
 ]
 
 # Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions.
