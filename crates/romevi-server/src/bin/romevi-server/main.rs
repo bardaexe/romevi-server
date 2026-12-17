@@ -5,6 +5,7 @@ mod cli;
 mod inspect;
 mod keys;
 mod serve;
+mod updates;
 
 use anyhow::Result;
 use clap::Parser;

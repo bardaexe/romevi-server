@@ -1,0 +1,452 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The updater without the network: a fake source of builds, packages made in memory, and
+//! folders of their own under the system's temporary folder. Time is passed in.
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Instant,
+};
+
+use serde_json::json;
+use sha2::{Digest, Sha256};
+
+use super::check::CHECK_EVERY;
+use super::options::build_number;
+use super::release::newest_in;
+use super::*;
+
+/// A folder of its own, removed at the end of the test.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        let mut random = [0; 8];
+        getrandom::fill(&mut random).unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "romevi-update-test-{:016x}",
+            u64::from_le_bytes(random)
+        ));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// A package as the packaging script makes it: `files`, and `manifest.json` listing them for
+/// `platform`.
+fn package(platform: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
+    let listed: Vec<_> = files
+        .iter()
+        .map(|(path, bytes)| json!({"path": path, "size": bytes.len(), "sha256": hex(&Sha256::digest(bytes))}))
+        .collect();
+    let manifest = json!({"schema": 1, "protocol": 19, "platform": platform, "files": listed});
+    let mut all: Vec<(&str, Vec<u8>)> = files.iter().map(|(p, b)| (*p, b.to_vec())).collect();
+    all.push(("manifest.json", manifest.to_string().into_bytes()));
+    zip_of(&all)
+}
+
+fn zip_of(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (path, bytes) in files {
+        writer.start_file(*path, options).unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+/// The files of a Linux package of build `build`.
+fn linux_files(build: u64) -> Vec<(&'static str, Vec<u8>)> {
+    vec![
+        ("romevi-server", format!("program {build}").into_bytes()),
+        ("LICENSE", format!("license {build}").into_bytes()),
+        ("LICENSES/MIT.txt", b"mit".to_vec()),
+        ("server.cfg.example", b"example".to_vec()),
+        (
+            "resources/[examples]/chat/manifest.lua",
+            b"name 'chat'".to_vec(),
+        ),
+    ]
+}
+
+fn linux_package(build: u64) -> Vec<u8> {
+    let files = linux_files(build);
+    let borrowed: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (*p, &b[..])).collect();
+    package("linux", &borrowed)
+}
+
+fn release_of(build: u64, zip: &[u8]) -> Release {
+    Release {
+        id: format!("00000000-0000-4000-8000-{build:012}"),
+        build,
+        channel: "release".into(),
+        platform: "linux".into(),
+        size: zip.len() as u64,
+        sha256: hex(&Sha256::digest(zip)),
+    }
+}
+
+#[test]
+fn build_numbers_are_the_release_workflows_plain_numbers() {
+    assert_eq!(build_number(Some("12")), Some(12));
+    assert_eq!(build_number(Some(" 7 ")), Some(7));
+    for none in [
+        Some("0"),
+        Some("012"),
+        Some(""),
+        Some("1.2.3"),
+        Some("x"),
+        None,
+    ] {
+        assert_eq!(build_number(none), None, "{none:?}");
+    }
+}
+
+#[test]
+fn the_settings_default_to_naming_release_builds_only() {
+    let options = Options::from_variables(&[]).unwrap();
+    assert_eq!(options, Options::default());
+    assert!(!options.install && !options.restart_when_empty);
+    assert_eq!(options.channel, "release");
+    let set = |pairs: &[(&str, &str)]| {
+        let owned: Vec<_> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        Options::from_variables(&owned)
+    };
+    let options = set(&[
+        ("sv_autoupdate", "on"),
+        ("sv_updatechannel", "Beta"),
+        ("sv_autoupdate_restart", "1"),
+    ])
+    .unwrap();
+    assert!(options.install && options.restart_when_empty);
+    assert_eq!(options.channel, "beta");
+    let error = set(&[("sv_updatechannel", "dev")]).unwrap_err().to_string();
+    assert!(error.contains("release, beta or alpha"), "{error}");
+}
+
+#[test]
+fn the_settings_are_server_cfg_lines_read_at_start() {
+    for setting in SETTINGS {
+        assert_eq!(setting.when, crate::config::When::Start, "{}", setting.name);
+        assert!(setting.variable, "{}", setting.name);
+        assert!(setting.name.starts_with("sv_"), "{}", setting.name);
+    }
+}
+
+#[test]
+fn the_newest_numbered_server_build_of_the_channel_and_system_is_taken() {
+    let sha = "ab".repeat(32);
+    let row = |product: &str, channel: &str, platform: &str, version: &str| {
+        json!({"id": format!("id-{product}-{channel}-{platform}-{version}"), "product": product,
+            "channel": channel, "platform": platform, "version": version, "size": 10,
+            "sha256": sha, "file_name": "x.zip", "notes": ""})
+    };
+    let list = json!([
+        row("launcher", "release", "linux", "40"),
+        row("server", "beta", "linux", "30"),
+        row("server", "release", "windows", "20"),
+        row("server", "release", "linux", "3"),
+        row("server", "release", "linux", "5"),
+        row("server", "release", "linux", "9.1.0"),
+    ]);
+    let newest = newest_in(&list, "release", "linux").unwrap();
+    assert_eq!(
+        (newest.build, newest.id.as_str()),
+        (5, "id-server-release-linux-5")
+    );
+    assert_eq!(newest_in(&list, "beta", "linux").unwrap().build, 30);
+    assert_eq!(newest_in(&list, "alpha", "linux"), None);
+    let mut bad = row("server", "release", "linux", "8");
+    bad["sha256"] = json!("not hex");
+    assert_eq!(newest_in(&json!([bad]), "release", "linux"), None);
+    assert_eq!(newest_in(&json!({"error": "x"}), "release", "linux"), None);
+}
+
+#[test]
+fn a_package_is_staged_only_when_it_matches_the_portal_and_its_manifest() {
+    let scratch = Scratch::new();
+    let zip = linux_package(5);
+    let release = release_of(5, &zip);
+    stage(&scratch.0, &release, &zip).unwrap();
+    let staged = scratch.0.join("staged");
+    assert_eq!(
+        fs::read(staged.join("romevi-server")).unwrap(),
+        b"program 5"
+    );
+    assert!(staged.join("update.json").is_file());
+    assert!(!scratch.0.join("download").exists());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(staged.join("romevi-server"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o755);
+    }
+
+    let mut wrong = release.clone();
+    wrong.sha256 = "00".repeat(32);
+    assert_refused(&scratch.0, &wrong, &zip, "SHA-256");
+    let windows = Release {
+        platform: "windows".into(),
+        ..release.clone()
+    };
+    assert_refused(&scratch.0, &windows, &zip, "not for windows");
+}
+
+fn assert_refused(folder: &Path, release: &Release, zip: &[u8], why: &str) {
+    let error = format!("{:#}", stage(folder, release, zip).unwrap_err());
+    assert!(error.contains(why), "{error}");
+}
+
+#[test]
+fn a_package_whose_files_differ_from_its_manifest_is_refused() {
+    let scratch = Scratch::new();
+    let manifest = json!({"platform": "linux", "files": [
+        {"path": "romevi-server", "size": 3, "sha256": hex(&Sha256::digest(b"new"))},
+    ]})
+    .to_string()
+    .into_bytes();
+    let cases = [
+        (
+            vec![("romevi-server", b"old".to_vec())],
+            "does not match manifest.json",
+        ),
+        (
+            vec![("romevi-server", b"new".to_vec()), ("extra", b"x".to_vec())],
+            "not in manifest.json",
+        ),
+        (vec![("other", b"new".to_vec())], "not in the package"),
+        (vec![("../escape", b"new".to_vec())], "leaves its folder"),
+    ];
+    for (mut files, why) in cases {
+        files.push(("manifest.json", manifest.clone()));
+        let zip = zip_of(&files);
+        assert_refused(&scratch.0, &release_of(6, &zip), &zip, why);
+        assert!(!scratch.0.join("staged").exists(), "{why}");
+    }
+}
+
+/// A server's folder: the program and its files of build 4, and the owner's own.
+fn server_folder(scratch: &Scratch) -> PathBuf {
+    let root = &scratch.0;
+    for (path, text) in [
+        ("romevi-server", "program 4"),
+        ("LICENSE", "license 4"),
+        ("server.cfg", "set license_key \"mine\""),
+        ("resources/mine/manifest.lua", "mine"),
+        ("db/profiles.redb", "data"),
+    ] {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    root.join("romevi-server")
+}
+
+#[test]
+fn a_staged_build_replaces_the_program_and_its_files_and_nothing_of_the_owners() {
+    let scratch = Scratch::new();
+    let program = server_folder(&scratch);
+    let updates = folder(&program);
+    assert_eq!(apply_staged(&updates, &program, Some(4)).unwrap(), None);
+    let zip = linux_package(5);
+    stage(&updates, &release_of(5, &zip), &zip).unwrap();
+
+    assert_eq!(apply_staged(&updates, &program, Some(4)).unwrap(), Some(5));
+    let read = |path: &str| fs::read_to_string(scratch.0.join(path)).unwrap();
+    assert_eq!(read("romevi-server"), "program 5");
+    assert_eq!(read("LICENSE"), "license 5");
+    assert_eq!(read("LICENSES/MIT.txt"), "mit");
+    assert_eq!(read("server.cfg.example"), "example");
+    assert_eq!(read("updates/previous/romevi-server"), "program 4");
+    assert_eq!(read("updates/previous/LICENSE"), "license 4");
+    // The owner's files stay as they were; the package's resources wait in updates/package.
+    assert_eq!(read("server.cfg"), "set license_key \"mine\"");
+    assert_eq!(read("resources/mine/manifest.lua"), "mine");
+    assert_eq!(read("db/profiles.redb"), "data");
+    assert!(!scratch.0.join("resources/[examples]").exists());
+    assert!(
+        updates
+            .join("package/resources/[examples]/chat/manifest.lua")
+            .is_file()
+    );
+    assert!(!updates.join("staged").exists());
+}
+
+#[test]
+fn a_staged_build_that_is_not_newer_or_incomplete_is_removed() {
+    let scratch = Scratch::new();
+    let program = server_folder(&scratch);
+    let updates = folder(&program);
+    let zip = linux_package(4);
+    stage(&updates, &release_of(4, &zip), &zip).unwrap();
+    assert_eq!(apply_staged(&updates, &program, Some(4)).unwrap(), None);
+    assert!(!updates.join("staged").exists());
+
+    let zip = linux_package(6);
+    stage(&updates, &release_of(6, &zip), &zip).unwrap();
+    fs::remove_file(updates.join("staged/update.json")).unwrap();
+    assert!(apply_staged(&updates, &program, Some(4)).is_err());
+    assert!(!updates.join("staged").exists());
+    assert_eq!(fs::read_to_string(&program).unwrap(), "program 4");
+}
+
+#[test]
+fn a_run_with_no_restart_lock_does_not_wait() {
+    let scratch = Scratch::new();
+    wait_for_earlier_run(&scratch.0);
+    fs::write(scratch.0.join("restart.lock"), "").unwrap();
+    // Nobody holds it: it is taken at once and removed.
+    wait_for_earlier_run(&scratch.0);
+    assert!(!scratch.0.join("restart.lock").exists());
+}
+
+/// Builds offered by a test, and what the updater asked of it.
+#[derive(Clone, Default)]
+struct Fake {
+    newest: Arc<Mutex<Option<(Release, Vec<u8>)>>>,
+    fail: Arc<Mutex<bool>>,
+    asked: Arc<AtomicUsize>,
+    downloads: Arc<AtomicUsize>,
+}
+
+impl Fake {
+    fn offer(&self, build: u64) {
+        let zip = linux_package(build);
+        *self.newest.lock().unwrap() = Some((release_of(build, &zip), zip));
+    }
+}
+
+impl ReleaseSource for Fake {
+    fn newest(&self, channel: &str, platform: &str) -> anyhow::Result<Option<Release>> {
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        if *self.fail.lock().unwrap() {
+            anyhow::bail!("the portal is unreachable");
+        }
+        assert_eq!((channel, platform), ("release", "linux"));
+        Ok(self.newest.lock().unwrap().as_ref().map(|(r, _)| r.clone()))
+    }
+
+    fn download(&self, _release: &Release) -> anyhow::Result<Vec<u8>> {
+        self.downloads.fetch_add(1, Ordering::SeqCst);
+        Ok(self.newest.lock().unwrap().as_ref().unwrap().1.clone())
+    }
+}
+
+fn updater(fake: &Fake, options: Options, this: ThisBuild, folder: &Path) -> Updater {
+    Updater::new(Box::new(fake.clone()), options, this, folder.to_path_buf())
+}
+
+const BUILD_4: ThisBuild = ThisBuild {
+    build: Some(4),
+    platform: Some("linux"),
+    image: false,
+};
+
+fn installing(restart_when_empty: bool) -> Options {
+    Options {
+        install: true,
+        restart_when_empty,
+        ..Options::default()
+    }
+}
+
+#[test]
+fn a_newer_build_is_only_named_unless_the_owner_turns_updates_on() {
+    let (scratch, fake) = (Scratch::new(), Fake::default());
+    fake.offer(5);
+    let now = Instant::now();
+    let mut named = updater(&fake, Options::default(), BUILD_4, &scratch.0);
+    assert_eq!(named.tick(now, Some(0)), Step::Wait);
+    assert_eq!(named.staged(), None);
+    // The image and a build made by hand never install, even when told to.
+    let image = ThisBuild {
+        image: true,
+        ..BUILD_4
+    };
+    let by_hand = ThisBuild {
+        build: None,
+        ..BUILD_4
+    };
+    for this in [image, by_hand] {
+        let mut told = updater(&fake, installing(true), this, &scratch.0);
+        assert_eq!(told.tick(now, Some(0)), Step::Wait);
+        assert_eq!(told.staged(), None);
+    }
+    assert_eq!(fake.downloads.load(Ordering::SeqCst), 0);
+    assert!(!scratch.0.join("staged").exists());
+}
+
+#[test]
+fn a_newer_build_is_staged_and_restarted_into_once_no_player_is_on() {
+    let (scratch, fake) = (Scratch::new(), Fake::default());
+    fake.offer(5);
+    let now = Instant::now();
+    let mut later = updater(&fake, installing(false), BUILD_4, &scratch.0);
+    assert_eq!(later.tick(now, Some(0)), Step::Wait);
+    assert_eq!(later.staged(), Some(5));
+    assert!(scratch.0.join("staged/romevi-server").is_file());
+
+    let mut soon = updater(&fake, installing(true), BUILD_4, &scratch.0);
+    assert_eq!(soon.tick(now, Some(3)), Step::Wait);
+    assert_eq!(soon.tick(now, None), Step::Wait);
+    assert_eq!(soon.tick(now, Some(0)), Step::Restart(5));
+}
+
+#[test]
+fn the_portal_is_asked_at_the_first_step_and_then_every_six_hours() {
+    let (scratch, fake) = (Scratch::new(), Fake::default());
+    let mut updates = updater(&fake, installing(false), BUILD_4, &scratch.0);
+    let start = Instant::now();
+    updates.tick(start, Some(0));
+    updates.tick(start + CHECK_EVERY / 2, Some(0));
+    assert_eq!(fake.asked.load(Ordering::SeqCst), 1);
+    // Nothing newer then; build 5 comes out, and the next check finds it.
+    fake.offer(5);
+    updates.tick(start + CHECK_EVERY, Some(0));
+    assert_eq!(fake.asked.load(Ordering::SeqCst), 2);
+    assert_eq!(updates.staged(), Some(5));
+    // Staged once: the next check does not download it again.
+    updates.tick(start + CHECK_EVERY * 2, Some(0));
+    assert_eq!(fake.downloads.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn an_unreachable_portal_or_a_bad_download_stages_nothing() {
+    let (scratch, fake) = (Scratch::new(), Fake::default());
+    *fake.fail.lock().unwrap() = true;
+    let mut updates = updater(&fake, installing(true), BUILD_4, &scratch.0);
+    let start = Instant::now();
+    assert_eq!(updates.tick(start, Some(0)), Step::Wait);
+
+    *fake.fail.lock().unwrap() = false;
+    fake.offer(5);
+    if let Some((release, _)) = fake.newest.lock().unwrap().as_mut() {
+        release.sha256 = "00".repeat(32);
+    }
+    assert_eq!(updates.tick(start + CHECK_EVERY, Some(0)), Step::Wait);
+    assert_eq!(updates.staged(), None);
+    assert!(!scratch.0.join("staged").exists());
+}

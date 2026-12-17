@@ -25,7 +25,7 @@
     "aces": 31,
     "classes": 39,
     "commands": 34,
-    "convars": 42,
+    "convars": 45,
     "globals": 2,
     "manifest": 8,
     "members": 360,
@@ -33,7 +33,7 @@
     "page": 3,
     "principals": 7,
     "reasons": 14,
-    "settings": 65,
+    "settings": 68,
     "shapes": 31
   },
   "classes": [
@@ -17246,6 +17246,45 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_autoupdate",
+      "name": "sv_autoupdate",
+      "summary": "Whether the server installs newer builds of its channel by itself.",
+      "description": "Off (the default): the server looks for a newer build at start and every six hours, and only\nsays so in its log. On: it also downloads a newer build, checks it against the SHA-256 the\nportal lists and against the package's own list of files, and keeps it ready in the `updates`\nfolder beside the program; the next start puts it in place before anything else runs. The\nprogram and the files that ship with it are replaced, the old ones kept in `updates/previous`;\n`server.cfg`, `permissions.cfg`, `resources` and `db` are never touched. Read at start. In the\ncontainer image the server only says a new build is out: pull the new image instead.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set sv_autoupdate \"on\"",
+      "see": [
+        "ref:setting/sv_updatechannel",
+        "ref:setting/sv_autoupdate_restart"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_autoupdate_restart",
+      "name": "sv_autoupdate_restart",
+      "summary": "Whether the server restarts into a build it installed as soon as no player is on.",
+      "description": "Off (the default): an installed build takes over at the next start. On: once a newer build is\nready and no player is on, the server stops as `quit` does (its resources stop, its license is\nreleased) and starts again on the new build. It never restarts while a player is on. Needs\n`set sv_autoupdate on`. Read at start.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set sv_autoupdate_restart \"on\"",
+      "see": [
+        "ref:setting/sv_autoupdate"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_banner",
       "name": "sv_banner",
       "summary": "Skipped with a note: the server's page is set in the portal.",
@@ -17328,6 +17367,25 @@
       "status": "ignored",
       "example": "set sv_tags \"roleplay\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_updatechannel",
+      "name": "sv_updatechannel",
+      "summary": "The channel whose builds the server looks for and installs: `release` (when it is not set), `beta` or `alpha`.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set sv_updatechannel \"beta\"",
+      "see": [
+        "ref:setting/sv_autoupdate"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -17794,6 +17852,30 @@
       "type": "whole",
       "default": "32",
       "setting": "ref:setting/street_player_vehicles"
+    },
+    {
+      "id": "ref:convar/sv_autoupdate",
+      "name": "sv_autoupdate",
+      "summary": "Whether the server installs newer builds of its channel by itself.",
+      "type": "switch",
+      "default": null,
+      "setting": "ref:setting/sv_autoupdate"
+    },
+    {
+      "id": "ref:convar/sv_autoupdate_restart",
+      "name": "sv_autoupdate_restart",
+      "summary": "Whether the server restarts into a build it installed as soon as no player is on.",
+      "type": "switch",
+      "default": null,
+      "setting": "ref:setting/sv_autoupdate_restart"
+    },
+    {
+      "id": "ref:convar/sv_updatechannel",
+      "name": "sv_updatechannel",
+      "summary": "The channel whose builds the server looks for and installs: `release` (when it is not set), `beta` or `alpha`.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/sv_updatechannel"
     },
     {
       "id": "ref:convar/tattoo_shops",

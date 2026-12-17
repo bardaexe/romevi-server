@@ -1,0 +1,143 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The owner's update settings in server.cfg, and what this program knows of its own build.
+use anyhow::bail;
+
+use crate::config::{self, Setting, Takes, Value, When};
+
+/// `set sv_autoupdate on`: download, check and stage newer builds (off: only say so).
+const AUTOUPDATE: &str = "sv_autoupdate";
+/// `set sv_updatechannel beta`: the channel whose builds count.
+const CHANNEL: &str = "sv_updatechannel";
+/// `set sv_autoupdate_restart on`: restart into a staged build once no player is on.
+const RESTART: &str = "sv_autoupdate_restart";
+
+/// The channels a server may follow, as the portal names them. Dev builds are the team's.
+const CHANNELS: [&str; 3] = ["release", "beta", "alpha"];
+/// The channel when server.cfg names none.
+const DEFAULT_CHANNEL: &str = "release";
+
+/// The update settings, read when the server starts.
+pub const SETTINGS: &[Setting] = &[
+    start_switch(AUTOUPDATE),
+    Setting {
+        name: CHANNEL,
+        takes: Takes::Text,
+        default: Value::Unset,
+        owner: module_path!(),
+        when: When::Start,
+        variable: true,
+    },
+    start_switch(RESTART),
+];
+
+/// An on/off setting, off unless server.cfg turns it on, read at start.
+const fn start_switch(name: &'static str) -> Setting {
+    Setting {
+        name,
+        takes: Takes::Switch,
+        default: Value::Switch(false),
+        owner: module_path!(),
+        when: When::Start,
+        variable: true,
+    }
+}
+
+/// What server.cfg says about updates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Options {
+    /// Download, check and stage a newer build; otherwise only say it is out.
+    pub install: bool,
+    /// The channel whose newest build counts: release, beta or alpha.
+    pub channel: &'static str,
+    /// Restart into a staged build as soon as no player is on.
+    pub restart_when_empty: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            install: false,
+            channel: DEFAULT_CHANNEL,
+            restart_when_empty: false,
+        }
+    }
+}
+
+impl Options {
+    /// The update settings among server.cfg's variables (the reader has checked the switches).
+    pub fn from_variables(variables: &[(String, String)]) -> anyhow::Result<Self> {
+        let value = |name: &str| {
+            variables
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.trim())
+        };
+        let switch = |name: &str| value(name).and_then(config::switch).unwrap_or(false);
+        let channel = match value(CHANNEL).filter(|text| !text.is_empty()) {
+            None => DEFAULT_CHANNEL,
+            Some(text) => match CHANNELS.iter().find(|c| c.eq_ignore_ascii_case(text)) {
+                Some(channel) => channel,
+                None => bail!("{CHANNEL} must be release, beta or alpha"),
+            },
+        };
+        Ok(Self {
+            install: switch(AUTOUPDATE),
+            channel,
+            restart_when_empty: switch(RESTART),
+        })
+    }
+}
+
+/// What this program knows of itself: its build number, its system's name on the portal, and
+/// whether it runs in the container image.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThisBuild {
+    /// The release workflow's number; none for a build made by hand.
+    pub build: Option<u64>,
+    /// `windows` or `linux`: the portal's name for this system; none where no build ships.
+    pub platform: Option<&'static str>,
+    /// Built for the container image, which is updated by pulling a new image.
+    pub image: bool,
+}
+
+/// The build number the release workflow compiles in.
+const BUILD_VARIABLE: Option<&str> = option_env!("ROMEVI_SERVER_BUILD");
+/// `image` when the container image's build made this program.
+const PACKAGE_VARIABLE: Option<&str> = option_env!("ROMEVI_SERVER_PACKAGE");
+
+impl ThisBuild {
+    /// This program's.
+    pub fn current() -> Self {
+        Self {
+            build: build_number(BUILD_VARIABLE),
+            platform: if cfg!(windows) {
+                Some("windows")
+            } else if cfg!(target_os = "linux") {
+                Some("linux")
+            } else {
+                None
+            },
+            image: PACKAGE_VARIABLE == Some("image"),
+        }
+    }
+
+    /// How the log names it: `build 12`, or `a build made by hand`.
+    pub fn label(&self) -> String {
+        match self.build {
+            Some(build) => format!("build {build}"),
+            None => "a build made by hand".to_owned(),
+        }
+    }
+}
+
+/// A build number as the release workflow writes it: 1, 2, 3, ... (0, a pull request's, is
+/// none).
+pub(crate) fn build_number(text: Option<&str>) -> Option<u64> {
+    let text = text?.trim();
+    if text.is_empty() || text.starts_with('0') || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
