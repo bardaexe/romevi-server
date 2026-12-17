@@ -44,8 +44,10 @@ pub mod action {
     pub const MELEE: u16 = 1 << 8;
     pub const RELOADING: u16 = 1 << 9;
     pub const CLIMBING: u16 = 1 << 10;
+    /// Crouched (protocol 20), as the player's own game reports it.
+    pub const CROUCHING: u16 = 1 << 11;
     /// Every flag this protocol knows; others are dropped when a sample is read.
-    pub const KNOWN: u16 = (1 << 11) - 1;
+    pub const KNOWN: u16 = (1 << 12) - 1;
 }
 
 /// How a character moves, beside where it stands.

@@ -143,6 +143,7 @@ fn action_flags(game: &Game, ped: &Value, player: i64) -> u16 {
         (action::MELEE, is(native!("IS_PED_IN_MELEE_COMBAT"))),
         (action::RELOADING, is(native!("IS_PED_RELOADING"))),
         (action::CLIMBING, is(native!("IS_PED_CLIMBING"))),
+        (action::CROUCHING, is(native!("IS_PED_DUCKING"))),
     ] {
         if on {
             flags |= flag;

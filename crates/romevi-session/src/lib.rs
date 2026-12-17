@@ -135,7 +135,10 @@ pub mod state;
 /// ([`packet::ToClient::Order`]), and the game's answer to a spawn, once `EVENT romevi:spawned`,
 /// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone. Only a
 /// game and a server that are both 19 talk.
-pub const VERSION: &str = "19";
+/// Protocol 20: a player's state says whether the player crouches ([`action::CROUCHING`]), as
+/// the player's own game reports it, so the other games show it; a game of 19 would drop it.
+/// Only a game and a server that are both 20 talk.
+pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

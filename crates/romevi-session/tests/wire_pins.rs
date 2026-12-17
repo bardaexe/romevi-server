@@ -517,14 +517,14 @@ fn pose() -> Transform {
         .unwrap()
 }
 
-/// A plain pose: walking, no car, no fight.
+/// A plain pose: walking crouched, no car, no fight.
 fn walker() -> Transform {
     Transform::new([-10.0, 5.5, 2.0], -2.0)
         .unwrap()
         .with_action(Action {
             velocity: [1.0, 0.0, 0.0],
             gait: Gait::Walk,
-            flags: 0,
+            flags: action::CROUCHING,
         })
         .unwrap()
         .with_model(0x705E_61F2)
