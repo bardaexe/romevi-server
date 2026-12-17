@@ -19,6 +19,7 @@ objects::tick
 others::tick
 indoors::tick
 gameui::tick
+phone::tick
 hits::tick
 hooks::ordered
 fight::tick

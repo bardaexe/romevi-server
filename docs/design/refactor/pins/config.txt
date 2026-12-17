@@ -218,6 +218,62 @@ Settings {
             "on",
         ),
         (
+            "phone_contacts",
+            "on",
+        ),
+        (
+            "phone_app_messages",
+            "on",
+        ),
+        (
+            "phone_app_vehicles",
+            "on",
+        ),
+        (
+            "phone_app_taxi",
+            "on",
+        ),
+        (
+            "phone_app_camera",
+            "on",
+        ),
+        (
+            "phone_app_payments",
+            "on",
+        ),
+        (
+            "phone_app_fitness",
+            "on",
+        ),
+        (
+            "phone_app_gallery",
+            "on",
+        ),
+        (
+            "phone_app_photos",
+            "on",
+        ),
+        (
+            "phone_app_news",
+            "on",
+        ),
+        (
+            "phone_app_weather",
+            "on",
+        ),
+        (
+            "phone_app_realestate",
+            "on",
+        ),
+        (
+            "phone_app_video",
+            "on",
+        ),
+        (
+            "phone_app_settings",
+            "on",
+        ),
+        (
             "money_start_cash",
             "0",
         ),

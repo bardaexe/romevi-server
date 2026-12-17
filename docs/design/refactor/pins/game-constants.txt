@@ -1021,6 +1021,306 @@ src/natives.rs: const HANDLER_BYTES: usize = 1024
 src/natives.rs: const CELL_ALIGNMENT: usize = 16
 src/natives.rs: const RESULT_CELLS: usize = 16
 src/natives.rs: const MAX_CALL_ARGS: usize = 64
+src/phone/code.rs: 0xDE4C1007
+src/phone/code.rs: 0xBB08193C
+src/phone/code.rs: 0xC703DB5F
+src/phone/code.rs: 0xDAAF4950
+src/phone/code.rs: 0x25584DB6
+src/phone/code.rs: 0x0C727881
+src/phone/code.rs: 0x00945AD8
+src/phone/code.rs: 0x590C3B27
+src/phone/code.rs: 0x6EAF6B7D
+src/phone/code.rs: 0x5E18DE2B
+src/phone/code.rs: 0x67158214
+src/phone/code.rs: 0xC55F9698
+src/phone/code.rs: 0x44D1130
+src/phone/code.rs: 0x44CCBC7
+src/phone/code.rs: 0x44CCEE0
+src/phone/code.rs: 0x44CE460
+src/phone/code.rs: 0x44CC9A0
+src/phone/code.rs: 0x44CC860
+src/phone/code.rs: 0x37589B0
+src/phone/code.rs: 0x7CD470
+src/phone/code.rs: 0x3DFDBB0
+src/phone/code.rs: 0x1517F10
+src/phone/code.rs: 0x44D1310
+src/phone/code.rs: 0x5E526E0
+src/phone/code.rs: 0x34BEB0
+src/phone/code.rs: 0x1D5A370
+src/phone/code.rs: 0x5C061F0
+src/phone/code.rs: 0x1D5A3E0
+src/phone/code.rs: 0x1D5A310
+src/phone/code.rs: 0x4FB0380
+src/phone/code.rs: 0x4F97130
+src/phone/code.rs: 0x1A2FED0
+src/phone/code.rs: 0x1A2FFF8
+src/phone/code.rs: 0x4037A10
+src/phone/code.rs: 0x13B8A20
+src/phone/code.rs: 0x15BE960
+src/phone/code.rs: const PEEK: Code = Code { name: "the UI event queue's peek", rva: 0x44D_1130, bytes: "56 57 48 83 EC 28 48 85 D2 74 1D", }
+src/phone/code.rs: const PEEK_CALL: Code = Code { name: "EVENTS_UI_PEEK_MESSAGE's call of the peek", rva: 0x44C_CBC7, bytes: "E8 64 45 00 00", }
+src/phone/code.rs: const REGISTER: Detour = Detour { code: Code { name: "the UI's object register", rva: 0x44C_CEE0, bytes: "56 48 83 EC 30 83 79 10 00 48 89 CE 0F 88", }, moved: 5, }
+src/phone/code.rs: const UNREGISTER: Detour = Detour { code: Code { name: "the UI's object unregister", rva: 0x44C_E460, bytes: "56 48 83 EC 30 83 79 10 00 48 89 CE 78 7F", }, moved: 5, }
+src/phone/code.rs: const FIELD: Detour = Detour { code: Code { name: "the UI's field changed", rva: 0x44C_C9A0, bytes: "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28", }, moved: 6, }
+src/phone/code.rs: const CLEARED: Detour = Detour { code: Code { name: "the UI's list cleared", rva: 0x44C_C860, bytes: "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28", }, moved: 6, }
+src/phone/code.rs: const TEXT: Detour = Detour { code: Code { name: "the UI's text made", rva: 0x375_89B0, bytes: "56 57 53 48 83 EC 30 83 79 10 00 48 89 CE 78 44", }, moved: 7, }
+src/phone/code.rs: const NEW: Code = Code { name: "the VM's new", rva: 0x7C_D470, bytes: "56 57 53 48 83 EC 30 48 8D 5C 24 28 48 89 CE 48 89 D7", }
+src/phone/code.rs: const STORE: Code = Code { name: "the VM's array store", rva: 0x3DF_DBB0, bytes: "4C 8B 49 20 48 89 C8 45 8B 51 6C 41 F6 C2 1C 74 50", }
+src/phone/code.rs: const NOTIFY_FIELD: Code = Code { name: "the UI's field notify", rva: 0x151_7F10, bytes: "56 57 53 48 83 EC 30 48 89 CE E8", }
+src/phone/code.rs: const NOTIFY_APPENDED: Detour = Detour { code: Code { name: "the UI's appended notify", rva: 0x44D_1310, bytes: "56 57 53 48 83 EC 60 48 8D 54 24 20 48 C7 02 00 00 00 00 E8", }, moved: 7, }
+src/phone/code.rs: const NOTIFY_REMOVED: Code = Code { name: "the UI's removed notify", rva: 0x5E5_26E0, bytes: "41 56 56 57 53 48 83 EC 68 89 D6 48 8D 54 24 28 48 C7 02 00 00 00 00", }
+src/phone/code.rs: const FIND: Detour = Detour { code: crate::ui::FIND_ENTRY, moved: 16, }
+src/phone/code.rs: const CREATE_TEXTURE: Code = Code { name: "the renderer's texture create", rva: 0x34_BEB0, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 68", }
+src/phone/code.rs: const MAKE_DICTIONARY: Code = Code { name: "the picture dictionary's constructor", rva: 0x1D5_A370, bytes: "56 48 83 EC 20 48 89 CE E8", }
+src/phone/code.rs: const ADD_TEXTURE: Code = Code { name: "the picture dictionary's add", rva: 0x5C0_61F0, bytes: "56 57 53 48 83 EC 30 48 89 CF 89 54 24 24", }
+src/phone/code.rs: const REGISTER_DICTIONARY: Code = Code { name: "the picture store's register", rva: 0x1D5_A3E0, bytes: "41 57 41 56 56 57 55 53 48 83 EC 28 48 89 CF 48 8B 09", }
+src/phone/code.rs: const KEY_EXISTS: Code = Code { name: "the picture store's key test", rva: 0x1D5_A310, bytes: "44 8B 91 98 00 00 00 49 89 D0 48 89 D0 31 D2", }
+src/phone/code.rs: const RELEASE_TEXTURE: Code = Code { name: "the texture release", rva: 0x4FB_0380, bytes: "56 48 83 EC 20 66 B8 FF FF 66 F0 0F C1 41 46", }
+src/phone/code.rs: const ALLOCATE: Code = Code { name: "the aligned allocate", rva: 0x4F9_7130, bytes: "BA 10 00 00 00 E9", }
+src/phone/code.rs: const STORE_LOOKUP: Code = Code { name: "the picture store's lookup", rva: 0x1A2_FED0, bytes: "41 56 56 57 55 53 48 83 EC 60", }
+src/phone/code.rs: const STORE_LOOKUP_WRAP: Code = Code { name: "the picture store lookup's wrapper call", rva: 0x1A2_FFF8, bytes: "E8 23 6F 60 02", }
+src/phone/code.rs: const ASSET: Detour = Detour { code: Code { name: "the UI's picture asset lookup", rva: 0x403_7A10, bytes: "41 56 56 57 53 48 83 EC 58 48 89 CF 4C 89 C1", }, moved: 9, }
+src/phone/code.rs: const READY_TEST: Detour = Detour { code: Code { name: "the UI's picture ready test", rva: 0x13B_8A20, bytes: "41 57 41 56 41 55 41 54 56 57 53 48 83 EC 30 4C 8B 79 08", }, moved: 15, }
+src/phone/code.rs: const SIZE: Detour = Detour { code: Code { name: "the UI's picture size", rva: 0x15B_E960, bytes: "56 48 83 EC 20 48 C7 01 00 00 00 00 48 85 D2", }, moved: 5, }
+src/phone/events.rs: 0xC44A10D7
+src/phone/events.rs: 0x984750E7
+src/phone/events.rs: 0xDA4D50F6
+src/phone/events.rs: 0xB841988C
+src/phone/events.rs: 0xE15DE0A1
+src/phone/events.rs: 0x728E4B44
+src/phone/events.rs: 0xDE4D21CB
+src/phone/events.rs: 0xFF
+src/phone/events.rs: const CHANNEL: u32 = 0xC44A_10D7
+src/phone/events.rs: const FOCUS: u32 = 0x9847_50E7
+src/phone/events.rs: const FOCUS_LOST: u32 = 0xDA4D_50F6
+src/phone/events.rs: const ACTION: u32 = 0xB841_988C
+src/phone/events.rs: const LAUNCH: u32 = 0xE15D_E0A1
+src/phone/events.rs: const BACK: u32 = 0x728E_4B44
+src/phone/events.rs: const EXIT: u32 = 0xDE4D_21CB
+src/phone/events.rs: const RECORD_TYPE: usize = 0
+src/phone/events.rs: const RECORD_INDEX: usize = 4
+src/phone/events.rs: const RECORD_HASH: usize = 8
+src/phone/events.rs: const FOUND: u64 = 0xFF
+src/phone/events.rs: const KEPT: usize = 64
+src/phone/events.rs: const LIST_ROW: u32 = 1
+src/phone/gallery.rs: 0xC3DE74CA
+src/phone/gallery.rs: 0x38
+src/phone/gallery.rs: 0x40
+src/phone/gallery.rs: 0x442472E1
+src/phone/gallery.rs: 0x8A649AA8
+src/phone/gallery.rs: 0x18
+src/phone/gallery.rs: 0x20
+src/phone/gallery.rs: const GALLERY_CLASS: u32 = 0xC3DE_74CA
+src/phone/gallery.rs: const ALBUMS: usize = 0x38
+src/phone/gallery.rs: const PHOTOS: usize = 0x40
+src/phone/gallery.rs: const ALBUM_CLASS: u32 = 0x4424_72E1
+src/phone/gallery.rs: const PHOTO_CLASS: u32 = 0x8A64_9AA8
+src/phone/gallery.rs: const GALLERY_KEY: usize = 0x18
+src/phone/gallery.rs: const ALBUM_LABEL: usize = 0x20
+src/phone/gallery.rs: const STOCK_ALBUM: u32 = 1
+src/phone/gallery.rs: const MOST_ELEMENTS: u32 = 256
+src/phone/gallery.rs: const AT_ALBUMS: u32 = 0
+src/phone/gallery.rs: const AT_PHOTOS: u32 = 1
+src/phone/gallery.rs: const AT_PHOTO: u32 = 2
+src/phone/home.rs: 0x5AF9E133
+src/phone/home.rs: 0x910D6A0F
+src/phone/home.rs: 0x3300F2B0
+src/phone/home.rs: 0x5E564F80
+src/phone/home.rs: 0xCC808DDD
+src/phone/home.rs: 0xB779D600
+src/phone/home.rs: 0xA7853678
+src/phone/home.rs: 0x28
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x10
+src/phone/home.rs: 0x14
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0xC
+src/phone/home.rs: 0x28
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x10
+src/phone/home.rs: 0x0
+src/phone/home.rs: 0x4
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x10
+src/phone/home.rs: 0x11
+src/phone/home.rs: 0x12
+src/phone/home.rs: 0x20
+src/phone/home.rs: 0x6C
+src/phone/home.rs: 0x405C
+src/phone/home.rs: 0x40
+src/phone/home.rs: 0x44
+src/phone/home.rs: 0x48
+src/phone/home.rs: 0x90
+src/phone/home.rs: 0x200
+src/phone/home.rs: 0x9E3779B9
+src/phone/home.rs: const HOME_NAME: u32 = 0x5AF9_E133
+src/phone/home.rs: const HOME_CLASS: u32 = 0x910D_6A0F
+src/phone/home.rs: const WRAPPER_CLASS: u32 = 0x3300_F2B0
+src/phone/home.rs: const ITEM_CLASS: u32 = 0x5E56_4F80
+src/phone/home.rs: const FIELD_GRID: usize = 0x28
+src/phone/home.rs: const OBJECT_FIELDS: usize = 0x8
+src/phone/home.rs: const LIST_STORAGE: usize = 0x8
+src/phone/home.rs: const LIST_COUNT: usize = 0x10
+src/phone/home.rs: const LIST_CHANGES: usize = 0x14
+src/phone/home.rs: const ARRAY_LENGTH: usize = 0x8
+src/phone/home.rs: const ARRAY_ROOM: usize = 0xC
+src/phone/home.rs: const ARRAY_ELEMENTS: usize = 0x28
+src/phone/home.rs: const WRAPPER_ITEM: usize = 0x8
+src/phone/home.rs: const WRAPPER_WORD: usize = 0x10
+src/phone/home.rs: const ELEMENT: usize = 8
+src/phone/home.rs: const ITEM_ID: usize = 0x0
+src/phone/home.rs: const ITEM_LABEL: usize = 0x4
+src/phone/home.rs: const ITEM_ICON: usize = 0x8
+src/phone/home.rs: const ITEM_DOT: usize = 0x10
+src/phone/home.rs: const ITEM_ENABLED: usize = 0x11
+src/phone/home.rs: const ITEM_PULSE: usize = 0x12
+src/phone/home.rs: const ITEM_FIELDS: usize = 0x20
+src/phone/home.rs: const MOST_TILES: u32 = 64
+src/phone/home.rs: const CLASS_FLAGS: usize = 0x6C
+src/phone/home.rs: const NOT_PLAIN: u32 = 0x405C
+src/phone/home.rs: const FIELD_INPUTS: usize = 0x40
+src/phone/home.rs: const FIELD_FOCUS_LABEL: usize = 0x44
+src/phone/home.rs: const FIELD_SPOKEN_LABEL: usize = 0x48
+src/phone/home.rs: const FIELD_SHOW_NAME: usize = 0x90
+src/phone/home.rs: const HOME_FIELDS: usize = 0x200
+src/phone/home.rs: const ID_STEP: u32 = 0x9E37_79B9
+src/phone/home.rs: const REGISTER: usize = 0
+src/phone/home.rs: const UNREGISTER: usize = 1
+src/phone/home.rs: const FIELD: usize = 2
+src/phone/home.rs: const CLEARED: usize = 3
+src/phone/home.rs: const TEXT: usize = 4
+src/phone/home.rs: const INDEX_SHIFT: u32 = 32
+src/phone/mod.rs: 0xA4FEB6F7
+src/phone/mod.rs: 0x1A7E17BC
+src/phone/mod.rs: 0x18
+src/phone/mod.rs: const SETTINGS: u32 = 0xA4FE_B6F7
+src/phone/mod.rs: const GALLERY: u32 = 0x1A7E_17BC
+src/phone/mod.rs: const MOST_APPS: usize = 12
+src/phone/mod.rs: const MOST_STOCK: usize = 16
+src/phone/mod.rs: const MOST_ROWS: usize = 3
+src/phone/mod.rs: const MOST_LIST_ROWS: usize = 11
+src/phone/mod.rs: const MOST_ALBUMS: usize = 3
+src/phone/mod.rs: const MOST_PHOTOS: usize = 64
+src/phone/mod.rs: const MOST_PICTURES: usize = 16
+src/phone/mod.rs: const MOST_SIDE: u32 = 512
+src/phone/mod.rs: const APPS_BIT: u8 = 1 << 0
+src/phone/mod.rs: const PICTURES_BIT: u8 = 1 << 1
+src/phone/mod.rs: const CLASS_HASH: usize = 0x18
+src/phone/picture.rs: 0x0AB42E88
+src/phone/picture.rs: 0x061CF7C0
+src/phone/picture.rs: 0x87C37B91114253D5
+src/phone/picture.rs: 0x4CF5AD432745937F
+src/phone/picture.rs: 0xFF51AFD7ED558CCD
+src/phone/picture.rs: 0xC4CEB9FE1A85EC53
+src/phone/picture.rs: 0x52DCE729
+src/phone/picture.rs: 0x38495AB5
+src/phone/picture.rs: 0x1C
+src/phone/picture.rs: 0x30
+src/phone/picture.rs: 0x40
+src/phone/picture.rs: 0x3FFFFF
+src/phone/picture.rs: 0xFFFF
+src/phone/picture.rs: 0x18
+src/phone/picture.rs: 0x10
+src/phone/picture.rs: const STORE: usize = 0x0AB4_2E88
+src/phone/picture.rs: const STORE_VTABLE: usize = 0x061C_F7C0
+src/phone/picture.rs: const MURMUR_C1: u64 = 0x87C3_7B91_1142_53D5
+src/phone/picture.rs: const MURMUR_C2: u64 = 0x4CF5_AD43_2745_937F
+src/phone/picture.rs: const MURMUR_FMIX1: u64 = 0xFF51_AFD7_ED55_8CCD
+src/phone/picture.rs: const MURMUR_FMIX2: u64 = 0xC4CE_B9FE_1A85_EC53
+src/phone/picture.rs: const MURMUR_N1: u64 = 0x52DC_E729
+src/phone/picture.rs: const MURMUR_N2: u64 = 0x3849_5AB5
+src/phone/picture.rs: const MURMUR_BLOCK: usize = 16
+src/phone/picture.rs: const MURMUR_HALF: usize = 8
+src/phone/picture.rs: const RGBA: usize = 4
+src/phone/picture.rs: const FORMAT_RGBA8: u8 = 0x1C
+src/phone/picture.rs: const CREATE_USAGE: u32 = 2
+src/phone/picture.rs: const CREATE_BIND: u32 = 8
+src/phone/picture.rs: const CREATE_EXTRA: usize = 0x30
+src/phone/picture.rs: const DICTIONARY_BYTES: u64 = 0x40
+src/phone/picture.rs: const NO_SLOT: u32 = 0x3F_FFFF
+src/phone/picture.rs: const SIZE_SHIFT: u32 = 16
+src/phone/picture.rs: const HEIGHT_MASK: u32 = 0xFFFF
+src/phone/picture.rs: const CONTEXT_RENDERER: usize = 0x18
+src/phone/picture.rs: const DATA_FLAGS: usize = 0x10
+src/phone/picture.rs: const REFERENCE_KEY: usize = 8
+src/phone/screens.rs: 0x0C7108C0
+src/phone/screens.rs: 0x8C61189D
+src/phone/screens.rs: 0xBF03BCA5
+src/phone/screens.rs: 0x26806143
+src/phone/screens.rs: 0x4E692A09
+src/phone/screens.rs: 0x22D8A919
+src/phone/screens.rs: 0x82EE0DB3
+src/phone/screens.rs: 0x4503D726
+src/phone/screens.rs: 0x40
+src/phone/screens.rs: 0x90
+src/phone/screens.rs: 0x58
+src/phone/screens.rs: 0x847B8FC4
+src/phone/screens.rs: 0xE4BF15E8
+src/phone/screens.rs: 0x3300F2B0
+src/phone/screens.rs: 0x4B8D3A8D
+src/phone/screens.rs: 0x10
+src/phone/screens.rs: const HEAD_LABEL: u32 = 0x0C71_08C0
+src/phone/screens.rs: const SUB_LABEL: u32 = 0x8C61_189D
+src/phone/screens.rs: const SECTION_LABEL: u32 = 0x4E69_2A09
+src/phone/screens.rs: const PLUGIN_ROW: u32 = 0x22D8_A919
+src/phone/screens.rs: const GALLERY_HEAD: u32 = 0x82EE_0DB3
+src/phone/screens.rs: const SECTION_INDEX: u32 = 2
+src/phone/screens.rs: const PLUGIN_INDEX: u32 = 3
+src/phone/screens.rs: const ROWS_BACK: usize = 8
+src/phone/screens.rs: const PLUGIN_BOOLS: usize = 2
+src/phone/screens.rs: const SETTINGS_CLASS: u32 = 0x4503_D726
+src/phone/screens.rs: const SETTINGS_HEAD: usize = 0x40
+src/phone/screens.rs: const SETTINGS_LIST: usize = 0x90
+src/phone/screens.rs: const SETTINGS_PLUGIN_LABEL: usize = 0x58
+src/phone/screens.rs: const PAGE_LIST_CLASS: u32 = 0x847B_8FC4
+src/phone/screens.rs: const PAGE_STORAGE_CLASS: u32 = 0xE4BF_15E8
+src/phone/screens.rs: const PAGE_WRAPPER_CLASS: u32 = 0x3300_F2B0
+src/phone/screens.rs: const PAGE_ITEM_CLASS: u32 = 0x4B8D_3A8D
+src/phone/screens.rs: const PAGE_ITEM_LABEL: usize = 0x10
+src/phone/screens.rs: const MOST_PAGE: u32 = 64
+src/phone/screens.rs: const BANKS: usize = 2
+src/phone/text.rs: 0xFFFFFFFF00000000
+src/phone/text.rs: 0x53584D01
+src/phone/text.rs: 0xFFFFFFFEA5B67FD4
+src/phone/text.rs: 0x48
+src/phone/text.rs: 0x8B
+src/phone/text.rs: 0x41
+src/phone/text.rs: 0x08
+src/phone/text.rs: 0x48
+src/phone/text.rs: 0x85
+src/phone/text.rs: 0xC0
+src/phone/text.rs: 0x74
+src/phone/text.rs: 0x07
+src/phone/text.rs: 0x49
+src/phone/text.rs: 0x89
+src/phone/text.rs: 0x40
+src/phone/text.rs: 0x18
+src/phone/text.rs: 0xB0
+src/phone/text.rs: 0x01
+src/phone/text.rs: 0xC3
+src/phone/text.rs: 0x31
+src/phone/text.rs: 0xC0
+src/phone/text.rs: 0xC3
+src/phone/text.rs: 0x31
+src/phone/text.rs: 0xC0
+src/phone/text.rs: 0xC3
+src/phone/text.rs: const ANY_TABLE: u64 = 0xFFFF_FFFF_0000_0000
+src/phone/text.rs: const MOST_BYTES: usize = 255
+src/phone/text.rs: const MOST_LABELS: usize = 128
+src/phone/text.rs: const MOST_KEPT: usize = 256 * 1024
+src/phone/text.rs: const KEEP_EVERY: Duration = Duration::from_secs(1)
+src/phone/text.rs: const ENTRY_WORDS: usize = 8
+src/phone/text.rs: const GETTER_SLOT: usize = 8
+src/phone/text.rs: const ENTRY_BYTES: usize = 16
+src/phone/text.rs: const LEA_AT: u64 = 7
+src/phone/text.rs: const LEA_DISPLACEMENT: u64 = 3
+src/phone/text.rs: const LEA_LENGTH: u64 = 7
+src/phone/text.rs: const OURS_FIRST: u32 = 0x5358_4D01
+src/phone/text.rs: const OURS_MOST: usize = 256
+src/phone/text.rs: const OURS_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
+src/phone/text.rs: const VTABLE_SLOTS: usize = 6
+src/phone/text.rs: const WORDS_SLOT: usize = 1
 src/probe.rs: 0x4460FB0
 src/probe.rs: 0x4461180
 src/probe.rs: 0x56
