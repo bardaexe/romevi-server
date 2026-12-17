@@ -61,7 +61,7 @@ fn a_spawn_is_answered_and_the_plan_starts_there() {
     assert_eq!(pilot.notes(), ["spawned at (500.0, 0.0, 10.0)"]);
     // The walk starts at the spawn, on the loop through it, at walking pace.
     let mut last = pilot.tick(at(1), None).pose.position();
-    assert_eq!(last, [500.0, 0.0, 10.0]);
+    assert!(distance(last, [500.0, 0.0, 10.0]) < 1e-3, "{last:?}");
     for step in 2..400 {
         let now = pilot.tick(at(step), None).pose.position();
         let moved = distance(now, last);

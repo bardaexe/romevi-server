@@ -52,7 +52,8 @@ pub(crate) fn run(options: BotOptions) -> Result<()> {
     }
     let failed = threads
         .into_iter()
-        .filter(|thread| !thread.join().unwrap_or(false))
+        .map(|thread| thread.join().unwrap_or(false))
+        .filter(|ran_well| !ran_well)
         .count();
     if failed > 0 {
         bail!("{failed} of {} bots stopped with an error", options.count);

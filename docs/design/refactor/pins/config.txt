@@ -21,6 +21,7 @@ Settings {
     ),
     blocked_names: [],
     license_key: None,
+    development: false,
     permissions: Permissions {
         aces: {
             Ace {
