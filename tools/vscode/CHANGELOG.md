@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-For romevi-api schema 2 (protocol 16, game build 1.0.2.1): the scripting API of classes, groups
+For romevi-api schema 3 (protocol 19, game build 1.0.2.1): the scripting API of classes, groups
 and hooks.
+
+- Schema 3 has no events: scripts hear the server through hooks only, so Open Docs and Go to
+  Docs no longer list or find event names.
 
 - The server's globals are the API's classes and groups; an in-game function body has the
   game's (`Native`, `Thread.Wait`, `Key`, `Nui`, `Server.Report`...).

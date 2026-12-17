@@ -3,7 +3,7 @@
 
 //! What the code says, read from the running code: the globals scripts get, the classes, the
 //! console's commands, the lines server.cfg reads, the settings' ranges and defaults, the
-//! manifest's keys and the events, all as the server's and the runtime's typed tables give them
+//! manifest's keys, all as the server's and the runtime's typed tables give them
 //! (`romevi_server::reference`, `romevi_script::reference`). No source file is read.
 use romevi_script::reference::{self as script_reference, ClassRecord, Global};
 use romevi_server::reference::{self as server_reference, ConsoleCommand, Takes};
@@ -29,8 +29,6 @@ pub struct Facts {
     /// The keys a manifest may have.
     pub manifest_keys: Vec<&'static str>,
     pub default_aces: Vec<(String, String, bool)>,
-    /// Event names the server and the runtime raise or hear.
-    pub events: BTreeSet<String>,
     /// The first words server.cfg reads (`sv_maxclients`, `set`...).
     pub directives: BTreeSet<String>,
     /// The names `set` treats as the server's own (besides the shared world's).
@@ -73,11 +71,6 @@ impl Facts {
             topics: server_reference::log_topics(),
             manifest_keys: script_reference::MANIFEST_KEYS.to_vec(),
             default_aces: server_reference::default_aces(),
-            events: server_reference::events()
-                .into_iter()
-                .chain(script_reference::EVENTS.iter().copied())
-                .map(str::to_owned)
-                .collect(),
             directives: names(server_reference::directives()),
             settings: names(server_reference::server_settings()),
             game_build,

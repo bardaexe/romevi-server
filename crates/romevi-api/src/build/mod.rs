@@ -13,7 +13,6 @@ use std::path::Path;
 
 mod assemble;
 mod commands;
-mod events;
 mod ids;
 mod manifest;
 mod settings;
@@ -22,7 +21,6 @@ mod tests;
 
 use assemble::*;
 use commands::*;
-use events::*;
 pub use ids::*;
 use manifest::*;
 use settings::*;

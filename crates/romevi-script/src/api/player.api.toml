@@ -403,7 +403,7 @@ fields = [
   { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash; 0 for none." },
   { name = "damage", type = "number", doc = "The health taken, in the game's units." },
   { name = "health", type = "number", doc = "Their health after it." },
-  { name = "bone", type = "integer", doc = "The game's tag of the bone hit (the hash of the bone's name); 0 when unknown." },
+  { name = "bone", type = "integer", doc = "The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
   { name = "cause", type = "'explosion'|'fire'", optional = true, doc = "Nil for a hit; otherwise what hurt them." },
 ]
@@ -412,7 +412,7 @@ fields = [
 name = "PlayerDeath"
 summary = "What `Player.OnDied` hands over about a death."
 fields = [
-  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or the ped who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)." },
+  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)." },
   { name = "weapon", type = "integer", doc = "The killing weapon's 32-bit hash; 0 for none." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 when unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },

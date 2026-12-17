@@ -39,10 +39,6 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
         ),
         ("page", "A member of a page's `Nui` object: ref:page/call"),
         (
-            "event",
-            "A message between the server and players' games, or one the server hands the resources' hooks: ref:event/romevi:playerDied",
-        ),
-        (
             "command",
             "A console command or a server.cfg line: ref:command/sv_maxclients, ref:command/ensure",
         ),

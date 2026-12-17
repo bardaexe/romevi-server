@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The reference in `docs/api` is what the code makes: every class, member, event, command,
+//! The reference in `docs/api` is what the code makes: every class, member, command,
 //! setting and manifest key the code has is described and nothing described is gone (the
 //! generator fails otherwise), every example compiles, and the committed files match.
 
@@ -41,7 +41,6 @@ fn docs_api_is_what_the_code_makes() {
         &api["reasons"],
         &api["globals"],
         &api["page"],
-        &api["events"],
         &api["commands"],
         &api["settings"],
         &api["convars"],

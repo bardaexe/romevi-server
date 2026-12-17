@@ -33,11 +33,6 @@ pub struct DocFile {
     #[serde(default)]
     pub page: Vec<PageMember>,
     #[serde(default)]
-    pub event: Vec<Event>,
-    /// Names in the code that look like events and are not (an in-game function's name).
-    #[serde(default)]
-    pub not_event: Vec<NotEvent>,
-    #[serde(default)]
     pub directive: Vec<Directive>,
     #[serde(default)]
     pub setting: Vec<Setting>,
@@ -319,42 +314,6 @@ pub struct Field {
     pub optional: bool,
     #[serde(default)]
     pub doc: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Event {
-    pub name: String,
-    pub summary: String,
-    #[serde(default)]
-    pub description: String,
-    /// `resources` (the server hands it to the resources, whose hooks hear it), `game` (the
-    /// server tells players' games) or `internal` (between the game and the server).
-    #[serde(default = "resources")]
-    pub audience: String,
-    /// What `source` is in a handler.
-    #[serde(default)]
-    pub source: String,
-    #[serde(default)]
-    pub args: Vec<Param>,
-    /// The fields of the one table argument most events carry.
-    #[serde(default)]
-    pub fields: Vec<Field>,
-    #[serde(default)]
-    pub since: Option<String>,
-    #[serde(default)]
-    pub see: Vec<String>,
-}
-
-fn resources() -> String {
-    "resources".into()
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NotEvent {
-    pub name: String,
-    pub why: String,
 }
 
 /// A server.cfg line other than `set` (which is [`Setting`]).

@@ -27,7 +27,6 @@ pub(super) fn assemble(
         page,
     } = crate::classes::assemble(&facts.records, files, &mut problems);
     surface(facts, &globals, &mut problems);
-    let events = events(facts, files, &mut problems);
     let commands = commands(facts, files, &mut problems);
     let (settings, convars) = settings(facts, files, &mut problems);
     let manifest = manifest(facts, files, &mut problems);
@@ -44,7 +43,6 @@ pub(super) fn assemble(
         reasons,
         globals,
         page,
-        events,
         commands,
         settings,
         convars,
@@ -134,7 +132,6 @@ fn all_ids(api: &Api) -> BTreeSet<&str> {
     ids.extend(api.reasons.iter().map(|x| x.id.as_str()));
     ids.extend(api.globals.iter().map(|x| x.id.as_str()));
     ids.extend(api.page.iter().map(|x| x.id.as_str()));
-    ids.extend(api.events.iter().map(|x| x.id.as_str()));
     ids.extend(api.commands.iter().map(|x| x.id.as_str()));
     ids.extend(api.settings.iter().map(|x| x.id.as_str()));
     ids.extend(api.convars.iter().map(|x| x.id.as_str()));
@@ -149,10 +146,9 @@ fn all_ids(api: &Api) -> BTreeSet<&str> {
 fn check_sees(api: &Api, problems: &mut Problems) {
     let ids = all_ids(api);
     let mut sees: Vec<(&String, &Vec<String>)> = api
-        .events
+        .commands
         .iter()
         .map(|x| (&x.id, &x.see))
-        .chain(api.commands.iter().map(|x| (&x.id, &x.see)))
         .chain(api.settings.iter().map(|x| (&x.id, &x.see)))
         .chain(api.manifest.iter().map(|x| (&x.id, &x.see)))
         .chain(api.shapes.iter().map(|x| (&x.id, &x.see)))
@@ -195,7 +191,6 @@ fn counts(api: &Api) -> BTreeMap<&'static str, usize> {
         ("reasons", api.reasons.len()),
         ("globals", api.globals.len()),
         ("page", api.page.len()),
-        ("events", api.events.len()),
         ("commands", api.commands.len()),
         ("settings", api.settings.len()),
         ("convars", api.convars.len()),

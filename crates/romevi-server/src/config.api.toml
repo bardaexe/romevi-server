@@ -292,7 +292,7 @@ name = "population_crowd"
 summary = "How many pedestrians the streets have: 1 is the game's own density, 0 none."
 description = "It replaces each player's own density setting on your server; a change reaches every game within a few seconds."
 example = "0.5"
-see = ["ref:setting/population_traffic", "ref:event/romevi:world"]
+see = ["ref:setting/population_traffic"]
 
 [[setting]]
 name = "population_traffic"
