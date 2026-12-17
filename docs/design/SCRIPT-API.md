@@ -398,6 +398,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `GetPlayerIdentifier` | S | removed | `player.Account` is the portal account; `player:GetIdentifiers()` the list. |
 | `GetPlayerIdentifiers` | S | `player:GetIdentifiers()` |  |
 | `GetPlayerName` | S | `player.Name` |  |
+| `GetPlayerPing` | S | `player:GetPing()` | Nil, not 0, for a player who is not here. |
 | `GetPlayerPed` | S | removed | Pass the `Player` wherever an entity is wanted: natives and ped orders take it. |
 | `GetPlayers` | S | `Player.All()` | Objects, not ids. |
 | `IsAceAllowed` | S | `Resource.IsAllowed(object)` |  |
@@ -729,6 +730,7 @@ A player connected to the server. Server scripts only.
 | Method | Returns | Meaning |
 | --- | --- | --- |
 | `player:IsConnected()` | `boolean` | Whether they are still here. |
+| `player:GetPing()` | `integer?` | The round trip to their game in milliseconds, as the connection measures it. |
 | `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
 | `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
 | `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |

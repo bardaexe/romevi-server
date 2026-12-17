@@ -196,6 +196,28 @@ impl Hub {
             .copied()
     }
 
+    /// How long a round trip to `player`'s game takes, as the QUIC connection that holds their
+    /// seat estimates it from its own acknowledgements; none when no connection holds it (they
+    /// left, their game dropped and has not resumed, or a test's in-memory streams). Reading it
+    /// sends nothing. The world's lock is let go before the links' is taken.
+    pub(crate) fn player_round_trip(&self, player: PlayerId) -> Option<std::time::Duration> {
+        let connection = self.world(|world| {
+            world
+                .seats
+                .get(&player)
+                .filter(|seat| seat.left.is_none())
+                .map(|seat| seat.connection)
+        })?;
+        let quic = self
+            .links
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .by_number
+            .get(&connection)
+            .cloned()?;
+        quic.rtt()
+    }
+
     /// A stream: its first line, then the conversation it names.
     pub(crate) fn serve_wire<S: Duplex>(
         &self,

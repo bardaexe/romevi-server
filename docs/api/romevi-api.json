@@ -28,7 +28,7 @@
     "convars": 42,
     "globals": 2,
     "manifest": 8,
-    "members": 360,
+    "members": 361,
     "natives": 6829,
     "page": 3,
     "principals": 7,
@@ -7597,6 +7597,33 @@
             {
               "title": "Print the identifiers of every player who joins",
               "lua": "Player.OnJoining(function(player)\n    for _, identifier in ipairs(player:GetIdentifiers()) do\n        print(player.Name, identifier)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetPing",
+          "name": "GetPing",
+          "sides": [
+            "server"
+          ],
+          "summary": "The round trip to their game, in milliseconds.",
+          "description": "The server's connection keeps this estimate up to date from its own traffic, so it is never more\nthan a few seconds old. Reading it sends nothing, so a script may read it as often as it likes.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil once they left, and while their game is reconnecting."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player their ping",
+              "lua": "Command.Register('ping', function(player)\n    if not player then return end\n    print(player.Name, 'ping:', player:GetPing(), 'ms')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

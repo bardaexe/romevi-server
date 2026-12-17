@@ -3476,6 +3476,21 @@ function Player_methods:IsConnected() end
 ---@return string[]
 function Player_methods:GetIdentifiers() end
 
+---The round trip to their game, in milliseconds.
+---
+---The server's connection keeps this estimate up to date from its own traffic, so it is never more
+---than a few seconds old. Reading it sends nothing, so a script may read it as often as it likes.
+---
+---**Tell a player their ping**
+---```lua
+---Command.Register('ping', function(player)
+---    if not player then return end
+---    print(player.Name, 'ping:', player:GetPing(), 'ms')
+---end)
+---```
+---@return integer? # Nil once they left, and while their game is reconnecting.
+function Player_methods:GetPing() end
+
 ---Whether they are in `group.admin`.
 ---
 ---**Welcome admins in the console when they join**

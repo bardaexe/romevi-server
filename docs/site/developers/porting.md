@@ -181,6 +181,7 @@ has every argument and result.
 | `source`, or an id | [`Player.Get(id)`](ref:function/Player.Get) | Handlers already get the player. |
 | `GetPlayerName(id)` | [`player.Name`](ref:property/Player.Name) | |
 | `GetPlayerIdentifiers(id)` | [`player:GetIdentifiers()`](ref:method/Player:GetIdentifiers) | The portal account first. |
+| `GetPlayerPing(id)` | [`player:GetPing()`](ref:method/Player:GetPing) | Nil, not 0, once they left. |
 | `GetPlayerIdentifier(id, 0)`, a `license:` identifier | [`player.Account`](ref:property/Player.Account) | `'account:<id>'`: the same on every server and across name changes. Keep a player's data by it. |
 | `GetNumPlayerIdentifiers(id)` | `#player:GetIdentifiers()` | |
 | `DropPlayer(id, reason)` | [`player:Kick(reason)`](ref:method/Player:Kick) | |

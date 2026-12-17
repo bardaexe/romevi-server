@@ -292,6 +292,20 @@ Command.Register('alone', function(player)
 end)
 ```
 
+## Ping
+
+[`player:GetPing()`](ref:method/Player:GetPing) is the round trip to their game in milliseconds,
+as the server's connection to it measures it from its own traffic. Reading it sends nothing, so a
+script may read it as often as it likes. It is nil once they left and while their game is
+reconnecting.
+
+```lua
+Command.Register('ping', function(player)
+    if not player then return end
+    print(player.Name, 'ping:', player:GetPing(), 'ms')
+end)
+```
+
 ## Identifiers and permissions
 
 [`player:GetIdentifiers()`](ref:method/Player:GetIdentifiers) gives their identifiers, the account
