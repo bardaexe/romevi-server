@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "19",
+  "protocol": "20",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,15 +25,15 @@
     "aces": 31,
     "classes": 39,
     "commands": 34,
-    "convars": 42,
+    "convars": 54,
     "globals": 2,
     "manifest": 8,
-    "members": 360,
+    "members": 363,
     "natives": 6829,
     "page": 3,
     "principals": 7,
     "reasons": 14,
-    "settings": 65,
+    "settings": 77,
     "shapes": 31
   },
   "classes": [
@@ -8465,6 +8465,116 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetGameSystem",
+          "name": "SetGameSystem",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns one game system or place type on or off in this player's game only.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types\nwhose places are not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The setting's name, such as `phone` or `atms`."
+            },
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "On or off; nil for the owner's setting."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "No phone and no weapon wheel until the player spawns",
+              "lua": "Player.OnJoining(function(player)\n    player:SetGameSystem('phone', false)\n    player:SetGameSystem('weapon_wheel', false)\nend)\n\nPlayer.OnSpawned(function(player)\n    player:SetGameSystem('phone', nil)\n    player:SetGameSystem('weapon_wheel', nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsGameSystemEnabled",
+          "name": "IsGameSystemEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a game system or place type is on in this player's game.",
+          "description": "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The setting's name, such as `phone` or `atms`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether their phone is on",
+              "lua": "Command.Register('phone', function(player)\n    if not player then return end\n    if player:IsGameSystemEnabled('phone') then\n        print(player.Name .. ' can use the phone')\n    else\n        print(player.Name .. ' has no phone')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetGameSystems",
+          "name": "GetGameSystems",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every game system and place type with what this player's game is told.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, boolean>?",
+              "doc": "On or off by setting name; nil once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every game system that is off for a player",
+              "lua": "Command.Register('systems', function(player)\n    if not player then return end\n    for name, enabled in pairs(player:GetGameSystems()) do\n        if not enabled then print(name .. ' is off') end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetCash",
           "name": "GetCash",
           "sides": [
@@ -16318,7 +16428,7 @@
     {
       "id": "ref:setting/activities",
       "name": "activities",
-      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active.",
+      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default, which also takes their icons (and the basketball courts') off the map. The activities themselves are not yet active.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16335,7 +16445,7 @@
     {
       "id": "ref:setting/atms",
       "name": "atms",
-      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Off takes their icons off the map; the rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16369,7 +16479,7 @@
     {
       "id": "ref:setting/barbers",
       "name": "barbers",
-      "summary": "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Barbers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16418,9 +16528,26 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/character_wheel",
+      "name": "character_wheel",
+      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set character_wheel \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/clothing_shops",
       "name": "clothing_shops",
-      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16452,9 +16579,26 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/collectibles",
+      "name": "collectibles",
+      "summary": "The collectibles' icons on every player's map. Off: their icons leave the map.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set collectibles \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/convenience_stores",
       "name": "convenience_stores",
-      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16482,6 +16626,23 @@
       "convar": false,
       "status": "ignored",
       "example": "set directory_endpoint \"\"203.0.113.10:30110\"\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/emote_wheel",
+      "name": "emote_wheel",
+      "summary": "The emote wheel in every player's game. Off: the key that opens it does nothing.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set emote_wheel \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -16556,7 +16717,7 @@
     {
       "id": "ref:setting/gun_shops",
       "name": "gun_shops",
-      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16640,7 +16801,7 @@
     {
       "id": "ref:setting/jewelry_stores",
       "name": "jewelry_stores",
-      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16691,7 +16852,7 @@
     {
       "id": "ref:setting/liquor_stores",
       "name": "liquor_stores",
-      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16759,7 +16920,7 @@
     {
       "id": "ref:setting/mod_shops",
       "name": "mod_shops",
-      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16790,6 +16951,23 @@
       "see": [
         "ref:hook/Player.OnMoneyChanging"
       ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_hud",
+      "name": "money_hud",
+      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_hud \"off\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -16844,7 +17022,7 @@
     {
       "id": "ref:setting/pawn_shops",
       "name": "pawn_shops",
-      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16893,6 +17071,91 @@
       "convar": true,
       "status": "active",
       "example": "set ped_dead_remove_seconds \"60\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/phone",
+      "name": "phone",
+      "summary": "The game's phone in every player's game. Off: the phone key does nothing, so the phone cannot be taken out.",
+      "description": "A phone already in the player's hand when you turn it off stays out until they put it away. A resource can turn it off or on for one player with `player:SetGameSystem('phone', false)`.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set phone \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/phone_camera",
+      "name": "phone_camera",
+      "summary": "The phone's camera in every player's game. Off: the camera key of the phone does nothing.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set phone_camera \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/photo_ops",
+      "name": "photo_ops",
+      "summary": "The photo spots' icons on every player's map. Off: their icons leave the map.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set photo_ops \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/police",
+      "name": "police",
+      "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
+      "description": "With police off, resources decide what a crime costs (money, a team, a respawn). On gives each game the game's own wanted level and chases; other players do not see that player's police and the server does not know their wanted level.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set police \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/police_incidents",
+      "name": "police_incidents",
+      "summary": "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none.",
+      "description": "Each game is told on its own, and the streets are shared: what one game's police do is not shared with the others either way.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set police_incidents \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -16979,7 +17242,7 @@
     {
       "id": "ref:setting/real_estate",
       "name": "real_estate",
-      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
+      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Off takes their icons off the map; buying is not yet active.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17083,6 +17346,23 @@
       "convar": true,
       "status": "active",
       "example": "set restaurants \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/robberies",
+      "name": "robberies",
+      "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set robberies \"on\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -17246,6 +17526,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/stunt_jumps",
+      "name": "stunt_jumps",
+      "summary": "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set stunt_jumps \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_banner",
       "name": "sv_banner",
       "summary": "Skipped with a note: the server's page is set in the portal.",
@@ -17333,7 +17630,7 @@
     {
       "id": "ref:setting/tattoo_shops",
       "name": "tattoo_shops",
-      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17422,6 +17719,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/weapon_wheel",
+      "name": "weapon_wheel",
+      "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set weapon_wheel \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/world_database",
       "name": "world_database",
       "summary": "No longer a setting: the server keeps its databases in `db/`.",
@@ -17494,7 +17808,7 @@
     {
       "id": "ref:convar/activities",
       "name": "activities",
-      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active.",
+      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default, which also takes their icons (and the basketball courts') off the map. The activities themselves are not yet active.",
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/activities"
@@ -17502,7 +17816,7 @@
     {
       "id": "ref:convar/atms",
       "name": "atms",
-      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Off takes their icons off the map; the rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/atms"
@@ -17518,7 +17832,7 @@
     {
       "id": "ref:convar/barbers",
       "name": "barbers",
-      "summary": "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Barbers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/barbers"
@@ -17540,9 +17854,17 @@
       "setting": "ref:setting/car_washes"
     },
     {
+      "id": "ref:convar/character_wheel",
+      "name": "character_wheel",
+      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/character_wheel"
+    },
+    {
       "id": "ref:convar/clothing_shops",
       "name": "clothing_shops",
-      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/clothing_shops"
@@ -17556,12 +17878,28 @@
       "setting": "ref:setting/clubs"
     },
     {
+      "id": "ref:convar/collectibles",
+      "name": "collectibles",
+      "summary": "The collectibles' icons on every player's map. Off: their icons leave the map.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/collectibles"
+    },
+    {
       "id": "ref:convar/convenience_stores",
       "name": "convenience_stores",
-      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/convenience_stores"
+    },
+    {
+      "id": "ref:convar/emote_wheel",
+      "name": "emote_wheel",
+      "summary": "The emote wheel in every player's game. Off: the key that opens it does nothing.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/emote_wheel"
     },
     {
       "id": "ref:convar/garages",
@@ -17582,7 +17920,7 @@
     {
       "id": "ref:convar/gun_shops",
       "name": "gun_shops",
-      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/gun_shops"
@@ -17614,7 +17952,7 @@
     {
       "id": "ref:convar/jewelry_stores",
       "name": "jewelry_stores",
-      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/jewelry_stores"
@@ -17622,7 +17960,7 @@
     {
       "id": "ref:convar/liquor_stores",
       "name": "liquor_stores",
-      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/liquor_stores"
@@ -17646,7 +17984,7 @@
     {
       "id": "ref:convar/mod_shops",
       "name": "mod_shops",
-      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/mod_shops"
@@ -17658,6 +17996,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/money_from_game"
+    },
+    {
+      "id": "ref:convar/money_hud",
+      "name": "money_hud",
+      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/money_hud"
     },
     {
       "id": "ref:convar/money_start_bank",
@@ -17678,7 +18024,7 @@
     {
       "id": "ref:convar/pawn_shops",
       "name": "pawn_shops",
-      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/pawn_shops"
@@ -17700,6 +18046,46 @@
       "setting": "ref:setting/ped_dead_remove_seconds"
     },
     {
+      "id": "ref:convar/phone",
+      "name": "phone",
+      "summary": "The game's phone in every player's game. Off: the phone key does nothing, so the phone cannot be taken out.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/phone"
+    },
+    {
+      "id": "ref:convar/phone_camera",
+      "name": "phone_camera",
+      "summary": "The phone's camera in every player's game. Off: the camera key of the phone does nothing.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/phone_camera"
+    },
+    {
+      "id": "ref:convar/photo_ops",
+      "name": "photo_ops",
+      "summary": "The photo spots' icons on every player's map. Off: their icons leave the map.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/photo_ops"
+    },
+    {
+      "id": "ref:convar/police",
+      "name": "police",
+      "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/police"
+    },
+    {
+      "id": "ref:convar/police_incidents",
+      "name": "police_incidents",
+      "summary": "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/police_incidents"
+    },
+    {
       "id": "ref:convar/population_crowd",
       "name": "population_crowd",
       "summary": "How many pedestrians the streets have: 1 is the game's own density, 0 none.",
@@ -17718,7 +18104,7 @@
     {
       "id": "ref:convar/real_estate",
       "name": "real_estate",
-      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
+      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Off takes their icons off the map; buying is not yet active.",
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/real_estate"
@@ -17746,6 +18132,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/restaurants"
+    },
+    {
+      "id": "ref:convar/robberies",
+      "name": "robberies",
+      "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/robberies"
     },
     {
       "id": "ref:convar/routing_bucket_idle_seconds",
@@ -17796,9 +18190,17 @@
       "setting": "ref:setting/street_player_vehicles"
     },
     {
+      "id": "ref:convar/stunt_jumps",
+      "name": "stunt_jumps",
+      "summary": "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/stunt_jumps"
+    },
+    {
       "id": "ref:convar/tattoo_shops",
       "name": "tattoo_shops",
-      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/tattoo_shops"
@@ -17818,6 +18220,14 @@
       "type": "whole",
       "default": "600",
       "setting": "ref:setting/vehicle_abandon_seconds"
+    },
+    {
+      "id": "ref:convar/weapon_wheel",
+      "name": "weapon_wheel",
+      "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/weapon_wheel"
     },
     {
       "id": "ref:convar/world_events",

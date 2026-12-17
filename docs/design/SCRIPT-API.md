@@ -754,6 +754,9 @@ A player connected to the server. Server scripts only.
 | `player:SetBank(amount)`, `player:AddBank(amount)`, `player:RemoveBank(amount)` | `boolean, reason?` | The same for the bank. **New.** |
 | `player:Deposit(amount)`, `player:Withdraw(amount)` | `boolean, reason?` | Cash to bank and back, both balances in one change. `invalid`, `not-enough`, `limit`, `gone`, `no-account`. **New.** |
 | `player:SetOnFire(owner?)` | `boolean, reason?` | Sets them alight; `owner` is the player blamed. |
+| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.cfg` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only; nil gives it back to the owner's setting. Kept with the seat, gone when they leave; the last call wins. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
+| `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: the override, else the owner's setting. **New.** |
+| `player:GetGameSystems()` | `table?` | Every game system and place type with its value for this player; nil once they left. **New.** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
 | `player:GetVehicle()` | `Vehicle?` | The vehicle they sit in. |
@@ -1886,7 +1889,7 @@ As they stand after the refactor (`docs/design/ARCHITECTURE.md` has the crates e
 | `romevi-script-loader` | Loads the Lua runtime DLL into the client, for in-game functions only. |
 | `romevi-script-plugin` | The Lua runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
 | `romevi-server` | The dedicated server and every rule it decides; the world side of the classes (`Player`, `Vehicle`, `Bucket`...). |
-| `romevi-session` | The protocol as plain types and codecs, protocol 19: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
+| `romevi-session` | The protocol as plain types and codecs, protocol 20: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
 | `romevi-voice` | Voice. Unchanged. |
 
 ---
