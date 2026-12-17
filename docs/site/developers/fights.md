@@ -24,6 +24,21 @@ keeps, and orders every game concerned to show it. **A game never names an amoun
 
 At zero health the player is dead until a resource spawns them again.
 
+## What players see of a hit
+
+When the server lowers a player's health, the player's game shows it as a hit the game plays
+itself: the flinch, the stagger and the reaction of that weapon on that part of the body, and at
+zero health the game's own death. The other games show the same hit on that player's copy. The
+health afterwards is always exactly the server's: the game's own sums (armour, a head shot's
+multiplier) never change it, and a hit the server says the player survives never kills them in
+their game. A health a resource sets with `player:SetHealth` is set as it is, with no hit shown.
+
+Other players' copies also show what each player does, from what their own game reports: the
+weapon in hand, their shots (drawn only: a copy's shot hurts no one, and every hit is the
+server's), punches and melee swings, jumps, climbs and vaults, reloads, crouching, and falling to
+the ground. Nothing of this is sent as an amount or decided by a game: the server is still the
+referee of every hit.
+
 ## The weapon table
 
 Each hit takes points off a 100-point health bar, scaled to the victim's own maximum:
