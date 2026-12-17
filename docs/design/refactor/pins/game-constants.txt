@@ -2689,6 +2689,101 @@ src/natives.rs: const HANDLER_BYTES: usize = 1024
 src/natives.rs: const CELL_ALIGNMENT: usize = 16
 src/natives.rs: const RESULT_CELLS: usize = 16
 src/natives.rs: const MAX_CALL_ARGS: usize = 64
+src/outfit/mod.rs: 0x526E340
+src/outfit/mod.rs: 0x1A67930
+src/outfit/mod.rs: 0x2797AE0
+src/outfit/mod.rs: 0x50A16E0
+src/outfit/mod.rs: 0x2799490
+src/outfit/mod.rs: 0x3E47940
+src/outfit/mod.rs: 0x8746B0
+src/outfit/mod.rs: 0x44E21C90
+src/outfit/mod.rs: 0x9C
+src/outfit/mod.rs: 0x20
+src/outfit/mod.rs: 0x60
+src/outfit/mod.rs: 0x160
+src/outfit/mod.rs: 0x168
+src/outfit/mod.rs: 0x50
+src/outfit/mod.rs: 0x54
+src/outfit/mod.rs: 0x2C0
+src/outfit/mod.rs: 0xFF00FFFF
+src/outfit/mod.rs: 0x000F0000
+src/outfit/mod.rs: 0xFF
+src/outfit/mod.rs: const PED_OBJECT: Code = Code { name: "a ped's object by its value", rva: 0x526_E340, bytes: "56 48 83 EC 20 E8 86 8F", }
+src/outfit/mod.rs: const DESCRIBE: Code = Code { name: "an item's description", rva: 0x1A6_7930, bytes: "56 57 55 53 48 83 EC 28", }
+src/outfit/mod.rs: const PUT_ON: Code = Code { name: "putting an item on a ped", rva: 0x279_7AE0, bytes: "56 57 48 81 EC 98 00 00", }
+src/outfit/mod.rs: const APPEARANCE: Code = Code { name: "a ped's appearance by its handle", rva: 0x50A_16E0, bytes: "89 C8 25 00 00 3E 00 3D", }
+src/outfit/mod.rs: const CONTEXT: Code = Code { name: "a model's wardrobe context", rva: 0x279_9490, bytes: "56 48 83 EC 20 31 D2 45", }
+src/outfit/mod.rs: const VALID: Code = Code { name: "an item's colour key", rva: 0x3E4_7940, bytes: "56 53 48 83 EC 28 44 89", }
+src/outfit/mod.rs: const RECORDS: Code = Code { name: "the appearance's grouped records", rva: 0x87_46B0, bytes: "41 57 41 56 56 57 53 48", }
+src/outfit/mod.rs: const BASE_VARIANT: u32 = 0x44E2_1C90
+src/outfit/mod.rs: const OBJECT_BYTES: usize = 160
+src/outfit/mod.rs: const HANDLE: u64 = 0x9C
+src/outfit/mod.rs: const MODEL_INFO: u64 = 0x20
+src/outfit/mod.rs: const MODEL_DATA: u64 = 0x60
+src/outfit/mod.rs: const MOST_CONTEXT: u32 = 1
+src/outfit/mod.rs: const DRAWN_COUNT: u64 = 0x160
+src/outfit/mod.rs: const DRAWN_BLOCKS: u64 = 0x168
+src/outfit/mod.rs: const RECORDS_PER_BLOCK: usize = 3
+src/outfit/mod.rs: const RECORD_BYTES: u64 = 40
+src/outfit/mod.rs: const RECORD_ITEM: u64 = 0x50
+src/outfit/mod.rs: const RECORD_CATEGORY: u64 = 0x54
+src/outfit/mod.rs: const DRAWN_END: u64 = 0x2C0
+src/outfit/mod.rs: const MOST_DRAWN: usize = (DRAWN_END - DRAWN_BLOCKS) as usize / 8 * RECORDS_PER_BLOCK
+src/outfit/mod.rs: const STATE_KEEP: u32 = 0xFF00_FFFF
+src/outfit/mod.rs: const STATE_APPLY: u32 = 0x000F_0000
+src/outfit/mod.rs: const KEYED_CONTEXT_SHIFT: u32 = 4
+src/outfit/mod.rs: const KEYED_MARK: u32 = 1
+src/outfit/mod.rs: const LOW_BYTE: u32 = 0xFF
+src/outfit/mod.rs: const ONE_ITEM: u64 = 1
+src/outfit/queue.rs: const NO_PED: Guid = 0
+src/outfit/queue.rs: const ENGINE_PER_PED: usize = 24
+src/outfit/queue.rs: const ENGINE_GLOBAL: usize = 256
+src/outfit/queue.rs: const MAX_LOOKS_ITEMS: usize = 64
+src/outfit/queue.rs: const MAX_PENDING_PER_PED: usize = 20
+src/outfit/queue.rs: const MAX_PENDING_GLOBAL: usize = 128
+src/outfit/queue.rs: const APPLY_COOLDOWN_TICKS: u64 = 4
+src/outfit/queue.rs: const LANDING_TICKS: u64 = 90
+src/outfit/strip.rs: 0x027AB720
+src/outfit/strip.rs: 0x41
+src/outfit/strip.rs: 0x56
+src/outfit/strip.rs: 0x56
+src/outfit/strip.rs: 0x57
+src/outfit/strip.rs: 0x55
+src/outfit/strip.rs: 0x53
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x83
+src/outfit/strip.rs: 0xec
+src/outfit/strip.rs: 0x30
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x85
+src/outfit/strip.rs: 0xc9
+src/outfit/strip.rs: 0x74
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x83
+src/outfit/strip.rs: 0x7a
+src/outfit/strip.rs: 0x08
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x89
+src/outfit/strip.rs: 0xd7
+src/outfit/strip.rs: 0x74
+src/outfit/strip.rs: 0x3f
+src/outfit/strip.rs: 0x8b
+src/outfit/strip.rs: 0xa9
+src/outfit/strip.rs: 0x9c
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0xe9
+src/outfit/strip.rs: 0x90
+src/outfit/strip.rs: 0x1d
+src/outfit/strip.rs: const REMOVE: u64 = 0x027A_B720
+src/outfit/strip.rs: const REMOVE_CHECKED: usize = 30
+src/outfit/strip.rs: const JUMP: u8 = 0xe9
+src/outfit/strip.rs: const NOP: u8 = 0x90
+src/outfit/strip.rs: const JUMP_BYTES: usize = 5
+src/outfit/strip.rs: const DETOURED: usize = 10
+src/outfit/strip.rs: const FLAGS: u64 = 0x1d
 src/phone/code.rs: 0xDE4C1007
 src/phone/code.rs: 0xBB08193C
 src/phone/code.rs: 0xC703DB5F
