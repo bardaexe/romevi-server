@@ -18,7 +18,7 @@ game's.
 params = [
   { name = "dictionary", type = "string", doc = "1 to 64 printable characters without spaces." },
   { name = "clip", type = "string", doc = "1 to 64 printable characters without spaces." },
-  { name = "options", type = "AnimationOptions", optional = true },
+  { name = "options", type = "PlayerAnimationOptions", optional = true },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["not-spawned"]
@@ -43,7 +43,7 @@ params = [
 returns = [{ type = "boolean" }]
 
 [[shape]]
-name = "AnimationOptions"
+name = "PlayerAnimationOptions"
 summary = "What `player:PlayAnimation` takes."
 fields = [
   { name = "loop", type = "boolean", optional = true, doc = "Repeat until stopped. False if left out." },
