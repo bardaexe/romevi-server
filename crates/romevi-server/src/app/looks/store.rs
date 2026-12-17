@@ -126,7 +126,10 @@ fn read(model: i64, pieces: &[u8]) -> Option<Look> {
     if !rest.is_empty() {
         return None;
     }
-    let pieces = whole.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect();
+    let pieces = whole
+        .iter()
+        .map(|bytes| u32::from_le_bytes(*bytes))
+        .collect();
     let look = Look::new(model as u64, pieces);
     look.check().is_ok().then_some(look)
 }
