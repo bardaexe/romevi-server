@@ -540,13 +540,20 @@ fn part_set_rejects_incomplete_members_before_any_update_and_preserves_arguments
             .write(2);
     }
     assert_eq!(run(state.as_ptr() as usize), 0); // missing array
-    state[0x98 / 8] = members.as_ptr() as usize;
+    let count = members.len();
+    let slots = members.as_mut_ptr();
+    state[0x98 / 8] = slots as usize;
     assert_eq!(run(state.as_ptr() as usize), base + 2);
-    for index in 0..2 {
-        let saved = members[index];
-        members[index] = 0;
-        assert_eq!(run(state.as_ptr() as usize), 0);
-        members[index] = saved;
+    // Each member missing in turn: written through the address the stub reads them by.
+    for index in 0..count {
+        // SAFETY: a slot of `members`, inside it.
+        unsafe {
+            let slot = slots.add(index);
+            let saved = slot.read_volatile();
+            slot.write_volatile(0);
+            assert_eq!(run(state.as_ptr() as usize), 0);
+            slot.write_volatile(saved);
+        }
     }
     for part in [&mut first, &mut second] {
         for member in [0x1168 / 8, 0x1180 / 8] {

@@ -16,7 +16,8 @@ pub(crate) const RELEASE: u32 = 0x8000;
 pub(crate) const READWRITE: u32 = 0x04;
 /// `PAGE_EXECUTE_READ`.
 pub(crate) const EXECUTE_READ: u32 = 0x20;
-/// `PAGE_EXECUTE_READWRITE`.
+/// `PAGE_EXECUTE_READWRITE`: for the tests' own code.
+#[cfg(test)]
 pub(crate) const EXECUTE_READWRITE: u32 = 0x40;
 
 #[link(name = "kernel32")]
