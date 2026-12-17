@@ -6,8 +6,8 @@
 //! format, the endpoint and the answers).
 //!
 //! On by default, and only with both sides' agreement: a server's owner turns it off for their
-//! server (`telemetry`, which the server tells the game in `romevi:world`), and the player turns
-//! it off for themselves in the launcher (Settings › Privacy, which the launcher passes as
+//! server (`telemetry`, which the server tells the game in the order `world`), and the player
+//! turns it off for themselves in the launcher (Settings › Privacy, which the launcher passes as
 //! `ROMEVI_TELEMETRY=0` and answers live on its pipe, `{"op":"telemetry-consent"}`). Either off:
 //! nothing is recorded, no token is asked for and nothing is sent.
 //!

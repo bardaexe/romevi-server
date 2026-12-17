@@ -14,7 +14,7 @@
 //!   them is recorded for telemetry.
 //! - **Pickups.** A copy like a frozen prop, hidden while taken. The local player within
 //!   [`tick::REACH`] of one, on foot and alive, claims it (`pickup.take`); the server answers
-//!   `romevi:pickup`, and what it gives is the resource's.
+//!   with the order `pickup`, and what it gives is the resource's.
 
 mod copies;
 mod doors;

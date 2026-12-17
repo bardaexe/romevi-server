@@ -62,6 +62,7 @@
     - title: Moving over
       pages:
         - developers/porting.md
+        - developers/migrating.md
     - title: Going further
       pages:
         - developers/example-game-mode.md

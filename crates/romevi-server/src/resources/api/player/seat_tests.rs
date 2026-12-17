@@ -112,7 +112,7 @@ fn listed(id: u64) -> ScriptPlayer {
     }
 }
 
-/// The next `romevi:seatOrder` a game's push stream brings: its first argument.
+/// The next order `seatOrder` a game's push stream brings: its first argument.
 fn seat_order(stream: &romevi_link::Listener) -> serde_json::Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {

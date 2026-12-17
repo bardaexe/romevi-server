@@ -1,6 +1,6 @@
 # ROME VI dedicated server (Rage Online Modding Engine VI)
 
-Dedicated multiplayer server, using protocol **16**. There is one mode, free roam:
+Dedicated multiplayer server, using protocol **19**. There is one mode, free roam:
 players join, up to the server's player limit, and go around the map using the
 resources the server's owner adds. Each server keeps its own world, characters, balances and
 resource databases (in `db/`), apart from the players' single-player saves.
@@ -12,11 +12,12 @@ server's UDP port: requests, resources and pages on streams, movement and
 shared-world updates as datagrams. Games check the server's key, which the
 portal lists, before they send anything.
 
-Protocol 17 (QUIC) follows protocol 16, which brought this scripting API; a client and a server talk
-only when their protocols match: players need the game client built from the same framework
-commit. Resources written for the previous scripting API do not start, or stop with errors, and
-their authors have to update them. No account, character, economy or world database needs a
-reset. Shared traffic and switching the character's model are not finished yet.
+Protocol 19 sends the server's orders to a game as typed packets instead of named events; it
+follows protocol 17 (QUIC) and protocol 16, which brought this scripting API. A client and a
+server talk only when their protocols match: players need the game client built from the same
+framework commit. A resource's Lua and its manifest do not change for protocol 19. No
+account, character, economy or world database needs a reset. Shared traffic and switching the
+character's model are not finished yet.
 
 Resources are Lua 5.4 and run on the server. A resource is a folder with a `manifest.lua` that
 lists its scripts (`scripts { 'server.lua' }`); its scripts use the API's classes and groups
@@ -27,14 +28,16 @@ frame there, and an HTML page (`ui_page`). The developer guides and the referenc
 ROME VI portal; the reference is generated from the code into `docs/api`.
 
 - `crates/romevi-server`: the dedicated server, with sign-in and resources.
-- `crates/romevi-session`: the wire format both sides share, with no sockets or threads.
+- `crates/romevi-session`: the protocol both sides share, as plain types and codecs: no sockets,
+  threads or statics, and no other crate of this repository.
 - `crates/romevi-link`: the game's connection to a server over QUIC: its control, push and files
   streams and the datagram lane.
+- `crates/romevi-quic`: the QUIC transport under the server and `romevi-link`.
 - `crates/romevi-natives`: the game's natives table (`data/natives.tsv`), the checks of a native's
   arguments and the layout of a call, the same on the server and in the game.
-- `crates/romevi-client`, `romevi-game`, `romevi-abi`: the in-game client DLL the game runtime
-  loads (`romevi-client.dll`), built from the same crates as the server. See
-  [the framework](docs/framework/README.md).
+- `crates/romevi-client`, `romevi-game`, `romevi-abi`, `romevi-prompts`: the in-game client DLL
+  the game runtime loads (`romevi-client.dll`), built from the same crates as the server, and
+  its key prompts. See [the framework](docs/framework/README.md).
 - `crates/romevi-script`: the sandboxed Lua runtime of the server's resources and the classes
   and groups of the scripting API.
 - `crates/romevi-script-plugin`, `romevi-script-loader`: the Lua runtime for a player's game
@@ -49,6 +52,8 @@ ROME VI portal; the reference is generated from the code into `docs/api`.
   administrator.
 - [Security](docs/framework/SECURITY.md): what a server can and cannot do to a player's game.
 - [Tools](tools/README.md): the skills for AI assistants and the VS Code extension.
+- [Architecture](docs/design/ARCHITECTURE.md): how the crates and folders are laid out, the
+  layers each may use, and the checks that keep them so.
 
 The server checks movement strictly, but those checks are not complete detection of a tampered
 client or of native weapons. The full character appearance has not been verified yet. The client
@@ -59,11 +64,19 @@ The shared world has no population of its own (it left with protocol 12).
 ## Build and run
 
 ```
-cargo build --release --locked
-cargo test --release --locked
+cargo build --release --locked -p romevi-server --bin romevi-server
+cargo test --workspace --locked
 target/release/romevi-server init --directory .
 target/release/romevi-server
 ```
+
+`rust-toolchain.toml` pins the compiler. The in-game DLLs are
+`cargo build --release --locked -p romevi-client -p romevi-script-plugin`, the page host
+`cargo build --release --locked -p romevi-nui --features engine` (or `media`). Before a pull
+request, run the checks of [the architecture](docs/design/ARCHITECTURE.md#the-checks):
+`cargo fmt --all`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
+`cargo test --workspace --locked`, `cargo run -p romevi-api --locked -- --check`, and
+`python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py`, `pins.py --check`.
 
 Before the first start, put the server's license key from the portal into the `server.cfg` that
 `init` wrote. A server needs one UDP port that players can reach (`endpoint_add_udp`); nothing

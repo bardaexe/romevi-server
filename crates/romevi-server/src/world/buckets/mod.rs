@@ -14,7 +14,7 @@
 //! - **Time and weather.** Bucket 0 follows the server's (`world`: its clock, and
 //!   `world_weather`). Another bucket starts with bucket 0's of that moment and runs its own from
 //!   then on, which a resource sets, freezes or changes. Every game is sent its bucket's in
-//!   `romevi:world`, which carries `bucket` and `frozen` when they are not 0 and false.
+//!   the order `world`, which carries `bucket` and `frozen` when they are not 0 and false.
 //! - **Population**, on in every bucket unless a resource turns it off. Off, the bucket's games
 //!   are told their streets are empty and given no cells (so each removes what its own population
 //!   had made, never what the server or a resource made), and their densities are 0; the
@@ -30,7 +30,7 @@
 //!   none.
 //! - **Moving a player.** They leave their seat (their game is ordered out), what their game
 //!   simulates goes to others, their burn ends, and their game is sent its new bucket's
-//!   `romevi:world` at once. Its views then drop the old bucket's players and entities and bring
+//!   order `world` at once. Its views then drop the old bucket's players and entities and bring
 //!   the new one's, as they do for anything out of range.
 //!
 //! The routing itself (which bucket each player and entity is in, each bucket's sky and

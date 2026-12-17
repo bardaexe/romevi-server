@@ -52,6 +52,18 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
 | `clear`, `quit` | Clear the screen; stop the server |
 
+The console and `server.cfg` share one list of commands, so a command has the same name in
+both. Earlier builds had console commands of their own for three settings; they are gone:
+
+| Earlier builds | Now |
+| --- | --- |
+| `hostname <name>` | `sv_hostname <name>` |
+| `maxclients <n>` | `sv_maxclients <n>` |
+| `voice_radius <m>` | `set voice_radius <m>` |
+
+`set hostname ...` and `set maxclients ...` now only make variables for resources, and change
+nothing about the server: use `sv_hostname` and `sv_maxclients`.
+
 ## Resource commands
 
 Each takes a resource's name or a `[category]`. See [Resources](resources.md).
@@ -116,8 +128,10 @@ settings: see [server.cfg](server-cfg.md#money).
 `set population_crowd 0.5` changes it. A value out of range is refused with what the setting
 takes, and the old value stays.
 
-The license key, the endpoints, the directory and the world weather are read at start only:
-change them in `server.cfg` and restart. A variable whose name contains `key`, `secret`,
+The license key, the endpoint, the blocked names and the world weather are read at start only.
+The console refuses them (`set license_key ...`, `endpoint_add_udp ...`) with
+`<name> is read from server.cfg when the server starts; change it there and restart`: change
+them in `server.cfg` and restart. A variable whose name contains `key`, `secret`,
 `token`, `password` or `connection_string` is never shown.
 
 ## Tools beside the server

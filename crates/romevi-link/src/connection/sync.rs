@@ -41,6 +41,8 @@ impl Connection {
     /// [`Connection::synchronize`] with the state of the entities this game simulates, as the
     /// server last gave them to it (their generation): those that changed since the server last
     /// confirmed a sync are sent, at most [`state::MAX_REPORTS`], in the order given.
+    ///
+    /// [`state::MAX_REPORTS`]: romevi_session::state::MAX_REPORTS
     pub fn synchronize_with(
         &mut self,
         world_epoch: u64,

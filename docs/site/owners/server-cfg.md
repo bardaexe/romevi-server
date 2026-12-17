@@ -12,10 +12,12 @@ section: Configuration
 are no environment variables, no other settings files and no command-line options: if a
 server does something, a line in `server.cfg` (or a file it `exec`s) says so.
 
-The console takes the same commands while the server runs: every line is also a console
-command by the same name (`sv_hostname`, `sv_maxclients`, `set`, `exec`, `ensure`, `add_ace`
-and the rest). Some take effect at once; a few are read only at start, and the table for each
-topic says which.
+Every line is also a console command: `server.cfg` and the console share one list of
+commands, by the same names (`sv_hostname`, `sv_maxclients`, `set`, `exec`, `ensure`, `add_ace`
+and the rest). Most take effect at once. A few are read only at start: the license key, the
+endpoint, the blocked names and the world's weather. The console refuses those with
+`<name> is read from server.cfg when the server starts; change it there and restart`. The table
+for each topic says which is which.
 
 ## How the file works
 

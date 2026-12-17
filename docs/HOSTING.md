@@ -349,12 +349,13 @@ it as `vehicle`. A vehicle that is wrecked in its simulating game without a repo
 (its game's reports show it wrecked) raises `Vehicle.OnDestroyed` too.
 
 **Which games and servers talk.** A game and a server talk only when both speak the same
-protocol: this server speaks protocol 18 (one QUIC connection a game on the server's UDP port;
-players' state and shared vehicles, peds and objects as binary views in datagrams,
-`romevi:world` schema 2, fights, explosions, projectiles and fire, resources' pages, and the
-game's own interactions, menus and notices for resources; no script is sent to a game). A game
-of protocol 16 or older cannot reach it at all (it speaks TCP), and one of protocol 17 or newer
-than 18 is refused at the join with `ERROR version`.
+protocol: this server speaks protocol 19 (one QUIC connection a game on the server's UDP port;
+players' state and shared vehicles, peds and objects as binary views in datagrams, the server's
+orders to a game as typed packets on its push stream, fights, explosions, projectiles and fire,
+resources' pages, and the game's own interactions, menus and notices for resources; no script
+is sent to a game). A game of protocol 16 or older cannot reach it at all (it speaks TCP), and
+any other version from 17 on is refused at the join with `ERROR version`. Protocol 19 needs the
+game build made from the same framework commit: a protocol 18 game cannot join this server.
 
 ### Peds and objects
 
@@ -574,7 +575,7 @@ much again; what a player receives stays near 22 KB/s.
 The time is measured inside the server's sync handler and includes waiting for the world's
 lock (the test drives the games from several threads on the same 8-thread desktop CPU); the
 bytes are the syncs and views on the wire (as QUIC datagrams), not the
-push stream's events. A view is at most about one datagram (1000 bytes) of entities and lists at
+push stream's orders. A view is at most about one datagram (1000 bytes) of entities and lists at
 most the 64 nearest players, so what a player receives levels off near 21 KB/s however many are
 near; what a player sends is its own state and up to 16 reports of what its game simulates.
 Limits seen: the streets' 2048 entities fill at 16 separate groups of players (more groups each
@@ -615,7 +616,7 @@ players), the street population, time and weather, and hits, explosions, fire an
 targets. An entity a player's game brings in is in that player's bucket.
 
 A player moved to another bucket leaves their seat, hands what their game simulated to the old
-bucket's games and stops burning; their game is sent the new bucket's `romevi:world` at once
+bucket's games and stops burning; their game is sent the new bucket's time and weather at once
 and drops the old bucket's players and entities. A bucket nobody has been in for
 `routing_bucket_idle_seconds` (300; 0 never) closes as `bucket:Close()` closes it: its players
 go to bucket 0 and its entities leave the world.
@@ -915,7 +916,7 @@ and `trace`) hooks, commands and every event resources handle.
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `resources` | Every resource: running, stopped, or why it failed |
 | `start`, `stop`, `restart`, `ensure <resource or [category]>`, `refresh` | Resources from their files; dependencies are checked |
-| `sv_hostname [name]`, `sv_maxclients [slots]` | The server.cfg commands, shown or changed live (`set voice_radius [metres]` for voice) |
+| `sv_hostname [name]`, `sv_maxclients [slots]` | The server.cfg commands, shown or changed live (`set voice_radius [metres]` for voice; earlier builds called these `hostname`, `maxclients` and `voice_radius` on the console) |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable for `Server.GetSetting` |
 | `verbosity [level] [topic]` | How much the log shows: `error`, `warn`, `info` (default), `debug`, `trace` |
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line, as console commands |
@@ -1454,9 +1455,10 @@ with a warning; remove it.
 **The connection.** Each game, launcher and look at the server (the portal's probe,
 `inspect`) is a QUIC connection to `endpoint_add_udp`, encrypted with TLS 1.3, and the client
 checks the server's certificate against the server key before sending anything. A connection
-carries streams (a game's control stream: sign-in, resources, events; its files stream: the
-pages' files, sent after everything else so a download never delays the game; its push stream:
-what the server sends the player on its own, the moment it has it; voice; a launcher's lease)
+carries streams (a game's control stream: sign-in, resources, requests and answers; its files
+stream: the pages' files, sent after everything else so a download never delays the game; its
+push stream: what the server sends the player on its own (its orders and pushes), the moment it
+has it; voice; a launcher's lease)
 and datagrams (players' state and the shared vehicles, peds and objects: the games' syncs and
 the server's views). A sync is one datagram; a view is at most nine of 1008 bytes, and an
 incomplete or older one is dropped; the server takes one sync a seat every 50 ms, each newer

@@ -11,7 +11,7 @@
 //!   sanity checks and the resources' rules, orders every other game within
 //!   [`EXPLOSION_RANGE`] to show it, and computes the damage to each player from their distance
 //!   to it ([`kinds`]), judged where they were when the claimer saw it (the hit-rewind window).
-//!   Walls do not count. The damage goes out as phase 1's `romevi:damage` orders.
+//!   Walls do not count. The damage goes out as phase 1's orders `damage`.
 //! - **Projectiles.** The launch is claimed (`blast.projectile`: weapon, place, velocity); the
 //!   games near its path are told and fly a copy. The thrower's game flies the real one, and its
 //!   detonation is an explosion claim naming the launch: the server's point is where it went off

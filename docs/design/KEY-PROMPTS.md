@@ -66,7 +66,7 @@ no lock and no allocation on the UI runtime's thread.
 
 - **Look**: the bindings file's `Prompts` line (`auto`, `keys`, `xbox`, `playstation`), else
   `LARP_PROMPTS`, else automatic; automatic follows the device used last (`romevi_prompts::device`;
-  the client's `prompts/devices.rs` reads XInput and raw HID game pads, `nui::keys_for_functions`
+  the client's `prompts/devices.rs` reads XInput and raw HID game pads, `pages::host::keys_for_functions`
   the keyboard and mouse).
 - **Situation**: menu and map from the host's `native_ui` bits each frame (`attach/tick.rs`); the
   vehicle and seat from the local player's reading (`frame/schedule.rs`), the vehicle's kind from

@@ -4,18 +4,21 @@
 //! ROME VI's dedicated multiplayer server: one free-roam world, its seats
 //! and every rule the players' games follow.
 //!
-//! The client crate (`romevi-session`) only knows how things travel on the
-//! wire and reports what its game observes; the decisions are made here: who
-//! may take a seat, which motion is accepted, who sees whom. The server speaks
+//! The protocol crate (`romevi-session`) only knows how things travel on the
+//! wire, and a game only reports what it observes; the decisions are made here:
+//! who may take a seat, which motion is accepted, who sees whom. The server speaks
 //! exactly one protocol version (`romevi_session::VERSION`) and refuses any other.
 //! It keeps every player's health (`world::fights`), sends each player the others
-//! near them as binary deltas (`views`), and pushes what it sends a player on
-//! its own (events, packets) over that player's push stream (`LISTEN`, `push`).
+//! near them as binary deltas (`world::views`), and pushes what it sends a player
+//! on its own (typed orders and other packets) over that player's push stream
+//! (`LISTEN`, `net::push`).
 //! The dependency only goes one way: nothing in the client may depend on this crate.
 //!
 //! It listens on one UDP port: every game, launcher and look at the server is a QUIC connection
 //! (`romevi_quic`), each of its conversations a stream whose first line says what it is
 //! ([`Hub::serve_stream`]), and players' state comes as datagrams (`net::datagrams`).
+//!
+//! [`Hub::serve_stream`]: crate::app::Hub::serve_stream
 #[macro_use]
 pub mod log;
 mod app;

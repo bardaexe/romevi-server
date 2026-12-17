@@ -10,10 +10,10 @@
 //! `romevi:enteringVehicle`, which a handler refuses with `CancelEvent()`), then checked again
 //! and settled. Answers and orders go to games as events on their push streams:
 //!
-//! - `romevi:proposal` `{reference, entity, code}`: the vehicle is shared as `entity` (0 and a
+//! - The order `proposal` `{reference, entity, code}`: the vehicle is shared as `entity` (0 and a
 //!   [`Refusal`] code when it is not), with the proposing player at the wheel.
-//! - `romevi:seat` `{entity, seat, granted, code}`: the answer to a seat asked for.
-//! - `romevi:seatOrder` `{entity, seat}`: a resource puts the player in that seat; `seat` null
+//! - The order `seat` `{entity, seat, granted, code}`: the answer to a seat asked for.
+//! - The order `seatOrder` `{entity, seat}`: a resource puts the player in that seat; `seat` null
 //!   takes them out.
 //!
 //! Everything else a game learns of entities (that they exist, where they are, who simulates

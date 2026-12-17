@@ -22,7 +22,7 @@
 //!   on a player or a ped, are judged by phase 1's rule (`crate::world::fights`), the ped's own
 //!   positions kept by the server's clock. The damage is the weapon table's share of the ped's
 //!   maximum health. The server lowers the health it keeps and orders the simulating game, the
-//!   claimant's and every game that has the ped in view (`romevi:damage` with the ped's id as
+//!   claimant's and every game that has the ped in view (the order `damage` with the ped's id as
 //!   `target`). Resources hear `romevi:pedDamaged` `{ped, attacker, weapon, damage, health,
 //!   bone, part}` and, at zero, `romevi:pedDied` `{ped, killer, weapon, bone, part}` (the
 //!   killing blow's bone, and the part the server names from it); a death in the ped's own
@@ -31,7 +31,7 @@
 //!   (code 10).
 //! - **Relationship groups.** Resources add groups and set how each feels about another
 //!   (0 companion to 5 hate). The whole table goes to every game when it
-//!   changes and when a push stream opens (`romevi:relationships` `{groups: {hash: name},
+//!   changes and when a push stream opens (the order `relationships` `{groups: {hash: name},
 //!   relations: [[relation, group, other], ...]}`). Players are in the game's `PLAYER` group.
 //!
 //! Here: the relationship groups (`relations`), hits on peds and their deaths (`damage`) and

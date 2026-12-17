@@ -5,7 +5,7 @@
 //! `streets.rs`); this game's own population fills the streets, and the server shares it.
 //!
 //! - **Cells.** The server tells this game which cells of the map it populates
-//!   (`romevi:streets`). Until it does, or while it says the streets are not shared (`on`
+//!   (the order `streets`). Until it does, or while it says the streets are not shared (`on`
 //!   false), the game's population is its own, as before phase 5.
 //! - **Finding the population.** Every census of the game's pools (`crate::game::census`, every
 //!   250 ms) lists the game's live vehicles and peds, read from memory. Only the game's own
@@ -27,8 +27,8 @@
 //!   that is left alone, and counted in the log. Nothing within [`tick::MAKING_REACH`] of a stand-in
 //!   or copy being made is dealt with (the game may have its entity before it is the
 //!   framework's), and a deletion that is the framework's own by its check is dropped.
-//! - **Answers.** `romevi:street`: an accepted one becomes the copy of the shared entity once
-//!   the views list it (`vehicles::adopt`, `peds::adopt`), and from then on it is like any
+//! - **Answers.** The order `streetAnswer`: an accepted one becomes the copy of the shared entity
+//!   once the views list it (`vehicles::adopt`, `peds::adopt`), and from then on it is like any
 //!   copy. One refused as a double, as not this game's, over the limits or by a resource
 //!   (`SetStreetModelAllowed`, `romevi:streetEntity`) is deleted; one refused for another
 //!   reason stays this game's own, and is not proposed again for a while. One the census no
@@ -40,15 +40,15 @@
 //! - **Appearance.** A proposal carries how the entity looks, as far as natives in the table
 //!   read it: a pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt
 //!   (`GET_VEHICLE_DIRT_LEVEL`). The other games ask for it (`street.appearance`, answered
-//!   `romevi:appearance`) for each copy of the streets' own they make, and give it to the copy
-//!   once (`_SET_PRESET_OUTFIT_FOR_PED`, which takes only an outfit the game knows;
+//!   with the order `appearances`) for each copy of the streets' own they make, and give it to
+//!   the copy once (`_SET_PRESET_OUTFIT_FOR_PED`, which takes only an outfit the game knows;
 //!   `SET_VEHICLE_DIRT_LEVEL`). The table has no natives for a car's colours or plate text,
 //!   so those are the copy's game's own.
 //! - **Traffic.** A street car's driver this game simulates is told to drive about
 //!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it.
 //! - **Telemetry.** The cells given, the answers, and the player dealing with the streets' own
 //!   (getting into a street car, hurting a street pedestrian).
-//! - **Routing buckets.** The player put in another bucket (`romevi:world` names it) is in
+//! - **Routing buckets.** The player put in another bucket (the order `world` names it) is in
 //!   another world: what the game kept as its own, the drivers it was told about and the street
 //!   entities dealt with are the old bucket's, and are forgotten ([`moved`]). The server sends
 //!   the new bucket's cells.

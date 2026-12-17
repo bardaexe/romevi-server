@@ -1,5 +1,7 @@
 # ROME VI server configuration. Every setting is a line here; the console takes the same
-# commands while the server runs. Lines starting with # are comments.
+# commands while the server runs (`sv_hostname`, `sv_maxclients`, `set voice_radius 30`...),
+# except the lines read at start only, such as the key and the endpoint: change those here and
+# restart. Lines starting with # are comments.
 # The full list, with every value each setting takes: https://docs.romevi.net/owners/server-cfg
 
 # --- Identity ---------------------------------------------------------------------------

@@ -14,7 +14,7 @@ pub(crate) struct Decisions {
     pub(crate) everyone: Vec<Order>,
     /// Events for the resources, each with its source (a player's id; 0 for the server).
     pub(crate) resources: Vec<(u64, Event)>,
-    /// Games whose push streams send `romevi:world` again now (their bucket or its settings
+    /// Games whose push streams send the order `world` again now (their bucket or its settings
     /// changed).
     pub(crate) worlds: Vec<PlayerId>,
 }

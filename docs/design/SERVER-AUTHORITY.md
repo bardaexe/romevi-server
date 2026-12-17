@@ -49,11 +49,11 @@ server hands them to the hooks, and they stay.
 | --- | --- | --- |
 | Request/answer connection | `romevi-link/src/connection/sync.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/net/control/requests.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
 | UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/net/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
-| Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
-| Orders | `romevi-client/src/world/spawn/`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
+| Push stream | `romevi-link/src/push.rs` (`Listener`; the frames in `romevi-session/src/push.rs`), server `serve_listen` in `romevi-server/src/net/push.rs` | A stream of its own: the server sends packets (`DATA`), the typed orders among them, the moment it has them |
+| Orders | `romevi-session/src/order/`; in the game `romevi-client/src/world/spawn/`, `natives/` | The orders `spawn` (answered with a one-time token in `ToServer::Spawned`), `teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
 | Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
-| Clock and weather | `romevi-server/src/world/service.rs` (`Service::event`) | The server's clock and weather, sent as `romevi:world` when a stream opens and every minute |
+| Clock and weather | `romevi-server/src/world/service.rs` (`Service::order`) | The server's clock and weather, sent as the order `world` when a stream opens and every minute |
 
 Findings that matter for this page:
 
@@ -62,10 +62,10 @@ Findings that matter for this page:
   shooting; `Ride`, the vehicle; `Combat` with weapon, health and aim point), but
   `romevi-client/src/net/session/` builds the motion with `Transform::new(position, heading)`
   only.
-- **The game draws no other players.** `romevi-client/src/features.rs` ends with the comment
+- **The game draws no other players.** `romevi-client/src/features.rs` (now `frame/schedule.rs`) ended with the comment
   "Other players are drawn from `session.take_snapshot()` once guests are in."
-- **Nothing applies the clock or the weather.** `romevi-session/src/shared_world.rs` parses
-  `romevi:world`, and nothing in `romevi-client` calls it.
+- **Nothing applies the clock or the weather.** `romevi-session/src/shared_world.rs` parsed
+  `romevi:world` (now the order `world`), and nothing in `romevi-client` called it.
 - **No player can hurt another through the server.** Commit 3b04804 removed `HITS`, `NEARBY`
   and `WORLD`, with the server's entity store (`world/entities.rs`).
 - **The removed entity store is the shape to build again**: ids issued by the server, one
@@ -336,8 +336,8 @@ streams), entities in views (`romevi-session/src/state/`
 and `entity.rs`, `romevi-server/src/world/views/`: an entity at rest costs nothing, a change only
 its changed parts; a view keeps to one datagram, the viewer's own vehicles first, then the
 nearest weighted by how long each waited; the simulator is not sent its own motion), the
-simulating game's reports in its syncs, the script interface (`resources/vehicles.rs`, in
-`docs/HOSTING.md`), native calls naming a shared entity by id, and the game's side
+simulating game's reports in its syncs, the script interface (`romevi-server/src/resources/api/vehicle.rs`,
+in `docs/HOSTING.md`), native calls naming a shared entity by id, and the game's side
 (`romevi-client/src/world/vehicles/`: copies, reports, seats asked, cars proposed). Not tried in
 the game yet; `docs/framework/README.md` lists what is unverified. Two differences from
 section 6: creations, removals, hand-overs and seat changes do not travel as TCP events but in
@@ -431,7 +431,8 @@ street car's wheel pulls the driver out and owns the car as one brought in. **Sc
 registry indexes who simulates what (a view no longer walks every entity for it); the cells
 reuse the registry's grid; `sv_maxclients` goes up to `PLAYER_CEILING` (128) with
 `MAX_PLAYERS` (8) the default, the license's plan still the limit; every server setting is a
-server.cfg command checked at start and on the console (`config::WORLD_SETTINGS`). Measured
+server.cfg command checked at start and on the console (each declared by its owner, listed in
+`world::SETTINGS`). Measured
 (`app/tests/streets_load.rs`, headless games over loopback TCP, release build):
 
 | Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |

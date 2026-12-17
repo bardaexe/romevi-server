@@ -11,9 +11,10 @@ python tools/natives/generate.py --nova <nova-america checkout> \
     --vise <VISE>/profiles/natives.1.0.2.1.json \
     --hashdb <gta6-hash-database>/data/natives/natives.tsv \
     --note "nova-america <commit>" --note "VISE <commit>" --note "gta6-hash-database <commit>"
-cargo test -p romevi-natives
+cargo test -p romevi-natives -p romevi-client
 ```
 
-The generator stops when two sources disagree about a handler, and the tests check that the
-105 natives the framework itself calls are where the table says. A new game build needs a new
+The generator stops when two sources disagree about a handler. The tests of `romevi-client`
+check that the 105 natives the framework calls by index (`romevi-game`'s catalogue) are where
+the table says, and that every name the framework writes as `native!("NAME")` is in the table. A new game build needs a new
 table: the offsets hold for this build only, and the game refuses any other.

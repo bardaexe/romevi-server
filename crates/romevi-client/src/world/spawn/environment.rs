@@ -14,7 +14,7 @@ use crate::game::native;
 /// and its weather) and when they arrived, for the clock between two of them.
 pub(super) static RECEIVED: Mutex<Option<(Reading, std::time::Instant)>> = Mutex::new(None);
 
-/// What tells one `romevi:world` apart from the one before: within a second, a routing bucket
+/// What tells one order `world` apart from the one before: within a second, a routing bucket
 /// may change, or its time or weather.
 pub(super) type Reading = (String, u64, u32, u32, u32, bool);
 

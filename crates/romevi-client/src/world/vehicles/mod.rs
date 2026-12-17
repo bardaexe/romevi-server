@@ -15,13 +15,13 @@
 //!   (`crate::combat::blasts`). When the server raises a vehicle's generation (a hand-over, or a
 //!   resource changed it), the simulating game takes the server's state up once.
 //! - **Bringing a car in.** At the wheel of a car that is not shared (a car from traffic), the
-//!   game proposes it (`vehicle.propose`); the server answers `romevi:proposal`. Accepted, the
-//!   car itself becomes the shared vehicle's copy here; refused, it stays this game's own and is
-//!   not proposed again.
+//!   game proposes it (`vehicle.propose`); the server answers with the order `proposal`.
+//!   Accepted, the car itself becomes the shared vehicle's copy here; refused, it stays this
+//!   game's own and is not proposed again.
 //! - **Seats.** Getting into a shared vehicle, or moving within it, is asked
-//!   (`vehicle.seat`); the server answers `romevi:seat`. Refused, the local player is stopped or
-//!   taken out. Out of a vehicle the server still seats them in, the game says so
-//!   (`vehicle.leave`). A resource's `romevi:seatOrder` puts the player in a seat, or out.
+//!   (`vehicle.seat`); the server answers with the order `seat`. Refused, the local player is
+//!   stopped or taken out. Out of a vehicle the server still seats them in, the game says so
+//!   (`vehicle.leave`). A resource's order `seatOrder` puts the player in a seat, or out.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 

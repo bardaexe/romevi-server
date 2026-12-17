@@ -6,9 +6,9 @@
 //!
 //! The game where something explodes, is launched or catches fire reports it; the server decides
 //! with basic sanity checks and the resources' rules, orders every game in range to show it
-//! (push-stream events `romevi:explosion`, `romevi:projectile`, `romevi:fire`; a refusal is
-//! `romevi:blastRefused` to the claimer), and computes the damage to players itself, from
-//! distance, sending it as `romevi:damage` orders. A game never names an amount.
+//! (the orders `explosion`, `projectile` and `fire` on the push streams; a refusal is the order
+//! `blastRefused` to the claimer), and computes the damage to players itself, from distance,
+//! sending it as orders `damage`. A game never names an amount.
 //!
 //! The packets are small JSON documents with short fields; coordinates are metres in the world.
 
@@ -105,8 +105,8 @@ pub struct Ignition {
     pub weapon: u32,
 }
 
-/// Why the server did not take a claim; the code goes to the claimer (`romevi:blastRefused`) and
-/// its telemetry.
+/// Why the server did not take a claim; the code goes to the claimer (the order `blastRefused`)
+/// and its telemetry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u32)]
 pub enum Refusal {

@@ -11,19 +11,19 @@
 //!   [`POPULATE_RADIUS`](crate::world::entities::cells::POPULATE_RADIUS) of a player in the world has one populator: the nearest player when it
 //!   was given, kept while within [`KEEP_RADIUS`](crate::world::entities::cells::KEEP_RADIUS) (so two players walking side by side do not
 //!   trade cells at every step). A game is told its cells, and the limits, with
-//!   `romevi:streets` `{on, empty, size, cells: [[x, y], ...], peds, vehicles}` whenever they
+//!   the order `streets` `{on, empty, size, cells: [[x, y], ...], peds, vehicles}` whenever they
 //!   change. `on` false: the streets are not shared (both cell limits 0, whatever a routing
 //!   bucket says); each game keeps its own population, as before phase 5. `empty` true: the
 //!   game's routing bucket has no population, so its game spawns none and removes what its own
 //!   population had made (never what the server or a resource made).
 //! - **Proposals.** A game proposes what its population made in its own cells
 //!   (`street.propose`, at most [`MAX_STREET_PROPOSALS`] at once) and deletes what it made in
-//!   cells others populate: there, it shows the others' copies. The server answers
-//!   `romevi:street` `{accepted: [[reference, entity], ...], refused: [[reference, code],
-//!   ...]}`, and an accepted one is an entity like any other ([`Origin::Street`]), simulated by
-//!   the game that proposed it until the registry's rules hand it over: where games stand
-//!   together, to the least loaded of them ([`entities::SPREAD_MARGIN`]), so that one game does
-//!   not simulate a whole crowd's streets.
+//!   cells others populate: there, it shows the others' copies. The server answers with
+//!   the order `streetAnswer` `{accepted: [[reference, entity], ...], refused: [[reference,
+//!   code], ...]}`, and an accepted one is an entity like any other ([`Origin::Street`]),
+//!   simulated by the game that proposed it until the registry's rules hand it over: where games
+//!   stand together, to the least loaded of them ([`entities::SPREAD_MARGIN`]), so that one game
+//!   does not simulate a whole crowd's streets.
 //! - **Acceptance.** A proposal is refused ([`Refusal`] codes) unless: the game's player is in
 //!   the world and within [`REACH`] of it ([`Refusal::TooFar`]); the cell is the game's
 //!   ([`Refusal::NotYours`]); its state is one ([`Refusal::State`]); no entity of its kind is

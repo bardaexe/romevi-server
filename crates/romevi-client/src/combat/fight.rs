@@ -210,7 +210,7 @@ struct Dealt {
     bone: u32,
 }
 
-/// `romevi:refused`: recorded.
+/// The order `refused`: recorded.
 fn refused(target: PlayerId, code: u32) {
     telemetry::record(Record::Decision {
         decision: telemetry::decision::HIT_REFUSED,
@@ -221,7 +221,7 @@ fn refused(target: PlayerId, code: u32) {
     })
 }
 
-/// `romevi:damage`: let through by the hooks, applied to a shared ped, the local player or a
+/// The order `damage`: let through by the hooks, applied to a shared ped, the local player or a
 /// stand-in, and recorded.
 fn damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt) {
     let Dealt {

@@ -20,14 +20,14 @@
 //!   here and it never heard of included. Once a session the game tells the server whether its
 //!   hooks are on (`game.hooks`, [`hooks_status`]): without them its own fire damage to the
 //!   player is not withheld, so the server adds none.
-//! - **Orders** ([`tick`], inside `hooks::ordered`): `romevi:explosion` makes the explosion (owned
-//!   by the blamed player's stand-in when there is one) and ends the copy of the projectile it
-//!   detonates; `romevi:projectile` flies a copy from the thrower's stand-in; `romevi:fire` starts
+//! - **Orders** ([`tick`], inside `hooks::ordered`): the order `explosion` makes the explosion
+//!   (owned by the blamed player's stand-in when there is one) and ends the copy of the
+//!   projectile it detonates; `projectile` flies a copy from the thrower's stand-in; `fire` starts
 //!   the fire on the player, the stand-in, the vehicle's copy or the ground. They harm no player
 //!   here: the local player's explosion and fire damage is withheld (`Policy::withhold_blasts`),
-//!   and the server orders it as `romevi:damage` (`crate::combat::fight`). Without the hooks an
-//!   ordered explosion is shown at no damage, and an ordered fire burns the local player by the
-//!   game's own damage (the server then adds none).
+//!   and the server orders it with the order `damage` (`crate::combat::fight`). Without the
+//!   hooks an ordered explosion is shown at no damage, and an ordered fire burns the local player
+//!   by the game's own damage (the server then adds none).
 //! - **Telemetry** records the launches, explosions and fires this game claims, the server's
 //!   orders and its refusals (action and decision codes in `crate::platform::telemetry`).
 

@@ -20,7 +20,9 @@ and hooks.
 - server.cfg and the console share one command table: the console's `hostname` and `maxclients`
   are `sv_hostname` and `sv_maxclients`, as in server.cfg, and `voice_radius` is
   `set voice_radius`. `sv_hostname` and `sv_maxclients` are both server.cfg lines and console
-  commands now, so their hover and completion show both.
+  commands now, so their hover and completion show both. ACE completion offers
+  `command.sv_hostname` and `command.sv_maxclients` (no more `command.hostname`,
+  `command.maxclients` or `command.voice_radius`; the voice radius is `command.set`).
 
 ## 0.1.0
 
