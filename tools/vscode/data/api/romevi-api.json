@@ -17765,7 +17765,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -17790,7 +17790,7 @@
         "max": 1048576.0,
         "unit": "KiB a second"
       },
-      "default": null,
+      "default": "0",
       "live": true,
       "console": "set",
       "convar": true,
@@ -17813,7 +17813,7 @@
         "max": 1048576.0,
         "unit": "KiB a second"
       },
-      "default": null,
+      "default": "0",
       "live": true,
       "console": "set",
       "convar": true,
@@ -17836,7 +17836,7 @@
         "max": 2048.0,
         "unit": "MiB"
       },
-      "default": null,
+      "default": "256",
       "live": true,
       "console": "set",
       "convar": true,
@@ -17860,7 +17860,7 @@
         "max": 16384.0,
         "unit": "files"
       },
-      "default": null,
+      "default": "4096",
       "live": true,
       "console": "set",
       "convar": true,
@@ -17883,7 +17883,7 @@
         "max": 8192.0,
         "unit": "MiB"
       },
-      "default": null,
+      "default": "2048",
       "live": true,
       "console": "set",
       "convar": true,
@@ -17907,7 +17907,7 @@
         "max": 32768.0,
         "unit": "MiB"
       },
-      "default": null,
+      "default": "8192",
       "live": true,
       "console": "set",
       "convar": true,
@@ -17927,7 +17927,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -19315,7 +19315,7 @@
       "name": "assets",
       "summary": "Whether resources may stream assets (their `stream/` folder and `data_files`) to players' games.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/assets"
     },
     {
@@ -19323,7 +19323,7 @@
       "name": "assets_download_kib_player",
       "summary": "How fast one player may download streamed assets, in KiB a second; 0 for no limit.",
       "type": "whole",
-      "default": null,
+      "default": "0",
       "setting": "ref:setting/assets_download_kib_player"
     },
     {
@@ -19331,7 +19331,7 @@
       "name": "assets_download_kib_total",
       "summary": "How fast every player together may download streamed assets, in KiB a second; 0 for no limit.",
       "type": "whole",
-      "default": null,
+      "default": "0",
       "setting": "ref:setting/assets_download_kib_total"
     },
     {
@@ -19339,7 +19339,7 @@
       "name": "assets_max_file_mb",
       "summary": "The largest asset file a resource may stream, in MiB.",
       "type": "whole",
-      "default": null,
+      "default": "256",
       "setting": "ref:setting/assets_max_file_mb"
     },
     {
@@ -19347,7 +19347,7 @@
       "name": "assets_max_files",
       "summary": "The most asset files every running resource may stream together.",
       "type": "whole",
-      "default": null,
+      "default": "4096",
       "setting": "ref:setting/assets_max_files"
     },
     {
@@ -19355,7 +19355,7 @@
       "name": "assets_max_resource_mb",
       "summary": "The most one resource may stream, every file together, in MiB.",
       "type": "whole",
-      "default": null,
+      "default": "2048",
       "setting": "ref:setting/assets_max_resource_mb"
     },
     {
@@ -19363,7 +19363,7 @@
       "name": "assets_max_total_mb",
       "summary": "The most every running resource may stream together, in MiB.",
       "type": "whole",
-      "default": null,
+      "default": "8192",
       "setting": "ref:setting/assets_max_total_mb"
     },
     {
@@ -19371,7 +19371,7 @@
       "name": "assets_replace",
       "summary": "Whether a resource may replace the game's own assets (its manifest's `replace` list).",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/assets_replace"
     },
     {

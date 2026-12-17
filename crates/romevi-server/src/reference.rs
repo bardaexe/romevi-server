@@ -285,9 +285,10 @@ const CONFIG_FOLDER: &str = "romevi-config-line-";
 /// The most entities the server keeps, all resources and players together.
 pub const MAX_ENTITIES: usize = crate::world::entities::MAX_ENTITIES;
 
-/// What a shared-world setting is when nothing sets it, as the server reads it.
+/// What a setting that changes while the server runs (one of [`world_settings`]) is when
+/// nothing sets it, as the server reads it.
 pub fn world_setting_default(name: &str) -> Option<String> {
-    crate::world::default_of(name)
+    REGISTRY.setting(name)?.default.shown()
 }
 
 /// What every server starts with: `add_ace` lines no file needs.
