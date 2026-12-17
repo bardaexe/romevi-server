@@ -65,7 +65,7 @@ impl<L> World<L> {
         Ok(Synced {
             decisions,
             death,
-            view: self.view_parts(id, seeing, moment.clock),
+            view: self.view_parts(id, seeing, moment),
         })
     }
 
@@ -102,6 +102,7 @@ impl<L> World<L> {
         let mut death = None;
         if accepted {
             player.motion = Some(motion);
+            seat.idle.update(transform, moment.now);
             if let Some(pose) = transform {
                 seat.model = pose.model();
                 death = seat.standing.observe(pose, moment.now, moment.clock);
@@ -152,7 +153,9 @@ impl<L> World<L> {
     }
 
     /// What player `id`'s view is made of; a player not `seeing` the world sees nothing of it.
-    fn view_parts(&self, id: PlayerId, seeing: bool, clock: u32) -> ViewParts {
+    /// A player standing still is shown as they were shown before, for a while
+    /// ([`crate::world::motion::IdlePose`]).
+    fn view_parts(&self, id: PlayerId, seeing: bool, moment: Moment) -> ViewParts {
         let at = if seeing { self.pose(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
         let others: Vec<(PlayerId, Option<Transform>)> = self
@@ -162,7 +165,7 @@ impl<L> World<L> {
             .map(|other| {
                 let pose = other.motion.and_then(|motion| motion.transform);
                 let shown = pose.map(|pose| match self.seats.get(&other.id) {
-                    Some(seat) => seat.standing.apply(pose),
+                    Some(seat) => seat.standing.apply(seat.idle.show(pose, moment.now)),
                     None => pose,
                 });
                 (other.id, shown)
@@ -172,7 +175,7 @@ impl<L> World<L> {
             at,
             others,
             header: views::Header {
-                time: clock,
+                time: moment.clock,
                 revision: self.revision,
                 epoch: self.world_epoch,
             },
