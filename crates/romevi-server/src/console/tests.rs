@@ -28,6 +28,22 @@ fn builtins_are_described_and_found_by_alias() {
     );
 }
 
+/// `sv_maxclients` says the range server.cfg takes, as a whole number: the editor's checks read
+/// "N to M" from it.
+#[test]
+fn the_slots_say_their_range() {
+    let spec = &builtin("sv_maxclients").unwrap().spec;
+    let slots = &spec.params[0];
+    assert_eq!(slots.kind, romevi_script::ParamKind::Integer);
+    let range = format!(
+        "{} to {};",
+        crate::config::MIN_SLOTS,
+        romevi_session::PLAYER_CEILING
+    );
+    let help = slots.help.as_deref().unwrap_or_default();
+    assert!(help.starts_with(&range), "{help}");
+}
+
 /// The console against a real server: settings change live, resources stop and start, and
 /// a resource's described command shows in the catalog.
 #[test]

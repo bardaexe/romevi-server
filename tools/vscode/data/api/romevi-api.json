@@ -16132,10 +16132,10 @@
       "params": [
         {
           "name": "slots",
-          "type": "number",
+          "type": "integer",
           "optional": true,
           "choices": [],
-          "doc": "2 up to what the license's plan allows"
+          "doc": "2 to 128; the license's plan may allow fewer"
         }
       ],
       "options": [],

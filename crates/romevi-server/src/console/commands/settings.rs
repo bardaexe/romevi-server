@@ -46,9 +46,9 @@ pub(super) const TABLE: Table = Table {
             help: "Player slots, or change them",
             params: &[Param::new(
                 "slots",
-                ParamKind::Number,
+                ParamKind::Integer,
                 true,
-                "2 up to what the license's plan allows",
+                "2 to 128; the license's plan may allow fewer",
             )],
             when: When::Live,
             runs: Runs::Here,
