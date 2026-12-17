@@ -167,8 +167,8 @@ pub(super) unsafe fn write(image: &Image, id: u32, values: [f32; 4]) -> bool {
     let mut writing = call(image, id, What::Write, [sites::STORE.0, 0, 0, 0]);
     writing.values = values.map(Value::float);
     // SAFETY: the caller's promise.
-    unsafe { guarded(image, &mut writing) }
-    &&plausible(writing.component)
+    let done = unsafe { guarded(image, &mut writing) };
+    done && plausible(writing.component)
 }
 
 /// The address of the value of `key`'s forced write still waiting on `found`, if there is one;

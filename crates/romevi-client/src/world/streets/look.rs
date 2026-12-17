@@ -283,6 +283,7 @@ impl Look<'_> {
             engine,
             body,
             flags,
+            ..
         } = proposed_state(game, kind, &entity)?;
         let appearance = appearance(game, kind, &entity);
         let streets = &mut *self.streets;
@@ -394,6 +395,8 @@ fn proposed_state(game: &Game, kind: Kind, entity: &Value) -> Option<Body> {
                 .unwrap_or(DEFAULT_HEALTH) as f32,
             body: 0.0,
             flags: 0,
+            doors: 0,
+            inputs: Default::default(),
         }),
     }
 }

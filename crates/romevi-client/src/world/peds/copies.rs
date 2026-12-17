@@ -204,6 +204,8 @@ pub(super) fn state(game: &Game, ped: &Value, server: &State) -> Option<State> {
         engine: health,
         body: server.body,
         flags,
+        doors: 0,
+        inputs: Default::default(),
     };
     state.valid().then_some(state)
 }
