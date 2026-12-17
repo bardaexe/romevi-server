@@ -19,6 +19,7 @@ romevi-client: static FRAMES: AtomicU64 = AtomicU64::new(0)
 romevi-client: static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam { isolation: Isolation::new(), isolated: false, failed: false, })
 romevi-client: static FUNCTIONS: Mutex<Functions> = Mutex::new(Functions::new())
 romevi-client: static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None)
+romevi-client: static GOING: Mutex<Option<Going>> = Mutex::new(None)
 romevi-client: static GUESTS: OnceLock<bool> = OnceLock::new()
 romevi-client: static HANDLER: Handler = Handler
 romevi-client: static HELD: Mutex<Option<Environment>> = Mutex::new(None)

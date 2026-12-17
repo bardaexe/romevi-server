@@ -1,0 +1,176 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The server's teleport carried out: a near one at once, a far one in stages ([`super::trip`]),
+//! one stage a frame. The body moved is the player, or the car they drive (its riders go with
+//! it); a passenger is moved alone. A trip under way ends (the body let go where it is) when
+//! another teleport or a spawn is ordered, when the player leaves the server's world, or when the
+//! body is gone.
+//!
+//! `FREEZE_ENTITY_POSITION`, `SET_FOCUS_POS_AND_VEL`, `REQUEST_COLLISION_AT_COORD` and the two
+//! `HAS_COLLISION_LOADED_AROUND_*` reads are the game's own, but how they behave together on a
+//! far trip needs checking in the game; every stage is logged.
+
+use std::sync::Mutex;
+use std::time::Instant;
+
+use romevi_session::DRIVER;
+use serde_json::{Value, json};
+
+use crate::game::{Game, NamedNative, native};
+
+use super::tick::{guid, place};
+use super::trip::{self, Asks, Progress, Step, Trip};
+
+/// The trip under way and the body it moves.
+struct Going {
+    trip: Trip,
+    body: Value,
+}
+
+static GOING: Mutex<Option<Going>> = Mutex::new(None);
+
+/// A position as natives take a `Vector3`.
+fn vector(position: [f32; 3]) -> Value {
+    json!({"x": position[0], "y": position[1], "z": position[2]})
+}
+
+/// The native that carries `step` out on `body`, with its arguments.
+pub(super) fn call(step: Step, body: &Value) -> (&'static NamedNative, Vec<Value>) {
+    match step {
+        Step::Freeze(on) => (
+            native!("FREEZE_ENTITY_POSITION"),
+            vec![body.clone(), json!(on)],
+        ),
+        Step::Place(position) => place(body, &position.map(f64::from)),
+        Step::Focus(Some(at)) => (
+            native!("SET_FOCUS_POS_AND_VEL"),
+            vec![vector(at), vector([0.0; 3])],
+        ),
+        Step::Focus(None) => (native!("CLEAR_FOCUS"), Vec::new()),
+        Step::Collision(at) => (native!("REQUEST_COLLISION_AT_COORD"), vec![vector(at)]),
+    }
+}
+
+fn run(game: &Game, steps: &[Step], body: &Value) {
+    for step in steps {
+        let (native, args) = call(*step, body);
+        game.run(native, &args);
+    }
+}
+
+/// What a teleport moves: the car `ped` drives, or `ped`.
+fn body(game: &Game, ped: &Value) -> Value {
+    let Some(vehicle) = game.entity(
+        native!("GET_VEHICLE_PED_IS_USING"),
+        &[ped.clone(), json!(false)],
+    ) else {
+        return ped.clone();
+    };
+    let driver = game.entity(
+        native!("GET_PED_IN_VEHICLE_SEAT"),
+        &[vehicle.clone(), json!(DRIVER)],
+    );
+    if driver.as_ref() == Some(ped) {
+        vehicle
+    } else {
+        ped.clone()
+    }
+}
+
+/// End the trip under way, if any: the body let go where it is.
+pub(super) fn end(game: &Game, why: &str) {
+    let Some(going) = GOING.lock().ok().and_then(|mut going| going.take()) else {
+        return;
+    };
+    tracing::info!("teleport: the trip under way ends ({why}); let go where it is");
+    run(game, &trip::release(), &going.body);
+}
+
+/// Carry out a teleport of `ped` to `position`: at once when it is near, else the trip starts.
+pub(super) fn start(game: &Game, ped: &Value, position: [f64; 3]) -> Result<(), String> {
+    end(game, "another teleport");
+    let body = body(game, ped);
+    let to = position.map(|value| value as f32);
+    let from = game.vector(native!("GET_ENTITY_COORDS"), &[body.clone(), json!(false)]);
+    let Some(from) = from.filter(|from| trip::far(*from, to)) else {
+        let (native, args) = place(&body, &position);
+        return game
+            .run(native, &args)
+            .then_some(())
+            .ok_or_else(|| "the player could not be placed".to_owned());
+    };
+    let (trip, steps) = Trip::start(from, to, Instant::now());
+    run(game, &steps, &body);
+    tracing::info!(
+        "teleport: a far trip, up to {:.0} m and across to the target",
+        trip.height
+    );
+    if let Ok(mut going) = GOING.lock() {
+        *going = Some(Going { trip, body });
+    }
+    Ok(())
+}
+
+/// What the game says the trip asks.
+fn reading(game: &Game, going: &Going) -> bool {
+    match going.trip.asks() {
+        Asks::Nothing => false,
+        Asks::Target => game.bool(
+            native!("HAS_COLLISION_LOADED_AROUND_POSITION"),
+            &[vector(going.trip.to)],
+        ),
+        Asks::Body => game.bool(
+            native!("HAS_COLLISION_LOADED_AROUND_ENTITY"),
+            std::slice::from_ref(&going.body),
+        ),
+    }
+}
+
+/// The log's line for a trip's progress; none while it only goes on.
+pub(super) fn line(progress: Progress) -> Option<&'static str> {
+    match progress {
+        Progress::Going => None,
+        Progress::Down { loaded: true } => Some("teleport: the target's ground is loaded; down"),
+        Progress::Down { loaded: false } => {
+            Some("teleport: the target's ground did not read as loaded in time; down all the same")
+        }
+        Progress::Landed { loaded: true } => Some("teleport: landed on loaded ground; let go"),
+        Progress::Landed { loaded: false } => {
+            Some("teleport: the ground around the player did not read as loaded in time; let go")
+        }
+    }
+}
+
+/// Once a frame: the trip under way, one step on.
+pub(super) fn tick(game: &Game, in_world: bool) {
+    let Ok(mut held) = GOING.lock() else {
+        return;
+    };
+    let Some(mut going) = held.take() else {
+        return;
+    };
+    drop(held);
+    if !in_world {
+        tracing::info!("teleport: out of the server's world during a trip; let go");
+        run(game, &trip::release(), &going.body);
+        return;
+    }
+    let alive = guid(&going.body).is_some_and(|guid| game.valid(guid));
+    if !alive {
+        tracing::info!("teleport: the body of the trip is gone; the trip ends");
+        game.run(native!("CLEAR_FOCUS"), &[]);
+        return;
+    }
+    let loaded = reading(game, &going);
+    let (steps, progress) = going.trip.step(Instant::now(), loaded);
+    run(game, &steps, &going.body);
+    if let Some(line) = line(progress) {
+        tracing::info!("{line}");
+    }
+    if !matches!(progress, Progress::Landed { .. })
+        && let Ok(mut held) = GOING.lock()
+    {
+        *held = Some(going);
+    }
+}

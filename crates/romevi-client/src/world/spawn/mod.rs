@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server orders this game to do with its own player: put them at their spawn
-//! (the order `spawn`, answered with the spawn's token once done), move them (`teleport`),
+//! (the order `spawn`, answered with the spawn's token once done), move them (`teleport`: a far
+//! one in stages, so the ground is loaded before they land),
 //! and, for a resource that names the player where a ped is taken, give them a weapon
 //! (`giveWeapon`) or armour (`armour`). The session thread reads the orders from the server's
 //! push stream; the game's main thread carries them out with the game's natives, once
@@ -19,6 +20,8 @@ mod environment;
 mod orders;
 mod police;
 mod tick;
+mod travel;
+mod trip;
 
 #[cfg(test)]
 mod tests;
