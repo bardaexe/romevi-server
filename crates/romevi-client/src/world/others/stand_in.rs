@@ -64,6 +64,10 @@ pub(super) struct StandIn {
     pub(super) checked: Option<Instant>,
     /// What it was last told, for the check line.
     pub(super) told: &'static str,
+    /// Where the game had its ped this frame (on foot), and whether it was put where its
+    /// player is because it was too far: for the flight recorder.
+    pub(super) actual: Option<[f32; 3]>,
+    pub(super) snapped: bool,
 }
 
 impl StandIn {
@@ -89,6 +93,8 @@ impl StandIn {
             live_since: None,
             checked: None,
             told: "nothing",
+            actual: None,
+            snapped: false,
         }
     }
 

@@ -30,6 +30,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     if crate::net::reconnect::overdue(Instant::now()) {
         crate::platform::fatal::offline(crate::net::reconnect::LOST);
     }
+    crate::frame::clock::tick(image, &view);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
@@ -44,6 +45,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     unsafe { crate::world::tick(image, view.in_world) };
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);
+    crate::world::systems::tick(&game, view.in_world);
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
     // SAFETY: as above.
@@ -85,6 +87,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices.
     crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());
+    // The camera the pages in the world are drawn from.
+    crate::pages::dui::tick(&game);
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
     unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };

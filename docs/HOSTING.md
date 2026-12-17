@@ -13,7 +13,10 @@ Download the server for your system (Windows or Linux) from the Downloads page o
 ROME VI portal (https://portal.romevi.net/downloads) and unpack it. On Linux, run
 `chmod +x romevi-server`. New versions appear there; to update, stop the server, replace
 the `romevi-server` program with the new one and start it again (your `server.cfg`,
-resources and databases stay as they are).
+resources and databases stay as they are), or let the server do it: `set sv_autoupdate on` in
+`server.cfg` installs each newer build at the next start
+(https://docs.romevi.net/owners/updating). The server also comes as a container image,
+`ghcr.io/bardaexe/romevi-server` (https://docs.romevi.net/owners/docker).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
 If a `server.cfg` or `permissions.cfg` is already there, `init` leaves it as it is.
 Create a server on the portal (Servers > New server) and put its license key in

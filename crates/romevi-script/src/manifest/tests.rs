@@ -185,3 +185,29 @@ fn manifests_of_a_folder_of_resources_are_read() {
     println!("{read} manifests read ({pages} with a page)");
     assert!(refused.is_empty(), "{refused:#?}");
 }
+
+#[test]
+fn pages_drawn_into_the_world_are_listed_with_or_without_a_page_over_the_screen() {
+    let manifest = Manifest::parse(
+        b"files { 'ui/*' }\ndui_page 'ui/screen.html'\ndui_pages { 'ui/clock.html', 'ui/screen.html' }\n\
+          ui_sites { 'https://cdn.example.com' }\nscript 'server.lua'",
+    )
+    .unwrap();
+    assert!(manifest.ui_page.is_none());
+    assert_eq!(manifest.dui_pages, ["ui/screen.html", "ui/clock.html"]);
+    // Their files and sites are kept as a page's are.
+    assert_eq!(manifest.ui_files, ["ui/*"]);
+    assert_eq!(manifest.ui_sites, ["https://cdn.example.com"]);
+    assert!(manifest.notes.is_empty(), "{:?}", manifest.notes);
+    let both = Manifest::parse(b"ui_page 'a.html'\ndui_page 'b.html'").unwrap();
+    assert_eq!(both.ui_page.as_deref(), Some("a.html"));
+    assert_eq!(both.dui_pages, ["b.html"]);
+    let error = |text: &str| Manifest::parse(text.as_bytes()).unwrap_err().to_string();
+    assert!(error("dui_page 'https://example.com/a.html'").contains("cannot be drawn"));
+    assert!(error("dui_page '../a.html'").contains("in `dui_page`"));
+    assert!(error("dui_page(5)").contains("ui/screen.html"));
+    let many: Vec<String> = (0..=romevi_session::nui::MAX_DUI_PAGES)
+        .map(|n| format!("'p{n}.html'"))
+        .collect();
+    assert!(error(&format!("dui_pages {{ {} }}", many.join(", "))).contains("at most"));
+}

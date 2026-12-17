@@ -1,6 +1,7 @@
 src/frame/schedule.rs::tick
 frame_view
 Status::Offline
+clock::tick
 local::read
 prompts::ride
 publish
@@ -8,6 +9,7 @@ free_roam
 world::tick
 world::environment
 places::tick
+systems::tick
 natives::tick
 scripts::tick
 census::tick
@@ -19,6 +21,7 @@ others::tick
 body_poses::tick
 indoors::tick
 gameui::tick
+dui::tick
 hits::tick
 hooks::ordered
 fight::tick

@@ -38,8 +38,12 @@ pub(crate) struct Hub {
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
-    /// Every seat needs a live launcher lease. Never turned off once on.
+    /// Every seat needs a live launcher lease. Never turned off once serving (a development
+    /// server is started without it).
     pub(crate) require_launcher: AtomicBool,
+    /// A development server (`development_mode`): on this PC only, unlicensed, and players
+    /// without an account (headless bots) are let in. Set before serving, never turned off.
+    pub(crate) development: AtomicBool,
     /// The launchers' leases.
     pub(crate) launchers: launcher::Registry,
     /// Why a connection's seat was taken, told on its next request.

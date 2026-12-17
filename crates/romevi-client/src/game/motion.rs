@@ -45,10 +45,6 @@ const SPRINT_SPEED: f32 = 3.0;
 const TARGET_RADIUS: f32 = 0.25;
 /// `TASK_GO_STRAIGHT_TO_COORD`'s `timeBeforeTeleport`: never.
 const NEVER_TELEPORT: i32 = -1;
-/// The ground speeds, in m/s, below which a ped stands, walks and runs; it sprints above.
-const STILL_BELOW: f32 = 0.3;
-const WALK_BELOW: f32 = 2.5;
-const RUN_BELOW: f32 = 5.0;
 
 /// What a stand-in is told this frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -166,18 +162,17 @@ pub(crate) fn put(game: &Game, entity: &Value, at: [f32; 3], heading: f32) {
 /// Move a ped this game does not simulate toward `pose` the way a stand-in on foot is moved:
 /// put there when far ([`snap_distance`]), otherwise walked (run, sprint) there with the gait
 /// `pose` has, given a new task at most every [`TASK_EVERY`] (`tasked`: when it last had one),
-/// or, standing, turned smoothly towards its heading. Player stand-ins and
-/// copies of shared peds another game simulates both move this way. What it was told (none
-/// when it keeps its task), for the log.
+/// or, standing, turned smoothly towards its heading. Player stand-ins and copies of shared peds
+/// another game simulates both move this way. Where the game had it and what it was told, for
+/// the log and the flight recorder.
 pub(crate) fn walk(
     game: &Game,
     ped: &Value,
     tasked: &mut Option<Instant>,
     pose: &Transform,
-) -> Option<&'static str> {
-    let current = game
-        .vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])
-        .unwrap_or([f32::MAX; 3]);
+) -> Walked {
+    let read = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)]);
+    let current = read.unwrap_or([f32::MAX; 3]);
     let facing = game.float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(ped));
     let since = tasked.map(|at| at.elapsed());
     let told = plan((current, facing), pose, since);
@@ -231,7 +226,20 @@ pub(crate) fn walk(
             *tasked = Some(Instant::now());
         }
     }
-    told.word()
+    Walked {
+        at: read,
+        told: told.word(),
+        snapped: matches!(told, Move::Snap { .. }),
+    }
+}
+
+/// What [`walk`] did: where the game had the ped before, what it was told (none when it keeps
+/// its task), and whether it was put there because it was too far.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Walked {
+    pub at: Option<[f32; 3]>,
+    pub told: Option<&'static str>,
+    pub snapped: bool,
 }
 
 impl Move {
@@ -249,16 +257,7 @@ impl Move {
 
 /// The gait a ped moving at `velocity` (metres a second) has, by its speed over the ground.
 pub(crate) fn gait_of(velocity: [f32; 3]) -> Gait {
-    let speed = (velocity[0].powi(2) + velocity[1].powi(2)).sqrt();
-    if speed < STILL_BELOW {
-        Gait::Still
-    } else if speed < WALK_BELOW {
-        Gait::Walk
-    } else if speed < RUN_BELOW {
-        Gait::Run
-    } else {
-        Gait::Sprint
-    }
+    Gait::of_velocity(velocity)
 }
 
 /// A shared ped's interpolated place, heading (degrees) and velocity as the pose [`walk`]

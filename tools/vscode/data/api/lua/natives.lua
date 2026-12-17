@@ -15394,10 +15394,12 @@ function Native_Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(toggle) end
 
 ---SET_TIME_SCALE `0xAF7AB7A9697D509F`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Slow time down**
+---A resource may not give `timeScale` less than 1.0: on a server the world keeps one clock, and slow motion in one game would slow the cars and people it runs for every other player.
+---
+---**Put time back at normal speed (a server refuses slow motion, below 1.0)**
 ---```lua
 ---Player.OnSpawned(function(player)
----    player.Native.Misc.SET_TIME_SCALE(0.5)
+---    player.Native.Misc.SET_TIME_SCALE(1.0)
 ---end)
 ---```
 ---@param timeScale number float

@@ -3476,6 +3476,21 @@ function Player_methods:IsConnected() end
 ---@return string[]
 function Player_methods:GetIdentifiers() end
 
+---The round trip to their game, in milliseconds.
+---
+---The server's connection keeps this estimate up to date from its own traffic, so it is never more
+---than a few seconds old. Reading it sends nothing, so a script may read it as often as it likes.
+---
+---**Tell a player their ping**
+---```lua
+---Command.Register('ping', function(player)
+---    if not player then return end
+---    print(player.Name, 'ping:', player:GetPing(), 'ms')
+---end)
+---```
+---@return integer? # Nil once they left, and while their game is reconnecting.
+function Player_methods:GetPing() end
+
 ---Whether they are in `group.admin`.
 ---
 ---**Welcome admins in the console when they join**
@@ -3848,6 +3863,72 @@ function Player_methods:GetTeam() end
 ---@return boolean
 ---@return reason?
 function Player_methods:SetOnFire(owner) end
+
+---Turns one game system or place type on or off in this player's game only.
+---
+---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
+---`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
+---`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
+---set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
+---to the owner's setting. Their game is told at once.
+---
+---A name that is neither is a mistake in the script: the call raises an error that names the
+---closest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types
+---whose places are not open yet) takes the value and changes nothing in the game until it can.
+---
+---What a player was set keeps while their game reconnects and goes when they leave. It belongs to
+---no resource: the last call wins, and a resource that stops does not undo it.
+---
+---**No phone and no weapon wheel until the player spawns**
+---```lua
+---Player.OnJoining(function(player)
+---    player:SetGameSystem('phone', false)
+---    player:SetGameSystem('weapon_wheel', false)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    player:SetGameSystem('phone', nil)
+---    player:SetGameSystem('weapon_wheel', nil)
+---end)
+---```
+---@param name string The setting's name, such as `phone` or `atms`.
+---@param enabled? boolean On or off; nil for the owner's setting.
+---@return boolean
+---@return reason?
+function Player_methods:SetGameSystem(name, enabled) end
+
+---Whether a game system or place type is on in this player's game.
+---
+---What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.
+---
+---**Tell a player whether their phone is on**
+---```lua
+---Command.Register('phone', function(player)
+---    if not player then return end
+---    if player:IsGameSystemEnabled('phone') then
+---        print(player.Name .. ' can use the phone')
+---    else
+---        print(player.Name .. ' has no phone')
+---    end
+---end)
+---```
+---@param name string The setting's name, such as `phone` or `atms`.
+---@return boolean # False once they left.
+function Player_methods:IsGameSystemEnabled(name) end
+
+---Every game system and place type with what this player's game is told.
+---
+---**Print every game system that is off for a player**
+---```lua
+---Command.Register('systems', function(player)
+---    if not player then return end
+---    for name, enabled in pairs(player:GetGameSystems()) do
+---        if not enabled then print(name .. ' is off') end
+---    end
+---end)
+---```
+---@return table<string, boolean>? # On or off by setting name; nil once they left.
+function Player_methods:GetGameSystems() end
 
 ---The cash they carry, as the server keeps it.
 ---

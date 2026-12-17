@@ -7,7 +7,7 @@ use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedRes
 mod files;
 mod index;
 
-use files::{Folders, Source, load_page};
+use files::{Folders, Pages, Source, load_page};
 pub(super) use index::Index;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -101,10 +101,14 @@ pub(super) enum LoadError {
     )]
     PageFileTooBig { path: String, size: usize },
     #[error(
-        "`ui_page` is {page}, which does not exist in {folder}; build the page first if it \
+        "`{key}` is {page}, which does not exist in {folder}; build the page first if it \
          comes from a bundler (npm run build), and name the built index.html"
     )]
-    NoPage { page: String, folder: String },
+    NoPage {
+        key: &'static str,
+        page: String,
+        folder: String,
+    },
     #[error("in `files`, `{0}` matches no file of the resource; the page would miss it")]
     NoMatch(String),
     #[error("its page has {0} files; a page has at most {max}", max = nui::MAX_FILES)]
@@ -385,18 +389,21 @@ fn read_listed(
         }
         files.insert(path.clone(), source.read("files", path)?);
     }
-    let ui = match &manifest.ui_page {
-        Some(page) => {
-            let scripts: BTreeSet<&String> = manifest.scripts.iter().collect();
-            Some(load_page(
-                source,
-                page,
-                &manifest.ui_files,
-                &manifest.ui_sites,
-                &scripts,
-            )?)
-        }
-        None => None,
+    let ui = if manifest.ui_page.is_some() || !manifest.dui_pages.is_empty() {
+        let scripts: BTreeSet<&String> = manifest.scripts.iter().collect();
+        let pages = Pages {
+            page: manifest.ui_page.as_deref(),
+            dui_pages: &manifest.dui_pages,
+        };
+        Some(load_page(
+            source,
+            pages,
+            &manifest.ui_files,
+            &manifest.ui_sites,
+            &scripts,
+        )?)
+    } else {
+        None
     };
     files.insert(manifest::FILE.to_owned(), text);
     for path in &manifest.scripts {
@@ -408,14 +415,20 @@ fn read_listed(
     Ok((files, ui))
 }
 
-/// A resource's version. Players see a resource only through its page, so the page names it.
+/// A resource's version. Players see a resource only through its pages, so the pages name it.
 fn version_of(manifest: &Manifest, ui: Option<&Ui>) -> String {
-    match (&manifest.ui_page, ui) {
-        (Some(page), Some(ui)) => {
-            resource::hash(format!("ui_page {page}\npage {}\n", ui.hash).as_bytes())
-        }
-        _ => resource::hash(b""),
+    let Some(ui) = ui else {
+        return resource::hash(b"");
+    };
+    let mut named = match &manifest.ui_page {
+        Some(page) => format!("ui_page {page}\n"),
+        None => String::new(),
+    };
+    // A resource with only a page over the screen keeps the version it always had.
+    for page in &manifest.dui_pages {
+        named.push_str(&format!("dui_page {page}\n"));
     }
+    resource::hash(format!("{named}page {}\n", ui.hash).as_bytes())
 }
 
 /// Bytes in a MiB, for the sizes a resource's owner is told.

@@ -36,6 +36,10 @@ fn samples() -> Vec<(Order, Event)> {
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
+        systems: BTreeMap::from([
+            ("phone".to_owned(), false),
+            ("weapon_wheel".to_owned(), true),
+        ]),
         body_poses: true,
         body_pose_clips: false,
     };
@@ -58,9 +62,10 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 FEATURES,
                 vec![json!({
-                    "schema": 1, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
+                    "schema": 2, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
                     "places": {"banks": true, "gun_shops": false},
                     "activities": true, "worldEvents": false,
+                    "systems": {"phone": false, "weapon_wheel": true},
                     "bodyPoses": true, "bodyPoseClips": false,
                 })],
             ),
@@ -314,11 +319,16 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
+        // New in protocol 20: no old event carried it; its fields are none.
+        (
+            Order::FlightRecord(FlightRecord {}),
+            old(FLIGHT_RECORD, vec![json!({})]),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 21;
+const VARIANTS: usize = 22;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -344,6 +354,7 @@ fn covered(order: &Order) -> usize {
         Order::Streets(_) => 18,
         Order::StreetAnswer(_) => 19,
         Order::Appearances(_) => 20,
+        Order::FlightRecord(_) => 21,
     }
 }
 

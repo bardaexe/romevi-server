@@ -36,6 +36,8 @@ src/gameui/mod.rs::highlight: _SET_ENTITY_LIST_MENU_HIGHLIGHT/1
 src/gameui/mod.rs::pressed: IS_CONTROL_JUST_PRESSED/2
 src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
 src/net/telemetry/write.rs::batch: RVTM
+src/pages/dui/camera.rs::read: GET_FINAL_RENDERED_CAM_COORD/0 GET_FINAL_RENDERED_CAM_ROT/1 GET_FINAL_RENDERED_CAM_FOV/0
+src/pages/dui/camera.rs::settle: GET_SCREEN_COORD_FROM_WORLD_COORD/1
 src/platform/launcher.rs::from_env: ROMEVI_LAUNCHER_PIPE ROMEVI_LAUNCHER_SECRET
 src/platform/launcher.rs::request: RESPONSE
 src/platform/settings.rs::home: ROMEVI_HOME
@@ -86,10 +88,13 @@ src/world/peds/tick.rs::simulate: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/places/fog.rs::fog_of_war: IS_REVEALED/2 REVEAL/2
 src/world/places/fog.rs::reset_fog: RESET/1
 src/world/places/fog.rs::start_fog: SHOULD_UPDATE/2
+src/world/places/own.rs::tick: _SET_HELD_LOCATION_CATEGORY/2
 src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
 src/world/registry.rs::player_ped: PLAYER_PED_ID
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
-src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/5 SET_MAX_WANTED_LEVEL/1 PLAYER_ID/0 CLEAR_PLAYER_WANTED_LEVEL/1
+src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/5
+src/world/spawn/police.rs::wanted: GET_MAX_WANTED_LEVEL/0 SET_MAX_WANTED_LEVEL/1
+src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 PLAYER_ID/0 CLEAR_PLAYER_WANTED_LEVEL/1
 src/world/spawn/tick.rs::steps: SET_ENTITY_COORDS RESURRECT_PED SET_ENTITY_HEADING SET_PED_ARMOUR
 src/world/spawn/tick.rs::select: SET_CURRENT_PED_WEAPON
 src/world/spawn/tick.rs::tick: PLAYER_PED_ID
@@ -105,11 +110,14 @@ src/world/streets/look.rs::propose: GET_ENTITY_MODEL
 src/world/streets/look.rs::sweep: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
+src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
+src/world/systems/law.rs::calls: _SET_FORCE_SUPPRESS_INCIDENTS _SET_INVESTIGATIONS_SUPPRESSED SET_CREATE_RANDOM_COPS SET_STUNT_JUMPS_CAN_TRIGGER
 src/world/vehicles/body.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_VEHICLE_ENGINE_HEALTH GET_VEHICLE_BODY_HEALTH GET_IS_VEHICLE_ENGINE_RUNNING IS_VEHICLE_SIREN_ON
 src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/flight.rs::observe: GET_ENTITY_COORDS/2
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3

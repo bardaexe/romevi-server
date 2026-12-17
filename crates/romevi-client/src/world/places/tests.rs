@@ -8,21 +8,24 @@ use romevi_game::map::{Applied, Patch};
 use romevi_session::features::Features;
 use serde_json::{Value, json};
 
+use super::categories::{
+    ACTIVITY_LOCATION, ACTIVITY_LOCATIONS, ATMS, BASKETBALL, COLLECTIBLES, Decision, GOVERNED,
+    PHOTO_OPS, REAL_ESTATE, SHOP_TYPES, SHOPS, STUNTS, decide, kept,
+};
 use super::fog::{
     FOG_EVERY, IS_REVEALED, Progress, REVEAL, Reveal, Step, Walk, fog_due, reveal_step,
     revealed_line, walk,
 };
 use super::grid;
-use super::holds::{
-    ATMS, Decision, Found, Holding, REAL_ESTATE, SHOP_TYPES, SHOPS, decide, held_line,
-};
+use super::holds::{Found, Holding, held_line};
+use super::own::{Change, Own, changes, line, set_aside};
 use super::tick::{Done, describe, entry_line, wanted_entry};
 
 fn features(revealed: bool, idle: bool) -> Features {
     Features::parse(&json!({
-        "schema": 1, "revision": 1, "mapRevealed": revealed, "mapIdleEntry": idle,
+        "schema": 2, "revision": 1, "mapRevealed": revealed, "mapIdleEntry": idle,
         "places": {"gun_shops": true, "real_estate": false, "banks": true},
-        "activities": false, "worldEvents": false,
+        "activities": false, "worldEvents": false, "systems": {},
         "bodyPoses": true, "bodyPoseClips": false
     }))
     .unwrap()
@@ -181,8 +184,8 @@ fn places(on: &[&str]) -> Features {
         .map(|name| ((*name).to_owned(), json!(true)))
         .collect();
     Features::parse(&json!({
-        "schema": 1, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": places, "activities": false, "worldEvents": false,
+        "schema": 2, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
+        "places": places, "activities": false, "worldEvents": false, "systems": {},
         "bodyPoses": true, "bodyPoseClips": false
     }))
     .unwrap()
@@ -204,9 +207,10 @@ fn each_category_is_released_unless_its_switch_is_off() {
         decide(SHOPS, &none),
         Decision::Keep("every shop switch off")
     );
-    // Categories with no switch of their own are always released.
+    // Categories with no switch of their own are always released; the stunt jumps' follow a
+    // game system, on by default.
     assert_eq!(decide(0x255E_422A, &none), Decision::Release);
-    assert_eq!(decide(0x84ED_18E1, &none), Decision::Release);
+    assert_eq!(decide(STUNTS, &none), Decision::Release);
     // Any one shop type releases the game's shop category.
     for shop in SHOP_TYPES {
         assert_eq!(decide(SHOPS, &places(&[shop])), Decision::Release, "{shop}");
@@ -284,6 +288,11 @@ fn the_log_line_names_every_switch() {
     assert!(line.contains("places on: banks, gun_shops"), "{line}");
     assert!(line.contains("places off: real_estate"), "{line}");
     assert!(line.contains("activities off") && line.contains("world_events off"));
+    // The defaults turn only these off.
+    assert!(
+        line.ends_with("systems off: character_wheel, police, robberies"),
+        "{line}"
+    );
     let lines = [
         entry_line(Applied::Changed(Patch::Removed)),
         entry_line(Applied::Already(Patch::Game)),
@@ -296,4 +305,159 @@ fn the_log_line_names_every_switch() {
     assert!(lines[2].contains("waits"));
     assert!(lines[3].contains("NOT changed") && lines[3].contains("ABAB"));
     assert!(lines[4].contains("NOT changed"));
+}
+
+/// The server's features with `systems` named and activities as given (no place type on).
+fn systems(activities: bool, systems: &[(&str, bool)]) -> Features {
+    let systems: serde_json::Map<String, Value> = systems
+        .iter()
+        .map(|(name, on)| ((*name).to_owned(), json!(on)))
+        .collect();
+    Features::parse(&json!({
+        "schema": 2, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
+        "places": {}, "activities": activities, "worldEvents": false, "systems": systems,
+        "bodyPoses": true, "bodyPoseClips": false
+    }))
+    .unwrap()
+}
+
+#[test]
+fn every_governed_category_follows_its_switches() {
+    // Each category once, each with a switch and a reason.
+    for (index, governed) in GOVERNED.iter().enumerate() {
+        assert!(!governed.switches.is_empty() && !governed.off.is_empty());
+        assert!(
+            GOVERNED[index + 1..]
+                .iter()
+                .all(|other| other.category != governed.category)
+        );
+    }
+    // The activities govern their locations and the basketball courts.
+    let on = systems(true, &[]);
+    let off = systems(false, &[]);
+    for hash in [ACTIVITY_LOCATIONS, ACTIVITY_LOCATION, BASKETBALL] {
+        assert_eq!(decide(hash, &on), Decision::Release, "{hash:08X}");
+        assert_eq!(
+            decide(hash, &off),
+            Decision::Keep("activities off"),
+            "{hash:08X}"
+        );
+    }
+    // Collectibles, stunt jumps and photo ops follow their game systems.
+    let all_off = systems(
+        true,
+        &[
+            ("collectibles", false),
+            ("stunt_jumps", false),
+            ("photo_ops", false),
+        ],
+    );
+    assert_eq!(
+        decide(COLLECTIBLES, &all_off),
+        Decision::Keep("collectibles off")
+    );
+    assert_eq!(decide(STUNTS, &all_off), Decision::Keep("stunt_jumps off"));
+    assert_eq!(decide(PHOTO_OPS, &all_off), Decision::Keep("photo_ops off"));
+    assert_eq!(decide(COLLECTIBLES, &on), Decision::Release);
+    // The six unnamed ones are never held by the framework.
+    for unnamed in [
+        0x255E_422A,
+        0xC8D9_5C91,
+        0x676E_B230,
+        0x47D1_9306,
+        0xD52D_0355,
+        0x2C71_251F,
+    ] {
+        assert_eq!(decide(unnamed, &off), Decision::Release, "{unnamed:08X}");
+        assert!(!kept(&off).contains(&unnamed));
+    }
+    // With nothing on, the framework holds every governed category.
+    assert_eq!(kept(&all_off).len(), GOVERNED.len() - 3);
+    let nothing = systems(
+        false,
+        &[
+            ("collectibles", false),
+            ("stunt_jumps", false),
+            ("photo_ops", false),
+        ],
+    );
+    assert_eq!(kept(&nothing).len(), GOVERNED.len());
+    // Cash machines not named (off), real estate off, the activities off.
+    let defaults = features(true, false);
+    assert_eq!(
+        kept(&defaults),
+        [
+            ATMS,
+            REAL_ESTATE,
+            ACTIVITY_LOCATIONS,
+            ACTIVITY_LOCATION,
+            BASKETBALL
+        ]
+    );
+}
+
+#[test]
+fn the_framework_holds_once_releases_once_and_holds_again_when_its_entry_is_gone() {
+    let wanted = [ATMS, SHOPS];
+    // Nothing held yet: both held.
+    assert_eq!(
+        changes(&wanted, &Own::new(), None),
+        [Change::Hold(ATMS), Change::Hold(SHOPS)]
+    );
+    // Held at read 3: not again while present, nor before a later read saw it.
+    let own: Own = [(ATMS, 3), (SHOPS, 3)].into();
+    assert!(changes(&wanted, &own, None).is_empty());
+    assert!(changes(&wanted, &own, Some((3, &[]))).is_empty());
+    assert!(changes(&wanted, &own, Some((4, &[ATMS, SHOPS]))).is_empty());
+    // A later read without the framework's entry for one: held again.
+    assert_eq!(
+        changes(&wanted, &own, Some((4, &[SHOPS]))),
+        [Change::HoldAgain(ATMS)]
+    );
+    // A switch on again: released once (it then leaves the own holds).
+    assert_eq!(changes(&[SHOPS], &own, None), [Change::Release(ATMS)]);
+    let after: Own = [(SHOPS, 3)].into();
+    assert!(changes(&[SHOPS], &after, Some((5, &[SHOPS]))).is_empty());
+    // The log names what was done and why.
+    let off = places(&[]);
+    assert_eq!(
+        line(Change::Hold(ATMS), &off),
+        "places: holding atms (1C7A8485) (own): atms off"
+    );
+    assert!(line(Change::HoldAgain(ATMS), &off).contains("was gone; held again"));
+    assert_eq!(
+        line(Change::Release(ATMS), &places(&["atms"])),
+        "places: released atms (1C7A8485) (own): its switch is on"
+    );
+}
+
+#[test]
+fn the_framework_s_holds_are_set_aside_from_the_story_s() {
+    let framework = 7;
+    let mut holders = vec![
+        Holder {
+            thread: 12,
+            category: ATMS,
+        },
+        Holder {
+            thread: framework,
+            category: ATMS,
+        },
+        Holder {
+            thread: framework,
+            category: REAL_ESTATE,
+        },
+    ];
+    let mut held = vec![ATMS, REAL_ESTATE, 0xC8D9_5C91];
+    let ours = set_aside(&mut holders, &mut held, framework);
+    assert_eq!(ours, [ATMS, REAL_ESTATE]);
+    assert_eq!(
+        holders,
+        [Holder {
+            thread: 12,
+            category: ATMS
+        }]
+    );
+    // Real estate only the framework holds: not the story's. Cash machines the story holds too.
+    assert_eq!(held, [ATMS, 0xC8D9_5C91]);
 }

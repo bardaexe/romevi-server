@@ -135,11 +135,13 @@ pub mod state;
 /// Protocol 19 types the server's orders ([`order`]): what went as named events with JSON
 /// arguments (`EVENTS`, `romevi:spawn`, `romevi:damage` and the rest) is the packet `order`
 /// ([`packet::ToClient::Order`]), and the game's answer to a spawn, once `EVENT romevi:spawned`,
-/// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone. Only a
-/// game and a server that are both 19 talk.
-/// Protocol 20: a player's state says whether the player crouches ([`action::CROUCHING`]), as
-/// the player's own game reports it, so the other games show it; a game of 19 would drop it.
-/// Only a game and a server that are both 20 talk.
+/// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone.
+/// Protocol 20 adds the game systems to the order `features` (schema 2,
+/// [`features::Features::systems`]): the phone, the wheels, the law and the rest, each on or off,
+/// as the owner set them or a resource set them for one player; orders of its own (the flight
+/// recorder's, [`order::FlightRecord`], among them); and to a player's state whether the player
+/// crouches ([`action::CROUCHING`]), as the player's own game reports it, so the other games show
+/// it. Only a game and a server that are both 20 talk.
 /// Also 20 (nothing of 20 has shipped): players' body poses ([`body_pose`]) on a datagram lane of
 /// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
 /// played, and the server passes each player's newest on to the games near them, the nearest

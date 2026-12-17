@@ -34,6 +34,10 @@ pub(crate) fn orders() -> Vec<Order> {
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
+        systems: BTreeMap::from([
+            ("phone".to_owned(), false),
+            ("weapon_wheel".to_owned(), true),
+        ]),
         body_poses: true,
         body_pose_clips: false,
     };
@@ -136,5 +140,6 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Appearances(order::Appearances {
             looks: vec![(1_048_580, 0xABCD, None), (1_048_581, 0, Some(4.5))],
         }),
+        Order::FlightRecord(order::FlightRecord {}),
     ]
 }

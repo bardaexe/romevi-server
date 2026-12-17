@@ -48,6 +48,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
             "GET_CLOSEST_VEHICLE could not be repaired (the runtime answered {code}): it can end the game near a vehicle without seats"
         ),
     }
+    // The game's own crash guards and the shared clock's hooks, hooks or not.
+    guard(image);
     // The development probe (never on for players): settled before the start hook is in place.
     configure_probe(image);
     // Free roam refuses the game's later script starts, hooks or not.
@@ -97,6 +99,36 @@ fn install_body_poses(image: &Image) {
             "body poses: the runtime refused {:?}: stand-ins animate themselves",
             report.refused
         );
+    }
+}
+
+/// The game's own crash guards, then the clock's hooks (off until a session shares the clock):
+/// one line each in the log, whether it went in or why not.
+fn guard(image: &Image) {
+    let guards = romevi_game::guards::install(image);
+    for (name, outcome) in &guards {
+        match outcome {
+            romevi_game::guards::Outcome::Skipped(_) => {
+                tracing::warn!("crash guard {name}: {outcome}")
+            }
+            _ => tracing::info!("crash guard {name}: {outcome}"),
+        }
+    }
+    let placed = guards
+        .iter()
+        .filter(|(_, outcome)| !matches!(outcome, romevi_game::guards::Outcome::Skipped(_)))
+        .count();
+    tracing::info!("crash guards: {placed} of {} in", guards.len());
+    for (name, hooked) in romevi_game::clock::install(image) {
+        match hooked {
+            romevi_game::clock::Hooked::In => tracing::info!("clock hook {name}: in"),
+            romevi_game::clock::Hooked::FromBefore => {
+                tracing::info!("clock hook {name}: in from before a reload, used again")
+            }
+            romevi_game::clock::Hooked::Not(why) => tracing::warn!(
+                "clock hook {name}: not in ({why}); the game pauses or slows there on a server too"
+            ),
+        }
     }
 }
 

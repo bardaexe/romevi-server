@@ -14,6 +14,11 @@ sv_hostname "My ROME VI server"
 # one.
 set license_key ""
 
+# A development server for testing on this PC only: no license key (leave license_key out),
+# not listed, the endpoint on 127.0.0.1, and players without an account (romevi-server bot's
+# headless players) may join.
+# set development_mode on
+
 # --- Network ----------------------------------------------------------------------------
 
 # Where players connect: one UDP port carries everything (games, launchers, the server list's
@@ -98,6 +103,24 @@ set world_events off
 set body_poses on
 set body_pose_clips off
 
+# --- Game systems -----------------------------------------------------------------------
+
+# Parts of the game every player has, on or off. A resource can change one for one player
+# (player:SetGameSystem). robberies and money_hud are not yet active.
+set phone on
+set phone_camera on
+set weapon_wheel on
+set character_wheel off
+set emote_wheel on
+set stunt_jumps on
+set collectibles on
+set photo_ops on
+set police_incidents on
+# On: each player's game runs its own police, not shared with the others.
+set police off
+set robberies off
+set money_hud on
+
 # --- Money ------------------------------------------------------------------------------
 
 # The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in
@@ -130,6 +153,17 @@ set interaction_resource_limit 256
 # 90 days; your server never sees it. It needs both your yes here and the player's in their
 # launcher. "off" turns it off for your server.
 set telemetry on
+
+# --- Updates ----------------------------------------------------------------------------
+
+# The server looks for a newer build at start and every six hours. off: it only says so in the
+# log. on: it downloads and checks the build, which takes over at the next start (server.cfg,
+# resources and db are never touched). In Docker, pull the new image instead.
+set sv_autoupdate off
+# Which builds count: release, beta or alpha.
+set sv_updatechannel release
+# on: restart into a downloaded build by itself as soon as no player is on.
+set sv_autoupdate_restart off
 
 # --- Logging ----------------------------------------------------------------------------
 

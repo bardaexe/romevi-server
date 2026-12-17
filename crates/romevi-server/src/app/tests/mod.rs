@@ -4,6 +4,7 @@
 //! The server's tests of the world's rules, over loopback or the hub, one file a feature.
 mod blasts;
 mod body_poses;
+mod bots;
 mod crowd;
 mod fights;
 mod objects;

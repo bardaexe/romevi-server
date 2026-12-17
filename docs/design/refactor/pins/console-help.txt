@@ -13,6 +13,7 @@ Players
   kick <player> [reason...]           Remove a player; they can join again
   ban <player> [reason...]            Remove a player and keep their account out
   unban <account>                     Let a banned account back in
+  flightrecord [player]               Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles
   admins                              Who may run admin commands
   admin <add|remove> <account>        Let a portal account run admin commands, or stop it (until restart)
   money <player> [cash|bank] [set|add|remove] [amount]  A player's cash and bank, or change one
@@ -61,7 +62,7 @@ verbosity [error|warn|info|debug|trace|default] [topic]
   info          and what happens: starts, joins, commands (the default)
   debug         and hooks, heartbeats, settings and resource output in detail
   trace         and every event handed to resources
-  topics: server, portal, player, admin, resource, script, hook, event, command, setting, money
+  topics: server, portal, update, player, admin, resource, script, hook, event, command, setting, money
 
 # help clear
 clear
@@ -96,6 +97,11 @@ ban <player> [reason...]
 unban <account>
   Let a banned account back in
   account       The account number the ban printed
+
+# help flightrecord
+flightrecord [player]
+  Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles
+  player        The player's id (players lists them); none for everyone
 
 # help admins
 admins
@@ -215,6 +221,7 @@ players | Players | who | here
 kick | Players |  | forwarded
 ban | Players |  | forwarded
 unban | Players |  | forwarded
+flightrecord | Players |  | here
 admins | Players |  | here
 admin | Players |  | here
 money | Players |  | here

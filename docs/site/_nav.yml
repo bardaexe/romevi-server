@@ -11,6 +11,7 @@
       pages:
         - owners/index.md
         - owners/install.md
+        - owners/docker.md
     - title: Configuration
       pages:
         - owners/server-cfg.md
@@ -22,6 +23,7 @@
         - owners/moderation.md
         - owners/updating.md
         - owners/troubleshooting.md
+        - owners/testing-with-bots.md
 
 - title: Script developers
   audience: developers
@@ -47,6 +49,7 @@
         - developers/in-game-functions.md
         - developers/natives.md
         - developers/pages.md
+        - developers/world-pages.md
     - title: The shared world
       pages:
         - developers/players.md
@@ -56,6 +59,7 @@
         - developers/vehicles.md
         - developers/peds-and-objects.md
         - developers/interactions-and-menus.md
+        - developers/game-systems.md
         - developers/explosions-and-fire.md
         - developers/streets.md
         - developers/routing-buckets.md

@@ -8,5 +8,7 @@ exempt = [
     "crates/romevi-game/src/callhook.rs",
     "crates/romevi-game/src/prompts.rs",
     "crates/romevi-game/src/ui/**",
+    "crates/romevi-game/src/guards/**",
+    "crates/romevi-game/src/clock/**",
     "crates/romevi-game/src/pose/**",
 ]

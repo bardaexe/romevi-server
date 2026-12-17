@@ -21,6 +21,7 @@ Settings {
     ),
     blocked_names: [],
     license_key: None,
+    development: false,
     permissions: Permissions {
         aces: {
             Ace {
@@ -178,6 +179,54 @@ Settings {
             "off",
         ),
         (
+            "phone",
+            "on",
+        ),
+        (
+            "phone_camera",
+            "on",
+        ),
+        (
+            "weapon_wheel",
+            "on",
+        ),
+        (
+            "character_wheel",
+            "off",
+        ),
+        (
+            "emote_wheel",
+            "on",
+        ),
+        (
+            "stunt_jumps",
+            "on",
+        ),
+        (
+            "collectibles",
+            "on",
+        ),
+        (
+            "photo_ops",
+            "on",
+        ),
+        (
+            "police_incidents",
+            "on",
+        ),
+        (
+            "police",
+            "off",
+        ),
+        (
+            "robberies",
+            "off",
+        ),
+        (
+            "money_hud",
+            "on",
+        ),
+        (
             "money_start_cash",
             "0",
         ),
@@ -208,6 +257,18 @@ Settings {
         (
             "telemetry",
             "on",
+        ),
+        (
+            "sv_autoupdate",
+            "off",
+        ),
+        (
+            "sv_updatechannel",
+            "release",
+        ),
+        (
+            "sv_autoupdate_restart",
+            "off",
         ),
     ],
 }

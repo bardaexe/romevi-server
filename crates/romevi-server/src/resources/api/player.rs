@@ -53,6 +53,9 @@ mod seat_tests;
 mod server_tests;
 #[cfg(test)]
 mod start_tests;
+mod systems;
+#[cfg(test)]
+mod systems_tests;
 #[cfg(test)]
 mod tests;
 
@@ -208,7 +211,9 @@ fn primitives(
     kit_primitives(lua, &primitives, players)?;
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
+    round_trip(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
+    systems::systems(lua, &primitives, world.as_ref())?;
     let server = world.clone();
     primitives.set(
         "setPlayerHealth",
@@ -316,6 +321,32 @@ fn kit_primitives(
             book.kits.entry(player).or_default().armour = armour;
             book.order(player, Order::Armour(Armour { amount: armour }));
             Ok(())
+        })?,
+    )?;
+    Ok(())
+}
+
+/// `playerPing(id)`, for `player:GetPing`: the round trip to the player's game in whole
+/// milliseconds, as their connection estimates it, or nil when no connection holds their seat.
+fn round_trip(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    world: Option<&Weak<crate::app::Hub>>,
+) -> mlua::Result<()> {
+    let Some(world) = world else {
+        return Ok(());
+    };
+    let hub = world.clone();
+    primitives.set(
+        "playerPing",
+        lua.create_function(move |_, id: i64| {
+            let player = Some(player_id(id))
+                .filter(|id| *id != 0)
+                .map(romevi_session::PlayerId::new);
+            let round_trip = player
+                .zip(hub.upgrade())
+                .and_then(|(player, shared)| shared.player_round_trip(player));
+            Ok(round_trip.map(|took| u64::try_from(took.as_millis()).unwrap_or(u64::MAX)))
         })?,
     )?;
     Ok(())

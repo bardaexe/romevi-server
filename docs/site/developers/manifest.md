@@ -38,10 +38,11 @@ script 'server.lua'
 | Key | Takes | What it does |
 | --- | --- | --- |
 | [`scripts`](ref:manifest/scripts) / `script` | A list of paths | The resource's Lua scripts, run on the server in this order when it starts. [`require`](ref:global/require) finds these and only these. |
-| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.lua`, `.json` and `.txt` only. With `ui_page`: the page's files, of any kind. |
+| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.lua`, `.json` and `.txt` only. With `ui_page` or `dui_pages`: the pages' files, of any kind. |
 | [`dependencies`](ref:manifest/dependencies) / `dependency` | A list of resource names | Resources that must start first, each exactly once. One that fails keeps this one from starting. |
 | [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
-| [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the page may reach. None by default. |
+| [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
+| [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the pages may reach. None by default. |
 | [`description`](ref:manifest/description) | Text | What the resource is, for people: the console's `resources` shows it. |
 | [`author`](ref:manifest/author) | Text | Who made it. |
 | [`version`](ref:manifest/version) | Text | Its version. |
@@ -102,7 +103,11 @@ shows through.
 name, with a port if it is not 443; `https://*.example.com` is example.com and every name under
 it. No path, no `http://`, no address in digits, nothing on the player's own network. A request
 anywhere else fails as if the site were down. A page reaches at most 32 sites. Without
-`ui_page`, `ui_sites` does nothing and the console says so.
+`ui_page` or `dui_pages`, `ui_sites` does nothing and the console says so.
+
+`dui_pages` names the HTML files of the resource an in-game function may draw into the world
+with `Dui.Create`, up to 32; like `ui_page`, they cannot be web addresses and need not be listed
+in `files` again. See [Pages in the world](world-pages.md).
 
 ## Paths and names
 

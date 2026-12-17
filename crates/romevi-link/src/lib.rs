@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A game's link to one server: the QUIC connection ([`Connection`]), its control, push and
-//! files streams, the datagram lane, and the in-memory pipe the tests use in place of a stream.
+//! files streams, the datagram lane, the in-memory pipe the tests use in place of a stream, and
+//! a headless player that uses all of it ([`headless`]).
 //!
 //! What travels on the link (frames, packets, deltas, and what each means) is
 //! `romevi-session`'s; this crate only carries it. A page host reads pages through the session
@@ -17,6 +18,7 @@ mod connection;
 pub mod discovery;
 pub mod error;
 mod files;
+pub mod headless;
 mod inspect;
 pub mod memory;
 pub mod nui_cache;

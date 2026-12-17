@@ -3,7 +3,9 @@
 
 //! Pins of the shared memory's layout (refactor stage S0): the game and the host each map it
 //! and must agree on every byte. A change here needs a new `MAGIC`, so that a host and a game of
-//! different layouts refuse each other.
+//! different layouts refuse each other. The size at the header's end (`limit_width`,
+//! `limit_height`, for a view's memory) came without one: every field before it is where it
+//! was, and memory made without it reads 0 there, the full size.
 
 use super::{CAPACITY, HEADER, Header, MAGIC, MAX_HEIGHT, MAX_WIDTH, SIZE, SLOTS, Slot};
 use std::mem::{align_of, offset_of, size_of};
@@ -26,9 +28,11 @@ fn the_header_and_its_slots_keep_their_layout() {
     assert_eq!(offset_of!(Slot, _spare), 12);
     assert_eq!(offset_of!(Slot, sequence), 16);
 
-    assert_eq!(size_of::<Header>(), 80);
+    assert_eq!(size_of::<Header>(), 88);
     assert_eq!(align_of::<Header>(), 8);
     assert_eq!(offset_of!(Header, magic), 0);
     assert_eq!(offset_of!(Header, latest), 4);
     assert_eq!(offset_of!(Header, slots), 8);
+    assert_eq!(offset_of!(Header, limit_width), 80);
+    assert_eq!(offset_of!(Header, limit_height), 84);
 }

@@ -34,5 +34,6 @@ pub mod portal;
 #[doc(hidden)]
 pub mod reference;
 pub mod store;
+pub mod update;
 mod world;
 pub use app::server::{Closer, Server, ServerOptions};

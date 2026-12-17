@@ -292,6 +292,20 @@ Command.Register('alone', function(player)
 end)
 ```
 
+## Ping
+
+[`player:GetPing()`](ref:method/Player:GetPing) is the round trip to their game in milliseconds,
+as the server's connection to it measures it from its own traffic. Reading it sends nothing, so a
+script may read it as often as it likes. It is nil once they left and while their game is
+reconnecting.
+
+```lua
+Command.Register('ping', function(player)
+    if not player then return end
+    print(player.Name, 'ping:', player:GetPing(), 'ms')
+end)
+```
+
 ## Identifiers and permissions
 
 [`player:GetIdentifiers()`](ref:method/Player:GetIdentifiers) gives their identifiers, the account
@@ -359,6 +373,9 @@ player blamed for the damage. It returns `false` and [`'not-spawned'`](ref:reaso
   disables game controls there until the task is cancelled: [In-game functions](in-game-functions.md).
 - [`player:GetProfile(fields)`](ref:method/Player:GetProfile) asks the portal for fields of their
   ROME VI profile, which the player decides to share or not: [Player profiles](player-profiles.md).
+- [`player:SetGameSystem(name, enabled?)`](ref:method/Player:SetGameSystem) turns a part of the
+  game (the phone, a wheel, the police, a kind of place's icons) on or off in their game alone:
+  [Game systems per player](game-systems.md).
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate

@@ -398,6 +398,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `GetPlayerIdentifier` | S | removed | `player.Account` is the portal account; `player:GetIdentifiers()` the list. |
 | `GetPlayerIdentifiers` | S | `player:GetIdentifiers()` |  |
 | `GetPlayerName` | S | `player.Name` |  |
+| `GetPlayerPing` | S | `player:GetPing()` | Nil, not 0, for a player who is not here. |
 | `GetPlayerPed` | S | removed | Pass the `Player` wherever an entity is wanted: natives and ped orders take it. |
 | `GetPlayers` | S | `Player.All()` | Objects, not ids. |
 | `IsAceAllowed` | S | `Resource.IsAllowed(object)` |  |
@@ -729,6 +730,7 @@ A player connected to the server. Server scripts only.
 | Method | Returns | Meaning |
 | --- | --- | --- |
 | `player:IsConnected()` | `boolean` | Whether they are still here. |
+| `player:GetPing()` | `integer?` | The round trip to their game in milliseconds, as the connection measures it. |
 | `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
 | `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
 | `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |
@@ -754,6 +756,9 @@ A player connected to the server. Server scripts only.
 | `player:SetBank(amount)`, `player:AddBank(amount)`, `player:RemoveBank(amount)` | `boolean, reason?` | The same for the bank. **New.** |
 | `player:Deposit(amount)`, `player:Withdraw(amount)` | `boolean, reason?` | Cash to bank and back, both balances in one change. `invalid`, `not-enough`, `limit`, `gone`, `no-account`. **New.** |
 | `player:SetOnFire(owner?)` | `boolean, reason?` | Sets them alight; `owner` is the player blamed. |
+| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.cfg` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only; nil gives it back to the owner's setting. Kept with the seat, gone when they leave; the last call wins. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
+| `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: the override, else the owner's setting. **New.** |
+| `player:GetGameSystems()` | `table?` | Every game system and place type with its value for this player; nil once they left. **New.** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
 | `player:GetVehicle()` | `Vehicle?` | The vehicle they sit in. |

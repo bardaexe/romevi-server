@@ -204,6 +204,13 @@ pub(super) fn turn(
         tracing::info!("in routing bucket {to} now");
         crate::world::moved();
     }
+    // The server's console asked for the flight recorder: written off this thread.
+    if orders
+        .iter()
+        .any(|order| matches!(order, Order::FlightRecord(_)))
+    {
+        crate::platform::recorder::write_in_background(crate::platform::recorder::Reason::Asked);
+    }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
     crate::world::features(orders);
     crate::world::orders(orders);

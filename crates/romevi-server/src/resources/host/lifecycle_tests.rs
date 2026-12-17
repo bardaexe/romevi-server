@@ -337,3 +337,33 @@ fn only_what_the_start_list_names_starts() {
     assert_eq!(host.running_names(), ["base", "consumer"]);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }
+
+/// A resource with only pages drawn into the world has a page bundle without a page over the
+/// screen, a version that names them, and a page that is not there refused by its key.
+#[test]
+fn a_resource_with_only_pages_for_the_world_offers_them_to_the_games() {
+    let fixture = Fixture::new();
+    fixture.resource("signs", "script 'server.lua'\ndui_page 'ui/clock.html'", "");
+    std::fs::create_dir_all(fixture.0.join("signs/ui")).unwrap();
+    std::fs::write(fixture.0.join("signs/ui/clock.html"), "<!doctype html>").unwrap();
+    fixture.resource(
+        "missing",
+        "script 'server.lua'\ndui_page 'ui/none.html'",
+        "",
+    );
+    let mut host = fixture.host(&["signs", "missing"]);
+    assert_eq!(host.runtime.names(), ["signs"]);
+    let failed = &host
+        .failed
+        .iter()
+        .find(|(name, _)| name == "missing")
+        .unwrap()
+        .1;
+    assert!(failed.contains("`dui_pages` is ui/none.html"), "{failed}");
+    let ui = host.bundles[0].ui.as_ref().unwrap();
+    assert!(ui.index.page.is_none());
+    assert_eq!(ui.index.dui_pages, ["ui/clock.html"]);
+    assert!(host.frame("UI signs").unwrap().starts_with("UI "));
+    // `Nui.Send` and the like are for a page over the screen: this resource has none.
+    assert!(!host.has_page("signs", "Nui.Send"));
+}

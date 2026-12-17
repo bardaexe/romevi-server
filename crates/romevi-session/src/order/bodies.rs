@@ -224,6 +224,12 @@ pub struct StreetAnswer {
     pub refused: Vec<(u32, u32)>,
 }
 
+/// Write the flight recorder now: the last 90 seconds of where this game put the copies of
+/// other players and of vehicles against where they should be, as a file in the framework's
+/// log folder. Asked from the server's console (`flightrecord`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlightRecord {}
+
 /// How the streets' own asked about look: `(entity, outfit, dirt)`, 0 an outfit not known and
 /// none a dirt not known.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -18,9 +18,9 @@ see = ["ref:global/require"]
 name = "files"
 aliases = ["file"]
 takes = "list"
-summary = "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind."
+summary = "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind."
 description = """
-With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and
+With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and
 the page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts
 and the manifest are never sent, whatever a pattern matches.
 """
@@ -44,10 +44,23 @@ example = "ui_page 'ui/index.html'"
 see = ["ref:function/Nui.Send", "ref:hook/Nui.OnCallback", "ref:manifest/ui_sites"]
 
 [[manifest]]
+name = "dui_pages"
+aliases = ["dui_page"]
+takes = "list"
+summary = "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen."
+description = """
+Only the pages named here can be shown with `Dui.Create`; a resource may name up to 32. They
+need not be listed in `files` again, and they share `files` and `ui_sites` with `ui_page`: a
+resource can have both, or only these. Each page drawn knows its number as `Nui.dui`.
+"""
+example = "dui_page 'ui/clock.html'"
+see = ["ref:function/Dui.Create", "ref:manifest/ui_page"]
+
+[[manifest]]
 name = "ui_sites"
 aliases = ["ui_site"]
 takes = "list"
-summary = "The sites on the web the page may reach; none by default."
+summary = "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default."
 description = """
 Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is
 example.com and every name under it. No path, no `http://`, no address in digits, nothing on the

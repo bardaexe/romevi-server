@@ -146,10 +146,24 @@ example = 'sets tags "roleplay"'
 
 [[setting]]
 name = "license_key"
-summary = "The server's key from the portal (Servers › New server): a server does not start without one."
+summary = "The server's key from the portal (Servers › New server): a server does not start without one, unless it is a development server (`development_mode`)."
 description = "One key runs one server at a time. Changing it needs a restart."
 takes = "`romevi_sk_...`, up to 96 characters; empty for none yet"
 example = "romevi_sk_..."
+
+[[setting]]
+name = "development_mode"
+summary = "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join."
+description = """
+Off by default. With it on, server.cfg must not set `license_key` (the server refuses to start
+with both) and the server listens on this PC only (`endpoint_add_udp "127.0.0.1:46060"`; another
+address refuses to start). Players from the launcher still sign in with their account as on any
+server; no launcher lease is asked for. Permissions come from permissions.cfg alone: there is no
+owner from the portal. Changing it needs a restart.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
 
 [[setting]]
 name = "world_weather"
@@ -368,42 +382,42 @@ example = "on"
 
 [[setting]]
 name = "gun_shops"
-summary = "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
 name = "clothing_shops"
-summary = "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
 name = "barbers"
-summary = "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Barbers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
 name = "tattoo_shops"
-summary = "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
 name = "pawn_shops"
-summary = "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
 name = "jewelry_stores"
-summary = "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Jewellers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
 name = "convenience_stores"
-summary = "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Convenience stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
 name = "liquor_stores"
-summary = "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
@@ -418,7 +432,7 @@ example = "off"
 
 [[setting]]
 name = "mod_shops"
-summary = "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Car and bike mod shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
@@ -448,7 +462,7 @@ example = "off"
 
 [[setting]]
 name = "atms"
-summary = "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Cash machines in every player's game: off, no blip and nothing happens there. Off takes their icons off the map; the rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
 
 [[setting]]
@@ -463,12 +477,12 @@ example = "off"
 
 [[setting]]
 name = "real_estate"
-summary = "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active."
+summary = "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Off takes their icons off the map; buying is not yet active."
 example = "on"
 
 [[setting]]
 name = "activities"
-summary = "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active."
+summary = "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default, which also takes their icons (and the basketball courts') off the map. The activities themselves are not yet active."
 example = "on"
 
 [[setting]]
@@ -489,6 +503,69 @@ summary = "With the body poses, the clips each player's body plays, played on th
 description = "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing."
 example = "on"
 see = ["ref:setting/body_poses"]
+
+[[setting]]
+name = "phone"
+summary = "The game's phone in every player's game. Off: the phone key does nothing, so the phone cannot be taken out."
+description = "A phone already in the player's hand when you turn it off stays out until they put it away. A resource can turn it off or on for one player with `player:SetGameSystem('phone', false)`."
+example = "off"
+
+[[setting]]
+name = "phone_camera"
+summary = "The phone's camera in every player's game. Off: the camera key of the phone does nothing."
+example = "off"
+
+[[setting]]
+name = "weapon_wheel"
+summary = "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays."
+example = "off"
+
+[[setting]]
+name = "character_wheel"
+summary = "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server."
+example = "on"
+
+[[setting]]
+name = "emote_wheel"
+summary = "The emote wheel in every player's game. Off: the key that opens it does nothing."
+example = "off"
+
+[[setting]]
+name = "stunt_jumps"
+summary = "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map."
+example = "off"
+
+[[setting]]
+name = "collectibles"
+summary = "The collectibles' icons on every player's map. Off: their icons leave the map."
+example = "off"
+
+[[setting]]
+name = "photo_ops"
+summary = "The photo spots' icons on every player's map. Off: their icons leave the map."
+example = "off"
+
+[[setting]]
+name = "police_incidents"
+summary = "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none."
+description = "Each game is told on its own, and the streets are shared: what one game's police do is not shared with the others either way."
+example = "off"
+
+[[setting]]
+name = "police"
+summary = "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players."
+description = "With police off, resources decide what a crime costs (money, a team, a respawn). On gives each game the game's own wanted level and chases; other players do not see that player's police and the server does not know their wanted level."
+example = "on"
+
+[[setting]]
+name = "robberies"
+summary = "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update."
+example = "on"
+
+[[setting]]
+name = "money_hud"
+summary = "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update."
+example = "off"
 
 [[setting]]
 name = "money_start_cash"
@@ -521,3 +598,43 @@ name = "interaction_resource_limit"
 summary = "How many interactions (`Interaction`) one resource may have at once."
 example = "256"
 see = ["ref:class/Interaction"]
+
+[[setting]]
+name = "sv_autoupdate"
+summary = "Whether the server installs newer builds of its channel by itself."
+description = """
+Off (the default): the server looks for a newer build at start and every six hours, and only
+says so in its log. On: it also downloads a newer build, checks it against the SHA-256 the
+portal lists and against the package's own list of files, and keeps it ready in the `updates`
+folder beside the program; the next start puts it in place before anything else runs. The
+program and the files that ship with it are replaced, the old ones kept in `updates/previous`;
+`server.cfg`, `permissions.cfg`, `resources` and `db` are never touched. Read at start. In the
+container image the server only says a new build is out: pull the new image instead.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_updatechannel", "ref:setting/sv_autoupdate_restart"]
+
+[[setting]]
+name = "sv_updatechannel"
+summary = "The channel whose builds the server looks for and installs."
+description = "Read at start. Dev builds are the ROME VI team's and cannot be followed."
+takes = "`release`, `beta` or `alpha`"
+default = "release"
+example = "beta"
+see = ["ref:setting/sv_autoupdate"]
+
+[[setting]]
+name = "sv_autoupdate_restart"
+summary = "Whether the server restarts into a build it installed as soon as no player is on."
+description = """
+Off (the default): an installed build takes over at the next start. On: once a newer build is
+ready and no player is on, the server stops as `quit` does (its resources stop, its license is
+released) and starts again on the new build. It never restarts while a player is on. Needs
+`set sv_autoupdate on`. Read at start.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_autoupdate"]

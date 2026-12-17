@@ -83,6 +83,9 @@ fn domain_classes(out: &mut String, domain: &str, callable: &[&Native]) {
             "---{} `{}`. Name known: {}. [Reference]({})",
             native.name, native.hash, native.confidence, native.docs_page
         );
+        if let Some(limit) = &native.limit {
+            let _ = writeln!(out, "---\n---{}", one_line(limit));
+        }
         for example in &native.examples {
             let _ = writeln!(out, "---\n---**{}**\n---```lua", one_line(&example.title));
             comment(out, &example.lua);

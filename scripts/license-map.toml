@@ -32,6 +32,9 @@ match = [
     # MIT recipes), until it moves into a GPL crate of its own beside romevi-prompts.
     "crates/romevi-game/src/ui/**",
     "crates/romevi-client/src/gameui/mod.rs",
+    # The game's crash guards and the shared clock's hooks: ported from FasterMP.
+    "crates/romevi-game/src/guards/**",
+    "crates/romevi-game/src/clock/**",
     # Other players' bodies as their games drew them: the skeleton, the hooks and the clips,
     # ported from FasterMP.
     "crates/romevi-game/src/pose/**",
