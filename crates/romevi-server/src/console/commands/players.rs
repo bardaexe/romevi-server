@@ -8,6 +8,7 @@ use crate::{
     config::{Command, Param, Runs, Table, When},
 };
 use romevi_script::{ParamKind, ace};
+use romevi_session::PlayerId;
 use std::sync::atomic::Ordering;
 
 /// Where `help` lists these.
@@ -84,6 +85,20 @@ pub(super) const TABLE: Table = Table {
             )],
             when: When::Console,
             runs: Runs::Resources,
+        },
+        Command {
+            name: "flightrecord",
+            aliases: &[],
+            group: GROUP,
+            help: "Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles",
+            params: &[Param::new(
+                "player",
+                ParamKind::Player,
+                true,
+                "The player's id (players lists them); none for everyone",
+            )],
+            when: When::Console,
+            runs: Runs::Here,
         },
         Command {
             name: "admins",
@@ -173,6 +188,29 @@ pub(super) fn players(shared: &Hub) {
             "  {:>ID_COLUMN$}  {name:<NAME_COLUMN$}{admin}{state}{bucket}{account}",
             id.get()
         ));
+    }
+}
+
+/// `flightrecord [player]`: the order to write the flight recorder, to one game or to all.
+pub(super) fn flight_record(shared: &Hub, player: Option<&str>) {
+    match player {
+        None => {
+            shared.ask_flight_record(None);
+            done("every game was asked to write its flight recorder (framework.log says where)");
+        }
+        Some(word) => {
+            let Some(id) = word.parse::<u64>().ok().map(PlayerId::new) else {
+                fail("a player's id is a number (players lists them)");
+                return;
+            };
+            if !shared.ask_flight_record(Some(id)) {
+                fail(&format!("no player {word} is on the server"));
+                return;
+            }
+            done(&format!(
+                "player {word}'s game was asked to write its flight recorder (its framework.log says where)"
+            ));
+        }
     }
 }
 

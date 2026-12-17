@@ -133,9 +133,10 @@ pub mod state;
 /// Protocol 19 types the server's orders ([`order`]): what went as named events with JSON
 /// arguments (`EVENTS`, `romevi:spawn`, `romevi:damage` and the rest) is the packet `order`
 /// ([`packet::ToClient::Order`]), and the game's answer to a spawn, once `EVENT romevi:spawned`,
-/// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone. Only a
-/// game and a server that are both 19 talk.
-pub const VERSION: &str = "19";
+/// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone.
+/// Protocol 20 adds orders of its own (the flight recorder's, [`order::FlightRecord`], among
+/// them). Only a game and a server that are both 20 talk.
+pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

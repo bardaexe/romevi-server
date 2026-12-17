@@ -311,11 +311,16 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
+        // New in protocol 20: no old event carried it; its fields are none.
+        (
+            Order::FlightRecord(FlightRecord {}),
+            old(FLIGHT_RECORD, vec![json!({})]),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 21;
+const VARIANTS: usize = 22;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -341,6 +346,7 @@ fn covered(order: &Order) -> usize {
         Order::Streets(_) => 18,
         Order::StreetAnswer(_) => 19,
         Order::Appearances(_) => 20,
+        Order::FlightRecord(_) => 21,
     }
 }
 

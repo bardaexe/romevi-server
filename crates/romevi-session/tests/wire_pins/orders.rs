@@ -134,5 +134,6 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Appearances(order::Appearances {
             looks: vec![(1_048_580, 0xABCD, None), (1_048_581, 0, Some(4.5))],
         }),
+        Order::FlightRecord(order::FlightRecord {}),
     ]
 }
