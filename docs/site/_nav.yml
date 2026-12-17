@@ -47,6 +47,7 @@
         - developers/in-game-functions.md
         - developers/natives.md
         - developers/pages.md
+        - developers/world-pages.md
     - title: The shared world
       pages:
         - developers/players.md
