@@ -35,6 +35,7 @@ ROME VI is under which license is on [Licenses](licenses.md).
 | [XEL](https://github.com/xel-framework/xel), by Xeltax | The character screen: its page, its catalogue of faces, hair and clothes, and the pictures of them | LGPL 3.0 or later |
 | [SixM](https://github.com/traidy2222/sixm), by traidy2222 | How the game puts clothes on a person and takes them off, and the queue that paces it | GPL 3.0 or later |
 | [GotTwoApples](https://github.com/TideOPL/GotTwoApples), by TideOPL | Parts of that clothes code, by way of SixM | GPL 3.0 or later |
+| [ExtendedShops](https://github.com/iMex6K/ExtendedShops), by iMex6K | Every style on every body in the character screen: the list of the game's styles, how a street person's styles are brought in, and fitting a style to the other body | GPL 3.0 |
 | [Kerosene](https://github.com/ACDevkit/Kerosene), by ACDevkit and contributors | Where the game keeps a piece's kind and how it takes clothes off, by way of SixM; the keys of the two body models, by way of XEL | MIT |
 | [Barlow](https://github.com/jpt/barlow), by The Barlow Project Authors | The character screen's font, Barlow Condensed | SIL Open Font License 1.1 |
 
