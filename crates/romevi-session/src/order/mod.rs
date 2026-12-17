@@ -13,14 +13,16 @@
 //! What the server tells the resources' hooks is no order: those stay the server's own events.
 
 mod bodies;
+pub mod marks;
 #[cfg(test)]
 mod tests;
 
 pub use bodies::{
     Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire, GiveWeapon,
     LookPreview, Looks, Pickup, Projectile, Proposal, Refused, Relationships, Seat, SeatOrder,
-    Spawn, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport,
+    Spawn, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport, VehicleLooks,
 };
+pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 
 use crate::features::Features;
 use crate::shared_world::Environment;
@@ -80,6 +82,21 @@ pub enum Order {
     LookPreview(LookPreview),
     /// What players are drawn as: all of them when the push stream opens, one when it changes.
     Looks(Looks),
+    /// Make or replace these blips (protocol 20).
+    BlipPut(BlipPut),
+    /// Where these following blips' targets are.
+    BlipMove(BlipMove),
+    /// Remove these blips.
+    BlipDrop(BlipDrop),
+    /// Make or replace these markers.
+    MarkerPut(MarkerPut),
+    /// Remove these markers.
+    MarkerDrop(MarkerDrop),
+    /// Remove a resource's blips and markers, or every one.
+    MarksClear(MarksClear),
+    /// What shared vehicles look like: all of them when the push stream opens, one when it
+    /// changes or goes.
+    VehicleLooks(VehicleLooks),
 }
 
 /// [`Order::World`]'s name.
@@ -130,9 +147,23 @@ pub const LOOK: &str = "look";
 pub const LOOK_PREVIEW: &str = "lookPreview";
 /// [`Order::Looks`]'s name.
 pub const LOOKS: &str = "looks";
+/// [`Order::BlipPut`]'s name.
+pub const BLIP_PUT: &str = "blipPut";
+/// [`Order::BlipMove`]'s name.
+pub const BLIP_MOVE: &str = "blipMove";
+/// [`Order::BlipDrop`]'s name.
+pub const BLIP_DROP: &str = "blipDrop";
+/// [`Order::MarkerPut`]'s name.
+pub const MARKER_PUT: &str = "markerPut";
+/// [`Order::MarkerDrop`]'s name.
+pub const MARKER_DROP: &str = "markerDrop";
+/// [`Order::MarksClear`]'s name.
+pub const MARKS_CLEAR: &str = "marksClear";
+/// [`Order::VehicleLooks`]'s name.
+pub const VEHICLE_LOOKS: &str = "vehicleLooks";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 24] = [
+pub const NAMES: [&str; 31] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -157,6 +188,13 @@ pub const NAMES: [&str; 24] = [
     LOOK,
     LOOK_PREVIEW,
     LOOKS,
+    BLIP_PUT,
+    BLIP_MOVE,
+    BLIP_DROP,
+    MARKER_PUT,
+    MARKER_DROP,
+    MARKS_CLEAR,
+    VEHICLE_LOOKS,
 ];
 
 impl Order {
@@ -187,6 +225,13 @@ impl Order {
             Self::Look(_) => LOOK,
             Self::LookPreview(_) => LOOK_PREVIEW,
             Self::Looks(_) => LOOKS,
+            Self::BlipPut(_) => BLIP_PUT,
+            Self::BlipMove(_) => BLIP_MOVE,
+            Self::BlipDrop(_) => BLIP_DROP,
+            Self::MarkerPut(_) => MARKER_PUT,
+            Self::MarkerDrop(_) => MARKER_DROP,
+            Self::MarksClear(_) => MARKS_CLEAR,
+            Self::VehicleLooks(_) => VEHICLE_LOOKS,
         }
     }
 }

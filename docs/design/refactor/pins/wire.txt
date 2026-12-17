@@ -40,6 +40,13 @@ packet.to_client.order.appearances	{"t":"order","order":"appearances","looks":[[
 packet.to_client.order.look	{"t":"order","order":"look","model":17768638858977015841,"pieces":[3909846758,2522272380],"token":7}
 packet.to_client.order.lookPreview	{"t":"order","order":"lookPreview","model":17837545762289141643,"pieces":[2612171444],"position":[1.0,-2.5,30.25],"heading":1.5,"token":8}
 packet.to_client.order.looks	{"t":"order","order":"looks","looks":[[1,17768638858977015841,[3909846758]],[2,0,[]]]}
+packet.to_client.order.blipPut	{"t":"order","order":"blipPut","resource":"shops","blips":[{"id":12,"position":[1.0,-2.5,30.25],"sprite":3014205037,"scale":1.5,"radius":40.0,"player":null,"entity":1048576,"flashing":false}]}
+packet.to_client.order.blipMove	{"t":"order","order":"blipMove","blips":[[12,[3.0,4.0,5.0]]]}
+packet.to_client.order.blipDrop	{"t":"order","order":"blipDrop","ids":[12,13]}
+packet.to_client.order.markerPut	{"t":"order","order":"markerPut","resource":"shops","markers":[{"id":4,"shape":1,"position":[1.0,-2.5,30.25],"rotation":[0.0,0.0,45.0],"radius":1.5,"height":2.0,"colour":859817522,"alpha":1.0}]}
+packet.to_client.order.markerDrop	{"t":"order","order":"markerDrop","ids":[4]}
+packet.to_client.order.marksClear	{"t":"order","order":"marksClear","resource":null}
+packet.to_client.order.vehicleLooks	{"t":"order","order":"vehicleLooks","looks":[[1048576,7,[257]],[1048577,0,[]]]}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
 packet.to_server.nui_released	{"t":"nui.released","resource":"hud"}
 packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","results":[1,[1.5,2.0,3.0]]}

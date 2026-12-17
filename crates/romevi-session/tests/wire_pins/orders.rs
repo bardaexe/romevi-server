@@ -156,5 +156,43 @@ pub(crate) fn orders() -> Vec<Order> {
                 (2, 0, vec![]),
             ],
         }),
+        Order::BlipPut(order::BlipPut {
+            resource: "shops".to_owned(),
+            blips: vec![order::marks::Blip {
+                id: 12,
+                position: [1.0, -2.5, 30.25],
+                sprite: Some(0xB3A9_1E6D),
+                scale: 1.5,
+                radius: Some(40.0),
+                player: None,
+                entity: Some(1_048_576),
+                flashing: false,
+            }],
+        }),
+        Order::BlipMove(order::BlipMove {
+            blips: vec![(12, [3.0, 4.0, 5.0])],
+        }),
+        Order::BlipDrop(order::BlipDrop { ids: vec![12, 13] }),
+        Order::MarkerPut(order::MarkerPut {
+            resource: "shops".to_owned(),
+            markers: vec![order::marks::Marker {
+                id: 4,
+                shape: order::marks::CYLINDER,
+                position: [1.0, -2.5, 30.25],
+                rotation: [0.0, 0.0, 45.0],
+                radius: 1.5,
+                height: 2.0,
+                colour: 0x333F_C632,
+                alpha: 1.0,
+            }],
+        }),
+        Order::MarkerDrop(order::MarkerDrop { ids: vec![4] }),
+        Order::MarksClear(order::MarksClear { resource: None }),
+        Order::VehicleLooks(order::VehicleLooks {
+            looks: vec![
+                (1_048_576, 0x0000_0007, vec![0x0000_0101]),
+                (1_048_577, 0, vec![]),
+            ],
+        }),
     ]
 }
