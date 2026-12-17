@@ -148,7 +148,7 @@ fn configure(
     settings: &mut Settings,
     hostname: &str,
     lease: &portal::Lease,
-    assets: romevi_server::Assets,
+    mut assets: romevi_server::Assets,
 ) -> Result<()> {
     server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
@@ -157,6 +157,16 @@ fn configure(
     server.set_permissions(std::mem::take(&mut settings.permissions));
     server.set_owner(lease.owner.clone());
     server.set_portal_id(lease.server_id.clone());
+    // The resources built into the program (the character screen) start first, unless
+    // server.cfg turns them off or a resource of the same name replaces them.
+    for name in romevi_server::builtin::add(
+        &settings.resources,
+        &settings.convars,
+        &mut assets,
+        &mut settings.starts,
+    ) {
+        info!("resource", "{name} is built in and starts first");
+    }
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_config_directory(settings.config_directory.clone());
     if settings.starts.is_empty() {

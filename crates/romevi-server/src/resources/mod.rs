@@ -6,7 +6,10 @@
 //! server's half of the script API's classes.
 
 mod api;
+pub mod builtin;
 mod catalog;
+#[cfg(test)]
+mod character_tests;
 mod exchange;
 mod gameui;
 pub use catalog::Assets;

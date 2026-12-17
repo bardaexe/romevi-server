@@ -52,6 +52,15 @@ pub(crate) enum Command {
         #[arg(long, default_value = ACCOUNTS)]
         accounts: PathBuf,
     },
+    /// Write a resource built into the program (`character`) into the resources folder, to
+    /// change it there: the copy then runs in its place
+    ExportResource {
+        /// The built-in resource: `character`
+        name: String,
+        /// The resources folder
+        #[arg(long, default_value = "resources")]
+        resources: PathBuf,
+    },
     /// List who is on a running server, without taking a seat
     Inspect {
         /// The server's address
@@ -120,6 +129,14 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(parse(&["inspect", "--server-key", "not-a-key"]).is_err());
+        match parse(&["export-resource", "character"]).unwrap().command {
+            Some(Command::ExportResource { name, resources }) => {
+                assert_eq!(name, "character");
+                assert_eq!(resources, PathBuf::from("resources"));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(parse(&["export-resource"]).is_err(), "a name is needed");
         for accounts in ["server-key", "auth-key", "profiles"] {
             assert!(parse(&[accounts]).is_ok(), "{accounts}");
             assert!(
