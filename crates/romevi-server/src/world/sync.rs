@@ -32,6 +32,8 @@ pub(crate) struct ViewParts {
     pub(crate) at: Option<Transform>,
     /// The other players of the viewer's bucket, as the viewer is shown them.
     pub(crate) others: Vec<(PlayerId, Option<Transform>)>,
+    /// Those of them shown an older pose, as they stand still.
+    pub(crate) held: Vec<PlayerId>,
     pub(crate) header: views::Header,
     /// The entities that may be in the view.
     pub(crate) candidates: Vec<Candidate>,
@@ -65,7 +67,7 @@ impl<L> World<L> {
         Ok(Synced {
             decisions,
             death,
-            view: self.view_parts(id, seeing, moment.clock),
+            view: self.view_parts(id, seeing, moment),
         })
     }
 
@@ -102,6 +104,7 @@ impl<L> World<L> {
         let mut death = None;
         if accepted {
             player.motion = Some(motion);
+            seat.idle.update(transform, moment.now);
             if let Some(pose) = transform {
                 seat.model = pose.model();
                 death = seat.standing.observe(pose, moment.now, moment.clock);
@@ -152,9 +155,12 @@ impl<L> World<L> {
     }
 
     /// What player `id`'s view is made of; a player not `seeing` the world sees nothing of it.
-    fn view_parts(&self, id: PlayerId, seeing: bool, clock: u32) -> ViewParts {
+    /// A player standing still is shown as they were shown before, for a while
+    /// ([`crate::world::motion::IdlePose`]).
+    fn view_parts(&self, id: PlayerId, seeing: bool, moment: Moment) -> ViewParts {
         let at = if seeing { self.pose(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
+        let mut held = Vec::new();
         let others: Vec<(PlayerId, Option<Transform>)> = self
             .players
             .values()
@@ -162,7 +168,13 @@ impl<L> World<L> {
             .map(|other| {
                 let pose = other.motion.and_then(|motion| motion.transform);
                 let shown = pose.map(|pose| match self.seats.get(&other.id) {
-                    Some(seat) => seat.standing.apply(pose),
+                    Some(seat) => {
+                        let shown = seat.idle.show(pose, moment.now);
+                        if shown != pose {
+                            held.push(other.id);
+                        }
+                        seat.standing.apply(shown)
+                    }
                     None => pose,
                 });
                 (other.id, shown)
@@ -171,8 +183,9 @@ impl<L> World<L> {
         ViewParts {
             at,
             others,
+            held,
             header: views::Header {
-                time: clock,
+                time: moment.clock,
                 revision: self.revision,
                 epoch: self.world_epoch,
             },

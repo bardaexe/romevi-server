@@ -3,7 +3,12 @@
 
 //! One QUIC connection and its streams: the [`Link`] they share, the seats' connections
 //! ([`Links`]), and the first line of a stream that names its conversation.
-use crate::{app::Hub, identity::token::key_matches, net::control::unspelled};
+use crate::{
+    app::Hub,
+    identity::token::key_matches,
+    net::control::unspelled,
+    net::traffic::{Lane, Metered},
+};
 use romevi_link::Stream;
 use romevi_quic::Close;
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
@@ -111,9 +116,16 @@ pub(crate) fn serve_connection(shared: &Arc<Hub>, quic: romevi_quic::Connection)
         let started = thread::Builder::new()
             .name("romevi-stream".into())
             .spawn(move || {
-                let served = Wire::over(Stream::from(stream))
+                // Its bytes are counted on the lane its first line names.
+                let metered = Metered::new(Stream::from(stream), Arc::clone(&slot.0.traffic));
+                let lane = metered.lane();
+                let served = Wire::over(metered)
                     .map_err(Error::from)
-                    .and_then(|wire| slot.0.serve_wire(wire, &link));
+                    .and_then(|mut wire| {
+                        let hello = wire.read()?;
+                        lane.set(Lane::of_hello(&hello));
+                        slot.0.serve_stream(wire, &hello, &link)
+                    });
                 if let Err(error) = served
                     && !ordinary_end(&error)
                 {
@@ -196,7 +208,9 @@ impl Hub {
             .copied()
     }
 
-    /// A stream: its first line, then the conversation it names.
+    /// A stream: its first line, then the conversation it names (the tests' way in; a QUIC
+    /// stream reads its first line in [`serve_connection`], to count its bytes on its lane).
+    #[cfg(test)]
     pub(crate) fn serve_wire<S: Duplex>(
         &self,
         mut wire: Wire<S>,
