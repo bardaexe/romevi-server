@@ -97,6 +97,7 @@ src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/flight.rs::observe: GET_ENTITY_COORDS/2
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3

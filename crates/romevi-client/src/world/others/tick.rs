@@ -20,6 +20,7 @@ use super::stand_in::{
 use crate::game::census::Population;
 use crate::game::making::{Body, Told, first, step};
 use crate::game::{Game, entity};
+use crate::platform::recorder::{self, Sample, Track};
 use crate::world::registry;
 
 /// What a frame knows besides the poses, for the stand-ins' check lines: the census taken this
@@ -175,9 +176,27 @@ fn show(
         stand_in.seated = Some(seated);
         stand_in.tasked = None;
         stand_in.told = "sit in a shared vehicle";
-        return;
+        (stand_in.actual, stand_in.snapped) = (None, false);
+    } else {
+        follow(game, stand_in, &ped, pose, copies, starts);
     }
-    follow(game, stand_in, &ped, pose, copies, starts);
+    record(id, stand_in, pose, seen.now);
+}
+
+/// The flight recorder's sample of a stand-in this frame: where its player is drawn against
+/// where the game had its ped, and what it was told.
+fn record(id: PlayerId, stand_in: &StandIn, pose: &Transform, now: Instant) {
+    recorder::record(
+        Track::Player(id.get()),
+        Sample {
+            at: now,
+            wanted: pose.position(),
+            heading: pose.heading().to_degrees(),
+            actual: stand_in.actual,
+            told: stand_in.told,
+            snapped: stand_in.snapped,
+        },
+    );
 }
 
 /// A stand-in's ped made with its player's model (`crate::game::making::step`): its entity and

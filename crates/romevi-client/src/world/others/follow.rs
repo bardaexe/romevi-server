@@ -32,6 +32,7 @@ pub(super) fn follow(
     copies: &[(u128, [f32; 3])],
     starts: &mut usize,
 ) {
+    (stand_in.actual, stand_in.snapped) = (None, false);
     match pose.ride() {
         Some(ride) if ride.seat == DRIVER => drive(game, stand_in, ped, ride, starts),
         Some(ride) => ride_along(game, stand_in, ped, ride, copies),
@@ -180,7 +181,9 @@ fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform) {
         game.run(native!("TASK_JUMP"), &[ped.clone(), json!(false)]);
     }
     stand_in.jumping = jumping;
-    if let Some(told) = walk(game, ped, &mut stand_in.tasked, pose) {
+    let walked = walk(game, ped, &mut stand_in.tasked, pose);
+    if let Some(told) = walked.told {
         stand_in.told = told;
     }
+    (stand_in.actual, stand_in.snapped) = (walked.at, walked.snapped);
 }
