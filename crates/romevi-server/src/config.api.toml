@@ -488,6 +488,20 @@ summary = "The phone's camera in every player's game. Off: the camera key of the
 example = "off"
 
 [[setting]]
+name = "phone_contacts"
+summary = "The stock Contacts app in every player's game: `taken` (the default: its tile opens nothing, and resources hear it) or `hidden`."
+description = "The stock Contacts app can end the game in free roam, so it is never shown as the game has it: `shown` is refused with a warning on the console and counts as `taken`. A resource that gives a player contacts (`player.Phone.Contacts`) shows its own Contacts in its place."
+example = "hidden"
+see = ["ref:class/PhoneContacts"]
+
+[[setting]]
+name = "phone_apps"
+summary = "The other stock apps of the phone in every player's game: a list of `app=shown|taken|hidden` with commas between."
+description = "The apps are `messages`, `vehicles`, `taxi`, `camera`, `payments`, `fitness`, `gallery`, `photos`, `news`, `weather`, `realestate`, `video` and `settings`. An app not listed is shown. A resource changes it for one player with `player.Phone:SetApp`. A pair that does not hold is left out, with a warning on the console."
+example = "news=hidden,payments=taken"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
 name = "weapon_wheel"
 summary = "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays."
 example = "off"

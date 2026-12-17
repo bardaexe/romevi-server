@@ -44,6 +44,7 @@ impl Host {
         }
         self.runtime.share_players(players);
         for id in leaving {
+            crate::resources::api::phone::lock(&self.phones).left(id);
             self.runtime.player_left(id);
             self.reports.remove(&id);
             let reason = if player::left(&self.book, id) {
@@ -72,6 +73,7 @@ impl Host {
         self.players = now;
         for id in joining {
             self.queues.insert(id, VecDeque::new());
+            crate::resources::api::phone::lock(&self.phones).joined(id);
             self.runtime.player_joined(id);
             player::joining(&mut self.runtime, id);
         }
@@ -103,6 +105,7 @@ impl Host {
         crate::resources::gameui::lock(&self.ui)
             .registry
             .reconnected(source);
+        crate::resources::api::phone::lock(&self.phones).reconnected(source);
         if let Some(player) = self.players.get(&source).cloned() {
             player::leaving(&mut self.runtime, &player, "reconnected");
             self.runtime.player_joined(source);
