@@ -14,6 +14,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// What the owner allows of streamed assets, for the files streams' pace.
+pub(crate) use super::assets::Rules as AssetRules;
+/// The pace of one connection's asset downloads, for the files streams.
+pub(crate) use super::assets::pacing::Bucket as AssetPace;
+
 /// How many requests wait for the resource service at most.
 pub(super) const QUEUE: usize = 128;
 

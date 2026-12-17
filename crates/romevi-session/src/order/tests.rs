@@ -325,6 +325,43 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
+        // New in protocol 20: no old event carried it; its fields are none.
+        (
+            Order::FlightRecord(FlightRecord {}),
+            old(FLIGHT_RECORD, vec![json!({})]),
+        ),
+        // The phone's orders are new in protocol 20: their "old event" is their fields.
+        (
+            Order::Phone(crate::phone::Setup {
+                apps: vec![crate::phone::App {
+                    id: 1,
+                    label: "Bank".into(),
+                    icon: Some(crate::phone::Icon::Stock("settings".into())),
+                    screen: crate::phone::Screen::None,
+                    badge: false,
+                }],
+                hidden: vec!["contacts".into()],
+                taken: Vec::new(),
+                ..Default::default()
+            }),
+            old(
+                PHONE,
+                vec![
+                    json!({"apps": [{"id": 1, "label": "Bank", "icon": {"stock": "settings"},
+                    "screen": "none"}], "hidden": ["contacts"], "taken": []}),
+                ],
+            ),
+        ),
+        (
+            Order::PhonePicture(crate::phone::Picture {
+                name: "bank.icon".into(),
+                png: "iVBORw0KGgo=".into(),
+            }),
+            old(
+                PHONE_PICTURE,
+                vec![json!({"name": "bank.icon", "png": "iVBORw0KGgo="})],
+            ),
+        ),
         // Protocol 20's orders had no event before them: the event here is their fields.
         (
             Order::Look(Become {
@@ -350,6 +387,23 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({
                     "model": MALE_BODY, "pieces": [HEAD], "position": [x, y, z],
                     "heading": heading, "token": 8u32,
+                })],
+            ),
+        ),
+        (
+            Order::Animation(Animation {
+                player: 3,
+                clip: Some(crate::clip::Clip::script(0xDEAD_BEEF, 0x1234_5678, 1)),
+                ai_flags: 0,
+                duration: -1,
+                elapsed: 250,
+            }),
+            old(
+                ANIMATION,
+                vec![json!({
+                    "player": 3, "aiFlags": 0, "duration": -1, "elapsed": 250,
+                    "clip": {"dictionary": 0xDEAD_BEEFu32, "clip": 0x1234_5678u32, "phase": 0,
+                        "rate": 100, "flags": 1, "source": "script"},
                 })],
             ),
         ),
@@ -437,11 +491,22 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"looks": [[1_048_576u32, 7u32, [HEAD]], [1_048_577u32, 0u32, []]]})],
             ),
         ),
+        (
+            Order::InteriorSet(InteriorSet {
+                at: [1.5, -2.0, 30.0],
+                set: 0x0BAD_CAFE,
+                on: true,
+            }),
+            old(
+                INTERIOR_SET,
+                vec![json!({"at": [1.5f32, -2.0f32, 30.0f32], "set": 0x0BAD_CAFEu32, "on": true})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 31;
+const VARIANTS: usize = 36;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -467,16 +532,21 @@ fn covered(order: &Order) -> usize {
         Order::Streets(_) => 18,
         Order::StreetAnswer(_) => 19,
         Order::Appearances(_) => 20,
-        Order::Look(_) => 21,
-        Order::LookPreview(_) => 22,
-        Order::Looks(_) => 23,
-        Order::BlipPut(_) => 24,
-        Order::BlipMove(_) => 25,
-        Order::BlipDrop(_) => 26,
-        Order::MarkerPut(_) => 27,
-        Order::MarkerDrop(_) => 28,
-        Order::MarksClear(_) => 29,
-        Order::VehicleLooks(_) => 30,
+        Order::FlightRecord(_) => 21,
+        Order::Phone(_) => 22,
+        Order::PhonePicture(_) => 23,
+        Order::Look(_) => 24,
+        Order::LookPreview(_) => 25,
+        Order::Looks(_) => 26,
+        Order::BlipPut(_) => 27,
+        Order::BlipMove(_) => 28,
+        Order::BlipDrop(_) => 29,
+        Order::MarkerPut(_) => 30,
+        Order::MarkerDrop(_) => 31,
+        Order::MarksClear(_) => 32,
+        Order::VehicleLooks(_) => 33,
+        Order::Animation(_) => 34,
+        Order::InteriorSet(_) => 35,
     }
 }
 

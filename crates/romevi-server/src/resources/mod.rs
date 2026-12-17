@@ -6,12 +6,15 @@
 //! server's half of the script API's classes.
 
 mod api;
+pub(crate) mod assets;
 pub mod builtin;
 mod catalog;
 #[cfg(test)]
 mod character_tests;
 mod exchange;
 mod gameui;
+/// The asset tools of the program (`asset check`, `asset survey`).
+pub use assets::tools as asset_tools;
 pub use catalog::Assets;
 mod entry;
 #[cfg(test)]
@@ -25,7 +28,7 @@ mod player_list_tests;
 pub(crate) use host::Outgoing;
 mod probe;
 pub(crate) use probe::{surface, try_resources};
-mod service;
+pub(crate) mod service;
 pub(crate) use service::Service;
 mod start;
 #[cfg(test)]

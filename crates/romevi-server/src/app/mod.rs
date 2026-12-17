@@ -19,6 +19,7 @@ pub(crate) mod server;
 mod settings;
 mod sync;
 pub(crate) mod systems;
+mod update;
 
 #[cfg(test)]
 mod tests;

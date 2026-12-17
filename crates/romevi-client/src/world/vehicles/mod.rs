@@ -29,6 +29,7 @@
 
 mod body;
 mod copies;
+mod flight;
 pub(crate) mod looks;
 mod looks_game;
 mod orders;

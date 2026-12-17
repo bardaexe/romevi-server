@@ -14,15 +14,18 @@
 
 mod bodies;
 pub mod marks;
+mod names;
 #[cfg(test)]
 mod tests;
 
 pub use bodies::{
-    Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire, GiveWeapon,
-    LookPreview, Looks, Pickup, Projectile, Proposal, Refused, Relationships, Seat, SeatOrder,
-    Spawn, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport, VehicleLooks,
+    Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, Pickup, Projectile, Proposal,
+    Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned, StreetAnswer, Streets,
+    Teleport, VehicleLooks,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
+pub use names::*;
 
 use crate::features::Features;
 use crate::shared_world::Environment;
@@ -76,6 +79,12 @@ pub enum Order {
     StreetAnswer(StreetAnswer),
     /// How the streets' own the game asked about look.
     Appearances(Appearances),
+    /// Write the flight recorder now.
+    FlightRecord(FlightRecord),
+    /// What the player's phone shows of the resources ([`crate::phone::Setup`]).
+    Phone(crate::phone::Setup),
+    /// A picture for the phone ([`crate::phone::Picture`]), before the setup that names it.
+    PhonePicture(crate::phone::Picture),
     /// Become this person (protocol 20), and answer with the token.
     Look(Become),
     /// A person only this player sees, or none.
@@ -97,141 +106,8 @@ pub enum Order {
     /// What shared vehicles look like: all of them when the push stream opens, one when it
     /// changes or goes.
     VehicleLooks(VehicleLooks),
-}
-
-/// [`Order::World`]'s name.
-pub const WORLD: &str = "world";
-/// [`Order::Features`]'s name.
-pub const FEATURES: &str = "features";
-/// [`Order::Spawn`]'s name.
-pub const SPAWN: &str = "spawn";
-/// [`Order::SpawnTaken`]'s name.
-pub const SPAWN_TAKEN: &str = "spawnTaken";
-/// [`Order::Teleport`]'s name.
-pub const TELEPORT: &str = "teleport";
-/// [`Order::GiveWeapon`]'s name.
-pub const GIVE_WEAPON: &str = "giveWeapon";
-/// [`Order::Armour`]'s name.
-pub const ARMOUR: &str = "armour";
-/// [`Order::Damage`]'s name.
-pub const DAMAGE: &str = "damage";
-/// [`Order::Refused`]'s name.
-pub const REFUSED: &str = "refused";
-/// [`Order::Explosion`]'s name.
-pub const EXPLOSION: &str = "explosion";
-/// [`Order::Projectile`]'s name.
-pub const PROJECTILE: &str = "projectile";
-/// [`Order::Fire`]'s name.
-pub const FIRE: &str = "fire";
-/// [`Order::BlastRefused`]'s name.
-pub const BLAST_REFUSED: &str = "blastRefused";
-/// [`Order::Proposal`]'s name.
-pub const PROPOSAL: &str = "proposal";
-/// [`Order::Seat`]'s name.
-pub const SEAT: &str = "seat";
-/// [`Order::SeatOrder`]'s name.
-pub const SEAT_ORDER: &str = "seatOrder";
-/// [`Order::Relationships`]'s name.
-pub const RELATIONSHIPS: &str = "relationships";
-/// [`Order::Pickup`]'s name.
-pub const PICKUP: &str = "pickup";
-/// [`Order::Streets`]'s name.
-pub const STREETS: &str = "streets";
-/// [`Order::StreetAnswer`]'s name.
-pub const STREET_ANSWER: &str = "streetAnswer";
-/// [`Order::Appearances`]'s name.
-pub const APPEARANCES: &str = "appearances";
-/// [`Order::Look`]'s name.
-pub const LOOK: &str = "look";
-/// [`Order::LookPreview`]'s name.
-pub const LOOK_PREVIEW: &str = "lookPreview";
-/// [`Order::Looks`]'s name.
-pub const LOOKS: &str = "looks";
-/// [`Order::BlipPut`]'s name.
-pub const BLIP_PUT: &str = "blipPut";
-/// [`Order::BlipMove`]'s name.
-pub const BLIP_MOVE: &str = "blipMove";
-/// [`Order::BlipDrop`]'s name.
-pub const BLIP_DROP: &str = "blipDrop";
-/// [`Order::MarkerPut`]'s name.
-pub const MARKER_PUT: &str = "markerPut";
-/// [`Order::MarkerDrop`]'s name.
-pub const MARKER_DROP: &str = "markerDrop";
-/// [`Order::MarksClear`]'s name.
-pub const MARKS_CLEAR: &str = "marksClear";
-/// [`Order::VehicleLooks`]'s name.
-pub const VEHICLE_LOOKS: &str = "vehicleLooks";
-
-/// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 31] = [
-    WORLD,
-    FEATURES,
-    SPAWN,
-    SPAWN_TAKEN,
-    TELEPORT,
-    GIVE_WEAPON,
-    ARMOUR,
-    DAMAGE,
-    REFUSED,
-    EXPLOSION,
-    PROJECTILE,
-    FIRE,
-    BLAST_REFUSED,
-    PROPOSAL,
-    SEAT,
-    SEAT_ORDER,
-    RELATIONSHIPS,
-    PICKUP,
-    STREETS,
-    STREET_ANSWER,
-    APPEARANCES,
-    LOOK,
-    LOOK_PREVIEW,
-    LOOKS,
-    BLIP_PUT,
-    BLIP_MOVE,
-    BLIP_DROP,
-    MARKER_PUT,
-    MARKER_DROP,
-    MARKS_CLEAR,
-    VEHICLE_LOOKS,
-];
-
-impl Order {
-    /// The order's name, as the wire names it.
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::World(_) => WORLD,
-            Self::Features(_) => FEATURES,
-            Self::Spawn(_) => SPAWN,
-            Self::SpawnTaken(_) => SPAWN_TAKEN,
-            Self::Teleport(_) => TELEPORT,
-            Self::GiveWeapon(_) => GIVE_WEAPON,
-            Self::Armour(_) => ARMOUR,
-            Self::Damage(_) => DAMAGE,
-            Self::Refused(_) => REFUSED,
-            Self::Explosion(_) => EXPLOSION,
-            Self::Projectile(_) => PROJECTILE,
-            Self::Fire(_) => FIRE,
-            Self::BlastRefused(_) => BLAST_REFUSED,
-            Self::Proposal(_) => PROPOSAL,
-            Self::Seat(_) => SEAT,
-            Self::SeatOrder(_) => SEAT_ORDER,
-            Self::Relationships(_) => RELATIONSHIPS,
-            Self::Pickup(_) => PICKUP,
-            Self::Streets(_) => STREETS,
-            Self::StreetAnswer(_) => STREET_ANSWER,
-            Self::Appearances(_) => APPEARANCES,
-            Self::Look(_) => LOOK,
-            Self::LookPreview(_) => LOOK_PREVIEW,
-            Self::Looks(_) => LOOKS,
-            Self::BlipPut(_) => BLIP_PUT,
-            Self::BlipMove(_) => BLIP_MOVE,
-            Self::BlipDrop(_) => BLIP_DROP,
-            Self::MarkerPut(_) => MARKER_PUT,
-            Self::MarkerDrop(_) => MARKER_DROP,
-            Self::MarksClear(_) => MARKS_CLEAR,
-            Self::VehicleLooks(_) => VEHICLE_LOOKS,
-        }
-    }
+    /// A player's ped plays a resource's animation, or stops it.
+    Animation(Animation),
+    /// An entity set of one of the game's interiors is on or off.
+    InteriorSet(InteriorSet),
 }

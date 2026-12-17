@@ -146,10 +146,24 @@ example = 'sets tags "roleplay"'
 
 [[setting]]
 name = "license_key"
-summary = "The server's key from the portal (Servers › New server): a server does not start without one."
+summary = "The server's key from the portal (Servers › New server): a server does not start without one, unless it is a development server (`development_mode`)."
 description = "One key runs one server at a time. Changing it needs a restart."
 takes = "`romevi_sk_...`, up to 96 characters; empty for none yet"
 example = "romevi_sk_..."
+
+[[setting]]
+name = "development_mode"
+summary = "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join."
+description = """
+Off by default. With it on, server.cfg must not set `license_key` (the server refuses to start
+with both) and the server listens on this PC only (`endpoint_add_udp "127.0.0.1:46060"`; another
+address refuses to start). Players from the launcher still sign in with their account as on any
+server; no launcher lease is asked for. Permissions come from permissions.cfg alone: there is no
+owner from the portal. Changing it needs a restart.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
 
 [[setting]]
 name = "world_weather"
@@ -488,6 +502,104 @@ summary = "The phone's camera in every player's game. Off: the camera key of the
 example = "off"
 
 [[setting]]
+name = "phone_contacts"
+summary = "The stock Contacts app's tile in every player's phone. Off: hidden. On: its tile opens nothing, or the contacts a resource gives the player."
+description = "The stock Contacts app can end the game in free roam, so it is never shown as the game has it. A resource that gives a player contacts (`player.Phone.Contacts`) shows its own Contacts in its place."
+example = "off"
+see = ["ref:class/PhoneContacts"]
+
+[[setting]]
+name = "phone_app_messages"
+summary = "The stock Messages app (WhatUp) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('messages', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_vehicles"
+summary = "The stock vehicles app (Scooter Bros) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('vehicles', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_taxi"
+summary = "The stock taxi app (RydeMe) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('taxi', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_camera"
+summary = "The stock camera app's tile (the camera's key is `phone_camera`) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('camera', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_payments"
+summary = "The stock payments app (BuckMe) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('payments', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_fitness"
+summary = "The stock fitness app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('fitness', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_gallery"
+summary = "The stock Gallery in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('gallery', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_photos"
+summary = "The stock photos app (Snapmatic) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('photos', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_news"
+summary = "The stock News app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('news', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_weather"
+summary = "The stock weather app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('weather', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_realestate"
+summary = "The stock real estate app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('realestate', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_video"
+summary = "The stock video app (WAiNK) in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('video', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
+name = "phone_app_settings"
+summary = "The stock Settings app in every player's phone. Off: hidden."
+description = "A resource shows, takes or hides it for one player with `player.Phone:SetApp('settings', mode)`."
+example = "off"
+see = ["ref:method/PlayerPhone:SetApp"]
+
+[[setting]]
 name = "weapon_wheel"
 summary = "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays."
 example = "off"
@@ -582,3 +694,96 @@ name = "interaction_resource_limit"
 summary = "How many interactions (`Interaction`) one resource may have at once."
 example = "256"
 see = ["ref:class/Interaction"]
+
+[[setting]]
+name = "sv_autoupdate"
+summary = "Whether the server installs newer builds of its channel by itself."
+description = """
+Off (the default): the server looks for a newer build at start and every six hours, and only
+says so in its log. On: it also downloads a newer build, checks it against the SHA-256 the
+portal lists and against the package's own list of files, and keeps it ready in the `updates`
+folder beside the program; the next start puts it in place before anything else runs. The
+program and the files that ship with it are replaced, the old ones kept in `updates/previous`;
+`server.cfg`, `permissions.cfg`, `resources` and `db` are never touched. Read at start. In the
+container image the server only says a new build is out: pull the new image instead.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_updatechannel", "ref:setting/sv_autoupdate_restart"]
+
+[[setting]]
+name = "sv_updatechannel"
+summary = "The channel whose builds the server looks for and installs."
+description = "Read at start. Dev builds are the ROME VI team's and cannot be followed."
+takes = "`release`, `beta` or `alpha`"
+default = "release"
+example = "beta"
+see = ["ref:setting/sv_autoupdate"]
+
+[[setting]]
+name = "sv_autoupdate_restart"
+summary = "Whether the server restarts into a build it installed as soon as no player is on."
+description = """
+Off (the default): an installed build takes over at the next start. On: once a newer build is
+ready and no player is on, the server stops as `quit` does (its resources stop, its license is
+released) and starts again on the new build. It never restarts while a player is on. Needs
+`set sv_autoupdate on`. Read at start.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_autoupdate"]
+
+[[setting]]
+name = "assets"
+summary = "Whether resources may stream assets (their `stream/` folder and `data_files`) to players' games."
+description = "Off: a resource that streams any does not start, and says why. Players' games download streamed assets once, by hash, and keep them for every server that streams the same files."
+example = "on"
+see = ["ref:class/Assets", "ref:manifest/data_files", "ref:setting/assets_replace"]
+
+[[setting]]
+name = "assets_replace"
+summary = "Whether a resource may replace the game's own assets (its manifest's `replace` list)."
+description = "Off: a resource that lists `replace` does not start. Its own new assets still stream."
+example = "on"
+see = ["ref:manifest/replace", "ref:setting/assets"]
+
+[[setting]]
+name = "assets_max_file_mb"
+summary = "The largest asset file a resource may stream, in MiB."
+description = "Never above 2048, the most every player's game takes."
+example = "256"
+see = ["ref:setting/assets_max_resource_mb", "ref:setting/assets_max_total_mb"]
+
+[[setting]]
+name = "assets_max_resource_mb"
+summary = "The most one resource may stream, every file together, in MiB."
+example = "2048"
+see = ["ref:setting/assets_max_file_mb", "ref:setting/assets_max_total_mb"]
+
+[[setting]]
+name = "assets_max_total_mb"
+summary = "The most every running resource may stream together, in MiB."
+description = "A resource that would go over it does not start, and says why."
+example = "8192"
+see = ["ref:setting/assets_max_resource_mb", "ref:setting/assets_max_files"]
+
+[[setting]]
+name = "assets_max_files"
+summary = "The most asset files every running resource may stream together."
+example = "4096"
+see = ["ref:setting/assets_max_total_mb"]
+
+[[setting]]
+name = "assets_download_kib_player"
+summary = "How fast one player may download streamed assets, in KiB a second; 0 for no limit."
+description = "Pages and the game's own traffic are never held back by it."
+example = "4096"
+see = ["ref:setting/assets_download_kib_total"]
+
+[[setting]]
+name = "assets_download_kib_total"
+summary = "How fast every player together may download streamed assets, in KiB a second; 0 for no limit."
+example = "20480"
+see = ["ref:setting/assets_download_kib_player"]

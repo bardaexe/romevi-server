@@ -23,7 +23,10 @@ stated below.
      crates/romevi-game/src/prompts.rs
      crates/romevi-client/src/prompts/
      crates/romevi-game/src/ui/
+     crates/romevi-game/src/phone/
      crates/romevi-client/src/gameui/mod.rs
+     crates/romevi-game/src/guards/
+     crates/romevi-game/src/clock/
      crates/romevi-game/src/outfit/
      crates/romevi-client/src/game/dress.rs
 
@@ -86,7 +89,7 @@ stated below.
 
 7. Names
 
-   "ROME VI" and "Rage Online Modding Engine VI" and the ROME VI logos are not licensed by any
+   "ROME VI" and "Runtime Online Modding Engine VI" and the ROME VI logos are not licensed by any
    of the above.
 
 Each source file names its license in its first lines (SPDX-License-Identifier);

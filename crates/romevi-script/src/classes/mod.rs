@@ -12,6 +12,7 @@ pub(crate) mod exports;
 pub(crate) mod http;
 mod ingamefunction;
 mod install;
+pub(crate) mod map;
 pub(crate) mod natives;
 pub(crate) mod nui;
 pub(crate) mod player;

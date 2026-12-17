@@ -44,7 +44,6 @@ impl Host {
         world: Option<std::sync::Weak<crate::app::Hub>>,
     ) -> anyhow::Result<Self> {
         warn_duplicates(&root);
-        let loaded = catalog::load_with_assets(&root, &starts, &assets);
         let mut runtime = Runtime::new();
         if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
             runtime.use_convars(Arc::clone(&shared.convars));
@@ -60,6 +59,8 @@ impl Host {
         crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
         let marks = crate::resources::marks::Shared::default();
         crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
+        let phones = crate::resources::api::phone::Phones::default();
+        crate::resources::api::phone::install(&mut runtime, Arc::clone(&phones), world.clone());
         let mut host = Self {
             world,
             entries: entry::Entries::default(),
@@ -78,6 +79,10 @@ impl Host {
             pushes: BTreeMap::new(),
             reports: BTreeMap::new(),
             published: None,
+            hashes: crate::resources::assets::hash_cache::HashCache::open(
+                database.parent().unwrap_or(std::path::Path::new(".")),
+            ),
+            assets_published: None,
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
             book,
@@ -85,11 +90,14 @@ impl Host {
             ui_maintained: None,
             marks,
             marks_maintained: None,
+            phones,
             connections: BTreeMap::new(),
             answers: BTreeMap::new(),
             #[cfg(test)]
             printed: Vec::new(),
         };
+        let starts = host.starts.clone();
+        let loaded = host.load(&starts);
         host.start_loaded(loaded);
         Ok(host)
     }
@@ -109,10 +117,13 @@ impl Host {
                 Some(dependency) => {
                     Err(format!("it depends on `{dependency}`, which did not start"))
                 }
-                None => self
-                    .runtime
-                    .start(&bundle.scripts)
-                    .map_err(|error| romevi_script::describe_failure(&name, &error)),
+                None => match self.asset_clash(&bundle) {
+                    Some(clash) => Err(clash),
+                    None => self
+                        .runtime
+                        .start(&bundle.scripts)
+                        .map_err(|error| romevi_script::describe_failure(&name, &error)),
+                },
             };
             match started {
                 Ok(()) => {
@@ -193,7 +204,8 @@ impl Host {
             "refreshing: every resource restarts from its files"
         );
         warn_duplicates(&self.root);
-        let loaded = catalog::load_with_assets(&self.root, &self.starts, &self.assets);
+        let starts = self.starts.clone();
+        let loaded = self.load(&starts);
         let running: Vec<String> = self
             .bundles
             .iter()
@@ -219,7 +231,7 @@ impl Host {
     /// Loads `names` and starts those that are not running, dependencies first (a dependency
     /// among them starts before what needs it). Returns why each that did not start did not.
     pub(super) fn start_many(&mut self, names: &[String]) -> Vec<String> {
-        let loaded = catalog::load_with_assets(&self.root, names, &self.assets);
+        let loaded = self.load(names);
         let mut failures: Vec<String> = Vec::new();
         for (name, why) in loaded.failed {
             if names.contains(&name) {
@@ -242,10 +254,13 @@ impl Host {
                 Some(missing) => Err(format!(
                     "it depends on `{missing}`, which is not running; start it first"
                 )),
-                None => self
-                    .runtime
-                    .start(&bundle.scripts)
-                    .map_err(|error| romevi_script::describe_failure(&name, &error)),
+                None => match self.asset_clash(&bundle) {
+                    Some(clash) => Err(clash),
+                    None => self
+                        .runtime
+                        .start(&bundle.scripts)
+                        .map_err(|error| romevi_script::describe_failure(&name, &error)),
+                },
             };
             self.failed.retain(|(n, _)| *n != name);
             match started {
@@ -299,7 +314,7 @@ impl Host {
         if self.running(name) {
             anyhow::bail!("{name} is already running");
         }
-        let loaded = catalog::load_with_assets(&self.root, &[name.to_owned()], &self.assets);
+        let loaded = self.load(&[name.to_owned()]);
         if let Some((_, why)) = loaded.failed.iter().find(|(failed, _)| failed == name) {
             let why = why.clone();
             self.flag(name, &why);
@@ -319,6 +334,10 @@ impl Host {
             .find(|dependency| !self.running(dependency))
         {
             anyhow::bail!("{name} depends on `{missing}`, which is not running; start it first");
+        }
+        if let Some(clash) = self.asset_clash(&bundle) {
+            self.flag(name, &clash);
+            anyhow::bail!("{name} did not start: {clash}");
         }
         if let Err(error) = self.runtime.start(&bundle.scripts) {
             let reason = romevi_script::describe_failure(name, &error);
@@ -345,6 +364,7 @@ impl Host {
 
     /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
     pub(super) fn stopped(&self, name: &str) {
+        crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)
             .registry
@@ -383,13 +403,19 @@ pub(super) fn describe(bundle: &Bundle) -> String {
         1 => " · 1 script".to_owned(),
         n => format!(" · {n} scripts"),
     };
-    match &bundle.ui {
-        Some(ui) => format!(
-            "{scripts} · page {} ({} files, {:.1} MiB)",
-            ui.index.page,
-            ui.index.files.len(),
-            ui.index.size() as f64 / catalog::BYTES_IN_MIB
-        ),
-        None => scripts,
-    }
+    let Some(ui) = &bundle.ui else {
+        return scripts;
+    };
+    let pages = match (&ui.index.page, ui.index.dui_pages.len()) {
+        (Some(page), 0) => format!("page {page}"),
+        (Some(page), 1) => format!("page {page} and 1 in the world"),
+        (Some(page), n) => format!("page {page} and {n} in the world"),
+        (None, 1) => format!("page {} in the world", ui.index.dui_pages[0]),
+        (None, n) => format!("{n} pages in the world"),
+    };
+    format!(
+        "{scripts} · {pages} ({} files, {:.1} MiB)",
+        ui.index.files.len(),
+        ui.index.size() as f64 / catalog::BYTES_IN_MIB
+    )
 }

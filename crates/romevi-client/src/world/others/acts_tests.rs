@@ -1,0 +1,237 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use std::time::{Duration, Instant};
+
+use romevi_session::{Action, Combat, Gait, Transform, action};
+
+use super::acts::*;
+
+/// A pistol's key, as a player's sample may name one.
+const WEAPON: u32 = 0x1B06_D571;
+
+fn pose(gait: Gait, flags: u16, aim: Option<[f32; 3]>) -> Transform {
+    Transform::new([0.0; 3], 0.0)
+        .unwrap()
+        .with_action(Action {
+            velocity: [0.0; 3],
+            gait,
+            flags,
+        })
+        .unwrap()
+        .with_combat(Some(Combat {
+            weapon: WEAPON,
+            health: 200,
+            max_health: 200,
+            aim,
+        }))
+        .unwrap()
+}
+
+fn still(flags: u16) -> Transform {
+    pose(Gait::Still, flags, None)
+}
+
+/// The acts of `poses`, one frame each, `apart` from each other, with plenty of shots a frame.
+fn frames(poses: &[Transform], apart: Duration) -> Vec<Vec<Act>> {
+    let mut acting = Acting::default();
+    let start = Instant::now();
+    poses
+        .iter()
+        .enumerate()
+        .map(|(frame, pose)| {
+            let mut shots = SHOTS_PER_FRAME;
+            decide(&mut acting, pose, start + apart * frame as u32, &mut shots)
+        })
+        .collect()
+}
+
+#[test]
+fn jumps_and_climbs_start_on_the_rising_edge_only() {
+    let frame = Duration::from_millis(16);
+    let acts = frames(
+        &[
+            still(0),
+            still(action::JUMPING),
+            still(action::JUMPING),
+            still(0),
+            still(action::CLIMBING | action::JUMPING),
+        ],
+        frame,
+    );
+    assert_eq!(acts[1], vec![Act::Jump]);
+    assert!(acts[2].is_empty(), "not again while the flag stays on");
+    assert!(acts[3].is_empty());
+    assert_eq!(acts[4], vec![Act::Climb], "a climb, not a jump as well");
+}
+
+#[test]
+fn an_act_holds_the_walk_until_it_has_played() {
+    let start = Instant::now();
+    let mut acting = Acting::default();
+    let mut shots = SHOTS_PER_FRAME;
+    let jumping = still(action::JUMPING);
+    decide(&mut acting, &jumping, start, &mut shots);
+    assert!(held(&acting, &jumping, start + JUMP_HOLD / 2));
+    let landed = still(0);
+    assert!(!held(&acting, &landed, start + JUMP_HOLD));
+    // Down or climbing holds it for as long as the flag is on; a dead player's does not.
+    assert!(held(&Acting::default(), &still(action::RAGDOLL), start));
+    assert!(held(&Acting::default(), &still(action::CLIMBING), start));
+    assert!(!held(
+        &Acting::default(),
+        &still(action::RAGDOLL | action::DEAD),
+        start
+    ));
+}
+
+#[test]
+fn shots_are_drawn_at_a_limited_rate_and_only_with_a_weapon() {
+    let firing = pose(Gait::Still, action::SHOOTING, Some([10.0, 0.0, 1.0]));
+    // Every 50 ms while the flag stays on: one shot each SHOT_EVERY.
+    let acts = frames(&[firing, firing, firing, firing], SHOT_EVERY / 2);
+    let shots: Vec<bool> = acts
+        .iter()
+        .map(|acts| acts.iter().any(|act| matches!(act, Act::Shoot { .. })))
+        .collect();
+    assert_eq!(shots, [true, false, true, false]);
+    assert_eq!(
+        acts[0],
+        vec![Act::Shoot {
+            aim: Some([10.0, 0.0, 1.0]),
+            first: true
+        }]
+    );
+    assert_eq!(
+        acts[2],
+        vec![Act::Shoot {
+            aim: Some([10.0, 0.0, 1.0]),
+            first: false
+        }],
+        "the same burst"
+    );
+    // No shot left this frame: none drawn.
+    let mut none_left = 0;
+    assert!(
+        decide(
+            &mut Acting::default(),
+            &firing,
+            Instant::now(),
+            &mut none_left
+        )
+        .is_empty()
+    );
+    // No weapon known: none drawn.
+    let unarmed = firing
+        .with_combat(Some(Combat {
+            weapon: 0,
+            health: 200,
+            max_health: 200,
+            aim: None,
+        }))
+        .unwrap();
+    assert!(frames(&[unarmed], SHOT_EVERY)[0].is_empty());
+}
+
+#[test]
+fn a_frame_draws_at_most_its_share_of_shots() {
+    let firing = still(action::SHOOTING);
+    let mut shots = SHOTS_PER_FRAME;
+    let now = Instant::now();
+    let drawn = (0..SHOTS_PER_FRAME + 2)
+        .filter(|_| !decide(&mut Acting::default(), &firing, now, &mut shots).is_empty())
+        .count();
+    assert_eq!(drawn, SHOTS_PER_FRAME);
+}
+
+#[test]
+fn a_player_down_falls_limp_does_nothing_else_and_gets_up() {
+    let down = still(action::RAGDOLL | action::SHOOTING | action::JUMPING);
+    let acts = frames(&[still(0), down, down, still(0)], SHOT_EVERY);
+    assert_eq!(acts[1], vec![Act::FallLimp]);
+    assert!(acts[2].is_empty());
+    assert_eq!(acts[3], vec![Act::GetUp]);
+}
+
+#[test]
+fn reloads_swings_and_crouches_follow_their_flags() {
+    let frame = Duration::from_millis(16);
+    let acts = frames(
+        &[
+            still(action::RELOADING),
+            pose(Gait::Run, action::RELOADING | action::MELEE, None),
+        ],
+        frame,
+    );
+    assert_eq!(acts[0], vec![Act::Reload { standing: true }]);
+    assert_eq!(acts[1], vec![Act::Swing]);
+    let acts = frames(&[pose(Gait::Run, action::RELOADING, None)], frame);
+    assert_eq!(acts[0], vec![Act::Reload { standing: false }]);
+    // A swing again soon after is not shown twice.
+    let acts = frames(
+        &[still(action::MELEE), still(0), still(action::MELEE)],
+        SWING_EVERY / 4,
+    );
+    assert_eq!(acts[0], vec![Act::Swing]);
+    assert!(acts[2].is_empty());
+    // Crouched standing still: a crouch, given again every DUCK_EVERY.
+    let crouched = still(action::CROUCHING);
+    let acts = frames(&[crouched, crouched, crouched], DUCK_EVERY / 2);
+    assert_eq!(acts[0], vec![Act::Duck]);
+    assert!(acts[1].is_empty());
+    assert_eq!(acts[2], vec![Act::Duck]);
+    // Crouched on the move or aiming: walked as usual.
+    assert!(!crouched_still(action::CROUCHING, Gait::Walk));
+    assert!(!crouched_still(
+        action::CROUCHING | action::AIMING,
+        Gait::Still
+    ));
+    // Dead or in a vehicle: nothing.
+    assert!(frames(&[still(action::DEAD | action::JUMPING)], frame)[0].is_empty());
+    assert!(frames(&[still(action::IN_VEHICLE | action::SHOOTING)], frame)[0].is_empty());
+}
+
+#[test]
+fn a_drawn_shot_leaves_ahead_of_the_stand_in_toward_its_end() {
+    // Heading 0 faces north (+y); with no aim the shot goes straight ahead.
+    let end = shot_end([0.0; 3], 0.0, None);
+    assert!(end[0].abs() < 1e-4 && (end[1] - STRAIGHT_AHEAD_REACH).abs() < 1e-3);
+    assert_eq!(
+        shot_end([0.0; 3], 0.0, Some([3.0, 4.0, 5.0])),
+        [3.0, 4.0, 5.0]
+    );
+    let from = muzzle([0.0; 3], 0.0, [10.0, 0.0, 0.0]);
+    assert_eq!(from, [MUZZLE_AHEAD, 0.0, MUZZLE_HEIGHT]);
+    // An end straight above: ahead along the heading.
+    let up = muzzle([0.0; 3], 0.0, [0.0, 0.0, 10.0]);
+    assert!(up[0].abs() < 1e-6 && (up[1] - MUZZLE_AHEAD).abs() < 1e-6);
+}
+
+#[test]
+fn a_drawn_shot_stops_short_of_the_local_player() {
+    let (from, to) = ([0.0, 0.0, 1.0], [20.0, 0.0, 1.0]);
+    // Far from the line: drawn whole.
+    assert_eq!(spare(from, to, Some([10.0, 5.0, 1.0])), Some(to));
+    assert_eq!(spare(from, to, None), Some(to));
+    // Behind the shooter: drawn whole.
+    assert_eq!(spare(from, to, Some([-3.0, 0.0, 1.0])), Some(to));
+    // On the line, 10 m out: it ends PLAYER_CLEARANCE before.
+    let cut = spare(from, to, Some([10.0, 0.5, 1.0])).unwrap();
+    assert!((cut[0] - (10.0 - PLAYER_CLEARANCE)).abs() < 1e-4);
+    // Right in front of the shooter: nothing is drawn.
+    assert_eq!(spare(from, to, Some([1.0, 0.0, 1.0])), None);
+    // Too short to draw.
+    assert_eq!(spare(from, [0.5, 0.0, 1.0], None), None);
+}
+
+#[test]
+fn a_swing_reaches_the_nearest_in_reach_but_itself() {
+    let targets = [
+        (1, [0.0, 0.0, 0.0]),
+        (2, [1.5, 0.0, 0.0]),
+        (3, [1.0, 0.0, 0.0]),
+    ];
+    assert_eq!(nearest_within([0.0; 3], 1, &targets, 2.0), Some(3));
+    assert_eq!(nearest_within([0.0; 3], 1, &targets, 0.5), None);
+    assert_eq!(nearest_within([0.0; 3], 1, &[], 2.0), None);
+}

@@ -21,6 +21,7 @@ Settings {
     ),
     blocked_names: [],
     license_key: None,
+    development: false,
     permissions: Permissions {
         aces: {
             Ace {
@@ -218,6 +219,62 @@ Settings {
             "on",
         ),
         (
+            "phone_contacts",
+            "on",
+        ),
+        (
+            "phone_app_messages",
+            "on",
+        ),
+        (
+            "phone_app_vehicles",
+            "on",
+        ),
+        (
+            "phone_app_taxi",
+            "on",
+        ),
+        (
+            "phone_app_camera",
+            "on",
+        ),
+        (
+            "phone_app_payments",
+            "on",
+        ),
+        (
+            "phone_app_fitness",
+            "on",
+        ),
+        (
+            "phone_app_gallery",
+            "on",
+        ),
+        (
+            "phone_app_photos",
+            "on",
+        ),
+        (
+            "phone_app_news",
+            "on",
+        ),
+        (
+            "phone_app_weather",
+            "on",
+        ),
+        (
+            "phone_app_realestate",
+            "on",
+        ),
+        (
+            "phone_app_video",
+            "on",
+        ),
+        (
+            "phone_app_settings",
+            "on",
+        ),
+        (
             "money_start_cash",
             "0",
         ),
@@ -246,8 +303,52 @@ Settings {
             "256",
         ),
         (
+            "assets",
+            "on",
+        ),
+        (
+            "assets_replace",
+            "on",
+        ),
+        (
+            "assets_max_file_mb",
+            "256",
+        ),
+        (
+            "assets_max_resource_mb",
+            "2048",
+        ),
+        (
+            "assets_max_total_mb",
+            "8192",
+        ),
+        (
+            "assets_max_files",
+            "4096",
+        ),
+        (
+            "assets_download_kib_player",
+            "0",
+        ),
+        (
+            "assets_download_kib_total",
+            "0",
+        ),
+        (
             "telemetry",
             "on",
+        ),
+        (
+            "sv_autoupdate",
+            "off",
+        ),
+        (
+            "sv_updatechannel",
+            "release",
+        ),
+        (
+            "sv_autoupdate_restart",
+            "off",
         ),
     ],
 }

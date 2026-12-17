@@ -46,7 +46,8 @@ means change it in `server.cfg` and restart the server.
 | Command | What it does | Console |
 | --- | --- | --- |
 | [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live |
-| [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required | restart |
+| [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required, except on a development server | restart |
+| [`set development_mode on`](ref:setting/development_mode) | A development server on this PC for testing: no license key, not listed, and bots may join. See [Testing with bots](testing-with-bots.md) | restart |
 | [`add_blocked_name word`](ref:command/add_blocked_name) | A word player names may not contain, besides the built-in ones. One line per word | restart |
 
 ```cfg
@@ -288,6 +289,20 @@ set weapon_wheel off
 set stunt_jumps off
 ```
 
+The phone's stock apps have switches of their own; off hides an app (a resource can still show,
+take or hide one for one player with `player.Phone:SetApp`):
+
+| Command | What off does | Default | Console |
+| --- | --- | --- | --- |
+| [`set phone_contacts on\|off`](ref:setting/phone_contacts) | The stock Contacts app's tile is hidden. On, its tile opens nothing, or the contacts a resource gives the player: the stock Contacts app can end the game in free roam, so it is never shown as the game has it | on | live |
+| `set phone_app_messages on\|off`, and `phone_app_vehicles`, `phone_app_taxi`, `phone_app_camera`, `phone_app_payments`, `phone_app_fitness`, `phone_app_gallery`, `phone_app_photos`, [`phone_app_news`](ref:setting/phone_app_news), `phone_app_weather`, `phone_app_realestate`, `phone_app_video`, `phone_app_settings` | That stock app's tile is hidden | on | live |
+
+```cfg
+# No story news and no real estate on the phone.
+set phone_app_news off
+set phone_app_realestate off
+```
+
 A change on the console reaches every game within a few seconds. Each game writes what it did to
 its log (`framework.log`) in `systems:` lines, such as
 `systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`.
@@ -403,6 +418,26 @@ folder when moving the server.
   balance your server has; money the game takes and moves between cash and bank still counts.
   Players' games do not report money of their own yet, so for now this setting changes nothing.
 
+## Updates
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set sv_autoupdate on\|off`](ref:setting/sv_autoupdate) | Install newer builds by itself; off, only name them in the log | off | start only |
+| [`set sv_updatechannel name`](ref:setting/sv_updatechannel) | The channel whose builds count: `release`, `beta` or `alpha` | `release` | start only |
+| [`set sv_autoupdate_restart on\|off`](ref:setting/sv_autoupdate_restart) | Restart into an installed build as soon as no player is on | off | start only |
+
+```cfg
+set sv_autoupdate on
+set sv_autoupdate_restart on
+```
+
+The server looks for a newer build of its channel at start and every six hours. With
+`sv_autoupdate off` it only says so in its log. With it on, it downloads the build, checks it
+and keeps it ready; the next start puts it in place, and with `sv_autoupdate_restart on` the
+server restarts into it by itself once nobody is playing. Your `server.cfg`,
+`permissions.cfg`, `resources` and `db` are never touched. In Docker, the image is updated
+instead. See [Updating](updating.md#automatic-updates).
+
 ## Logging
 
 | Command | What it does | Default | Console |
@@ -414,8 +449,9 @@ set verbosity debug
 ```
 
 On the console, `verbosity debug resource` raises one topic only, and `verbosity default
-resource` puts it back. The topics are `server`, `portal`, `player`, `admin`, `resource`,
-`script`, `hook`, `event`, `command`, `setting` and `money`. See [The console](console.md).
+resource` puts it back. The topics are `server`, `portal`, `update`, `player`, `admin`,
+`resource`, `script`, `hook`, `event`, `command`, `setting` and `money`. See
+[The console](console.md).
 
 ## Resources and permissions
 
@@ -498,6 +534,10 @@ set vehicle_abandon_seconds 600
 # Money
 set money_start_cash 500
 set money_start_bank 0
+
+# Updates
+set sv_autoupdate on
+set sv_autoupdate_restart on
 
 # Logging
 set verbosity info

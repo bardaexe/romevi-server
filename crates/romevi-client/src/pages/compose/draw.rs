@@ -13,6 +13,7 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
 use super::device::{BROKEN, COMPOSE, Compose, VIEWS};
+use super::quads::Quads;
 use super::upload::{copy_rows, upload};
 use super::{Present, VERSION};
 
@@ -46,16 +47,14 @@ pub unsafe fn present(present: *const Present) -> bool {
     }
     // SAFETY: the caller's contract.
     let present = unsafe { &*present };
-    if unusable(present) {
-        return false;
-    }
-    let Some(hand_over) = present.keep else {
+    let (Some(hand_over), false) = (present.keep, unusable(present)) else {
         return false;
     };
     let picture = crate::pages::host::picture();
     let notice = crate::pages::notice::notice(std::time::Instant::now());
     let plates = crate::platform::plates::current();
-    if picture.is_none() && notice.is_none() && plates.is_empty() {
+    let duis = crate::pages::dui::drawn(present.width, present.height);
+    if picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty() {
         return false;
     }
     // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
@@ -80,8 +79,11 @@ pub unsafe fn present(present: *const Present) -> bool {
         // SAFETY: the runtime takes its own reference to a live object of ours.
         unsafe { hand_over(present.keep_context, object) };
     };
-    // SAFETY: as below; under the pages.
-    let mut drawn = unsafe { compose.draw_plates(device, list, target, present, &plates, &keep) };
+    // The pages in the world first: the pages over the screen stay on top of them.
+    // SAFETY: as below.
+    let mut drawn = unsafe { compose.draw_quads(device, list, target, present, &duis, &keep) };
+    // SAFETY: as below; over the pages in the world, under the pages over the screen.
+    drawn |= unsafe { compose.draw_plates(device, list, target, present, &plates, &keep) };
     if let Some(picture) = picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
@@ -109,6 +111,39 @@ pub unsafe fn present(present: *const Present) -> bool {
 }
 
 impl Compose {
+    /// Record the pages in the world into `list`, their drawing objects made the first time
+    /// one has a picture to show. True when a surface was drawn.
+    ///
+    /// # Safety
+    /// As [`Compose::draw`].
+    unsafe fn draw_quads(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        duis: &[crate::pages::dui::Drawn],
+        keep: &dyn Fn(*mut c_void),
+    ) -> bool {
+        if duis.is_empty() && self.quads.is_none() {
+            return false;
+        }
+        let quads = self.quads.get_or_insert_with(|| {
+            Quads::new(device).map_err(|error| {
+                tracing::warn!("pages in the world cannot be drawn: {error}");
+                error.to_string()
+            })
+        });
+        let Ok(quads) = quads else {
+            return false;
+        };
+        // SAFETY: the caller's contract.
+        unsafe { quads.draw(device, list, target, present, duis, keep) }.unwrap_or_else(|error| {
+            tracing::warn!("pages in the world: a frame was not drawn: {error}");
+            false
+        })
+    }
+
     /// Record the pages' draw into `list`: fill the texture again if the picture changed, then
     /// blend it over all of `target`. `keep` is given what the list reads that this does not
     /// hold on to itself.
@@ -327,7 +362,7 @@ fn made_for(slot: &mut Option<Compose>, device: &ID3D12Device) -> bool {
 }
 
 /// A view of a picture: one level, BGRA.
-fn picture_view() -> D3D12_SHADER_RESOURCE_VIEW_DESC {
+pub(super) fn picture_view() -> D3D12_SHADER_RESOURCE_VIEW_DESC {
     D3D12_SHADER_RESOURCE_VIEW_DESC {
         Format: DXGI_FORMAT_B8G8R8A8_UNORM,
         ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,

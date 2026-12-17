@@ -24,7 +24,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-quic` | QUIC transport | none |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
-| `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe | `romevi-session`, `romevi-quic` |
+| `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
 | `romevi-voice` | Proximity voice | none |
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
@@ -50,7 +50,8 @@ and the page host has no QUIC, rustls or aws-lc in its build.
 ```
 src/
   lib.rs              the module list and the public names
-  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs
+  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs, updates.rs, development.rs
+                      (a server started with development_mode), bot.rs (the bot command)
   log.rs
   config/             server.cfg: registry.rs (what a command and a setting are, the
                       Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
@@ -74,6 +75,8 @@ src/
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
+  update/             newer server builds: the portal's newest, checked, staged in
+                      `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
                       (what it publishes for the console)
@@ -86,7 +89,7 @@ src/
                       through the resources' thread first), entities.rs (the script API's
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
-                      tests/ (the server's tests of the rules over loopback)
+                      update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
 
@@ -116,6 +119,7 @@ reference read it.
 | `world` | `log`, `config` |
 | `identity` | `log`, `config`, `store` |
 | `portal` | `log`, `config`, `identity` |
+| `update` | `log`, `config` |
 | `resources` | `log`, `config`, `store`, `world`, `identity` |
 | `net` | `log`, `config`, `world`, `identity`, `resources::service` |
 | `app` | everything above |
@@ -147,6 +151,7 @@ src/
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
                 plates (the name plates the frame works out and the present draws)
+                recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
@@ -265,7 +270,8 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
 
 The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/callhook.rs`,
 `romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-game/src/outfit/**`,
-`romevi-client/src/prompts/**`, `romevi-client/src/gameui/mod.rs`, `romevi-client/src/game/dress.rs`); so are data tables and generated code, each listed with a reason.
+`romevi-client/src/prompts/**`, `romevi-client/src/gameui/mod.rs`, `romevi-client/src/game/dress.rs`,
+`romevi-game/src/guards/**`, `romevi-game/src/clock/**`); so are data tables and generated code, each listed with a reason.
 
 ## The checks
 

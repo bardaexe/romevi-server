@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "20",
+  "protocol": "19",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22,19 +22,19 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 32,
-    "classes": 39,
-    "commands": 35,
-    "convars": 54,
+    "aces": 31,
+    "classes": 40,
+    "commands": 34,
+    "convars": 42,
     "globals": 2,
-    "manifest": 8,
-    "members": 368,
+    "manifest": 9,
+    "members": 369,
     "natives": 6829,
-    "page": 3,
+    "page": 4,
     "principals": 7,
-    "reasons": 15,
-    "settings": 78,
-    "shapes": 33
+    "reasons": 14,
+    "settings": 65,
+    "shapes": 31
   },
   "classes": [
     {
@@ -1469,6 +1469,277 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/door.api.toml"
+    },
+    {
+      "id": "ref:class/Dui",
+      "name": "Dui",
+      "kind": "class",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.",
+      "description": "A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game\nand shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs\nits own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows\nits DUI's number as `Nui.dui`. What it draws only shows; it cannot be clicked yet.\n\nA DUI belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources\ntogether; their pictures together hold at most two pictures of 1920 x 1080 pixels.\n\nEach player's game draws its own copy of the page. A surface is drawn over the game's picture\n(things in front of it do not hide it yet), up to 60 metres from the camera, and only from its\nfront.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Dui.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The DUI's number in this game: what its page sees as `Nui.dui`.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Page",
+          "name": "Page",
+          "type": "string",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The page it shows.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Width",
+          "name": "Width",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Its width in pixels.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Height",
+          "name": "Height",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Its height in pixels.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Dui.Create",
+          "name": "Create",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Loads one of the resource's `dui_pages` into a new DUI; it shows once it is on a surface.",
+          "description": "The size is the page's own, in pixels: 64 to 1920 wide and 64 to 1080 high, 1280 by 720 when not\ngiven. `fps` is how often the page is drawn, 5 to 60 times a second (30 by default); a page that\ndoes not change is not drawn again. A page is opaque, black behind its content, unless\n`transparent` is true. Raises outside a run, past a limit, or for an option it does not know.\nA page that is not one of the resource's `dui_pages` shows nothing, and the game's log says why.",
+          "params": [
+            {
+              "name": "page",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One of the resource's `dui_pages`, such as `'ui/clock.html'`."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`width`, `height` (pixels), `transparent` (boolean), `fps`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Dui",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Load a page into a small transparent DUI and print its number",
+              "lua": "local makeHint = InGameFunction(function()\n    local hint = Dui.Create('ui/hint.html', { width = 512, height = 256, transparent = true })\n    print('DUI ' .. hint.Id .. ' shows ' .. hint.Page)\nend)\n\nPlayer.OnSpawned(function(player)\n    makeHint:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:function/Dui.Is",
+          "name": "Is",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Dui`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check that a value is a DUI",
+              "lua": "local check = InGameFunction(function()\n    local screen = Dui.Create('ui/screen.html')\n    print(Dui.Is(screen), Dui.Is('ui/screen.html'))\nend)\n\nPlayer.OnSpawned(function(player)\n    check:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Dui:AddQuad",
+          "name": "AddQuad",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on a flat rectangle in the world; the same name again moves that one.",
+          "description": "`position` is the rectangle's centre. `rotation` turns it as an entity is turned, in degrees:\npitch, roll and heading (x, y and z); with none it stands upright, its page facing north. `width`\nand `height` are its size in metres, more than 0 and at most 200; match them to the page's own\nproportions, or the page is stretched. A DUI is shown on at most 8 surfaces.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The surface's name, 1 to 64 bytes."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`position` (Vector3), `rotation` (Vector3, optional), `width` and `height` (metres)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a screen on a wall facing east for a minute",
+              "lua": "local showScreen = InGameFunction(function()\n    local screen = Dui.Create('ui/screen.html')\n    screen:AddQuad('wall', {\n        position = Vector3(-990.0, -2700.0, 24.0),\n        rotation = Vector3(0.0, 0.0, -90.0),\n        width = 8.0, height = 4.5,\n    })\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    showScreen:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:Send",
+          "name": "Send",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sends the DUI's page a message: its `Nui.onMessage` handler gets `data`.",
+          "description": "Sent as JSON, up to 256 KiB.",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show the game's timer on a sign, updated every second",
+              "lua": "local showClock = InGameFunction(function()\n    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })\n    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })\n    while true do\n        clock:Send({ seconds = Timer.Now() // 1000 })\n        Thread.Wait(1000)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showClock:Run(player)\nend)\n",
+              "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.seconds + ' s'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:Delete",
+          "name": "Delete",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Removes the DUI from the world and unloads its page.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a sign for ten seconds, then remove it",
+              "lua": "local flash = InGameFunction(function()\n    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })\n    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })\n    Thread.Wait(10000)\n    sign:Delete()\nend)\n\nPlayer.OnSpawned(function(player)\n    flash:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:manifest/dui_pages",
+        "ref:page/dui"
+      ],
+      "examples": [
+        {
+          "title": "Show a page on a sign near the spawn for every player who spawns",
+          "lua": "local showSign = InGameFunction(function()\n    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })\n    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })\n    while true do Thread.Wait(1000) end\nend)\n\nPlayer.OnSpawned(function(player)\n    showSign:Run(player)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
     },
     {
       "id": "ref:class/Entity",
@@ -8465,116 +8736,6 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
-          "id": "ref:method/Player:SetGameSystem",
-          "name": "SetGameSystem",
-          "sides": [
-            "server"
-          ],
-          "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types\nwhose places are not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
-          "params": [
-            {
-              "name": "name",
-              "type": "string",
-              "optional": false,
-              "variadic": false,
-              "doc": "The setting's name, such as `phone` or `atms`."
-            },
-            {
-              "name": "enabled",
-              "type": "boolean",
-              "optional": true,
-              "variadic": false,
-              "doc": "On or off; nil for the owner's setting."
-            }
-          ],
-          "returns": [
-            {
-              "type": "boolean",
-              "doc": ""
-            },
-            {
-              "type": "reason?",
-              "doc": ""
-            }
-          ],
-          "reasons": [
-            "gone"
-          ],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "No phone and no weapon wheel until the player spawns",
-              "lua": "Player.OnJoining(function(player)\n    player:SetGameSystem('phone', false)\n    player:SetGameSystem('weapon_wheel', false)\nend)\n\nPlayer.OnSpawned(function(player)\n    player:SetGameSystem('phone', nil)\n    player:SetGameSystem('weapon_wheel', nil)\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
-          "id": "ref:method/Player:IsGameSystemEnabled",
-          "name": "IsGameSystemEnabled",
-          "sides": [
-            "server"
-          ],
-          "summary": "Whether a game system or place type is on in this player's game.",
-          "description": "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
-          "params": [
-            {
-              "name": "name",
-              "type": "string",
-              "optional": false,
-              "variadic": false,
-              "doc": "The setting's name, such as `phone` or `atms`."
-            }
-          ],
-          "returns": [
-            {
-              "type": "boolean",
-              "doc": "False once they left."
-            }
-          ],
-          "reasons": [],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Tell a player whether their phone is on",
-              "lua": "Command.Register('phone', function(player)\n    if not player then return end\n    if player:IsGameSystemEnabled('phone') then\n        print(player.Name .. ' can use the phone')\n    else\n        print(player.Name .. ' has no phone')\n    end\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
-          "id": "ref:method/Player:GetGameSystems",
-          "name": "GetGameSystems",
-          "sides": [
-            "server"
-          ],
-          "summary": "Every game system and place type with what this player's game is told.",
-          "description": "",
-          "params": [],
-          "returns": [
-            {
-              "type": "table<string, boolean>?",
-              "doc": "On or off by setting name; nil once they left."
-            }
-          ],
-          "reasons": [],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Print every game system that is off for a player",
-              "lua": "Command.Register('systems', function(player)\n    if not player then return end\n    for name, enabled in pairs(player:GetGameSystems()) do\n        if not enabled then print(name .. ' is off') end\n    end\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
           "id": "ref:method/Player:GetCash",
           "name": "GetCash",
           "sides": [
@@ -8978,188 +9139,6 @@
             {
               "title": "Take an amount out of the bank as cash",
               "lua": "Command.Register('withdraw', function(player, args)\n    if not player then return end\n    local ok, reason = player:Withdraw(args[1])\n    print(ok and 'Withdrawn' or ('Not withdrawn: ' .. reason))\nend, { params = { { name = 'amount', type = 'integer' } } })\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
-          "id": "ref:method/Player:SetLook",
-          "name": "SetLook",
-          "sides": [
-            "server"
-          ],
-          "summary": "Makes them this person, in their game and for everyone; kept for their account once made.",
-          "description": "Their game makes a person of the look's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and the look is kept for their portal account:\nat their next join on this server it is made again before they spawn. A player without a portal\naccount keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a\nnewer look replaces one not made yet (the older one resolves with `made = false`).\nRaises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).",
-          "params": [
-            {
-              "name": "look",
-              "type": "Look",
-              "optional": false,
-              "variadic": false,
-              "doc": ""
-            }
-          ],
-          "returns": [
-            {
-              "type": "Promise",
-              "doc": "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds."
-            }
-          ],
-          "reasons": [
-            "gone",
-            "timeout"
-          ],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Make every joining player the same street person",
-              "lua": "-- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.\nlocal PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nPlayer.OnJoining(function(player)\n    if player:GetLook() then return end\n    player:SetLook(PERSON):Then(function(result)\n        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)\n    end, function(why)\n        print('no look for', player.Name, why)\n    end)\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
-          "id": "ref:method/Player:GetLook",
-          "name": "GetLook",
-          "sides": [
-            "server"
-          ],
-          "summary": "The look they have: the one made last, or the one kept for their account from the moment they join.",
-          "description": "",
-          "params": [],
-          "returns": [
-            {
-              "type": "Look?",
-              "doc": "Nil for the game's own character, and once they left."
-            }
-          ],
-          "reasons": [],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Say who has a look of their own",
-              "lua": "Command.Register('looks', function()\n    for _, player in ipairs(Player.All()) do\n        local look = player:GetLook()\n        if look then\n            print(player.Name, 'model', string.format('%016X', look.model), #look.pieces, 'pieces')\n        else\n            print(player.Name, 'is the game\\'s own character')\n        end\n    end\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
-          "id": "ref:method/Player:ClearLook",
-          "name": "ClearLook",
-          "sides": [
-            "server"
-          ],
-          "summary": "Back to the game's own character; the look kept for their account is removed.",
-          "description": "",
-          "params": [],
-          "returns": [
-            {
-              "type": "Promise",
-              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
-            }
-          ],
-          "reasons": [
-            "gone",
-            "timeout"
-          ],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "A command that puts a player back to the game's own character",
-              "lua": "Command.Register('plainlook', function(_, args)\n    local player = Player.Get(tonumber(args[1] or '') or 0)\n    if not player then return 'no such player' end\n    player:ClearLook():Then(function()\n        print(player.Name, 'is the game\\'s own character again')\n    end)\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
-          "id": "ref:method/Player:PreviewLook",
-          "name": "PreviewLook",
-          "sides": [
-            "server"
-          ],
-          "summary": "Shows a person only they see, standing still: a character screen's preview.",
-          "description": "One a player: a new one replaces the one before (the new person is made before the old one goes).\nIt stays until replaced, removed with nil, or the resource stops. Others never see it.",
-          "params": [
-            {
-              "name": "look",
-              "type": "Look",
-              "optional": true,
-              "variadic": false,
-              "doc": "Nil removes the person shown."
-            },
-            {
-              "name": "position",
-              "type": "Vector3|Vector4|table",
-              "optional": true,
-              "variadic": false,
-              "doc": "Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading."
-            },
-            {
-              "name": "heading",
-              "type": "number",
-              "optional": true,
-              "variadic": false,
-              "doc": "Degrees; 0 when left out."
-            }
-          ],
-          "returns": [
-            {
-              "type": "Promise",
-              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
-            }
-          ],
-          "reasons": [
-            "gone",
-            "timeout"
-          ],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Show a player a person beside them for ten seconds",
-              "lua": "local PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nCommand.Register('preview', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    player:PreviewLook(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)\n    Thread.Wait(10000)\n    player:PreviewLook(nil)\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/player.api.toml"
-        },
-        {
-          "id": "ref:method/Player:SetSpawnHold",
-          "name": "SetSpawnHold",
-          "sides": [
-            "server"
-          ],
-          "summary": "Holds their spawn while this resource needs it, or lets go.",
-          "description": "While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out\nonce every resource let go: a screen of its own before the player enters the world. A hold goes\nby itself when the resource stops, when the player leaves and when their game reconnects.",
-          "params": [
-            {
-              "name": "held",
-              "type": "boolean",
-              "optional": false,
-              "variadic": false,
-              "doc": ""
-            }
-          ],
-          "returns": [
-            {
-              "type": "boolean",
-              "doc": "False once they left."
-            }
-          ],
-          "reasons": [],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Hold a new player's spawn for a welcome screen of your own",
-              "lua": "-- Whatever spawns players waits until the player pressed OK in the page.\nPlayer.OnJoining(function(player)\n    player:SetSpawnHold(true)\n    Nui.Send(player, { action = 'welcome' })\n    Nui.SetFocus(player, true, true)\nend)\n\nNui.OnCallback('ok', function(player)\n    Nui.SetFocus(player, false, false)\n    player:SetSpawnHold(false)\n    return true\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -14497,52 +14476,6 @@
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
     },
     {
-      "id": "ref:shape/Look",
-      "name": "Look",
-      "summary": "A person: a model and the pieces of its own wardrobe put on it.",
-      "description": "",
-      "fields": [
-        {
-          "name": "model",
-          "type": "string|integer",
-          "optional": false,
-          "doc": "A ped model's name or its 64-bit key (`Hash.Model(name)`)."
-        },
-        {
-          "name": "pieces",
-          "type": "(string|integer)[]",
-          "optional": true,
-          "doc": "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0."
-        }
-      ],
-      "since": null,
-      "see": [],
-      "defined_in": "crates/romevi-script/src/api/player.api.toml"
-    },
-    {
-      "id": "ref:shape/LookResult",
-      "name": "LookResult",
-      "summary": "What a player's game made of a look.",
-      "description": "",
-      "fields": [
-        {
-          "name": "made",
-          "type": "boolean",
-          "optional": false,
-          "doc": "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)."
-        },
-        {
-          "name": "missing",
-          "type": "integer[]",
-          "optional": false,
-          "doc": "The pieces the game refused; the person is made without them."
-        }
-      ],
-      "since": null,
-      "see": [],
-      "defined_in": "crates/romevi-script/src/api/player.api.toml"
-    },
-    {
       "id": "ref:shape/MenuItem",
       "name": "MenuItem",
       "summary": "One item of a menu.",
@@ -15318,12 +15251,6 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
-      "id": "ref:reason/timeout",
-      "name": "timeout",
-      "summary": "The player's game did not answer in time.",
-      "defined_in": "crates/romevi-script/src/api/class.api.toml"
-    },
-    {
       "id": "ref:reason/too-far",
       "name": "too-far",
       "summary": "It is too far away.",
@@ -15437,6 +15364,22 @@
           "page": "Nui.call('getName').then(function(name) {\n    document.body.textContent = name\n})\n"
         }
       ],
+      "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+    },
+    {
+      "id": "ref:page/dui",
+      "name": "dui",
+      "kind": "property",
+      "type": "number | null",
+      "summary": "The number of the DUI this page is drawn into (`dui.Id` in the game), or null in the resource's page over the screen.",
+      "description": "A page listed in `dui_pages` can tell which DUI it is drawn into, when one resource shows it on several.",
+      "params": [],
+      "since": null,
+      "see": [
+        "ref:class/Dui",
+        "ref:manifest/dui_pages"
+      ],
+      "examples": [],
       "defined_in": "crates/romevi-script/src/api/nui.api.toml"
     },
     {
@@ -15983,37 +15926,6 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
-    },
-    {
-      "id": "ref:command/look_clear",
-      "name": "look_clear",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Players",
-      "summary": "Remove the look kept for a player's account, or every kept look",
-      "description": "",
-      "usage": "look_clear <player>",
-      "params": [
-        {
-          "name": "player",
-          "type": "string",
-          "optional": false,
-          "choices": [],
-          "doc": "A player's id (players lists them), or all"
-        }
-      ],
-      "options": [],
-      "ace": "command.look_clear",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/money",
@@ -16693,7 +16605,7 @@
     {
       "id": "ref:setting/activities",
       "name": "activities",
-      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default, which also takes their icons (and the basketball courts') off the map. The activities themselves are not yet active.",
+      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16710,7 +16622,7 @@
     {
       "id": "ref:setting/atms",
       "name": "atms",
-      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Off takes their icons off the map; the rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16744,7 +16656,7 @@
     {
       "id": "ref:setting/barbers",
       "name": "barbers",
-      "summary": "Barbers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16793,47 +16705,9 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/character_creator",
-      "name": "character_creator",
-      "summary": "Whether the server's built-in character screen runs: a new player chooses a face, a body and clothes before their first spawn.",
-      "description": "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; looks kept for accounts are still made when their players come back (`look_clear` removes them). Read at start.",
-      "type": "text",
-      "takes": "text",
-      "range": null,
-      "default": null,
-      "live": false,
-      "console": null,
-      "convar": false,
-      "status": "active",
-      "example": "set character_creator \"off\"",
-      "see": [
-        "ref:method/Player:SetLook",
-        "ref:method/Player:SetSpawnHold",
-        "ref:command/look_clear"
-      ],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/character_wheel",
-      "name": "character_wheel",
-      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set character_wheel \"on\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
       "id": "ref:setting/clothing_shops",
       "name": "clothing_shops",
-      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16865,26 +16739,9 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/collectibles",
-      "name": "collectibles",
-      "summary": "The collectibles' icons on every player's map. Off: their icons leave the map.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set collectibles \"off\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
       "id": "ref:setting/convenience_stores",
       "name": "convenience_stores",
-      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -16912,23 +16769,6 @@
       "convar": false,
       "status": "ignored",
       "example": "set directory_endpoint \"\"203.0.113.10:30110\"\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/emote_wheel",
-      "name": "emote_wheel",
-      "summary": "The emote wheel in every player's game. Off: the key that opens it does nothing.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set emote_wheel \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -17003,7 +16843,7 @@
     {
       "id": "ref:setting/gun_shops",
       "name": "gun_shops",
-      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17087,7 +16927,7 @@
     {
       "id": "ref:setting/jewelry_stores",
       "name": "jewelry_stores",
-      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17138,7 +16978,7 @@
     {
       "id": "ref:setting/liquor_stores",
       "name": "liquor_stores",
-      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17206,7 +17046,7 @@
     {
       "id": "ref:setting/mod_shops",
       "name": "mod_shops",
-      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17237,23 +17077,6 @@
       "see": [
         "ref:hook/Player.OnMoneyChanging"
       ],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/money_hud",
-      "name": "money_hud",
-      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set money_hud \"off\"",
-      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -17308,7 +17131,7 @@
     {
       "id": "ref:setting/pawn_shops",
       "name": "pawn_shops",
-      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17357,91 +17180,6 @@
       "convar": true,
       "status": "active",
       "example": "set ped_dead_remove_seconds \"60\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/phone",
-      "name": "phone",
-      "summary": "The game's phone in every player's game. Off: the phone key does nothing, so the phone cannot be taken out.",
-      "description": "A phone already in the player's hand when you turn it off stays out until they put it away. A resource can turn it off or on for one player with `player:SetGameSystem('phone', false)`.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set phone \"off\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/phone_camera",
-      "name": "phone_camera",
-      "summary": "The phone's camera in every player's game. Off: the camera key of the phone does nothing.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set phone_camera \"off\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/photo_ops",
-      "name": "photo_ops",
-      "summary": "The photo spots' icons on every player's map. Off: their icons leave the map.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set photo_ops \"off\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/police",
-      "name": "police",
-      "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
-      "description": "With police off, resources decide what a crime costs (money, a team, a respawn). On gives each game the game's own wanted level and chases; other players do not see that player's police and the server does not know their wanted level.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set police \"on\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/police_incidents",
-      "name": "police_incidents",
-      "summary": "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none.",
-      "description": "Each game is told on its own, and the streets are shared: what one game's police do is not shared with the others either way.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set police_incidents \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -17528,7 +17266,7 @@
     {
       "id": "ref:setting/real_estate",
       "name": "real_estate",
-      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Off takes their icons off the map; buying is not yet active.",
+      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -17632,23 +17370,6 @@
       "convar": true,
       "status": "active",
       "example": "set restaurants \"off\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:setting/robberies",
-      "name": "robberies",
-      "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set robberies \"on\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -17812,23 +17533,6 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/stunt_jumps",
-      "name": "stunt_jumps",
-      "summary": "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set stunt_jumps \"off\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
       "id": "ref:setting/sv_banner",
       "name": "sv_banner",
       "summary": "Skipped with a note: the server's page is set in the portal.",
@@ -17916,7 +17620,7 @@
     {
       "id": "ref:setting/tattoo_shops",
       "name": "tattoo_shops",
-      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -18005,23 +17709,6 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/weapon_wheel",
-      "name": "weapon_wheel",
-      "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
-      "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
-      "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set weapon_wheel \"off\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
       "id": "ref:setting/world_database",
       "name": "world_database",
       "summary": "No longer a setting: the server keeps its databases in `db/`.",
@@ -18094,7 +17781,7 @@
     {
       "id": "ref:convar/activities",
       "name": "activities",
-      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default, which also takes their icons (and the basketball courts') off the map. The activities themselves are not yet active.",
+      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active.",
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/activities"
@@ -18102,7 +17789,7 @@
     {
       "id": "ref:convar/atms",
       "name": "atms",
-      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Off takes their icons off the map; the rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/atms"
@@ -18118,7 +17805,7 @@
     {
       "id": "ref:convar/barbers",
       "name": "barbers",
-      "summary": "Barbers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/barbers"
@@ -18140,17 +17827,9 @@
       "setting": "ref:setting/car_washes"
     },
     {
-      "id": "ref:convar/character_wheel",
-      "name": "character_wheel",
-      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/character_wheel"
-    },
-    {
       "id": "ref:convar/clothing_shops",
       "name": "clothing_shops",
-      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/clothing_shops"
@@ -18164,28 +17843,12 @@
       "setting": "ref:setting/clubs"
     },
     {
-      "id": "ref:convar/collectibles",
-      "name": "collectibles",
-      "summary": "The collectibles' icons on every player's map. Off: their icons leave the map.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/collectibles"
-    },
-    {
       "id": "ref:convar/convenience_stores",
       "name": "convenience_stores",
-      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/convenience_stores"
-    },
-    {
-      "id": "ref:convar/emote_wheel",
-      "name": "emote_wheel",
-      "summary": "The emote wheel in every player's game. Off: the key that opens it does nothing.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/emote_wheel"
     },
     {
       "id": "ref:convar/garages",
@@ -18206,7 +17869,7 @@
     {
       "id": "ref:convar/gun_shops",
       "name": "gun_shops",
-      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/gun_shops"
@@ -18238,7 +17901,7 @@
     {
       "id": "ref:convar/jewelry_stores",
       "name": "jewelry_stores",
-      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/jewelry_stores"
@@ -18246,7 +17909,7 @@
     {
       "id": "ref:convar/liquor_stores",
       "name": "liquor_stores",
-      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/liquor_stores"
@@ -18270,7 +17933,7 @@
     {
       "id": "ref:convar/mod_shops",
       "name": "mod_shops",
-      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/mod_shops"
@@ -18282,14 +17945,6 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/money_from_game"
-    },
-    {
-      "id": "ref:convar/money_hud",
-      "name": "money_hud",
-      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/money_hud"
     },
     {
       "id": "ref:convar/money_start_bank",
@@ -18310,7 +17965,7 @@
     {
       "id": "ref:convar/pawn_shops",
       "name": "pawn_shops",
-      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/pawn_shops"
@@ -18332,46 +17987,6 @@
       "setting": "ref:setting/ped_dead_remove_seconds"
     },
     {
-      "id": "ref:convar/phone",
-      "name": "phone",
-      "summary": "The game's phone in every player's game. Off: the phone key does nothing, so the phone cannot be taken out.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/phone"
-    },
-    {
-      "id": "ref:convar/phone_camera",
-      "name": "phone_camera",
-      "summary": "The phone's camera in every player's game. Off: the camera key of the phone does nothing.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/phone_camera"
-    },
-    {
-      "id": "ref:convar/photo_ops",
-      "name": "photo_ops",
-      "summary": "The photo spots' icons on every player's map. Off: their icons leave the map.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/photo_ops"
-    },
-    {
-      "id": "ref:convar/police",
-      "name": "police",
-      "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/police"
-    },
-    {
-      "id": "ref:convar/police_incidents",
-      "name": "police_incidents",
-      "summary": "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/police_incidents"
-    },
-    {
       "id": "ref:convar/population_crowd",
       "name": "population_crowd",
       "summary": "How many pedestrians the streets have: 1 is the game's own density, 0 none.",
@@ -18390,7 +18005,7 @@
     {
       "id": "ref:convar/real_estate",
       "name": "real_estate",
-      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Off takes their icons off the map; buying is not yet active.",
+      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/real_estate"
@@ -18418,14 +18033,6 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/restaurants"
-    },
-    {
-      "id": "ref:convar/robberies",
-      "name": "robberies",
-      "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/robberies"
     },
     {
       "id": "ref:convar/routing_bucket_idle_seconds",
@@ -18476,17 +18083,9 @@
       "setting": "ref:setting/street_player_vehicles"
     },
     {
-      "id": "ref:convar/stunt_jumps",
-      "name": "stunt_jumps",
-      "summary": "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/stunt_jumps"
-    },
-    {
       "id": "ref:convar/tattoo_shops",
       "name": "tattoo_shops",
-      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/tattoo_shops"
@@ -18506,14 +18105,6 @@
       "type": "whole",
       "default": "600",
       "setting": "ref:setting/vehicle_abandon_seconds"
-    },
-    {
-      "id": "ref:convar/weapon_wheel",
-      "name": "weapon_wheel",
-      "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/weapon_wheel"
     },
     {
       "id": "ref:convar/world_events",
@@ -18566,14 +18157,31 @@
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
+      "id": "ref:manifest/dui_pages",
+      "name": "dui_pages",
+      "aliases": [
+        "dui_page"
+      ],
+      "status": "read",
+      "summary": "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen.",
+      "description": "Only the pages named here can be shown with `Dui.Create`; a resource may name up to 32. They\nneed not be listed in `files` again, and they share `files` and `ui_sites` with `ui_page`: a\nresource can have both, or only these. Each page drawn knows its number as `Nui.dui`.",
+      "takes": "list",
+      "example": "dui_page 'ui/clock.html'",
+      "see": [
+        "ref:function/Dui.Create",
+        "ref:manifest/ui_page"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
       "id": "ref:manifest/files",
       "name": "files",
       "aliases": [
         "file"
       ],
       "status": "read",
-      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind.",
-      "description": "With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
+      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
+      "description": "With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
       "takes": "list",
       "example": "files { 'data/items.json' }",
       "see": [
@@ -18620,7 +18228,7 @@
         "ui_site"
       ],
       "status": "read",
-      "summary": "The sites on the web the page may reach; none by default.",
+      "summary": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
       "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.",
       "takes": "list",
       "example": "ui_sites { 'https://example.com' }",
@@ -18733,13 +18341,6 @@
       "summary": "Run the console command `list_principals` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/list_principals"
-    },
-    {
-      "id": "ref:ace/command.look_clear",
-      "object": "command.look_clear",
-      "summary": "Run the console command `look_clear` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/look_clear"
     },
     {
       "id": "ref:ace/command.money",

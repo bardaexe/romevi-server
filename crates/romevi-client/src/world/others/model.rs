@@ -61,6 +61,11 @@ pub(super) fn follow_model(game: &Game, stand_in: &mut StandIn, wanted: u64, nam
         }
         stand_in.refused = None;
     }
+    // A streamed model whose files are not live yet is not asked of the game: the stand-in
+    // keeps its ped meanwhile.
+    if crate::assets::waiting(wanted) {
+        return false;
+    }
     let waited = match stand_in.asking {
         Some((model, waited)) if model == wanted => waited,
         _ => 0,

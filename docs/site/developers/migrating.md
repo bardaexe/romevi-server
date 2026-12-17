@@ -20,6 +20,11 @@ It also adds the game systems: the phone, the wheels, the police and the rest, s
 `server.cfg` that a resource may change for one player
 ([`player:SetGameSystem`](ref:method/Player:SetGameSystem)).
 
+It also adds what the server and the games say to each other for a few things that need
+nothing from resources: an order to write the flight recorder (for the console's
+`flightrecord`), whether a player crouches, and the game's own phone for resources (see
+[The phone](phone.md)).
+
 | Where | What is new | What you do |
 | --- | --- | --- |
 | [`Player`](ref:class/Player) | [`SetLook`](ref:method/Player:SetLook), [`GetLook`](ref:method/Player:GetLook), [`ClearLook`](ref:method/Player:ClearLook), [`PreviewLook`](ref:method/Player:PreviewLook), [`SetSpawnHold`](ref:method/Player:SetSpawnHold) | Nothing, unless you make looks |

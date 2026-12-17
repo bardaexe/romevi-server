@@ -3,7 +3,7 @@
 
 //! A live stand-in moved after its player: on foot, driving its car's copy, or riding along.
 
-use romevi_session::{DRIVER, Ride, Transform, action};
+use romevi_session::{DRIVER, Ride, Transform};
 use serde_json::{Value, json};
 
 use super::stand_in::{REMAKE_FRAMES, StandIn, leave_car};
@@ -23,7 +23,7 @@ pub(super) fn opening(placed: bool, pose: &Transform) -> Option<Move> {
     })
 }
 
-/// Move one live stand-in after its player.
+/// Move one live stand-in after its player; on foot, not while `held` (an act plays).
 pub(super) fn follow(
     game: &Game,
     stand_in: &mut StandIn,
@@ -31,11 +31,13 @@ pub(super) fn follow(
     pose: &Transform,
     copies: &[(u128, [f32; 3])],
     starts: &mut usize,
+    held: bool,
 ) {
+    (stand_in.actual, stand_in.snapped) = (None, false);
     match pose.ride() {
         Some(ride) if ride.seat == DRIVER => drive(game, stand_in, ped, ride, starts),
         Some(ride) => ride_along(game, stand_in, ped, ride, copies),
-        None => on_foot(game, stand_in, ped, pose),
+        None => on_foot(game, stand_in, ped, pose, held),
     }
 }
 
@@ -158,8 +160,9 @@ fn ride_along(
     }
 }
 
-/// A stand-in whose player is on foot: out of any car, put once, then walked.
-fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform) {
+/// A stand-in whose player is on foot: out of any car, put once, then walked unless an act
+/// holds it (then walked at once after).
+fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform, held: bool) {
     leave_car(game, stand_in);
     if stand_in.seated.take().is_some() {
         game.run(
@@ -175,12 +178,14 @@ fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform) {
         stand_in.placed = true;
         stand_in.tasked = None;
     }
-    let jumping = pose.action().has(action::JUMPING);
-    if jumping && !stand_in.jumping {
-        game.run(native!("TASK_JUMP"), &[ped.clone(), json!(false)]);
+    if held {
+        stand_in.tasked = None;
+        stand_in.told = "act";
+        return;
     }
-    stand_in.jumping = jumping;
-    if let Some(told) = walk(game, ped, &mut stand_in.tasked, pose) {
+    let walked = walk(game, ped, &mut stand_in.tasked, pose);
+    if let Some(told) = walked.told {
         stand_in.told = told;
     }
+    (stand_in.actual, stand_in.snapped) = (walked.at, walked.snapped);
 }

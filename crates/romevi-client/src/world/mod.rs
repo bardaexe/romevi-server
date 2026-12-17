@@ -13,12 +13,15 @@ use romevi_session::entity::Report;
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
 
+pub(crate) mod animations;
 pub(crate) mod indoors;
+pub(crate) mod interiors;
 pub(crate) mod look;
 pub(crate) mod marks;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
+pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
@@ -65,17 +68,21 @@ pub(crate) fn orders(received: &[Order]) {
     objects::orders(received);
     streets::orders(received);
     crate::combat::blasts::orders(received);
+    phone::orders(received);
+    animations::orders(received);
+    interiors::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
 /// pickups, street population, what the player did with the game's UI for resources
-/// (`crate::gameui`), and the answers to look orders.
+/// (`crate::gameui`), with the phone ([`phone`]), and the answers to look orders.
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
     asked.extend(objects::requests());
     asked.extend(streets::requests());
     asked.extend(crate::gameui::requests());
+    asked.extend(phone::requests());
     asked.extend(look::requests());
     asked
 }
@@ -108,6 +115,9 @@ pub(crate) fn clear() {
     crate::platform::features::clear();
     places::clear();
     systems::clear();
+    phone::clear();
+    animations::clear();
+    interiors::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

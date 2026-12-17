@@ -21,6 +21,7 @@ pub(crate) mod money;
 pub(crate) mod motion;
 pub(crate) mod objects;
 pub(crate) mod peds;
+pub(crate) mod phone;
 pub(crate) mod roster;
 pub(crate) mod routing;
 pub(crate) mod rules;

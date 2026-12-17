@@ -34,15 +34,19 @@ world = ["log", "config", "world"]
 "world/marks" = ["log", "config"]
 "world/buckets" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/features" = ["log", "config", "world/decisions"]
+# The phones: what each player's phone shows, and the checks of its reports.
+"world/phone" = ["log", "config"]
 "world/sync" = ["log", "config", "world"]
 identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]
+# Newer server builds: found on the portal, checked, staged and put in place.
+update = ["log", "config"]
 resources = ["log", "config", "store", "world", "identity", "heard"]
 net = ["log", "config", "world", "identity", "resources/service", "heard"]
 "resources/service" = ["log", "config", "store", "world", "identity", "resources"]
-app = ["log", "config", "store", "world", "identity", "portal", "resources", "net", "heard"]
+app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard"]
 console = ["log", "config", "app"]
-reference = ["log", "config", "store", "world", "identity", "portal", "resources", "net", "app", "console"]
+reference = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "app", "console"]
 
 # Where today's modules go (plan section 2.3). An entry leaves when its module has moved.
 [plan]

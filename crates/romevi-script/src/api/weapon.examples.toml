@@ -1,0 +1,159 @@
+# Examples of the entries weapon.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script, written as the examples brief says (section 10 of the
+# scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Weapon"]]
+title = "Give every player a heavier service pistol"
+lua = '''
+local heavy = Weapon.Define('heavy_service_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    damage = 40,
+    headshot = 2.5,
+})
+
+Command.Register('heavy', function(player)
+    if not player then return end
+    player:GiveWeapon(heavy)
+end)
+'''
+
+[["ref:function/Weapon.Is"]]
+title = "Name what a player holds"
+lua = '''
+Command.Register('holding', function(player)
+    if not player then return end
+    local weapon = player:GetWeapon()
+    if Weapon.Is(weapon) then
+        return 'You hold ' .. weapon.Label
+    end
+    return 'You hold no defined weapon'
+end)
+'''
+
+[["ref:function/Weapon.Define"]]
+title = "A short-range marksman pistol"
+lua = '''
+Weapon.Define('marksman_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    label = 'Marksman pistol',
+    range = 40,
+    headshot = 4,
+})
+'''
+
+[["ref:function/Weapon.Get"]]
+title = "Give a defined weapon by its name"
+lua = '''
+Weapon.Define('training_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', damage = 5 })
+
+Command.Register('give', function(player, args)
+    if not player then return end
+    local weapon = Weapon.Get(args[1] or '')
+    if not weapon then return 'No such weapon' end
+    player:GiveWeapon(weapon)
+end)
+'''
+
+[["ref:function/Weapon.All"]]
+title = "List the server's defined weapons"
+lua = '''
+Command.Register('armorylist', function()
+    for _, weapon in ipairs(Weapon.All()) do
+        print(weapon.Name .. ': ' .. weapon.Label)
+    end
+end)
+'''
+
+[["ref:property/Weapon.Name"]]
+title = "Print a defined weapon's name"
+lua = '''
+local weapon = Weapon.Define('practice_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+})
+print(weapon.Name)
+'''
+
+[["ref:property/Weapon.Base"]]
+title = "Print the base weapon's hash"
+lua = '''
+local weapon = Weapon.Define('range_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+})
+print(string.format('0x%08X', weapon.Base))
+'''
+
+[["ref:property/Weapon.Label"]]
+title = "Print a defined weapon's label"
+lua = '''
+local weapon = Weapon.Define('guard_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    label = 'Guard pistol',
+})
+print(weapon.Label)
+'''
+
+[["ref:method/Weapon:GetDamage"]]
+title = "Say a defined weapon's damage"
+lua = '''
+local weapon = Weapon.Define('light_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    damage = 15,
+})
+print(weapon:GetDamage())
+'''
+
+[["ref:method/Weapon:SetDamage"]]
+title = "Make a defined weapon stronger with a command"
+lua = '''
+local weapon = Weapon.Define('event_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })
+
+Command.Register('event_damage', function(_, args)
+    local damage = tonumber(args[1])
+    if not damage then return 'Usage: event_damage <points>' end
+    weapon:SetDamage(damage)
+    return 'Event pistol damage: ' .. damage
+end, { restricted = true })
+'''
+
+[["ref:method/Weapon:GetRange"]]
+title = "Say a defined weapon's range"
+lua = '''
+local weapon = Weapon.Define('close_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    range = 25,
+})
+print(weapon:GetRange())
+'''
+
+[["ref:method/Weapon:SetRange"]]
+title = "Shorten a defined weapon's range"
+lua = '''
+local weapon = Weapon.Define('arena_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+})
+weapon:SetRange(30)
+'''
+
+[["ref:method/Weapon:GetHeadshot"]]
+title = "Say a defined weapon's headshot multiplier"
+lua = '''
+local weapon = Weapon.Define('sharp_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    headshot = 3,
+})
+print(weapon:GetHeadshot())
+'''
+
+[["ref:method/Weapon:SetHeadshot"]]
+title = "Turn headshots off for a defined weapon"
+lua = '''
+local weapon = Weapon.Define('soft_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    headshot = 2,
+})
+weapon:SetHeadshot(nil)
+'''

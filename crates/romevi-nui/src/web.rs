@@ -108,10 +108,13 @@ struct Shown {
     sites: Vec<String>,
 }
 
-/// The pages shown, by their address.
+/// The pages shown, by their address: those over the screen, or the one of a view (a page drawn
+/// into the world), whose `Nui.dui` is its number.
 #[derive(Default)]
 pub struct Pages {
     hosts: BTreeMap<String, Shown>,
+    /// The view's number; `None` for the screen's pages.
+    dui: Option<u32>,
 }
 
 /// A request's address, in parts.
@@ -152,6 +155,14 @@ fn label(name: &str) -> bool {
 }
 
 impl Pages {
+    /// The page of view `dui` (its `Nui.dui`).
+    pub fn for_view(dui: u32) -> Self {
+        Self {
+            hosts: BTreeMap::new(),
+            dui: Some(dui),
+        }
+    }
+
     /// Show `resource`'s page from `server` (a label: letters first, then letters and
     /// digits), reaching `sites`. Its address, and the secret its callbacks carry.
     pub fn add(
@@ -366,7 +377,7 @@ impl Pages {
         let mut answer = Answer::new(
             STATUS_OK,
             "text/html; charset=utf-8",
-            prepare(resource, &shown.token, &bytes),
+            prepare(resource, &shown.token, self.dui, &bytes),
         );
         answer
             .headers
@@ -393,8 +404,9 @@ fn policy(sites: &[String]) -> String {
     format!("default-src {sources}; form-action 'none'; base-uri 'self'")
 }
 
-/// A page's HTML as the engine gets it: the bridge first.
-fn prepare(resource: &str, token: &str, html: &[u8]) -> Vec<u8> {
+/// A page's HTML as the engine gets it: the bridge first (with the view's number when it is a
+/// page drawn into the world).
+fn prepare(resource: &str, token: &str, dui: Option<u32>, html: &[u8]) -> Vec<u8> {
     let html = String::from_utf8_lossy(html);
     let quote = |text: &str| serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
     let bridge = format!(
@@ -402,6 +414,10 @@ fn prepare(resource: &str, token: &str, html: &[u8]) -> Vec<u8> {
         BRIDGE
             .replace("__RESOURCE__", &quote(resource))
             .replace("__TOKEN__", &quote(token))
+            .replace(
+                "__DUI__",
+                &dui.map_or_else(|| "null".to_owned(), |n| n.to_string())
+            )
     );
     // After <head> when there is one, so the page's own scripts find the bridge in place.
     let lower = html.to_ascii_lowercase();
@@ -619,6 +635,7 @@ mod tests {
         assert!(text[head..].starts_with("<head><script>"));
         assert!(text.contains("var resource = \"hud\"") && text.contains(&token));
         assert!(!text.contains("GetParentResourceName") && !text.contains("invokeNative"));
+        assert!(text.contains("dui = null") && !text.contains("__DUI__"));
         let policy = answer
             .headers
             .iter()
@@ -634,5 +651,10 @@ mod tests {
         );
         assert_eq!(pages.file("hud", "ui/missing.css", None).status, 404);
         assert_eq!(encode_path("ui/My Font.woff2"), "ui/My%20Font.woff2");
+        // A view's page is told its number.
+        let mut view = Pages::for_view(7);
+        view.add("hud", "sabc", &[]).unwrap();
+        let answer = view.file("hud", "ui/screen.html", Some(html.to_vec()));
+        assert!(String::from_utf8(answer.body).unwrap().contains("dui = 7"));
     }
 }

@@ -37,6 +37,10 @@ chacha20poly1305 = "0.10"
 hkdf = "0.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Hashing streamed asset files a block at a time (the session crate's hash takes whole bytes).
+blake3 = { version = "1", features = ["pure"] }
+# The strict check of streamed text data files (`.meta`, `.xml`) before they are served.
+roxmltree = "0.21"
 x25519-dalek = { version = "2", features = ["static_secrets"] }
 base64 = "0.22"
 ureq = "3"

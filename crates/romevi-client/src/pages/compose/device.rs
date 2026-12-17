@@ -13,30 +13,22 @@ use windows::core::{Interface, PCSTR, s};
 
 use super::upload::Uploads;
 
-const SHADER: &str = r#"
+/// What both shaders share: the picture, its sampler, and a texel of it as the frame takes it
+/// (SDR, or HDR10).
+pub(super) const COLOUR: &str = r#"
 Texture2D<float4> picture : register(t0);
 SamplerState stretch : register(s0);
-cbuffer Params : register(b0) {
-    float paper_white_nits;
-    uint hdr;
-};
 struct Corner {
     float4 at : SV_Position;
     float2 uv : TEXCOORD0;
 };
-Corner corner(uint i : SV_VertexID) {
-    Corner c;
-    c.uv = float2(float(i & 1), float(i >> 1)) * 2.0;
-    c.at = float4(c.uv.x * 2.0 - 1.0, 1.0 - c.uv.y * 2.0, 0.0, 1.0);
-    return c;
-}
 float3 linear_to_pq(float3 nits) {
     float3 y = saturate(nits / 10000.0);
     float3 p = pow(y, 0.1593017578125);
     return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), 78.84375);
 }
-float4 texel(Corner c) : SV_Target {
-    float4 col = picture.Sample(stretch, c.uv);
+float4 shade(float2 uv, float paper_white_nits, uint hdr) {
+    float4 col = picture.Sample(stretch, uv);
     if (hdr != 0u) {
         // An SDR picture over an HDR10 back buffer: un-premultiply, sRGB to PQ, premultiply.
         float alpha = saturate(col.a);
@@ -54,6 +46,23 @@ float4 texel(Corner c) : SV_Target {
 }
 "#;
 
+/// The pages over the screen: one triangle that covers the frame.
+const SHADER: &str = r#"
+cbuffer Params : register(b0) {
+    float paper_white_nits;
+    uint hdr;
+};
+Corner corner(uint i : SV_VertexID) {
+    Corner c;
+    c.uv = float2(float(i & 1), float(i >> 1)) * 2.0;
+    c.at = float4(c.uv.x * 2.0 - 1.0, 1.0 - c.uv.y * 2.0, 0.0, 1.0);
+    return c;
+}
+float4 texel(Corner c) : SV_Target {
+    return shade(c.uv, paper_white_nits, hdr);
+}
+"#;
+
 /// Views of the picture and of the back buffer, in rings: a slot is used again only many
 /// frames later, long after the list that used it has run (at most six a frame: four name
 /// plates, the pages, the notice).
@@ -64,9 +73,9 @@ const RENDER_TARGETS: usize = 8;
 
 pub(super) struct Pipelines {
     pub(super) root: ID3D12RootSignature,
-    made: Vec<(i32, Option<ID3D12PipelineState>)>,
-    vs: Vec<u8>,
-    ps: Vec<u8>,
+    pub(super) made: Vec<(i32, Option<ID3D12PipelineState>)>,
+    pub(super) vs: Vec<u8>,
+    pub(super) ps: Vec<u8>,
 }
 
 pub(super) struct Texture {
@@ -96,6 +105,9 @@ pub(super) struct Compose {
     pub(super) notice: Option<(Texture, [String; 2], crate::pages::notice::Panel)>,
     /// The names painted for the name plates.
     pub(super) plates: super::plates::Plates,
+    /// What draws the pages in the world, made the first time one shows; its error when it
+    /// could not be made (not tried again).
+    pub(super) quads: Option<Result<super::quads::Quads, String>>,
 }
 
 // SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -106,14 +118,16 @@ pub(super) static COMPOSE: Mutex<Option<Compose>> = Mutex::new(None);
 /// Set once making the drawing objects failed: not tried again.
 pub(super) static BROKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn compile(entry: PCSTR, target: PCSTR) -> windows::core::Result<Vec<u8>> {
+/// `entry` of `source` (after [`COLOUR`]) compiled for `target`.
+pub(super) fn compile(source: &str, entry: PCSTR, target: PCSTR) -> windows::core::Result<Vec<u8>> {
+    let source = [COLOUR, source].concat();
     let mut code: Option<ID3DBlob> = None;
     let mut errors: Option<ID3DBlob> = None;
     // SAFETY: the source and names live through the call; out pointers are ours.
     unsafe {
         D3DCompile(
-            SHADER.as_ptr().cast(),
-            SHADER.len(),
+            source.as_ptr().cast(),
+            source.len(),
             s!("romevi-pages"),
             None,
             None,
@@ -132,34 +146,43 @@ fn compile(entry: PCSTR, target: PCSTR) -> windows::core::Result<Vec<u8>> {
     }
 }
 
+/// The pages' constants: the paper white and whether the frame is HDR10.
+const PAGE_CONSTANTS: u32 = 2;
+
+/// A root signature of the picture's view and `constants` 32-bit constants that `seen_by`
+/// sees.
+pub(super) fn root_signature(
+    device: &ID3D12Device,
+    constants: u32,
+    seen_by: D3D12_SHADER_VISIBILITY,
+) -> windows::core::Result<ID3D12RootSignature> {
+    let range = picture_range();
+    let parameters = root_parameters(&range, constants, seen_by);
+    let sampler = picture_sampler();
+    let description = D3D12_ROOT_SIGNATURE_DESC {
+        NumParameters: parameters.len() as u32,
+        pParameters: parameters.as_ptr(),
+        NumStaticSamplers: 1,
+        pStaticSamplers: &sampler,
+        Flags: D3D12_ROOT_SIGNATURE_FLAG_NONE,
+    };
+    // SAFETY: the description points at live data; the blob's bytes are used before it goes;
+    // plain object creation.
+    unsafe {
+        let mut blob: Option<ID3DBlob> = None;
+        D3D12SerializeRootSignature(&description, D3D_ROOT_SIGNATURE_VERSION_1, &mut blob, None)?;
+        let blob = blob.ok_or_else(windows::core::Error::empty)?;
+        let bytes =
+            std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize());
+        device.CreateRootSignature(0, bytes)
+    }
+}
+
 impl Compose {
     pub(super) fn new(device: &ID3D12Device) -> windows::core::Result<Compose> {
-        let range = picture_range();
-        let parameters = root_parameters(&range);
-        let sampler = picture_sampler();
-        let description = D3D12_ROOT_SIGNATURE_DESC {
-            NumParameters: parameters.len() as u32,
-            pParameters: parameters.as_ptr(),
-            NumStaticSamplers: 1,
-            pStaticSamplers: &sampler,
-            Flags: D3D12_ROOT_SIGNATURE_FLAG_NONE,
-        };
-        // SAFETY: the description points at live data; the blob's bytes are used before it
-        // goes; plain object creation.
+        let root = root_signature(device, PAGE_CONSTANTS, D3D12_SHADER_VISIBILITY_PIXEL)?;
+        // SAFETY: plain object creation.
         unsafe {
-            let mut blob: Option<ID3DBlob> = None;
-            D3D12SerializeRootSignature(
-                &description,
-                D3D_ROOT_SIGNATURE_VERSION_1,
-                &mut blob,
-                None,
-            )?;
-            let blob = blob.ok_or_else(windows::core::Error::empty)?;
-            let bytes = std::slice::from_raw_parts(
-                blob.GetBufferPointer().cast::<u8>(),
-                blob.GetBufferSize(),
-            );
-            let root: ID3D12RootSignature = device.CreateRootSignature(0, bytes)?;
             let views: ID3D12DescriptorHeap =
                 device.CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
                     Type: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
@@ -179,8 +202,8 @@ impl Compose {
                 pipelines: Pipelines {
                     root,
                     made: Vec::new(),
-                    vs: compile(s!("corner"), s!("vs_5_1"))?,
-                    ps: compile(s!("texel"), s!("ps_5_1"))?,
+                    vs: compile(SHADER, s!("corner"), s!("vs_5_1"))?,
+                    ps: compile(SHADER, s!("texel"), s!("ps_5_1"))?,
                 },
                 view_step: device
                     .GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV),
@@ -195,6 +218,7 @@ impl Compose {
                 showing: false,
                 notice: None,
                 plates: super::plates::Plates::default(),
+                quads: None,
             })
         }
     }
@@ -211,8 +235,13 @@ fn picture_range() -> D3D12_DESCRIPTOR_RANGE {
     }
 }
 
-/// The root signature's parameters: the picture's view (`range`), and two constants.
-fn root_parameters(range: &D3D12_DESCRIPTOR_RANGE) -> [D3D12_ROOT_PARAMETER; 2] {
+/// The root signature's parameters: the picture's view (`range`), and `constants` constants
+/// that `seen_by` sees.
+fn root_parameters(
+    range: &D3D12_DESCRIPTOR_RANGE,
+    constants: u32,
+    seen_by: D3D12_SHADER_VISIBILITY,
+) -> [D3D12_ROOT_PARAMETER; 2] {
     [
         D3D12_ROOT_PARAMETER {
             ParameterType: D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE,
@@ -230,10 +259,10 @@ fn root_parameters(range: &D3D12_DESCRIPTOR_RANGE) -> [D3D12_ROOT_PARAMETER; 2] 
                 Constants: D3D12_ROOT_CONSTANTS {
                     ShaderRegister: 0,
                     RegisterSpace: 0,
-                    Num32BitValues: 2,
+                    Num32BitValues: constants,
                 },
             },
-            ShaderVisibility: D3D12_SHADER_VISIBILITY_PIXEL,
+            ShaderVisibility: seen_by,
         },
     ]
 }

@@ -35,6 +35,7 @@ pub(crate) fn fighter(registry: &Registry, id: EntityId) -> Option<Fighter<'_>> 
         dead: entity.dead(),
         history: &entity.life.history,
         position: Some(entity.position()),
+        player: false,
     })
 }
 

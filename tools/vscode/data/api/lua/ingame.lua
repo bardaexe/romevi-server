@@ -195,6 +195,15 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `player:PlayAnimation` takes.
+---@class PlayerAnimationOptions
+---@field loop? boolean Repeat until stopped. False if left out.
+---@field duration? integer 1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out.
+---@field rate? number How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out.
+---@field startPhase? number Where in the clip it starts, 0 to 1. 0 if left out.
+---@field flags? integer The game's own animation flags, as they are. 0 if left out.
+---@field aiFlags? integer The game's animation task flags, as they are. 0 if left out.
+
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
 ---@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
@@ -264,6 +273,156 @@
 ---@field weapon integer The weapon's 32-bit hash.
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
+
+---A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.
+---
+---A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game
+---and shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs
+---its own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows
+---its DUI's number as `Nui.dui`. What it draws only shows; it cannot be clicked yet.
+---
+---A DUI belongs to the run of the in-game function that made it, and goes when that run ends, or
+---when the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources
+---together; their pictures together hold at most two pictures of 1920 x 1080 pixels.
+---
+---Each player's game draws its own copy of the page. A surface is drawn over the game's picture
+---(things in front of it do not hide it yet), up to 60 metres from the camera, and only from its
+---front.
+---
+---**Show a page on a sign near the spawn for every player who spawns**
+---```lua
+---local showSign = InGameFunction(function()
+---    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })
+---    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })
+---    while true do Thread.Wait(1000) end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    showSign:Run(player)
+---end)
+---```
+---
+---See: ref:manifest/dui_pages, ref:page/dui
+---@class Dui
+---@field Id integer The DUI's number in this game: what its page sees as `Nui.dui`.
+---@field Page string The page it shows.
+---@field Width integer Its width in pixels.
+---@field Height integer Its height in pixels.
+local Dui_methods = {}
+
+---Shows the DUI on a flat rectangle in the world; the same name again moves that one.
+---
+---`position` is the rectangle's centre. `rotation` turns it as an entity is turned, in degrees:
+---pitch, roll and heading (x, y and z); with none it stands upright, its page facing north. `width`
+---and `height` are its size in metres, more than 0 and at most 200; match them to the page's own
+---proportions, or the page is stretched. A DUI is shown on at most 8 surfaces.
+---
+---**Put a screen on a wall facing east for a minute**
+---```lua
+---local showScreen = InGameFunction(function()
+---    local screen = Dui.Create('ui/screen.html')
+---    screen:AddQuad('wall', {
+---        position = Vector3(-990.0, -2700.0, 24.0),
+---        rotation = Vector3(0.0, 0.0, -90.0),
+---        width = 8.0, height = 4.5,
+---    })
+---    Thread.Wait(60000)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    showScreen:Run(player)
+---end)
+---```
+---@param name string The surface's name, 1 to 64 bytes.
+---@param options table `position` (Vector3), `rotation` (Vector3, optional), `width` and `height` (metres).
+---@return boolean # True.
+function Dui_methods:AddQuad(name, options) end
+
+---Sends the DUI's page a message: its `Nui.onMessage` handler gets `data`.
+---
+---Sent as JSON, up to 256 KiB.
+---
+---**Show the game's timer on a sign, updated every second**
+---```lua
+---local showClock = InGameFunction(function()
+---    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })
+---    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })
+---    while true do
+---        clock:Send({ seconds = Timer.Now() // 1000 })
+---        Thread.Wait(1000)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    showClock:Run(player)
+---end)
+---```
+---@param data any What to send.
+---@return boolean # True.
+function Dui_methods:Send(data) end
+
+---Removes the DUI from the world and unloads its page.
+---
+---**Show a sign for ten seconds, then remove it**
+---```lua
+---local flash = InGameFunction(function()
+---    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })
+---    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })
+---    Thread.Wait(10000)
+---    sign:Delete()
+---end)
+---
+---Player.OnSpawned(function(player)
+---    flash:Run(player)
+---end)
+---```
+---@return boolean # False when it was already gone.
+function Dui_methods:Delete() end
+
+---A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.
+---@class romevi.class.Dui
+Dui = {}
+
+---Loads one of the resource's `dui_pages` into a new DUI; it shows once it is on a surface.
+---
+---The size is the page's own, in pixels: 64 to 1920 wide and 64 to 1080 high, 1280 by 720 when not
+---given. `fps` is how often the page is drawn, 5 to 60 times a second (30 by default); a page that
+---does not change is not drawn again. A page is opaque, black behind its content, unless
+---`transparent` is true. Raises outside a run, past a limit, or for an option it does not know.
+---A page that is not one of the resource's `dui_pages` shows nothing, and the game's log says why.
+---
+---**Load a page into a small transparent DUI and print its number**
+---```lua
+---local makeHint = InGameFunction(function()
+---    local hint = Dui.Create('ui/hint.html', { width = 512, height = 256, transparent = true })
+---    print('DUI ' .. hint.Id .. ' shows ' .. hint.Page)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    makeHint:Run(player)
+---end)
+---```
+---@param page string One of the resource's `dui_pages`, such as `'ui/clock.html'`.
+---@param options? table `width`, `height` (pixels), `transparent` (boolean), `fps`.
+---@return Dui
+function Dui.Create(page, options) end
+
+---Whether a value is a `Dui`.
+---
+---**Check that a value is a DUI**
+---```lua
+---local check = InGameFunction(function()
+---    local screen = Dui.Create('ui/screen.html')
+---    print(Dui.Is(screen), Dui.Is('ui/screen.html'))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    check:Run(player)
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Dui.Is(value) end
 
 ---What registering a hook or an event handler returns.
 ---

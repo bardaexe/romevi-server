@@ -20,9 +20,10 @@ mod players;
 mod resources;
 mod server;
 mod settings;
+mod traffic;
 
 use permissions::{list_aces, list_principals, permission, test_ace};
-use players::{admin, admins, players};
+use players::{admin, admins, flight_record, players};
 use resources::resources;
 use server::{exec, help, status, verbosity};
 pub(super) use settings::setting_names;
@@ -99,6 +100,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "quit" => return Flow::Quit,
         "players" => players(shared),
         "admins" => admins(shared),
+        "flightrecord" => flight_record(shared, args.first().copied()),
         "admin" => admin(shared, args[0], args[1]),
         "exec" => return exec(shared, args[0]),
         "add_ace" | "remove_ace" | "add_principal" | "remove_principal" => {
