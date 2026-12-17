@@ -311,11 +311,22 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
+        // New in protocol 20: no event carried it before; the sample's event is its fields.
+        (
+            Order::Station(Station {
+                name: "Night Drive".into(),
+                url: "https://radio.example.com/live.ogg".into(),
+            }),
+            old(
+                STATION,
+                vec![json!({"name": "Night Drive", "url": "https://radio.example.com/live.ogg"})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 21;
+const VARIANTS: usize = 22;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -341,6 +352,7 @@ fn covered(order: &Order) -> usize {
         Order::Streets(_) => 18,
         Order::StreetAnswer(_) => 19,
         Order::Appearances(_) => 20,
+        Order::Station(_) => 21,
     }
 }
 

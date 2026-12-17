@@ -329,12 +329,23 @@ impl ObjectDetail {
     }
 }
 
-/// What views carry of an entity beside its body: a vehicle's is its seats
-/// ([`PackedEntity::seats`]), so it has none here.
+/// What the server decided of a vehicle besides its seats (protocol 20): the station its radio
+/// plays ([`crate::radio`]). A vehicle with nothing decided has [`Detail::None`], which views
+/// carry as a radio of [`crate::radio::UNKNOWN`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VehicleDetail {
+    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`; never `UNKNOWN` (that is
+    /// [`Detail::None`]).
+    pub radio: u32,
+}
+
+/// What views carry of an entity beside its body: a vehicle's seats are
+/// ([`PackedEntity::seats`]); its radio, when one was decided, is [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {
     #[default]
     None,
+    Vehicle(VehicleDetail),
     Ped(PedDetail),
     Object(ObjectDetail),
 }
@@ -344,10 +355,27 @@ impl Detail {
     pub fn fits(&self, kind: Kind) -> bool {
         matches!(
             (kind, self),
-            (Kind::Vehicle, Self::None)
+            (Kind::Vehicle, Self::None | Self::Vehicle(_))
                 | (Kind::Ped, Self::Ped(_))
                 | (Kind::Object, Self::Object(_))
         )
+    }
+
+    /// A vehicle's radio as views carry it: [`crate::radio::UNKNOWN`] when nothing was decided.
+    pub fn radio(&self) -> u32 {
+        match self {
+            Self::Vehicle(vehicle) => vehicle.radio,
+            _ => crate::radio::UNKNOWN,
+        }
+    }
+
+    /// The detail of a vehicle whose radio is `radio`: none for [`crate::radio::UNKNOWN`].
+    pub fn with_radio(radio: u32) -> Self {
+        if radio == crate::radio::UNKNOWN {
+            Self::None
+        } else {
+            Self::Vehicle(VehicleDetail { radio })
+        }
     }
 
     pub fn ped(&self) -> Option<&PedDetail> {

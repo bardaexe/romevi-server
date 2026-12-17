@@ -8,6 +8,7 @@ pub(crate) mod fatal;
 pub(crate) mod features;
 pub mod launcher;
 pub(crate) mod log;
+pub(crate) mod radio;
 pub mod session;
 pub mod settings;
 pub(crate) mod shared_world;

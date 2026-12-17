@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use romevi_link::Connection;
 use romevi_session::entity::{Body, EntityId, PackedBody, Report};
 use romevi_session::packet::ToServer;
-use romevi_session::{DRIVER, Pushed, Transform, Update};
+use romevi_session::{DRIVER, Pushed, Transform, Update, radio};
 use serde_json::Value;
 
 use crate::world::vehicles::Pending;
@@ -181,6 +181,14 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
         true,
     );
     assert_eq!(next(&b_stream, "seat")["code"].as_u64(), Some(4));
+
+    // A resource tunes the car's radio to the server's own station: B's game hears it in its
+    // view. (Who may tune it from a game is `world::rules::tests`.)
+    shared.set_radio(car, radio::SERVER).unwrap();
+    assert_eq!(
+        entity(&b.sync(&[]), car).unwrap().detail.radio(),
+        radio::SERVER
+    );
 
     // A gets out; B moves over to the wheel: B's game simulates it now, a new generation.
     a.connection

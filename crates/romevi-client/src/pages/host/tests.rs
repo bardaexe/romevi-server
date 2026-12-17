@@ -499,6 +499,7 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
     static PAGE: Builtin = Builtin {
         resource: "__romevi-test",
         files: &[("index.html", b"<p>hi</p>"), ("style.css", b"p{}")],
+        sites: Vec::new,
     };
     let ToHost::Page {
         resource,
@@ -520,4 +521,16 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
     assert_eq!(index.file("style.css").unwrap().hash, hash(b"p{}"));
     assert_eq!(PAGE.read("index.html").unwrap(), b"<p>hi</p>");
     assert!(PAGE.read("other.js").is_none());
+    assert!(index.sites.is_empty());
+    // A page that reaches a site lists it, read each time it is shown.
+    static STREAM: Builtin = Builtin {
+        resource: "__romevi-stream",
+        files: &[("index.html", b"<audio></audio>")],
+        sites: || vec!["https://radio.example.com".to_owned()],
+    };
+    let ToHost::Page { index, .. } = STREAM.message() else {
+        panic!("not a page");
+    };
+    let index = UiIndex::parse(index.to_string().as_bytes()).unwrap();
+    assert_eq!(index.sites, ["https://radio.example.com"]);
 }

@@ -5,6 +5,7 @@
 //! in the world, the entities' upkeep, what games ask (`proposals`) and what resources do with
 //! entities (`resources`).
 mod proposals;
+mod radio;
 mod resources;
 
 use std::time::Instant;

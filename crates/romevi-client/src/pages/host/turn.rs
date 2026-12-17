@@ -135,6 +135,7 @@ impl Nui {
                         .filter(|shown| !shown.held)
                         .map(|shown| (shown.message(), !shown.page.index.sites.is_empty()))
                 });
+                let page = page.or_else(|| self.builtin_shown(&resource));
                 match page {
                     // It needs the network this host was started without: the next host
                     // shows it, started once the pages stop arriving.

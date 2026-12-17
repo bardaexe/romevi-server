@@ -277,6 +277,26 @@ set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
 
+### The server's radio station
+
+A server can have its own radio station: a stream on the web that cars tuned to it play
+instead of the game's radio, for everyone in them and around them. Resources put a car on it
+([`vehicle:SetRadioStation('server')`](ref:method/Vehicle:SetRadioStation)).
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set radio_station_url "https://..."`](ref:setting/radio_station_url) | The station's stream. Unset or not an `https://` address on a host name: no station on the air | unset | live |
+| [`set radio_station_name "name"`](ref:setting/radio_station_name) | The station's name, up to 64 characters | unset | live |
+
+```cfg
+set radio_station_url "https://radio.example.com/live.ogg"
+set radio_station_name "Night Drive"
+```
+
+Each player's game fetches the stream itself, so it must be reachable from the internet and in
+a format the game's pages play: an Ogg or MP3 stream over HTTPS is the safe choice. A change on the console
+reaches every game within a few seconds. Only stream what you have the right to stream.
+
 A vehicle is abandoned when nobody sits in it and no player is within 300 m. The server holds
 at most 4096 entities in all, and keeps no vehicle across a restart: saving cars is a
 resource's job.

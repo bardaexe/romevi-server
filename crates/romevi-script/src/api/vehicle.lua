@@ -3,8 +3,13 @@
 
 -- Vehicle (3.3): a shared vehicle, an Entity. Every game within range shows it; the game of its
 -- driver simulates it. Its helpers are in entity.lua.
-local api = ...
+local api, P = ...
 local type = type
+
+-- Car radios (romevi_session::radio): nothing known (the games' own), off (the hash of the
+-- game's name 'OFF'), the server's station, and the largest 32-bit hash.
+local RADIO_UNKNOWN, RADIO_OFF, RADIO_SERVER = 0, 125735237, 4294967295
+local LAST_HASH = 4294967295
 
 local Vehicle = api.Class('Vehicle', { var = 'vehicle', extends = 'Entity' })
 api.EntityClass(Vehicle)
@@ -66,6 +71,43 @@ Vehicle:Method('SetLocked', function(self, locked)
     local found = api.State(self)
     if not found then return false, 'gone' end
     return api.Answer('vehicle:SetLocked', E('vehicle:SetLocked').setLocked(found.id, locked))
+end)
+
+Vehicle:Method('GetRadioStation', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local station = E('vehicle:GetRadioStation').radio(found.id)
+    if station == nil or station == RADIO_UNKNOWN then return nil end
+    if station == RADIO_OFF then return 'off' end
+    if station == RADIO_SERVER then return 'server' end
+    return station
+end)
+
+Vehicle:Method('SetRadioStation', function(self, station)
+    local where = 'vehicle:SetRadioStation'
+    local key
+    if station == nil then
+        key = RADIO_UNKNOWN
+    elseif station == 'server' then
+        key = RADIO_SERVER
+    elseif station == 'off' then
+        key = RADIO_OFF
+    elseif type(station) == 'string' then
+        if station == '' then api.Fail('%s: argument 1 (station) must not be empty', where) end
+        key = P.hashOf(station)
+    else
+        key = api.Arg(where, 1, station, 'integer', 'station')
+        if key < -2147483648 or key > LAST_HASH then
+            api.Fail('%s: argument 1 (station) is a name or a 32-bit hash, not %d', where, key)
+        end
+        if key < 0 then key = key + 4294967296 end
+        if key == RADIO_UNKNOWN or key == RADIO_SERVER then
+            api.Fail("%s: argument 1 (station) is a station's hash, not %d", where, key)
+        end
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setRadio(found.id, key))
 end)
 
 Vehicle:Method('Destroy', function(self)

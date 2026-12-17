@@ -102,6 +102,7 @@ impl Host {
             | ToServer::Appearance { .. }
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
+            | ToServer::Radio { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
             | ToServer::Explosion(_)

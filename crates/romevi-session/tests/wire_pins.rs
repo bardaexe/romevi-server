@@ -87,6 +87,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Propose { .. } => "propose",
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
+        ToServer::Radio { .. } => "radio",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
@@ -318,6 +319,10 @@ fn to_server() -> Vec<ToServer> {
             seat: 0,
         },
         ToServer::Leave { entity: 1_048_577 },
+        ToServer::Radio {
+            entity: 1_048_577,
+            station: romevi_session::radio::OFF,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,
@@ -600,7 +605,8 @@ fn street_car() -> PackedEntity {
         simulator: 7,
         generation: 4,
         seats: vec![],
-        detail: Detail::None,
+        // Its radio: a station's hash (protocol 20).
+        detail: Detail::with_radio(0x1234_5678),
     }
 }
 

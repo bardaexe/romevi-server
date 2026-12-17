@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0 -->
+
+<html>
+<head>
+<meta charset="utf-8">
+<title>ROME VI server radio</title>
+<style>
+  html, body { margin: 0; width: 0; height: 0; overflow: hidden; background: transparent; }
+</style>
+</head>
+<body>
+<audio id="station" preload="none"></audio>
+<script>
+// The server's own radio station: the game says which stream plays and how loud (0 to 1);
+// an empty stream stops it. Nothing is drawn.
+(function () {
+  'use strict';
+  var audio = document.getElementById('station');
+  var playing = '';
+  function state(url, volume) {
+    volume = Math.max(0, Math.min(1, Number(volume) || 0));
+    if (!url) {
+      if (playing) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        playing = '';
+      }
+      return;
+    }
+    audio.volume = volume;
+    if (url !== playing) {
+      playing = url;
+      audio.src = url;
+      var started = audio.play();
+      if (started && started.catch) started.catch(function () { playing = ''; });
+    } else if (audio.paused) {
+      audio.play();
+    }
+  }
+  // A stream that broke is started again at the next word from the game.
+  audio.addEventListener('error', function () { playing = ''; });
+  audio.addEventListener('ended', function () { playing = ''; });
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.__nui) return;
+    if (data.type === 'state') state(data.url, data.volume);
+  });
+})();
+</script>
+</body>
+</html>

@@ -477,6 +477,19 @@ summary = "The game's random street events in every player's game. Off by defaul
 example = "on"
 
 [[setting]]
+name = "radio_station_url"
+summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
+description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."
+example = "https://radio.example.com/live.ogg"
+see = ["ref:setting/radio_station_name", "ref:method/Vehicle:SetRadioStation"]
+
+[[setting]]
+name = "radio_station_name"
+summary = "The name of the server's own radio station, up to 64 characters."
+example = "Night Drive"
+see = ["ref:setting/radio_station_url"]
+
+[[setting]]
 name = "money_start_cash"
 summary = "The cash, in whole dollars, of a portal account your server sees for the first time."
 description = "Given once, when the account's player first joins (or a resource first asks for their money); a change later does not touch accounts the server already keeps. The money stays in `db/world.sqlite`."

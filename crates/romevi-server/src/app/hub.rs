@@ -288,6 +288,14 @@ impl Hub {
             .unwrap_or_else(|_| world::Settings::from_convars(&Default::default()))
     }
 
+    /// The server's own radio station, from the convars.
+    pub(crate) fn radio_station(&self) -> romevi_session::radio::Station {
+        self.convars
+            .read()
+            .map(|convars| world::radio::station(&convars))
+            .unwrap_or_default()
+    }
+
     /// What exists in every game (the map, the places), from the convars.
     pub(crate) fn features(&self) -> world::features::Features {
         self.convars

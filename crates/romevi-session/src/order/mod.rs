@@ -15,6 +15,7 @@ mod bodies;
 #[cfg(test)]
 mod tests;
 
+pub use crate::radio::Station;
 pub use bodies::{
     Appearances, Armour, BlastRefused, Cause, Claim, Damage, Explosion, Fire, GiveWeapon, Pickup,
     Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned,
@@ -73,6 +74,9 @@ pub enum Order {
     StreetAnswer(StreetAnswer),
     /// How the streets' own the game asked about look.
     Appearances(Appearances),
+    /// The server's own radio station, or none on the air (protocol 20): when the push stream
+    /// opens and when the owner changes it.
+    Station(Station),
 }
 
 /// [`Order::World`]'s name.
@@ -117,9 +121,11 @@ pub const STREETS: &str = "streets";
 pub const STREET_ANSWER: &str = "streetAnswer";
 /// [`Order::Appearances`]'s name.
 pub const APPEARANCES: &str = "appearances";
+/// [`Order::Station`]'s name.
+pub const STATION: &str = "station";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 21] = [
+pub const NAMES: [&str; 22] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -141,6 +147,7 @@ pub const NAMES: [&str; 21] = [
     STREETS,
     STREET_ANSWER,
     APPEARANCES,
+    STATION,
 ];
 
 impl Order {
@@ -168,6 +175,7 @@ impl Order {
             Self::Streets(_) => STREETS,
             Self::StreetAnswer(_) => STREET_ANSWER,
             Self::Appearances(_) => APPEARANCES,
+            Self::Station(_) => STATION,
         }
     }
 }

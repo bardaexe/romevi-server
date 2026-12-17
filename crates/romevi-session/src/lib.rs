@@ -135,7 +135,10 @@ pub mod state;
 /// ([`packet::ToClient::Order`]), and the game's answer to a spawn, once `EVENT romevi:spawned`,
 /// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone. Only a
 /// game and a server that are both 19 talk.
-pub const VERSION: &str = "19";
+/// Protocol 20 adds car radios ([`radio`]): a vehicle's station in its detail in the views, the
+/// driver's game's `vehicle.radio`, and the server's own station (the order `station`); a game of
+/// 19 would misread the views.
+pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -147,6 +150,7 @@ pub mod order;
 pub use order::Order;
 pub mod packet;
 pub mod push;
+pub mod radio;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};

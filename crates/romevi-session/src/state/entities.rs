@@ -134,16 +134,17 @@ pub(super) fn write_entity(
     }
 }
 
-/// A vehicle's seats, or a ped's or an object's detail.
+/// A vehicle's seats and radio, or a ped's or an object's detail.
 fn write_detail(out: &mut Writer, entity: &PackedEntity) {
     use crate::entity::{Detail, Task};
     match &entity.detail {
-        Detail::None => {
+        Detail::None | Detail::Vehicle(_) => {
             out.u8(entity.seats.len().min(usize::from(u8::MAX)) as u8);
             for (seat, player) in entity.seats.iter().take(usize::from(u8::MAX)) {
                 out.u8(*seat as u8);
                 out.varint(*player);
             }
+            out.u32(entity.detail.radio());
         }
         Detail::Ped(ped) => {
             out.u32(ped.weapon);
@@ -207,7 +208,7 @@ fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), 
     match Kind::from_code(entity.kind & !crate::entity::STREET).ok_or(Error::BadFrame)? {
         Kind::Vehicle => {
             entity.seats = read_seats(input)?;
-            entity.detail = Detail::None;
+            entity.detail = Detail::with_radio(input.u32()?);
         }
         Kind::Ped => {
             let weapon = input.u32()?;

@@ -89,6 +89,27 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetRadioStation"
+summary = "The station its radio plays, as the server knows it."
+description = """
+What its driver tuned, or what a resource set: a station's hash (of the name the game gives it),
+`'off'`, or `'server'` for the server's own station (`radio_station_url`). Nil when nothing is
+known yet: no driver tuned it since it was made, and no resource set it."""
+returns = [{ type = "integer|'off'|'server'|nil" }]
+
+[[class.method]]
+name = "SetRadioStation"
+summary = "Tunes its radio for everyone in it and around it."
+description = """
+Every game that shows the vehicle tunes its copy, and its driver's game too. `'server'` plays the
+server's own station (`radio_station_url`): the games of the players in the car and around it play
+the stream, the nearer the louder. `'off'` turns the radio off. Nil leaves the radio to the games
+again. The driver may tune to another station afterwards: the last word wins."""
+params = [{ name = "station", type = "string|integer|nil", doc = "A station's name or hash, `'off'`, `'server'`, or nil." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "Destroy"
 summary = "Wrecks it; it stays in the world as a wreck."
 returns = [{ type = "boolean" }, { type = "reason?" }]

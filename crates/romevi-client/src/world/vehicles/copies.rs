@@ -59,6 +59,9 @@ pub(super) struct Vehicles {
     pub(super) released: VecDeque<(u128, Instant)>,
     /// The player changed routing bucket: what this game brought in is the old bucket's.
     pub(super) moved: bool,
+    /// What this game did with each copy's radio (`super::radio`), and when it last looked.
+    pub(super) radios: BTreeMap<EntityId, super::radio::Tuning>,
+    pub(super) radio_checked: Option<Instant>,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

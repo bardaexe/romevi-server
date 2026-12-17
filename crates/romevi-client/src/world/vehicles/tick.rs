@@ -91,6 +91,7 @@ fn advance(
     if let (Some(me), Some(reading)) = (me, reading) {
         seat(game, vehicles, me, entities, reading);
     }
+    super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -118,6 +119,9 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
     vehicles.reset = false;
     vehicles.released.clear();
+    // No car near plays the server's station any more.
+    vehicles.radios.clear();
+    crate::platform::radio::set_nearest(None);
 }
 
 /// Copies of the vehicles that left this game's view go.

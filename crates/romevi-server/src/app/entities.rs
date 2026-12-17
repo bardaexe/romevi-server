@@ -51,6 +51,11 @@ impl Hub {
         lobby.entities.set_locked(id, locked)
     }
 
+    /// `vehicle:SetRadioStation`: tune vehicle `id`'s radio; the views carry it.
+    pub(crate) fn set_radio(&self, id: EntityId, station: u32) -> Result<(), Refusal> {
+        self.world(|world| world.set_radio(id, station))
+    }
+
     pub(crate) fn set_orphan(&self, id: EntityId, orphan: Orphan) -> Result<(), Refusal> {
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby.entities.set_orphan(id, orphan)

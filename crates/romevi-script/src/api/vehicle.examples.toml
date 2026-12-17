@@ -134,6 +134,29 @@ Command.Register('lockedcar', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:GetRadioStation"]]
+title = "Say what the car you sit in plays"
+lua = '''
+Command.Register('station', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local station = vehicle:GetRadioStation()
+    player:Notify('Station: ' .. tostring(station or 'not known'))
+end)
+'''
+
+[["ref:method/Vehicle:SetRadioStation"]]
+title = "Play the server's station in the car you sit in"
+lua = '''
+Command.Register('serverradio', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    vehicle:SetRadioStation('server')
+end)
+'''
+
 [["ref:method/Vehicle:Destroy"]]
 title = "Wreck a new vehicle"
 lua = '''

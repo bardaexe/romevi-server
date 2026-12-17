@@ -15,7 +15,7 @@ use romevi_session::{Error, Motion, Player, PlayerId, Transform};
 
 use crate::world::decisions::Decisions;
 use crate::world::entities::limits::Limits;
-use crate::world::entities::{Happening, Lifetimes, Refusal, Removal};
+use crate::world::entities::{Happening, Lifetimes, Origin, Refusal, Removal};
 use crate::world::roster::{GRACE, Requester, Seat};
 use crate::world::routing::Sky;
 use crate::world::rules::blasts::Timing;
@@ -180,6 +180,66 @@ fn vehicles_a_proposal_from_outside_the_world_is_refused_and_one_inside_brings_a
     assert_eq!(orders_to(&decisions, 1), ["proposal"]);
     assert!(names(&decisions.resources).contains(&"romevi:entityCreated"));
     assert_eq!(world.entities_of(Kind::Vehicle).len(), 1);
+}
+
+#[test]
+fn vehicles_only_the_driver_s_game_tunes_the_radio_and_only_to_a_station_of_the_game_s() {
+    use romevi_session::{DRIVER, radio};
+    const SOME_STATION: u32 = 0x1234_5678;
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    let car = world
+        .entities
+        .create(
+            Kind::Vehicle,
+            MODEL,
+            &Body::at([0.0; 3], 0.0),
+            Origin::Resource("test".into()),
+        )
+        .unwrap();
+    world
+        .entities
+        .sit(PlayerId::new(1), car, DRIVER, None, true, now)
+        .unwrap();
+    world
+        .entities
+        .sit(PlayerId::new(2), car, 0, None, true, now)
+        .unwrap();
+    assert_eq!(world.radio_of(car), Some(radio::UNKNOWN));
+    // A passenger's game, another seat's connection, or a car of no one: not taken.
+    let tune = |world: &mut World<()>, player: u64, station: u32| {
+        world.tuned_radio(&member(player), (car.get(), station))
+    };
+    assert!(tune(&mut world, 2, SOME_STATION).is_ok());
+    let stranger = Requester {
+        id: PlayerId::new(1),
+        connection: 7,
+    };
+    assert!(matches!(
+        world.tuned_radio(&stranger, (car.get(), SOME_STATION)),
+        Err(Error::Key)
+    ));
+    assert!(tune(&mut world, 1, SOME_STATION).is_ok());
+    assert_eq!(world.radio_of(car), Some(SOME_STATION));
+    // The server's station and "nothing known" are not the game's to say.
+    for station in [radio::SERVER, radio::UNKNOWN] {
+        tune(&mut world, 1, station).unwrap();
+        assert_eq!(world.radio_of(car), Some(SOME_STATION));
+    }
+    tune(&mut world, 1, radio::OFF).unwrap();
+    assert_eq!(world.radio_of(car), Some(radio::OFF));
+    // A resource may say anything, and leave it to the games again.
+    world.set_radio(car, radio::SERVER).unwrap();
+    assert_eq!(
+        world.entities.get(car).unwrap().packed().detail.radio(),
+        radio::SERVER
+    );
+    world.set_radio(car, radio::UNKNOWN).unwrap();
+    assert_eq!(world.radio_of(car), Some(radio::UNKNOWN));
+    assert_eq!(
+        world.set_radio(EntityId::new(u64::from(car.get()) + 1).unwrap(), radio::OFF),
+        Err(Refusal::Unknown)
+    );
 }
 
 #[test]

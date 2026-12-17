@@ -22,12 +22,15 @@
 //!   (`vehicle.seat`); the server answers with the order `seat`. Refused, the local player is
 //!   stopped or taken out. Out of a vehicle the server still seats them in, the game says so
 //!   (`vehicle.leave`). A resource's order `seatOrder` puts the player in a seat, or out.
+//! - **Radios.** Each copy plays the station the server decided for it; at the wheel, the station
+//!   the player tunes is said (`vehicle.radio`). See `radio`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
 mod body;
 mod copies;
 mod orders;
+mod radio;
 mod seat;
 mod tick;
 

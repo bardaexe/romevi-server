@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "19",
+  "protocol": "20",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,15 +25,15 @@
     "aces": 31,
     "classes": 39,
     "commands": 34,
-    "convars": 42,
+    "convars": 44,
     "globals": 2,
     "manifest": 8,
-    "members": 360,
+    "members": 362,
     "natives": 6829,
     "page": 3,
     "principals": 7,
     "reasons": 14,
-    "settings": 65,
+    "settings": 67,
     "shapes": 31
   },
   "classes": [
@@ -12941,6 +12941,74 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:GetRadioStation",
+          "name": "GetRadioStation",
+          "sides": [
+            "server"
+          ],
+          "summary": "The station its radio plays, as the server knows it.",
+          "description": "What its driver tuned, or what a resource set: a station's hash (of the name the game gives it),\n`'off'`, or `'server'` for the server's own station (`radio_station_url`). Nil when nothing is\nknown yet: no driver tuned it since it was made, and no resource set it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer|'off'|'server'|nil",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what the car you sit in plays",
+              "lua": "Command.Register('station', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local station = vehicle:GetRadioStation()\n    player:Notify('Station: ' .. tostring(station or 'not known'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetRadioStation",
+          "name": "SetRadioStation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Tunes its radio for everyone in it and around it.",
+          "description": "Every game that shows the vehicle tunes its copy, and its driver's game too. `'server'` plays the\nserver's own station (`radio_station_url`): the games of the players in the car and around it play\nthe stream, the nearer the louder. `'off'` turns the radio off. Nil leaves the radio to the games\nagain. The driver may tune to another station afterwards: the last word wins.",
+          "params": [
+            {
+              "name": "station",
+              "type": "string|integer|nil",
+              "optional": false,
+              "variadic": false,
+              "doc": "A station's name or hash, `'off'`, `'server'`, or nil."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Play the server's station in the car you sit in",
+              "lua": "Command.Register('serverradio', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    vehicle:SetRadioStation('server')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:Destroy",
           "name": "Destroy",
           "sides": [
@@ -16977,6 +17045,45 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/radio_station_name",
+      "name": "radio_station_name",
+      "summary": "The name of the server's own radio station, up to 64 characters.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set radio_station_name \"Night Drive\"",
+      "see": [
+        "ref:setting/radio_station_url"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/radio_station_url",
+      "name": "radio_station_url",
+      "summary": "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air.",
+      "description": "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set radio_station_url \"https://radio.example.com/live.ogg\"",
+      "see": [
+        "ref:setting/radio_station_name",
+        "ref:method/Vehicle:SetRadioStation"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/real_estate",
       "name": "real_estate",
       "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
@@ -17714,6 +17821,22 @@
       "type": "number",
       "default": "1",
       "setting": "ref:setting/population_traffic"
+    },
+    {
+      "id": "ref:convar/radio_station_name",
+      "name": "radio_station_name",
+      "summary": "The name of the server's own radio station, up to 64 characters.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/radio_station_name"
+    },
+    {
+      "id": "ref:convar/radio_station_url",
+      "name": "radio_station_url",
+      "summary": "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/radio_station_url"
     },
     {
       "id": "ref:convar/real_estate",

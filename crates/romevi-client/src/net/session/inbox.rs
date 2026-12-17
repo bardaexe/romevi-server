@@ -174,6 +174,9 @@ pub(super) fn turn(
     }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
     crate::world::features(orders);
+    // The server's own radio station, played when a car near is tuned to it.
+    crate::pages::radio::receive(orders);
+    crate::pages::radio::tick();
     crate::world::orders(orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.

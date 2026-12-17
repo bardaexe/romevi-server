@@ -91,6 +91,11 @@ pub enum ToServer {
     /// The game's player left shared entity `entity`.
     #[serde(rename = "vehicle.leave")]
     Leave { entity: u32 },
+    /// The game's player drives shared vehicle `entity` and tuned its radio to `station`
+    /// ([`crate::radio`]: a station's hash, or `OFF`). The server keeps it for the vehicle, and
+    /// the other games near tune their copies.
+    #[serde(rename = "vehicle.radio")]
+    Radio { entity: u32, station: u32 },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]

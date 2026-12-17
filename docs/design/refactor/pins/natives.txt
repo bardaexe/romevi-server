@@ -38,6 +38,7 @@ src/platform/settings.rs::client_dll: ROMEVI_CLIENT_DLL
 src/platform/settings.rs::nui_host: ROMEVI_NUI_HOST
 src/platform/settings.rs::server: ROMEVI_SERVER
 src/platform/settings.rs::server_world: ROMEVI_SERVER_WORLD
+src/platform/settings.rs::server_radio: ROMEVI_SERVER_RADIO
 src/platform/settings.rs::guests: ROMEVI_COOP_GUEST_ACTORS
 src/prompts/devices.rs::read_hid: STATIC
 src/prompts/mod.rs::ride: IS_THIS_MODEL_A_BOAT IS_THIS_MODEL_A_HELI IS_THIS_MODEL_A_PLANE
@@ -97,6 +98,8 @@ src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/radio.rs::playing: _GET_ENTITY_RADIO_IS_ON/2 _GET_ENTITY_RADIO_STATION
+src/world/vehicles/radio.rs::tune: _TURN_ENTITY_RADIO_OFF/2 _TURN_ENTITY_RADIO_ON/2 _CHANGE_ENTITY_RADIO_STATION/5
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
