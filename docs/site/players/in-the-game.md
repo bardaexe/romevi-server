@@ -36,6 +36,10 @@ Other players are shown as they play in their own game:
 - **Hits look like hits.** When the server takes health off a player, you see the game's own
   flinch and reaction for that weapon and that part of the body, on them and on you. Your health
   afterwards is exactly what the server says, and only the server decides that you die.
+- **Their body** moves as it does in their game: where they aim, how they lean, wave, sit or
+  turn their head. Your game shows the pose their game drew, on servers that share poses (most
+  do; a server's owner can turn it off). The nearest players are updated most often; players
+  far away move as their game's own animation would move them.
 
 How smooth this looks depends on the connection of the player you watch: what they do reaches you
 a moment after they do it.

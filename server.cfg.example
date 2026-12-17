@@ -94,6 +94,10 @@ set real_estate off
 set activities off
 set world_events off
 
+# Other players' bodies as their own games drew them (on), and the clips each body plays (off).
+set body_poses on
+set body_pose_clips off
+
 # --- Money ------------------------------------------------------------------------------
 
 # The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in

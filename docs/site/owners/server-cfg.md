@@ -210,6 +210,8 @@ nothing happens there; a resource can still build its own shop in it.
 | [`set real_estate on\|off`](ref:setting/real_estate) | Property for sale | off | live |
 | [`set activities on\|off`](ref:setting/activities) | The game's activities: gym, golf, races, shooting range and the like | off | live |
 | [`set world_events on\|off`](ref:setting/world_events) | The game's random street events | off | live |
+| [`set body_poses on\|off`](ref:setting/body_poses) | Other players' bodies as their own games drew them | on | live |
+| [`set body_pose_clips on\|off`](ref:setting/body_pose_clips) | With them, the clips each body plays | off | live |
 
 ```cfg
 # The whole map, no gun shops, no cash machines.
@@ -243,6 +245,32 @@ there goes through your server and every other player sees it: what a player wea
 they carry, how their car looks. Until then, apart from the icons above, every place works as it
 does in the game today, whatever its switch says. `real_estate` stays off by default even then:
 buying a home needs the server to keep who owns which house, which is a feature of its own.
+
+## Other players' bodies
+
+With `body_poses on` (the default) each player's game reads how its player's body is posed (the
+arms, the legs, the spine, the head: the bones the game's animation moves) and sends it to your
+server about twenty times a second while another player is within 300 metres. The server passes
+each pose on to the games near that player: the four nearest within 40 metres with every view,
+the next ten within 60 metres every other view, the next twenty within 150 metres every third,
+and no one farther. Each game shows it on that player's stand-in, a moment behind as it shows
+where the player is, so a player who aims, waves, leans or sits looks the same to everyone.
+
+A pose takes at most about a kilobyte. Your console's `status` counts them as `body_poses`.
+With many players close together this is the largest part of what your server sends; turn it
+off and each stand-in animates itself from how its player moves, as before.
+
+```cfg
+set body_poses off
+```
+
+`body_pose_clips on` also sends the clips each body plays (an emote, a dance, a phone call) and
+plays them on the stand-ins at the same point. It is off by default: a clip played on a stand-in
+can hold its walk back for a moment, so try it on your server before you leave it on.
+
+A game shows a pose only on a stand-in whose body is built like the player's own (the same
+model), and never during the moment a hit is shown on it: the flinch is the game's. Its log
+(`framework.log`) says what it does in `body poses:` lines.
 
 ## Fights
 
