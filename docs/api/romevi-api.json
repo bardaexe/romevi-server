@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "19",
+  "protocol": "20",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22,9 +22,9 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 31,
+    "aces": 32,
     "classes": 39,
-    "commands": 34,
+    "commands": 35,
     "convars": 42,
     "globals": 2,
     "manifest": 8,
@@ -33,7 +33,7 @@
     "page": 3,
     "principals": 7,
     "reasons": 14,
-    "settings": 65,
+    "settings": 66,
     "shapes": 31
   },
   "classes": [
@@ -15523,6 +15523,37 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:command/flightrecord",
+      "name": "flightrecord",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Players",
+      "summary": "Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles",
+      "description": "",
+      "usage": "flightrecord [player]",
+      "params": [
+        {
+          "name": "player",
+          "type": "player",
+          "optional": true,
+          "choices": [],
+          "doc": "The player's id (players lists them); none for everyone"
+        }
+      ],
+      "options": [],
+      "ace": "command.flightrecord",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
+    },
+    {
       "id": "ref:command/help",
       "name": "help",
       "aliases": [
@@ -16469,6 +16500,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/development_mode",
+      "name": "development_mode",
+      "summary": "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join.",
+      "description": "Off by default. With it on, server.cfg must not set `license_key` (the server refuses to start\nwith both) and the server listens on this PC only (`endpoint_add_udp \"127.0.0.1:46060\"`; another\naddress refuses to start). Players from the launcher still sign in with their account as on any\nserver; no launcher lease is asked for. Permissions come from permissions.cfg alone: there is no\nowner from the portal. Changing it needs a restart.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set development_mode \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/directory_endpoint",
       "name": "directory_endpoint",
       "summary": "Skipped with a note: advertising to another server list was removed; the portal runs the server list.",
@@ -16674,7 +16722,7 @@
     {
       "id": "ref:setting/license_key",
       "name": "license_key",
-      "summary": "The server's key from the portal (Servers › New server): a server does not start without one.",
+      "summary": "The server's key from the portal (Servers › New server): a server does not start without one, unless it is a development server (`development_mode`).",
       "description": "One key runs one server at a time. Changing it needs a restart.",
       "type": "text",
       "takes": "`romevi_sk_...`, up to 96 characters; empty for none yet",
@@ -18009,6 +18057,13 @@
       "summary": "Run the console command `exec` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/exec"
+    },
+    {
+      "id": "ref:ace/command.flightrecord",
+      "object": "command.flightrecord",
+      "summary": "Run the console command `flightrecord` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/flightrecord"
     },
     {
       "id": "ref:ace/command.help",
