@@ -40,6 +40,8 @@ fn at_rest(x: f32) -> Body {
         engine: 1000.0,
         body: 1000.0,
         flags: 0,
+        doors: 0,
+        inputs: Default::default(),
     }
 }
 

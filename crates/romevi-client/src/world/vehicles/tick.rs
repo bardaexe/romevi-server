@@ -18,8 +18,10 @@ use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
-use super::body::{place, record, state, take_up, wreck};
-use super::copies::{Copy, VEHICLES, Vehicles, guid, publish};
+use super::body::{record, state, take_up, wreck};
+use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
+use super::follow::follow;
+use super::lights;
 use super::orders::KEPT;
 use super::orders::Order;
 use super::seat::seat;
@@ -168,6 +170,7 @@ fn show(
         simulating: None,
         generation: 0,
         wrecked: false,
+        following: Following::default(),
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -215,6 +218,9 @@ fn simulate_or_follow(
             native!("SET_ENTITY_INVINCIBLE"),
             &[vehicle.clone(), json!(!simulating)],
         );
+        lights::silence(game, vehicle, &mut copy.following.shown);
+        // Its controls are this game's own now, or written again from the next body.
+        copy.following.controls = Default::default();
         if copy.simulating.is_some() {
             record(
                 decision::SIMULATION,
@@ -237,6 +243,7 @@ fn simulate_or_follow(
         if let Some(state) = state(game, vehicle, shared.body.flags)
             && let Ok(body) = PackedBody::pack(&state)
         {
+            lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
             reports.push(Report {
                 id: shared.id,
                 generation: shared.generation,
@@ -245,10 +252,17 @@ fn simulate_or_follow(
         }
     } else {
         copy.generation = shared.generation;
-        place(game, vehicle, &shared.body);
-        if shared.body.flags & status::DESTROYED != 0 && !copy.wrecked {
-            copy.wrecked = true;
-            wreck(game, vehicle);
+        let now = Instant::now();
+        follow(game, vehicle, copy, shared, now);
+        if shared.body.flags & status::DESTROYED != 0 {
+            if !copy.wrecked {
+                copy.wrecked = true;
+                lights::silence(game, vehicle, &mut copy.following.shown);
+                wreck(game, vehicle);
+            }
+        } else {
+            let shown = (&mut copy.following.shown, &mut copy.following.track);
+            lights::show(game, vehicle, shown, shared.id, &shared.body, now);
         }
     }
 }
@@ -357,6 +371,7 @@ fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<Ent
                     simulating: None,
                     generation: 0,
                     wrecked: false,
+                    following: Following::default(),
                 },
             );
             record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);

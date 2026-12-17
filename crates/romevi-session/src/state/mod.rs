@@ -64,7 +64,7 @@ pub mod entity_part {
     pub const POSITION: u8 = 1 << 1;
     pub const ROTATION: u8 = 1 << 2;
     pub const VELOCITY: u8 = 1 << 3;
-    /// Engine and body health, and the status flags.
+    /// Engine and body health, the status flags and the doors.
     pub const STATUS: u8 = 1 << 4;
     /// The simulating player and the generation.
     pub const CONTROL: u8 = 1 << 5;
@@ -82,7 +82,7 @@ pub mod entity_part {
 pub const MAX_VIEW_ENTITIES: usize = 1024;
 pub const MAX_REPORTS: usize = 16;
 /// The bytes of one report: an id and a generation of at most 5 bytes each, and a full body.
-pub const MAX_REPORT_BYTES: usize = 5 + 5 + 30;
+pub const MAX_REPORT_BYTES: usize = 5 + 5 + 35;
 
 /// How many views or samples an end keeps as baselines: 1.6 s at 20 a second.
 pub const BASELINES: usize = 32;

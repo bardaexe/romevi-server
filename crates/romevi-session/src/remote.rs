@@ -233,7 +233,7 @@ fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body> {
         velocity: lerp3(a.velocity, b.velocity, t),
         engine: lerp(a.engine, b.engine, t),
         body: lerp(a.body, b.body, t),
-        flags: a.flags,
+        ..a
     })
 }
 

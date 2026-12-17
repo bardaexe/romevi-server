@@ -95,6 +95,12 @@ impl Registry {
                 (body.engine, body.body, body.flags) = (kept.engine, kept.body, kept.flags);
             }
         }
+        if entity.kind != Kind::Vehicle {
+            // Doors and a driver's controls are a vehicle's: a ped's or an object's report has
+            // none to relay.
+            body.doors = 0;
+            body.inputs = Default::default();
+        }
         self.set_body(report.id, body);
         true
     }

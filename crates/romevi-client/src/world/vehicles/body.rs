@@ -5,12 +5,15 @@
 //! wrecked.
 
 use romevi_session::entity::{Body as State, EntityId, status};
+use romevi_session::inputs::Inputs;
 use serde_json::{Value, json};
 
 use crate::game::local::ROTATION_ORDER;
 use crate::game::native;
 use crate::game::{Game, motion};
 use crate::platform::telemetry::{self, Entity, Record};
+
+use super::{controls, lights};
 
 /// A vehicle's state as the game has it. `known` is what the server has: a wreck stays one, and
 /// a parked car stays parked while nobody drives it, its engine is off and it is at rest.
@@ -61,6 +64,8 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     if engine <= ENGINE_DESTROYED {
         flags |= status::DESTROYED;
     }
+    let (shown, doors, inputs) = driven(game, vehicle);
+    flags |= shown;
     if known & status::PARKED != 0 && parked(game, vehicle, flags, velocity) {
         flags |= status::PARKED;
     }
@@ -71,8 +76,25 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
         engine,
         body,
         flags,
+        doors,
+        inputs,
     };
     state.valid().then_some(state)
+}
+
+/// What a car shows (its [`status::SHOWN`] flags and open doors) and its driver's controls, read
+/// while someone drives it: a parked car shows nothing.
+fn driven(game: &Game, vehicle: &Value) -> (u16, u8, Inputs) {
+    match game.entity(
+        native!("GET_PED_IN_VEHICLE_SEAT"),
+        &[vehicle.clone(), json!(romevi_session::DRIVER)],
+    ) {
+        Some(driver) => {
+            let (shown, doors) = lights::read(game, vehicle, &driver);
+            (shown, doors, controls::read(game, vehicle))
+        }
+        None => (0, 0, Inputs::default()),
+    }
 }
 
 /// The most a parked car moves, in metres a second.
