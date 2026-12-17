@@ -625,6 +625,13 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:street` | internal | internal: not part of the API |  |
 | `romevi:streets` | internal | internal: not part of the API |  |
 
+Since protocol 19 the rows marked "game" and "internal" are no events at all: the server's word
+to a game is a typed order (`ToClient::Order`, `romevi-session/src/order/`) named after the event
+that carried it (`romevi:spawn` is the order `spawn`; `romevi:street` is `streetAnswer`,
+`romevi:appearance` `appearances`), and the answer to a spawn is the packet `spawned`. The
+reference has no events (`docs/api/romevi-api.json` schema 3): what resources hear is in the
+hooks, and the hooks' payloads are `[[shape]]`s.
+
 ### 2.4 Manifest keys (41)
 
 | Key today | Today | New | Note |
@@ -1829,7 +1836,7 @@ goes: the scripts, their events, their download, their host.
 | `crates/romevi-script-loader` | `host.rs`, `host/network.rs`, `host/runtime.rs`, `bin/romevi-script-player.rs`. | `lib.rs` (`Plugin`) and `functions.rs`. |
 | `crates/romevi-script-plugin` | The client-script operations (start, stop, event, tick) and `Runtime::new(Side::Client)`. | The in-game operations (define, forget, run, send, cancel, frame, callback). The C ABI goes from 2 to 3; `include/romevi_script.h` follows. |
 | `crates/romevi-session/src/resource` | `client.rs`, and `Cache`'s download of script bundles in `cache.rs`. | `CachedResource` and `version_hash`; the download of page files. |
-| `crates/romevi-server/src/resources/host/` | Client events reaching resources through the `EVENT` frame; `romevi:command`; `warn_legacy`; the search for other manifest names. | The `EVENT` frame for the framework's own 13 internal names only; `RESOURCES`, `UI` and `FETCH` for pages. |
+| `crates/romevi-server/src/resources/host/` | Client events reaching resources through the `EVENT` frame; `romevi:command`; `warn_legacy`; the search for other manifest names. | `RESOURCES` and `UI` for pages; the answer to a spawn is the packet `spawned` (protocol 19, which took the `EVENT` frame away). |
 | `crates/romevi-server/src/resources/catalog.rs` | Building script bundles for players; the "convert it" advice. | Page bundles. |
 | `crates/romevi-nui/assets/bridge.js`, `src/web.rs`, `assets/jquery.js` | `GetParentResourceName`, `invokeNative`, the second callback address, the `nui://` addresses, the built-in jQuery. | The page's `Nui` object (3.26.1) and the callback transport. |
 
@@ -1932,7 +1939,6 @@ Further tables:
 | `[[reason]]` | The fixed reason words of 1.8, each with its meaning. |
 | `[[global]]` | Lua's own names whose behaviour ROME VI defines: `print`, `require`. |
 | `[[page]]` | The members of the page's JavaScript object (3.26.1). |
-| `[[event]]` | Only the internal names between server and games, with `audience = "internal"`. |
 | `[[manifest]]`, `[[setting]]`, `[[command]]`, `[[directive]]`, `[[principal]]` | As today. |
 
 Members that differ by side (`Nui.Send(player, data)` on the server, `Nui.Send(data)` in a game)
@@ -2493,7 +2499,7 @@ Writing the documentation (phase 8) showed gaps, closed with these:
 
 | Output | From | For |
 | --- | --- | --- |
-| `docs/api/romevi-api.json` (`schema_version` 2) and `romevi-api.schema.json` | Everything | The website's reference pages, the MCP, the VS Code extension. |
+| `docs/api/romevi-api.json` (`schema_version` 3) and `romevi-api.schema.json` | Everything | The website's reference pages, the MCP, the VS Code extension. |
 | `docs/api/lua/server.lua` | Classes with side `server` | Completion and checking in server scripts. |
 | `docs/api/lua/ingame.lua` | Classes with side `ingame` | The same inside an `InGameFunction`. |
 | `docs/api/lua/natives.lua` | The natives table | `Native.<Domain>` for both sides (4.7). |
@@ -2748,7 +2754,7 @@ it. Work is on the branch `script-api-v2`.
 | --- | --- | --- | --- |
 | **1. The reference learns classes** | The tables of 8.1 and their ids beside today's `[[function]]`; `schema_version` 2 with both kinds of entry; the editor definitions for classes. No runtime change. | `crates/romevi-api/src/{model,build,docs,facts,luals,lib,main}.rs`, `crates/romevi-api/tests/reference.rs` | No: everything after depends on it. |
 | **2. The runtime core** | The class helper and its record (8.3); objects with identity, closed objects, errors of 1.3 and 1.4; handlers as threads and hooks that ask; `Thread`, `Timer` (`Every`), `Promise`, `Json`, `Hash`, the vectors, `Event`, `Resource` with exports, `Command`, `Permission`, `Server` (`GetSetting`, `OnTick`), `Handler`. The surface probe reads the record. Old names untouched. | `crates/romevi-script/src/{runtime,scheduler,surface,exports,sandbox}.rs`, new `crates/romevi-script/src/api/*.lua`, `crates/romevi-script/src/{runtime,api,ace}.api.toml`, `crates/romevi-script/tests/runtime.rs` | No: the streams of phase 3 build on it. |
-| **3a. Players and fights** | `Player`, `Fight`, `World`, `Streets`, and their hooks. | `crates/romevi-server/src/resources/host/`, `crates/romevi-server/src/events.api.toml`, `crates/romevi-script/src/{api,blasts}.api.toml`, `crates/romevi-server/src/resources/host/*_tests.rs` | Yes, with the other 3 streams. |
+| **3a. Players and fights** | `Player`, `Fight`, `World`, `Streets`, and their hooks. | `crates/romevi-server/src/resources/host/`, `crates/romevi-script/src/{api,blasts}.api.toml`, `crates/romevi-server/src/resources/host/*_tests.rs` | Yes, with the other 3 streams. |
 | **3b. Entities** | `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Door`, `RelationshipGroup`, and their hooks. | `crates/romevi-server/src/resources/{vehicles,peds,objects}.rs` and their `.api.toml` | Yes. |
 | **3c. Buckets and data** | `Bucket`, `Storage`, `Database`. | `crates/romevi-server/src/resources/{buckets,storage}.rs` and their `.api.toml` | Yes. |
 | **3d. Web, pages, presence, profiles** | `Http`, `Nui` with the page's object, `Discord`, `player:GetProfile`. | `crates/romevi-script/src/{http,nui,presence,profiles}*`, `crates/romevi-nui/assets/bridge.js`, `crates/romevi-server/tests/nui_network.rs` | Yes. |

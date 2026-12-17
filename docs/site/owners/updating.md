@@ -32,7 +32,7 @@ makes you.
 
 ## This version listens on one UDP port
 
-Servers of this version speak protocol 18: everything (players' games, their launchers, voice
+Servers of this version speak protocol 19: everything (players' games, their launchers, voice
 and the portal's check) goes over one **UDP** port. Nothing listens on TCP any more. When you
 update a server from an earlier version:
 
@@ -89,8 +89,10 @@ Game builds are numbered too ("Build 12" on the Downloads page).
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 18. A game of another protocol,
-older or newer, is refused when it joins, and the player is told the protocol does not match.
+conversation between them. This server build speaks protocol 19, so it needs a game build of
+protocol 19 as well: protocol 18 games cannot join it, nor can this build's games join a protocol
+18 server. A game of another protocol, older or newer, is refused when it joins, and the player
+is told the protocol does not match.
 
 In practice:
 

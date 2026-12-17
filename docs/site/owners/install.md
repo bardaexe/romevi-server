@@ -100,7 +100,7 @@ Then open **UDP** port 46060 in every firewall on the way: the system's own fire
 router (port forwarding, if you host at home) and your hosting provider's firewall. Nothing
 listens on TCP, so no TCP port needs to be open.
 
-That one port carries everything: players' games (sign-in, resources, pages, events,
+That one port carries everything: players' games (sign-in, resources, pages, the server's orders,
 movement and the shared world), their launchers, voice, and the portal's check that your
 server can be reached. All of it is encrypted, and players' games check that they reached
 your server and not another (see [The server key](#the-server-key) below).
