@@ -5,9 +5,10 @@
 //! world or the permissions changed what they show. Every list not made again is checked
 //! against a fresh one inside `PlayerList::changed` itself.
 
-use super::exchange::{PlayerList, script_players};
+use super::exchange::{PlayerList, Seen, script_players};
+use super::host::Host;
 use super::service::Request;
-use super::tests::Fixture;
+use super::tests::{Fixture, seen};
 use super::{hooks, thread};
 use crate::app::hub::world_locks;
 use crate::{Server, ServerOptions};
@@ -30,6 +31,9 @@ const SET_HEALTH: f32 = 60.0;
 
 /// The most health the test's games report, in game units.
 const MAX_HEALTH: u16 = 200;
+
+/// The health the test's games report, in game units.
+const REPORTED_HEALTH: u16 = 150;
 
 /// A routing bucket other than the default one.
 const OTHER_BUCKET: u32 = 3;
@@ -54,6 +58,18 @@ fn pose(x: f32) -> Transform {
         .with_combat(Some(Combat {
             weapon: 0,
             health: MAX_HEALTH,
+            max_health: MAX_HEALTH,
+            aim: None,
+        }))
+        .unwrap()
+}
+
+/// A pose at the origin with `health` of [`MAX_HEALTH`].
+fn pose_with_health(health: u16) -> Transform {
+    pose(0.0)
+        .with_combat(Some(Combat {
+            weapon: 0,
+            health,
             max_health: MAX_HEALTH,
             aim: None,
         }))
@@ -194,7 +210,12 @@ fn a_turn_of_requests_reads_the_players_and_seats_under_one_lock() {
     };
     let requests = batch(connection);
     let before = world_locks();
-    thread::serve(hub, &mut host, (&mut entity_hooks, &mut list), requests);
+    thread::serve(
+        hub,
+        &mut host,
+        (&mut entity_hooks, &mut list),
+        (None, requests),
+    );
     // Before O-S5 each request also read its seat and the seats' connections: 1 + 2 * 8.
     assert_eq!(
         world_locks() - before,
@@ -208,7 +229,12 @@ fn a_turn_of_requests_reads_the_players_and_seats_under_one_lock() {
     // Another connection than the seat's: refused, at the same one lock.
     let requests = batch(connection + 1);
     let before = world_locks();
-    thread::serve(hub, &mut host, (&mut entity_hooks, &mut list), requests);
+    thread::serve(
+        hub,
+        &mut host,
+        (&mut entity_hooks, &mut list),
+        (None, requests),
+    );
     assert_eq!(
         world_locks() - before,
         1,
@@ -223,4 +249,102 @@ fn a_turn_of_requests_reads_the_players_and_seats_under_one_lock() {
             assert!(matches!(answer, Err(Error::Key)));
         }
     }
+}
+
+/// What a resource changes in one request is seen by the next request of the same turn: the
+/// players are read again before it, under one more lock, and only when something changed.
+#[test]
+fn a_change_one_request_makes_is_seen_by_the_next_at_one_more_lock() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "mode",
+        "script 'server.lua'",
+        "Command.Register('heal', function(_, args)
+            Player.Get(tonumber(args[1])):SetHealth(60)
+        end)
+        Command.Register('health', function(_, args)
+            seen(Player.Get(tonumber(args[1])):GetHealth())
+        end)",
+    );
+    let server = Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let hub = &server.shared;
+    let (member, _) = hub
+        .join(&format!("JOIN {} guest p1 -", romevi_session::VERSION))
+        .unwrap();
+    let id = member.id.get();
+    hub.request(&member, "LOADED 0 free-roam").unwrap();
+    let sync = romevi_session::state::Sync {
+        epoch: 0,
+        sequence: 1,
+        ack: 0,
+        base: 0,
+        sample: Some(romevi_session::state::Packed::pack(pose_with_health(
+            REPORTED_HEALTH,
+        ))),
+        reports: Vec::new(),
+    }
+    .encode(None);
+    let requester = crate::app::Requester {
+        id: member.id,
+        connection: member.connection,
+    };
+    hub.sync(&requester, &sync).unwrap();
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["mode".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    let mut entity_hooks = hooks::EntityHooks::default();
+    let mut list = PlayerList::default();
+    let console = |line: &str| Request::Console(format!("{line} {id}"));
+    // What the turn read at its top, as the thread does.
+    let read = |host: &mut Host, list: &mut PlayerList| {
+        let mut turn = hub.world(|lobby| Seen::read(hub, lobby, list));
+        turn.tell(host);
+        turn
+    };
+    let healths = |host: &mut Host| -> Vec<Option<f64>> {
+        seen(host).iter().map(|values| values[0].as_f64()).collect()
+    };
+    crate::resources::api::player::spawned(&host.book, id);
+    // Nothing changed since the turn's read: its requests take no lock.
+    let turn = read(&mut host, &mut list);
+    let before = world_locks();
+    let batch = vec![console("health"), console("health")];
+    thread::serve(
+        hub,
+        &mut host,
+        (&mut entity_hooks, &mut list),
+        (Some(turn), batch),
+    );
+    assert_eq!(world_locks() - before, 0, "nothing changed");
+    let reported = Some(f64::from(REPORTED_HEALTH));
+    assert_eq!(healths(&mut host), [reported, reported]);
+    // The first request sets the health (one lock, its own): the second sees it, after one
+    // more lock to read the players again.
+    let turn = read(&mut host, &mut list);
+    let made = list.made;
+    let before = world_locks();
+    let batch = vec![console("heal"), console("health")];
+    thread::serve(
+        hub,
+        &mut host,
+        (&mut entity_hooks, &mut list),
+        (Some(turn), batch),
+    );
+    assert_eq!(
+        world_locks() - before,
+        2,
+        "the health set, then the players read again"
+    );
+    assert_eq!(list.made - made, 1, "made again once");
+    assert_eq!(healths(&mut host), [Some(f64::from(SET_HEALTH))]);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }

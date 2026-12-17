@@ -9,7 +9,14 @@ use crate::app::Hub;
 use crate::world::decisions::Decisions;
 use romevi_script::ScriptPlayer;
 use romevi_session::PlayerId;
-use std::{collections::BTreeMap, time::Instant};
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Instant,
+};
 
 /// What the script thread reads of the world for a turn or its requests, under one lock: the
 /// players when they changed, and the seats held now.
@@ -63,17 +70,14 @@ impl Seen {
 }
 
 /// Carry out what the resources asked of the world, hand the push streams what the resources
-/// sent, and log what failed in the scripts. True when the resources asked the world for
-/// anything.
-pub(super) fn apply(server: &Hub, host: &mut host::Host) -> bool {
+/// sent, and log what failed in the scripts.
+pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     use host::WorldAction;
     let (mut moderation, mut confirmed) = (Vec::new(), Vec::new());
     let (timing, mut decisions) = (server.blast_timing(), Decisions::default());
-    let mut asked = false;
     {
         let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
         for action in host.outgoing() {
-            asked = true;
             match action {
                 WorldAction::Moderate(command) => moderation.push(command),
                 WorldAction::Enter {
@@ -114,7 +118,6 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) -> bool {
     host.flush();
     // Everything of this step ran: what failed in it is logged, once.
     host.log_errors();
-    asked
 }
 
 /// A resource's `player:Teleport`, when the movement check allows the place.
@@ -137,7 +140,7 @@ fn teleport(lobby: &mut crate::app::Lobby, player: u64, coords: [f32; 3]) {
     {
         motion.transform = Some(pose);
     }
-    lobby.pose_revision += 1;
+    lobby.pose_changed();
 }
 
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A
@@ -204,6 +207,10 @@ struct Stamp {
 #[derive(Default)]
 pub(super) struct PlayerList {
     made_at: Option<Stamp>,
+    /// The permissions' count of changes (`Permissions::changes`), and what it and the world's
+    /// `changes` were when the world was last read: while both are the same, nothing read then
+    /// changed.
+    read_at: Option<(Arc<AtomicU64>, u64, u64)>,
     /// The lists made so far: what the tests count.
     #[cfg(test)]
     pub(super) made: usize,
@@ -213,6 +220,17 @@ pub(super) struct PlayerList {
 }
 
 impl PlayerList {
+    /// Whether nothing read the last time the world was read has changed since: checked
+    /// without the world's lock, which is taken again only when it did.
+    pub(super) fn current(&self, server: &Hub) -> bool {
+        self.read_at
+            .as_ref()
+            .is_some_and(|(permissions, world, permitted)| {
+                server.world_changes.load(Ordering::Acquire) == *world
+                    && permissions.load(Ordering::Acquire) == *permitted
+            })
+    }
+
     /// The players as resources see them, read under the world's lock: none while the world and
     /// the permissions kept the revisions of the list the host was last told.
     pub(super) fn changed(
@@ -221,6 +239,10 @@ impl PlayerList {
         lobby: &crate::app::Lobby,
     ) -> Option<Vec<ScriptPlayer>> {
         let permissions = server.permissions.read().unwrap_or_else(|e| e.into_inner());
+        // Under both locks: no change counted after this can be missed.
+        let changes = permissions.changes();
+        let permitted = changes.load(Ordering::Acquire);
+        self.read_at = Some((changes, lobby.changes.load(Ordering::Acquire), permitted));
         let stamp = Stamp {
             roster: lobby.revision,
             poses: lobby.pose_revision,

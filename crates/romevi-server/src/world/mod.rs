@@ -35,6 +35,10 @@ pub(crate) use settings::{SETTINGS, default_of};
 
 use romevi_session::{Player, PlayerId};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
 use std::time::Instant;
 
 /// Everything the players share, under the server's one lock. `L` is the server's side of each
@@ -59,6 +63,11 @@ pub(crate) struct World<L> {
     /// (`Seat::standing`): with `revision` and the permissions' own, what tells the script host
     /// its list of players is still current.
     pub(crate) pose_revision: u64,
+    /// Goes up with `revision` and `pose_revision`, and when a game reports free roam: what the
+    /// script host reads of the players and seats may have changed. Raised under the world's
+    /// lock and read without it (the hub keeps a copy), so the script host takes the lock
+    /// again only when it moved.
+    pub(crate) changes: Arc<AtomicU64>,
     /// The resources' fight rules.
     pub(crate) fight_rules: fights::Rules,
     /// The blast referee's book: fires, burns, claims and the resources' blast rules.
@@ -87,6 +96,7 @@ impl<L> World<L> {
             next_connection: 1,
             revision: 0,
             pose_revision: 0,
+            changes: Arc::default(),
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
@@ -95,6 +105,24 @@ impl<L> World<L> {
             #[cfg(test)]
             expiry_walks: 0,
         }
+    }
+
+    /// The roster changed: a seat taken, left, taken back or freed.
+    pub(crate) fn roster_changed(&mut self) {
+        self.revision += 1;
+        self.changes.fetch_add(1, Ordering::Release);
+    }
+
+    /// A player's pose, or the health or death their seat keeps, changed.
+    pub(crate) fn pose_changed(&mut self) {
+        self.pose_revision += 1;
+        self.changes.fetch_add(1, Ordering::Release);
+    }
+
+    /// A seat changed in what the script host reads of it but the roster does not count: its
+    /// game's report of free roam.
+    pub(crate) fn seat_changed(&self) {
+        self.changes.fetch_add(1, Ordering::Release);
     }
 }
 

@@ -105,6 +105,8 @@ impl Server {
         server_key: Fingerprint,
     ) -> Self {
         let address = endpoint.local_addr().unwrap_or(options.listen);
+        let lobby = Lobby::new();
+        let world_changes = std::sync::Arc::clone(&lobby.changes);
         let shared = Hub {
             public_name: Default::default(),
             portal_id: Default::default(),
@@ -123,7 +125,8 @@ impl Server {
             server_key,
             links: Default::default(),
             stream_workers: AtomicUsize::new(0),
-            lobby: Mutex::new(Lobby::new()),
+            lobby: Mutex::new(lobby),
+            world_changes,
             accounts: Default::default(),
             resources: Default::default(),
             voice: Default::default(),
@@ -251,13 +254,11 @@ impl Server {
     }
 
     /// The ACEs and principals server.cfg set up; the owner stays as it was.
-    pub fn set_permissions(&self, mut permissions: romevi_script::ace::Permissions) {
-        let mut slot = self
-            .shared
+    pub fn set_permissions(&self, permissions: romevi_script::ace::Permissions) {
+        self.shared
             .permissions
             .write()
-            .unwrap_or_else(|e| e.into_inner());
-        permissions.set_owner(slot.owner().map(str::to_owned));
-        *slot = permissions;
+            .unwrap_or_else(|e| e.into_inner())
+            .replace(permissions);
     }
 }

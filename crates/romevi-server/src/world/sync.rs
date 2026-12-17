@@ -91,7 +91,6 @@ impl<L> World<L> {
             players,
             seats,
             entities,
-            pose_revision,
             ..
         } = self;
         let seat = seats.get_mut(&id).ok_or(Error::Key)?;
@@ -103,7 +102,6 @@ impl<L> World<L> {
         let mut death = None;
         if accepted {
             player.motion = Some(motion);
-            *pose_revision += 1;
             if let Some(pose) = transform {
                 seat.model = pose.model();
                 death = seat.standing.observe(pose, moment.now, moment.clock);
@@ -117,6 +115,9 @@ impl<L> World<L> {
                     seat,
                 });
             }
+        }
+        if accepted {
+            self.pose_changed();
         }
         Ok((happenings, death))
     }

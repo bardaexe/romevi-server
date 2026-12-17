@@ -170,7 +170,7 @@ impl<L: Sight> World<L> {
         let (_, max) = seat.standing.health();
         let amount = points / crate::world::fights::FULL_HEALTH_POINTS * max;
         let (health, killed) = seat.standing.harm(amount, attacker, weapon, now);
-        self.pose_revision += 1;
+        self.pose_changed();
         let watchers = self.watchers(victim, attacker.unwrap_or(victim));
         let order = Order::Damage(Damage {
             target: victim.get(),

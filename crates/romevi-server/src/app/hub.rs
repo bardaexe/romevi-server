@@ -65,6 +65,9 @@ pub(crate) struct Hub {
     /// and read the convars or the permissions; never the other way round. The push streams'
     /// lock (`streams`) is never taken under it.
     pub(crate) lobby: Mutex<Lobby>,
+    /// The world's `changes`, read without its lock: whether the players and seats the script
+    /// host read may have changed since.
+    pub(crate) world_changes: Arc<std::sync::atomic::AtomicU64>,
     /// Profiles and sign-in, once set.
     pub(crate) accounts: std::sync::OnceLock<auth::Auth>,
     /// The resources, once set.

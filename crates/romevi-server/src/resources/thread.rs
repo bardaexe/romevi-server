@@ -44,12 +44,11 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
             published = Some(Instant::now());
             console_ran = false;
         }
-        server
-            .world(|lobby| {
-                lobby.expire(Instant::now());
-                Seen::read(&server, lobby, &mut list)
-            })
-            .tell(&mut host);
+        let mut seen = server.world(|lobby| {
+            lobby.expire(Instant::now());
+            Seen::read(&server, lobby, &mut list)
+        });
+        seen.tell(&mut host);
         server.close_idle_buckets(Instant::now());
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
         for answer in server.profiles.take_done() {
@@ -76,7 +75,8 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
                 Err(_) => break,
             }
         }
-        if serve(&server, &mut host, (&mut entity_hooks, &mut list), batch) {
+        let lists = (&mut entity_hooks, &mut list);
+        if serve(&server, &mut host, lists, (Some(seen), batch)) {
             console_ran = true;
         }
         host.ui_maintain(Instant::now());
@@ -84,30 +84,30 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
     }
 }
 
-/// A turn's requests, one by one; true when one was a console line. The players and the seats
-/// are read once for them all, under one lock (a JOIN or RESUME may have happened while the
-/// thread waited), and again only after a request whose resources changed the world.
+/// A turn's requests, one by one; true when one was a console line. `seen` is what the turn
+/// read of the players and the seats; before each request they are read again, under one lock,
+/// only when something they show changed since (a JOIN or RESUME while the thread waited, a
+/// resource's change in an earlier request, another thread's), which is checked without the lock.
 pub(super) fn serve(
     server: &Hub,
     host: &mut host::Host,
     (entity_hooks, list): (&mut hooks::EntityHooks, &mut PlayerList),
-    batch: Vec<Request>,
+    (mut seen, batch): (Option<Seen>, Vec<Request>),
 ) -> bool {
     let mut console_ran = false;
-    let mut current: Option<Seen> = None;
     for request in batch {
-        let seen = current.get_or_insert_with(|| {
-            let mut seen = server.world(|lobby| Seen::read(server, lobby, list));
-            seen.tell(host);
-            seen
+        if !list.current(server) {
+            seen = None;
+        }
+        let current = seen.get_or_insert_with(|| {
+            let mut fresh = server.world(|lobby| Seen::read(server, lobby, list));
+            fresh.tell(host);
+            fresh
         });
-        if handle(server, host, entity_hooks, (request, seen)) {
+        if handle(server, host, entity_hooks, (request, current)) {
             console_ran = true;
         }
-        if apply(server, host) {
-            // Its actions may have moved, hurt or removed a player.
-            current = None;
-        }
+        apply(server, host);
     }
     console_ran
 }

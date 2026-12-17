@@ -30,7 +30,7 @@ impl<L> World<L> {
         if let Some(player) = self.players.get_mut(&id) {
             player.motion = None;
         }
-        self.pose_revision += 1;
+        self.pose_changed();
     }
 
     /// A confirmed spawn puts `id` at `spawn` if they are out of the world: their first pose,
@@ -54,7 +54,6 @@ impl<L> World<L> {
         }
         seat.spawned = true;
         seat.standing.respawn();
-        self.pose_revision += 1;
         let first = spawn.with_model(seat.model);
         if let Some(player) = self.players.get_mut(&id) {
             player.motion = Some(Motion {
@@ -62,6 +61,7 @@ impl<L> World<L> {
                 transform: Some(first),
             });
         }
+        self.pose_changed();
         true
     }
 
@@ -70,7 +70,7 @@ impl<L> World<L> {
         self.seats.remove(&id);
         self.entities.routing.forget(id);
         if self.players.remove(&id).is_some() {
-            self.revision += 1;
+            self.roster_changed();
         }
     }
 
@@ -129,7 +129,7 @@ impl<L> World<L> {
         if let Some(player) = self.players.get_mut(&handover.id) {
             player.motion = None;
         }
-        self.revision += 1;
+        self.roster_changed();
         info!(
             "player",
             "player {} ({}) is back, on connection {}",
