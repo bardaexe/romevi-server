@@ -20,6 +20,10 @@ pub struct Manifest {
     /// The page (NUI): an HTML file shown over the game.
     #[serde(default)]
     pub ui_page: Option<String>,
+    /// Pages drawn into the world (DUIs): HTML files an in-game function shows on surfaces with
+    /// `Dui.Create`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dui_pages: Vec<String>,
     /// With a page: every `files` entry as written, patterns included; the server expands them.
     #[serde(default)]
     pub ui_files: Vec<String>,
@@ -60,8 +64,10 @@ impl Manifest {
         if let Err(error) = run {
             return Err(Read::Manifest(located(&error)));
         }
+        let dui_pages = std::mem::take(&mut reading.dui_pages);
         let (ui_page, ui_files, ui_sites) = match reading.page.take() {
             Some((page, _)) => (Some(page), reading.ui_files, reading.sites),
+            None if !dui_pages.is_empty() => (None, reading.ui_files, reading.sites),
             None => {
                 if let Some(refusal) = reading.page_only.take() {
                     return Err(Read::Manifest(refusal));
@@ -69,7 +75,8 @@ impl Manifest {
                 if !reading.sites.is_empty() {
                     reading.notes.push(note(
                         reading.sites_at,
-                        "`ui_sites` does nothing without `ui_page`; ignored".to_owned(),
+                        "`ui_sites` does nothing without `ui_page` or `dui_pages`; ignored"
+                            .to_owned(),
                     ));
                 }
                 (None, Vec::new(), Vec::new())
@@ -93,6 +100,7 @@ impl Manifest {
             files,
             dependencies,
             ui_page,
+            dui_pages,
             ui_files,
             ui_sites,
             description,

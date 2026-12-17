@@ -8,7 +8,7 @@ use super::*;
 use crate::runtime::Resource;
 use crate::to_lua;
 use mlua::{Function, LuaSerdeExt, MultiValue, Thread, ThreadStatus, Value};
-use romevi_session::packet::{self, ToServer};
+use romevi_session::packet::{self, Page, ToServer};
 use std::{
     collections::{BTreeMap, VecDeque},
     sync::{Arc, Mutex},
@@ -20,8 +20,12 @@ const MAX_NAME: usize = 64;
 
 /// One resource's in-game functions in this game.
 pub(super) struct Space {
+    /// The resource's name.
+    pub(super) name: String,
     pub(super) resource: Resource,
     pub(super) shared: Arc<Mutex<Shared>>,
+    /// The game's DUIs, as [`Runner`] has them.
+    pub(super) duis: Arc<Mutex<Duis>>,
     pub(super) functions: BTreeMap<String, Function>,
     /// Definitions that did not compile here, and why.
     pub(super) broken: BTreeMap<String, String>,
@@ -232,12 +236,28 @@ impl Space {
         }
     }
 
-    /// Run `task` is over: its message handlers go.
+    /// Run `task` is over: its message handlers and DUIs go.
     pub(super) fn ended(&self, task: u64) {
+        let gone = self
+            .duis
+            .lock()
+            .map(|mut duis| duis.end(&self.name, Some(task)))
+            .unwrap_or_default();
         if let Ok(mut shared) = self.shared.lock() {
             shared.handlers.remove(&task);
+            // Past the frame's bound too: a DUI left behind would stay in the world.
+            shared
+                .pages
+                .extend(gone.iter().map(|id| Page::DuiDelete { id: *id }));
         }
         let lua = &self.resource.vm.lua;
+        if let Ok(primitives) = crate::classes::primitives(lua)
+            && let Ok(Some(gone_from_lua)) = primitives.get::<Option<Function>>("duiGone")
+        {
+            for id in &gone {
+                let _ = gone_from_lua.call::<()>(*id);
+            }
+        }
         if let Ok(primitives) = crate::classes::primitives(lua)
             && let Ok(Some(ended)) = primitives.get::<Option<Function>>("runEnded")
             && let Ok(thread) = lua.create_thread(ended)

@@ -43,7 +43,9 @@ prompts = ["platform", "game", "world/registry"]
 # Exception: pages/files.rs routes what the server pushes (`deliver`): natives to run to the
 # natives' queue (`natives::request`), the game UI's words to the game UI (`gameui::deliver`);
 # it also sends the natives' answers back and clears their queue after a reconnect.
-pages = ["platform", "ingame", "prompts", "natives", "gameui"]
+# pages/dui reads the game's camera (`game::native`) in its frame step, to place the pages drawn
+# into the world.
+pages = ["platform", "game", "ingame", "prompts", "natives", "gameui"]
 net = ["platform", "world!", "combat!", "pages!", "gameui!"]
 frame = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net"]
 attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame"]

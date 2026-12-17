@@ -28,7 +28,7 @@ use romevi_session::{
         Report, Role, Task,
     },
     gameui,
-    nui::UiIndex,
+    nui::{UiIndex, dui},
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
     parse_snapshot, resource,
@@ -114,6 +114,10 @@ fn page_name(page: &Page) -> &'static str {
         Page::Reply { .. } => "reply",
         Page::Callback { .. } => "callback",
         Page::Release { .. } => "release",
+        Page::DuiCreate { .. } => "dui_create",
+        Page::DuiSurface { .. } => "dui_surface",
+        Page::DuiMessage { .. } => "dui_message",
+        Page::DuiDelete { .. } => "dui_delete",
     }
 }
 
@@ -439,6 +443,32 @@ fn pages() -> Vec<Page> {
         Page::Release {
             resource: "hud".into(),
         },
+        Page::DuiCreate {
+            id: 3,
+            resource: "hud".into(),
+            page: "ui/screen.html".into(),
+            picture: dui::Picture {
+                width: 1280,
+                height: 720,
+                transparent: false,
+                fps: 30,
+            },
+        },
+        Page::DuiSurface {
+            id: 3,
+            name: "wall".into(),
+            quad: dui::Quad {
+                position: [-990.0, -2700.0, 24.0],
+                rotation: [0.0, 0.0, 90.0],
+                width: 8.0,
+                height: 4.5,
+            },
+        },
+        Page::DuiMessage {
+            id: 3,
+            data: json!({"clock": "12:00"}),
+        },
+        Page::DuiDelete { id: 3 },
     ]
 }
 

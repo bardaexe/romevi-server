@@ -375,13 +375,19 @@ pub(super) fn describe(bundle: &Bundle) -> String {
         1 => " · 1 script".to_owned(),
         n => format!(" · {n} scripts"),
     };
-    match &bundle.ui {
-        Some(ui) => format!(
-            "{scripts} · page {} ({} files, {:.1} MiB)",
-            ui.index.page,
-            ui.index.files.len(),
-            ui.index.size() as f64 / catalog::BYTES_IN_MIB
-        ),
-        None => scripts,
-    }
+    let Some(ui) = &bundle.ui else {
+        return scripts;
+    };
+    let pages = match (&ui.index.page, ui.index.dui_pages.len()) {
+        (Some(page), 0) => format!("page {page}"),
+        (Some(page), 1) => format!("page {page} and 1 in the world"),
+        (Some(page), n) => format!("page {page} and {n} in the world"),
+        (None, 1) => format!("page {} in the world", ui.index.dui_pages[0]),
+        (None, n) => format!("{n} pages in the world"),
+    };
+    format!(
+        "{scripts} · {pages} ({} files, {:.1} MiB)",
+        ui.index.files.len(),
+        ui.index.size() as f64 / catalog::BYTES_IN_MIB
+    )
 }

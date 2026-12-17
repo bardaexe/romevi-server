@@ -6,7 +6,8 @@
 // the page's own address with its secret; its body travels in a header, which the host reads
 // (it sees a request's address and headers, not its body).
 (function () {
-  var resource = __RESOURCE__, token = __TOKEN__;
+  // `dui`: the number of the page drawn into the world this is (its DUI), or null over the screen.
+  var resource = __RESOURCE__, token = __TOKEN__, dui = __DUI__;
   // The holder asks every page, every second, whether it still answers: a page whose script
   // never returns does not, and is ended.
   window.addEventListener('message', function (event) {
@@ -15,8 +16,9 @@
       window.parent.postMessage({ __nui: 'pong' }, '*');
     }
   });
-  // The page's object `Nui`: its resource's name, calls to the resource's server callbacks
-  // (`Nui.OnCallback` in Lua) and the messages the resource sends (`Nui.Send`).
+  // The page's object `Nui`: its resource's name, its DUI's number (null over the screen), calls
+  // to the resource's server callbacks (`Nui.OnCallback` in Lua) and the messages the resource
+  // sends (`Nui.Send`, `dui:Send`).
   var realFetch = window.fetch, listeners = [];
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent || !listeners.length) return;
@@ -92,7 +94,7 @@
   }
   // Writable and configurable, so that a page with a `Nui` of its own still loads.
   Object.defineProperty(window, 'Nui', {
-    value: Object.freeze({ resource: resource, call: call, onMessage: onMessage }),
+    value: Object.freeze({ resource: resource, dui: dui, call: call, onMessage: onMessage }),
     enumerable: true,
     writable: true,
     configurable: true,

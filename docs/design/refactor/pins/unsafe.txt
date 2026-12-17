@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 128, unsafe fn 36, unsafe impl 3
+romevi-client: blocks 138, unsafe fn 41, unsafe impl 5
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -17,8 +17,12 @@ romevi-client: SAFETY: a borrowed pointer the description never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
 romevi-client: SAFETY: a message-only window of the system's static class, ours for the thread's life.
+romevi-client: SAFETY: a slot of our own heap; the back buffer is live.
+romevi-client: SAFETY: a slot of our own heap; the caller's contract for `target`.
 romevi-client: SAFETY: an open list on `device`, live objects, the back buffer in the render-target state the contract promises; what the list reads is kept until it has run.
 romevi-client: SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a copy destination) and holds the footprint; the buffer is kept until the list ran.
+romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -37,6 +41,7 @@ romevi-client: SAFETY: as above; `guid` is this game's ped.
 romevi-client: SAFETY: as above; the default handling frees what `WM_INPUT` holds.
 romevi-client: SAFETY: as above; the name is NUL-terminated.
 romevi-client: SAFETY: as above; the owner has started.
+romevi-client: SAFETY: as below.
 romevi-client: SAFETY: as in `check`.
 romevi-client: SAFETY: as in `check`.
 romevi-client: SAFETY: as in `create`.
@@ -67,6 +72,9 @@ romevi-client: SAFETY: plain GDI on objects made here and deleted before returni
 romevi-client: SAFETY: plain calls with no pointers.
 romevi-client: SAFETY: plain creation of a texture.
 romevi-client: SAFETY: plain creation of an upload buffer.
+romevi-client: SAFETY: plain object creation.
+romevi-client: SAFETY: plain object creation.
+romevi-client: SAFETY: slots of our own heaps; live objects; an open list.
 romevi-client: SAFETY: slots of our own heaps; live objects; an open list; the back buffer is a render target in that state, as the contract says.
 romevi-client: SAFETY: the arena is page-aligned, readable and writable for its size, and used by nothing else; the scratch is dropped before it (`Memory`).
 romevi-client: SAFETY: the arena is page-aligned, writable for its size and used by nothing else; the scratch is dropped first.
@@ -86,8 +94,11 @@ romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract; at most 512 are read.
 romevi-client: SAFETY: the caller's contract; at most 512 are read.
+romevi-client: SAFETY: the caller's contract; one upload a frame through this DUI's buffers.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
@@ -116,6 +127,7 @@ romevi-client: SAFETY: the one pointer is to `cell`, sixteen aligned bytes of th
 romevi-client: SAFETY: the runtime attaches the framework before any game thread starts, and this DLL has started none: nothing else reads or writes the environment now.
 romevi-client: SAFETY: the runtime passes two live, initialised, disjoint buffers of these lengths for the length of the call.
 romevi-client: SAFETY: the runtime takes its own reference to a live object of ours.
+romevi-client: SAFETY: the shared picture is plain memory behind atomics (its sequence protocol), and the mapping lives as long as this does.
 romevi-client: SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
 romevi-client: SAFETY: the source and names live through the call; out pointers are ours.
 romevi-client: SAFETY: the system has written `got` bytes into the buffer.
@@ -354,11 +366,12 @@ romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated
 romevi-natives: SAFETY: the first `count` of the call's argument cells are written.
 romevi-natives: SAFETY: the first `used` bytes are the arena's.
 romevi-natives: SAFETY: two disjoint, aligned runs of the scratch the call holds for its life.
-romevi-nui: blocks 89, unsafe fn 7, unsafe impl 2
+romevi-nui: blocks 98, unsafe fn 7, unsafe impl 2
 romevi-nui: SAFETY: COM is initialised on this thread (`Com`); plain object creation.
 romevi-nui: SAFETY: COM is initialised on this thread; every object is used within the block.
 romevi-nui: SAFETY: COM is initialised on this thread; every object is used within the call.
 romevi-nui: SAFETY: COM is initialised on this thread; the default session (no GUID) of this process is the one GStreamer's Windows audio sinks play in.
+romevi-nui: SAFETY: HEADER bytes are mapped; Header is atomics only.
 romevi-nui: SAFETY: Media Foundation's constructors and a buffer locked for `length` bytes while they are written.
 romevi-nui: SAFETY: Media Foundation's constructors, out pointers to empty slots.
 romevi-nui: SAFETY: Windows' H.264 decoder and Media Foundation's objects are free-threaded (both threading models, used from the process's MTA), and a session is only ever used under the element's lock.
@@ -370,6 +383,7 @@ romevi-nui: SAFETY: `value` points to a structure of `size` bytes of the class.
 romevi-nui: SAFETY: a SID from ConvertStringSidToSidW, freed once.
 romevi-nui: SAFETY: a SID from the AppContainer functions, freed once.
 romevi-nui: SAFETY: a buffer of the size asked for.
+romevi-nui: SAFETY: a handle of our own child, closed below; out pointers are ours.
 romevi-nui: SAFETY: a message to the decoder.
 romevi-nui: SAFETY: a message to the decoder.
 romevi-nui: SAFETY: a message to the old decoder.
@@ -390,22 +404,25 @@ romevi-nui: SAFETY: a valid token and SID; the new token is owned below.
 romevi-nui: SAFETY: an anonymous job, owned below.
 romevi-nui: SAFETY: an out pointer to an empty interface slot.
 romevi-nui: SAFETY: as above.
+romevi-nui: SAFETY: asks about our own view, into a struct of ours.
 romevi-nui: SAFETY: asks for the size only (fails with "insufficient buffer" by design).
 romevi-nui: SAFETY: both handles are ours.
+romevi-nui: SAFETY: duplicates a handle of this process into the host's, whose process handle is ours (with every access, as made); the host owns the copy.
 romevi-nui: SAFETY: duplicates a handle of this process into this process, owned below.
+romevi-nui: SAFETY: duplicates a handle of this process into this process.
 romevi-nui: SAFETY: duplicates a handle of this process into this process.
 romevi-nui: SAFETY: each slot taken once.
 romevi-nui: SAFETY: every ACE starts with its header; an allowing one (type 0) is an ACCESS_ALLOWED_ACE whose SID starts at SidStart.
 romevi-nui: SAFETY: every pointer is valid for the call; the command line is writable.
-romevi-nui: SAFETY: every slot's CAPACITY bytes are inside the view.
+romevi-nui: SAFETY: every slot's `capacity` bytes are inside the view.
 romevi-nui: SAFETY: initialised in `attributes`, deleted once.
 romevi-nui: SAFETY: interface calls on objects made here.
 romevi-nui: SAFETY: interface calls on the decoder; the aperture is read into a struct of its documented size.
 romevi-nui: SAFETY: interface calls on the device made above.
-romevi-nui: SAFETY: length <= CAPACITY by the bounds above, inside the slot; only the host writes it, and the reader copes with torn reads through the sequence.
-romevi-nui: SAFETY: length <= CAPACITY, inside the slot; a torn copy is discarded by the check below.
+romevi-nui: SAFETY: length <= capacity by the bounds above, inside the slot; only the host writes it, and the reader copes with torn reads through the sequence.
+romevi-nui: SAFETY: length <= capacity, inside the slot; a torn copy is discarded by the check below.
 romevi-nui: SAFETY: looks a name up in a module every process has.
-romevi-nui: SAFETY: maps the whole section the handle names; unmapped in Drop.
+romevi-nui: SAFETY: maps the first `bytes` of the section; a section smaller fails here.
 romevi-nui: SAFETY: messages to the decoder this session owns.
 romevi-nui: SAFETY: no arguments; the cookie is never released.
 romevi-nui: SAFETY: one integer, into an array of one.
@@ -420,13 +437,15 @@ romevi-nui: SAFETY: plain attribute calls on objects this function owns.
 romevi-nui: SAFETY: plain calls; the clipboard is closed.
 romevi-nui: SAFETY: plain per-thread initialisation, undone in Drop when it succeeded.
 romevi-nui: SAFETY: plain window queries on whatever window is in front.
-romevi-nui: SAFETY: row * height <= CAPACITY (the picture's bounds were checked by `peek`), inside the slot; a torn copy is discarded by the check below.
+romevi-nui: SAFETY: row * height <= capacity (the picture's bounds were checked by `peek`), inside the slot; a torn copy is discarded by the check below.
+romevi-nui: SAFETY: set before any thread of this program reads the environment; the host inherits it.
 romevi-nui: SAFETY: set before the child starts, read by it; no other thread reads them.
 romevi-nui: SAFETY: the decoder's one input stream and a sample it may keep.
 romevi-nui: SAFETY: the descriptor GetNamedSecurityInfoW allocated, freed once.
 romevi-nui: SAFETY: the device and the token the manager gave.
 romevi-nui: SAFETY: the first thing `main` does, before any thread of this program starts.
 romevi-nui: SAFETY: the game handed this process these two pipe ends, for it alone.
+romevi-nui: SAFETY: the handle is ours and not used again.
 romevi-nui: SAFETY: the handle is ours and not used again.
 romevi-nui: SAFETY: the host's end is ours; the host inherits it (and only it, the handle list).
 romevi-nui: SAFETY: the index is within the count; the ACE lives in the ACL.
@@ -440,7 +459,9 @@ romevi-nui: SAFETY: the suspended process is ours, with every access.
 romevi-nui: SAFETY: the suspended process is ours.
 romevi-nui: SAFETY: the suspended process is ours.
 romevi-nui: SAFETY: the view and handle are ours and not used again.
+romevi-nui: SAFETY: the view and handle are ours and not used again.
 romevi-nui: SAFETY: the view is at least HEADER bytes, page-aligned, zero-initialised by the system, and Header is atomics only.
+romevi-nui: SAFETY: the view is ours and not used again.
 romevi-nui: SAFETY: this process's own token, closed by OwnedHandle.
 romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: this thread's own pseudo-handle.

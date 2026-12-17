@@ -83,6 +83,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices.
     crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());
+    // The camera the pages in the world are drawn from.
+    crate::pages::dui::tick(&game);
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
     unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };
