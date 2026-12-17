@@ -484,6 +484,25 @@ resources' thread before they are settled, as a vehicle's proposal does; a refus
 people with it and the other way round, answered `Refusal::Resource` (4), and the game deletes
 what was refused.
 
+**Hand-over and the streets' lessons** (protocol 20, not tried in the game yet). *A lost entity
+goes to another game:* a game whose copy of an entity it simulates is gone (the game removed it,
+or could not make it) says so once a generation (`entity.lost`); `Registry::lost` hands the
+entity, with what is simulated with it (a car's peds, a seated ped's car), to nobody, and the next
+round gives it to a game near it that did not lose it within `LOST_BLOCK` (30 s), so two games
+never pass it back and forth; one of the streets' own that no such game can take leaves the
+world, any other rests until a game may have it. A car a player drives stays with the driver's
+game. *A local one stays until its copy is there:* a game no longer deletes its population in
+another game's cell, nor what was refused as a double, over the limits or as another's cell, at
+once: it waits until a copy of the streets' own of the same lane (a pedestrian, a car that
+drives, a parked car) is made in that cell in this game, or 10 s at most, so the street does not
+empty while copies load (one creation a frame). A resource's refusal still deletes at once.
+*Driverless traffic is never shared:* a car proposed faster than 2 m/s with nobody of the
+proposal at its wheel is refused (`Refusal::Driverless`, 14), the game never proposes one, and
+one still empty and moving within 80 m of the player for 6 s is deleted in that game.
+*Parked cars have their own lane:* `street_cell_parked` (16 a cell, scaled by
+`population_traffic`) and `street_player_parked` (64 a game), apart from the traffic's limits,
+both in settling a proposal and in spreading a crowd's simulation.
+
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and
 waiting for the lock most of the rest; the simulator rule's search of players near each entity

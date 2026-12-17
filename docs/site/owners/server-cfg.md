@@ -124,9 +124,11 @@ How many pedestrians and cars fill the streets, and how the shared streets are s
 | [`set population_crowd n`](ref:setting/population_crowd) | Pedestrians, 0 to 1.5. 1 is the game's own density | 1 | live |
 | [`set population_traffic n`](ref:setting/population_traffic) | Traffic, 0 to 1.5 | 1 | live |
 | [`set street_cell_peds n`](ref:setting/street_cell_peds) | Shared pedestrians a 128 m square of the map may hold, 0 to 64 | 12 | live |
-| [`set street_cell_vehicles n`](ref:setting/street_cell_vehicles) | Shared cars a square may hold, 0 to 64 | 8 | live |
+| [`set street_cell_vehicles n`](ref:setting/street_cell_vehicles) | Shared cars that drive a square may hold, 0 to 64 | 8 | live |
+| [`set street_cell_parked n`](ref:setting/street_cell_parked) | Shared parked cars a square may hold, apart from the traffic, 0 to 64 | 16 | live |
 | [`set street_player_peds n`](ref:setting/street_player_peds) | Shared pedestrians one player's game may simulate, 0 to 256 | 48 | live |
-| [`set street_player_vehicles n`](ref:setting/street_player_vehicles) | Shared cars one player's game may simulate, 0 to 256 | 32 | live |
+| [`set street_player_vehicles n`](ref:setting/street_player_vehicles) | Shared cars that drive one player's game may simulate, 0 to 256 | 32 | live |
+| [`set street_player_parked n`](ref:setting/street_player_parked) | Shared parked cars one player's game may simulate, 0 to 256 | 64 | live |
 
 ```cfg
 # Quieter streets: half the pedestrians, 60% of the traffic.
@@ -141,10 +143,18 @@ within a few seconds.
 games make them, at your densities, and the server shares them, so two players standing
 together see one crowd, not two. Moving cars, parked cars and everyone sitting in a car are
 shared. The cell limits are scaled by `population_crowd` and `population_traffic`. People in a
-car count with the car, not against the pedestrian limits. Setting **both** cell limits to 0
-turns sharing off: each game's streets are its own again, whatever a resource does to a routing
-bucket. The server holds at most 2048 street entities in all, half of the world's 4096, so
-resources keep room.
+car count with the car, not against the pedestrian limits. Parked cars have limits of their own,
+so a car park does not crowd the traffic out of a square, nor the traffic a car park. Setting
+**both** `street_cell_peds` and `street_cell_vehicles` to 0 turns sharing off, parked cars too:
+each game's streets are its own again, whatever a resource does to a routing bucket. The server
+holds at most 2048 street entities in all, half of the world's 4096, so resources keep room.
+
+A player's game keeps its own pedestrians and cars in a square another game fills until that
+game's copies have arrived (10 seconds at most), so a street does not empty while they come. A
+car that moves with nobody in it, the game's traffic before it got its driver, is never shared,
+and one that still drives itself close to the player after 6 seconds is removed. When a game
+loses a pedestrian or car it simulates (the game removed it), another player's game near it takes
+it over, never straight back to the game that lost it.
 
 A routing bucket a resource turned the population off in has empty streets either way: its
 players' games make no pedestrians or traffic and remove what their own streets had made, and

@@ -23,13 +23,21 @@ entries count as the game's own, and how the deletions look.
 ## How it works
 
 - The map is cut into squares of 128 m (cells). Every cell within 160 m of a player has one
-  player whose game **populates** it. A game deletes what its own population makes in cells
-  another game populates, and shows that game's instead.
+  player whose game **populates** it. A game shows the copies of what that game shares in its
+  cells, and removes what its own population makes there once those copies have arrived: once a
+  copy of the same sort (a pedestrian, a car that drives, a parked car) is in that cell, or after
+  10 seconds at most. A street does not empty while the copies are on their way.
 - A game **proposes** what its population made in its own cells. The server takes it unless it
   is a double, the cell or the game is full, the server holds 2048 street entities already (half
   of the world's 4096, so resources keep room), or a resource refuses it.
 - Cars come with everyone in their seats: the driver and every passenger. Parked and empty cars
-  are shared too.
+  are shared too, with limits of their own, so a car park does not crowd the traffic out.
+- A car that moves with nobody at its wheel is never shared: it is the game's traffic before it
+  got its driver. One that still drives itself within 80 m of a player after 6 seconds is removed
+  from that player's game.
+- When the game simulating a pedestrian or car loses it (the game removed it, or could not make
+  it), another game near it takes it over, never straight back to a game that lost it in the last
+  30 seconds. One that no other game near can take leaves the world.
 - People in a car count with the car: a cell's and a game's pedestrian limits count pedestrians
   on foot, so a full bus is taken whole. Only the server's 2048 counts everyone.
 - One of them leaves the world 5 seconds after no player is within 250 m (pedestrians) or 300 m
@@ -151,14 +159,16 @@ value the server uses:
 | [`population_crowd`](ref:setting/population_crowd) | How many pedestrians the streets have: 1 is the game's own density, 0 none. | 1 |
 | [`population_traffic`](ref:setting/population_traffic) | How many cars the streets have: 1 is the game's own density, 0 none. | 1 |
 | [`street_cell_peds`](ref:setting/street_cell_peds) | The pedestrians a 128 m cell holds, scaled by `population_crowd`. | 12 |
-| [`street_cell_vehicles`](ref:setting/street_cell_vehicles) | The cars a cell holds, scaled by `population_traffic`. | 8 |
+| [`street_cell_vehicles`](ref:setting/street_cell_vehicles) | The cars that drive a cell holds, scaled by `population_traffic`. | 8 |
+| [`street_cell_parked`](ref:setting/street_cell_parked) | The parked cars a cell holds, apart from the traffic, scaled by `population_traffic`. | 16 |
 | [`street_player_peds`](ref:setting/street_player_peds) | How many pedestrians one player's game simulates at most. | 48 |
-| [`street_player_vehicles`](ref:setting/street_player_vehicles) | How many cars one player's game simulates at most. | 32 |
+| [`street_player_vehicles`](ref:setting/street_player_vehicles) | How many cars that drive one player's game simulates at most. | 32 |
+| [`street_player_parked`](ref:setting/street_player_parked) | How many parked cars one player's game simulates at most. | 64 |
 | [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds) | How long a dead pedestrian or a street wreck stays; 0 for ever. | 60 |
 
-With both cell limits at 0 the streets are not shared: each game's streets are its own, whatever
-a resource does to a routing bucket. A routing bucket with its population off still has empty
-streets.
+With `street_cell_peds` and `street_cell_vehicles` both at 0 the streets are not shared (parked
+cars neither): each game's streets are its own, whatever a resource does to a routing bucket. A
+routing bucket with its population off still has empty streets.
 
 ```lua
 Command.Register('density', function()

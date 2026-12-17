@@ -41,7 +41,7 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-One QUIC connection to the server's UDP port carries a session (protocol 19; the messages in
+One QUIC connection to the server's UDP port carries a session (protocol 20; the messages in
 `romevi-session`, the connection in `romevi-link/src/connection/`, over `romevi-quic`). It is
 encrypted, and the game checks the server's certificate against the key the launcher gave before
 anything is sent. Its streams and datagrams:
@@ -358,15 +358,28 @@ players together see one crowd.
   carries `status::PARKED`, which the game that simulates it keeps while that holds. A car comes
   with every seat's occupant (`GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS`, `GET_PED_IN_VEHICLE_SEAT`
   per seat, each occupant found in the census), each naming the car's reference and its seat; a
-  car someone not of the population sits in is left alone. What is in another game's cell is
-  deleted (its copy stands for it). The order `streetAnswer` `{accepted: [[reference, entity]], refused:
-  [[reference, code]]}` answers: an accepted one becomes the copy of the shared entity once the
-  views list it (`vehicles::adopt`, `peds::adopt`, before the frame's copies are made); one
-  refused as a double (12), as another game's (11), over the limits (5) or by a resource (4) is
-  deleted; one refused otherwise stays the game's own and is not proposed for 30 s. Someone in a
-  car is refused as the car was. What the census no longer finds is forgotten.
+  car someone not of the population sits in is left alone. A car nobody sits in that moves
+  faster than 2 m/s is never proposed (the game's traffic before it got its driver; the server
+  refuses one as driverless, 14); one still so within 80 m of the player for 6 s in a row is
+  deleted (`streets/ghosts.rs`). What is in another game's cell waits for its copy
+  (`streets/cover.rs`): it is deleted once a copy of the streets' own of the same lane (a
+  pedestrian, a car that drives, a parked car) is made in that cell in this game, or after 10 s,
+  so the street does not empty while the copies load. The order `streetAnswer` `{accepted:
+  [[reference, entity]], refused: [[reference, code]]}` answers: an accepted one becomes the copy
+  of the shared entity once the views list it (`vehicles::adopt`, `peds::adopt`, before the
+  frame's copies are made); one refused by a resource (4) is deleted at once; one refused as a
+  double (12), as another game's (11) or over the limits (5) waits for a copy as above (someone in
+  a car with the car); one refused otherwise stays the game's own and is not proposed for 30 s.
+  Someone in a car is refused as the car was. What the census no longer finds is forgotten.
 - **Limits.** Someone in a car counts with the car: a cell's and a game's pedestrian limits
   count pedestrians on foot only; the server's limit (half the world's entities) counts all.
+  Parked cars have their own (`street_cell_parked`, `street_player_parked`), apart from the cars
+  that drive.
+- **Lost copies.** A copy of a shared vehicle or ped this game simulates that the game removed
+  (`DOES_ENTITY_EXIST` false), or could not make, is made again, and the server is told once a
+  generation (`entity.lost`): it hands the entity to another game near it, never back to one that
+  lost it within 30 s, and one of the streets' own that no other game can take leaves the world.
+  The log says `gone from this game, which simulated it`.
 - **Deleting.** Every deletion is checked at a census a second later: one still there is made
   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after that
   is left alone. The log counts each outcome.
