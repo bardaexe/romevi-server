@@ -37,6 +37,9 @@ packet.to_client.order.pickup	{"t":"order","order":"pickup","entity":1048578,"gr
 packet.to_client.order.streets	{"t":"order","order":"streets","on":true,"empty":false,"size":128.0,"cells":[[0,0],[-1,2]],"peds":12,"vehicles":8}
 packet.to_client.order.streetAnswer	{"t":"order","order":"streetAnswer","accepted":[[3,1048579]],"refused":[[4,11]]}
 packet.to_client.order.appearances	{"t":"order","order":"appearances","looks":[[1048580,43981,null],[1048581,0,4.5]]}
+packet.to_client.order.look	{"t":"order","order":"look","model":17768638858977015841,"pieces":[3909846758,2522272380],"token":7}
+packet.to_client.order.lookPreview	{"t":"order","order":"lookPreview","model":17837545762289141643,"pieces":[2612171444],"position":[1.0,-2.5,30.25],"heading":1.5,"token":8}
+packet.to_client.order.looks	{"t":"order","order":"looks","looks":[[1,17768638858977015841,[3909846758]],[2,0,[]]]}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
 packet.to_server.nui_released	{"t":"nui.released","resource":"hud"}
 packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","results":[1,[1.5,2.0,3.0]]}
@@ -64,6 +67,7 @@ packet.to_server.ui_menu_closed	{"t":"ui.menu.closed","serial":5,"reason":"busy"
 packet.to_server.ui_dialog_answer	{"t":"ui.dialog.answer","id":2,"choice":1}
 packet.to_server.ui_support	{"t":"ui.support","interactions":true,"menu":true,"notices":false,"objective":true}
 packet.to_server.spawned	{"t":"spawned","token":"abababababababababababababababab"}
+packet.to_server.look_made	{"t":"look.made","token":7,"made":true,"missing":[2522272380]}
 page.message	{"t":"message","resource":"hud","data":{"show":true}}
 page.focus	{"t":"focus","resource":"hud","focus":true,"cursor":true}
 page.reply	{"t":"reply","id":4,"status":404,"body":null}

@@ -138,5 +138,23 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Appearances(order::Appearances {
             looks: vec![(1_048_580, 0xABCD, None), (1_048_581, 0, Some(4.5))],
         }),
+        Order::Look(order::Become {
+            model: 0xF696_E2E6_6386_F821,
+            pieces: vec![0xE90B_86E6, 0x9656_D27C],
+            token: 7,
+        }),
+        Order::LookPreview(order::LookPreview {
+            model: 0xF78B_B15D_0A04_C78B,
+            pieces: vec![0x9BB2_92B4],
+            position: [1.0, -2.5, 30.25],
+            heading: 1.5,
+            token: 8,
+        }),
+        Order::Looks(order::Looks {
+            looks: vec![
+                (1, 0xF696_E2E6_6386_F821, vec![0xE90B_86E6]),
+                (2, 0, vec![]),
+            ],
+        }),
     ]
 }

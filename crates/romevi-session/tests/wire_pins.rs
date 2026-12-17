@@ -104,6 +104,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
         ToServer::Spawned(_) => "spawned",
+        ToServer::LookMade { .. } => "look_made",
     }
 }
 
@@ -413,6 +414,11 @@ fn to_server() -> Vec<ToServer> {
         ToServer::Spawned(order::Spawned {
             token: "ab".repeat(16),
         }),
+        ToServer::LookMade {
+            token: 7,
+            made: true,
+            missing: vec![0x9656_D27C],
+        },
     ]
 }
 

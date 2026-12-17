@@ -138,13 +138,19 @@ pub mod state;
 /// Protocol 20 adds the game systems to the order `features` (schema 2,
 /// [`features::Features::systems`]): the phone, the wheels, the law and the rest, each on or off,
 /// as the owner set them or a resource set them for one player.
+/// Protocol 20 adds looks ([`look`]): the orders `look` (become this person), `lookPreview` (a
+/// person only this player sees) and `looks` (what every player is drawn as), and the game's
+/// answer `look.made`. A game of 19 would not know them, so only a game and a server that are
+/// both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
 pub mod files;
 pub use files::Files;
+pub mod look;
 pub mod native_args;
+pub use look::Look;
 pub mod nui;
 pub mod order;
 pub use order::Order;
@@ -167,7 +173,7 @@ pub use error::Error;
 pub use ids::{Player, PlayerId};
 pub use limits::{
     CONNECT_TIMEOUT, DEFAULT_ADDRESS, FRAME_LIMIT, FRAME_TIMEOUT, FREE_ROAM, FREE_ROAM_WITHIN,
-    MAX_DATA, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
+    MAX_DATA, MAX_LOOK_PIECES, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
 };
 pub use validate::{
     check_lease, check_token, key_word, parse_field, validate_key, validate_name, validate_ticket,
