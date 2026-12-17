@@ -68548,12 +68548,13 @@
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `timeScale` less than 1.0: on a server the world keeps one clock, and slow motion in one game would slow the cars and people it runs for every other player.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": [
           {
-            "title": "Slow time down",
-            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.SET_TIME_SCALE(0.5)\nend)\n"
+            "title": "Put time back at normal speed (a server refuses slow motion, below 1.0)",
+            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.SET_TIME_SCALE(1.0)\nend)\n"
           }
         ]
       },
