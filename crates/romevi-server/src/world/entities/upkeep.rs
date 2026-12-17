@@ -41,6 +41,7 @@ impl Registry {
             streets,
         } = lifetimes.into();
         self.maintained = Some(now);
+        self.forget_losses(now);
         // Who populates which cell of the streets: games whose cells changed are told.
         let mut happenings = self.streets.assign(players, &self.routing, streets);
         self.unseat_gone(players, &mut happenings);
@@ -166,6 +167,10 @@ impl Round<'_> {
         }
         if let Some(reason) = self.dead_lies(entity) {
             return Some(reason);
+        }
+        // Its game lost it and no other game near can take it: nobody shows it any more.
+        if entity.lost_by_all() {
+            return Some(Removal::Unseen);
         }
         if entity.orphan == Orphan::WithOwner
             && entity

@@ -11,7 +11,8 @@ use crate::world::fights;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
 use crate::world::streets::{
-    DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
+    DEFAULT_CELL_PARKED, DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PARKED,
+    DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
 };
 
 impl Hub {
@@ -91,8 +92,13 @@ impl Hub {
                 read("street_cell_vehicles", DEFAULT_CELL_VEHICLES),
                 world.traffic,
             ),
+            cell_parked: scaled(
+                read("street_cell_parked", DEFAULT_CELL_PARKED),
+                world.traffic,
+            ),
             player_peds: read("street_player_peds", DEFAULT_PLAYER_PEDS),
             player_vehicles: read("street_player_vehicles", DEFAULT_PLAYER_VEHICLES),
+            player_parked: read("street_player_parked", DEFAULT_PLAYER_PARKED),
             closed: false,
         }
     }

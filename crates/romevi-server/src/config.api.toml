@@ -343,8 +343,13 @@ example = "12"
 
 [[setting]]
 name = "street_cell_vehicles"
-summary = "Shared streets: the cars a 128 m cell holds, scaled by `population_traffic`."
+summary = "Shared streets: the cars that drive a 128 m cell holds, scaled by `population_traffic`. Parked cars have their own limit, `street_cell_parked`."
 example = "8"
+
+[[setting]]
+name = "street_cell_parked"
+summary = "Shared streets: the parked cars a 128 m cell holds, apart from the traffic, scaled by `population_traffic`."
+example = "16"
 
 [[setting]]
 name = "street_player_peds"
@@ -353,8 +358,13 @@ example = "48"
 
 [[setting]]
 name = "street_player_vehicles"
-summary = "Shared streets: how many cars one player's game simulates at most."
+summary = "Shared streets: how many cars that drive one player's game simulates at most."
 example = "32"
+
+[[setting]]
+name = "street_player_parked"
+summary = "Shared streets: how many parked cars one player's game simulates at most."
+example = "64"
 
 [[setting]]
 name = "map_revealed"

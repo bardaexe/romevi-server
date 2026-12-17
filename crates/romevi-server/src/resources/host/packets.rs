@@ -93,9 +93,9 @@ impl Host {
             }),
             ToServer::UiSupport(support) => self.ui_support(source, support),
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
-            // The server takes shots, vehicles', peds', pickups' and the streets' packets,
-            // explosions, projectiles, fire and the games' word on burning and hooks before
-            // the resources see them.
+            // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
+            // entities games lost, explosions, projectiles, fire and the games' word on burning
+            // and hooks before the resources see them.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -104,6 +104,7 @@ impl Host {
             | ToServer::Leave { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
+            | ToServer::Lost { .. }
             | ToServer::Explosion(_)
             | ToServer::Projectile(_)
             | ToServer::Fire(_)

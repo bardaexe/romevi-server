@@ -10,8 +10,8 @@ use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task};
 use romevi_session::packet::{Ambient, Appearance};
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 
-use super::{DUPLICATE, MAX_STREETS, REACH};
-use crate::world::entities::limits::Limits;
+use super::{DRIVERLESS_SPEED, DUPLICATE, MAX_STREETS, REACH};
+use crate::world::entities::limits::{Lane, Limits};
 use crate::world::entities::{self, Origin, Refusal, Registry};
 
 /// What one proposal came to.
@@ -22,7 +22,8 @@ pub(crate) enum Answer {
 }
 
 /// Settle `player`'s proposal (at `at`, `None` when out of the world) against the registry:
-/// vehicles first, then peds (seated in a vehicle of the proposal when they name one). What
+/// vehicles first, then peds (seated in a vehicle of the proposal when they name one). A car
+/// that moves with nobody of the proposal at its wheel is refused ([`Refusal::Driverless`]). What
 /// is accepted is handed to `player`'s game.
 pub(crate) fn settle(
     registry: &mut Registry,
@@ -37,6 +38,11 @@ pub(crate) fn settle(
     let mut refused: BTreeMap<u32, Refusal> = BTreeMap::new();
     let mut ordered: Vec<&Ambient> = proposals.iter().collect();
     ordered.sort_by_key(|p| p.kind != Kind::Vehicle.code());
+    let driven: BTreeSet<u32> = proposals
+        .iter()
+        .filter_map(|p| p.seat.filter(|(_, seat)| *seat == DRIVER))
+        .map(|(car, _)| car)
+        .collect();
     for proposal in ordered {
         // Someone in a car that was refused is refused as it was: it goes, or stays, with it.
         let theirs = proposal
@@ -45,6 +51,7 @@ pub(crate) fn settle(
             .copied();
         let outcome = match theirs {
             Some(code) => Err(code),
+            None if driverless(proposal, &driven) => Err(Refusal::Driverless),
             None => settle_one(registry, player, at, proposal, (limits, now), &accepted),
         };
         let answer = match outcome {
@@ -79,6 +86,7 @@ fn settle_one(
         return Err(Refusal::Resource);
     }
     let (kind, body) = proposed(proposal)?;
+    let lane = Lane::of(kind, body.flags).ok_or(Refusal::State)?;
     if entities::distance(at, body.position) > REACH {
         return Err(Refusal::TooFar);
     }
@@ -94,7 +102,7 @@ fn settle_one(
     if full(
         registry,
         player,
-        (kind, bucket, cell),
+        (lane, bucket, cell),
         seat.is_some(),
         limits,
     ) {
@@ -162,29 +170,40 @@ fn doubled(registry: &Registry, kind: Kind, bucket: u32, position: [f32; 3]) -> 
     })
 }
 
-/// Whether one more of `kind` passes the limits. Someone in a car (`seated`) is counted with the
-/// car: a cell's and a game's pedestrians are those on foot. Everything counts against the
-/// server's limit.
+/// Whether `proposal` is a car that moves with nobody at its wheel: a vehicle proposed faster than
+/// [`DRIVERLESS_SPEED`] that no ped of the proposal (`driven`, the cars a ped drives) drives.
+fn driverless(proposal: &Ambient, driven: &BTreeSet<u32>) -> bool {
+    let [x, y, z] = proposal.velocity;
+    proposal.kind == Kind::Vehicle.code()
+        && !driven.contains(&proposal.reference)
+        && (x * x + y * y + z * z).sqrt() > DRIVERLESS_SPEED
+}
+
+/// Whether one more of `lane` passes the limits: pedestrians, cars that drive and parked cars
+/// each have their own. Someone in a car (`seated`) is counted with the car: a cell's and a
+/// game's pedestrians are those on foot. Everything counts against the server's limit.
 fn full(
     registry: &Registry,
     player: PlayerId,
-    (kind, bucket, cell): (Kind, u32, (i32, i32)),
+    (lane, bucket, cell): (Lane, u32, (i32, i32)),
     seated: bool,
     limits: Limits,
 ) -> bool {
-    let (per_cell, per_player) = limits.of(kind);
-    let on_foot = |e: &entities::Entity| {
-        e.kind != Kind::Ped || registry.seat_of(entities::holder(e.id)).is_none()
+    let (per_cell, per_player) = limits.of(lane);
+    let counts = |e: &entities::Entity| {
+        e.ambient()
+            && e.lane() == Some(lane)
+            && (e.kind != Kind::Ped || registry.seat_of(entities::holder(e.id)).is_none())
     };
     let in_cell = registry
         .in_cell(cell)
-        .filter(|e| e.ambient() && e.kind == kind && e.bucket == bucket && on_foot(e))
+        .filter(|e| e.bucket == bucket && counts(e))
         .count();
     let simulated = registry
         .simulated_by(player)
         .into_iter()
         .filter_map(|id| registry.get(id))
-        .filter(|e| e.ambient() && e.kind == kind && on_foot(e))
+        .filter(|e| counts(e))
         .count();
     let all = registry.all().filter(|e| e.ambient()).count();
     let counted = !seated && (in_cell >= per_cell || simulated >= per_player);

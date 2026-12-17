@@ -8,18 +8,20 @@ use std::collections::BTreeMap;
 use romevi_session::PlayerId;
 use romevi_session::entity::{EntityId, Kind, Report, ped, ped_flag, status};
 
-use super::limits::Limits;
+use super::limits::{Lane, Limits};
 use super::*;
 
 /// The engine health of a wreck, as the game has it.
 const WRECKED_ENGINE: i16 = -4000;
 
-/// What one game simulates, as a round of [`Registry::maintain`] counts it.
+/// What one game simulates, as a round of [`Registry::maintain`] counts it: everything, and the
+/// streets' own by lane.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Load {
     pub(super) all: usize,
     pub(super) peds: usize,
     pub(super) vehicles: usize,
+    pub(super) parked: usize,
 }
 
 impl Load {
@@ -28,11 +30,21 @@ impl Load {
         let step = |n: &mut usize| *n = n.saturating_add_signed(by);
         step(&mut self.all);
         if entity.ambient() {
-            match entity.kind {
-                Kind::Ped => step(&mut self.peds),
-                Kind::Vehicle => step(&mut self.vehicles),
-                Kind::Object => {}
+            match entity.lane() {
+                Some(Lane::Walking) => step(&mut self.peds),
+                Some(Lane::Driving) => step(&mut self.vehicles),
+                Some(Lane::Parked) => step(&mut self.parked),
+                None => {}
             }
+        }
+    }
+
+    /// How many of `lane` it simulates.
+    fn of(&self, lane: Lane) -> usize {
+        match lane {
+            Lane::Walking => self.peds,
+            Lane::Driving => self.vehicles,
+            Lane::Parked => self.parked,
         }
     }
 }
@@ -189,7 +201,7 @@ impl<'a> Choice<'a> {
                 .and_then(|id| registry.entities.get(&id))
             {
                 let simulator = if ped.ambient() {
-                    self.spread(ped, PED_KEEP, &[Kind::Ped, Kind::Vehicle])
+                    self.spread(ped, PED_KEEP, &[Lane::Walking, Lane::Driving])
                 } else {
                     self.rule(ped, PED_KEEP)
                 };
@@ -210,8 +222,8 @@ impl<'a> Choice<'a> {
             if self.chosen.contains_key(&entity.id) {
                 continue;
             }
-            let simulator = if entity.ambient() {
-                self.spread(entity, HANDOVER_DISTANCE, &[Kind::Vehicle])
+            let simulator = if let Some(lane) = entity.lane().filter(|_| entity.ambient()) {
+                self.spread(entity, HANDOVER_DISTANCE, &[lane])
             } else {
                 self.rule(entity, HANDOVER_DISTANCE)
             };
@@ -230,7 +242,7 @@ impl<'a> Choice<'a> {
                 Kind::Vehicle => continue,
                 Kind::Ped => match registry.occupants.get(&holder(entity.id)) {
                     Some(seat) => self.chosen.get(&seat.entity).copied().flatten(),
-                    None if entity.ambient() => self.spread(entity, PED_KEEP, &[Kind::Ped]),
+                    None if entity.ambient() => self.spread(entity, PED_KEEP, &[Lane::Walking]),
                     None => self.rule(entity, PED_KEEP),
                 },
                 Kind::Object if entity.simulated() => self.rule(entity, HANDOVER_DISTANCE),
@@ -258,9 +270,12 @@ impl<'a> Choice<'a> {
         self.nearby.distance(id, entity.bucket, entity.position())
     }
 
-    /// The players of `entity`'s bucket within `radius` of it, with how far each is.
+    /// The players of `entity`'s bucket within `radius` of it, with how far each is: not those
+    /// whose game lost it lately (`Registry::lost`).
     fn near(&self, entity: &Entity, radius: f32) -> Vec<(PlayerId, f32)> {
-        self.nearby.within(entity.bucket, entity.position(), radius)
+        let mut near = self.nearby.within(entity.bucket, entity.position(), radius);
+        near.retain(|(id, _)| !entity.lost_by(*id));
+        near
     }
 
     /// Any entity but the streets' own: its simulator keeps it while within `keep`; then the
@@ -285,7 +300,7 @@ impl<'a> Choice<'a> {
     /// streets are spread over its games instead of all in the one that populates them. One
     /// whose simulator is gone goes to the least-loaded game near it (the cell's populator
     /// when as loaded, then the nearest).
-    fn spread(&mut self, entity: &Entity, keep: f32, unit: &[Kind]) -> Option<PlayerId> {
+    fn spread(&mut self, entity: &Entity, keep: f32, unit: &[Lane]) -> Option<PlayerId> {
         let populator = self.registry.streets.populator(entity.bucket, entity.cell);
         let candidates = self.near(entity, SIMULATE_RADIUS);
         match entity.simulator.filter(|current| {
@@ -321,7 +336,7 @@ impl<'a> Choice<'a> {
         &self,
         candidates: &[(PlayerId, f32)],
         populator: Option<PlayerId>,
-        unit: &[Kind],
+        unit: &[Lane],
         except: Option<PlayerId>,
     ) -> Option<PlayerId> {
         candidates
@@ -343,12 +358,11 @@ impl<'a> Choice<'a> {
     }
 
     /// Whether `id`'s game may take `unit` under the streets' limits.
-    fn room(&self, id: PlayerId, unit: &[Kind]) -> bool {
+    fn room(&self, id: PlayerId, unit: &[Lane]) -> bool {
         let load = self.load(id);
         !self.limits.on()
-            || unit.iter().all(|kind| match kind {
-                Kind::Ped => load.peds < usize::from(self.limits.player_peds),
-                _ => load.vehicles < usize::from(self.limits.player_vehicles),
-            })
+            || unit
+                .iter()
+                .all(|lane| load.of(*lane) < self.limits.of(*lane).1)
     }
 }
