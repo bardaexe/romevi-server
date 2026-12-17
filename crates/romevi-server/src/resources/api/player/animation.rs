@@ -9,6 +9,7 @@
 //! playing, with how long it has played. An animation ends when a resource stops it, its
 //! duration passed, its resource stopped, or its player died, spawned again or left.
 use super::{Book, Players, book, player_id};
+use romevi_script::mlua;
 use romevi_session::clip::{Clip, phase_units, rate_units};
 use romevi_session::order::{Animation, Order};
 use std::sync::Arc;

@@ -140,7 +140,11 @@ pub(crate) fn orders() -> Vec<Order> {
         }),
         Order::Animation(order::Animation {
             player: 3,
-            clip: Some(romevi_session::clip::Clip::script(0xDEAD_BEEF, 0x1234_5678, 1)),
+            clip: Some(romevi_session::clip::Clip::script(
+                0xDEAD_BEEF,
+                0x1234_5678,
+                1,
+            )),
             ai_flags: 0,
             duration: 2500,
             elapsed: 400,

@@ -50,7 +50,7 @@ impl Scan<'_> {
         let mut paths = Vec::new();
         let stream = folder.join(STREAM_FOLDER);
         if stream.is_dir() {
-            walk(folder, &stream, STREAM_FOLDER, 0, &mut paths)?;
+            walk(&stream, STREAM_FOLDER, 0, &mut paths)?;
         }
         if paths.is_empty() && manifest.data_files.is_empty() {
             if let Some(name) = manifest.replace.first() {
@@ -179,10 +179,9 @@ fn check_content(disk: &Path, path: &str, extension: &Extension, size: u64) -> R
     }
 }
 
-/// Every file under `folder` (inside the resource `root`), as `/`-separated paths from the
-/// resource's folder. Hidden files (a leading `.`) are skipped; links are refused.
+/// Every file under `folder`, as `/`-separated paths from the resource's folder (`relative` is
+/// `folder`'s). Hidden files (a leading `.`) are skipped; links are refused.
 fn walk(
-    root: &Path,
     folder: &Path,
     relative: &str,
     depth: usize,
@@ -213,7 +212,7 @@ fn walk(
                     romevi_session::assets::name::NameProblem::TooDeep(path.clone()),
                 ));
             }
-            walk(root, &entry.path(), &path, depth + 1, output)?;
+            walk(&entry.path(), &path, depth + 1, output)?;
         } else {
             output.push(path);
         }

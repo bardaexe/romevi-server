@@ -6,9 +6,9 @@
 //! say about them.
 
 use super::Host;
+use crate::resources::assets::Heard;
 use crate::resources::assets::problems::mebibytes;
 use crate::resources::assets::scan::Scan;
-use crate::resources::assets::states::Heard;
 use crate::resources::assets::{Published, Rules};
 use crate::resources::catalog::{self, Bundle};
 use romevi_session::assets::state::Report;

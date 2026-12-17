@@ -22,6 +22,8 @@ pub(crate) struct Bucket {
 }
 
 impl Bucket {
+    /// A bucket of `rate` bytes a second, full (the tests start from one).
+    #[cfg(test)]
     pub(crate) fn new(rate: u64) -> Self {
         Self {
             rate,

@@ -19,7 +19,7 @@ pub mod tools;
 
 pub(crate) use published::Published;
 pub(crate) use settings::{Rules, SETTINGS};
-pub(crate) use states::States;
+pub(crate) use states::{Heard, States};
 
 #[cfg(test)]
 mod tests;
