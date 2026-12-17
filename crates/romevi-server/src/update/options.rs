@@ -18,29 +18,23 @@ const CHANNELS: [&str; 3] = ["release", "beta", "alpha"];
 /// The channel when server.cfg names none.
 const DEFAULT_CHANNEL: &str = "release";
 
-/// The update settings, read when the server starts.
+/// The update settings, read when the server starts. This module checks their values itself
+/// ([`Options::from_variables`]).
 pub const SETTINGS: &[Setting] = &[
-    start_switch(AUTOUPDATE),
-    Setting {
-        name: CHANNEL,
-        takes: Takes::Text,
-        default: Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: true,
-    },
-    start_switch(RESTART),
+    start_setting(AUTOUPDATE, Takes::Switch, Value::Switch(false)),
+    start_setting(CHANNEL, Takes::Text, Value::Unset),
+    start_setting(RESTART, Takes::Switch, Value::Switch(false)),
 ];
 
-/// An on/off setting, off unless server.cfg turns it on, read at start.
-const fn start_switch(name: &'static str) -> Setting {
+/// A setting of this module, read at start.
+const fn start_setting(name: &'static str, takes: Takes, default: Value) -> Setting {
     Setting {
         name,
-        takes: Takes::Switch,
-        default: Value::Switch(false),
+        takes,
+        default,
         owner: module_path!(),
         when: When::Start,
-        variable: true,
+        variable: false,
     }
 }
 
@@ -66,7 +60,7 @@ impl Default for Options {
 }
 
 impl Options {
-    /// The update settings among server.cfg's variables (the reader has checked the switches).
+    /// The update settings among server.cfg's variables, checked.
     pub fn from_variables(variables: &[(String, String)]) -> anyhow::Result<Self> {
         let value = |name: &str| {
             variables
@@ -74,7 +68,13 @@ impl Options {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.trim())
         };
-        let switch = |name: &str| value(name).and_then(config::switch).unwrap_or(false);
+        let switch = |name: &str| match value(name) {
+            None => Ok(false),
+            Some(text) => match config::switch(text) {
+                Some(on) => Ok(on),
+                None => bail!("{name} must be on or off"),
+            },
+        };
         let channel = match value(CHANNEL).filter(|text| !text.is_empty()) {
             None => DEFAULT_CHANNEL,
             Some(text) => match CHANNELS.iter().find(|c| c.eq_ignore_ascii_case(text)) {
@@ -83,9 +83,9 @@ impl Options {
             },
         };
         Ok(Self {
-            install: switch(AUTOUPDATE),
+            install: switch(AUTOUPDATE)?,
             channel,
-            restart_when_empty: switch(RESTART),
+            restart_when_empty: switch(RESTART)?,
         })
     }
 }

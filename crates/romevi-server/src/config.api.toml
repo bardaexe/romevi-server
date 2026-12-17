@@ -520,12 +520,17 @@ program and the files that ship with it are replaced, the old ones kept in `upda
 `server.cfg`, `permissions.cfg`, `resources` and `db` are never touched. Read at start. In the
 container image the server only says a new build is out: pull the new image instead.
 """
+takes = "`on` or `off`"
+default = "off"
 example = "on"
 see = ["ref:setting/sv_updatechannel", "ref:setting/sv_autoupdate_restart"]
 
 [[setting]]
 name = "sv_updatechannel"
-summary = "The channel whose builds the server looks for and installs: `release` (when it is not set), `beta` or `alpha`."
+summary = "The channel whose builds the server looks for and installs."
+description = "Read at start. Dev builds are the ROME VI team's and cannot be followed."
+takes = "`release`, `beta` or `alpha`"
+default = "release"
 example = "beta"
 see = ["ref:setting/sv_autoupdate"]
 
@@ -538,5 +543,7 @@ ready and no player is on, the server stops as `quit` does (its resources stop, 
 released) and starts again on the new build. It never restarts while a player is on. Needs
 `set sv_autoupdate on`. Read at start.
 """
+takes = "`on` or `off`"
+default = "off"
 example = "on"
 see = ["ref:setting/sv_autoupdate"]

@@ -142,13 +142,17 @@ fn the_settings_default_to_naming_release_builds_only() {
     assert_eq!(options.channel, "beta");
     let error = set(&[("sv_updatechannel", "dev")]).unwrap_err().to_string();
     assert!(error.contains("release, beta or alpha"), "{error}");
+    let error = set(&[("sv_autoupdate", "sometimes")])
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("sv_autoupdate must be on or off"), "{error}");
 }
 
 #[test]
 fn the_settings_are_server_cfg_lines_read_at_start() {
     for setting in SETTINGS {
         assert_eq!(setting.when, crate::config::When::Start, "{}", setting.name);
-        assert!(setting.variable, "{}", setting.name);
+        assert!(!setting.variable, "{}: not a world setting", setting.name);
         assert!(setting.name.starts_with("sv_"), "{}", setting.name);
     }
 }
@@ -323,10 +327,13 @@ fn a_run_with_no_restart_lock_does_not_wait() {
     assert!(!scratch.0.join("restart.lock").exists());
 }
 
+/// The build a test offers, with its package.
+type Offered = Option<(Release, Vec<u8>)>;
+
 /// Builds offered by a test, and what the updater asked of it.
 #[derive(Clone, Default)]
 struct Fake {
-    newest: Arc<Mutex<Option<(Release, Vec<u8>)>>>,
+    newest: Arc<Mutex<Offered>>,
     fail: Arc<Mutex<bool>>,
     asked: Arc<AtomicUsize>,
     downloads: Arc<AtomicUsize>,
