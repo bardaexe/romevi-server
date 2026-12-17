@@ -8,7 +8,8 @@ section: Playing
 
 # In the game
 
-On every ROME VI server you can run indoors, and the game's button prompts show your own keys. The map is the server's: see [The map](#the-map).
+On every ROME VI server you can run indoors, and the game's button prompts show your own keys.
+ The map is the server's: see [The map](#the-map).
 
 ## Running indoors
 
@@ -84,3 +85,14 @@ everyone or for you alone (in a lobby, say, or while you do a job). The key that
 then does nothing. A server can also take the icons of cash machines, shops, property, stunt
 jumps, collectibles and photo ops off your map. The story's character wheel is off on most
 servers, and the game's wanted level and police are off unless the server turns them on.
+
+A server may also give you stamina that never runs out, turn focus off, or show money its own
+way: the stamina bar, the focus bar or the cash and bank then leave your HUD.
+
+## When a server moves you far
+
+When a server sends you somewhere far away, you rise above where you are, cross the sky to above
+the place, and go down onto it once your game has loaded the ground there. You cannot move
+during the trip, which takes a few seconds; in a car you drive, the car and everyone in it come
+along. This keeps you from landing where the ground has not loaded yet and falling through the
+map.

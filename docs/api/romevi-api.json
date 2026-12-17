@@ -25,7 +25,7 @@
     "aces": 31,
     "classes": 39,
     "commands": 34,
-    "convars": 54,
+    "convars": 56,
     "globals": 2,
     "manifest": 8,
     "members": 363,
@@ -33,7 +33,7 @@
     "page": 3,
     "principals": 7,
     "reasons": 14,
-    "settings": 77,
+    "settings": 79,
     "shapes": 31
   },
   "classes": [
@@ -7863,7 +7863,7 @@
             "server"
           ],
           "summary": "Moves them: their game is ordered to.",
-          "description": "",
+          "description": "A place within 150 metres is reached at once. A farther one is reached in stages, so the player\nnever lands where their game has not loaded the ground yet: they rise above where they are, cross\nto above the place while their game loads it, go down onto it and are let go once the ground\nunder them is loaded. The trip takes a few seconds (at most about 20, then they are set down\nall the same); a player who drives takes the car and everyone in it along. Give the position on\nthe ground (or a floor): that is where they land.",
           "params": [
             {
               "name": "position",
@@ -8471,7 +8471,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types\nwhose places are not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `focus`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
           "params": [
             {
               "name": "name",
@@ -16647,6 +16647,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/focus",
+      "name": "focus",
+      "summary": "Focus, the player's special ability, in every player's game. Off: it cannot be used and its bar leaves the HUD.",
+      "description": "On gives the ability back where the switch took it away.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set focus \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/game_files",
       "name": "game_files",
       "summary": "Skipped with a note: the central host's game downloads were removed; the portal hands them out.",
@@ -16956,8 +16973,8 @@
     {
       "id": "ref:setting/money_hud",
       "name": "money_hud",
-      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
-      "description": "",
+      "summary": "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources.",
+      "description": "The cash and bank on the pause map's own pages are not changed. Each game hides them itself, so a player who joins sees the switch at once.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
@@ -17421,6 +17438,23 @@
       "convar": false,
       "status": "refused",
       "example": "set script_database \"db/framework.sqlite\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/stamina",
+      "name": "stamina",
+      "summary": "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD.",
+      "description": "On gives each player's character the game's own stamina again, as it was before the switch went off.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set stamina \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -17902,6 +17936,14 @@
       "setting": "ref:setting/emote_wheel"
     },
     {
+      "id": "ref:convar/focus",
+      "name": "focus",
+      "summary": "Focus, the player's special ability, in every player's game. Off: it cannot be used and its bar leaves the HUD.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/focus"
+    },
+    {
       "id": "ref:convar/garages",
       "name": "garages",
       "summary": "Garages in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -18000,7 +18042,7 @@
     {
       "id": "ref:convar/money_hud",
       "name": "money_hud",
-      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
+      "summary": "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/money_hud"
@@ -18156,6 +18198,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/safehouses"
+    },
+    {
+      "id": "ref:convar/stamina",
+      "name": "stamina",
+      "summary": "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/stamina"
     },
     {
       "id": "ref:convar/street_cell_peds",
