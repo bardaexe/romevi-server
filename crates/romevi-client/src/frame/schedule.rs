@@ -30,6 +30,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     if crate::net::reconnect::overdue(Instant::now()) {
         crate::platform::fatal::offline(crate::net::reconnect::LOST);
     }
+    crate::frame::clock::tick(image, &view);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };

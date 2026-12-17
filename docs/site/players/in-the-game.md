@@ -1,6 +1,6 @@
 ---
 title: In the game
-description: Running and sprinting indoors, the keys the game shows, and the map, on every server.
+description: Running and sprinting indoors, the keys the game shows, the map, and a world that never pauses, on every server.
 audience: players
 order: 5
 section: Playing
@@ -8,7 +8,7 @@ section: Playing
 
 # In the game
 
-On every ROME VI server you can run indoors, and the game's button prompts show your own keys. The map is the server's: see [The map](#the-map).
+On every ROME VI server you can run indoors, and the game's button prompts show your own keys. The map is the server's: see [The map](#the-map). On a server the world never pauses or slows down: see [One world, one clock](#one-world-one-clock).
 
 ## Running indoors
 
@@ -76,3 +76,21 @@ keep it.
 
 Which shops, banks, cash machines and other places are open is the server's choice too. Today
 every place is as it is in the game; places open server by server in later updates.
+
+## One world, one clock
+
+Every player on a server shares one world, and part of it runs in your game: your car, and the
+traffic and people around you that the server asked your game to look after for everyone. If your
+game paused or slowed down, all of that would stop or crawl for the other players too. So while
+you are in a server's world:
+
+- **The pause menu and the map do not pause the game.** The world keeps running behind them, as
+  in other online games: traffic drives on and other players keep moving. Find a safe spot before
+  you open them.
+- **Nothing slows time down.** The game's slow motion stays off: the quick menu (down on the
+  D-pad), the other menus that slow the game, the focus ability, slow motion when you die, and a
+  server's own scripts all keep the game at normal speed. A server's resources may speed time up,
+  but never slow it below normal.
+
+In the story, and while you join, the game pauses and slows as it always does. Neither you nor a
+server can turn this off.
