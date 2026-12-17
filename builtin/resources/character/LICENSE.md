@@ -29,6 +29,17 @@ Every file says where it comes from in its first lines.
 The keys of the two body models in `looks.lua` come from Kerosene
 (https://github.com/ACDevkit/Kerosene, MIT), as XEL's README says.
 
+## Every style: `every_style/`
+
+`every_style/styles.lua` is under the GNU General Public License, version 3 or (at your option)
+any later version (`GPL-3.0.txt`), not the LGPL: it is made from the tables of the game's styles
+of ExtendedShops (https://github.com/iMex6K/ExtendedShops), Copyright (c) 2026 iMex6K, under the
+GNU General Public License version 3, at commit `1e21ca9efa3f4d2d4f735d3865d6b13d6c5b1aa4`:
+which styles of the game there are, which part each belongs to, which are copies of one another
+and which body each was made for. ROME VI sorted them into the screen's parts in December 2026.
+The other files read it as data. A copy of the resource you distribute with that file carries it
+under the GPL.
+
 ## The pictures
 
 `ui/sheets/` holds pictures of the game's own characters wearing the pieces, made by XEL's

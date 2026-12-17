@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: LGPL-3.0-or-later
 -- From XEL's xel_character, pieces.luau (github.com/xel-framework/xel, commit 2d36c50f), by Xeltax;
--- adapted for ROME VI, December 2026: Lua 5.4, hashes as integers, a fixed order of parts.
+-- adapted for ROME VI, December 2026: Lua 5.4, hashes as integers, a fixed order of parts, and
+-- every style of the game on both bodies (EveryStyle, every_style/styles.lua).
 --
 -- What a look is, for the screen: {part = hash}. `face` is the head; the other parts are those
--- of looks.lua. Nothing in a look is trusted before Pieces.checked has read it.
+-- of looks.lua and of every_style/styles.lua. Nothing in a look is trusted before Pieces.checked
+-- has read it.
 
 Pieces = {}
 
@@ -13,17 +15,32 @@ Pieces.tabs = {
     { id = 'skin', icon = 'skin', focus = 'face', parts = { 'skin' } },
     { id = 'hair', icon = 'hair', focus = 'face', parts = { 'hair', 'haircolor', 'brows', 'browscolor' } },
     { id = 'beard', icon = 'beard', focus = 'face', parts = { 'beard', 'beardcolor' } },
-    { id = 'makeup', icon = 'makeup', focus = 'face', parts = { 'lips', 'liner', 'shadow', 'blush' }, only = 'f' },
+    { id = 'makeup', icon = 'makeup', focus = 'face', parts = { 'lips', 'liner', 'shadow', 'blush' } },
     { id = 'body', icon = 'body', focus = 'body', parts = { 'weight', 'muscle', 'arms', 'hips', 'thighs' } },
-    { id = 'tattoos', icon = 'tattoo', focus = 'body', short = true, parts = { 'tattooneck', 'tattooleft', 'tattooright', 'tattoochest', 'tattooback', 'tattoolegl', 'tattoolegr' } },
+    { id = 'tattoos', icon = 'tattoo', focus = 'body', short = true, parts = { 'tattoohead', 'tattooneck', 'tattooleft', 'tattooright', 'tattoohandl', 'tattoohandr', 'tattoochest', 'tattooback', 'tattooside', 'tattoolegl', 'tattoolegr', 'tattoomore' } },
+    { id = 'details', icon = 'details', focus = 'face', short = true, random = false, parts = { 'piercings', 'grills', 'nails', 'toenails', 'extras' } },
     { id = 'outfit', icon = 'outfit', focus = 'body', parts = { 'top', 'legs', 'shoes' } },
 }
+-- Parts Random leaves as they are: a face tattoo or a tattoo of no named place is a choice to make.
+Pieces.chosenOnly = { tattoohead = true, tattoomore = true }
 Pieces.kind = { skin = 'tones', haircolor = 'tones', browscolor = 'tones', beardcolor = 'tones', weight = 'steps', muscle = 'steps', arms = 'steps', hips = 'steps', thighs = 'steps' }
 
 -- Parts that may be left out, and parts a whole, dressed person always has.
-local OPTIONAL = { hair = true, beard = true, lips = true, liner = true, shadow = true, blush = true }
+local OPTIONAL = {
+    hair = true, beard = true, lips = true, liner = true, shadow = true, blush = true,
+    piercings = true, grills = true, nails = true, toenails = true, extras = true,
+}
 local NEEDED = { 'haircolor', 'brows', 'browscolor', 'top', 'legs', 'shoes' }
 local SHAPE = { 'weight', 'muscle', 'arms', 'hips', 'thighs' }
+-- The parts that take every style of the game, of either body (with Config.EveryStyle): the
+-- face, the skin, the body's shape and the clothes stay each body's own.
+local STYLES = {
+    hair = true, haircolor = true, brows = true, browscolor = true, beard = true, beardcolor = true,
+    lips = true, liner = true, shadow = true, blush = true,
+    piercings = true, grills = true, nails = true, toenails = true, extras = true,
+}
+-- The bodies' names in EveryStyle's lists of the styles made for each.
+local BODY_NAME = { m = 'male', f = 'female' }
 -- The pieces a face row stands for, in the order the game is given them.
 local FACE_PIECES = { 'head', 'eyes', 'teeth', 'caps', 'upper', 'lower' }
 -- The most a 32-bit hash can be.
@@ -41,6 +58,17 @@ end
 
 function Pieces.optional(part)
     return OPTIONAL[part] == true or part:sub(1, 6) == 'tattoo'
+end
+
+-- Whether a part takes every style of the game.
+function Pieces.styled(part)
+    return STYLES[part] == true or part:sub(1, 6) == 'tattoo'
+end
+
+-- Whether the screen offers every style of the game: EveryStyle is there and Config does not
+-- turn it off.
+function Pieces.everyStyle()
+    return EveryStyle ~= nil and not (Config ~= nil and Config.EveryStyle == false)
 end
 
 -- An option's hash: a number, or a tone's `hash`.
@@ -75,19 +103,121 @@ function Pieces.text(hash)
     return ('%08x'):format(hash)
 end
 
--- sex -> part -> hash -> true, and sex -> head -> its face row.
-local known, heads = {}, {}
+-- The other body.
+local function otherOf(sex)
+    return sex == 'm' and 'f' or 'm'
+end
+Pieces.other = otherOf
+
+-- sex -> hash -> true: the styles made for each body; read the first time they are needed.
+local made = nil
+local function madeFor(sex, hash)
+    if not made then
+        made = {}
+        for body, name in pairs(BODY_NAME) do
+            made[body] = {}
+            for _, style in ipairs(EveryStyle and EveryStyle[name] or {}) do
+                made[body][style] = true
+            end
+        end
+    end
+    if made[sex][hash] then
+        return 'own'
+    elseif made[otherOf(sex)][hash] then
+        return 'other'
+    end
+    return nil
+end
+
+-- Long work in pieces: a script may run only so long between two waits, and every style of a
+-- body is many thousand options. Each list is made the first time it is asked for, and kept;
+-- the server's catalogue asks for them one by one before anyone can choose, with `pause`, a
+-- function that waits, called after every PAUSE_EVERY options.
+Pieces.PAUSE_EVERY = 400
+local cached = { [true] = { m = {}, f = {} }, [false] = { m = {}, f = {} } }
+
+-- Every option of a part for body `sex`, in the order the screen lists them: the body's own list
+-- (looks.lua), then, for a part that takes every style, the other body's list and the rest of
+-- the game's styles (EveryStyle). Each {hash, own = its place in the body's own list, colour,
+-- made = 'own' | 'other' | nil: the body the style was made for, family: a hair colour's
+-- family}. `every`: with every style.
+function Pieces.options(sex, part, every, pause)
+    every = every == true
+    local kept = cached[every][sex][part]
+    if kept then
+        return kept
+    end
+    local out, have, done = {}, {}, 0
+    local function add(option, own, mine, family)
+        done = done + 1
+        if pause and done % Pieces.PAUSE_EVERY == 0 then
+            pause()
+        end
+        local hash = hashOf(option)
+        if have[hash] then
+            return
+        end
+        have[hash] = true
+        table.insert(out, {
+            hash = hash,
+            own = own,
+            colour = type(option) == 'table' and option.colour or nil,
+            made = mine or madeFor(sex, hash),
+            family = family,
+        })
+    end
+    for i, option in ipairs(Looks[sex].parts[part] or {}) do
+        add(option, i, 'own', nil)
+    end
+    if every and EveryStyle and Pieces.styled(part) then
+        for _, option in ipairs(Looks[otherOf(sex)].parts[part] or {}) do
+            add(option, nil, 'other', nil)
+        end
+        local families = part == 'haircolor' and EveryStyle.haircolorFamilies or ''
+        for i, hash in ipairs(EveryStyle.parts[part] or {}) do
+            local family = families:sub(i, i)
+            add(hash, nil, nil, family ~= ' ' and family ~= '' and family or nil)
+        end
+    end
+    cached[every][sex][part] = out
+    return out
+end
+
+-- sex -> part -> hash -> true; sex -> hash -> part; sex -> head -> its face row.
+local known, partOf, heads = {}, {}, {}
 for sex, one in pairs(Looks) do
-    known[sex], heads[sex] = {}, {}
+    known[sex], partOf[sex], heads[sex] = {}, {}, {}
     for _, face in ipairs(one.faces) do
         heads[sex][face.head] = face
     end
-    for part, list in pairs(one.parts) do
-        known[sex][part] = {}
-        for _, option in ipairs(list) do
-            known[sex][part][hashOf(option)] = true
+end
+
+-- The options of a part of body `sex` a look may have, as a set: made the first time.
+function Pieces.learn(sex, part, pause)
+    local set = known[sex][part]
+    if set then
+        return set
+    end
+    set = {}
+    for i, option in ipairs(Pieces.options(sex, part, Pieces.everyStyle(), pause)) do
+        if pause and i % Pieces.PAUSE_EVERY == 0 then
+            pause()
+        end
+        set[option.hash] = true
+        if not partOf[sex][option.hash] then
+            partOf[sex][option.hash] = part
         end
     end
+    known[sex][part] = set
+    return set
+end
+
+-- The part of body `sex` a hash is an option of, or nil.
+function Pieces.partOf(sex, hash)
+    for _, part in ipairs(Pieces.order) do
+        Pieces.learn(sex, part)
+    end
+    return partOf[sex][hash]
 end
 
 function Pieces.model(sex)
@@ -136,7 +266,8 @@ function Pieces.checked(sex, look, drop)
         out.face = face
         out.skin = heads[sex][face].skin
     end
-    for part, list in pairs(known[sex]) do
+    for _, part in ipairs(Pieces.order) do
+        local list = Pieces.learn(sex, part)
         local hash = ok(look[part])
         if hash and list[hash] then
             out[part] = hash
