@@ -70,6 +70,7 @@ impl Runtime {
             .unwrap_or_else(|| start + FALLBACK_BUDGET);
         self.deliver_http();
         self.before_tick(now);
+        self.check_areas();
         let mut errors = Vec::new();
         // The walk holds the runtime borrowed: no resource starts or stops until it ends (a
         // script's stop or start is queued for the server and carried out after the tick).

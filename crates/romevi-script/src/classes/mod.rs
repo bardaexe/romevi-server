@@ -5,6 +5,7 @@
 //! and timers they run on, and one file per class that has Rust, named as the class
 //! (`api/<class>.lua`).
 
+pub(crate) mod area;
 pub(crate) mod command;
 pub mod discord;
 mod event;

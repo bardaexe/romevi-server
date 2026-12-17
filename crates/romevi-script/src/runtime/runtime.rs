@@ -85,6 +85,8 @@ pub(crate) struct State {
     pub listening: BTreeMap<String, i64>,
     /// The rates the resource set on what players' games send it.
     pub rates: super::rate::Rates,
+    /// The resource's areas, and who is in each.
+    pub areas: crate::classes::area::Areas,
 }
 
 impl State {

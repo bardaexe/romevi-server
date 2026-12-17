@@ -50,7 +50,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
@@ -61,7 +61,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 36 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 37 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -1580,6 +1580,28 @@ Methods of `Player`. **New.**
 | `player:Notify(text, { kind, title, duration })` | `true`, or `false, why` | A notice of the game's own: `'toast'` (the default), `'tip'`, `'card'`, `'big'` or `'banner'`; `duration` 1000 to 30000 ms. At most ten a second a player (`'limit'`). |
 | `player:ClearNotices(kind?)` | `true`, or `false, why` | Takes down the notices shown, of one kind or all. |
 | `player:SetObjective(text?)` | `true`, or `false, why` | The game's objective line; nil clears it. |
+
+### 3.36 `Area`
+
+A resource's own place in the world, on the server only. **New.**
+
+```lua
+local garage = Area.CreateBox(Vector3(-1000.0, -2700.0, 20.0), Vector3(20.0, 30.0, 8.0), { heading = 45 })
+Area.OnEntered(function(area, player)
+    if area == garage then print(player.Name, 'is in the garage') end
+end)
+```
+
+- `Area.CreateSphere(center, radius)`, `Area.CreateBox(center, size, { heading })`,
+  `Area.CreatePolygon(corners, { floor, ceiling })` (3 to 64 corners, `x` and `y`); sizes above 0
+  and at most 10,000 m; edges count as inside. `Area.Get(id)`, `Area.All()`: the resource's own,
+  at most 1,024.
+- `area.Id`; `area:GetShape()`, `area:Contains(position)`, `area:GetPlayers()`,
+  `area:HasPlayer(player)`, `area:Delete()`.
+- The runtime checks every area against the players' accepted positions each time the server
+  hands it a new list. `Area.OnEntered(fn(area, player))` and `Area.OnLeft(fn(area, player))`
+  run in the owning resource only. A player without a position is in no area; one who leaves the
+  server, or an area that is deleted, is not heard as leaving. Buckets are not considered.
 
 ## 4. Natives
 
