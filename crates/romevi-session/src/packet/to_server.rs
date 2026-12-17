@@ -66,7 +66,7 @@ pub enum ToServer {
     },
     /// The game proposes the vehicle its player drives for the shared world (a car taken from
     /// traffic, say): its model and state, and the seat its player has in it (the driver's).
-    /// `reference` is the game's own number for it, which the answer (`romevi:proposal`) names.
+    /// `reference` is the game's own number for it, which the answer (order `proposal`) names.
     /// The server decides, and resources can refuse; until it is accepted the vehicle is this
     /// game's alone.
     #[serde(rename = "vehicle.propose")]
@@ -85,7 +85,7 @@ pub enum ToServer {
         seat: i8,
     },
     /// The game's player is getting into `seat` of shared entity `entity` (or moving to it
-    /// within it). The server answers `romevi:seat`.
+    /// within it). The server answers with the order `seat`.
     #[serde(rename = "vehicle.seat")]
     Seat { entity: u32, seat: i8 },
     /// The game's player left shared entity `entity`.
@@ -95,17 +95,19 @@ pub enum ToServer {
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]
     TaskEnded { entity: u32, number: u16 },
-    /// The game's player takes shared pickup `entity`: the server answers `romevi:pickup`.
+    /// The game's player takes shared pickup `entity`: the server answers with the order
+    /// `pickup`.
     #[serde(rename = "pickup.take")]
     Take { entity: u32 },
     /// Pedestrians and traffic this game's own population made in the cells the server gave it
-    /// to populate (phase 5, `romevi:streets`), proposed for the shared streets: at most
-    /// [`MAX_STREET_PROPOSALS`]. The server answers `romevi:street`; until then, and when
-    /// refused, they are this game's alone.
+    /// to populate (phase 5, the order `streets`), proposed for the shared streets: at most
+    /// [`MAX_STREET_PROPOSALS`]. The server answers with the order `streetAnswer`; until then,
+    /// and when refused, they are this game's alone.
     #[serde(rename = "street.propose")]
     Street { entities: Vec<Ambient> },
     /// How shared street entities look, for the copies this game makes of them: at most
-    /// [`MAX_APPEARANCES`] ids. The server answers `romevi:appearance` with what it has.
+    /// [`MAX_APPEARANCES`] ids. The server answers with what it has,
+    /// in the order `appearances`.
     #[serde(rename = "street.appearance")]
     Appearance { entities: Vec<u32> },
     /// An explosion that went off in this game, not by the server's order ([`blast`]).

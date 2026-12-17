@@ -19,7 +19,7 @@ use crate::world::routing::{Lockdown, Place, Sky};
 use crate::world::rules::told;
 use crate::world::vehicles::seat_order;
 
-/// What tells a bucket's `romevi:world` apart from the one sent before: the bucket and its
+/// What tells a bucket's order `world` apart from the one sent before: the bucket and its
 /// revision.
 pub(crate) type Stamp = (u32, u64);
 

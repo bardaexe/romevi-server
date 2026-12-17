@@ -22,7 +22,7 @@
 //! - **Animations.** `PLAY_ENTITY_SCRIPTED_ANIM` with the block `romevi_game::spawn` lays out,
 //!   once the dictionary is loaded; it ends when the game no longer runs it, or after its
 //!   duration.
-//! - **Relationship groups.** The server's table (`romevi:relationships`) is applied with
+//! - **Relationship groups.** The server's table (the order `relationships`) is applied with
 //!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
 //!   game puts other players' stand-ins in the game's `PLAYER` group.
 

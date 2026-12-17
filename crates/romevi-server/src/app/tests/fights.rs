@@ -25,7 +25,7 @@ fn pose(x: f32) -> Transform {
         .unwrap()
 }
 
-/// The next `romevi:damage` or `romevi:refused` order on a push stream.
+/// The next order `damage` or `refused` on a push stream.
 fn order(stream: &romevi_link::Listener) -> (String, serde_json::Value) {
     let until = std::time::Instant::now() + Duration::from_secs(5);
     while std::time::Instant::now() < until {

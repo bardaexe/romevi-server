@@ -76,7 +76,7 @@ impl Sky {
     };
 }
 
-/// What a game is sent of its bucket in `romevi:world`.
+/// What a game is sent of its bucket in the order `world`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Place {
     pub bucket: u32,

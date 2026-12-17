@@ -83,7 +83,8 @@ impl<L> World<L> {
     /// Settle `asked` once the resources answered: `cancelled` are the references a
     /// `romevi:streetEntity` handler cancelled. A model a resource refused with
     /// `SetStreetModelAllowed` is refused too, and a car goes with its people. The streets are
-    /// at most as full as `limits`; the game is answered `romevi:street`.
+    /// at most as full as `limits`; the game is answered with the order
+    /// `streetAnswer`.
     pub(crate) fn settle_street(
         &mut self,
         asked: Asked,
@@ -133,7 +134,7 @@ impl<L> World<L> {
     }
 
     /// `street.appearance` from `member`'s game: how the streets' own of its routing bucket
-    /// among `ids` look, answered `romevi:appearance`.
+    /// among `ids` look, answered with the order `appearances`.
     pub(crate) fn street_appearance(
         &self,
         member: &Requester,

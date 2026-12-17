@@ -17,7 +17,7 @@
 //!   player is in the world, alive, within [`PICKUP_REACH`] and that the pickup is there, puts it
 //!   to the resources (`romevi:pickingUp` `{pickup, model}`, which a handler refuses with
 //!   `CancelEvent()`), checks again, and the first taker has it: the game is answered
-//!   `romevi:pickup` `{entity, granted, code}`, resources hear `romevi:pickupCollected`
+//!   with the order `pickup` `{entity, granted, code}`, resources hear `romevi:pickupCollected`
 //!   `{pickup, model}` with the taker as `source`, and the pickup is hidden for everyone. It comes
 //!   back after the resource's respawn time (`romevi:pickupRespawned` `{pickup}`), or, without
 //!   one, leaves the world. What a pickup gives is the resource's to decide.

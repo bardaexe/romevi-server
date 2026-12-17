@@ -66,7 +66,7 @@ impl Hub {
     }
 
     /// `street.propose` from `member`'s game: put to the resources (`romevi:streetEntity`, each
-    /// one a hook may refuse), then settled and answered `romevi:street`.
+    /// one a hook may refuse), then settled and answered with the order `streetAnswer`.
     pub(crate) fn propose_street(
         &self,
         member: &Requester,

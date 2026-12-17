@@ -312,7 +312,7 @@ pub(crate) enum Happening {
         entity: EntityId,
     },
     /// The cells of the streets `player`'s game populates changed, or their limits did: its
-    /// game is told (`romevi:streets`).
+    /// game is told (the order `streets`).
     Populate {
         player: PlayerId,
         cells: Vec<(i32, i32)>,

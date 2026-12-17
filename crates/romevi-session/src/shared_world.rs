@@ -55,7 +55,7 @@ fn is_zero(value: &u32) -> bool {
     *value == 0
 }
 impl Environment {
-    /// Read one argument of `romevi:world`. Populations out of range are kept as they came
+    /// Read one argument of the order `world`. Populations out of range are kept as they came
     /// ([`Environment::population`] clamps them); everything else out of range is refused.
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
         Self::deserialize(value)

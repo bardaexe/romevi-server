@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What exists in this game, as the server's owner set it (`romevi:features`,
+//! What exists in this game, as the server's owner set it (the order `features`,
 //! [`romevi_session::features`]): the map, the places, the game's activities and street events.
 //!
 //! - **The map.** `map_revealed` opens the whole map once free roam has begun:

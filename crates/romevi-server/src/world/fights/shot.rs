@@ -12,7 +12,7 @@ use romevi_session::packet::Hit;
 /// A shot's direction shorter than this is no direction.
 const MIN_DIRECTION: f32 = 0.5;
 
-/// Why a hit was not taken. The code goes to the shooter's game (`romevi:refused`) and its
+/// Why a hit was not taken. The code goes to the shooter's game (the order `refused`) and its
 /// telemetry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Refusal {

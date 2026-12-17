@@ -125,7 +125,7 @@ fn every_game_is_told_what_exists_and_again_when_the_owner_changes_it() {
     let server = serve();
     let game = Game::join(&server, "alice", 0.0);
     let stream = game.connection.listen().unwrap();
-    // Beside `romevi:world`: the defaults.
+    // Beside the order `world`: the defaults.
     let features = next(&stream, "features", any);
     let parsed = romevi_session::features::Features::parse(&features).unwrap();
     assert!(parsed.map_revealed && !parsed.map_idle_entry);
