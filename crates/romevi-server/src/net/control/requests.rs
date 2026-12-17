@@ -177,6 +177,7 @@ impl Hub {
                         }
                         seat.loaded = Some(epoch);
                     }
+                    lobby.seat_changed();
                 }
                 Ok("OK".to_owned())
             }

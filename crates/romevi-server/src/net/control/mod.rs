@@ -54,7 +54,7 @@ impl Drop for Member<'_> {
         if let Some(player) = lobby.players.get_mut(&self.id) {
             player.motion = None;
         }
-        lobby.revision += 1;
+        lobby.roster_changed();
         debug!(
             "player",
             "{} (player {}) lost their connection; the seat is kept {} s",

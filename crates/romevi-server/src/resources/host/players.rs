@@ -12,6 +12,7 @@ use romevi_session::order::{Order, SpawnTaken};
 use romevi_session::resource::{self, Event};
 use std::{
     collections::{BTreeMap, VecDeque},
+    sync::Arc,
     time::Instant,
 };
 
@@ -19,6 +20,8 @@ impl Host {
     /// The players now on the server, as resources see them: those who left are heard
     /// leaving, those who came are heard joining.
     pub fn players(&mut self, players: Vec<ScriptPlayer>) {
+        // Made once: the runtime and every resource share it.
+        let players: Arc<[ScriptPlayer]> = players.into();
         let now: BTreeMap<u64, ScriptPlayer> = players
             .iter()
             .map(|player| (player.id, player.clone()))
@@ -39,7 +42,7 @@ impl Host {
             }
             self.ui_outgoing();
         }
-        self.runtime.set_players(&players);
+        self.runtime.share_players(players);
         for id in leaving {
             self.runtime.player_left(id);
             self.reports.remove(&id);
