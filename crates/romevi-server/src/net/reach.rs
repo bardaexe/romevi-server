@@ -95,7 +95,7 @@ mod tests {
     }
 
     #[test]
-    fn each_setting_is_read_and_a_wrong_value_stops_the_start() {
+    fn each_setting_is_read_and_a_wrong_stun_list_stops_the_start() {
         let settings = read(&[
             ("sv_upnp", "on"),
             ("sv_stun", "stun.example.net:3478  10.0.0.2:3478"),
@@ -103,7 +103,7 @@ mod tests {
         .unwrap();
         assert!(settings.upnp);
         assert_eq!(settings.stun, ["stun.example.net:3478", "10.0.0.2:3478"]);
-        assert!(read(&[("sv_upnp", "maybe")]).unwrap().upnp == false);
+        assert!(!read(&[("sv_upnp", "maybe")]).unwrap().upnp);
         assert!(read(&[("sv_stun", "no-port")]).is_err());
         assert!(read(&[("sv_stun", "a:1 b:1 c:1 d:1 e:1")]).is_err());
     }
