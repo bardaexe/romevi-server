@@ -334,6 +334,11 @@ end)
 | `vector2`, `vector3`, `vector4`, `vec2`, `vec3`, `vec4` | [`Vector2`](ref:class/Vector2), [`Vector3`](ref:class/Vector3), [`Vector4`](ref:class/Vector4) | `Vector3(x, y, z)`. |
 | `#(a - b)` | [`a:Distance(b)`](ref:method/Vector3:Distance) | `#v` is [`v:Length()`](ref:method/Vector3:Length). |
 | `norm(v)` | [`v:Normalized()`](ref:method/Vector3:Normalized) | |
+| `GetDistanceBetweenCoords(x1, y1, z1, x2, y2, z2, true)`, `Vdist(...)` | [`a:Distance(b)`](ref:method/Vector3:Distance) | With `Vector3(x1, y1, z1)` and `Vector3(x2, y2, z2)`. |
+| `GetDistanceBetweenCoords(..., false)` | [`a:ToVector2():Distance(b:ToVector2())`](ref:method/Vector2:Distance) | Height left out. |
+| `Vdist2(...)` | `(a - b):Dot(a - b)` | The square of the distance, for comparing with a radius squared. |
+| `GetRandomIntInRange(a, b)` | `math.random(a, b - 1)` | From `a` up to, not including, `b`: Lua's bounds are both included. |
+| `GetRandomFloatInRange(a, b)` | `a + math.random() * (b - a)` | |
 | `v.xy`, `v.xyz` | [`v:ToVector2()`](ref:method/Vector3:ToVector2), [`v:ToVector3()`](ref:method/Vector4:ToVector3) | |
 | `GetHashKey(name)`, `` `name` `` | [`Hash.Of(name)`](ref:function/Hash.Of) | The 32-bit hash: weapons, relationship groups, controls, weather. |
 | `GetHashKey(model)` for a model | The model's name, or [`Hash.Model(name)`](ref:function/Hash.Model) | GTA VI's models have 64-bit keys. A 32-bit hash where a model goes is simply the wrong number. |
