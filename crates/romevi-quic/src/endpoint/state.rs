@@ -35,6 +35,8 @@ pub(crate) struct Shared {
     pub(super) commands: Mutex<Vec<Command>>,
     pub(super) accept_ready: Condvar,
     pub(super) datagram_ready: Condvar,
+    /// A datagram beside QUIC arrived (a STUN answer).
+    pub(super) beside_ready: Condvar,
 }
 
 pub(super) enum Command {
@@ -122,6 +124,10 @@ pub(crate) struct State {
     pub(super) notify_datagrams: bool,
     pub(super) transmit: Vec<u8>,
     pub(super) received: Vec<Received>,
+    /// Datagrams beside QUIC (STUN answers) not read yet, with their senders; the oldest are
+    /// dropped past [`super::BESIDE_KEPT`].
+    pub(super) beside: VecDeque<(SocketAddr, Vec<u8>)>,
+    pub(super) notify_beside: bool,
 }
 
 impl Shared {
