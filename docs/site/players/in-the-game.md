@@ -94,3 +94,11 @@ you are in a server's world:
 
 In the story, and while you join, the game pauses and slows as it always does. Neither you nor a
 server can turn this off.
+
+## Parts of the game a server turns off
+
+A server may turn off the phone, the weapon and emote wheels and other parts of the game, for
+everyone or for you alone (in a lobby, say, or while you do a job). The key that opens such a part
+then does nothing. A server can also take the icons of cash machines, shops, property, stunt
+jumps, collectibles and photo ops off your map. The story's character wheel is off on most
+servers, and the game's wanted level and police are off unless the server turns them on.

@@ -511,6 +511,50 @@ Player:Method('SetOnFire', function(self, owner)
     return out('player:SetOnFire', P.blastOrder({ blast = 'ignite', at = { 0, 0, 0 }, owner = blamed, player = id }))
 end)
 
+-- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
+-- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
+local function gameSystems(where)
+    if not (P.setGameSystem and P.gameSystem and P.gameSystems) then
+        api.Fail('%s: this server has no game systems', where)
+    end
+end
+
+local function unknownSystem(where, name, closest)
+    api.Fail("%s: argument 1 (name) '%s' is no game system or place type (did you mean '%s'?)",
+        where, name, closest)
+end
+
+Player:Method('SetGameSystem', function(self, name, enabled)
+    local where = 'player:SetGameSystem'
+    gameSystems(where)
+    api.Arg(where, 1, name, 'string', 'name')
+    api.Arg(where, 2, enabled, 'boolean?', 'enabled')
+    local _, closest = P.gameSystem(0, name)
+    if closest then unknownSystem(where, name, closest) end
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    local ok, why = P.setGameSystem(id, name, enabled)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('IsGameSystemEnabled', function(self, name)
+    local where = 'player:IsGameSystemEnabled'
+    gameSystems(where)
+    api.Arg(where, 1, name, 'string', 'name')
+    local id, found = now(self)
+    local on, closest = P.gameSystem(id, name)
+    if closest then unknownSystem(where, name, closest) end
+    return found ~= nil and on == true
+end)
+
+Player:Method('GetGameSystems', function(self)
+    gameSystems('player:GetGameSystems')
+    local id, found = now(self)
+    if not found then return nil end
+    return P.gameSystems(id)
+end)
+
 -- Hooks ------------------------------------------------------------------------------------------
 
 

@@ -269,6 +269,42 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "not-spawned"]
 
 [[class.method]]
+name = "SetGameSystem"
+summary = "Turns one game system or place type on or off in this player's game only."
+description = """
+`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
+`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
+`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
+set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
+to the owner's setting. Their game is told at once.
+
+A name that is neither is a mistake in the script: the call raises an error that names the
+closest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types
+whose places are not open yet) takes the value and changes nothing in the game until it can.
+
+What a player was set keeps while their game reconnects and goes when they leave. It belongs to
+no resource: the last call wins, and a resource that stops does not undo it.
+"""
+params = [
+  { name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." },
+  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil for the owner's setting." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsGameSystemEnabled"
+summary = "Whether a game system or place type is on in this player's game."
+description = "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
+params = [{ name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." }]
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "GetGameSystems"
+summary = "Every game system and place type with what this player's game is told."
+returns = [{ type = "table<string, boolean>?", doc = "On or off by setting name; nil once they left." }]
+
+[[class.method]]
 name = "GetCash"
 summary = "The cash they carry, as the server keeps it."
 description = "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left."

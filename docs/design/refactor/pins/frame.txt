@@ -9,6 +9,7 @@ free_roam
 world::tick
 world::environment
 places::tick
+systems::tick
 natives::tick
 scripts::tick
 census::tick

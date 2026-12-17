@@ -45,6 +45,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     unsafe { crate::world::tick(image, view.in_world) };
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);
+    crate::world::systems::tick(&game, view.in_world);
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
     // SAFETY: as above.

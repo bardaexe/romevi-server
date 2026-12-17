@@ -21,6 +21,7 @@ pub(crate) mod places;
 pub(crate) mod registry;
 pub(crate) mod spawn;
 pub(crate) mod streets;
+pub(crate) mod systems;
 pub(crate) mod vehicles;
 
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
@@ -72,6 +73,7 @@ pub(crate) fn clear() {
     crate::platform::shared_world::clear();
     crate::platform::features::clear();
     places::clear();
+    systems::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

@@ -34,6 +34,10 @@ pub(crate) fn orders() -> Vec<Order> {
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
+        systems: BTreeMap::from([
+            ("phone".to_owned(), false),
+            ("weapon_wheel".to_owned(), true),
+        ]),
     };
     assert_eq!(features.clone().checked().unwrap(), features);
     vec![

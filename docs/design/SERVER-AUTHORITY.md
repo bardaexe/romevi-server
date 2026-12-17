@@ -108,7 +108,7 @@ movement.
 | Fire | Each game spreads its own flames | Issues "fire starts here" |
 | NPCs and objects a resource creates | The nearest player's game (an object with no physics: nobody) | Registry entry and id; assigns the simulator; relays state; holds health |
 | Streets (ambient pedestrians and traffic) | Shared: one game simulates each, like any entity (phase 5) | Sets the population; registry for what is shared |
-| Police | Off | Nothing; wanted level is the resources' business |
+| Police | Off (the owner's `police` switch on: each game's own, not shared) | Nothing; wanted level is the resources' business |
 | Clock and weather | Nobody | Holds both; every game applies them |
 | Legacy client scripts' entities | The game that made them | Nothing: only that player sees them, they are never shared |
 
@@ -206,6 +206,13 @@ every game. The wanted level is **the resources' business**: a resource decides 
 mean and shows them on one player, some, or all, with natives. The server keeps no wanted
 level of its own; the one in `Standing` (`world/fights/standing.rs`), and its spreading to nearby players,
 goes.
+
+The owner's `police` switch (off by default) keeps it so. Turned on, the framework stops holding
+each game's wanted level at 0 and gives the game's own maximum back: every game then runs its own
+police, which no other game sees and the server does not know. That is the owner's choice for a
+server where unshared police is good enough; shared police stays a resource's business. The
+`police_incidents` switch is about the game's own police life on the streets (incidents,
+investigations, police that appear on their own), each game told on its own.
 
 ### 3.8 Created NPCs, objects, doors, pickups
 

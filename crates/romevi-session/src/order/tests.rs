@@ -36,6 +36,10 @@ fn samples() -> Vec<(Order, Event)> {
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
+        systems: BTreeMap::from([
+            ("phone".to_owned(), false),
+            ("weapon_wheel".to_owned(), true),
+        ]),
     };
     let (x, y, z, heading) = (1.25f32, -2.1f32, 30.0f32, 0.5f32);
     vec![
@@ -56,9 +60,10 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 FEATURES,
                 vec![json!({
-                    "schema": 1, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
+                    "schema": 2, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
                     "places": {"banks": true, "gun_shops": false},
                     "activities": true, "worldEvents": false,
+                    "systems": {"phone": false, "weapon_wheel": true},
                 })],
             ),
         ),

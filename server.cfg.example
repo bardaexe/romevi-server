@@ -94,6 +94,24 @@ set real_estate off
 set activities off
 set world_events off
 
+# --- Game systems -----------------------------------------------------------------------
+
+# Parts of the game every player has, on or off. A resource can change one for one player
+# (player:SetGameSystem). robberies and money_hud are not yet active.
+set phone on
+set phone_camera on
+set weapon_wheel on
+set character_wheel off
+set emote_wheel on
+set stunt_jumps on
+set collectibles on
+set photo_ops on
+set police_incidents on
+# On: each player's game runs its own police, not shared with the others.
+set police off
+set robberies off
+set money_hud on
+
 # --- Money ------------------------------------------------------------------------------
 
 # The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in
