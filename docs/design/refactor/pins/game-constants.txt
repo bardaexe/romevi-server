@@ -549,6 +549,31 @@ src/hooks/starts.rs: 0x00
 src/hooks/starts.rs: 0x00
 src/hooks/starts.rs: const SITE: u64 = 0x3DD_F4AB
 src/hooks/starts.rs: const WORKER: u64 = 0x3DD_F4F0
+src/hud.rs: 0x78AEED0
+src/hud.rs: 0x61B0E60
+src/hud.rs: 0x20
+src/hud.rs: 0x8
+src/hud.rs: 0xC
+src/hud.rs: 0x10
+src/hud.rs: 0x18
+src/hud.rs: 0x0
+src/hud.rs: 0x8
+src/hud.rs: 0x8
+src/hud.rs: 0x10
+src/hud.rs: const MANAGER: u64 = 0x78A_EED0
+src/hud.rs: const ANY_OF_VTABLE: u64 = 0x61B_0E60
+src/hud.rs: const MANAGER_NODES: u64 = 0x20
+src/hud.rs: const POINTER: u64 = 8
+src/hud.rs: const KIND: u64 = 0x8
+src/hud.rs: const SLOT: u64 = 0xC
+src/hud.rs: const RULES: u64 = 0x10
+src/hud.rs: const RULE_COUNT: u64 = 0x18
+src/hud.rs: const VISIBILITY: u32 = 8
+src/hud.rs: const KIND: u64 = 0x0
+src/hud.rs: const CONDITION: u64 = 0x8
+src/hud.rs: const ANY_OF: u32 = 4
+src/hud.rs: const ARRAY: u64 = 0x8
+src/hud.rs: const COUNT: u64 = 0x10
 src/image/guard.rs: 0xC0000005
 src/image/guard.rs: 0xC0000006
 src/image/guard.rs: 0xC000001D

@@ -160,3 +160,82 @@ fn a_law_change_is_logged_once_and_the_proposed_names_are_noted_first() {
     // Told again, unchanged: no line.
     assert_eq!(law::line(Law::StuntJumps, false, Some((false, now))), None);
 }
+
+#[test]
+fn each_hud_element_follows_its_own_system() {
+    use super::hud::{self, Outcome};
+    use romevi_game::hud::{Element, Missing, State};
+    // The defaults show everything.
+    for element in Element::ALL {
+        assert_eq!(hud::wanted(&features(&[]), element), State::Shown);
+        assert!(
+            SYSTEMS
+                .iter()
+                .any(|(known, _)| *known == hud::system(element))
+        );
+    }
+    let off = features(&[("money_hud", false)]);
+    assert_eq!(hud::wanted(&off, Element::Cash), State::Hidden);
+    assert_eq!(hud::wanted(&off, Element::Bank), State::Hidden);
+    assert_eq!(hud::wanted(&off, Element::Stamina), State::Shown);
+    let off = features(&[("stamina", false), ("focus", false)]);
+    assert_eq!(hud::wanted(&off, Element::Stamina), State::Hidden);
+    assert_eq!(hud::wanted(&off, Element::Focus), State::Hidden);
+    assert_eq!(hud::wanted(&off, Element::Cash), State::Shown);
+    // Never touched and to be shown: not even read. Hidden once: checked from then on.
+    assert!(!hud::due(State::Shown, None));
+    assert!(hud::due(State::Hidden, None));
+    assert!(hud::due(State::Shown, Some(Outcome::Done(State::Hidden))));
+    assert_eq!(
+        hud::line(Element::Cash, Outcome::Done(State::Hidden)),
+        "systems: hud: cash hidden (money_hud off)"
+    );
+    assert_eq!(
+        hud::line(Element::Focus, Outcome::Done(State::Shown)),
+        "systems: hud: focus bar given back to the game (focus on)"
+    );
+    assert!(
+        hud::line(Element::Bank, Outcome::Missing(Missing::Manager))
+            .starts_with("systems: hud: bank not reached yet: ")
+    );
+    assert!(hud::line(Element::Stamina, Outcome::Unexpected(7)).contains("count is 7"));
+    assert_eq!(hud::HUD_EVERY, Duration::from_secs(1));
+}
+
+#[test]
+fn stamina_is_refilled_only_when_spent_and_readings_make_sense() {
+    use super::body::refill;
+    assert_eq!(refill(100.0, 40.0), Some(60.0));
+    assert_eq!(refill(100.0, 100.0), None);
+    assert_eq!(refill(100.0, 120.0), None);
+    assert_eq!(refill(0.0, 0.0), None);
+    assert_eq!(refill(f32::NAN, 1.0), None);
+    assert_eq!(refill(100.0, -1.0), None);
+    assert_eq!(refill(100.0, f32::INFINITY), None);
+}
+
+#[test]
+fn what_was_changed_is_kept_per_character() {
+    use super::body::{self, Changed};
+    let ped = json!("000000000000000000000000000000A1");
+    let other = json!("000000000000000000000000000000B2");
+    let kept = Changed {
+        ped: ped.clone(),
+        drain: Some(1.0),
+        disabled: [true, false],
+        logged: Some((false, false)),
+    };
+    // The same character keeps what was changed on it.
+    assert_eq!(body::record_for(Some(kept.clone()), &ped), kept);
+    // Another character starts as the game made it.
+    let fresh = body::record_for(Some(kept), &other);
+    assert_eq!(fresh.ped, other);
+    assert_eq!(fresh.drain, None);
+    assert_eq!(fresh.disabled, [false; body::ABILITY_SLOTS.len()]);
+    assert_eq!(body::record_for(None, &ped).ped, ped);
+    assert_eq!(
+        body::line(false, true),
+        "systems: stamina unlimited, its bar hidden; focus the game's own"
+    );
+    assert_eq!(body::NO_DRAIN, 0.0);
+}

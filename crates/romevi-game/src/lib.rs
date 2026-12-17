@@ -11,6 +11,7 @@
 pub mod callhook;
 pub mod entities;
 pub mod hooks;
+pub mod hud;
 pub mod image;
 pub mod map;
 pub mod natives;

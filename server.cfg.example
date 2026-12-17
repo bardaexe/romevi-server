@@ -97,7 +97,7 @@ set world_events off
 # --- Game systems -----------------------------------------------------------------------
 
 # Parts of the game every player has, on or off. A resource can change one for one player
-# (player:SetGameSystem). robberies and money_hud are not yet active.
+# (player:SetGameSystem). robberies is not yet active.
 set phone on
 set phone_camera on
 set weapon_wheel on
@@ -110,7 +110,12 @@ set police_incidents on
 # On: each player's game runs its own police, not shared with the others.
 set police off
 set robberies off
+# Off: the cash and bank leave the HUD.
 set money_hud on
+# Off: stamina never runs out and its bar leaves the HUD.
+set stamina on
+# Off: no focus (the player's special ability), and its bar leaves the HUD.
+set focus on
 
 # --- Money ------------------------------------------------------------------------------
 

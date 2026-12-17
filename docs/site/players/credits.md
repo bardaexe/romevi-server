@@ -25,6 +25,7 @@ ROME VI is under which license is on [Licenses](licenses.md).
 | [SixM](https://github.com/traidy2222/sixm), by traidy2222 | The game's own UI for server resources: HUD notices, button prompts, world interactions and the list menu | GPL 3.0 or later |
 | [VISE](https://github.com/letilav0/VISE), by letilav0 | The addresses and recipes behind that UI, by way of SixM, and native names | MIT |
 | [vise-skate](https://github.com/xdyujx/vise-skate), by xdyujx | The list menu's arguments and labels, by way of SixM | MIT |
+| [KeepMyHUD](https://github.com/neocromicon/KeepMyHUD), by neocromicon | Where the HUD keeps the cash, the bank and the stamina and focus bars, which a server can take off the HUD | MIT |
 | [vicehook](https://github.com/0x000NULL/vicehook), by Ethan Aldrich | The layouts of the object and weapon requests, and the weapon list | MIT |
 | [Sprint Indoors & Hotel Fast Travel](https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel), by Derksniff and contributors | The flags for sprinting indoors and running in shops | MIT |
 | ScriptHook VI contributors | The native reference data: "NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors", reduced to the columns ROME VI uses, with names added from VISE and gta6-hash-database | CC BY 4.0 |
