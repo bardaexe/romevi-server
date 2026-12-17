@@ -70,20 +70,20 @@ pub enum ToClient {
     #[serde(rename = "ui.interactions")]
     UiInteractions {
         #[serde(default)]
-        set: Vec<crate::ui::Interaction>,
+        set: Vec<crate::gameui::Interaction>,
         #[serde(default)]
         remove: Vec<u32>,
     },
     /// Open a menu (`menu:Open`); one open before is replaced.
     #[serde(rename = "ui.menu")]
-    UiMenu(crate::ui::Menu),
+    UiMenu(crate::gameui::Menu),
     /// The open menu's rows changed: all of them, for a new serial (the old one's reports are
     /// void). The game keeps the highlighted row where it can.
     #[serde(rename = "ui.menu.rows")]
     UiMenuRows {
         serial: u32,
         before: u32,
-        rows: Vec<crate::ui::Row>,
+        rows: Vec<crate::gameui::Row>,
     },
     /// Close the menu of this opening.
     #[serde(rename = "ui.menu.close")]

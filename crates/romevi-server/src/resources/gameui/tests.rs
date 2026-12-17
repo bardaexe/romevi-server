@@ -7,8 +7,8 @@
 
 use crate::resources::host::Host;
 use crate::resources::tests::{Fixture, player, seen_named};
+use romevi_session::gameui::Closed;
 use romevi_session::packet::{ToClient, ToServer};
-use romevi_session::ui::Closed;
 use serde_json::json;
 use std::time::{Duration, Instant};
 
@@ -127,7 +127,7 @@ const COFFEE: &str = "local menu = Menu.Create({ title = 'Coffee', items = { \
     Menu.OnHighlighted(function(m, player, selection) seen('highlighted', selection.item.id) end) \
     Menu.OnClosed(function(m, player, reason) seen('closed', m == menu, reason) end) ";
 
-fn opened(host: &mut Host) -> romevi_session::ui::Menu {
+fn opened(host: &mut Host) -> romevi_session::gameui::Menu {
     let packets = sent(host, 1);
     packets
         .into_iter()
@@ -270,9 +270,9 @@ fn a_menu_is_refused_to_a_player_not_spawned_or_whose_game_cannot_show_it() {
     report(
         &mut host,
         1,
-        ToServer::UiSupport(romevi_session::ui::Support {
+        ToServer::UiSupport(romevi_session::gameui::Support {
             menu: false,
-            ..romevi_session::ui::Support::ALL
+            ..romevi_session::gameui::Support::ALL
         }),
     );
     host.ui_maintain(Instant::now() + Duration::from_secs(1));

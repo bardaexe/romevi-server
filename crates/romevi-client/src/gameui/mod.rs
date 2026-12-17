@@ -24,8 +24,8 @@ use std::time::Instant;
 
 use romevi_game::image::Image;
 use romevi_game::ui::{interaction, list_menu, notice, prompt};
+use romevi_session::gameui::{Interaction, Support, Target};
 use romevi_session::packet::{ToClient, ToServer};
-use romevi_session::ui::{Interaction, Support, Target};
 use serde_json::{Value, json};
 
 use crate::game::Game;

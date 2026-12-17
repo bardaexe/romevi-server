@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use romevi_session::ui::{Interaction, Target};
+use romevi_session::gameui::{Interaction, Target};
 
 /// How much further than its radius a made interaction stays, so it does not flicker.
 pub(crate) const HYSTERESIS: f32 = 0.75;

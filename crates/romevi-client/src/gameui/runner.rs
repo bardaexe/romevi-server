@@ -7,7 +7,7 @@
 //! row (the title, a category's name, the page) and the rows, a row with a second line taking
 //! two labels. Moving down past a page's last row turns the page; up past its first turns back.
 
-use romevi_session::ui::Row;
+use romevi_session::gameui::Row;
 
 /// The labels a page may lend.
 pub(crate) const MENU_LABELS: usize = romevi_game::ui::list_menu::MENU_LABELS;

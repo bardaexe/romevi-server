@@ -4,8 +4,8 @@
 //! Notices and the objective line.
 use std::time::{Duration, Instant};
 
+use romevi_session::gameui as wire;
 use romevi_session::packet::ToClient;
-use romevi_session::ui as wire;
 
 use super::NOTICES_PER_SECOND;
 use super::registry::{Refused, Registry};

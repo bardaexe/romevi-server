@@ -759,3 +759,4 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi_session::resource::{MAX_EVENTS_PER_SECOND, Event::{token, parse, request, from_request}}`, `push::MAX_EVENTS`, `Pushed::Events`, `shared_world::WORLD`, `features::EVENT` | `resource::MAX_ANSWERS_PER_SECOND` (answers to spawns); the rest is gone: orders come as `Pushed::Packets` holding `ToClient::Order`, and `Order::name()` names one |
 | `romevi_link::Connection::send_event` | `Connection::push(&ToServer::Spawned(..))` |
 | `crates/romevi-server/src/events.api.toml`, `events.examples.toml` | removed; what only they said of the hooks' payloads is in the classes' `*.api.toml` (`Vehicle.OnProposed`, `Vehicle.OnEntering`, `PlayerHit.bone`, `PlayerDeath.killer`) |
+| `romevi-session/src/ui.rs` (`romevi_session::ui`: the game's own interactions, menus, dialogs, notices and their limits) | `romevi-session/src/gameui.rs` (`romevi_session::gameui`; the old path is not kept) |

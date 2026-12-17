@@ -153,7 +153,7 @@ pub enum ToServer {
     #[serde(rename = "ui.menu.closed")]
     UiMenuClosed {
         serial: u32,
-        reason: crate::ui::Closed,
+        reason: crate::gameui::Closed,
     },
     /// The player answered dialog `id`: the choice (1 the first), or none when they dismissed
     /// it.
@@ -166,7 +166,7 @@ pub enum ToServer {
     /// What this game can show of the game's own UI ([`crate::ui::Support`]): sent once a
     /// session.
     #[serde(rename = "ui.support")]
-    UiSupport(crate::ui::Support),
+    UiSupport(crate::gameui::Support),
     /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
     #[serde(rename = "spawned")]
     Spawned(crate::order::Spawned),

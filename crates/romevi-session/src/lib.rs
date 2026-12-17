@@ -149,8 +149,8 @@ pub mod push;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
+pub mod gameui;
 pub mod shared_world;
-pub mod ui;
 
 mod control;
 pub mod error;

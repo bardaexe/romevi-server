@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::Instant;
 
+use romevi_session::gameui::{Support, Target};
 use romevi_session::packet::ToClient;
-use romevi_session::ui::{Support, Target};
 
 use super::dialogs::OpenDialog;
 use super::interactions::Entry;
