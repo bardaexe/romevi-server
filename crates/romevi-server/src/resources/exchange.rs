@@ -14,27 +14,29 @@ use std::time::Instant;
 /// Tell the host which connection holds each seat, and whether its game is in free roam in
 /// the current world.
 pub(super) fn synchronize_connections(server: &Hub, host: &mut host::Host) {
-    let Ok(lobby) = server.lobby.lock() else {
-        return;
-    };
-    for (id, seat) in &lobby.seats {
-        if seat.left.is_some() || seat.connection == 0 {
-            continue;
+    server.world(|lobby| {
+        for (id, seat) in &lobby.seats {
+            if seat.left.is_some() || seat.connection == 0 {
+                continue;
+            }
+            host.connection(id.get(), seat.connection);
+            host.in_world(id.get(), seat.loaded == Some(lobby.world_epoch));
         }
-        host.connection(id.get(), seat.connection);
-        host.in_world(id.get(), seat.loaded == Some(lobby.world_epoch));
-    }
+    });
 }
 
 /// Carry out what the resources asked of the world, hand the push streams what the resources
-/// sent, and log what failed in the scripts.
-pub(super) fn apply(server: &Hub, host: &mut host::Host) {
+/// sent, and log what failed in the scripts. True when the resources asked the world for
+/// anything.
+pub(super) fn apply(server: &Hub, host: &mut host::Host) -> bool {
     use host::WorldAction;
     let (mut moderation, mut confirmed) = (Vec::new(), Vec::new());
     let (timing, mut decisions) = (server.blast_timing(), Decisions::default());
+    let mut asked = false;
     {
         let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
         for action in host.outgoing() {
+            asked = true;
             match action {
                 WorldAction::Moderate(command) => moderation.push(command),
                 WorldAction::Enter {
@@ -51,26 +53,7 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
                 WorldAction::Blast(resource, blast) => {
                     decisions.extend(lobby.blast_order(&resource, blast, timing));
                 }
-                WorldAction::Teleport(player, coords) => {
-                    let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
-                        continue;
-                    };
-                    let id = PlayerId::new(player);
-                    let allowed = lobby
-                        .seats
-                        .get_mut(&id)
-                        .is_some_and(|seat| seat.motion.authorize_teleport(pose, Instant::now()));
-                    if !allowed {
-                        continue;
-                    }
-                    if let Some(motion) = lobby
-                        .players
-                        .get_mut(&id)
-                        .and_then(|listed| listed.motion.as_mut())
-                    {
-                        motion.transform = Some(pose);
-                    }
-                }
+                WorldAction::Teleport(player, coords) => teleport(&mut lobby, player, coords),
             }
         }
     }
@@ -94,6 +77,30 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     host.flush();
     // Everything of this step ran: what failed in it is logged, once.
     host.log_errors();
+    asked
+}
+
+/// A resource's `player:Teleport`, when the movement check allows the place.
+fn teleport(lobby: &mut crate::app::Lobby, player: u64, coords: [f32; 3]) {
+    let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
+        return;
+    };
+    let id = PlayerId::new(player);
+    let allowed = lobby
+        .seats
+        .get_mut(&id)
+        .is_some_and(|seat| seat.motion.authorize_teleport(pose, Instant::now()));
+    if !allowed {
+        return;
+    }
+    if let Some(motion) = lobby
+        .players
+        .get_mut(&id)
+        .and_then(|listed| listed.motion.as_mut())
+    {
+        motion.transform = Some(pose);
+    }
+    lobby.pose_revision += 1;
 }
 
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A
@@ -146,9 +153,69 @@ pub(super) fn publish(server: &Hub, host: &host::Host) {
     }
 }
 
+/// The revisions a list of players is made at: the roster's (`World::revision`: joins, leaves,
+/// seats taken back and freed), the poses' (`World::pose_revision`: poses, health and death)
+/// and the permissions' (who is an admin). The same stamp, the same list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Stamp {
+    roster: u64,
+    poses: u64,
+    permissions: u64,
+}
+
+/// The players the script thread last told the host of, by the stamp they were made at.
+#[derive(Default)]
+pub(super) struct PlayerList {
+    made_at: Option<Stamp>,
+    /// The lists made so far: what the tests count.
+    #[cfg(test)]
+    pub(super) made: usize,
+    /// The last list made: in the tests every list not made again is checked against a fresh one.
+    #[cfg(test)]
+    last: Vec<ScriptPlayer>,
+}
+
+impl PlayerList {
+    /// The players as resources see them, read under the world's lock: none while the world and
+    /// the permissions kept the revisions of the list the host was last told.
+    pub(super) fn changed(
+        &mut self,
+        server: &Hub,
+        lobby: &crate::app::Lobby,
+    ) -> Option<Vec<ScriptPlayer>> {
+        let permissions = server.permissions.read().unwrap_or_else(|e| e.into_inner());
+        let stamp = Stamp {
+            roster: lobby.revision,
+            poses: lobby.pose_revision,
+            permissions: permissions.revision(),
+        };
+        if self.made_at == Some(stamp) {
+            #[cfg(test)]
+            assert_eq!(
+                script_players(server, lobby, &permissions),
+                self.last,
+                "the players changed but not the revisions: a change that does not raise one"
+            );
+            return None;
+        }
+        let players = script_players(server, lobby, &permissions);
+        self.made_at = Some(stamp);
+        #[cfg(test)]
+        {
+            self.made += 1;
+            self.last.clone_from(&players);
+        }
+        Some(players)
+    }
+}
+
 /// The players as resources see them: every lobby player whose seat is held, in the lobby's
 /// order.
-pub(super) fn script_players(server: &Hub, lobby: &crate::app::Lobby) -> Vec<ScriptPlayer> {
+pub(super) fn script_players(
+    server: &Hub,
+    lobby: &crate::app::Lobby,
+    permissions: &romevi_script::ace::Permissions,
+) -> Vec<ScriptPlayer> {
     lobby
         .players
         .iter()
@@ -167,7 +234,8 @@ pub(super) fn script_players(server: &Hub, lobby: &crate::app::Lobby) -> Vec<Scr
                 identifier: seat.profile.map(|profile| format!("romevi:{profile}")),
                 coords: pose.map(romevi_session::Transform::position),
                 dead,
-                admin: server.is_admin(*id, seat),
+                admin: permissions
+                    .member(&server.principals(*id, seat), romevi_script::ace::ADMINS),
                 account: seat.account.clone(),
                 health: combat.map(|_| seat.standing.health().0),
             })

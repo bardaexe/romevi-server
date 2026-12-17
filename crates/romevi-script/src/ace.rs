@@ -9,7 +9,10 @@
 //! the objects below it (`command` covers `command.kick`), and a deny beats any allow.
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::{Arc, RwLock},
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 /// One store for the server, its console and every resource.
@@ -32,13 +35,38 @@ pub struct Ace {
     pub allow: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Permissions {
     aces: BTreeSet<Ace>,
     /// child → its parents (`add_principal child parent`).
     parents: BTreeMap<String, BTreeSet<String>>,
     /// The portal account that holds the license: always in `group.admin`.
     owner: Option<String>,
+    /// Taken anew from [`REVISIONS`] when the permissions are made and at every change: what
+    /// was read from them is current while it is the same ([`Permissions::revision`]).
+    revision: u64,
+}
+
+/// The source of every [`Permissions::revision`]: never the same number twice in a process,
+/// so permissions put in place of others never repeat a revision already handed out.
+static REVISIONS: AtomicU64 = AtomicU64::new(0);
+
+/// A revision no permissions had before.
+fn next_revision() -> u64 {
+    REVISIONS.fetch_add(1, Ordering::Relaxed)
+}
+
+/// What the permissions hold; not their revision, a number of the process and not of their
+/// content.
+impl std::fmt::Debug for Permissions {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Permissions")
+            .field("aces", &self.aces)
+            .field("parents", &self.parents)
+            .field("owner", &self.owner)
+            .finish()
+    }
 }
 
 impl Default for Permissions {
@@ -48,6 +76,7 @@ impl Default for Permissions {
             aces: BTreeSet::new(),
             parents: BTreeMap::new(),
             owner: None,
+            revision: next_revision(),
         };
         permissions.aces.insert(Ace {
             principal: ADMINS.into(),
@@ -187,6 +216,12 @@ impl Change {
 impl Permissions {
     /// Applies a change; what it did, in words, or why it did nothing.
     pub fn apply(&mut self, change: &Change) -> Result<String, String> {
+        self.revision = next_revision();
+        self.change(change)
+    }
+
+    /// [`Permissions::apply`] but the revision.
+    fn change(&mut self, change: &Change) -> Result<String, String> {
         match change {
             Change::AddAce(ace) => {
                 if self.aces.len() >= MAX_ENTRIES {
@@ -266,7 +301,15 @@ impl Permissions {
 
     /// The server's owner, always an admin (from the license).
     pub fn set_owner(&mut self, account: Option<String>) {
+        self.revision = next_revision();
         self.owner = account;
+    }
+
+    /// Changes at every change to the ACEs, the principals' links or the owner (an attempt
+    /// that changed nothing may change it too): a membership read from the permissions is
+    /// current while their revision is the same.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn owner(&self) -> Option<&str> {
@@ -425,6 +468,30 @@ mod tests {
         permissions.set_owner(Some("owner-1".into()));
         assert!(permissions.member(&owner, ADMINS));
         assert!(permissions.allowed(&owner, "command.kick"));
+    }
+
+    /// What a list made from the permissions is checked by: every change, and every value put
+    /// in place of another, shows a revision not seen before.
+    #[test]
+    fn every_change_and_every_new_value_has_a_revision_of_its_own() {
+        let mut permissions = Permissions::default();
+        let mut seen = BTreeSet::from([permissions.revision()]);
+        apply(&mut permissions, "add_principal player.3 group.admin").unwrap();
+        assert!(seen.insert(permissions.revision()), "a principal added");
+        apply(&mut permissions, "remove_principal player.3 group.admin").unwrap();
+        assert!(seen.insert(permissions.revision()), "a principal removed");
+        apply(&mut permissions, "add_ace group.admin command.quit deny").unwrap();
+        assert!(seen.insert(permissions.revision()), "an ACE added");
+        permissions.set_owner(Some("owner-1".into()));
+        assert!(seen.insert(permissions.revision()), "the owner set");
+        let replacement = Permissions::default();
+        assert!(seen.insert(replacement.revision()), "permissions made anew");
+        let copy = permissions.clone();
+        assert_eq!(
+            copy.revision(),
+            permissions.revision(),
+            "a copy is the same"
+        );
     }
 
     #[test]

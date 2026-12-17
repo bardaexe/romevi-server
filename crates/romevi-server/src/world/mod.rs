@@ -55,6 +55,10 @@ pub(crate) struct World<L> {
     /// Goes up at every change to the roster or to who holds a seat: sent in `STATE` and in
     /// every view's header.
     pub(crate) revision: u64,
+    /// Goes up at every change to a player's pose or to the health and death their seat keeps
+    /// (`Seat::standing`): with `revision` and the permissions' own, what tells the script host
+    /// its list of players is still current.
+    pub(crate) pose_revision: u64,
     /// The resources' fight rules.
     pub(crate) fight_rules: fights::Rules,
     /// The blast referee's book: fires, burns, claims and the resources' blast rules.
@@ -82,6 +86,7 @@ impl<L> World<L> {
             next_player: 1,
             next_connection: 1,
             revision: 0,
+            pose_revision: 0,
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),

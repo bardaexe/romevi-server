@@ -5,10 +5,11 @@
 //! world's side of each turn around them.
 
 use super::api::bucket;
-use super::exchange::{apply, publish, script_players, synchronize_connections};
+use super::exchange::{PlayerList, apply, publish, synchronize_connections};
 use super::service::Request;
 use super::{hooks, host};
 use crate::app::Hub;
+use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
 use std::{
     sync::{Weak, mpsc},
@@ -31,6 +32,7 @@ const MAX_REQUESTS: usize = 32;
 pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Receiver<Request>) {
     let started = Instant::now();
     let mut entity_hooks = hooks::EntityHooks::default();
+    let mut list = PlayerList::default();
     let mut published: Option<Instant> = None;
     let mut console_ran = false;
     loop {
@@ -43,12 +45,11 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
             published = Some(Instant::now());
             console_ran = false;
         }
-        let players = {
-            let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let players = server.world(|lobby| {
             lobby.expire(Instant::now());
-            script_players(&server, &lobby)
-        };
-        host.players(players);
+            list.changed(&server, lobby)
+        });
+        tell_players(&mut host, players);
         synchronize_connections(&server, &mut host);
         server.close_idle_buckets(Instant::now());
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
@@ -76,22 +77,47 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
                 Err(_) => break,
             }
         }
-        for request in batch {
-            // A JOIN or RESUME may have happened while the thread waited.
-            let players = {
-                let lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                script_players(&server, &lobby)
-            };
-            host.players(players);
-            synchronize_connections(&server, &mut host);
-            if handle(&server, &mut host, &mut entity_hooks, request) {
-                console_ran = true;
-            }
-            apply(&server, &mut host);
+        if serve(&server, &mut host, (&mut entity_hooks, &mut list), batch) {
+            console_ran = true;
         }
         host.ui_maintain(Instant::now());
         apply(&server, &mut host);
     }
+}
+
+/// Tell the host the players, when they changed.
+fn tell_players(host: &mut host::Host, players: Option<Vec<ScriptPlayer>>) {
+    if let Some(players) = players {
+        host.players(players);
+    }
+}
+
+/// A turn's requests, one by one; true when one was a console line. The players are read once
+/// for them all (a JOIN or RESUME may have happened while the thread waited), and again only
+/// after a request whose resources changed the world.
+pub(super) fn serve(
+    server: &Hub,
+    host: &mut host::Host,
+    (entity_hooks, list): (&mut hooks::EntityHooks, &mut PlayerList),
+    batch: Vec<Request>,
+) -> bool {
+    let mut console_ran = false;
+    let mut current = false;
+    for request in batch {
+        if !current {
+            tell_players(host, server.world(|lobby| list.changed(server, lobby)));
+            current = true;
+        }
+        synchronize_connections(server, host);
+        if handle(server, host, entity_hooks, request) {
+            console_ran = true;
+        }
+        if apply(server, host) {
+            // Its actions may have moved, hurt or removed a player.
+            current = false;
+        }
+    }
+    console_ran
 }
 
 /// One request of the service; true when it was a console line (the console's catalog is
@@ -224,7 +250,7 @@ fn run_console(host: &mut host::Host, line: &str) {
 
 /// Whether `connection` holds player `id`'s seat, and the seat has not left.
 fn seated(server: &Hub, id: u64, connection: u64) -> bool {
-    server.lobby.lock().is_ok_and(|lobby| {
+    server.world(|lobby| {
         lobby
             .seats
             .get(&PlayerId::new(id))

@@ -97,6 +97,7 @@ impl<L: Sight> World<L> {
             .standing
             .set(health, now)
             .ok_or("dead (player:Spawn brings them back), or not a number")?;
+        self.pose_revision += 1;
         let watchers = self.watchers(id, id);
         let order = Order::Damage(Damage {
             target: id.get(),
@@ -282,6 +283,7 @@ impl<L: Sight> World<L> {
         let (health, killed) =
             seat.standing
                 .harm(amount, Some(PlayerId::new(attacker)), weapon, now);
+        self.pose_revision += 1;
         let watchers = self.watchers(target, claimant);
         let order = Order::Damage(Damage {
             target: target.get(),

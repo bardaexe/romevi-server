@@ -4,9 +4,10 @@
 //! The players as the server last told the runtime.
 
 use super::*;
+use std::sync::Arc;
 
 /// A player as the server lists them for scripts.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ScriptPlayer {
     /// Their id in the session.
     pub id: u64,
@@ -42,14 +43,20 @@ impl Runtime {
     /// The players who are here, for every running resource and those that start later. A
     /// player who left takes the presence resources set for them along.
     pub fn set_players(&self, players: &[ScriptPlayer]) {
+        self.share_players(Arc::from(players));
+    }
+
+    /// [`Runtime::set_players`] with a list made once: the runtime and every resource keep
+    /// the same one, none a copy.
+    pub fn share_players(&self, players: Arc<[ScriptPlayer]>) {
         if let Ok(mut kept) = self.players.lock() {
-            *kept = players.to_vec();
+            *kept = Arc::clone(&players);
         }
         for resource in self.resources.values() {
             let Ok(mut state) = resource.state.lock() else {
                 continue;
             };
-            state.players = players.to_vec();
+            state.players = Arc::clone(&players);
             state.presence.retain(|target, _| {
                 *target == crate::presence::EVERYONE
                     || players
