@@ -12,10 +12,9 @@ autobins = false
 name = "romevi-server"
 path = "src/bin/romevi-server/main.rs"
 
-# This crate is to leave for a private repository before the client is published, so nothing
-# on the client's side may depend on it. It takes romevi-session only for the wire format and
-# for the server's QUIC stream as a wire (romevi-link), whose client connection its own tests
-# drive.
+# The server decides every rule, so the dependency goes one way only: nothing on the client's
+# side may depend on this crate. It takes romevi-session only for the wire format and for the
+# server's QUIC stream as a wire (romevi-link), whose client connection its own tests drive.
 [dependencies]
 anyhow.workspace = true
 thiserror.workspace = true

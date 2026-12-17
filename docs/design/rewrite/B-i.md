@@ -68,7 +68,7 @@ succeed and `git diff Cargo.lock` is empty.
 |---|---|
 | `[package]` | `name = "romevi-server"`; a one-line `description` in the writer's words: the dedicated free-roam multiplayer server, which decides every rule; `version`, `edition`, `rust-version` and `publish` from the workspace; `license = "LicenseRef-ROMEVI-1.0"` (the owner's line 7); `autobins = false` |
 | `[[bin]]` | one binary: `name = "romevi-server"`, `path = "src/bin/romevi-server.rs"` |
-| a comment (writer's words) | this crate is to move to a private repository before the client is published; nothing in the client may depend on it; it uses `romevi-session` only for the wire format and for the client connection its tests drive |
+| a comment (writer's words) | the server decides every rule, so nothing in the client may depend on this crate; it uses `romevi-session` only for the wire format and for the client connection its tests drive |
 | `[lints]` | `workspace = true` |
 
 `[dependencies]` (all are used by the crate's code today; requirements and features exactly so):
