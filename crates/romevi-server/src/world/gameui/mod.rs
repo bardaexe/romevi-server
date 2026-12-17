@@ -35,7 +35,7 @@ use crate::config::{Setting, Takes, Value};
 
 pub(crate) use interactions::Spec;
 pub(crate) use menus::Anchor;
-pub(crate) use registry::{DIALOG_ANSWERED, Refused, Registry};
+pub(crate) use registry::{Refused, Registry};
 pub(crate) use view::{EntityView, PlayerView, View};
 
 /// How often the host runs [`Registry::maintain`].

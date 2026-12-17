@@ -36,7 +36,14 @@ doesn't need to simulate everything to run. It just needs to manage."
 Since protocol 17 every channel in this document runs on one QUIC connection a game, on the
 server's UDP port: the request/answer connection and the push stream are its streams, the UDP
 lane is its datagrams (TLS authenticates them; no MAC of our own), and the TCP fallback for
-movement is gone. Where the text below says TCP, read a QUIC stream.
+movement is gone. Where the text below says TCP, read a QUIC stream. Since protocol 19 the
+server's orders to a game are typed packets (`ToClient::Order`, `romevi-session/src/order/`) in
+the push stream's `DATA` frames, and the answer to a spawn is the packet `spawned` (`PUSH`); the
+`EVENTS` and `EVENT` frames are gone. Each order is named after the event that carried it before:
+`romevi:spawn` is the order `spawn`, `romevi:world` the order `world`, and so on; the answer to
+proposed street entities is `streetAnswer` (was `romevi:street`), and their looks `appearances`
+(was `romevi:appearance`). The resources' events (`romevi:playerDamaged`...) are not orders: the
+server hands them to the hooks, and they stay.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
@@ -210,7 +217,7 @@ server removes it for all. Map props (lamp posts, fences) are not shared.
 
 ### 3.9 Clock and weather
 
-The game applies `romevi:world`, which already arrives, and holds its clock and weather to the
+The game applies the order `world`, which already arrives, and holds its clock and weather to the
 server's. Resources get calls to set the time, its speed and the weather.
 
 ### 3.10 Saving across restarts
@@ -342,8 +349,8 @@ Phase 3, also protocol 15: a game claims what exploded, was launched or caught f
 (`blast.explosion`, `blast.projectile`, `blast.fire`; `romevi-session/src/blast.rs`); the
 server checks basic sanity and the resources' rules (`SetExplosionAllowed`,
 `SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`), orders
-the other games in range to show it (`romevi:explosion` within 400 m, `romevi:projectile` near
-the path, `romevi:fire` within 250 m), and computes the damage from distance with its table by
+the other games in range to show it (the orders `explosion` within 400 m, `projectile` near
+the path, `fire` within 250 m), and computes the damage from distance with its table by
 explosion type (`romevi-server/src/world/blasts/kinds.rs`), judged at the claimer's time within the
 rewind window. Fires are kept 20 s and burn a player who comes near for 6 s. Damage goes as
 phase 1's orders with a `cause`; resources hear `romevi:explosion`, `romevi:projectile`,
@@ -388,7 +395,7 @@ peds it simulates, `fight.shot` with `shooter`) go through phase 1's `judge`, ge
 `Fighter { id, dead, history, position }`, the ped's history kept at the server's clock from its
 reports (`world/peds/`). Tasks are the resource's; the simulating game runs each number once and
 says when it ended (`ped.task`). Relationship groups are a server table pushed to every game
-(`romevi:relationships`). Pickups go through the cancellable decision flow (`Pending::Pickup`,
+(the order `relationships`). Pickups go through the cancellable decision flow (`Pending::Pickup`,
 `world/objects/`): checked, put to resources, checked again, first taker wins, respawned or removed.
 A resource's peds and objects leave when it stops; limits per resource are convars. In the game
 (`world/peds/`, `world/objects/`): copies, tasks, reports, the hooks' policy extended with the peds this
@@ -410,9 +417,9 @@ server and the game): no game network layer was usable (section 4), so the stree
 entities like the rest, and the population is the games' own, at the owner's density. The server
 gives out the map's 128 m cells: each cell within 160 m of a player in the world has one
 populator, the nearest when given, kept within 240 m; games are told their cells
-(`romevi:streets`). A game proposes what its population made in its cells (`street.propose`,
+(the order `streets`). A game proposes what its population made in its cells (`street.propose`,
 32 at most, a car with its driver) and deletes what it made in others'; the server accepts
-(`romevi:street`) unless it is not the game's cell (`Refusal::NotYours`, 11), a double within
+(the order `streetAnswer`) unless it is not the game's cell (`Refusal::NotYours`, 11), a double within
 2 m (`Refusal::Duplicate`, 12), out of reach or over the limits: per cell (`street_cell_peds` 12,
 `street_cell_vehicles` 8, scaled by the population convars), per game (`street_player_peds` 48,
 `street_player_vehicles` 32, counted over what it simulates) and 2048 in all. They are

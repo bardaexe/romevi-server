@@ -70,10 +70,10 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
         .unwrap();
     let until = Instant::now() + WAIT;
     loop {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && events
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && crate::heard::orders(packets)
                 .iter()
-                .any(|event| event.name == world::fights::DAMAGE)
+                .any(|event| event.name == romevi_session::order::DAMAGE)
         {
             break;
         }
@@ -440,10 +440,15 @@ fn waits(
             .unwrap();
         loop {
             match pushed.wait(WAIT) {
-                Some(Pushed::Events(events))
-                    if events
-                        .iter()
-                        .any(|event| event.name == world::fights::DAMAGE) =>
+                Some(Pushed::Packets(packets))
+                    if packets.iter().any(|packet| {
+                        matches!(
+                            packet,
+                            romevi_session::packet::ToClient::Order(romevi_session::Order::Damage(
+                                _
+                            ))
+                        )
+                    }) =>
                 {
                     break;
                 }
@@ -556,14 +561,14 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
     assert!(control.read().unwrap().starts_with("STATE "));
     // Another version, or more after the version, is refused.
     for (line, answer) in [
-        ("FILES 16", "ERROR version"),
-        ("FILES 18 x", "ERROR bad-frame"),
+        ("FILES 16".to_owned(), "ERROR version"),
+        (format!("FILES {VERSION} x"), "ERROR bad-frame"),
     ] {
         let mut wire = Wire::over(romevi_link::Stream::from(
             quic.open_bi(Some(Instant::now() + WAIT)).unwrap(),
         ))
         .unwrap();
-        wire.write(line).unwrap();
+        wire.write(&line).unwrap();
         assert_eq!(wire.read().unwrap(), answer);
     }
 

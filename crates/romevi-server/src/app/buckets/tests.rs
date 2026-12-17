@@ -126,7 +126,7 @@ fn every_game_is_told_what_exists_and_again_when_the_owner_changes_it() {
     let game = Game::join(&server, "alice", 0.0);
     let stream = game.connection.listen().unwrap();
     // Beside `romevi:world`: the defaults.
-    let features = next(&stream, "romevi:features", any);
+    let features = next(&stream, "features", any);
     let parsed = romevi_session::features::Features::parse(&features).unwrap();
     assert!(parsed.map_revealed && !parsed.map_idle_entry);
     assert!(parsed.place("gun_shops") && parsed.place("atms"));
@@ -138,9 +138,7 @@ fn every_game_is_told_what_exists_and_again_when_the_owner_changes_it() {
         .write()
         .unwrap()
         .insert("gun_shops".into(), "off".into());
-    let changed = next(&stream, "romevi:features", |f| {
-        f["places"]["gun_shops"] == false
-    });
+    let changed = next(&stream, "features", |f| f["places"]["gun_shops"] == false);
     assert_eq!(changed["places"]["banks"], true);
     assert_eq!(changed["mapRevealed"], true);
 }
@@ -218,8 +216,8 @@ impl Game {
 fn next(stream: &romevi_link::Listener, name: &str, wanted: impl Fn(&Value) -> bool) -> Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = crate::heard::orders(packets)
                 .into_iter()
                 .find(|event| event.name == name && wanted(&event.args[0]))
         {
@@ -247,7 +245,7 @@ fn a_player_in_another_bucket_is_in_another_world() {
         b.connection.listen().unwrap(),
     );
     // Bucket 0: the server's weather, no bucket named; they see each other.
-    let world = next(&b_stream, "romevi:world", any);
+    let world = next(&b_stream, "world", any);
     assert_eq!(world["weather"], 7);
     assert!(world.get("bucket").is_none() && world.get("frozen").is_none());
     assert!(a.sees().0.contains(&b_id));
@@ -258,7 +256,7 @@ fn a_player_in_another_bucket_is_in_another_world() {
         !shared.set_player_bucket(PlayerId::new(999), 5),
         "no such player"
     );
-    let world = next(&b_stream, "romevi:world", |w| w["bucket"] == 5);
+    let world = next(&b_stream, "world", |w| w["bucket"] == 5);
     assert_eq!(world["weather"], 7);
     assert_eq!(shared.player_bucket(b_id), Some(5));
     assert_eq!(shared.players_in_bucket(5), [b_id]);
@@ -271,12 +269,12 @@ fn a_player_in_another_bucket_is_in_another_world() {
     // Relaxed lockdown: no car of his own.
     shared.set_bucket_lockdown(5, Lockdown::Relaxed);
     b.propose(1);
-    let answer = next(&b_stream, "romevi:proposal", any);
+    let answer = next(&b_stream, "proposal", any);
     assert_eq!(answer["code"], Refusal::Resource as u32);
     shared.set_bucket_lockdown(5, Lockdown::Inactive);
     // A car he brings in is in his bucket: only he sees it, and Alice may not sit in it.
     b.propose(2);
-    let answer = next(&b_stream, "romevi:proposal", any);
+    let answer = next(&b_stream, "proposal", any);
     assert_eq!(answer["code"], 0);
     let car = EntityId::new(answer["entity"].as_u64().unwrap()).unwrap();
     assert_eq!(shared.entity_bucket(car), Some(5));
@@ -288,7 +286,7 @@ fn a_player_in_another_bucket_is_in_another_world() {
             seat: 0,
         })
         .unwrap();
-    let seat = next(&a_stream, "romevi:seat", any);
+    let seat = next(&a_stream, "seat", any);
     assert_eq!(seat["granted"], false);
     assert_eq!(seat["code"], Refusal::Unknown as u32);
     // A resource's car in bucket 0 is Alice's world's; moved to bucket 5, Bob's.
@@ -301,15 +299,15 @@ fn a_player_in_another_bucket_is_in_another_world() {
 
     // Bucket 5's own time, weather and population, sent to Bob's game at once.
     shared.set_bucket_weather(5, 3).unwrap();
-    let world = next(&b_stream, "romevi:world", |w| w["weather"] == 3);
+    let world = next(&b_stream, "world", |w| w["weather"] == 3);
     assert_eq!(world["bucket"], 5);
     shared.set_bucket_time(5, 3600).unwrap();
     shared.freeze_bucket_time(5, true).unwrap();
-    let world = next(&b_stream, "romevi:world", |w| w["frozen"] == true);
+    let world = next(&b_stream, "world", |w| w["frozen"] == true);
     assert!((3600..3700).contains(&world["seconds"].as_u64().unwrap()));
     assert_eq!(shared.bucket_sky(5).weather, 3);
     shared.set_bucket_population(5, false);
-    let world = next(&b_stream, "romevi:world", |w| w["crowd"] == 0.0);
+    let world = next(&b_stream, "world", |w| w["crowd"] == 0.0);
     assert_eq!(world["traffic"], 0.0);
     // Bucket 0's follow the server's.
     assert!(shared.set_bucket_time(0, 0).is_err());
@@ -319,10 +317,10 @@ fn a_player_in_another_bucket_is_in_another_world() {
 
     // Deleted: Bob is back in bucket 0 out of the car, which leaves the world with the other.
     assert_eq!(shared.delete_bucket(5), Ok(true));
-    let order = next(&b_stream, "romevi:seatOrder", any);
+    let order = next(&b_stream, "seatOrder", any);
     assert_eq!(order["entity"], car.get());
     assert_eq!(order["seat"], Value::Null);
-    let world = next(&b_stream, "romevi:world", |w| w.get("bucket").is_none());
+    let world = next(&b_stream, "world", |w| w.get("bucket").is_none());
     assert_eq!(world["weather"], 7);
     assert_eq!(shared.player_bucket(b_id), Some(0));
     assert!(shared.vehicles().is_empty());

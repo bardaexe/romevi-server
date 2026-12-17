@@ -36,7 +36,10 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
         host.outgoing();
         let mut heard = host.queues[&id]
             .iter()
-            .map(|event| (event.name.clone(), event.args.first().cloned()))
+            .map(|order| {
+                let event = crate::heard::as_event(order);
+                (event.name, event.args.first().cloned())
+            })
             .collect::<Vec<_>>();
         heard.extend(
             seen_named(host)
@@ -98,7 +101,10 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
     };
     let events = |host: &mut Host| {
         host.outgoing();
-        let mut names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
+        let mut names: Vec<_> = host.queues[&1]
+            .iter()
+            .map(|order| order.name().to_owned())
+            .collect();
         host.queues.get_mut(&1).unwrap().clear();
         names.extend(seen_named(host).into_iter().map(|(name, _)| name));
         names
@@ -276,7 +282,10 @@ fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
         // The command leaves the script on one pass and its effects on the next.
         host.outgoing();
         host.outgoing();
-        let mut names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
+        let mut names: Vec<_> = host.queues[&1]
+            .iter()
+            .map(|order| order.name().to_owned())
+            .collect();
         host.queues.get_mut(&1).unwrap().clear();
         names.extend(seen_named(host).into_iter().map(|(name, _)| name));
         names

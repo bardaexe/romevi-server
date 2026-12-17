@@ -239,8 +239,17 @@ the test's own write switch), and the commit message says why.
   (`world/settings.rs` for the world's parts; `app/registry.rs` names each module's list). The
   reader, the console, `Server.GetSetting`, the reference and the docs follow.
 - **A console command**: one entry in the table of its group under `console/commands/`.
-- **An order from the server to a game**: one variant of the order enum in `romevi-session`; both
-  sides match on it.
+- **An order from the server to a game**: one variant of `romevi_session::Order`
+  (`romevi-session/src/order/mod.rs`), its body a typed struct in `order/bodies.rs` and its name
+  a camelCase constant beside the others (the variant's serde tag). It travels as the packet
+  `ToClient::Order` in the push stream's `DATA` frames (protocol 19); nothing builds it by name.
+  The server builds the variant where the rule decides (`world/`, the script host's queues) and
+  hands it to `Outgoing::Packets`; the game reads it in the feature's `orders.rs` with one `match`
+  arm (`read(&Order) -> Option<...>`), and every other feature ignores it. Add a sample to
+  `order/tests.rs` (`VARIANTS` counts them, and the round trip covers each) and one to
+  `tests/wire_pins.rs` (`ROMEVI_PIN_WRITE=1` rewrites `pins/wire.txt`, said in the commit). A new
+  order changes the wire: raise `romevi_session::VERSION`. A game's answer is a `ToServer` packet
+  (the answer to a spawn is `ToServer::Spawned`), not an order.
 
 ## Commits
 
@@ -574,8 +583,8 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/datagrams.rs`, `src/datagrams/tests.rs` | `src/net/datagrams.rs`, `src/net/datagrams/tests.rs` |
 | `romevi-server/src/discovery.rs` (`romevi_server::discovery`, which named no item: the `Server` and `Hub` methods stay as they are) | `src/net/discovery.rs` |
 | `romevi-server/src/voice.rs`, `src/voice/relay.rs`, `src/voice/relay/tests.rs`, `src/voice/stream_tests.rs` | `src/net/voice.rs`, `src/net/voice/...` |
-| `romevi-api/src/facts.rs`: `event_names`, `literals`, `without_tests`, `source` (event names scanned out of every `.rs` of the server and the runtime) | `romevi_server::reference::events` (the world's `world::EVENTS` and the script host's `resources::EVENTS`, lists of the constants) and `romevi_script::reference::EVENTS`; a test in `src/reference.rs` scans the server's source so a name written by hand cannot be left out |
-| `romevi-api`: `romevi_script::surface::{ClassRecord, Global, in_game, in_game_records, baseline_server, baseline_game}`, `romevi_script::manifest::KEYS` | `romevi_script::reference` (`MANIFEST_KEYS`, `EVENTS`, and the probes re-exported) |
+| `romevi-api/src/facts.rs`: `event_names`, `literals`, `without_tests`, `source` (event names scanned out of every `.rs` of the server and the runtime) | removed in protocol 19: the reference has no events (schema 3). The lists that replaced the scan for a while (`romevi_server::reference::events`, `world::EVENTS`, `resources::EVENTS`, `romevi_script::reference::EVENTS`) and the scan's test went with them; the in-game built-ins stay in `romevi_script::ingame::BUILT_IN` |
+| `romevi-api`: `romevi_script::surface::{ClassRecord, Global, in_game, in_game_records, baseline_server, baseline_game}`, `romevi_script::manifest::KEYS` | `romevi_script::reference` (`MANIFEST_KEYS` and the probes re-exported; `EVENTS` gone in protocol 19) |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |
@@ -724,7 +733,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-api/src/build.rs` (`id_kinds`) | `romevi-api/src/build/ids.rs` |
 | `romevi-api/src/build.rs` (`assemble`, `surface`) | `romevi-api/src/build/assemble.rs` |
 | `romevi-api/src/build.rs` (`command_params`, `directive_params`, `directive_usage`, `commands`, `directive_default`) | `romevi-api/src/build/commands.rs` |
-| `romevi-api/src/build.rs` (`events`) | `romevi-api/src/build/events.rs` |
+| `romevi-api/src/build.rs` (`events`) | removed in protocol 19, with `model::Event`, `docs::{Event, NotEvent}` and the id kind `event` |
 | `romevi-api/src/build.rs` (`settings`, `permissions`, `takes_text`) | `romevi-api/src/build/settings.rs` |
 | `romevi-api/src/build.rs` (`manifest`) | `romevi-api/src/build/manifest.rs` |
 | `romevi-api/src/build.rs` (tests) | `romevi-api/src/build/tests.rs` |
@@ -741,3 +750,12 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/frame/schedule.rs` (the vehicles filtered and cloned for `world::vehicles::tick`) | `world::vehicles::tick` takes every shared entity and reads the vehicles in place (`vehicles_of`) |
 | `romevi-client/src/world/registry.rs` (`stand_ins`, `kept_cars`, `stand_ins_making`, `peds_making`, `vehicles_making`, read by the hits and the streets) | `registry::read_in_place` (`Copies::{vehicles, peds, stand_ins, kept_cars, making}`: one lock, no list); the old builders stay test-only |
 | `romevi-natives`: the table parsed on its first use | `romevi_natives::load`, called last at the client's attach on its own thread |
+| `romevi-client/src/world/spawn/orders.rs` (`SPAWN`, `SPAWNED`, `TELEPORT`, `GIVE_WEAPON`, `ARMOUR`), `combat/fight.rs` (`DAMAGE`, `REFUSED`), `combat/blasts/orders.rs` (`EXPLOSION`, `PROJECTILE`, `FIRE`, `REFUSED`, `vec3`), `world/vehicles/orders.rs` (`PROPOSAL`, `SEAT`, `SEAT_ORDER`), `world/peds/orders.rs` (`RELATIONSHIPS`, `read_relations`), `world/objects/orders.rs` (`PICKUP`), `world/streets/orders.rs` (`STREETS`, `ANSWER`, `APPEARANCE`) | `romevi_session::order` (the names; protocol 19 renames `ANSWER` to `STREET_ANSWER` "streetAnswer" and `APPEARANCE` to `APPEARANCES` "appearances") and `romevi_session::Order`'s typed bodies; each feature's `read` takes `&Order` |
+| `romevi-client`: `orders(&[Event])`, `features(&[Event])`, `answers() -> Vec<Event>`, `platform::{shared_world, features}::receive(&[Event])` | the same functions over `&[Order]`; `answers() -> Vec<order::Spawned>`, each sent as `ToServer::Spawned` |
+| `romevi-server/src/resources/entry.rs`, `host/` (`SPAWN`, `SPAWNED`, `TELEPORT`, `token`, `enqueue(id, Event)`, `send() -> Option<Event>`), `api/player.rs` (`GIVE_WEAPON`, `ARMOUR`) | `romevi_session::order`; `enqueue(id, Order)`, `send() -> Option<Order>`, `Prepared::token()` |
+| `romevi-server/src/world/`: `fights::{DAMAGE, REFUSED}`, `blasts::REFUSED`, `objects::PICKUP`, `peds::RELATIONSHIPS`, `features::EVENT`, `Features::event`, `Decisions::order(to, &Event)`, `Service::{event, event_in}` | `romevi_session::order` and the `Order` variants (`Features::order`, `Relations::order`, `Decisions::order(to, &Order)`, `Service::{order, order_in}`) |
+| `romevi-server/src/world/decisions.rs` (`Outgoing::Events(Vec<String>)`) | `Outgoing::Packets(Vec<u8>)`: every order is a `ToClient::Order` line |
+| `romevi-server/src/resources/host/mod.rs` (`EVENTS`, the host's `events` count), `host/frames.rs` (the `EVENT` frame, `event_frame`), `Host::frame(source, frame)` | `Host::spawned(source, &Spawned)` from `ToServer::Spawned` (`host/packets.rs`), the count `answers`; `Host::frame(frame)` |
+| `romevi_session::resource::{MAX_EVENTS_PER_SECOND, Event::{token, parse, request, from_request}}`, `push::MAX_EVENTS`, `Pushed::Events`, `shared_world::WORLD`, `features::EVENT` | `resource::MAX_ANSWERS_PER_SECOND` (answers to spawns); the rest is gone: orders come as `Pushed::Packets` holding `ToClient::Order`, and `Order::name()` names one |
+| `romevi_link::Connection::send_event` | `Connection::push(&ToServer::Spawned(..))` |
+| `crates/romevi-server/src/events.api.toml`, `events.examples.toml` | removed; what only they said of the hooks' payloads is in the classes' `*.api.toml` (`Vehicle.OnProposed`, `Vehicle.OnEntering`, `PlayerHit.bone`, `PlayerDeath.killer`) |

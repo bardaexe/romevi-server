@@ -41,13 +41,14 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-One QUIC connection to the server's UDP port carries a session (protocol 18; the messages in
+One QUIC connection to the server's UDP port carries a session (protocol 19; the messages in
 `romevi-session`, the connection in `romevi-link/src/connection/`, over `romevi-quic`). It is encrypted, and the game checks the
 server's certificate against the key the launcher gave before anything is sent. Its streams and
 datagrams:
 
 - **The control stream.** The session thread asks and the server answers: `JOIN` or `RESUME`,
-  then the roster (`POLL`), the list of running resources, the framework's events and packets.
+  then the roster (`POLL`), the list of running resources, and packets (`PUSH`), the answer to a
+  spawn among them.
 - **The files stream** (`FILES`, opened by the `romevi-files` thread). The pages' files (`UI`
   for a page's index, `BLOB` for a piece of a file, at most 256 KiB), one request at a time.
   Both ends send its bytes after those of every other stream, so a page being downloaded never
@@ -56,10 +57,10 @@ datagrams:
   the players near them (a view, in up to nine datagrams, see [Other players](#other-players)).
   A lost one is not sent again: the next sync and view replace it.
 - **The push stream** (`LISTEN`, opened right after the join and again after the seat is taken
-  back). The server sends the player what it has for it the moment it has it: the framework's
-  events (`EVENTS`) and packets (`DATA`). Between two synchronisations the session thread waits
+  back). The server sends the player what it has for it the moment it has it: packets (`DATA`),
+  its typed orders (`romevi-session/src/order/`) among them. Between two synchronisations the session thread waits
   on that stream instead of sleeping, so an order or a page message is handled as soon as it
-  arrives, not at the next poll. On a local server a server event reaches the game in about
+  arrives, not at the next poll. On a local server an order reaches the game in about
   0.3 ms; the frame tick then acts on it at its next frame.
 - **Voice**, when the server has it, on a stream of its own.
 
@@ -119,9 +120,9 @@ rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
 ## Orders for the player
 
 `player:Spawn(position, heading)` and `player:SetPosition(position)` on the server reach the game
-as the events `romevi:spawn` (a place, a heading and a one-time token) and `romevi:teleport`
+as the orders `spawn` (a place, a heading and a one-time token) and `teleport`
 (`romevi-client/src/world/spawn/`). The frame tick puts the player's ped there with the game's
-natives; for a spawn the session thread then answers `romevi:spawned` with the token, and only
+natives; for a spawn the session thread then answers with the packet `spawned` and the token, and only
 then does the server show the player. An order that arrives before the player has a ped waits
 for the next frame.
 
@@ -217,16 +218,16 @@ and which game simulates each; the games simulate and show (`romevi-server/src/w
   one.
 - **Bringing a car in.** At the wheel of a car that is not shared (one from traffic), the game
   proposes it (`vehicle.propose`: model, state, the driver's seat). The server, and the
-  resources through their `Vehicle.OnProposed` hook, decide; `romevi:proposal`
+  resources through their `Vehicle.OnProposed` hook, decide; the order `proposal`
   `{reference, entity, code}` answers. Accepted, the car itself becomes the shared vehicle
   (this game simulates it); refused, it stays the player's own, is not proposed again, and the
   others see it as before shared vehicles (a private copy each).
 - **Seats.** Getting into a shared vehicle, or moving to another seat, is asked
-  (`vehicle.seat`); `romevi:seat` `{entity, seat, granted, code}` answers. Refused, the player
+  (`vehicle.seat`); the order `seat` `{entity, seat, granted, code}` answers. Refused, the player
   is stopped (`CLEAR_PED_TASKS`) or taken out (`TASK_LEAVE_VEHICLE`). Out of the vehicle the
   server still seats them in for half a second, the game says so (`vehicle.leave`); the server
   also gives the seat up on its own when the player's state shows them in no vehicle for a
-  second (after 5 seconds of grace from the grant). `romevi:seatOrder` `{entity, seat}`, sent
+  second (after 5 seconds of grace from the grant). The order `seatOrder` `{entity, seat}`, sent
   when a resource calls `player:PutInVehicle(vehicle, seat)` or `player:LeaveVehicle()`, puts the
   player in that seat, or out when `seat` is null.
 - **Natives.** A resource's native call (`player.Native.<Domain>.<NAME>(...)`) may name a shared
@@ -272,12 +273,12 @@ in the door system).
   velocity, health and death. Weapon (given with the game's give task,
   `VI_GIVE_ITEM_TO_PED_ASYNC` through `romevi-game/src/entities/spawn/`, then
   `SET_CURRENT_PED_WEAPON`), group (`SET_PED_RELATIONSHIP_GROUP_HASH`), maximum health and
-  freezing are applied to every copy; the server's relationship table (`romevi:relationships`) with `SET_RELATIONSHIP_BETWEEN_GROUPS`.
+  freezing are applied to every copy; the server's relationship table (the order `relationships`) with `SET_RELATIONSHIP_BETWEEN_GROUPS`.
   A ped seated by the server is put in the vehicle's copy (`SET_PED_INTO_VEHICLE`).
 - **Hits.** The hooks' policy knows the peds this game simulates: the local player's damage to
   one, and one's damage to the local player, a stand-in or another shared ped, is blocked and
   claimed (`crate::combat::hits`); a ped's claim goes out as `fight.shot` with `shooter`, from where the
-  ped was. A `romevi:damage` whose target is a ped's id sets that ped's health here, or kills it.
+  ped was. A `damage` order whose target is a ped's id sets that ped's health here, or kills it.
 - **Objects.** A prop's copy is made with the game's object creation (`VI_CREATE_OBJECT_ASYNC`
   through `romevi-game/src/entities/spawn/`, as stand-ins are); a physical one this game simulates is
   reported, the others are put where the views have them. A door is the door system's: views
@@ -287,7 +288,7 @@ in the door system).
   be the game's own hash for a map door, `_GET_DOOR_FROM_HASH`; see
   [NATIVES-TRACED.md](../design/NATIVES-TRACED.md)) and applies its lock with
   `_SET_DOOR_LOCK_STATE`. A pickup in reach (1.5 m, on foot, alive)
-  is claimed (`pickup.take`, again after 2 s without an answer); `romevi:pickup`
+  is claimed (`pickup.take`, again after 2 s without an answer); the order `pickup`
   `{entity, granted, code}` answers; a taken one is hidden (`SET_ENTITY_VISIBLE`,
   `SET_ENTITY_COLLISION`).
 - **Reports.** Vehicles, peds and props this game simulates share a sync's 16 reports; when
@@ -318,7 +319,7 @@ players together see one crowd.
   routing bucket says: each game's population is its own. A routing bucket whose population a
   resource turned off is empty: its games are told so (`empty`), set every density to 0, and
   sweep away what their own population made.
-- **Cells.** The server tells each game the 128 m cells it populates (`romevi:streets`
+- **Cells.** The server tells each game the 128 m cells it populates (the order `streets`
   `{on, empty, size, cells, peds, vehicles}`), whenever they change. Until it does, or with `on`
   false, the game's population is its own.
 - **Finding the population.** Every 250 ms the framework reads the game's vehicle and ped pools
@@ -338,7 +339,7 @@ players together see one crowd.
   with every seat's occupant (`GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS`, `GET_PED_IN_VEHICLE_SEAT`
   per seat, each occupant found in the census), each naming the car's reference and its seat; a
   car someone not of the population sits in is left alone. What is in another game's cell is
-  deleted (its copy stands for it). `romevi:street` `{accepted: [[reference, entity]], refused:
+  deleted (its copy stands for it). The order `streetAnswer` `{accepted: [[reference, entity]], refused:
   [[reference, code]]}` answers: an accepted one becomes the copy of the shared entity once the
   views list it (`vehicles::adopt`, `peds::adopt`, before the frame's copies are made); one
   refused as a double (12), as another game's (11), over the limits (5) or by a resource (4) is
@@ -363,7 +364,7 @@ players together see one crowd.
   it (`Ambient::appearance`): a pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's
   dirt (`GET_VEHICLE_DIRT_LEVEL`). The server keeps what each kind has (dirt 0 to 15). A game
   asks for the appearance of each copy of the streets' own it makes (`street.appearance`, at
-  most 64 ids; `romevi:appearance` `{looks: [[entity, outfit, dirt]]}` answers, for the
+  most 64 ids; the order `appearances` `{looks: [[entity, outfit, dirt]]}` answers, for the
   streets' own of the asker's routing bucket only), and gives it to the copy once
   (`_SET_PRESET_OUTFIT_FOR_PED`, `SET_VEHICLE_DIRT_LEVEL`). By disassembly, the outfit setter
   looks the outfit up and refuses one the game does not know (it returns false and changes
@@ -400,13 +401,13 @@ The server is the referee (`romevi-server/src/world/fights/`, with its `World` m
   server's time of what the game was showing (`Session::shown_at`, from the views). The game
   hooks feed it (`romevi-client/src/combat/hits.rs`, below) when `ROMEVI_GAME_HOOKS` is `1`. The game
   never names an amount.
-- **Orders.** `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}` comes on
+- **Orders.** The order `damage` `{target, attacker, weapon, damage, health, dead, bone}` comes on
   the push stream to the target's game, the attacker's and every game that has the target in
   view. For its own player the DLL sets the ped's health (`SET_ENTITY_HEALTH`, 0 kills); a
   stand-in that dies stops being invincible and is set to 0. A stand-in stays dead while its
-  player's state says dead, and is made again once they are alive. `romevi:refused`
+  player's state says dead, and is made again once they are alive. The order `refused`
   `{target, code}` tells the shooter a hit was not taken.
-- **Respawn** is the server's spawn order (`romevi:spawn`): `RESURRECT_PED` first, then the
+- **Respawn** is the server's spawn order (`spawn`): `RESURRECT_PED` first, then the
   place and heading.
 
 ### Game hooks
@@ -436,7 +437,7 @@ fire unless ordered, but still hit what they run into. The server's orders go th
   which names them in its claims;
 - it turns the local player's shots, and the damage they did to stand-ins, into
   `fight::report`s;
-- each `romevi:damage` order gets a pass, so the damage it causes is let through.
+- each `damage` order gets a pass, so the damage it causes is let through.
 
 All of it was found statically. GAME-HOOKS.md section 7 lists what the game must still confirm.
 
@@ -458,17 +459,17 @@ only with `ROMEVI_GAME_HOOKS=1`):
   claimed (`blast.fire`) unless it is within 10 m and 20 s of a fire or explosion the game
   already had, or near a copy in flight: fire spreads in each game by itself. The game shows
   its own at once.
-- **Orders.** `romevi:explosion` `{kind, at, scale, owner, weapon, projectile}`:
+- **Orders.** The order `explosion` `{kind, at, scale, owner, weapon, projectile}`:
   `ADD_OWNED_EXPLOSION` from the blamed player's stand-in (`ADD_EXPLOSION` without one; scale 0
   when the hooks are off, so it only shows), and the copy of the projectile it detonates goes
   (`_REMOVE_ALL_PROJECTILES_OWNED_BY_PED`, when that thrower has no other copy in flight).
-  `romevi:projectile` `{id, owner, weapon, at, velocity}`: a copy from the thrower's stand-in
+  The order `projectile` `{id, owner, weapon, at, velocity}`: a copy from the thrower's stand-in
   (`SHOOT_SINGLE_BULLET_BETWEEN_COORDS`, no damage); none when the thrower has no stand-in
   here, since a copy without an owner could not be told from a projectile of this game's.
-  `romevi:fire` `{at, owner, player, vehicle, weapon}`: `START_ENTITY_FIRE` on the local
-  player or the stand-in, `START_SCRIPT_FIRE` on the ground. `romevi:blastRefused`
+  The order `fire` `{at, owner, player, vehicle, weapon}`: `START_ENTITY_FIRE` on the local
+  player or the stand-in, `START_SCRIPT_FIRE` on the ground. The order `blastRefused`
   `{claim, code, id}` tells the claimer what was not taken. All of it runs in `hooks::ordered`.
-- **Damage** to players is the server's: it orders it as `romevi:damage` (with `cause`), and
+- **Damage** to players is the server's: it orders it as `damage` (with `cause`), and
   the local player's own explosion and fire damage is withheld (`Policy::withhold_blasts`):
   damage whose weapon is one the game may give explosions and fire (`WEAPON_EXPLOSION`,
   `WEAPON_FIRE`, `WEAPONSPEC_EXPLOSION`, `WEAPONSPEC_FIRE`), or that comes within 90 frames of
@@ -488,7 +489,7 @@ only with `ROMEVI_GAME_HOOKS=1`):
   explosion whose source (or owner) is one claims it (`vehicle`), never as another's chain,
   and a fire on one is claimed on it (`on` `vehicle`). The server takes them only from the
   simulating game; the vehicle's explosion makes it a wreck (resources' `Vehicle.OnDestroyed`
-  hooks run), and its health is that game's word. `romevi:fire` naming a vehicle starts the fire
+  hooks run), and its health is that game's word. A `fire` order naming a vehicle starts the fire
   on this game's copy of it.
 
 Telemetry records the claims as actions (15 a launch, `arg` its speed; 16 an explosion, `arg`
@@ -500,7 +501,7 @@ change to the batch format.
 
 ## The server's world
 
-The server sends `romevi:world` (schema 2, `romevi-session/src/shared_world.rs`) when the push
+The server sends the order `world` (schema 2, `romevi-session/src/shared_world.rs`) when the push
 stream opens, every minute and when its owner changes a setting. Every frame the DLL
 (`romevi-client/src/world/spawn/`):
 
@@ -516,7 +517,7 @@ fault guard; a native that is refused is logged once by name (`... failed in thi
 that faults ends the game like any other (below).
 
 **Routing buckets.** A resource may put the player in another routing bucket (a world of its own
-on the same server: `player:SetBucket(bucket)`). `romevi:world` is then the bucket's: it names it
+on the same server: `player:SetBucket(bucket)`). The order `world` is then the bucket's: it names it
 (`bucket`, absent for 0), its clock and weather (`frozen` when its clock stands still: the DLL
 holds it at `seconds`), and densities of 0 when the bucket has no population. The server sends it
 again at once when the player changes bucket or a resource changes the bucket's settings; a new
@@ -620,7 +621,7 @@ and the server checks each report before a resource hears it.
 What the player does is recorded and sent straight to the portal, never through the game
 server (`romevi-client/src/net/telemetry/`; the format, endpoint and answers are the portal's
 `docs/telemetry.md`). It needs both sides: it is on unless the server's owner sets `telemetry
-off`, which the server tells the game in `romevi:world`, or the player turns it off in the
+off`, which the server tells the game in the order `world`, or the player turns it off in the
 launcher (Settings › Privacy). The launcher passes the player's choice as `ROMEVI_TELEMETRY` (`0`
 declined, `1` allowed; missing, from an older launcher, counts as allowed), and answers it live
 on the pipe (`{"op":"telemetry-consent"}` → `{"telemetry": bool}`), which the telemetry thread

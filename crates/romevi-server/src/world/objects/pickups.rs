@@ -5,13 +5,13 @@
 use std::time::Duration;
 
 use romevi_session::entity::EntityId;
+use romevi_session::order::{Order, Pickup};
 use romevi_session::resource::Event;
 use serde_json::json;
 
 use crate::world::entities::Refusal;
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
-pub(crate) const PICKUP: &str = "romevi:pickup";
 pub(crate) const COLLECTED: &str = "romevi:pickupCollected";
 pub(crate) const RESPAWNED: &str = "romevi:pickupRespawned";
 /// A player takes a pickup from within this of it, by the server's place for them.
@@ -20,16 +20,12 @@ pub(crate) const PICKUP_REACH: f32 = 3.0;
 pub(crate) const MAX_RESPAWN: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The answer to a game's `pickup.take`: granted, or refused with `code`.
-pub(crate) fn answer(entity: EntityId, refused: Option<Refusal>) -> Option<Event> {
-    Event::new(
-        PICKUP,
-        vec![json!({
-            "entity": entity.get(),
-            "granted": refused.is_none(),
-            "code": refused.map_or(0, |code| code as u32),
-        })],
-    )
-    .ok()
+pub(crate) fn answer(entity: EntityId, refused: Option<Refusal>) -> Order {
+    Order::Pickup(Pickup {
+        entity: entity.get(),
+        granted: refused.is_none(),
+        code: refused.map_or(0, |code| code as u32),
+    })
 }
 
 /// A pickup came back: resources hear it.

@@ -196,7 +196,7 @@ These pass through the hooked funnel, so the policy has to let orders through:
 - `Policy::pass(victim, count, until_frame)` lets the next damages to that victim through, in
   case the game applies an order's damage a few frames later (queued events).
 
-`fight::tick` runs inside `ordered`, and each `romevi:damage` order grants a pass to its target
+`fight::tick` runs inside `ordered`, and each `damage` order grants a pass to its target
 first.
 
 **`NETWORK_RESURRECT_LOCAL_PLAYER`: both addresses are right.** `+0x4C15360` is the native's

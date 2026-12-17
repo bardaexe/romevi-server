@@ -74,9 +74,7 @@ impl<L> World<L> {
         }
         let mut happenings = Vec::new();
         if let Some((entity, seat)) = self.entities.leave(player) {
-            if let Some(order) = seat_order(entity, None) {
-                decisions.order([player], &order);
-            }
+            decisions.order([player], &seat_order(entity, None));
             happenings.push(Happening::Left {
                 player,
                 entity,
@@ -121,9 +119,8 @@ impl<L> World<L> {
         for happening in &happenings {
             if let Happening::Left { player, entity, .. } = happening
                 && !crate::world::entities::is_ped(*player)
-                && let Some(order) = seat_order(*entity, None)
             {
-                decisions.order([*player], &order);
+                decisions.order([*player], &seat_order(*entity, None));
             }
         }
         told(happenings, &mut decisions);

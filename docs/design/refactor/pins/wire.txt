@@ -16,6 +16,27 @@ packet.to_client.ui_dialog_close	{"t":"ui.dialog.close","id":2}
 packet.to_client.ui_notice	{"t":"ui.notice","kind":"toast","title":"Bank","text":"Paid $5","ms":4000}
 packet.to_client.ui_notice_clear	{"t":"ui.notice.clear","kind":"tip"}
 packet.to_client.ui_objective	{"t":"ui.objective","text":"Find the car"}
+packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true}
+packet.to_client.order.features	{"t":"order","order":"features","schema":1,"revision":3,"mapRevealed":true,"mapIdleEntry":false,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false}
+packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
+packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}
+packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}
+packet.to_client.order.giveWeapon	{"t":"order","order":"giveWeapon","weapon":453432689}
+packet.to_client.order.armour	{"t":"order","order":"armour","amount":100}
+packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire"}
+packet.to_client.order.refused	{"t":"order","order":"refused","target":2,"code":4}
+packet.to_client.order.explosion	{"t":"order","order":"explosion","kind":4,"at":[1.0,2.0,3.0],"scale":1.0,"owner":2,"weapon":7,"projectile":9,"vehicle":0}
+packet.to_client.order.projectile	{"t":"order","order":"projectile","id":3,"owner":2,"weapon":7,"at":[0.0,0.0,1.0],"velocity":[40.0,0.0,0.0]}
+packet.to_client.order.fire	{"t":"order","order":"fire","at":[5.0,5.0,5.0],"owner":0,"player":2,"vehicle":0,"weapon":0}
+packet.to_client.order.blastRefused	{"t":"order","order":"blastRefused","claim":"projectile","code":3,"id":1}
+packet.to_client.order.proposal	{"t":"order","order":"proposal","reference":3,"entity":1048576,"code":0}
+packet.to_client.order.seat	{"t":"order","order":"seat","entity":1048577,"seat":-1,"granted":false,"code":2}
+packet.to_client.order.seatOrder	{"t":"order","order":"seatOrder","entity":1048577,"seat":null}
+packet.to_client.order.relationships	{"t":"order","order":"relationships","groups":{"1":"GUARDS"},"relations":[[5,1,2],[0,1,1]]}
+packet.to_client.order.pickup	{"t":"order","order":"pickup","entity":1048578,"granted":true,"code":0}
+packet.to_client.order.streets	{"t":"order","order":"streets","on":true,"empty":false,"size":128.0,"cells":[[0,0],[-1,2]],"peds":12,"vehicles":8}
+packet.to_client.order.streetAnswer	{"t":"order","order":"streetAnswer","accepted":[[3,1048579]],"refused":[[4,11]]}
+packet.to_client.order.appearances	{"t":"order","order":"appearances","looks":[[1048580,43981,null],[1048581,0,4.5]]}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
 packet.to_server.nui_released	{"t":"nui.released","resource":"hud"}
 packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","results":[1,[1.5,2.0,3.0]]}
@@ -42,6 +63,7 @@ packet.to_server.ui_menu_highlighted	{"t":"ui.menu.highlighted","serial":5,"row"
 packet.to_server.ui_menu_closed	{"t":"ui.menu.closed","serial":5,"reason":"busy"}
 packet.to_server.ui_dialog_answer	{"t":"ui.dialog.answer","id":2,"choice":1}
 packet.to_server.ui_support	{"t":"ui.support","interactions":true,"menu":true,"notices":false,"objective":true}
+packet.to_server.spawned	{"t":"spawned","token":"abababababababababababababababab"}
 page.message	{"t":"message","resource":"hud","data":{"show":true}}
 page.focus	{"t":"focus","resource":"hud","focus":true,"cursor":true}
 page.reply	{"t":"reply","id":4,"status":404,"body":null}
@@ -56,13 +78,7 @@ state.view.delta	560200000072e20100010000000200000004000000000000000900000000000
 state.view.detail	560300000040e20100010000000100000004000000000000000900000000000000000100838040400200
 datagram.sync	00000700000000015309000000000000000100000000000000000000007f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f8410181804002000020410000a0410000f041000000009411000000000000e803e8030000
 datagram.answer_part	0001070000000103aabbcc
-event.token.romevi:spawned	eyJuYW1lIjoicm9tZXZpOnNwYXduZWQiLCJhcmdzIjpbMSwiaHVkIl19
-control.event	EVENT romevi:spawned WzEsImh1ZCJd
-event.romevi:world	{"name":"romevi:world","args":[{"bucket":2,"crowd":1.0,"frozen":true,"id":"0123456789abcdef0123456789abcdef","revision":7,"schema":2,"seconds":43200,"telemetry":true,"traffic":0.5,"weather":669657108}]}
-event.token.romevi:world	eyJuYW1lIjoicm9tZXZpOndvcmxkIiwiYXJncyI6W3siYnVja2V0IjoyLCJjcm93ZCI6MS4wLCJmcm96ZW4iOnRydWUsImlkIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiLCJyZXZpc2lvbiI6Nywic2NoZW1hIjoyLCJzZWNvbmRzIjo0MzIwMCwidGVsZW1ldHJ5Ijp0cnVlLCJ0cmFmZmljIjowLjUsIndlYXRoZXIiOjY2OTY1NzEwOH1dfQ==
-event.romevi:features	{"name":"romevi:features","args":[{"activities":true,"mapIdleEntry":false,"mapRevealed":true,"places":{"banks":true,"gun_shops":false},"revision":3,"schema":1,"worldEvents":false}]}
-event.token.romevi:features	eyJuYW1lIjoicm9tZXZpOmZlYXR1cmVzIiwiYXJncyI6W3siYWN0aXZpdGllcyI6dHJ1ZSwibWFwSWRsZUVudHJ5IjpmYWxzZSwibWFwUmV2ZWFsZWQiOnRydWUsInBsYWNlcyI6eyJiYW5rcyI6dHJ1ZSwiZ3VuX3Nob3BzIjpmYWxzZX0sInJldmlzaW9uIjozLCJzY2hlbWEiOjEsIndvcmxkRXZlbnRzIjpmYWxzZX1dfQ==
-protocol.version	18
+protocol.version	19
 limit.frame	8192
 limit.data	262144
 limit.packet	262144
@@ -96,6 +112,6 @@ control.error.story	ERROR story
 error.message.story	Your game did not leave the story for free roam. Restart it from the launcher.
 control.error.identity	ERROR identity
 error.message.identity	This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner.
-discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjE4IiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
+discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjE5IiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
 ui.index	{"page":"index.html","files":[{"path":"app.js","size":14,"hash":"816edff2ac6d11a48333e2e39f7cb4107cc0239902bdb4dd725c3107d53523ac"},{"path":"index.html","size":13,"hash":"251331e108bcec8fc4573bea4c01c467a8ac0dfe9381f6219061d6d18d87ab95"}]}
 ui.index.hash	2739e4327f86a0806767368740d70ce757f171ba7388e2d06cc104728a64c6a0

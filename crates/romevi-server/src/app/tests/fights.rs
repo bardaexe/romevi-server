@@ -29,10 +29,10 @@ fn pose(x: f32) -> Transform {
 fn order(stream: &romevi_link::Listener) -> (String, serde_json::Value) {
     let until = std::time::Instant::now() + Duration::from_secs(5);
     while std::time::Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events.into_iter().find(|event| {
-                event.name == crate::world::fights::DAMAGE
-                    || event.name == crate::world::fights::REFUSED
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = crate::heard::orders(packets).into_iter().find(|event| {
+                event.name == romevi_session::order::DAMAGE
+                    || event.name == romevi_session::order::REFUSED
             })
         {
             return (event.name, event.args[0].clone());
@@ -74,7 +74,7 @@ fn a_resource_sets_a_player_s_health_and_the_games_are_ordered_it() {
     for (set, health) in [(60.0, 60.0), (5000.0, 200.0)] {
         server.shared.set_player_health(id, set).unwrap();
         let (name, order) = order(&stream);
-        assert_eq!(name, crate::world::fights::DAMAGE);
+        assert_eq!(name, romevi_session::order::DAMAGE);
         assert_eq!(
             (order["health"].as_f64(), order["dead"].as_bool()),
             (Some(health), Some(false))
@@ -165,13 +165,13 @@ fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
     // A hit 10 m beside where the victim is: refused, and only the shooter is told.
     shoot(&mut shooter, target, 20.0);
     let (name, refused) = order(&shooter_stream);
-    assert_eq!(name, crate::world::fights::REFUSED);
+    assert_eq!(name, romevi_session::order::REFUSED);
     assert_eq!(refused["code"], 4);
     // A pistol takes 25 points of 100: 50 of the victim's 200.
     shoot(&mut shooter, target, 10.0);
     for stream in [&victim_stream, &shooter_stream] {
         let (name, damage) = order(stream);
-        assert_eq!(name, crate::world::fights::DAMAGE);
+        assert_eq!(name, romevi_session::order::DAMAGE);
         assert_eq!(damage["health"], 150.0);
         assert_eq!(damage["dead"], false);
         assert_eq!(damage["attacker"], shooter.player_id.get());
@@ -187,7 +187,7 @@ fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
     shoot(&mut shooter, target, 10.0);
     loop {
         let (name, refused) = order(&shooter_stream);
-        if name == crate::world::fights::REFUSED {
+        if name == romevi_session::order::REFUSED {
             assert_eq!(refused["code"], 3);
             break;
         }

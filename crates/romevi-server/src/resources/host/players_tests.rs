@@ -7,7 +7,8 @@
 use crate::resources::host::Host;
 use crate::resources::tests::{Fixture, player, seen};
 use romevi_session::{
-    Error,
+    Error, Order,
+    order::{self},
     resource::{self, Event},
 };
 
@@ -27,7 +28,7 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
     let names = |host: &Host| {
         host.queues[&1]
             .iter()
-            .map(|event| event.name.clone())
+            .map(|order| order.name().to_owned())
             .collect::<Vec<_>>()
     };
     // Hidden until confirmed; the game is told where, with a one-time token, once it is in
@@ -37,40 +38,42 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
             .iter()
             .any(|action| matches!(action, crate::resources::host::WorldAction::Despawn(1)))
     );
-    assert!(!names(&host).contains(&"romevi:spawn".to_owned()));
+    assert!(!names(&host).contains(&order::SPAWN.to_owned()));
     host.in_world(1, true);
     host.in_world(1, true);
     assert_eq!(
         names(&host)
             .iter()
-            .filter(|name| *name == "romevi:spawn")
+            .filter(|name| *name == order::SPAWN)
             .count(),
         1,
         "sent once"
     );
     let spawn = host.queues[&1]
         .iter()
-        .find(|event| event.name == "romevi:spawn")
-        .cloned()
+        .find_map(|order| match order {
+            Order::Spawn(spawn) => Some(spawn.clone()),
+            _ => None,
+        })
         .expect("spawn sent");
     // 90 degrees, which the game takes in radians.
-    let heading = spawn.args[0]["heading"].as_f64().unwrap();
-    assert_eq!(spawn.args[0]["x"].as_f64(), Some(1.0));
+    let heading = spawn.heading;
+    assert_eq!(spawn.x, 1.0);
     assert!(
         (heading - std::f64::consts::FRAC_PI_2).abs() < 1e-6,
         "{heading}"
     );
-    let answer = |token: serde_json::Value| {
-        Event::new("romevi:spawned", vec![token])
-            .unwrap()
-            .request()
+    let answer = |token: &str| {
+        let token = token.to_owned();
+        romevi_session::packet::ToServer::Spawned(order::Spawned { token })
+            .encode()
             .unwrap()
     };
     assert!(matches!(
-        host.frame(1, &answer(serde_json::json!("not-the-token"))),
+        host.push(1, &answer("not-the-token")),
         Err(Error::Resource)
     ));
-    assert_eq!(host.frame(1, &answer(spawn.args[1].clone())).unwrap(), "OK");
+    host.push(1, &answer(&spawn.token)).unwrap();
     let prepared = host
         .outgoing()
         .into_iter()
@@ -86,7 +89,7 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
     host.entered(1, &prepared);
     host.outgoing();
     assert!(
-        names(&host).ends_with(&["romevi:playerSpawned".to_owned()]),
+        names(&host).ends_with(&[order::SPAWN_TAKEN.to_owned()]),
         "{:?}",
         names(&host)
     );
@@ -102,35 +105,33 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
             .any(|action| matches!(action, crate::resources::host::WorldAction::Despawn(1)))
     );
     assert!(matches!(
-        host.frame(1, &answer(spawn.args[1].clone())),
+        host.push(1, &answer(&spawn.token)),
         Err(Error::Resource)
     ));
 }
 
 #[test]
-fn events_are_rate_limited_queued_once_and_frame_bounded() {
+fn answers_are_rate_limited_and_orders_queued_once_and_frame_bounded() {
     use crate::resources::Outgoing;
-    use romevi_session::{FRAME_LIMIT, push};
+    use romevi_session::packet;
     let fixture = Fixture::new();
     fixture.resource("quiet", "script 'server.lua'", "");
     let mut host = fixture.host(&["quiet"]);
     host.players(vec![player(1)]);
-    // Games' events are not the resources': refused, yet counted against the rate.
-    let ping = Event::new("ping", vec![serde_json::json!(1)])
-        .unwrap()
-        .request()
-        .unwrap();
-    for _ in 0..resource::MAX_EVENTS_PER_SECOND {
-        assert!(matches!(host.frame(1, &ping), Err(Error::BadFrame)));
+    // Answers to a spawn that is not waiting: refused, yet counted against the rate.
+    let guess = packet::ToServer::Spawned(order::Spawned {
+        token: "0".repeat(32),
+    })
+    .encode()
+    .unwrap();
+    for _ in 0..resource::MAX_ANSWERS_PER_SECOND {
+        assert!(matches!(host.push(1, &guess), Err(Error::Resource)));
     }
-    assert!(matches!(host.frame(1, &ping), Err(Error::Rate)));
+    assert!(matches!(host.push(1, &guess), Err(Error::Rate)));
 
-    let queue = |host: &mut Host, event: Event| host.queues.get_mut(&1).unwrap().push_back(event);
-    for n in 0..20 {
-        queue(
-            &mut host,
-            Event::new("note", vec![serde_json::json!(n)]).unwrap(),
-        );
+    let queue = |host: &mut Host, order: Order| host.queues.get_mut(&1).unwrap().push_back(order);
+    for amount in 0..20 {
+        queue(&mut host, Order::Armour(order::Armour { amount }));
     }
     let (send, stream) = std::sync::mpsc::channel();
     host.listen(1, 7, send);
@@ -138,44 +139,43 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
         stream
             .try_iter()
             .filter_map(|outgoing| match outgoing {
-                Outgoing::Events(tokens) => Some(tokens),
-                Outgoing::Packets(_) | Outgoing::World => None,
+                Outgoing::Packets(bytes) => Some(bytes),
+                Outgoing::World => None,
             })
             .collect::<Vec<_>>()
     };
     let sent: Vec<Event> = batches(&stream)
-        .into_iter()
-        .flatten()
-        .map(|token| Event::parse(&token).unwrap())
+        .iter()
+        .flat_map(|bytes| crate::heard::orders_in(bytes))
         .collect();
     assert_eq!(sent.len(), 20);
     for (n, event) in sent.iter().enumerate() {
-        assert_eq!(event.args, [serde_json::json!(n)], "oldest first");
+        assert_eq!(
+            event.args,
+            [serde_json::json!({"amount": n})],
+            "oldest first"
+        );
     }
     host.flush();
-    assert!(batches(&stream).is_empty(), "each event is sent once");
+    assert!(batches(&stream).is_empty(), "each order is sent once");
 
-    let large = "x".repeat(4000);
+    // Two orders that do not fit in one push frame together.
+    let large = "x".repeat(packet::MAX_PACKET / 2);
     for _ in 0..2 {
-        queue(
-            &mut host,
-            Event::new("large", vec![serde_json::json!(large)]).unwrap(),
-        );
+        let token = large.clone();
+        queue(&mut host, Order::SpawnTaken(order::SpawnTaken { token }));
     }
     host.flush();
     let sent = batches(&stream);
     assert_eq!(sent.len(), 2);
     for batch in &sent {
-        assert!(batch.len() <= push::MAX_EVENTS);
-        assert!(format!("EVENTS {}", batch.join(" ")).len() <= FRAME_LIMIT);
+        assert!(batch.len() <= packet::MAX_PACKET);
+        assert_eq!(crate::heard::orders_in(batch).len(), 1);
     }
 
     // The stream is gone: the next flush drops it.
     drop(stream);
-    queue(
-        &mut host,
-        Event::new("note", vec![serde_json::json!(0)]).unwrap(),
-    );
+    queue(&mut host, Order::Armour(order::Armour { amount: 0 }));
     host.flush();
     assert!(host.listeners.is_empty());
 }

@@ -110,7 +110,8 @@ name = "OnProposed"
 summary = "A player's game wants to share a car it drove off in from the streets."
 description = """
 Return `false` to refuse: the car stays the player's game's own. One refusal is enough; every
-handler still runs. A handler that waits before it returns has allowed.
+handler still runs. A handler that waits before it returns has allowed. A player brings in at
+most 4 cars at a time, and their game is told why one was refused.
 """
 asks = true
 args = [
@@ -123,7 +124,8 @@ name = "OnEntering"
 summary = "A player is about to take a seat."
 description = """
 Return `false` to refuse the seat. One refusal is enough; every handler still runs. A handler
-that waits before it returns has allowed.
+that waits before it returns has allowed. It is asked after the server's own checks: the seat is
+free, the doors are unlocked and the player is within 10 m.
 """
 asks = true
 args = [

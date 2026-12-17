@@ -1,27 +1,25 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A player's text requests (`RESOURCES`, `EVENT`, `UI`) answered, and the push frame of
-//! what waits for their game.
+//! A player's text requests (`RESOURCES`, `UI`) answered, their game's answer to a spawn
+//! taken, and the push frame of what waits for their game.
 
 use super::{Host, WorldAction};
-use crate::resources::{
-    catalog::{self, Bundle},
-    entry,
-};
+use crate::resources::catalog::{self, Bundle};
 use romevi_session::{
     Error, FRAME_LIMIT,
+    order::Spawned,
     packet::{self},
-    resource::{self, Event},
+    resource,
 };
 use std::time::{Duration, Instant};
 
-/// The window `resource::MAX_EVENTS_PER_SECOND` counts a game's events in.
-const EVENT_WINDOW: Duration = Duration::from_secs(1);
+/// The window `resource::MAX_ANSWERS_PER_SECOND` counts a game's answers in.
+const ANSWER_WINDOW: Duration = Duration::from_secs(1);
 
 impl Host {
-    /// A player's text request: `RESOURCES`, `UI <name>` or `EVENT <name> <payload>`.
-    pub fn frame(&mut self, source: u64, frame: &str) -> Result<String, Error> {
+    /// A player's text request: `RESOURCES` or `UI <name>`.
+    pub fn frame(&mut self, frame: &str) -> Result<String, Error> {
         let mut words = frame.split_whitespace();
         match words.next() {
             Some("RESOURCES") if words.next().is_none() => self.resources_frame(),
@@ -34,16 +32,6 @@ impl Host {
                     .ui
                     .as_ref()
                     .map_or_else(|| "UI 0 -".to_owned(), catalog::Ui::frame))
-            }
-            Some("EVENT") => {
-                let (Some(name), Some(payload)) = (words.next(), words.next()) else {
-                    return Err(Error::BadFrame);
-                };
-                let event = Event::from_request(name, payload)?;
-                if words.next().is_some() || !self.players.contains_key(&source) {
-                    return Err(Error::BadFrame);
-                }
-                self.event_frame(source, &event)
             }
             _ => Err(Error::BadFrame),
         }
@@ -70,30 +58,25 @@ impl Host {
         Ok(answer)
     }
 
-    /// An event a player's game sent: counted against its rate, and taken only when it is the
-    /// framework's answer to a spawn.
-    fn event_frame(&mut self, source: u64, event: &Event) -> Result<String, Error> {
+    /// A player's game says it carried out a spawn (`spawned`): counted against its rate, and
+    /// taken only when its token is the spawn's that waits.
+    pub(super) fn spawned(&mut self, source: u64, spawned: &Spawned) -> Result<(), Error> {
         let now = Instant::now();
-        let window = self.events.entry(source).or_default();
+        let window = self.answers.entry(source).or_default();
         while window
             .front()
-            .is_some_and(|at| now.duration_since(*at) >= EVENT_WINDOW)
+            .is_some_and(|at| now.duration_since(*at) >= ANSWER_WINDOW)
         {
             window.pop_front();
         }
-        if window.len() >= resource::MAX_EVENTS_PER_SECOND {
+        if window.len() >= resource::MAX_ANSWERS_PER_SECOND {
             return Err(Error::Rate);
         }
-        // Counted even when refused below: a game cannot try names for free.
+        // Counted even when refused below: a game cannot try tokens for free.
         window.push_back(now);
-        // Only the framework's own answer is taken: resources do not hear games'
-        // events.
-        if event.name != entry::SPAWNED {
-            return Err(Error::BadFrame);
-        }
         let prepared = self
             .entries
-            .acknowledgement(source, &event.args, now)
+            .acknowledgement(source, &spawned.token, now)
             .ok_or(Error::Resource)?;
         let connection = self.connections.get(&source).copied().unwrap_or(0);
         self.actions.push(WorldAction::Enter {
@@ -101,7 +84,7 @@ impl Host {
             connection,
             prepared,
         });
-        Ok("OK".to_owned())
+        Ok(())
     }
 
     /// The packets that wait for `source`'s game, oldest first, one a line: as many as fit in

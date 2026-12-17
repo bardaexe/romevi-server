@@ -35,9 +35,6 @@ mod pending;
 pub(crate) use events::{entered, event, model_value, seat_order};
 pub(crate) use pending::Pending;
 
-pub(crate) const PROPOSAL: &str = "romevi:proposal";
-pub(crate) const SEAT: &str = "romevi:seat";
-pub(crate) const SEAT_ORDER: &str = "romevi:seatOrder";
 pub(crate) const VEHICLE_PROPOSED: &str = "romevi:vehicleProposed";
 pub(crate) const ENTERING: &str = "romevi:enteringVehicle";
 pub(crate) const ENTERED: &str = "romevi:enteredVehicle";

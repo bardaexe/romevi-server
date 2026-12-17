@@ -524,15 +524,12 @@ fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
     assert_eq!(
         told,
         [
-            json!([walker.get(), 0xABCD, null]),
-            json!([car.get(), 0, 3.5]),
-            json!([muddy.get(), 0, null]),
+            (walker.get(), 0xABCD, None),
+            (car.get(), 0, Some(3.5)),
+            (muddy.get(), 0, None),
         ]
     );
-    assert_eq!(
-        appearances(&registry, 7, &ids),
-        [json!([plain.get(), 0, null])]
-    );
+    assert_eq!(appearances(&registry, 7, &ids), [(plain.get(), 0, None)]);
 }
 
 fn car_body() -> Body {
@@ -796,7 +793,10 @@ fn each_routing_bucket_has_its_own_streets() {
 fn zero_cell_limits_turn_sharing_off_and_a_closed_bucket_is_empty() {
     use crate::world::routing::Sky;
     let event = |cells: &[(i32, i32)], limits: Limits| {
-        populate_event(cells, limits).unwrap().args[0].clone()
+        let romevi_session::Order::Streets(streets) = populate_order(cells, limits) else {
+            panic!("the streets' order");
+        };
+        streets
     };
     // The owner's case: `street_cell_peds 0`, `street_cell_vehicles 0`, and a resource turned a
     // bucket's population off.
@@ -807,21 +807,12 @@ fn zero_cell_limits_turn_sharing_off_and_a_closed_bucket_is_empty() {
     };
     assert!(!off.on());
     let closed = event(&[], Limits::CLOSED);
-    assert_eq!(
-        (closed["on"].as_bool(), closed["empty"].as_bool()),
-        (Some(false), Some(true))
-    );
+    assert_eq!((closed.on, closed.empty), (false, true));
     let open = event(&[], off);
-    assert_eq!(
-        (open["on"].as_bool(), open["empty"].as_bool()),
-        (Some(false), Some(false))
-    );
+    assert_eq!((open.on, open.empty), (false, false));
     let shared = event(&[(0, 0)], LIMITS);
-    assert_eq!(
-        (shared["on"].as_bool(), shared["empty"].as_bool()),
-        (Some(true), Some(false))
-    );
-    assert_eq!(shared["cells"], json!([[0, 0]]));
+    assert_eq!((shared.on, shared.empty), (true, false));
+    assert_eq!(shared.cells, [(0, 0)]);
 
     let mut registry = Registry::default();
     let start = Instant::now();

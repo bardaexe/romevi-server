@@ -5,6 +5,7 @@
 //! resources, the games' world sent again.
 use crate::app::Hub;
 use crate::world::decisions::{Decisions, Outgoing};
+use romevi_session::packet::ToClient;
 
 impl Hub {
     /// Run a rule that decides or refuses under the world's lock, then carry out what it
@@ -42,21 +43,22 @@ impl Hub {
         if !orders.is_empty()
             && let Ok(streams) = self.streams.lock()
         {
-            for (id, event) in orders {
-                if let (Some((_, stream)), Ok(token)) = (streams.get(&id), event.token()) {
-                    let _ = stream.send(Outgoing::Events(vec![token]));
+            for (id, order) in orders {
+                let packet = ToClient::Order(order).encode();
+                if let (Some((_, stream)), Ok(packet)) = (streams.get(&id), packet) {
+                    let _ = stream.send(Outgoing::Packets(packet));
                 }
             }
         }
         if !everyone.is_empty()
             && let Ok(streams) = self.streams.lock()
         {
-            for event in everyone {
-                let Ok(token) = event.token() else {
+            for order in everyone {
+                let Ok(packet) = ToClient::Order(order).encode() else {
                     continue;
                 };
                 for (_, stream) in streams.values() {
-                    let _ = stream.send(Outgoing::Events(vec![token.clone()]));
+                    let _ = stream.send(Outgoing::Packets(packet.clone()));
                 }
             }
         }

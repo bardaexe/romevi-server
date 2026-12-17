@@ -20,6 +20,8 @@
 pub mod log;
 mod app;
 pub mod console;
+#[cfg(test)]
+mod heard;
 mod net;
 mod resources;
 pub use resources::Assets;

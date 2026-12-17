@@ -56,10 +56,7 @@ fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
         ["bad_manifest", "bad_script", "missing_folder", "needs_bad"]
     );
     // Players are never offered a resource that did not start.
-    assert!(matches!(
-        host.frame(1, "UI bad_script"),
-        Err(Error::Resource)
-    ));
+    assert!(matches!(host.frame("UI bad_script"), Err(Error::Resource)));
     // Refreshing keeps the same outcome rather than failing.
     host.console("refresh").unwrap();
     assert_eq!(host.runtime.names(), ["good", "needs_good"]);
@@ -253,19 +250,13 @@ fn a_resource_s_scripts_and_files_stay_on_the_server() {
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     assert_eq!(host.running_names(), ["native"]);
     assert!(
-        host.frame(1, "RESOURCES")
+        host.frame("RESOURCES")
             .unwrap()
             .starts_with("RESOURCES 1 native:")
     );
-    assert!(matches!(
-        host.frame(1, "UI native").as_deref(),
-        Ok("UI 0 -")
-    ));
+    assert!(matches!(host.frame("UI native").as_deref(), Ok("UI 0 -")));
     for gone in ["FILES native", "FETCH native shared.lua 0"] {
-        assert!(
-            matches!(host.frame(1, gone), Err(Error::BadFrame)),
-            "{gone}"
-        );
+        assert!(matches!(host.frame(gone), Err(Error::BadFrame)), "{gone}");
     }
 }
 
@@ -291,13 +282,10 @@ fn dependencies_start_first_cycles_fail_and_files_stay_on_the_server() {
             .collect::<Vec<_>>()
     };
     assert_eq!(names(&host), ["base", "consumer"]);
-    let listed = host.frame(1, "RESOURCES").unwrap();
+    let listed = host.frame("RESOURCES").unwrap();
     assert!(listed.starts_with("RESOURCES 2 base:"), "{listed}");
     for gone in ["FILES base", "FETCH base server.lua 0"] {
-        assert!(
-            matches!(host.frame(1, gone), Err(Error::BadFrame)),
-            "{gone}"
-        );
+        assert!(matches!(host.frame(gone), Err(Error::BadFrame)), "{gone}");
     }
     let refused = host.console("stop base").unwrap_err().to_string();
     assert_eq!(refused, "consumer depends on base; stop it first");

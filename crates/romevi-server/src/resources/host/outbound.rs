@@ -4,12 +4,12 @@
 //! What the scripts asked for, carried out: orders to games, actions for the world, failures
 //! logged.
 
-use super::{Host, MAX_PASSES, TELEPORT, WorldAction};
+use super::{Host, MAX_PASSES, WorldAction};
 use crate::resources::api::player;
 use romevi_script::Outbound;
 use romevi_session::{
+    order::{Order, Teleport},
     packet::{self, ToClient},
-    resource::Event,
 };
 
 impl Host {
@@ -156,10 +156,8 @@ impl Host {
 
     /// A player moved by a script: their game told, and the world.
     fn teleport(&mut self, player: u64, coords: [f32; 3]) {
-        let [x, y, z] = coords;
-        let queued = Event::new(TELEPORT, vec![serde_json::json!([x, y, z])])
-            .is_ok_and(|event| self.enqueue(player, event));
-        if queued {
+        let order = Order::Teleport(Teleport { position: coords });
+        if self.enqueue(player, order) {
             self.actions.push(WorldAction::Teleport(player, coords));
         } else {
             warn!(

@@ -9,8 +9,9 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 
 /// 2: classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`); nothing lives
-/// outside a class.
-pub const SCHEMA_VERSION: u32 = 2;
+/// outside a class. 3: no `events` (protocol 19 types the server's orders to games, and scripts
+/// hear the server only through hooks), so no `counts.events` and no id kind `event`.
+pub const SCHEMA_VERSION: u32 = 3;
 
 #[derive(Serialize)]
 pub struct Api {
@@ -30,7 +31,6 @@ pub struct Api {
     pub reasons: Vec<Reason>,
     pub globals: Vec<Global>,
     pub page: Vec<PageMember>,
-    pub events: Vec<Event>,
     pub commands: Vec<Command>,
     pub settings: Vec<Setting>,
     pub convars: Vec<Convar>,
@@ -169,23 +169,6 @@ pub struct PageMember {
     pub since: Option<String>,
     pub see: Vec<String>,
     pub examples: Vec<Example>,
-    pub defined_in: String,
-}
-
-#[derive(Serialize)]
-pub struct Event {
-    pub id: String,
-    pub name: String,
-    /// `resources`, `game` or `internal`.
-    pub audience: String,
-    pub summary: String,
-    pub description: String,
-    /// Who it is about, as the hooks hand it over.
-    pub source: String,
-    pub args: Vec<Param>,
-    pub fields: Vec<Field>,
-    pub since: Option<String>,
-    pub see: Vec<String>,
     pub defined_in: String,
 }
 

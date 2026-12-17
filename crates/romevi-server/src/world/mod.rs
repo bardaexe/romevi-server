@@ -37,47 +37,6 @@ use romevi_session::{Player, PlayerId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
-/// The events the world raises or hears by name, between the server, the games and the
-/// resources: the reference lists them (`crate::reference::events`).
-pub(crate) const EVENTS: &[&str] = &[
-    service::WORLD,
-    features::EVENT,
-    buckets::CLOSED,
-    fights::orders::DAMAGE,
-    fights::orders::REFUSED,
-    fights::orders::PLAYER_DAMAGED,
-    fights::orders::PLAYER_DIED,
-    blasts::orders::EXPLOSION,
-    blasts::orders::PROJECTILE,
-    blasts::orders::FIRE,
-    blasts::orders::REFUSED,
-    vehicles::PROPOSAL,
-    vehicles::SEAT,
-    vehicles::SEAT_ORDER,
-    vehicles::VEHICLE_PROPOSED,
-    vehicles::ENTERING,
-    vehicles::ENTERED,
-    vehicles::LEFT,
-    vehicles::CREATED,
-    vehicles::REMOVED,
-    vehicles::SIMULATOR,
-    vehicles::DESTROYED,
-    peds::PED_DAMAGED,
-    peds::PED_DIED,
-    peds::TASK_ENDED,
-    peds::PED_LEFT_VEHICLE,
-    peds::RELATIONSHIPS,
-    objects::PICKING_UP,
-    objects::PICKUP,
-    objects::COLLECTED,
-    objects::RESPAWNED,
-    streets::STREETS,
-    streets::STREET_ENTITY,
-    streets::ANSWER,
-    streets::APPEARANCE,
-    gameui::DIALOG_ANSWERED,
-];
-
 /// Everything the players share, under the server's one lock. `L` is the server's side of each
 /// seat (`crate::app::lobby::SeatLink`); the world asks it only what each game has in view.
 pub(crate) struct World<L> {

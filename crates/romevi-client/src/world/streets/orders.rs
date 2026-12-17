@@ -8,16 +8,8 @@ use std::collections::BTreeSet;
 
 use romevi_session::entity::EntityId;
 use romevi_session::packet::{Appearance, ToServer};
-use romevi_session::resource::Event;
-use serde_json::Value;
 
 use super::state::{Dressing, STATE, Streets};
-
-pub(super) const STREETS: &str = "romevi:streets";
-
-pub(super) const ANSWER: &str = "romevi:street";
-
-pub(super) const APPEARANCE: &str = "romevi:appearance";
 
 /// Answers kept between frames.
 pub(super) const KEPT: usize = 64;
@@ -27,7 +19,7 @@ pub(super) const KEPT: usize = 64;
 pub(super) enum Order {
     Cells {
         on: bool,
-        /// The player's routing bucket has no population (absent from an older server: false).
+        /// The player's routing bucket has no population.
         empty: bool,
         size: f32,
         cells: BTreeSet<(i32, i32)>,
@@ -40,69 +32,34 @@ pub(super) enum Order {
     Appearance(Vec<(EntityId, Appearance)>),
 }
 
-pub(super) fn read(event: &Event) -> Option<Order> {
-    let body = event.args.first()?;
-    let pairs = |key: &str| -> Vec<(u64, i64)> {
-        body.get(key)
-            .and_then(Value::as_array)
-            .map(|list| {
-                list.iter()
-                    .filter_map(|pair| Some((pair.get(0)?.as_u64()?, pair.get(1)?.as_i64()?)))
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    match event.name.as_str() {
-        STREETS => {
-            let size = body.get("size")?.as_f64()? as f32;
-            let cells = body
-                .get("cells")?
-                .as_array()?
-                .iter()
-                .filter_map(|cell| {
-                    Some((
-                        i32::try_from(cell.get(0)?.as_i64()?).ok()?,
-                        i32::try_from(cell.get(1)?.as_i64()?).ok()?,
-                    ))
-                })
-                .collect();
-            let on = body.get("on")?.as_bool()?;
-            let empty = body.get("empty").and_then(Value::as_bool).unwrap_or(false);
-            (size.is_finite() && size > 0.0).then_some(Order::Cells {
-                on,
-                empty,
+/// The server's word on the streets, if `order` is some and every value is one the game takes.
+pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
+    match order {
+        romevi_session::Order::Streets(streets) => {
+            let size = streets.size;
+            (size.is_finite() && size > 0.0).then(|| Order::Cells {
+                on: streets.on,
+                empty: streets.empty,
                 size,
-                cells,
+                cells: streets.cells.iter().copied().collect(),
             })
         }
-        ANSWER => {
-            let accepted = body
-                .get("accepted")?
-                .as_array()?
+        romevi_session::Order::StreetAnswer(answer) => Some(Order::Answer {
+            accepted: answer
+                .accepted
                 .iter()
-                .filter_map(|pair| {
-                    Some((
-                        u32::try_from(pair.get(0)?.as_u64()?).ok()?,
-                        EntityId::new(pair.get(1)?.as_u64()?)?,
-                    ))
+                .filter_map(|&(reference, entity)| {
+                    Some((reference, EntityId::new(u64::from(entity))?))
                 })
-                .collect();
-            let refused = pairs("refused")
-                .into_iter()
-                .filter_map(|(reference, code)| {
-                    Some((u32::try_from(reference).ok()?, u32::try_from(code).ok()?))
-                })
-                .collect();
-            Some(Order::Answer { accepted, refused })
-        }
-        APPEARANCE => Some(Order::Appearance(
-            body.get("looks")?
-                .as_array()?
+                .collect(),
+            refused: answer.refused.clone(),
+        }),
+        romevi_session::Order::Appearances(appearances) => Some(Order::Appearance(
+            appearances
+                .looks
                 .iter()
-                .filter_map(|look| {
-                    let id = EntityId::new(look.get(0)?.as_u64()?)?;
-                    let outfit = u32::try_from(look.get(1)?.as_u64()?).ok()?;
-                    let dirt = look.get(2)?.as_f64().map(|dirt| dirt as f32);
+                .filter_map(|&(entity, outfit, dirt)| {
+                    let id = EntityId::new(u64::from(entity))?;
                     Some((id, Appearance { outfit, dirt }.checked()))
                 })
                 .collect(),
@@ -112,11 +69,11 @@ pub(super) fn read(event: &Event) -> Option<Order> {
 }
 
 /// The session thread's share: the server's word.
-pub(crate) fn orders(events: &[Event]) {
+pub(crate) fn orders(received: &[romevi_session::Order]) {
     let Ok(mut streets) = STATE.lock() else {
         return;
     };
-    for order in events.iter().filter_map(read) {
+    for order in received.iter().filter_map(read) {
         if streets.orders.len() == KEPT {
             streets.orders.pop_front();
         }

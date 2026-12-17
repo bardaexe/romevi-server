@@ -111,8 +111,6 @@ function symbolAt(definitions: Definitions, editor: vscode.TextEditor): string |
   if (token.kind === 'string') {
     const native = ref.native(value);
     if (native) return native.id;
-    const event = ref.events.get(value);
-    if (event) return event.id;
     return undefined;
   }
   if (token.kind !== 'name') return undefined;
@@ -140,13 +138,12 @@ async function openDocs(definitions: Definitions): Promise<void> {
     type Item = vscode.QuickPickItem & { id: string };
     const items: Item[] = [
       ...ref.entries.map((f) => ({ label: f.name, description: f.kind === 'table' ? 'class' : f.kind, detail: f.summary, id: f.id })),
-      ...ref.api.events.map((e) => ({ label: e.name, description: 'event', detail: e.summary, id: e.id })),
       ...ref.api.commands.map((c) => ({ label: c.name, description: 'command', detail: c.summary, id: c.id })),
       ...ref.api.settings.map((s) => ({ label: s.name, description: 'setting', detail: s.summary, id: s.id })),
       ...ref.api.manifest.map((m) => ({ label: m.name, description: 'manifest key', detail: m.summary, id: m.id })),
       ...ref.nativeList.map((n) => ({ label: n.name, description: `native · ${n.namespace}`, id: n.id })),
     ];
-    const picked = await vscode.window.showQuickPick(items, { title: 'ROME VI: Open Docs', matchOnDescription: true, placeHolder: 'A function, event, command, setting, manifest key or native' });
+    const picked = await vscode.window.showQuickPick(items, { title: 'ROME VI: Open Docs', matchOnDescription: true, placeHolder: 'A function, hook, command, setting, manifest key or native' });
     id = picked?.id;
   }
   if (!id) return;

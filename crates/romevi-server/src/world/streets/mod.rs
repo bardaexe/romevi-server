@@ -57,8 +57,7 @@ mod settle;
 mod tests;
 
 use crate::config::{Setting, Takes, Value};
-use romevi_session::resource::Event;
-use serde_json::json;
+use romevi_session::order::{Order, Streets};
 
 use crate::world::entities::limits::Limits;
 use crate::world::entities::{self, CELL};
@@ -108,26 +107,18 @@ pub(crate) const SETTINGS: &[Setting] = &[
     ),
 ];
 
-pub(crate) const STREETS: &str = "romevi:streets";
 /// Put to the resources for each proposal (`Streets.OnProposed`, which may refuse it):
 /// `{model, kind, position}`.
 pub(crate) const STREET_ENTITY: &str = "romevi:streetEntity";
-pub(crate) const ANSWER: &str = "romevi:street";
-/// To a game: how the streets' own it asked about look.
-pub(crate) const APPEARANCE: &str = "romevi:appearance";
 
-/// `romevi:streets` for a game.
-pub(crate) fn populate_event(cells: &[(i32, i32)], limits: Limits) -> Option<Event> {
-    Event::new(
-        STREETS,
-        vec![json!({
-            "on": limits.on(),
-            "empty": limits.closed,
-            "size": CELL,
-            "cells": cells.iter().map(|(x, y)| [*x, *y]).collect::<Vec<_>>(),
-            "peds": limits.cell_peds,
-            "vehicles": limits.cell_vehicles,
-        })],
-    )
-    .ok()
+/// The cells a game populates, for its order.
+pub(crate) fn populate_order(cells: &[(i32, i32)], limits: Limits) -> Order {
+    Order::Streets(Streets {
+        on: limits.on(),
+        empty: limits.closed,
+        size: CELL,
+        cells: cells.to_vec(),
+        peds: limits.cell_peds,
+        vehicles: limits.cell_vehicles,
+    })
 }

@@ -9,7 +9,7 @@
 //! - **What the server keeps of a player for scripts** ([`Book`]): whether they are spawned
 //!   (their game confirmed a spawn, until they are despawned, spawned again or their game
 //!   reconnects), their team, and the weapon and armour resources gave them. The weapon and the
-//!   armour are ordered to the player's game at once (`romevi:giveWeapon`, `romevi:armour`) and
+//!   armour are ordered to the player's game at once (`Order::GiveWeapon`, `Order::Armour`) and
 //!   again after each spawn it confirms, so a game that reconnected or respawned has them. A
 //!   death takes the armour; the weapon stays until a resource takes it.
 //! - **The primitives** the class files build on, added to each server resource's `P`
@@ -19,6 +19,7 @@
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
 use crate::world::fights::orders::{PLAYER_DAMAGED, PLAYER_DIED};
 use romevi_script::{Runtime, ScriptPlayer, mlua};
+use romevi_session::order::{Armour, GiveWeapon, Order};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 use std::{
@@ -55,10 +56,8 @@ mod start_tests;
 #[cfg(test)]
 mod tests;
 
-/// To a player's game: give its player this weapon (a `WEAPONSPEC_` key) and put it in hand.
-pub(in crate::resources) const GIVE_WEAPON: &str = "romevi:giveWeapon";
-/// To a player's game: set its player's armour.
-pub(in crate::resources) const ARMOUR: &str = "romevi:armour";
+/// The most orders kept for the host to queue: a game that stopped taking them loses the oldest.
+const MAX_KEPT_ORDERS: usize = 1024;
 /// The most armour a resource sets.
 const MAX_ARMOUR: i64 = 100;
 
@@ -77,7 +76,7 @@ pub(in crate::resources) struct Book {
     teams: BTreeMap<u64, (String, String)>,
     kits: BTreeMap<u64, Kit>,
     /// Orders to players' games, until the host queues them.
-    orders: Vec<(u64, Event)>,
+    orders: Vec<(u64, Order)>,
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
     kicked: BTreeSet<u64>,
 }
@@ -89,24 +88,23 @@ fn book(players: &Players) -> std::sync::MutexGuard<'_, Book> {
 }
 
 impl Book {
-    fn order(&mut self, player: u64, name: &str, value: Value) {
-        if let Ok(event) = Event::new(name, vec![value]) {
-            // A game that stopped taking orders loses the oldest, never the server its memory.
-            if self.orders.len() >= 1024 {
-                self.orders.remove(0);
-            }
-            self.orders.push((player, event));
+    fn order(&mut self, player: u64, order: Order) {
+        // A game that stopped taking orders loses the oldest, never the server its memory.
+        if self.orders.len() >= MAX_KEPT_ORDERS {
+            self.orders.remove(0);
         }
+        self.orders.push((player, order));
     }
 
     /// The orders that give player `id`'s game what it should have.
     fn kit_orders(&mut self, id: u64) {
         let kit = self.kits.get(&id).copied().unwrap_or_default();
         if let Some(weapon) = kit.weapon {
-            self.order(id, GIVE_WEAPON, json!(weapon));
+            self.order(id, Order::GiveWeapon(GiveWeapon { weapon }));
         }
         if kit.armour > 0 {
-            self.order(id, ARMOUR, json!(kit.armour));
+            let amount = kit.armour;
+            self.order(id, Order::Armour(Armour { amount }));
         }
     }
 }
@@ -177,7 +175,7 @@ pub(in crate::resources) fn stopped(players: &Players, name: &str) {
 }
 
 /// The orders to players' games waiting to be queued.
-pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Event)> {
+pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)
 }
 
@@ -304,7 +302,7 @@ fn kit_primitives(
             // Taken: the server no longer gives it. This build of the game has no way to
             // take one weapon from a ped, so the game keeps what it was given.
             if let Some(weapon) = weapon {
-                book.order(player, GIVE_WEAPON, json!(weapon));
+                book.order(player, Order::GiveWeapon(GiveWeapon { weapon }));
             }
             Ok(())
         })?,
@@ -316,7 +314,7 @@ fn kit_primitives(
             let (player, armour) = (player_id(player), armour.clamp(0, MAX_ARMOUR));
             let mut book = book(&book_of);
             book.kits.entry(player).or_default().armour = armour;
-            book.order(player, ARMOUR, json!(armour));
+            book.order(player, Order::Armour(Armour { amount: armour }));
             Ok(())
         })?,
     )?;

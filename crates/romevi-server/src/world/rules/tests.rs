@@ -90,7 +90,7 @@ fn orders_to(decisions: &Decisions, to: u64) -> Vec<&str> {
         .orders
         .iter()
         .filter(|(id, _)| id.get() == to)
-        .map(|(_, event)| event.name.as_str())
+        .map(|(_, order)| order.name())
         .collect()
 }
 
@@ -99,7 +99,7 @@ fn fights_a_resource_s_health_of_zero_kills_and_is_ordered_and_told() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
     let decisions = world.set_player_health(PlayerId::new(1), 0.0, now).unwrap();
-    assert_eq!(orders_to(&decisions, 1), ["romevi:damage"]);
+    assert_eq!(orders_to(&decisions, 1), ["damage"]);
     assert_eq!(names(&decisions.resources), ["romevi:playerDied"]);
     assert!(world.seats[&PlayerId::new(1)].standing.dead());
     // Dead, they are not set again; nobody else is here.
@@ -154,7 +154,7 @@ fn blasts_a_resource_s_explosion_is_shown_near_it_and_told() {
         owner: None,
     };
     let decisions = world.blast_order("arena", blast, timing);
-    assert!(orders_to(&decisions, 1).contains(&"romevi:explosion"));
+    assert!(orders_to(&decisions, 1).contains(&"explosion"));
     assert!(orders_to(&decisions, 2).is_empty());
     assert!(names(&decisions.resources).contains(&"romevi:explosion"));
 }
@@ -173,11 +173,11 @@ fn vehicles_a_proposal_from_outside_the_world_is_refused_and_one_inside_brings_a
     };
     let (asked, refused) = world.ask(propose(2), moment(now));
     assert!(asked.is_none());
-    assert_eq!(orders_to(&refused, 2), ["romevi:proposal"]);
+    assert_eq!(orders_to(&refused, 2), ["proposal"]);
     let (asked, decisions) = world.ask(propose(1), moment(now));
     assert!(decisions.orders.is_empty());
     let decisions = world.settle(asked.unwrap(), false, moment(now));
-    assert_eq!(orders_to(&decisions, 1), ["romevi:proposal"]);
+    assert_eq!(orders_to(&decisions, 1), ["proposal"]);
     assert!(names(&decisions.resources).contains(&"romevi:entityCreated"));
     assert_eq!(world.entities_of(Kind::Vehicle).len(), 1);
 }
@@ -248,10 +248,11 @@ fn streets_a_model_kept_out_is_refused_as_the_resources_refusal() {
     };
     assert!(world.street_events(&asked).is_empty());
     let decisions = world.settle_street(asked, &BTreeSet::new(), Limits::default(), moment(now));
-    assert_eq!(orders_to(&decisions, 1), ["romevi:street"]);
-    let answer = &decisions.orders[0].1.args[0];
-    assert_eq!(answer["refused"][0][0], 4);
-    assert_eq!(answer["refused"][0][1], Refusal::Resource as u32);
+    assert_eq!(orders_to(&decisions, 1), ["streetAnswer"]);
+    let romevi_session::Order::StreetAnswer(answer) = &decisions.orders[0].1 else {
+        panic!("the streets' answer");
+    };
+    assert_eq!(answer.refused[0], (4, Refusal::Resource as u32));
     // Let back, it is no longer refused by model.
     world.set_street_model_allowed("traffic", None, true);
     assert!(!world.street_model_refused(MODEL));

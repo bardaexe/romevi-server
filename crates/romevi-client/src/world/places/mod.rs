@@ -28,7 +28,7 @@
 //! - **The places, activities and street events** are logged as they arrive; each place type
 //!   takes effect when it is released.
 //!
-//! An older server sends no features: then nothing here changes the game.
+//! Until the server's features arrive, nothing here changes the game.
 
 mod fog;
 mod grid;

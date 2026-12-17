@@ -137,7 +137,7 @@ impl Hub {
         self.acts_for(asking)?;
         let mut fields = frame.split_whitespace();
         let first = fields.next();
-        if matches!(first, Some("RESOURCES" | "EVENT")) {
+        if first == Some("RESOURCES") {
             return match self.resources.get() {
                 Some(service) => service.frame(asking.id, asking.connection, frame),
                 None if frame == "RESOURCES" => Ok("RESOURCES 0".to_owned()),

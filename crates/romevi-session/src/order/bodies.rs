@@ -1,0 +1,232 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What each order carries. A player or an entity the wire may leave out is its id, 0 for none;
+//! the game checks every value before it acts on it.
+
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
+
+/// A map keyed by hashes, read from JSON's text keys: a packet is read through serde's buffer
+/// (its tag comes first), which leaves a key text, so each is read as a number here.
+fn hash_keys<'de, D: Deserializer<'de>>(reader: D) -> Result<BTreeMap<u32, String>, D::Error> {
+    BTreeMap::<String, String>::deserialize(reader)?
+        .into_iter()
+        .map(|(key, name)| {
+            key.parse()
+                .map(|hash| (hash, name))
+                .map_err(serde::de::Error::custom)
+        })
+        .collect()
+}
+
+/// Put the player at `x`, `y`, `z` facing `heading` (radians), then answer with `token`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Spawn {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub heading: f64,
+    /// The spawn's one-time token: the answer ([`Spawned`]) names it.
+    pub token: String,
+}
+
+/// The server took the spawn of this token.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpawnTaken {
+    pub token: String,
+}
+
+/// The game's answer: it put the player where the spawn of this token said.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spawned {
+    pub token: String,
+}
+
+/// A resource moved the player to `position`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Teleport {
+    pub position: [f32; 3],
+}
+
+/// Give the player this weapon (a `WEAPONSPEC_` key) and put it in hand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GiveWeapon {
+    pub weapon: u32,
+}
+
+/// Set the player's armour to `amount`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Armour {
+    pub amount: i64,
+}
+
+/// What hurt a player when no hit did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Cause {
+    Explosion,
+    Fire,
+}
+
+impl Cause {
+    /// The word the wire and the resources use.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Explosion => "explosion",
+            Self::Fire => "fire",
+        }
+    }
+}
+
+/// `target`'s health is now `health` (the game's units); `dead` when it died. `target` is a
+/// player's id or a shared ped's entity id.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Damage {
+    pub target: u64,
+    /// The player (or ped) blamed; 0 for none.
+    pub attacker: u64,
+    pub weapon: u32,
+    /// What was taken; 0 when a resource set the health.
+    pub damage: f32,
+    pub health: f32,
+    pub dead: bool,
+    /// The game's tag of the bone hit; 0 for none or unknown.
+    pub bone: u32,
+    /// An explosion's or a fire's damage; none for a hit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<Cause>,
+}
+
+/// A hit on `target` the server did not take, and why (the referee's refusal code).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Refused {
+    pub target: u64,
+    pub code: u32,
+}
+
+/// Show this explosion: `kind` the explosion type, at `at`, of `scale`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Explosion {
+    pub kind: u32,
+    pub at: [f32; 3],
+    pub scale: f32,
+    /// The player blamed; 0 for nobody.
+    pub owner: u64,
+    pub weapon: u32,
+    /// The server's id of the launch it ends, whose copy goes; 0 for none.
+    pub projectile: u64,
+    /// The shared vehicle that exploded; 0 for none.
+    pub vehicle: u64,
+}
+
+/// Fly a copy of launch `id`, thrown by player `owner`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Projectile {
+    pub id: u64,
+    pub owner: u64,
+    pub weapon: u32,
+    pub at: [f32; 3],
+    pub velocity: [f32; 3],
+}
+
+/// Start this fire: on player `player`, on shared vehicle `vehicle`, or else on the ground at
+/// `at` (each 0 for none).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fire {
+    pub at: [f32; 3],
+    /// The player blamed; 0 for nobody.
+    pub owner: u64,
+    pub player: u64,
+    pub vehicle: u64,
+    pub weapon: u32,
+}
+
+/// What kind of claim a game made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Claim {
+    Explosion,
+    Projectile,
+    /// A fire, a burn the game reported included.
+    Fire,
+}
+
+/// A claim the server did not take: `code` is a [`crate::blast::Refusal`]; `id` the launch's
+/// number for a projectile, else 0.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlastRefused {
+    pub claim: Claim,
+    pub code: u32,
+    pub id: u64,
+}
+
+/// The answer to the car the game proposed as `reference`: the shared entity it is now, or 0
+/// with the refusal's `code`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Proposal {
+    pub reference: u32,
+    pub entity: u32,
+    pub code: u32,
+}
+
+/// The answer to the seat the player asked for: granted, or refused with `code`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Seat {
+    pub entity: u32,
+    pub seat: i8,
+    pub granted: bool,
+    pub code: u32,
+}
+
+/// A resource put the player in `seat` of `entity`; none: out of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeatOrder {
+    pub entity: u32,
+    pub seat: Option<i8>,
+}
+
+/// The relationship groups by hash, with the name the game adds each by, and each
+/// `(relation, group, other)`: 0 companion to 5 hate.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Relationships {
+    #[serde(deserialize_with = "hash_keys")]
+    pub groups: BTreeMap<u32, String>,
+    pub relations: Vec<(u8, u32, u32)>,
+}
+
+/// The answer to a pickup the player claimed: granted, or refused with `code`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pickup {
+    pub entity: u32,
+    pub granted: bool,
+    pub code: u32,
+}
+
+/// The cells (each `size` metres square) of the shared streets the game's population fills,
+/// with the most pedestrians and vehicles a cell holds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Streets {
+    /// Whether the shared streets are on.
+    pub on: bool,
+    /// The player's routing bucket has no population.
+    pub empty: bool,
+    pub size: f32,
+    pub cells: Vec<(i32, i32)>,
+    pub peds: u16,
+    pub vehicles: u16,
+}
+
+/// Which proposals were taken, `(reference, entity)`, and which refused, `(reference, code)`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreetAnswer {
+    pub accepted: Vec<(u32, u32)>,
+    pub refused: Vec<(u32, u32)>,
+}
+
+/// How the streets' own asked about look: `(entity, outfit, dirt)`, 0 an outfit not known and
+/// none a dirt not known.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Appearances {
+    pub looks: Vec<(u32, u32, Option<f32>)>,
+}

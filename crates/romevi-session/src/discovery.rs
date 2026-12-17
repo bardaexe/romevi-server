@@ -36,7 +36,7 @@ pub struct Info {
     pub launcher: bool,
     /// The key players sign in to, as 64 hex digits; written as `null` when there is none.
     pub public_key: Option<String>,
-    /// The server's portal id: left out until the server knows it, and by older servers.
+    /// The server's portal id: left out until the server knows it (before its first lease).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
 }
@@ -121,11 +121,11 @@ mod tests {
             public_key: Some("a".repeat(64)),
             id: None,
         };
-        // No lease yet: no `id` key at all, as older servers answer.
+        // No lease yet: no `id` key at all.
         let json = serde_json::to_value(&info).unwrap();
         assert!(json.get("id").is_none(), "{json}");
-        let older: Info = decode(&encode(&json).unwrap()).unwrap();
-        assert_eq!(older.id, None);
+        let unleased: Info = decode(&encode(&json).unwrap()).unwrap();
+        assert_eq!(unleased.id, None);
         info.id = Some("0193b3f2-7c1a-7d2e-9f00-1234567890ab".into());
         assert!(info.valid());
         let decoded: Info = decode(&encode(&info).unwrap()).unwrap();

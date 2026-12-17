@@ -9,7 +9,6 @@ use std::time::Instant;
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task};
 use romevi_session::packet::{Ambient, Appearance};
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
-use serde_json::json;
 
 use super::{DUPLICATE, MAX_STREETS, REACH};
 use crate::world::entities::limits::Limits;
@@ -223,13 +222,20 @@ fn appearance_of(kind: Kind, proposed: Appearance) -> Appearance {
 
 /// How the streets' own among `ids` look, for a game in routing bucket `bucket`: an entry for
 /// each of them in that bucket, `[id, outfit, dirt]` (0 and null for what is not known).
-pub(crate) fn appearances(registry: &Registry, bucket: u32, ids: &[u32]) -> Vec<serde_json::Value> {
+pub(crate) fn appearances(
+    registry: &Registry,
+    bucket: u32,
+    ids: &[u32],
+) -> Vec<(u32, u32, Option<f32>)> {
     ids.iter()
         .filter_map(|id| {
             let id = EntityId::new(u64::from(*id))?;
             let entity = registry.get(id)?;
-            (matches!(entity.origin, Origin::Street(_)) && entity.bucket == bucket)
-                .then(|| json!([id.get(), entity.appearance.outfit, entity.appearance.dirt]))
+            (matches!(entity.origin, Origin::Street(_)) && entity.bucket == bucket).then_some((
+                id.get(),
+                entity.appearance.outfit,
+                entity.appearance.dirt,
+            ))
         })
         .collect()
 }

@@ -116,10 +116,10 @@ fn listed(id: u64) -> ScriptPlayer {
 fn seat_order(stream: &romevi_link::Listener) -> serde_json::Value {
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
-        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-            && let Some(event) = events
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = crate::heard::orders(packets)
                 .into_iter()
-                .find(|event| event.name == "romevi:seatOrder")
+                .find(|event| event.name == "seatOrder")
         {
             return event.args[0].clone();
         }

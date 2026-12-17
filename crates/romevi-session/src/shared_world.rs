@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's world settings as a game holds them: the clock, the weather, how full the
-//! streets are and whether the game sends telemetry. They arrive as the event `romevi:world`
-//! (schema 2) when the push stream opens, every minute, and when the server's settings change.
-//! On a server with routing buckets (worlds side by side), the clock, weather and population are
-//! the player's bucket's: the event comes again at once when the player changes bucket or a
+//! streets are and whether the game sends telemetry. They arrive as the order `world`
+//! ([`crate::Order::World`], schema 2) when the push stream opens, every minute, and when the
+//! server's settings change. On a server with routing buckets (worlds side by side), the clock,
+//! weather and population are the player's bucket's: the order comes again at once when the
+//! player changes bucket or a
 //! resource changes theirs, and names the bucket (`bucket`, absent for bucket 0) and whether its
 //! clock stands still (`frozen`, absent when it runs).
 use crate::Error;
 use serde::{Deserialize, Serialize};
 
-/// The name of the event that carries the world.
-pub const WORLD: &str = "romevi:world";
+/// The schema of the world a game reads.
+pub const SCHEMA: u32 = 2;
 /// Seconds in a day.
 const DAY: u32 = 86_400;
 
@@ -21,8 +22,8 @@ pub const MAX_POPULATION: f32 = 1.5;
 /// The length of a shared world's id: 16 bytes as hex.
 const WORLD_ID_TEXT_LEN: usize = 32;
 
-/// The server's world as the event `romevi:world` (schema 2) carries it. Its JSON form is the
-/// wire format; a key it does not know is refused.
+/// The server's world as the order `world` (schema 2) carries it. Its JSON form is the wire
+/// format; a key it does not know is refused.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Environment {
@@ -57,10 +58,17 @@ impl Environment {
     /// Read one argument of `romevi:world`. Populations out of range are kept as they came
     /// ([`Environment::population`] clamps them); everything else out of range is refused.
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
-        let world = Self::deserialize(value).map_err(|_| Error::BadFrame)?;
+        Self::deserialize(value)
+            .map_err(|_| Error::BadFrame)?
+            .checked()
+    }
+
+    /// The world, when it is one a game takes: as [`Environment::parse`] checks it.
+    pub fn checked(self) -> Result<Self, Error> {
+        let world = self;
         let id_ok =
             world.id.len() == WORLD_ID_TEXT_LEN && world.id.bytes().all(|b| b.is_ascii_hexdigit());
-        if world.schema != 2
+        if world.schema != SCHEMA
             || !id_ok
             || world.seconds >= DAY
             || !world.crowd.is_finite()

@@ -72,10 +72,14 @@ fn a_taken_pickup_is_hidden_then_comes_back_after_its_time() {
 #[test]
 fn the_answer_to_a_claim_says_granted_or_why_not() {
     let id = romevi_session::entity::EntityId::new(1 << 20).unwrap();
-    let granted = answer(id, None).unwrap();
-    assert_eq!(granted.args[0]["granted"], true);
-    assert_eq!(granted.args[0]["code"], 0);
-    let refused = answer(id, Some(Refusal::TooFar)).unwrap();
-    assert_eq!(refused.args[0]["granted"], false);
-    assert_eq!(refused.args[0]["code"], Refusal::TooFar as u32);
+    let romevi_session::Order::Pickup(granted) = answer(id, None) else {
+        panic!("a pickup's answer");
+    };
+    assert!(granted.granted);
+    assert_eq!(granted.code, 0);
+    let romevi_session::Order::Pickup(refused) = answer(id, Some(Refusal::TooFar)) else {
+        panic!("a pickup's answer");
+    };
+    assert!(!refused.granted);
+    assert_eq!(refused.code, Refusal::TooFar as u32);
 }

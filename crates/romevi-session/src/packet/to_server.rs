@@ -167,6 +167,9 @@ pub enum ToServer {
     /// session.
     #[serde(rename = "ui.support")]
     UiSupport(crate::ui::Support),
+    /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
+    #[serde(rename = "spawned")]
+    Spawned(crate::order::Spawned),
 }
 
 /// The most ambient entities one `street.propose` carries.

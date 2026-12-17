@@ -4,7 +4,6 @@
 //! The resource service end to end, over loopback.
 
 use crate::resources::tests::Fixture;
-use romevi_session::resource::Event;
 
 /// The resource service end to end: a game on loopback is spawned by a resource, confirms it
 /// with its token, and is shown; another game cannot answer with that token.
@@ -65,12 +64,12 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
                 .checked_duration_since(Instant::now())
                 .unwrap_or_else(|| panic!("no {name} arrived"));
             match listener.wait(left) {
-                Some(Pushed::Events(events)) => {
-                    if let Some(event) = events.into_iter().find(|event| event.name == name) {
+                Some(Pushed::Packets(packets)) => {
+                    let orders = crate::heard::orders(packets);
+                    if let Some(event) = orders.into_iter().find(|event| event.name == name) {
                         return event;
                     }
                 }
-                Some(Pushed::Packets(_)) => {}
                 Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
                 None => panic!("no {name} arrived"),
             }
@@ -79,13 +78,15 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
     let mut game = Connection::join_as(address, "first", "", Some(&tickets[0])).unwrap();
     let listener = game.listen().unwrap();
     game.report_loaded(0).unwrap();
-    let spawn = heard(&listener, "romevi:spawn");
-    let answer = Event::new("romevi:spawned", vec![spawn.args[1].clone()]).unwrap();
-    game.send_event(&answer).unwrap();
-    heard(&listener, "romevi:playerSpawned");
+    let spawn = heard(&listener, romevi_session::order::SPAWN);
+    let token = spawn.args[0]["token"].as_str().unwrap().to_owned();
+    let answer =
+        romevi_session::packet::ToServer::Spawned(romevi_session::order::Spawned { token });
+    game.push(&answer).unwrap();
+    heard(&listener, romevi_session::order::SPAWN_TAKEN);
     assert!(server.shared.lobby.lock().unwrap().seats[&game.player_id].spawned);
 
     let mut other = Connection::join_as(address, "second", "", Some(&tickets[1])).unwrap();
     other.report_loaded(0).unwrap();
-    assert!(other.send_event(&answer).is_err());
+    assert!(other.push(&answer).is_err());
 }

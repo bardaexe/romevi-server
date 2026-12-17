@@ -117,19 +117,6 @@ export interface ApiPrincipal {
   summary: string;
 }
 
-export interface ApiEvent {
-  id: string;
-  name: string;
-  audience: 'resources' | 'game' | 'internal';
-  summary: string;
-  description: string;
-  source: string;
-  args: Param[];
-  fields: { name: string; type: string; optional: boolean; doc: string }[];
-  since: string | null;
-  see: string[];
-}
-
 export interface Native {
   id: string;
   name: string;
@@ -221,7 +208,6 @@ export interface Api {
   classes: ApiClass[];
   /** Lua's own names whose behaviour ROME VI defines. */
   globals: ApiGlobal[];
-  events: ApiEvent[];
   commands: ApiCommand[];
   settings: ApiSetting[];
   convars: { id: string; name: string; summary: string; type: string; default: string | null; setting: string }[];
@@ -240,7 +226,7 @@ export interface Api {
 }
 
 /** The schema version this extension reads. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** The reference with lookups the extension needs, built once. */
 export class Reference {
@@ -257,7 +243,6 @@ export class Reference {
   };
   /** Every name of the API, members included (`Player.Get`, `Player:Spawn`). */
   readonly entries: ApiFunction[] = [];
-  readonly events = new Map<string, ApiEvent>();
   /** Every native once, in the order of the table. */
   readonly nativeList: Native[];
 
@@ -294,7 +279,6 @@ export class Reference {
       const global = entry.kind !== 'method' && !entry.name.includes('.');
       if (global) for (const side of entry.sides) if (!this.globals[side].has(entry.name)) this.globals[side].set(entry.name, entry);
     }
-    for (const event of api.events) this.events.set(event.name, event);
   }
 
   /** A native by any of its names, or by its hash (`0x...`). */

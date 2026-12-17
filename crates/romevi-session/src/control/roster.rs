@@ -76,7 +76,8 @@ mod tests {
         let snapshot = parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha").unwrap();
         assert_eq!(snapshot.players.len(), 1);
         // What protocol 11 and older added after the players is not part of it any more.
-        let event = resource::Event::new("x", vec![]).unwrap().token().unwrap();
+        // An event's word as protocol 18's push stream wrote it: base64 of its JSON.
+        let event = resource::encode(br#"{"name":"x","args":[]}"#);
         for frame in [
             "STATE free-roam 3 1 4 1:guest:alpha +3".to_string(),
             format!("STATE free-roam 3 1 4 1:guest:alpha ~{event}"),

@@ -1,3 +1,7 @@
 # Tests renamed or merged on purpose while the code moved: `old name -> new name`, or
 # `old name -> (removed: why)`. Read by scripts/check-tests.py.
 match_arms_are_read_as_rustfmt_writes_them -> the_reference_reads_server_cfg_s_lines_and_settings_as_typed_lists
+unknown_fields_and_places_are_ignored -> unknown_places_are_kept_and_every_field_is_needed
+the_events_list_holds_every_event_the_code_names -> (removed: the reference has no events in protocol 19; the list it guarded is gone)
+events_are_rate_limited_queued_once_and_frame_bounded -> answers_are_rate_limited_and_orders_queued_once_and_frame_bounded
+the_event_is_what_the_game_reads -> the_order_is_what_the_game_reads

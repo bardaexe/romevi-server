@@ -87,17 +87,14 @@ fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
     let ordered: Vec<Event> = orders
         .try_iter()
         .flat_map(|outgoing| match outgoing {
-            crate::resources::Outgoing::Events(tokens) => tokens,
-            crate::resources::Outgoing::Packets(_) | crate::resources::Outgoing::World => {
-                Vec::new()
-            }
+            crate::resources::Outgoing::Packets(bytes) => crate::heard::orders_in(&bytes),
+            crate::resources::Outgoing::World => Vec::new(),
         })
-        .map(|token| Event::parse(&token).unwrap())
         .collect();
     assert_eq!(
         ordered
             .iter()
-            .find(|event| event.name == crate::world::fights::DAMAGE)
+            .find(|event| event.name == romevi_session::order::DAMAGE)
             .map(|event| event.args[0]["health"].clone()),
         Some(serde_json::json!(120.0))
     );

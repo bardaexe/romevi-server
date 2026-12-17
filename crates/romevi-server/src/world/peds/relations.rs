@@ -4,10 +4,7 @@
 //! The relationship groups resources added, and how one feels about another.
 use std::collections::BTreeMap;
 
-use romevi_session::resource::Event;
-use serde_json::{Value, json};
-
-use super::RELATIONSHIPS;
+use romevi_session::order::{Order, Relationships};
 
 /// The relationship groups resources added, and how one feels about another.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -19,25 +16,18 @@ pub(crate) struct Relations {
 }
 
 impl Relations {
-    /// The event every game gets: none while nothing is set.
-    pub(crate) fn event(&self) -> Option<Event> {
+    /// The order every game gets: none while nothing is set.
+    pub(crate) fn order(&self) -> Option<Order> {
         if self.groups.is_empty() && self.pairs.is_empty() {
             return None;
         }
-        let groups: serde_json::Map<String, Value> = self
-            .groups
-            .iter()
-            .map(|(hash, name)| (hash.to_string(), json!(name)))
-            .collect();
-        let relations: Vec<Value> = self
-            .pairs
-            .iter()
-            .map(|((group, other), relation)| json!([relation, group, other]))
-            .collect();
-        Event::new(
-            RELATIONSHIPS,
-            vec![json!({"groups": groups, "relations": relations})],
-        )
-        .ok()
+        Some(Order::Relationships(Relationships {
+            groups: self.groups.clone(),
+            relations: self
+                .pairs
+                .iter()
+                .map(|((group, other), relation)| (*relation, *group, *other))
+                .collect(),
+        }))
     }
 }

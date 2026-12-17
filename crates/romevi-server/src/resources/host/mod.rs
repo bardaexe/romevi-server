@@ -23,7 +23,7 @@ mod players;
 mod presence;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
-use romevi_session::resource::Event;
+use romevi_session::Order;
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
@@ -31,14 +31,10 @@ use std::{
     time::Instant,
 };
 
-/// To a player: a resource moved them to `[x, y, z]`.
-pub(super) const TELEPORT: &str = "romevi:teleport";
 const NOT_PERMITTED: &str = "Command unavailable or not permitted.";
 /// The most passes of one frame step: a chain of handlers that keeps answering itself goes on
 /// in the next turn.
 const MAX_PASSES: usize = 16;
-/// The word a push frame of events starts with.
-const EVENTS: &str = "EVENTS";
 
 /// The resource host: the runtime, and everything the server keeps per player for the
 /// resources. Used on the resource service's thread only (and by tests).
@@ -55,8 +51,8 @@ pub(super) struct Host {
     /// The resources started, in start order (dependencies first). One that stopped stays
     /// until it starts again or a refresh replaces the list.
     pub bundles: Vec<Bundle>,
-    /// Per known player: the events waiting for their game, oldest first.
-    pub queues: BTreeMap<u64, VecDeque<Event>>,
+    /// Per known player: the orders waiting for their game, oldest first.
+    pub queues: BTreeMap<u64, VecDeque<Order>>,
     /// The players, as last handed over.
     players: BTreeMap<u64, ScriptPlayer>,
     /// The resources folder.
@@ -79,8 +75,8 @@ pub(super) struct Host {
     ui_maintained: Option<Instant>,
     /// Per player: the connection that holds their seat, as last seen.
     connections: BTreeMap<u64, u64>,
-    /// Per player: when their `EVENT` requests within the last second came.
-    events: BTreeMap<u64, VecDeque<Instant>>,
+    /// Per player: when their game's answers to spawns within the last second came.
+    answers: BTreeMap<u64, VecDeque<Instant>>,
     /// What the resources printed, as `(resource, message)`.
     #[cfg(test)]
     pub(super) printed: Vec<(String, String)>,

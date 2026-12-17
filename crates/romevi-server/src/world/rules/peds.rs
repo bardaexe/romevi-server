@@ -7,6 +7,7 @@
 use std::time::Instant;
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped, ped_flag};
+use romevi_session::order::{Damage, Order};
 use romevi_session::{Error, PlayerId, resource::Event};
 use serde_json::json;
 
@@ -74,20 +75,17 @@ impl<L: Sight> World<L> {
             }
         });
         let watchers = self.ped_watchers(id, blow.claimant);
-        if let Ok(event) = Event::new(
-            fights::DAMAGE,
-            vec![json!({
-                "target": id.get(),
-                "attacker": blow.attacker,
-                "weapon": blow.weapon,
-                "damage": amount,
-                "health": left,
-                "dead": killed,
-                "bone": blow.bone,
-            })],
-        ) {
-            decisions.order(watchers, &event);
-        }
+        let order = Order::Damage(Damage {
+            target: u64::from(id.get()),
+            attacker: blow.attacker,
+            weapon: blow.weapon,
+            damage: amount,
+            health: left,
+            dead: killed,
+            bone: blow.bone,
+            cause: None,
+        });
+        decisions.order(watchers, &order);
         if let Ok(event) = Event::new(
             PED_DAMAGED,
             vec![json!({
@@ -442,8 +440,8 @@ impl<L> World<L> {
     /// When the table `changed`, every game with a push stream gets it.
     fn relations_changed(&self, changed: bool) -> Decisions {
         let mut decisions = Decisions::default();
-        if changed && let Some(event) = self.relations.event() {
-            decisions.everyone.push(event);
+        if changed && let Some(order) = self.relations.order() {
+            decisions.everyone.push(order);
         }
         decisions
     }

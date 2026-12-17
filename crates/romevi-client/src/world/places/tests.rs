@@ -21,7 +21,8 @@ use super::tick::{Done, describe, entry_line, wanted_entry};
 fn features(revealed: bool, idle: bool) -> Features {
     Features::parse(&json!({
         "schema": 1, "revision": 1, "mapRevealed": revealed, "mapIdleEntry": idle,
-        "places": {"gun_shops": true, "real_estate": false, "banks": true}
+        "places": {"gun_shops": true, "real_estate": false, "banks": true},
+        "activities": false, "worldEvents": false
     }))
     .unwrap()
 }
@@ -180,7 +181,7 @@ fn places(on: &[&str]) -> Features {
         .collect();
     Features::parse(&json!({
         "schema": 1, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": places
+        "places": places, "activities": false, "worldEvents": false
     }))
     .unwrap()
 }

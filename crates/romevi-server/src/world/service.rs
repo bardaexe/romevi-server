@@ -1,13 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use romevi_session::{Error, resource::Event};
+use romevi_session::Order;
+use romevi_session::shared_world::{Environment, SCHEMA};
 
 use crate::config::{Setting, Takes, Value, When};
 use romevi_session::shared_world::MAX_POPULATION;
-
-/// To a game: the world's clock, weather and population as its bucket has them.
-pub(crate) const WORLD: &str = "romevi:world";
 
 /// The population when the owner sets none: the game's own density.
 const DEFAULT_POPULATION: f32 = 1.0;
@@ -101,47 +99,42 @@ impl Service {
         }
     }
 
-    /// Bucket 0's `romevi:world` with the owner's `settings`, at the wall-clock second `wall`.
+    /// Bucket 0's world order with the owner's `settings`, at the wall-clock second `wall`.
     #[cfg(test)]
-    pub fn event(&self, settings: Settings, wall: u64) -> Result<Event, Error> {
+    pub fn order(&self, settings: Settings, wall: u64) -> Order {
         let place = crate::world::routing::Place {
             bucket: 0,
             sky: self.sky(wall),
             population: true,
         };
-        self.event_in(settings, &place, wall)
+        self.order_in(settings, &place, wall)
     }
 
-    /// `romevi:world` for a game in `place` (its bucket's clock, weather and population), with
+    /// The world order for a game in `place` (its bucket's clock, weather and population), with
     /// the owner's `settings`, sent at the wall-clock second `wall` (its revision).
-    pub fn event_in(
+    pub fn order_in(
         &self,
         settings: Settings,
         place: &crate::world::routing::Place,
         wall: u64,
-    ) -> Result<Event, Error> {
+    ) -> Order {
         let (crowd, traffic) = if place.population {
             (settings.crowd, settings.traffic)
         } else {
             (0.0, 0.0)
         };
-        let mut world = serde_json::json!({
-            "schema": 2,
-            "id": self.id,
-            "seconds": place.sky.seconds,
-            "weather": place.sky.weather,
-            "revision": wall,
-            "crowd": crowd,
-            "traffic": traffic,
-            "telemetry": settings.telemetry,
-        });
-        if place.bucket != 0 {
-            world["bucket"] = place.bucket.into();
-        }
-        if place.sky.frozen {
-            world["frozen"] = true.into();
-        }
-        Event::new(WORLD, vec![world])
+        Order::World(Environment {
+            schema: SCHEMA,
+            id: self.id.clone(),
+            seconds: place.sky.seconds,
+            weather: place.sky.weather,
+            revision: wall,
+            crowd,
+            traffic,
+            telemetry: settings.telemetry,
+            bucket: place.bucket,
+            frozen: place.sky.frozen,
+        })
     }
 }
 
@@ -206,8 +199,9 @@ mod tests {
         ]));
         assert_eq!((odd.crowd, odd.traffic, odd.telemetry), (1.0, 0.0, true));
         let service = Service::new("0".repeat(32), 0, NOON, 0).unwrap();
-        let event = service.event(set, 0).unwrap();
-        let state = romevi_session::shared_world::Environment::parse(&event.args[0]).unwrap();
+        let romevi_session::Order::World(state) = service.order(set, 0) else {
+            panic!("the world's order");
+        };
         assert_eq!(state.population(), (0.25, 1.5));
         assert!(!state.telemetry);
     }

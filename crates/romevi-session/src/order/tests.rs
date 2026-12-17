@@ -1,0 +1,425 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use super::*;
+use crate::packet::{ToClient, ToServer};
+use crate::resource::Event;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
+/// `SKEL_Head`'s tag in this game.
+const SKEL_HEAD: u32 = 0x34C5_3E77;
+/// A pistol's weapon key.
+const PISTOL: u32 = 0x1B06_D571;
+
+/// A sample of each order, with the event protocol 18 carried it as (the same `json!` as the
+/// hand-written code the orders replaced): protocol 19's packet carries the same fields.
+fn samples() -> Vec<(Order, Event)> {
+    let old = |name: &str, args: Vec<Value>| Event::new(name, args).unwrap();
+    let world = Environment {
+        schema: 2,
+        id: "0123456789abcdef0123456789abcdef".into(),
+        seconds: 43_200,
+        weather: 669_657_108,
+        revision: 7,
+        crowd: 0.7,
+        traffic: 0.5,
+        telemetry: true,
+        bucket: 2,
+        frozen: true,
+    };
+    let features = Features {
+        schema: crate::features::SCHEMA,
+        revision: 3,
+        map_revealed: true,
+        map_idle_entry: false,
+        places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
+        activities: true,
+        world_events: false,
+    };
+    let (x, y, z, heading) = (1.25f32, -2.1f32, 30.0f32, 0.5f32);
+    vec![
+        (
+            Order::World(world.clone()),
+            old(
+                WORLD,
+                vec![json!({
+                    "schema": 2, "id": world.id, "seconds": world.seconds,
+                    "weather": world.weather, "revision": world.revision,
+                    "crowd": world.crowd, "traffic": world.traffic, "telemetry": true,
+                    "bucket": 2, "frozen": true,
+                })],
+            ),
+        ),
+        (
+            Order::Features(features),
+            old(
+                FEATURES,
+                vec![json!({
+                    "schema": 1, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
+                    "places": {"banks": true, "gun_shops": false},
+                    "activities": true, "worldEvents": false,
+                })],
+            ),
+        ),
+        (
+            Order::Spawn(Spawn {
+                x: f64::from(x),
+                y: f64::from(y),
+                z: f64::from(z),
+                heading: f64::from(heading),
+                token: "ab".repeat(16),
+            }),
+            old(
+                SPAWN,
+                vec![
+                    json!({"x": f64::from(x), "y": f64::from(y), "z": f64::from(z),
+                        "heading": f64::from(heading)}),
+                    Value::String("ab".repeat(16)),
+                ],
+            ),
+        ),
+        (
+            Order::SpawnTaken(SpawnTaken {
+                token: "cd".repeat(16),
+            }),
+            old(SPAWN_TAKEN, vec![Value::String("cd".repeat(16))]),
+        ),
+        (
+            Order::Teleport(Teleport {
+                position: [x, y, z],
+            }),
+            old(TELEPORT, vec![json!([x, y, z])]),
+        ),
+        (
+            Order::GiveWeapon(GiveWeapon { weapon: PISTOL }),
+            old(GIVE_WEAPON, vec![json!(PISTOL)]),
+        ),
+        (
+            Order::Armour(Armour { amount: 75 }),
+            old(ARMOUR, vec![json!(75i64)]),
+        ),
+        (
+            Order::Damage(Damage {
+                target: 2,
+                attacker: 1,
+                weapon: PISTOL,
+                damage: 12.3,
+                health: 87.7,
+                dead: false,
+                bone: SKEL_HEAD,
+                cause: None,
+            }),
+            old(
+                DAMAGE,
+                vec![json!({
+                    "target": 2u64, "attacker": 1u64, "weapon": PISTOL, "damage": 12.3f32,
+                    "health": 87.7f32, "dead": false, "bone": SKEL_HEAD,
+                })],
+            ),
+        ),
+        (
+            Order::Damage(Damage {
+                target: 3,
+                attacker: 0,
+                weapon: 0,
+                damage: 40.5,
+                health: 0.0,
+                dead: true,
+                bone: 0,
+                cause: Some(Cause::Fire),
+            }),
+            old(
+                DAMAGE,
+                vec![json!({
+                    "target": 3u64, "attacker": 0u64, "weapon": 0u32, "damage": 40.5f32,
+                    "health": 0.0f32, "dead": true, "bone": 0, "cause": "fire",
+                })],
+            ),
+        ),
+        (
+            Order::Refused(Refused { target: 2, code: 4 }),
+            old(REFUSED, vec![json!({"target": 2u64, "code": 4u32})]),
+        ),
+        (
+            Order::Explosion(Explosion {
+                kind: 2,
+                at: [x, y, z],
+                scale: 1.5,
+                owner: 4,
+                weapon: 0,
+                projectile: 9,
+                vehicle: 0,
+            }),
+            old(
+                EXPLOSION,
+                vec![json!({
+                    "kind": 2u32, "at": [x, y, z], "scale": 1.5f32, "owner": 4u64,
+                    "weapon": 0u32, "projectile": 9u64, "vehicle": 0u64,
+                })],
+            ),
+        ),
+        (
+            Order::Projectile(Projectile {
+                id: 11,
+                owner: 4,
+                weapon: PISTOL,
+                at: [x, y, z],
+                velocity: [0.5, -3.25, 9.8],
+            }),
+            old(
+                PROJECTILE,
+                vec![json!({
+                    "id": 11u64, "owner": 4u64, "weapon": PISTOL, "at": [x, y, z],
+                    "velocity": [0.5f32, -3.25f32, 9.8f32],
+                })],
+            ),
+        ),
+        (
+            Order::Fire(Fire {
+                at: [x, y, z],
+                owner: 0,
+                player: 5,
+                vehicle: 0,
+                weapon: 0,
+            }),
+            old(
+                FIRE,
+                vec![json!({
+                    "at": [x, y, z], "owner": 0u64, "player": 5u64, "vehicle": 0u64,
+                    "weapon": 0u32,
+                })],
+            ),
+        ),
+        (
+            Order::BlastRefused(BlastRefused {
+                claim: Claim::Projectile,
+                code: 3,
+                id: 11,
+            }),
+            old(
+                BLAST_REFUSED,
+                vec![json!({"claim": "projectile", "code": 3u32, "id": 11u64})],
+            ),
+        ),
+        (
+            Order::Proposal(Proposal {
+                reference: 7,
+                entity: 1_000_002,
+                code: 0,
+            }),
+            old(
+                PROPOSAL,
+                vec![json!({"reference": 7u32, "entity": 1_000_002u32, "code": 0})],
+            ),
+        ),
+        (
+            Order::Seat(Seat {
+                entity: 1_000_002,
+                seat: -1,
+                granted: false,
+                code: 6,
+            }),
+            old(
+                SEAT,
+                vec![
+                    json!({"entity": 1_000_002u32, "seat": -1i8, "granted": false,
+                    "code": 6u32}),
+                ],
+            ),
+        ),
+        (
+            Order::SeatOrder(SeatOrder {
+                entity: 1_000_002,
+                seat: Some(0),
+            }),
+            old(
+                SEAT_ORDER,
+                vec![json!({"entity": 1_000_002u32, "seat": 0i8})],
+            ),
+        ),
+        (
+            Order::SeatOrder(SeatOrder {
+                entity: 1_000_002,
+                seat: None,
+            }),
+            old(
+                SEAT_ORDER,
+                vec![json!({"entity": 1_000_002u32, "seat": Value::Null})],
+            ),
+        ),
+        (
+            Order::Relationships(Relationships {
+                groups: BTreeMap::from([(7, "COPS".to_owned()), (12, "GANG".to_owned())]),
+                relations: vec![(5, 7, 12), (0, 12, 12)],
+            }),
+            old(
+                RELATIONSHIPS,
+                vec![json!({
+                    "groups": {"7": "COPS", "12": "GANG"},
+                    "relations": [[5u8, 7u32, 12u32], [0u8, 12u32, 12u32]],
+                })],
+            ),
+        ),
+        (
+            Order::Pickup(Pickup {
+                entity: 1_000_003,
+                granted: true,
+                code: 0,
+            }),
+            old(
+                PICKUP,
+                vec![json!({"entity": 1_000_003u32, "granted": true, "code": 0})],
+            ),
+        ),
+        (
+            Order::Streets(Streets {
+                on: true,
+                empty: false,
+                size: 128.0,
+                cells: vec![(-1, 2), (3, 4)],
+                peds: 6,
+                vehicles: 3,
+            }),
+            old(
+                STREETS,
+                vec![json!({
+                    "on": true, "empty": false, "size": 128.0f32,
+                    "cells": [[-1, 2], [3, 4]], "peds": 6u16, "vehicles": 3u16,
+                })],
+            ),
+        ),
+        (
+            Order::StreetAnswer(StreetAnswer {
+                accepted: vec![(1, 1_000_004)],
+                refused: vec![(2, 5)],
+            }),
+            old(
+                STREET_ANSWER,
+                vec![json!({"accepted": [[1u32, 1_000_004u32]], "refused": [[2u32, 5u32]]})],
+            ),
+        ),
+        (
+            Order::Appearances(Appearances {
+                looks: vec![(1_000_004, 3, Some(7.5)), (1_000_005, 0, None)],
+            }),
+            old(
+                APPEARANCES,
+                vec![json!({"looks": [
+                    json!([1_000_004u32, 3u32, Some(7.5f32)]),
+                    json!([1_000_005u32, 0u32, Option::<f32>::None]),
+                ]})],
+            ),
+        ),
+    ]
+}
+
+/// How many variants [`Order`] has.
+const VARIANTS: usize = 21;
+
+/// Every variant once: a new one does not compile until it has a sample above.
+fn covered(order: &Order) -> usize {
+    match order {
+        Order::World(_) => 0,
+        Order::Features(_) => 1,
+        Order::Spawn(_) => 2,
+        Order::SpawnTaken(_) => 3,
+        Order::Teleport(_) => 4,
+        Order::GiveWeapon(_) => 5,
+        Order::Armour(_) => 6,
+        Order::Damage(_) => 7,
+        Order::Refused(_) => 8,
+        Order::Explosion(_) => 9,
+        Order::Projectile(_) => 10,
+        Order::Fire(_) => 11,
+        Order::BlastRefused(_) => 12,
+        Order::Proposal(_) => 13,
+        Order::Seat(_) => 14,
+        Order::SeatOrder(_) => 15,
+        Order::Relationships(_) => 16,
+        Order::Pickup(_) => 17,
+        Order::Streets(_) => 18,
+        Order::StreetAnswer(_) => 19,
+        Order::Appearances(_) => 20,
+    }
+}
+
+/// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;
+/// a spawn as its place and its token, the player's own orders as their one value.
+fn fields_of(order: &Order, old: &Event) -> Value {
+    match order {
+        Order::Spawn(_) => {
+            let mut place = old.args[0].clone();
+            place["token"] = old.args[1].clone();
+            place
+        }
+        Order::SpawnTaken(_) => json!({"token": old.args[0]}),
+        Order::Teleport(_) => json!({"position": old.args[0]}),
+        Order::GiveWeapon(_) => json!({"weapon": old.args[0]}),
+        Order::Armour(_) => json!({"amount": old.args[0]}),
+        _ => old.args[0].clone(),
+    }
+}
+
+#[test]
+fn every_order_is_a_packet_of_its_name_and_its_old_event_s_fields() {
+    let mut seen = [false; VARIANTS];
+    for (order, old) in samples() {
+        seen[covered(&order)] = true;
+        let packet = ToClient::Order(order.clone());
+        let mut value = serde_json::to_value(&packet).unwrap();
+        let fields = value.as_object_mut().unwrap();
+        assert_eq!(fields.remove("t"), Some(json!("order")));
+        assert_eq!(fields.remove("order"), Some(json!(order.name())));
+        assert_eq!(value, fields_of(&order, &old), "{}", order.name());
+        let bytes = packet.encode().unwrap();
+        let back = ToClient::decode(&bytes);
+        assert_eq!(back.ok(), Some(packet), "{}", order.name());
+    }
+    assert!(seen.iter().all(|seen| *seen), "a variant has no sample");
+}
+
+#[test]
+fn what_is_no_order_is_not_read_as_one() {
+    for line in [
+        json!({"t": "order", "order": "chat", "text": "hi"}),
+        json!({"t": "order", "order": DAMAGE, "target": 2}),
+        json!({"t": "order", "order": SPAWN, "x": 1.0, "token": "t"}),
+        json!({"t": "order", "order": TELEPORT, "position": [1.0, 2.0]}),
+        json!({"t": "order", "order": GIVE_WEAPON, "weapon": -1}),
+        json!({"t": "order", "order": BLAST_REFUSED, "claim": "rain", "code": 1, "id": 0}),
+        json!({"t": "order", "token": "t"}),
+    ] {
+        let bytes = serde_json::to_vec(&line).unwrap();
+        assert!(ToClient::decode(&bytes).is_err(), "{line}");
+    }
+}
+
+#[test]
+fn the_answer_to_a_spawn_is_its_token_alone() {
+    let token = "ef".repeat(16);
+    let answer = ToServer::Spawned(Spawned {
+        token: token.clone(),
+    });
+    let bytes = answer.encode().unwrap();
+    assert_eq!(
+        bytes,
+        format!(r#"{{"t":"spawned","token":"{token}"}}"#).as_bytes()
+    );
+    assert_eq!(ToServer::decode(&bytes).unwrap(), answer);
+    for wrong in [
+        json!({"t": "spawned", "token": 1}),
+        json!({"t": "spawned"}),
+        json!({"t": "spawned", "token": ["a", "b"]}),
+    ] {
+        let bytes = serde_json::to_vec(&wrong).unwrap();
+        assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
+    }
+}
+
+#[test]
+fn a_damage_s_cause_is_its_word() {
+    for cause in [Cause::Explosion, Cause::Fire] {
+        assert_eq!(json!(cause), json!(cause.as_str()));
+    }
+}

@@ -3,9 +3,10 @@
 
 //! The push streams: a player's stream opened, and what waits for each game handed to it.
 
-use super::{EVENTS, Host};
+use super::Host;
 use crate::world::decisions::Outgoing;
-use romevi_session::{FRAME_LIMIT, push, resource::Event};
+use romevi_session::Order;
+use romevi_session::packet::{self, ToClient};
 use std::sync::mpsc;
 
 impl Host {
@@ -35,42 +36,37 @@ impl Host {
         }
     }
 
-    /// Sends what waits for player `id` to its stream `to`: the events, then the packets.
+    /// Sends what waits for player `id` to its stream `to`: the orders, then the packets.
     /// False when the stream is gone.
     pub(super) fn flush_to(&mut self, id: u64, to: &mpsc::Sender<Outgoing>) -> bool {
-        let waiting: Vec<Event> = self
+        let waiting: Vec<Order> = self
             .queues
             .get_mut(&id)
             .map(|queue| queue.drain(..).collect())
             .unwrap_or_default();
-        let mut batch: Vec<String> = Vec::new();
-        let mut size = EVENTS.len();
-        for event in waiting {
-            let Ok(token) = event.token() else {
-                continue;
-            };
-            if EVENTS.len() + 1 + token.len() > FRAME_LIMIT {
+        let mut batch: Vec<u8> = Vec::new();
+        for order in waiting {
+            let Ok(packet) = ToClient::Order(order).encode() else {
                 warn!(
                     "event",
-                    "an event for player {id} is too large to send; it was dropped"
+                    "an order for player {id} is too large to send; it was dropped"
                 );
                 continue;
-            }
-            if !batch.is_empty()
-                && (size + 1 + token.len() > FRAME_LIMIT || batch.len() >= push::MAX_EVENTS)
-            {
-                if to
-                    .send(Outgoing::Events(std::mem::take(&mut batch)))
+            };
+            let full = !batch.is_empty() && batch.len() + 1 + packet.len() > packet::MAX_PACKET;
+            if full
+                && to
+                    .send(Outgoing::Packets(std::mem::take(&mut batch)))
                     .is_err()
-                {
-                    return false;
-                }
-                size = EVENTS.len();
+            {
+                return false;
             }
-            size += 1 + token.len();
-            batch.push(token);
+            if !batch.is_empty() {
+                batch.push(b'\n');
+            }
+            batch.extend_from_slice(&packet);
         }
-        if !batch.is_empty() && to.send(Outgoing::Events(batch)).is_err() {
+        if !batch.is_empty() && to.send(Outgoing::Packets(batch)).is_err() {
             return false;
         }
         loop {

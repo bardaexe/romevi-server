@@ -7,7 +7,8 @@ use romevi_session::entity::EntityId;
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
-use super::{ENTERED, SEAT_ORDER};
+use super::ENTERED;
+use romevi_session::order::{Order, SeatOrder};
 
 /// A model key as scripts see it: the same 64 bits, as Lua's integer.
 pub(crate) fn model_value(model: u64) -> i64 {
@@ -18,9 +19,12 @@ pub(crate) fn event(name: &str, body: Value) -> Option<Event> {
     Event::new(name, vec![body]).ok()
 }
 
-/// `romevi:seatOrder`: a player's game puts them in `seat` of `entity`, or (none) out of it.
-pub(crate) fn seat_order(entity: EntityId, seat: Option<i8>) -> Option<Event> {
-    event(SEAT_ORDER, json!({"entity": entity.get(), "seat": seat}))
+/// A player's game puts them in `seat` of `entity`, or (none) out of it.
+pub(crate) fn seat_order(entity: EntityId, seat: Option<i8>) -> Order {
+    Order::SeatOrder(SeatOrder {
+        entity: entity.get(),
+        seat,
+    })
 }
 
 pub(crate) fn entered(

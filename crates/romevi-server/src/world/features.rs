@@ -4,7 +4,7 @@
 //! What exists in every player's game: the map (`map_revealed`, `map_idle_entry`), each place
 //! type (shops, banks, clubs, ...), the game's activities and its street events. The owner sets
 //! each with a switch in server.cfg or on the console (`set gun_shops off`); the server tells
-//! every game in the event `romevi:features` (schema 1), sent with `romevi:world`: when the push
+//! every game in its order (`Order::Features`, schema 1), sent with the world's: when the push
 //! stream opens, every minute and when a setting changes.
 //!
 //! The place types travel as a map from the setting's name to its switch, so a new place type
@@ -12,12 +12,10 @@
 //! off.
 
 use crate::config::{Setting, Takes, Value};
-use romevi_session::{Error, resource::Event};
+use romevi_session::Order;
 use std::collections::BTreeMap;
 
-/// The event's name.
-pub(crate) const EVENT: &str = "romevi:features";
-/// The event's schema.
+/// The order's schema.
 pub(crate) const SCHEMA: u32 = 1;
 
 /// The place types, each its own switch, with its default. Each is in [`SETTINGS`] too.
@@ -119,32 +117,28 @@ impl Features {
             .map(|at| self.places[at])
     }
 
-    /// The event every game is sent, with `revision` (the server's clock, as `romevi:world`'s).
-    pub(crate) fn event(&self, revision: u64) -> Result<Event, Error> {
-        let places: serde_json::Map<String, serde_json::Value> = PLACES
+    /// The order every game is sent, with `revision` (the server's clock, as the world's).
+    pub(crate) fn order(&self, revision: u64) -> Order {
+        let places = PLACES
             .iter()
             .zip(self.places)
-            .map(|((name, _), on)| ((*name).to_owned(), on.into()))
+            .map(|((name, _), on)| ((*name).to_owned(), on))
             .collect();
-        Event::new(
-            EVENT,
-            vec![serde_json::json!({
-                "schema": SCHEMA,
-                "revision": revision,
-                "mapRevealed": self.map_revealed,
-                "mapIdleEntry": self.map_idle_entry,
-                "places": places,
-                "activities": self.activities,
-                "worldEvents": self.world_events,
-            })],
-        )
+        Order::Features(romevi_session::features::Features {
+            schema: SCHEMA,
+            revision,
+            map_revealed: self.map_revealed,
+            map_idle_entry: self.map_idle_entry,
+            places,
+            activities: self.activities,
+            world_events: self.world_events,
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::features::Features as Received;
 
     fn convars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs
@@ -205,15 +199,21 @@ mod tests {
     }
 
     #[test]
-    fn the_event_is_what_the_game_reads() {
+    fn the_order_is_what_the_game_reads() {
+        use romevi_session::packet::ToClient;
         let features = Features::from_convars(&convars(&[
             ("map_revealed", "off"),
             ("gun_shops", "off"),
             ("activities", "on"),
         ]));
-        let event = features.event(42).unwrap();
-        assert_eq!(event.name, EVENT);
-        let received = Received::parse(&event.args[0]).unwrap();
+        // It goes the way every order goes: a packet the game decodes.
+        let packet = ToClient::Order(features.order(42)).encode().unwrap();
+        let ToClient::Order(romevi_session::Order::Features(received)) =
+            ToClient::decode(&packet).unwrap()
+        else {
+            panic!("the features' order");
+        };
+        let received = received.checked().unwrap();
         assert_eq!(received.revision, 42);
         assert!(!received.map_revealed && !received.map_idle_entry);
         assert!(received.activities && !received.world_events);
@@ -221,9 +221,6 @@ mod tests {
         assert!(received.place("banks"));
         assert!(!received.place("real_estate"));
         assert_eq!(received.places.len(), PLACES.len());
-        // It goes the way every event goes.
-        let token = event.token().unwrap();
-        assert_eq!(Event::parse(&token).unwrap(), event);
     }
 
     #[test]

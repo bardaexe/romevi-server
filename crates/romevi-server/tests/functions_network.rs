@@ -128,16 +128,14 @@ fn packets(listener: &Listener) -> Vec<ToClient> {
     while taken.is_empty() {
         let left = until.saturating_duration_since(Instant::now());
         match listener.wait(left) {
-            Some(Pushed::Packets(packets)) => taken.extend(packets),
-            Some(Pushed::Events(_)) => {}
+            Some(Pushed::Packets(packets)) => taken.extend(not_orders(packets)),
             Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
             None => panic!("no packet arrived"),
         }
     }
     while let Some(pushed) = listener.wait(Duration::from_millis(100)) {
         match pushed {
-            Pushed::Packets(packets) => taken.extend(packets),
-            Pushed::Events(_) => {}
+            Pushed::Packets(packets) => taken.extend(not_orders(packets)),
             Pushed::Closed(error) => panic!("the push stream ended: {error}"),
         }
     }
@@ -320,4 +318,13 @@ fn the_scripting_api_runs_a_function_and_hears_its_reports_its_result_and_keys()
     })
     .unwrap();
     assert_eq!(heading(&packets(&heard_a)[0]), 5.0);
+}
+
+/// The packets of `packets` that are not the server's orders, which come on their own (the
+/// world's clock, the relationship groups) and are not what these tests look at.
+fn not_orders(packets: Vec<ToClient>) -> Vec<ToClient> {
+    packets
+        .into_iter()
+        .filter(|packet| !matches!(packet, ToClient::Order(_)))
+        .collect()
 }

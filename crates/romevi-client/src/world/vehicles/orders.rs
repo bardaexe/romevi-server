@@ -6,15 +6,8 @@
 
 use romevi_session::entity::{EntityId, Report};
 use romevi_session::packet::ToServer;
-use romevi_session::resource::Event;
 
 use super::copies::VEHICLES;
-
-pub(super) const PROPOSAL: &str = "romevi:proposal";
-
-pub(super) const SEAT: &str = "romevi:seat";
-
-pub(super) const SEAT_ORDER: &str = "romevi:seatOrder";
 
 /// Orders kept between frames.
 pub(super) const KEPT: usize = 64;
@@ -36,41 +29,35 @@ pub(crate) enum Order {
     Put { entity: EntityId, seat: Option<i8> },
 }
 
-pub(crate) fn read(event: &Event) -> Option<Order> {
-    let body = event.args.first()?;
-    let whole = |name: &str| body.get(name)?.as_u64();
-    let entity = |name: &str| EntityId::new(whole(name)?);
-    let seat = |name: &str| {
-        body.get(name)?
-            .as_i64()
-            .and_then(|seat| i8::try_from(seat).ok())
-    };
-    match event.name.as_str() {
-        PROPOSAL => Some(Order::Proposal {
-            reference: u32::try_from(whole("reference")?).ok()?,
-            entity: entity("entity"),
-            code: whole("code").unwrap_or(0) as u32,
+/// The server's order, if it is about vehicles and names an entity this game can hold.
+pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
+    let entity = |entity: u32| EntityId::new(u64::from(entity));
+    match order {
+        romevi_session::Order::Proposal(proposal) => Some(Order::Proposal {
+            reference: proposal.reference,
+            entity: entity(proposal.entity),
+            code: proposal.code,
         }),
-        SEAT => Some(Order::Seat {
-            entity: entity("entity")?,
-            seat: seat("seat")?,
-            granted: body.get("granted")?.as_bool()?,
-            code: whole("code").unwrap_or(0) as u32,
+        romevi_session::Order::Seat(seat) => Some(Order::Seat {
+            entity: entity(seat.entity)?,
+            seat: seat.seat,
+            granted: seat.granted,
+            code: seat.code,
         }),
-        SEAT_ORDER => Some(Order::Put {
-            entity: entity("entity")?,
-            seat: seat("seat"),
+        romevi_session::Order::SeatOrder(put) => Some(Order::Put {
+            entity: entity(put.entity)?,
+            seat: put.seat,
         }),
         _ => None,
     }
 }
 
 /// The session thread's share: the server's answers and orders.
-pub(crate) fn orders(events: &[Event]) {
+pub(crate) fn orders(received: &[romevi_session::Order]) {
     let Ok(mut vehicles) = VEHICLES.lock() else {
         return;
     };
-    for order in events.iter().filter_map(read) {
+    for order in received.iter().filter_map(read) {
         if vehicles.orders.len() == KEPT {
             vehicles.orders.pop_front();
         }
@@ -104,7 +91,7 @@ pub(crate) fn clear() {
     }
 }
 
-/// The player is in another routing bucket now (`romevi:world` names it): the copies of the
+/// The player is in another routing bucket now (the world order names it): the copies of the
 /// cars they brought in stay in the old bucket's world, so they go when they leave the view,
 /// and those let go of just before go too. Taken up with the next frame.
 pub(crate) fn moved() {
