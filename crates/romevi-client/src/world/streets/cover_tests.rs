@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Kind, status};
 
-use super::cover::{COPY_WAIT, Clearing, Lane, Wait, covered, wait};
+use super::cover::{COPY_WAIT, Cleared, Clearing, Lane, Wait, covered, wait};
 use super::ghosts::{GHOST_FOR, GHOST_GAP, GHOST_SPEED, Watch, moving};
 
 const SIZE: f32 = 128.0;
@@ -109,4 +109,18 @@ fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
     let after = 4 + GHOST_GAP.as_secs() + 1;
     assert!(looks(&mut watch, start, (after, after + 5), &[3]).is_empty());
     assert_eq!(looks(&mut watch, start, (after + 6, after + 6), &[3]), [3]);
+}
+
+/// The log tells of what waited at each power of two of either count, not at every deletion.
+#[test]
+fn the_log_tells_of_deletions_at_powers_of_two() {
+    let before = Cleared {
+        by_copy: 3,
+        waited: 1,
+    };
+    let told = |by_copy, waited| Cleared { by_copy, waited }.worth_telling(before);
+    assert!(told(4, 1));
+    assert!(!told(5, 1));
+    assert!(told(3, 2));
+    assert!(!told(3, 1), "nothing changed");
 }

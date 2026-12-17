@@ -89,6 +89,23 @@ pub(super) fn made_copies(listed: &BTreeMap<EntityId, &entity::Shared>) -> Vec<(
         .collect()
 }
 
+/// How many of this game's own that waited were deleted since the game started: once a copy
+/// stood for them, or once they had waited [`COPY_WAIT`] (or the bucket emptied).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Cleared {
+    pub(super) by_copy: u32,
+    pub(super) waited: u32,
+}
+
+impl Cleared {
+    /// Whether the log tells of it now, after `before`: at every power of two of either count,
+    /// so that it says enough while a street fills and little later.
+    pub(super) fn worth_telling(&self, before: Cleared) -> bool {
+        let grew = |now: u32, then: u32| now != then && now.is_power_of_two();
+        grew(self.by_copy, before.by_copy) || grew(self.waited, before.waited)
+    }
+}
+
 /// What becomes of one waiting at a census.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Wait {
@@ -124,6 +141,7 @@ pub(super) fn clear(
     covered: &BTreeSet<((i32, i32), Lane)>,
     (all, now): (bool, Instant),
 ) {
+    let before = streets.cleared;
     for (handle, clearing) in std::mem::take(&mut streets.clearing) {
         let found = census.find(handle);
         let cell = found.map(|found| cell_of(found.position, streets.size));
@@ -139,12 +157,27 @@ pub(super) fn clear(
                 streets.clearing.insert(handle, clearing);
             }
             Wait::Delete => {
+                if near {
+                    streets.cleared.by_copy = streets.cleared.by_copy.saturating_add(1);
+                } else {
+                    streets.cleared.waited = streets.cleared.waited.saturating_add(1);
+                }
                 for (rider, guid) in &clearing.riders {
                     delete(game, streets, *rider, *guid, now);
                 }
                 delete(game, streets, handle, clearing.guid, now);
             }
         }
+    }
+    let after = streets.cleared;
+    if after.worth_telling(before) {
+        tracing::info!(
+            "streets: of the game's own in another game's cells or refused as already shared, {} deleted once a copy stood for them, {} after waiting {} s without one; {} wait now",
+            after.by_copy,
+            after.waited,
+            COPY_WAIT.as_secs(),
+            streets.clearing.len()
+        );
     }
 }
 
