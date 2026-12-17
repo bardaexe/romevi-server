@@ -445,12 +445,15 @@ mod tests {
         (Guid::from(n) << 64) | 1
     }
 
+    /// A put-on the fake saw: the ped, the item and its key.
+    type Applied = (Guid, u32, Option<(u32, u32)>);
+
     struct FakeOps {
         local: Guid,
         stand_ins: HashMap<Guid, u64>,
         live_models: HashMap<Guid, Option<u64>>,
         refuse: Vec<u32>,
-        applied: Vec<(Guid, u32, Option<(u32, u32)>)>,
+        applied: Vec<Applied>,
         dead: Vec<Guid>,
         changing: bool,
         previews: Vec<Guid>,

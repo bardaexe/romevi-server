@@ -403,10 +403,10 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
                  made person",
                 player.map_or("none".to_owned(), |ped| format!("{ped:032X}"))
             );
-            if change_player_ped(game, made.ped) {
-                if let Some(player) = player.filter(|player| Some(*player) == own.story) {
-                    hide(game, player, true);
-                }
+            if change_player_ped(game, made.ped)
+                && let Some(player) = player.filter(|player| Some(*player) == own.story)
+            {
+                hide(game, player, true);
             }
         }
         Keeping::Remake => {

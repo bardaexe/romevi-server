@@ -122,13 +122,11 @@ impl Store {
 
 /// A row's look: none when it is no look (pieces not whole, or what `Look::check` refuses).
 fn read(model: i64, pieces: &[u8]) -> Option<Look> {
-    if pieces.len() % PIECE_BYTES != 0 {
+    let (whole, rest) = pieces.as_chunks::<PIECE_BYTES>();
+    if !rest.is_empty() {
         return None;
     }
-    let pieces = pieces
-        .chunks_exact(PIECE_BYTES)
-        .map(|bytes| u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
-        .collect();
+    let pieces = whole.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect();
     let look = Look::new(model as u64, pieces);
     look.check().is_ok().then_some(look)
 }
