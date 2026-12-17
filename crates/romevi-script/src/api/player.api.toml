@@ -418,6 +418,78 @@ fields = [
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },
 ]
 
+[[class.method]]
+name = "SetData"
+summary = "Keeps a value on the player, by key, for every resource to read."
+description = """
+Every resource of the server reads it with `player:GetData`, and `Player.OnDataChanged` tells
+each of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as
+JSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,
+and an API object, a function or a table that holds itself raises. Nil clears the key, as
+`player:ClearData(key)` does.
+
+With `{ persist = true }` the entry is saved for their portal account in the server's world file
+(`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest
+`SetData` of a key decides: setting it again without `persist` keeps it for this visit only and
+forgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;
+send a page what it needs with `Nui.Send`.
+
+A player has at most 256 keys. It raises when the server's database fails.
+"""
+params = [
+  { name = "key", type = "string", doc = "1 to 64 bytes." },
+  { name = "value", type = "string|number|boolean|table|nil", doc = "Up to 64 KiB as JSON; nil clears the key." },
+  { name = "options", type = "PlayerDataOptions", optional = true, doc = "Whether to save it." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "no-account", "limit"]
+see = ["ref:method/Player:GetData", "ref:hook/Player.OnDataChanged"]
+
+[[class.method]]
+name = "GetData"
+summary = "The value kept on the player under a key; nil when there is none."
+description = "Whichever resource set it. A table comes back as a new table with the same contents; a vector set comes back as a table with `x`, `y` and `z`. Nil once they left."
+params = [{ name = "key", type = "string", doc = "1 to 64 bytes." }]
+returns = [{ type = "any" }]
+
+[[class.method]]
+name = "GetAllData"
+summary = "Every value kept on the player, by key."
+description = "A new table each call; empty once they left."
+returns = [{ type = "table<string, any>" }]
+
+[[class.method]]
+name = "ClearData"
+summary = "Clears one key of the player's data, or every key."
+description = """
+What was saved for their account is forgotten too. `Player.OnDataChanged` follows for each key
+that was there, with `value` nil. It raises when the server's database fails.
+"""
+params = [{ name = "key", type = "string", optional = true, doc = "The key; every key when left out." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsDataPersisted"
+summary = "Whether the value under a key is saved for their account, and comes back when they join again."
+params = [{ name = "key", type = "string", doc = "1 to 64 bytes." }]
+returns = [{ type = "boolean", doc = "False when there is no such key." }]
+
+[[class.hook]]
+name = "OnDataChanged"
+summary = "A key of a player's shared data changed."
+description = """
+Heard by every resource, shortly after the `player:SetData` or `player:ClearData` that changed
+it, never in the middle of that call. Setting a key to the value and persistence it had already is
+no change. What a player's saved entries bring back when they join is not heard.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "change", type = "DataChange" },
+]
+see = ["ref:method/Player:SetData"]
+
 [[class.hook]]
 name = "OnMoneyChanged"
 summary = "A balance of a player's account changed."
@@ -455,6 +527,24 @@ fields = [
   { name = "old", type = "integer", doc = "Before the change." },
   { name = "new", type = "integer", doc = "After the change." },
   { name = "cause", type = "'script'|'purchase'|'transfer'|'gain'|'spend'|'console'", doc = "Why it changed." },
+]
+
+[[shape]]
+name = "PlayerDataOptions"
+summary = "What `player:SetData` takes about an entry."
+fields = [
+  { name = "persist", type = "boolean", optional = true, doc = "Save it for their portal account, to come back when they join again. False when left out." },
+]
+
+[[shape]]
+name = "DataChange"
+summary = "What `Player.OnDataChanged` hands over about one key."
+fields = [
+  { name = "key", type = "string", doc = "The key." },
+  { name = "value", type = "any", doc = "The value now; nil when it was cleared." },
+  { name = "old", type = "any", doc = "The value before; nil when there was none." },
+  { name = "persisted", type = "boolean", doc = "Whether the value now is saved for their account." },
+  { name = "resource", type = "string", doc = "The resource that changed it." },
 ]
 
 [[shape]]

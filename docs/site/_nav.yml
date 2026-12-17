@@ -51,6 +51,7 @@
       pages:
         - developers/players.md
         - developers/money.md
+        - developers/player-data.md
         - developers/player-profiles.md
         - developers/fights.md
         - developers/vehicles.md

@@ -38,6 +38,8 @@ pub(crate) struct Hub {
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
+    /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
+    pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
     /// Every seat needs a live launcher lease. Never turned off once on.
     pub(crate) require_launcher: AtomicBool,
     /// The launchers' leases.
@@ -198,6 +200,14 @@ impl Hub {
     /// server, and on any server running resources.
     pub(crate) fn requires_spawn(&self) -> bool {
         self.account_only.load(Ordering::Acquire) || self.resources.get().is_some()
+    }
+
+    /// The players' persisted data. A server given no world file keeps it in memory.
+    pub(crate) fn player_data(&self) -> &crate::store::player_data::Store {
+        self.player_data.get_or_init(|| {
+            crate::store::player_data::Store::memory()
+                .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
+        })
     }
 
     /// Every seat needs a live launcher lease.

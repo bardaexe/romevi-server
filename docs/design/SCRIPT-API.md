@@ -800,6 +800,23 @@ starts with the owner's `money_start_cash` and `money_start_bank`, once. The con
 `'console'`. `set money_from_game off` refuses the game's own gains before any handler is
 asked.
 
+#### 3.1.3 Data
+
+Named values per player that every resource shares, on the server only. **New.**
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `player:SetData(key, value, { persist })` | `true`, or `false, why` | Sets a key (1 to 64 bytes) to a JSON value (up to 64 KiB); nil removes it. At most 256 keys (`limit`). `persist = true` saves it for the portal account (`no-account` without one); the latest setting of a key decides whether it is saved. |
+| `player:GetData(key)` | `any` | A copy of the value, or nil. |
+| `player:GetAllData()` | `table` | Every key and value. |
+| `player:IsDataPersisted(key)` | `boolean` | Whether it is saved. |
+| `player:ClearData(key?)` | `true`, or `false, why` | One key, or all, saved ones included. |
+
+Saved values live in `world.sqlite` (table `player_data`, per account and key) and are back before
+`Player.OnJoining` at the next join. `Player.OnDataChanged(fn(player, change))` runs in every
+resource after each real change: `change` has `key`, `value`, `old`, `persisted` and `resource`.
+Nothing is sent to games: a resource sends what a page should show.
+
 ### 3.2 `Entity`
 
 What vehicles, peds, objects and pickups have in common. Each of them is an `Entity`: everything

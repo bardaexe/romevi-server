@@ -39,6 +39,9 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
     }
 }
 
+pub(in crate::resources) mod data;
+#[cfg(test)]
+mod data_lua_tests;
 #[cfg(test)]
 mod health_tests;
 mod money;
@@ -79,6 +82,8 @@ pub(in crate::resources) struct Book {
     orders: Vec<(u64, Order)>,
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
     kicked: BTreeSet<u64>,
+    /// The players' shared data (`player:SetData`).
+    data: data::Shelf,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -116,6 +121,7 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> bool {
     book.teams.remove(&id);
     book.kits.remove(&id);
     book.orders.retain(|(player, _)| *player != id);
+    book.data.left(id);
     book.kicked.remove(&id)
 }
 
@@ -209,6 +215,7 @@ fn primitives(
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
+    data::primitives(name, lua, &primitives, players, world.as_ref())?;
     let server = world.clone();
     primitives.set(
         "setPlayerHealth",

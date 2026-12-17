@@ -55,4 +55,4 @@ summary = "They have less money than it takes; nothing was taken."
 
 [[reason]]
 name = "no-account"
-summary = "The player joined without a portal account, so the server keeps no money for them."
+summary = "The player joined without a portal account, so the server keeps no money and saves no data for them."

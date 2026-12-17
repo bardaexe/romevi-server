@@ -23,11 +23,15 @@ impl Host {
             self.runtime.drain_into(&mut drained);
             let orders = player::orders(&self.book);
             let changes = self.money_changes();
-            if drained.is_empty() && orders.is_empty() && changes.is_empty() {
+            let data = player::data::changes(&self.book);
+            if drained.is_empty() && orders.is_empty() && changes.is_empty() && data.is_empty() {
                 break;
             }
             for (player, changed) in changes {
                 player::money_changed(&mut self.runtime, player, &changed);
+            }
+            for change in &data {
+                player::data::changed(&mut self.runtime, change);
             }
             for (player, event) in orders {
                 self.enqueue(player, event);

@@ -540,3 +540,62 @@ Player.OnMoneyChanging(function(player, change)
     end
 end)
 '''
+
+[["ref:method/Player:SetData"]]
+title = "Keep a player's job, saved for their next visit"
+lua = '''
+Command.Register('job', function(player, args)
+    if not player then return end
+    local ok, reason = player:SetData('job', args[1], { persist = true })
+    print(ok and ('Job set to ' .. args[1]) or ('Not set: ' .. reason))
+end, { params = { { name = 'job', type = 'string' } } })
+'''
+
+[["ref:method/Player:GetData"]]
+title = "Greet a player by the job saved for them"
+lua = '''
+Player.OnJoining(function(player)
+    local job = player:GetData('job')
+    print(player.Name, 'joined as', job or 'a civilian')
+end)
+'''
+
+[["ref:method/Player:GetAllData"]]
+title = "List every value kept on a player"
+lua = '''
+Command.Register('mydata', function(player)
+    if not player then return end
+    for key, value in pairs(player:GetAllData()) do
+        print(key, Json.Encode(value))
+    end
+end)
+'''
+
+[["ref:method/Player:ClearData"]]
+title = "Forget a player's saved job"
+lua = '''
+Command.Register('quitjob', function(player)
+    if not player then return end
+    player:ClearData('job')
+end)
+'''
+
+[["ref:method/Player:IsDataPersisted"]]
+title = "Say whether a player's job comes back on their next visit"
+lua = '''
+Player.OnSpawned(function(player)
+    if player:GetData('job') and not player:IsDataPersisted('job') then
+        print(player.Name, 'has a job for this visit only')
+    end
+end)
+'''
+
+[["ref:hook/Player.OnDataChanged"]]
+title = "Tell a player's page when their job changes"
+lua = '''
+Player.OnDataChanged(function(player, change)
+    if change.key == 'job' then
+        Nui.Send(player, { job = change.value })
+    end
+end)
+'''

@@ -15,7 +15,8 @@
 -- `{ id, name, account }`. api.Entity(id), when the entity classes set it, turns an entity's id
 -- into its object (a ped that hurt a player, a vehicle that exploded).
 local api, P = ...
-local type, mathtype, ipairs, pi = type, math.type, ipairs, math.pi
+local type, mathtype, ipairs, pairs, pcall, tostring, pi = type, math.type, ipairs, pairs, pcall,
+    tostring, math.pi
 
 local Player = api.Class('Player', { var = 'player' })
 
@@ -468,6 +469,95 @@ Player:Function('SetMoney', function(of, cash, money)
     return answer(where, P.changeMoney(key, 'both', nil, first, second, false))
 end)
 
+-- Data -------------------------------------------------------------------------------------------
+-- The server's own, shared by every resource: P.setPlayerData(id, key, json, persist) (json nil
+-- clears the key) and P.clearPlayerData(id) true, or false and a reason; P.playerData(id, key)
+-- the JSON and whether it is persisted; P.allPlayerData(id) keys to JSON, nil once they left.
+-- Values cross as JSON, as Storage keeps them. Without the server there is no shared data.
+
+local MAX_DATA_KEY, MAX_DATA_VALUE = 64, 65536
+local Json = api.Public('Json')
+
+local function shelf(where)
+    if not (P.setPlayerData and P.playerData and P.allPlayerData and P.clearPlayerData) then
+        api.Fail('%s: shared player data needs the server', where)
+    end
+end
+
+local function dataKey(where, value)
+    api.Arg(where, 1, value, 'string', 'key')
+    if #value < 1 or #value > MAX_DATA_KEY then
+        api.Fail('%s: argument 1 (key) must be 1 to %d bytes, not %d', where, MAX_DATA_KEY, #value)
+    end
+    return value
+end
+
+-- `value` as JSON, at most MAX_DATA_VALUE bytes; nil stays nil.
+local function dataValue(where, value)
+    if value == nil then return nil end
+    local ok, text = pcall(Json.Encode, value)
+    if not ok then
+        api.Fail('%s: argument 2 (value) %s', where, (tostring(text):gsub('^.-Json%.Encode: ', '')))
+    end
+    if #text > MAX_DATA_VALUE then
+        api.Fail('%s: argument 2 (value) is %d bytes as JSON; at most %d', where, #text, MAX_DATA_VALUE)
+    end
+    return text
+end
+
+local function decoded(text)
+    if text == nil then return nil end
+    return Json.Decode(text)
+end
+
+Player:Method('SetData', function(self, key, value, options)
+    local where = 'player:SetData'
+    key = dataKey(where, key)
+    local text = dataValue(where, value)
+    api.Arg(where, 3, options, 'table?', 'options')
+    local persist = false
+    for name, given in pairs(options or {}) do
+        if name ~= 'persist' then api.Unknown('A data option', name, { 'persist' }) end
+        persist = api.Arg(where, 3, given, 'boolean', 'persist')
+    end
+    shelf(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return answer(where, P.setPlayerData(id, key, text, persist))
+end)
+
+Player:Method('GetData', function(self, key)
+    key = dataKey('player:GetData', key)
+    shelf('player:GetData')
+    return decoded((P.playerData(api.Data(self).id, key)))
+end)
+
+Player:Method('GetAllData', function(self)
+    shelf('player:GetAllData')
+    local all = {}
+    for key, text in pairs(P.allPlayerData(api.Data(self).id) or {}) do
+        all[key] = decoded(text)
+    end
+    return all
+end)
+
+Player:Method('ClearData', function(self, key)
+    local where = 'player:ClearData'
+    if key ~= nil then key = dataKey(where, key) end
+    shelf(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    if key == nil then return answer(where, P.clearPlayerData(id)) end
+    return answer(where, P.setPlayerData(id, key, nil, false))
+end)
+
+Player:Method('IsDataPersisted', function(self, key)
+    key = dataKey('player:IsDataPersisted', key)
+    shelf('player:IsDataPersisted')
+    local _, persisted = P.playerData(api.Data(self).id, key)
+    return persisted == true
+end)
+
 -- Fights -----------------------------------------------------------------------------------------
 
 Player:Method('SetTeam', function(self, team)
@@ -556,6 +646,16 @@ end
 Player:Hook('OnMoneyChanged', { from = moneyChange })
 
 Player:Hook('OnMoneyChanging', { asks = true, from = moneyChange })
+
+-- One key of the player's shared data: `change = { key, value, old, persisted, resource }`.
+Player:Hook('OnDataChanged', { from = function(id, change)
+    local player = api.Player(id)
+    if not player or type(change) ~= 'table' then return end
+    return player, {
+        key = change.key, value = change.value, old = change.old,
+        persisted = change.persisted == true, resource = change.resource,
+    }
+end })
 
 Player:ToString(function(self)
     local state = api.Data(self)
