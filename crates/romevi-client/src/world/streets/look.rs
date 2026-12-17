@@ -17,7 +17,9 @@ use crate::game::local::{ROTATION_ORDER, Reading};
 use crate::game::{Game, native};
 
 use super::appearance::appearance;
+use super::cover::{Clearing, Lane, hold};
 use super::deletions::delete;
+use super::ghosts::{GHOST_NEAR, moving};
 use super::state::{Proposed, Streets, cell_of, distance, guid, handle_value};
 use super::tick::{Census, near_making};
 
@@ -58,6 +60,7 @@ impl Look<'_> {
             && !self.streets.own.contains_key(&found.handle)
             && !self.streets.deleting.contains_key(&found.handle)
             && !self.streets.stuck.contains(&found.handle)
+            && !self.streets.clearing.contains_key(&found.handle)
             && !self
                 .streets
                 .proposed
@@ -153,16 +156,67 @@ impl Look<'_> {
         self.streets.own.insert(handle, self.now);
     }
 
-    /// Propose what is in this game's cells and near; delete what is in another's.
+    /// Propose what is in this game's cells and near; what is in another's waits for a copy
+    /// to stand for it (`super::cover`), and cars that drive themselves go.
     pub(super) fn discover(&mut self) -> Vec<Ambient> {
         let mut proposals = Vec::new();
         self.discover_vehicles(&mut proposals);
         self.discover_peds(&mut proposals);
+        let ghosts = self.streets.ghosts.ghosts(self.now);
+        if !ghosts.is_empty() {
+            tracing::info!(
+                "streets: {} car(s) of the game's traffic moved with nobody in them near the player; deleted",
+                ghosts.len()
+            );
+        }
+        for (handle, guid) in ghosts {
+            delete(self.game, self.streets, handle, guid, self.now);
+        }
         proposals
     }
 
+    /// Whether car `found` (value `value`), with nobody in it, moves: never proposed nor held,
+    /// and watched while near the player (`super::ghosts`).
+    fn empty_and_moving(&mut self, found: &pools::Found, value: u128) -> bool {
+        let speed = self
+            .game
+            .float(
+                native!("GET_ENTITY_SPEED"),
+                std::slice::from_ref(&handle_value(value)),
+            )
+            .unwrap_or(f32::NAN);
+        if !moving(speed) {
+            return false;
+        }
+        if distance(found.position, self.reading.position) <= GHOST_NEAR {
+            self.streets
+                .ghosts
+                .empty_and_moving(found.handle, value, self.now);
+        } else {
+            self.streets.ghosts.calm(found.handle);
+        }
+        true
+    }
+
+    /// A car in another game's cell, with its people: it waits for a copy of its lane to stand
+    /// for it.
+    fn hold_car(&mut self, car: &pools::Found, value: u128, occupants: &[Occupant]) {
+        let entity = handle_value(value);
+        let parked = crate::world::vehicles::state(self.game, &entity, 0).is_some_and(|state| {
+            crate::world::vehicles::parked(self.game, &entity, state.flags, state.velocity)
+        });
+        let clearing = Clearing {
+            guid: value,
+            lane: if parked { Lane::Parked } else { Lane::Driving },
+            since: self.now,
+            riders: occupants.iter().map(|o| (o.found.handle, o.guid)).collect(),
+            refused: false,
+        };
+        hold(self.streets, car.handle, clearing);
+    }
+
     /// The cars nearest first, each with its people: proposed when in this game's cells and
-    /// near, deleted when in another's.
+    /// near, held for a copy when in another's.
     fn discover_vehicles(&mut self, proposals: &mut Vec<Ambient>) {
         for car in self.nearest(self.census.vehicles) {
             if proposals.len() >= MAX_STREET_PROPOSALS {
@@ -183,18 +237,14 @@ impl Look<'_> {
                 self.keep(car.handle);
                 continue;
             };
+            // Traffic that has not got its driver yet is never shared.
+            if occupants.is_empty() && self.empty_and_moving(&car, value) {
+                continue;
+            }
+            self.streets.ghosts.calm(car.handle);
             if !mine {
-                // Another game populates it: its copies stand for this.
-                for occupant in &occupants {
-                    delete(
-                        self.game,
-                        self.streets,
-                        occupant.found.handle,
-                        occupant.guid,
-                        self.now,
-                    );
-                }
-                delete(self.game, self.streets, car.handle, value, self.now);
+                // Another game populates it: its copies will stand for this.
+                self.hold_car(&car, value, &occupants);
                 continue;
             }
             if proposals.len() + 1 + occupants.len() > MAX_STREET_PROPOSALS {
@@ -216,8 +266,8 @@ impl Look<'_> {
         }
     }
 
-    /// The pedestrians nearest first: proposed when in this game's cells and near, deleted
-    /// when in another's; one in a car comes with the car.
+    /// The pedestrians nearest first: proposed when in this game's cells and near, held for a
+    /// copy when in another's; one in a car comes with the car.
     fn discover_peds(&mut self, proposals: &mut Vec<Ambient>) {
         for ped in self.nearest(self.census.peds) {
             if proposals.len() >= MAX_STREET_PROPOSALS {
@@ -248,7 +298,14 @@ impl Look<'_> {
                 continue;
             }
             if !mine {
-                delete(self.game, self.streets, ped.handle, value, self.now);
+                let clearing = Clearing {
+                    guid: value,
+                    lane: Lane::Walking,
+                    since: self.now,
+                    riders: Vec::new(),
+                    refused: false,
+                };
+                hold(self.streets, ped.handle, clearing);
                 continue;
             }
             if self
@@ -309,6 +366,8 @@ impl Look<'_> {
                 kind,
                 model,
                 since: self.now,
+                parked: kind == Kind::Vehicle && flags & status::PARKED != 0,
+                car: seat.map(|(car, _)| car),
             },
         );
         Some(reference)

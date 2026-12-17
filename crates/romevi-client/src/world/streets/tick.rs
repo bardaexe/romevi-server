@@ -20,6 +20,7 @@ use crate::world::registry;
 
 use super::answers::{answered, dealt, drive};
 use super::appearance::dress;
+use super::cover;
 use super::deletions::{check_deletions, delete};
 use super::look::Look;
 use super::orders::Order;
@@ -87,7 +88,7 @@ fn advance(
     if streets.on {
         dealt(game, streets, reading, &listed);
     }
-    deal_with_population(game, streets, reading, population, now);
+    deal_with_population(game, streets, (reading, population, &listed), now);
 }
 
 /// The streets are this game's own again: everything kept goes, the orders not taken yet too
@@ -161,13 +162,13 @@ fn adopt_accepted(
     streets.accepted = waiting;
 }
 
-/// This game's population dealt with at a census: what went forgotten, deletions checked, and
-/// what two censuses in a row agree on proposed, deleted, or swept away in an empty bucket.
+/// This game's population dealt with at a census: what went forgotten, deletions checked, what
+/// waits for a copy deleted once one stands for it (`listed` are the shared entities near), and
+/// what two censuses in a row agree on proposed, held, or swept away in an empty bucket.
 fn deal_with_population(
     game: &Game,
     streets: &mut Streets,
-    reading: &Reading,
-    population: &Population,
+    (reading, population, listed): (&Reading, &Population, &BTreeMap<EntityId, &entity::Shared>),
     now: Instant,
 ) {
     // Nothing is done with a census that is not trusted (`crate::game::census` says why).
@@ -176,7 +177,9 @@ fn deal_with_population(
         return;
     };
     if !streets.on && !streets.empty {
+        // Not shared: the game's own population is its own again, nothing waits to go.
         streets.seen.clear();
+        streets.clearing.clear();
         return;
     }
     let census = Census { vehicles, peds };
@@ -197,6 +200,9 @@ fn deal_with_population(
     streets
         .own
         .retain(|_, since| now.saturating_duration_since(*since) < KEEP_OWN);
+    let covered = cover::covered(cover::made_copies(listed), streets.size);
+    let empty = streets.empty;
+    cover::clear(game, streets, &census, &covered, (empty, now));
     let seen: BTreeSet<u32> = census.ambient().map(|(_, found)| found.handle).collect();
     let agreed: BTreeSet<u32> = seen.intersection(&streets.seen).copied().collect();
     streets.seen = seen;

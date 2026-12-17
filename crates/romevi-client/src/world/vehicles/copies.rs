@@ -59,6 +59,9 @@ pub(super) struct Vehicles {
     pub(super) released: VecDeque<(u128, Instant)>,
     /// The player changed routing bucket: what this game brought in is the old bucket's.
     pub(super) moved: bool,
+    /// The copies this game simulated that went from the game, with the generation the server
+    /// was told of (`making::lost`).
+    pub(super) lost: BTreeMap<EntityId, u32>,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

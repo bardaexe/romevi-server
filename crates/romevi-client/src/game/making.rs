@@ -4,10 +4,12 @@
 //! Making an entity in this game step by step (its model loaded, its creation run, seen done),
 //! for the stand-ins and the shared entities' copies, and what of each making was told in the log.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
 use romevi_game::spawn::{Creation, Progress};
+use romevi_session::entity::EntityId;
+use romevi_session::packet::ToServer;
 use serde_json::json;
 
 use crate::game::{Game, native};
@@ -49,6 +51,55 @@ impl Body {
     pub(crate) fn making(&self) -> bool {
         matches!(self, Self::Loading { .. } | Self::Creating(_))
     }
+
+    /// Whether its making failed, and it waits to be tried again.
+    pub(crate) fn failed(&self) -> bool {
+        matches!(self, Self::Resting(frames) if *frames > 0)
+    }
+}
+
+/// A shared entity's copy, as [`lost`] looks at it: its id, the generation the views carry, and
+/// whether this game simulates it.
+pub(crate) type Shown = (EntityId, u32, bool);
+
+/// Look at the copy `body` of a shared entity (`shown`): whether its entity is gone from the
+/// game (the game removed it), so that the caller makes it again. When this game simulates it
+/// and it is gone, or could not be made, the server is told (`entity.lost` in `outgoing`), once
+/// a generation (`told`): another game takes it over.
+pub(crate) fn lost(
+    game: &Game,
+    body: &Body,
+    shown: Shown,
+    told: &mut BTreeMap<EntityId, u32>,
+    outgoing: &mut Vec<ToServer>,
+) -> bool {
+    let (id, generation, simulating) = shown;
+    let vanished = body.live().is_some_and(|guid| {
+        !game.bool(
+            native!("DOES_ENTITY_EXIST"),
+            std::slice::from_ref(&crate::game::entity(guid)),
+        )
+    });
+    if must_tell(
+        simulating,
+        vanished || body.failed(),
+        told.get(&id).copied(),
+        generation,
+    ) {
+        told.insert(id, generation);
+        outgoing.push(ToServer::Lost { entity: id.get() });
+        tracing::info!(
+            "shared entity {}: gone from this game, which simulated it; another game takes it over",
+            id.get()
+        );
+    }
+    vanished
+}
+
+/// Whether the server is told that a copy is lost: this game simulates it, it is `gone`, and the
+/// server was not told for this `generation` yet (`told`: the generation it was last told for).
+pub(crate) fn must_tell(simulating: bool, gone: bool, told: Option<u32>, generation: u32) -> bool {
+    simulating && gone && told != Some(generation)
 }
 
 /// What has been said in the log of a body's making, so each is said once per entity.
@@ -239,5 +290,22 @@ mod tests {
         assert!(!first(what, Told::Live));
         // Another entity has its own.
         assert!(first("shared ped 4000000124 (test)", Told::Started));
+    }
+
+    #[test]
+    fn a_lost_copy_is_told_once_a_generation_and_only_by_its_simulator() {
+        assert!(must_tell(true, true, None, 3));
+        assert!(!must_tell(true, true, Some(3), 3), "told already");
+        assert!(
+            must_tell(true, true, Some(3), 4),
+            "a new generation is told again"
+        );
+        assert!(
+            !must_tell(false, true, None, 3),
+            "another game simulates it"
+        );
+        assert!(!must_tell(true, false, None, 3), "it is there");
+        assert!(Body::Resting(5).failed() && !Body::Resting(0).failed());
+        assert!(!Body::Live(1).failed());
     }
 }
