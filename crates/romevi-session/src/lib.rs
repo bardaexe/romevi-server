@@ -13,7 +13,9 @@
 //! can share them; they only check that a message is well formed, not whether it is allowed.
 
 pub mod blast;
+pub mod body_pose;
 pub mod bones;
+pub mod clip;
 pub mod entity;
 mod motion;
 pub mod resource;
@@ -138,6 +140,11 @@ pub mod state;
 /// Protocol 20: a player's state says whether the player crouches ([`action::CROUCHING`]), as
 /// the player's own game reports it, so the other games show it; a game of 19 would drop it.
 /// Only a game and a server that are both 20 talk.
+/// Also 20 (nothing of 20 has shipped): players' body poses ([`body_pose`]) on a datagram lane of
+/// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
+/// played, and the server passes each player's newest on to the games near them, the nearest
+/// most often; the order `features` says whether a server shares them (`bodyPoses`) and their
+/// clips (`bodyPoseClips`).
 pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;

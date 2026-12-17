@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What exists in this game, as the server's owner set it: the map (fog, the game's own idle
-//! entry), each place type, the game's activities and its street events. It arrives as the order
+//! entry), each place type, the game's activities and its street events, and whether players'
+//! body poses and their clips are shared ([`crate::body_pose`]). It arrives as the order
 //! `features` ([`crate::Order::Features`], schema 1) with the world's: when the push stream
 //! opens, every minute and when a setting changes.
 //!
@@ -34,6 +35,10 @@ pub struct Features {
     pub activities: bool,
     /// The game's random street events.
     pub world_events: bool,
+    /// Players' body poses are shared: this game sends its player's and shows the others'.
+    pub body_poses: bool,
+    /// With them, the clips each player's body plays.
+    pub body_pose_clips: bool,
 }
 
 impl Features {
@@ -84,7 +89,8 @@ mod tests {
         json!({
             "schema": 1, "revision": 7, "mapRevealed": true, "mapIdleEntry": false,
             "places": {"gun_shops": true, "banks": false},
-            "activities": false, "worldEvents": true
+            "activities": false, "worldEvents": true,
+            "bodyPoses": true, "bodyPoseClips": false
         })
     }
 
@@ -94,6 +100,7 @@ mod tests {
         assert_eq!(features.revision, 7);
         assert!(features.map_revealed && !features.map_idle_entry);
         assert!(!features.activities && features.world_events);
+        assert!(features.body_poses && !features.body_pose_clips);
         assert!(features.place("gun_shops"));
         assert!(!features.place("banks"));
         // Not named: off.
@@ -123,6 +130,8 @@ mod tests {
             ("mapIdleEntry", json!(1)),
             ("places", json!(["gun_shops"])),
             ("activities", json!(null)),
+            ("bodyPoses", json!("on")),
+            ("bodyPoseClips", json!(null)),
         ] {
             let mut bad = good();
             bad[field] = value;
