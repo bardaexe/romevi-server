@@ -4,7 +4,7 @@
 //! Routing buckets, the server's side (`world::buckets` and `world::routing` hold the rules, and
 //! the `World` methods in `world::rules::buckets` decide): each call is given bucket 0's sky,
 //! which the world database keeps, and the time.
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
@@ -97,10 +97,17 @@ impl Hub {
         self.decide(|world| world.freeze_bucket_time(bucket, frozen, sky))
     }
 
-    /// `SetRoutingBucketWeather`. Refused for bucket 0.
-    pub(crate) fn set_bucket_weather(&self, bucket: u32, weather: u32) -> Result<(), &'static str> {
+    /// `SetRoutingBucketWeather`, changing over `over` (`weather_change_seconds` when none).
+    /// Refused for bucket 0.
+    pub(crate) fn set_bucket_weather(
+        &self,
+        bucket: u32,
+        weather: u32,
+        over: Option<Duration>,
+    ) -> Result<(), &'static str> {
+        let over = over.unwrap_or_else(|| self.weather_change());
         let sky = self.sky_now();
-        self.decide(|world| world.set_bucket_weather(bucket, weather, sky))
+        self.decide(|world| world.set_bucket_weather(bucket, (weather, over), sky))
     }
 
     /// `DeleteRoutingBucket`: whether it was open. Refused for bucket 0.

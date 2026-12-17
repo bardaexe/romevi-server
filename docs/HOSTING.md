@@ -632,7 +632,7 @@ set routing_bucket_idle_seconds 300
 | `entity:SetBucket(bucket)`, `entity:GetBucket()` | A vehicle's, ped's or object's |
 | `bucket:SetPopulationEnabled(on)` | Street population on (the default) or off; off, its street entities leave at once, its games' crowd and traffic are 0 and each game removes its own pedestrians and cars there (never what a resource or the server made) |
 | `bucket:SetEntityLockdown(mode)` | `'inactive'` (the default), `'relaxed'` (no car a game drives in from traffic), `'strict'` (nor its street population) |
-| `bucket:SetWeather(weather)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash (not for bucket 0) |
+| `bucket:SetWeather(weather, seconds)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `set weather_change_seconds` when left out) (not for bucket 0) |
 | `bucket:SetTime(hour, minute)`, `bucket:GetTime()` | Its time of day, which runs on as the server's clock does (not for bucket 0) |
 | `bucket:SetTimeFrozen(frozen)` | Stops or starts its clock (not for bucket 0) |
 | `bucket:Close()` | Closes it (not bucket 0); `false` when it was not open |

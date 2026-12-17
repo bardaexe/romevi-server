@@ -9,6 +9,7 @@ const ZERO: Sky = Sky {
     seconds: 3600,
     weather: 9,
     frozen: false,
+    blend: None,
 };
 
 #[test]
@@ -67,6 +68,7 @@ fn a_bucket_starts_with_bucket_0_s_sky_and_keeps_its_own() {
         seconds: 0,
         weather: 1,
         frozen: false,
+        blend: None,
     };
     assert_eq!(routing.sky(3, changed, start + 10 * SECOND), later);
 
@@ -88,18 +90,27 @@ fn a_bucket_starts_with_bucket_0_s_sky_and_keeps_its_own() {
     let running = routing.sky(3, ZERO, start + 2001 * SECOND);
     assert_eq!((running.seconds, running.frozen), (630, false));
     // Weather.
-    assert!(routing.set_weather(3, 0xABCD, ZERO, start));
+    assert!(routing.set_weather(3, (0xABCD, Duration::ZERO), ZERO, start));
     assert_eq!(routing.sky(3, ZERO, start).weather, 0xABCD);
     // A setting opens a bucket that was not.
-    assert!(routing.set_weather(4, 2, ZERO, start));
+    assert!(routing.set_weather(4, (2, Duration::ZERO), ZERO, start));
     assert!(routing.is_open(4));
     assert_eq!(routing.sky(4, ZERO, start).weather, 2);
     assert_ne!(routing.revision(3), routing.revision(4));
+    // A change over a while: the sky says from which and how far along, until it is over.
+    assert!(routing.set_weather(4, (7, 20 * SECOND), ZERO, start));
+    let blend = routing.sky(4, ZERO, start + 5 * SECOND).blend.unwrap();
+    assert_eq!(
+        (blend.from, blend.elapsed_ms, blend.duration_ms),
+        (2, 5000, 20_000)
+    );
+    assert_eq!(routing.sky(4, ZERO, start + 20 * SECOND).blend, None);
+    assert_eq!(routing.sky(4, ZERO, start).weather, 7);
 
     // Bucket 0 follows the server's: none of it is set there.
     assert!(!routing.set_time(0, 10, ZERO, start));
     assert!(!routing.freeze(0, true, ZERO, start));
-    assert!(!routing.set_weather(0, 1, ZERO, start));
+    assert!(!routing.set_weather(0, (1, Duration::ZERO), ZERO, start));
     assert_eq!(routing.sky(0, ZERO, start), ZERO);
     // What a game in a bucket is sent of it.
     assert!(routing.set_population(4, false, ZERO, start));

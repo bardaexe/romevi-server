@@ -96,7 +96,7 @@ fn the_owner_s_idle_time_closes_empty_buckets() {
     let server = bare();
     let shared = &server.shared;
     assert_eq!(shared.bucket_idle(), Some(DEFAULT_IDLE));
-    shared.set_bucket_weather(6, 1).unwrap();
+    shared.set_bucket_weather(6, 1, None).unwrap();
     let opened = Instant::now();
     shared.close_idle_buckets(opened);
     assert_eq!(shared.open_buckets(), [0, 6]);
@@ -112,7 +112,7 @@ fn the_owner_s_idle_time_closes_empty_buckets() {
     };
     set("0");
     assert_eq!(shared.bucket_idle(), None);
-    shared.set_bucket_weather(6, 1).unwrap();
+    shared.set_bucket_weather(6, 1, None).unwrap();
     shared.close_idle_buckets(Instant::now() + 100_000 * SECOND);
     assert_eq!(shared.open_buckets(), [0, 6]);
     set("10");
@@ -298,7 +298,7 @@ fn a_player_in_another_bucket_is_in_another_world() {
     assert!(b.sees().1.contains(&parked));
 
     // Bucket 5's own time, weather and population, sent to Bob's game at once.
-    shared.set_bucket_weather(5, 3).unwrap();
+    shared.set_bucket_weather(5, 3, None).unwrap();
     let world = next(&b_stream, "world", |w| w["weather"] == 3);
     assert_eq!(world["bucket"], 5);
     shared.set_bucket_time(5, 3600).unwrap();
@@ -306,12 +306,33 @@ fn a_player_in_another_bucket_is_in_another_world() {
     let world = next(&b_stream, "world", |w| w["frozen"] == true);
     assert!((3600..3700).contains(&world["seconds"].as_u64().unwrap()));
     assert_eq!(shared.bucket_sky(5).weather, 3);
+    // A change over a while: Bob's game is told from which weather, and over how long.
+    shared.set_bucket_weather(5, 4, Some(30 * SECOND)).unwrap();
+    let world = next(&b_stream, "world", |w| w["weather"] == 4);
+    assert_eq!(world["blend"]["from"], 3);
+    assert_eq!(world["blend"]["duration_ms"], 30_000);
+    // `weather_change_seconds` when a resource gives no time.
+    shared
+        .convars
+        .write()
+        .unwrap()
+        .insert("weather_change_seconds".into(), "20".into());
+    shared.set_bucket_weather(5, 3, None).unwrap();
+    let world = next(&b_stream, "world", |w| w["weather"] == 3);
+    assert_eq!(world["blend"]["duration_ms"], 20_000);
+    shared
+        .set_bucket_weather(5, 3, Some(Duration::ZERO))
+        .unwrap();
+    let world = next(&b_stream, "world", |w| {
+        w["weather"] == 3 && w.get("blend").is_none()
+    });
+    assert_eq!(world["bucket"], 5);
     shared.set_bucket_population(5, false);
     let world = next(&b_stream, "world", |w| w["crowd"] == 0.0);
     assert_eq!(world["traffic"], 0.0);
     // Bucket 0's follow the server's.
     assert!(shared.set_bucket_time(0, 0).is_err());
-    assert!(shared.set_bucket_weather(0, 0).is_err());
+    assert!(shared.set_bucket_weather(0, 0, None).is_err());
     assert!(shared.freeze_bucket_time(0, true).is_err());
     assert_eq!(shared.bucket_sky(0).weather, 7);
 

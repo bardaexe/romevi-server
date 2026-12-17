@@ -83,9 +83,18 @@ returns = [{ type = "integer?" }]
 
 [[class.method]]
 name = "SetWeather"
-summary = "Sets its weather."
-description = "Its players' games change to it at once. Not bucket 0, which has the server's weather."
-params = [{ name = "weather", type = "string|integer", doc = "The weather's name (`'CLEAR'`, `'RAIN'`) or its hash." }]
+summary = "Sets its weather, at once or over a while."
+description = """
+The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to
+it at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and
+more, until only it is left. A player who joins the bucket during the change sees it from where it
+is. Another change while one is under way starts from the weather that shows most. A change to or
+from the game's own weather (`GetWeather` nil) is always at once. Not bucket 0, which has the
+server's weather."""
+params = [
+  { name = "weather", type = "string|integer", doc = "The weather's name (`'CLEAR'`, `'RAIN'`) or its hash." },
+  { name = "seconds", type = "number", optional = true, doc = "How long the change takes, 0 to 600. The server's `weather_change_seconds` if left out (0, at once, unless the owner set it)." },
+]
 returns = [{ type = "boolean", doc = "True." }]
 
 [[class.method]]

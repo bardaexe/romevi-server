@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "19",
+  "protocol": "20",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,7 +25,7 @@
     "aces": 31,
     "classes": 39,
     "commands": 34,
-    "convars": 42,
+    "convars": 43,
     "globals": 2,
     "manifest": 8,
     "members": 360,
@@ -33,7 +33,7 @@
     "page": 3,
     "principals": 7,
     "reasons": 14,
-    "settings": 65,
+    "settings": 66,
     "shapes": 31
   },
   "classes": [
@@ -328,8 +328,8 @@
           "sides": [
             "server"
           ],
-          "summary": "Sets its weather.",
-          "description": "Its players' games change to it at once. Not bucket 0, which has the server's weather.",
+          "summary": "Sets its weather, at once or over a while.",
+          "description": "The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to\nit at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and\nmore, until only it is left. A player who joins the bucket during the change sees it from where it\nis. Another change while one is under way starts from the weather that shows most. A change to or\nfrom the game's own weather (`GetWeather` nil) is always at once. Not bucket 0, which has the\nserver's weather.",
           "params": [
             {
               "name": "weather",
@@ -337,6 +337,13 @@
               "optional": false,
               "variadic": false,
               "doc": "The weather's name (`'CLEAR'`, `'RAIN'`) or its hash."
+            },
+            {
+              "name": "seconds",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "How long the change takes, 0 to 600. The server's `weather_change_seconds` if left out (0, at once, unless the owner set it)."
             }
           ],
           "returns": [
@@ -351,8 +358,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Set clear weather in bucket 5",
-              "lua": "Command.Register('clear', function()\n    Bucket.Get(5):SetWeather('CLEAR')\nend)\n"
+              "title": "Clear weather at once, or rain over a minute, in bucket 5",
+              "lua": "Command.Register('clear', function()\n    Bucket.Get(5):SetWeather('CLEAR')\nend)\n\nCommand.Register('rain', function()\n    Bucket.Get(5):SetWeather('RAIN', 60)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
@@ -17422,6 +17429,29 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/weather_change_seconds",
+      "name": "weather_change_seconds",
+      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 600 seconds",
+      "range": {
+        "min": 0.0,
+        "max": 600.0,
+        "unit": "seconds"
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set weather_change_seconds \"30\"",
+      "see": [
+        "ref:method/Bucket:SetWeather"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/world_database",
       "name": "world_database",
       "summary": "No longer a setting: the server keeps its databases in `db/`.",
@@ -17818,6 +17848,14 @@
       "type": "whole",
       "default": "600",
       "setting": "ref:setting/vehicle_abandon_seconds"
+    },
+    {
+      "id": "ref:convar/weather_change_seconds",
+      "name": "weather_change_seconds",
+      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/weather_change_seconds"
     },
     {
       "id": "ref:convar/world_events",

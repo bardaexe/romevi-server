@@ -87,7 +87,7 @@ player's bucket. One a resource creates is in bucket 0 until the resource moves 
 | [`bucket:SetPopulationEnabled(enabled)`](ref:method/Bucket:SetPopulationEnabled) | Whether its players' streets have the game's own traffic and pedestrians. On in every bucket until a resource turns it off; off, the bucket's street cars and pedestrians leave the world at once, its players' games make no more, and each removes what its own streets had already made. Only the game's own street population goes: never a player, a car a player drives, or anything a resource or the server made. This holds whether the owner shares the streets or not. |
 | [`bucket:SetEntityLockdown(mode)`](ref:method/Bucket:SetEntityLockdown) | What its players' games may bring into the world. `'inactive'` (the default): cars they drive off in, and their streets' population. `'relaxed'`: their streets' population, but no car of their own. `'strict'`: neither; only what resources make. |
 | [`bucket:GetWeather()`](ref:method/Bucket:GetWeather) | Its weather's hash; nil while the game chooses its own weather. For bucket 0, the server's. |
-| [`bucket:SetWeather(weather)`](ref:method/Bucket:SetWeather) | Sets its weather, by name (`'CLEAR'`) or hash. Its players' games change to it at once. **Not bucket 0.** |
+| [`bucket:SetWeather(weather, seconds)`](ref:method/Bucket:SetWeather) | Sets its weather, by name (`'CLEAR'`) or hash. Its players' games change to it at once, or over `seconds` (0 to 600; below). **Not bucket 0.** |
 | [`bucket:GetTime()`](ref:method/Bucket:GetTime) | Its time of day: the hour (0 to 23) and the minute (0 to 59). For bucket 0, the server's. |
 | [`bucket:SetTime(hour, minute)`](ref:method/Bucket:SetTime) | Sets its time of day; its clock goes on from there unless it is frozen. **Not bucket 0.** |
 | [`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen) | Stops its clock where it is (`true`), or starts it again (`false`). **Not bucket 0.** |
@@ -118,6 +118,34 @@ Command.Register('sunny', function(player)
     if bucket.Id == 0 then return end
     bucket:SetWeather('CLEAR')
     print(bucket, 'has weather', bucket:GetWeather())
+end)
+```
+
+### Changing the weather over a while
+
+`bucket:SetWeather(weather, seconds)` lets the weather come in over `seconds` instead of at once:
+the players' games show both weathers, the new one more and more, until only it is left. Rain
+starts as a few clouds and a drizzle; a storm clears slowly. Left out, `seconds` is the server's
+[`weather_change_seconds`](ref:setting/weather_change_seconds) (0, at once, unless the owner set
+it), so an owner can make every resource's changes gradual without changing the resources.
+
+- The bucket's weather is the new one at once: `bucket:GetWeather()` gives it while the change
+  is still under way.
+- A player who joins the bucket, or reconnects, during the change sees it from where it has got to.
+- Another change while one is under way starts from the weather that shows most at that moment
+  (the old one in the first half, the new one after).
+- A change to or from the game's own weather (`GetWeather` nil) is always at once.
+
+```lua
+-- Rain that comes in over two minutes, and clears over five ten minutes later.
+Command.Register('storm', function(player)
+    if not player then return end
+    local bucket = player:GetBucket()
+    if bucket.Id == 0 then return end
+    bucket:SetWeather('RAIN', 120)
+    Timer.After(10 * 60 * 1000, function()
+        bucket:SetWeather('CLEAR', 300)
+    end)
 end)
 ```
 

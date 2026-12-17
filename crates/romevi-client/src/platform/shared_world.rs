@@ -63,6 +63,7 @@ mod contention_tests {
             telemetry: false,
             bucket: 0,
             frozen: false,
+            blend: None,
         }
     }
 

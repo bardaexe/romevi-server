@@ -15,6 +15,9 @@
 //!   `world_weather`). Another bucket starts with bucket 0's of that moment and runs its own from
 //!   then on, which a resource sets, freezes or changes. Every game is sent its bucket's in
 //!   the order `world`, which carries `bucket` and `frozen` when they are not 0 and false.
+//!   A bucket's weather changes at once, or over a while (`weather_change_seconds`, or the
+//!   seconds a resource gives): the order then carries the change under way (`blend`), and the
+//!   games show both weathers, the new one more and more.
 //! - **Population**, on in every bucket unless a resource turns it off. Off, the bucket's games
 //!   are told their streets are empty and given no cells (so each removes what its own population
 //!   had made, never what the server or a resource made), and their densities are 0; the
@@ -40,13 +43,26 @@ use std::time::Duration;
 
 use crate::config::{MAX_SECONDS, Setting, Takes, Value};
 
-/// The setting of buckets: how long an empty one stays open.
-pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
-    "routing_bucket_idle_seconds",
-    Takes::Whole(0, MAX_SECONDS, " seconds"),
-    Value::Whole(DEFAULT_IDLE.as_secs()),
-    module_path!(),
-)];
+/// The settings of buckets: how long an empty one stays open, and how long a change of weather
+/// takes when a resource gives no time.
+pub(crate) const SETTINGS: &[Setting] = &[
+    Setting::live(
+        "routing_bucket_idle_seconds",
+        Takes::Whole(0, MAX_SECONDS, " seconds"),
+        Value::Whole(DEFAULT_IDLE.as_secs()),
+        module_path!(),
+    ),
+    Setting::live(
+        "weather_change_seconds",
+        Takes::Whole(0, MAX_WEATHER_CHANGE_SECONDS, " seconds"),
+        Value::Whole(0),
+        module_path!(),
+    ),
+];
+
+/// The longest a change of weather takes, in seconds: what the order `world` allows.
+pub(crate) const MAX_WEATHER_CHANGE_SECONDS: u64 =
+    romevi_session::shared_world::MAX_BLEND_MS as u64 / 1000;
 
 /// How long a bucket nobody is in stays open, unless the owner sets
 /// `routing_bucket_idle_seconds`.

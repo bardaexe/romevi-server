@@ -135,7 +135,9 @@ pub mod state;
 /// ([`packet::ToClient::Order`]), and the game's answer to a spawn, once `EVENT romevi:spawned`,
 /// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone. Only a
 /// game and a server that are both 19 talk.
-pub const VERSION: &str = "19";
+/// Protocol 20 adds a change of weather under way to the order `world` (`blend`,
+/// [`shared_world::Blend`]): a game of 19 would refuse the order.
+pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
