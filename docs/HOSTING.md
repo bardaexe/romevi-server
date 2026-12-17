@@ -349,13 +349,13 @@ it as `vehicle`. A vehicle that is wrecked in its simulating game without a repo
 (its game's reports show it wrecked) raises `Vehicle.OnDestroyed` too.
 
 **Which games and servers talk.** A game and a server talk only when both speak the same
-protocol: this server speaks protocol 19 (one QUIC connection a game on the server's UDP port;
+protocol: this server speaks protocol 20 (one QUIC connection a game on the server's UDP port;
 players' state and shared vehicles, peds and objects as binary views in datagrams, the server's
 orders to a game as typed packets on its push stream, fights, explosions, projectiles and fire,
 resources' pages, and the game's own interactions, menus and notices for resources; no script
 is sent to a game). A game of protocol 16 or older cannot reach it at all (it speaks TCP), and
-any other version from 17 on is refused at the join with `ERROR version`. Protocol 19 needs the
-game build made from the same framework commit: a protocol 18 game cannot join this server.
+any other version from 17 on is refused at the join with `ERROR version`. Protocol 20 needs the
+game build made from the same framework commit: a protocol 19 game cannot join this server.
 
 ### Peds and objects
 

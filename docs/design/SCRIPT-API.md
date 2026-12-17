@@ -1886,7 +1886,7 @@ As they stand after the refactor (`docs/design/ARCHITECTURE.md` has the crates e
 | `romevi-script-loader` | Loads the Lua runtime DLL into the client, for in-game functions only. |
 | `romevi-script-plugin` | The Lua runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
 | `romevi-server` | The dedicated server and every rule it decides; the world side of the classes (`Player`, `Vehicle`, `Bucket`...). |
-| `romevi-session` | The protocol as plain types and codecs, protocol 19: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
+| `romevi-session` | The protocol as plain types and codecs, protocol 20: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
 | `romevi-voice` | Voice. Unchanged. |
 
 ---

@@ -12,6 +12,10 @@ This build of ROME VI speaks protocol 19. It changes how the server and the game
 console commands, and the reference that tools read. **Your Lua and your manifests do not
 change.**
 
+Protocol 20, which followed, only adds to a player's state whether the player crouches: nothing
+changes for resources or for tools that read the reference, and players need a game build of
+protocol 20.
+
 ## What changed
 
 | Where | Before | Now | What you do |

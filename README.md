@@ -12,10 +12,11 @@ server's UDP port: requests, resources and pages on streams, movement and
 shared-world updates as datagrams. Games check the server's key, which the
 portal lists, before they send anything.
 
-Protocol 19 sends the server's orders to a game as typed packets instead of named events; it
-follows protocol 17 (QUIC) and protocol 16, which brought this scripting API. A client and a
+Protocol 20 adds to a player's state whether the player crouches, so other players see it, to
+protocol 19, which sends the server's orders to a game as typed packets instead of named events;
+it follows protocol 17 (QUIC) and protocol 16, which brought this scripting API. A client and a
 server talk only when their protocols match: players need the game client built from the same
-framework commit. A resource's Lua and its manifest do not change for protocol 19. No
+framework commit. A resource's Lua and its manifest do not change for protocol 20. No
 account, character, economy or world database needs a reset. Shared traffic and switching the
 character's model are not finished yet.
 
