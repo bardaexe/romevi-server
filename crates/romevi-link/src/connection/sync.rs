@@ -18,12 +18,22 @@ const SYNC_AGAIN: Duration = Duration::from_millis(250);
 const SYNC_RETRY: Duration = Duration::from_millis(5);
 
 impl Connection {
-    /// The datagrams that arrived: answers to this game's syncs, kept until taken.
-    fn receive(&mut self, now: Instant) -> Result<(), Error> {
+    /// The datagrams that arrived: answers to this game's syncs and other players' body poses,
+    /// kept until taken.
+    pub(super) fn receive(&mut self, now: Instant) -> Result<(), Error> {
         while let Some(bytes) = self.quic.try_recv_datagram().map_err(transport)? {
-            self.lane.incoming(&bytes, now)?;
+            self.arrived(&bytes, now)?;
         }
         Ok(())
+    }
+
+    /// One datagram that arrived, to its lane.
+    pub(super) fn arrived(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> {
+        if bytes.first() == Some(&datagram::BODY_POSE) {
+            self.body_poses.incoming(bytes, now);
+            return Ok(());
+        }
+        self.lane.incoming(bytes, now)
     }
 
     /// Send this game's player's state (`pose`, numbered `sequence`, in the world of
@@ -83,7 +93,7 @@ impl Connection {
                 return Err(io::Error::new(io::ErrorKind::TimedOut, "no view came").into());
             }
             match self.quic.recv_datagram(Some(again.min(deadline))) {
-                Ok(bytes) => self.lane.incoming(&bytes, Instant::now())?,
+                Ok(bytes) => self.arrived(&bytes, Instant::now())?,
                 Err(error)
                     if error.kind() == io::ErrorKind::TimedOut && Reason::of(&error).is_none() => {}
                 Err(error) => return Err(transport(error).into()),
