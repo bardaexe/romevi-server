@@ -25,7 +25,7 @@
     "aces": 31,
     "classes": 39,
     "commands": 34,
-    "convars": 42,
+    "convars": 44,
     "globals": 2,
     "manifest": 8,
     "members": 360,
@@ -33,7 +33,7 @@
     "page": 3,
     "principals": 7,
     "reasons": 14,
-    "settings": 65,
+    "settings": 67,
     "shapes": 31
   },
   "classes": [
@@ -16401,6 +16401,44 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/body_pose_clips",
+      "name": "body_pose_clips",
+      "summary": "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default.",
+      "description": "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set body_pose_clips \"on\"",
+      "see": [
+        "ref:setting/body_poses"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/body_poses",
+      "name": "body_poses",
+      "summary": "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default.",
+      "description": "The nearest players' poses go to a game with every view it is sent, farther players' less often, and none past 150 metres. Off: each stand-in animates itself from how its player moves, and nothing of the poses is sent or passed on. Status counts their bytes as `body_poses`.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set body_poses \"off\"",
+      "see": [
+        "ref:setting/body_pose_clips"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/car_washes",
       "name": "car_washes",
       "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -17530,6 +17568,22 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/bars"
+    },
+    {
+      "id": "ref:convar/body_pose_clips",
+      "name": "body_pose_clips",
+      "summary": "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/body_pose_clips"
+    },
+    {
+      "id": "ref:convar/body_poses",
+      "name": "body_poses",
+      "summary": "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/body_poses"
     },
     {
       "id": "ref:convar/car_washes",
