@@ -316,11 +316,43 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
+        // The phone's orders are new in protocol 20: their "old event" is their fields.
+        (
+            Order::Phone(crate::phone::Setup {
+                apps: vec![crate::phone::App {
+                    id: 1,
+                    label: "Bank".into(),
+                    icon: Some(crate::phone::Icon::Stock("settings".into())),
+                    screen: crate::phone::Screen::None,
+                    badge: false,
+                }],
+                hidden: vec!["contacts".into()],
+                taken: Vec::new(),
+                ..Default::default()
+            }),
+            old(
+                PHONE,
+                vec![
+                    json!({"apps": [{"id": 1, "label": "Bank", "icon": {"stock": "settings"},
+                    "screen": "none"}], "hidden": ["contacts"], "taken": []}),
+                ],
+            ),
+        ),
+        (
+            Order::PhonePicture(crate::phone::Picture {
+                name: "bank.icon".into(),
+                png: "iVBORw0KGgo=".into(),
+            }),
+            old(
+                PHONE_PICTURE,
+                vec![json!({"name": "bank.icon", "png": "iVBORw0KGgo="})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 21;
+const VARIANTS: usize = 23;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -346,6 +378,8 @@ fn covered(order: &Order) -> usize {
         Order::Streets(_) => 18,
         Order::StreetAnswer(_) => 19,
         Order::Appearances(_) => 20,
+        Order::Phone(_) => 21,
+        Order::PhonePicture(_) => 22,
     }
 }
 

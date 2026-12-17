@@ -73,6 +73,10 @@ pub enum Order {
     StreetAnswer(StreetAnswer),
     /// How the streets' own the game asked about look.
     Appearances(Appearances),
+    /// What the player's phone shows of the resources ([`crate::phone::Setup`]).
+    Phone(crate::phone::Setup),
+    /// A picture for the phone ([`crate::phone::Picture`]), before the setup that names it.
+    PhonePicture(crate::phone::Picture),
 }
 
 /// [`Order::World`]'s name.
@@ -117,9 +121,13 @@ pub const STREETS: &str = "streets";
 pub const STREET_ANSWER: &str = "streetAnswer";
 /// [`Order::Appearances`]'s name.
 pub const APPEARANCES: &str = "appearances";
+/// [`Order::Phone`]'s name.
+pub const PHONE: &str = "phone";
+/// [`Order::PhonePicture`]'s name.
+pub const PHONE_PICTURE: &str = "phonePicture";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 21] = [
+pub const NAMES: [&str; 23] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -141,6 +149,8 @@ pub const NAMES: [&str; 21] = [
     STREETS,
     STREET_ANSWER,
     APPEARANCES,
+    PHONE,
+    PHONE_PICTURE,
 ];
 
 impl Order {
@@ -168,6 +178,8 @@ impl Order {
             Self::Streets(_) => STREETS,
             Self::StreetAnswer(_) => STREET_ANSWER,
             Self::Appearances(_) => APPEARANCES,
+            Self::Phone(_) => PHONE,
+            Self::PhonePicture(_) => PHONE_PICTURE,
         }
     }
 }

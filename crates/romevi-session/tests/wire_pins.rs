@@ -104,6 +104,9 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
         ToServer::Spawned(_) => "spawned",
+        ToServer::PhoneSupport(_) => "phone_support",
+        ToServer::PhoneState { .. } => "phone_state",
+        ToServer::PhoneEvent(_) => "phone_event",
     }
 }
 
@@ -413,6 +416,32 @@ fn to_server() -> Vec<ToServer> {
         ToServer::Spawned(order::Spawned {
             token: "ab".repeat(16),
         }),
+        ToServer::PhoneSupport(romevi_session::phone::Support {
+            apps: true,
+            pictures: false,
+        }),
+        ToServer::PhoneState { state: 9 },
+        ToServer::PhoneEvent(romevi_session::phone::Event {
+            kind: romevi_session::phone::Kind::Selected,
+            app: romevi_session::phone::Target::App(1),
+            row: 1,
+            list: true,
+            album: None,
+        }),
+        ToServer::PhoneEvent(romevi_session::phone::Event {
+            kind: romevi_session::phone::Kind::Opened,
+            app: romevi_session::phone::Target::Stock("camera".into()),
+            row: 0,
+            list: false,
+            album: None,
+        }),
+        ToServer::PhoneEvent(romevi_session::phone::Event {
+            kind: romevi_session::phone::Kind::Selected,
+            app: romevi_session::phone::Target::App(2),
+            row: 4,
+            list: false,
+            album: Some(1),
+        }),
     ]
 }
 
@@ -517,14 +546,14 @@ fn pose() -> Transform {
         .unwrap()
 }
 
-/// A plain pose: walking, no car, no fight.
+/// A plain pose: walking, no car, no fight, the phone's home screen in hand.
 fn walker() -> Transform {
     Transform::new([-10.0, 5.5, 2.0], -2.0)
         .unwrap()
         .with_action(Action {
             velocity: [1.0, 0.0, 0.0],
             gait: Gait::Walk,
-            flags: 0,
+            flags: action::phone_bits(romevi_session::phone::HOME),
         })
         .unwrap()
         .with_model(0x705E_61F2)

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use romevi_session::{
     features::{self, Features},
     order::{self, Order},
+    phone,
     shared_world::Environment,
 };
 
@@ -138,5 +139,57 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Appearances(order::Appearances {
             looks: vec![(1_048_580, 0xABCD, None), (1_048_581, 0, Some(4.5))],
         }),
+        Order::Phone(phone()),
+        Order::PhonePicture(phone::Picture {
+            name: "bank.icon".into(),
+            png: "iVBORw0KGgoAAAANSUhEUg==".into(),
+        }),
     ]
+}
+
+/// A setup with each kind of app: one that borrows Settings with a list page, one that borrows
+/// the Gallery, one without a screen.
+fn phone() -> phone::Setup {
+    let settings = phone::Screen::Settings(phone::Rows {
+        title: "Maze Bank".into(),
+        subtitle: "Balance: $500".into(),
+        rows: vec!["Deposit".into(), "Transfers".into(), "Log out".into()],
+        section: "Account".into(),
+        list: vec!["To Anna".into(), "To Ben".into()],
+    });
+    let gallery = phone::Screen::Gallery(vec![phone::Album {
+        title: "Holiday".into(),
+        cover: Some("bank.cover".into()),
+        photos: vec!["bank.photo1".into(), "bank.photo2".into()],
+    }]);
+    let app = |id: u32, label: &str, icon: Option<phone::Icon>, screen, badge| phone::App {
+        id,
+        label: label.into(),
+        icon,
+        screen,
+        badge,
+    };
+    phone::Setup {
+        apps: vec![
+            app(
+                1,
+                "Bank",
+                Some(phone::Icon::Picture("bank.icon".into())),
+                settings,
+                true,
+            ),
+            app(
+                2,
+                "Photos",
+                Some(phone::Icon::Stock("gallery".into())),
+                gallery,
+                false,
+            ),
+            app(3, "Taxi", None, phone::Screen::None, false),
+        ],
+        hidden: vec!["news".into()],
+        taken: vec!["contacts".into(), "camera".into()],
+        badges: vec!["messages".into()],
+        disabled: vec!["payments".into()],
+    }
 }
