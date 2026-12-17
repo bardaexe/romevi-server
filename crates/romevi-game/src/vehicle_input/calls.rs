@@ -191,8 +191,9 @@ fn waiting(image: &Image, found: u64, key: u32) -> Option<u64> {
 
 /// Where `key`'s forced float write is among the waiting writes `entries`, in bytes.
 pub(super) fn forced_in(entries: &[u8], key: u64) -> Option<usize> {
-    entries
-        .chunks_exact(component::WAITING_SIZE)
+    let (waiting, _) = entries.as_chunks::<{ component::WAITING_SIZE }>();
+    waiting
+        .iter()
         .position(|entry| {
             entry[..8] == key.to_le_bytes()
                 && entry[component::TYPE_AT..component::TYPE_AT + 4] == [0; 4]
