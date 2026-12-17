@@ -47,8 +47,9 @@ impl Server {
                     Err(_) => (0, report.max_players),
                 };
                 let accounts = shared.playing_accounts();
+                let reached = shared.reach.reached();
                 drop(shared);
-                let result = match portal.heartbeat(players, capacity, &accounts) {
+                let result = match portal.heartbeat(players, capacity, &accounts, &reached) {
                     Err(PortalError::LeaseLost) => {
                         warn!("portal", "the license lease was lost; reopening it");
                         portal.start(&report, players)

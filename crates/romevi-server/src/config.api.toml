@@ -165,6 +165,40 @@ console = "set"
 example = "30"
 
 [[setting]]
+name = "sv_reach"
+summary = "Who can reach the server: `home` (this PC and the home network only), `friends` (also players with an invite code) or `everyone` (also the public server list)."
+description = """
+Players on the home network always find the server in their launcher, whatever this says.
+With `friends` or `everyone`, the owner makes invite codes on the console (`invite`): a friend
+types one in the launcher and gets in even when no port is forwarded, as the portal tells
+the server and the player where the other is and both send first (hole punching). With
+`home` or `friends` the server is left out of the public list. Read at start.
+"""
+example = "friends"
+see = ["ref:setting/sv_upnp", "ref:setting/sv_stun"]
+
+[[setting]]
+name = "sv_upnp"
+summary = "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops."
+description = """
+Off unless you turn it on: a server never opens its router by itself. When another PC has the
+port, the next few are tried, and the server list shows the one the router gave. A router with
+UPnP turned off, or none, is said so in the log; forward the port by hand then, or invite
+friends. Read at start.
+"""
+example = "on"
+
+[[setting]]
+name = "sv_stun"
+summary = "The STUN servers that tell the server its address outside its router, for players joining by invite code."
+description = """
+Up to four `host:port` names, separated by spaces. When it is not set, two public STUN
+servers are asked (Cloudflare's and Google's). The server asks one every 20 seconds, which also
+keeps its router's way open. Not used with `sv_reach home`. Read at start.
+"""
+example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
+
+[[setting]]
 name = "verbosity"
 summary = "How much the log shows, from the start."
 takes = "`error`, `warn`, `info`, `debug` or `trace`"

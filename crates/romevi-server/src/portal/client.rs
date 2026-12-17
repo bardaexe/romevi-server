@@ -92,6 +92,19 @@ pub struct Report {
     /// presents. The portal lists it, probes with it pinned, and gives it to the launchers that
     /// join.
     pub key: String,
+    /// Who may reach it (`sv_reach`: `home`, `friends` or `everyone`): the portal lists only
+    /// `everyone`, and takes invite codes for `friends` and `everyone`.
+    pub reach: String,
+}
+
+/// What each heartbeat says about reaching the server.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reached {
+    /// `sv_reach`'s word.
+    pub reach: String,
+    /// The port the server's router gives its socket outside, as STUN saw it; `None` until it
+    /// is known (or with `sv_reach home`, where it is never asked).
+    pub outside_port: Option<u16>,
 }
 
 #[derive(Debug, Clone)]
@@ -159,19 +172,30 @@ impl Portal {
             "players": players,
             "max_players": report.max_players,
             "key": report.key,
+            "reach": report.reach,
         });
         lease(&self.post("/api/v1/game/session", &body)?)
     }
 
     /// Renews the lease. `LeaseLost` means it expired or another server took it. `accounts`:
-    /// the portal accounts playing now, so their friends see which server they are on.
+    /// the portal accounts playing now, so their friends see which server they are on;
+    /// `reached`: who may reach it, and the port its router gives it outside when it knows
+    /// (what invited players punch through to).
     pub fn heartbeat(
         &self,
         players: usize,
         max_players: usize,
         accounts: &[String],
+        reached: &Reached,
     ) -> Result<Lease, PortalError> {
-        let body = json!({ "instance_id": self.instance, "players": players, "max_players": max_players, "accounts": accounts });
+        let body = json!({
+            "instance_id": self.instance,
+            "players": players,
+            "max_players": max_players,
+            "accounts": accounts,
+            "reach": reached.reach,
+            "outside_port": reached.outside_port,
+        });
         lease(&self.post("/api/v1/game/heartbeat", &body)?)
     }
 
@@ -304,7 +328,7 @@ impl Portal {
         self.post(path, body)
     }
 
-    fn post(&self, path: &str, body: &Value) -> Result<Value, PortalError> {
+    pub(super) fn post(&self, path: &str, body: &Value) -> Result<Value, PortalError> {
         let bytes =
             serde_json::to_vec(body).map_err(|e| PortalError::Unavailable(e.to_string()))?;
         let response = self
@@ -316,7 +340,7 @@ impl Portal {
         reply(response)
     }
 
-    fn get_json(&self, path: &str) -> Result<Value, PortalError> {
+    pub(super) fn get_json(&self, path: &str) -> Result<Value, PortalError> {
         let response = self
             .agent
             .get(format!("{}{path}", self.base))
