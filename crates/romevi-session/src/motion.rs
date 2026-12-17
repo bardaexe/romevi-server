@@ -17,7 +17,27 @@ pub enum Gait {
     Sprint = 3,
 }
 
+/// The ground speeds, in m/s, below which a character stands, walks and runs; it sprints above.
+const STILL_BELOW: f32 = 0.3;
+const WALK_BELOW: f32 = 2.5;
+const RUN_BELOW: f32 = 5.0;
+
 impl Gait {
+    /// The gait of a character moving at `velocity` (metres a second), by its speed over the
+    /// ground: how a copy of a ped walks, and how a headless player says it moves.
+    pub fn of_velocity(velocity: [f32; 3]) -> Self {
+        let speed = (velocity[0].powi(2) + velocity[1].powi(2)).sqrt();
+        if speed < STILL_BELOW {
+            Self::Still
+        } else if speed < WALK_BELOW {
+            Self::Walk
+        } else if speed < RUN_BELOW {
+            Self::Run
+        } else {
+            Self::Sprint
+        }
+    }
+
     pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Still),
@@ -231,6 +251,18 @@ pub(crate) const fn newer(a: u32, b: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_velocity_gives_the_gait_of_its_speed_over_the_ground() {
+        assert_eq!(
+            Gait::of_velocity([0.1, 0.0, -3.0]),
+            Gait::Still,
+            "falling is not walking"
+        );
+        assert_eq!(Gait::of_velocity([1.2, 0.5, 0.0]), Gait::Walk);
+        assert_eq!(Gait::of_velocity([0.0, 4.0, 0.0]), Gait::Run);
+        assert_eq!(Gait::of_velocity([6.0, 0.0, 0.0]), Gait::Sprint);
+    }
 
     #[test]
     fn sequences_wrap() {

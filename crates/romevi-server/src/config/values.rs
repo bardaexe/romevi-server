@@ -3,8 +3,8 @@
 
 //! The values a `set <name> <value>` line may give, and how each is checked.
 //!
-//! A few names are the reader's own, kept in [`Settings`] (voice, weather, the license key, the
-//! log's level); some are old names that are skipped with a note or refused with a pointer to
+//! A few names are the reader's own, kept in [`Settings`] (voice, weather, the license key,
+//! development mode, the log's level); some are old names that are skipped with a note or refused with a pointer to
 //! the starter file (`retired`); the settings the registry lists as variables are checked
 //! against what they take; every other name is a variable that resources read. Values are never
 //! written to the log: one may be a key or a password.
@@ -61,6 +61,9 @@ impl Settings {
                     bail!("license_key must be the key from the portal (romevi_sk_...)");
                 }
                 self.license_key = Some(value.to_owned());
+            }
+            "development_mode" => {
+                self.development = switch(value).context("development_mode must be on or off")?;
             }
             "verbosity" => {
                 let level = crate::log::Level::parse(value)

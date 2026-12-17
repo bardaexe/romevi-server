@@ -14,6 +14,11 @@ sv_hostname "My ROME VI server"
 # one.
 set license_key ""
 
+# A development server for testing on this PC only: no license key (leave license_key out),
+# not listed, the endpoint on 127.0.0.1, and players without an account (romevi-server bot's
+# headless players) may join.
+# set development_mode on
+
 # --- Network ----------------------------------------------------------------------------
 
 # Where players connect: one UDP port carries everything (games, launchers, the server list's

@@ -53,6 +53,7 @@ romevi-client: static POLICE: Mutex<Police> = Mutex::new(Police { game_max: None
 romevi-client: static QUEUE: Mutex<VecDeque<Request>> = Mutex::new(VecDeque::new())
 romevi-client: static RECEIVED: Mutex<Option<(Reading, std::time::Instant)>> = Mutex::new(None)
 romevi-client: static RECORDER: Mutex<Recorder> = Mutex::new(Recorder { since: None, records: Vec::new(), last_position: None, flags: 0, weapon: 0, vehicle: None, seat: 0, })
+romevi-client: static RECORDER: Mutex<Recorder> = Mutex::new(Recorder::new())
 romevi-client: static REGISTRY: Mutex<Registry> = Mutex::new(Registry::new())
 romevi-client: static REPORTS: Mutex<VecDeque<Report>> = Mutex::new(VecDeque::new())
 romevi-client: static RIDING: AtomicU8 = AtomicU8::new(Situation::Foot as u8)

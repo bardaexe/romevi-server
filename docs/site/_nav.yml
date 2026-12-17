@@ -23,6 +23,7 @@
         - owners/moderation.md
         - owners/updating.md
         - owners/troubleshooting.md
+        - owners/testing-with-bots.md
 
 - title: Script developers
   audience: developers

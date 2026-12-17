@@ -16,9 +16,9 @@ mod bodies;
 mod tests;
 
 pub use bodies::{
-    Appearances, Armour, BlastRefused, Cause, Claim, Damage, Explosion, Fire, GiveWeapon, Pickup,
-    Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport,
+    Appearances, Armour, BlastRefused, Cause, Claim, Damage, Explosion, Fire, FlightRecord,
+    GiveWeapon, Pickup, Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn,
+    SpawnTaken, Spawned, StreetAnswer, Streets, Teleport,
 };
 
 use crate::features::Features;
@@ -73,6 +73,8 @@ pub enum Order {
     StreetAnswer(StreetAnswer),
     /// How the streets' own the game asked about look.
     Appearances(Appearances),
+    /// Write the flight recorder now.
+    FlightRecord(FlightRecord),
 }
 
 /// [`Order::World`]'s name.
@@ -117,9 +119,11 @@ pub const STREETS: &str = "streets";
 pub const STREET_ANSWER: &str = "streetAnswer";
 /// [`Order::Appearances`]'s name.
 pub const APPEARANCES: &str = "appearances";
+/// [`Order::FlightRecord`]'s name.
+pub const FLIGHT_RECORD: &str = "flightRecord";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 21] = [
+pub const NAMES: [&str; 22] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -141,6 +145,7 @@ pub const NAMES: [&str; 21] = [
     STREETS,
     STREET_ANSWER,
     APPEARANCES,
+    FLIGHT_RECORD,
 ];
 
 impl Order {
@@ -168,6 +173,7 @@ impl Order {
             Self::Streets(_) => STREETS,
             Self::StreetAnswer(_) => STREET_ANSWER,
             Self::Appearances(_) => APPEARANCES,
+            Self::FlightRecord(_) => FLIGHT_RECORD,
         }
     }
 }

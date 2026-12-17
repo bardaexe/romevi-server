@@ -146,10 +146,24 @@ example = 'sets tags "roleplay"'
 
 [[setting]]
 name = "license_key"
-summary = "The server's key from the portal (Servers › New server): a server does not start without one."
+summary = "The server's key from the portal (Servers › New server): a server does not start without one, unless it is a development server (`development_mode`)."
 description = "One key runs one server at a time. Changing it needs a restart."
 takes = "`romevi_sk_...`, up to 96 characters; empty for none yet"
 example = "romevi_sk_..."
+
+[[setting]]
+name = "development_mode"
+summary = "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join."
+description = """
+Off by default. With it on, server.cfg must not set `license_key` (the server refuses to start
+with both) and the server listens on this PC only (`endpoint_add_udp "127.0.0.1:46060"`; another
+address refuses to start). Players from the launcher still sign in with their account as on any
+server; no launcher lease is asked for. Permissions come from permissions.cfg alone: there is no
+owner from the portal. Changing it needs a restart.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
 
 [[setting]]
 name = "world_weather"

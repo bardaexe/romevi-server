@@ -37,6 +37,7 @@ packet.to_client.order.pickup	{"t":"order","order":"pickup","entity":1048578,"gr
 packet.to_client.order.streets	{"t":"order","order":"streets","on":true,"empty":false,"size":128.0,"cells":[[0,0],[-1,2]],"peds":12,"vehicles":8}
 packet.to_client.order.streetAnswer	{"t":"order","order":"streetAnswer","accepted":[[3,1048579]],"refused":[[4,11]]}
 packet.to_client.order.appearances	{"t":"order","order":"appearances","looks":[[1048580,43981,null],[1048581,0,4.5]]}
+packet.to_client.order.flightRecord	{"t":"order","order":"flightRecord"}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
 packet.to_server.nui_released	{"t":"nui.released","resource":"hud"}
 packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","results":[1,[1.5,2.0,3.0]]}

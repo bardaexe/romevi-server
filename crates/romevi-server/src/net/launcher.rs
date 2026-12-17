@@ -40,7 +40,11 @@ impl Hub {
                 Ok(false) => {}
             }
         }
-        if self.account_only.load(Ordering::Acquire) && profile.is_none() {
+        // A development server lets in players without an account too (headless bots).
+        if self.account_only.load(Ordering::Acquire)
+            && profile.is_none()
+            && !self.development.load(Ordering::Acquire)
+        {
             return Err(Error::Ticket);
         }
         Ok(())

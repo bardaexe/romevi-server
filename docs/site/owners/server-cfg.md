@@ -46,7 +46,8 @@ means change it in `server.cfg` and restart the server.
 | Command | What it does | Console |
 | --- | --- | --- |
 | [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live |
-| [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required | restart |
+| [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required, except on a development server | restart |
+| [`set development_mode on`](ref:setting/development_mode) | A development server on this PC for testing: no license key, not listed, and bots may join. See [Testing with bots](testing-with-bots.md) | restart |
 | [`add_blocked_name word`](ref:command/add_blocked_name) | A word player names may not contain, besides the built-in ones. One line per word | restart |
 
 ```cfg

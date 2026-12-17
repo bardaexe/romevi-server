@@ -111,9 +111,15 @@ the phone, the weapon, emote and character wheels, the stunt jumps, the collecti
 ops' icons, the police and the rest, each a switch in `server.cfg` (see
 [Game systems](server-cfg.md#game-systems)). Their defaults keep the game as it was, except the
 story's character wheel, which is off; and `activities off` (the default) now also takes the
-activities' icons off the map. Players need a game build made for protocol 20: a game of
-protocol 19 cannot join this server, and a protocol 20 game cannot join an older server. See
+activities' icons off the map. It also adds one order from the server to a player's game: write
+the flight recorder (the console's `flightrecord`, see [Testing with bots](testing-with-bots.md)).
+Players need a game build made for protocol 20: a game of protocol 19 cannot join this server,
+and a protocol 20 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
+
+New for testing: a **development server** (`set development_mode on`) that runs on your own PC
+without a license key, and **bots** (`romevi-server bot`), headless players that join it. See
+[Testing with bots](testing-with-bots.md). A development server never updates itself.
 
 Protocol 19, the build before, sends the server's orders to a player's game (a spawn, a
 teleport, damage, the time and weather...) in a compact form of their own instead of as named
@@ -194,7 +200,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 19 (see below): players need this version's game client
+This version's session protocol is 20 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
