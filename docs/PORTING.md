@@ -181,6 +181,7 @@ has every argument and result.
 | `GetPlayerIdentifiers(id)` | `player:GetIdentifiers()` | The portal account first. |
 | `GetPlayerIdentifier(id, 0)`, a `license:` identifier | `player.Account` | `'account:<id>'`: the same on every server and across name changes. Keep a player's data by it. |
 | `GetNumPlayerIdentifiers(id)` | `#player:GetIdentifiers()` | |
+| `GetPlayerPing(id)` | `player:GetPing()` | Nil, not 0, once they left. |
 | `DropPlayer(id, reason)` | `player:Kick(reason)` | |
 | `IsPlayerAceAllowed(id, object)` | `player:IsAllowed(object)` | `player:IsAdmin()` for `group.admin`. |
 | `IsAceAllowed(object)` | `Resource.IsAllowed(object)` | |

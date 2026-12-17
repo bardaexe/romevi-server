@@ -78,6 +78,15 @@ description = "Put `identifier.` in front of one to name the player in an ACE (`
 returns = [{ type = "string[]" }]
 
 [[class.method]]
+name = "GetPing"
+summary = "The round trip to their game, in milliseconds."
+description = """
+The server's connection keeps this estimate up to date from its own traffic, so it is never more
+than a few seconds old. Reading it sends nothing, so a script may read it as often as it likes.
+"""
+returns = [{ type = "integer?", doc = "Nil once they left, and while their game is reconnecting." }]
+
+[[class.method]]
 name = "IsAdmin"
 summary = "Whether they are in `group.admin`."
 returns = [{ type = "boolean" }]

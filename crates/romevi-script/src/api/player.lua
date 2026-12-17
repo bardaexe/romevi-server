@@ -134,6 +134,14 @@ Player:Method('GetIdentifiers', function(self)
     return found and found.identifiers or {}
 end)
 
+-- The round trip to their game in whole milliseconds, as the server's connection to it measures
+-- it (P.playerPing, which the server adds). Reading it sends nothing.
+Player:Method('GetPing', function(self)
+    local id, found = now(self)
+    if not found or not P.playerPing then return nil end
+    return P.playerPing(id)
+end)
+
 Player:Method('IsAdmin', function(self)
     local _, found = now(self)
     return found ~= nil and found.admin == true
