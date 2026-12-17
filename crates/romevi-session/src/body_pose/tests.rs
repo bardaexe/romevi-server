@@ -22,13 +22,13 @@ fn rig(bones: u16) -> Rig {
 }
 
 /// A pose of a rig of `bones` bones with every bone turned by `rotation` and the required
-/// places at `place`.
+/// places (those the rig has) at `place`.
 fn pose(bones: u16, rotation: [f32; 4], place: [f32; 3]) -> BodyPose {
     BodyPose {
         rig: rig(bones),
         sampled: 4321,
         turns: (0..bones).map(|bone| Turn { bone, rotation }).collect(),
-        places: (0..REQUIRED_PLACES)
+        places: (0..REQUIRED_PLACES.min(bones))
             .map(|bone| Place {
                 bone,
                 offset: place,

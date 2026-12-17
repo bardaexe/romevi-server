@@ -170,6 +170,14 @@ Settings {
             "off",
         ),
         (
+            "body_poses",
+            "on",
+        ),
+        (
+            "body_pose_clips",
+            "off",
+        ),
+        (
             "money_start_cash",
             "0",
         ),

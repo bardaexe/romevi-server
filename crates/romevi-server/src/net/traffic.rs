@@ -263,7 +263,8 @@ mod tests {
         let counted = traffic.read();
         assert_eq!(counted.len(), LANES.len());
         assert_eq!((counted[0].lane, counted[0].sent), (Lane::Players, 120));
-        assert_eq!(counted[5].received, 7);
+        let voice = LANES.iter().position(|lane| *lane == Lane::Voice).unwrap();
+        assert_eq!(counted[voice].received, 7);
         assert_eq!(traffic.held_count(), 3);
         // Every lane is its own index.
         for (index, lane) in LANES.iter().enumerate() {
