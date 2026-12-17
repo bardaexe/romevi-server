@@ -208,7 +208,9 @@ impl Hub {
             .copied()
     }
 
-    /// A stream: its first line, then the conversation it names.
+    /// A stream: its first line, then the conversation it names (the tests' way in; a QUIC
+    /// stream reads its first line in [`serve_connection`], to count its bytes on its lane).
+    #[cfg(test)]
     pub(crate) fn serve_wire<S: Duplex>(
         &self,
         mut wire: Wire<S>,

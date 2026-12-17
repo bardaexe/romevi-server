@@ -14,6 +14,9 @@ const LABEL_COLUMN: usize = 12;
 /// A lane's name, its bytes sent and its bytes received.
 type Count = (&'static str, u64, u64);
 
+/// A side of the traffic: its label, and how to read it from a lane's count.
+type Side = (&'static str, fn(&Count) -> u64);
+
 /// `status`'s lines of what each lane sent and received since the server started, `up` seconds
 /// ago, and how many still players' poses views held back.
 pub(super) fn traffic_lines(shared: &Hub, up: u64) -> Vec<String> {
@@ -29,8 +32,7 @@ pub(super) fn traffic_lines(shared: &Hub, up: u64) -> Vec<String> {
 /// The lines for `counted` (each lane's name, bytes sent, bytes received), `held` poses held
 /// back and `up` seconds: a lane that carried nothing is left out.
 fn lines(counted: &[Count], held: u64, up: u64) -> Vec<String> {
-    let sides: [(&str, fn(&Count) -> u64); 2] =
-        [("sent", |count| count.1), ("received", |count| count.2)];
+    let sides: [Side; 2] = [("sent", |count| count.1), ("received", |count| count.2)];
     let mut out = Vec::new();
     for (label, side) in sides {
         let total: u64 = counted.iter().map(side).sum();
