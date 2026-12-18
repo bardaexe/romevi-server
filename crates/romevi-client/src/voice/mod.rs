@@ -13,7 +13,7 @@
 //! - an in-game function changes how this game plays another player ([`local`]).
 //!
 //! The speech chain itself (noise suppression, levelling, the open microphone's gate) is
-//! [`speech`], ported from FasterMP.
+//! [`speech`], under the GPL (each of its files names where it comes from).
 
 mod carrier;
 mod report;
