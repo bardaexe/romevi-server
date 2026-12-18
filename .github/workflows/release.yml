@@ -1,7 +1,10 @@
 name: Server release
 
 # Each push to main that changes the server builds it for Windows and Linux and publishes each
-# on the portal's Downloads page as the next server build, numbered 1, 2, 3, ...
+# on the portal's Downloads page as the next server build, numbered 1, 2, 3, ..., on the Dev
+# channel: only servers whose license key belongs to a developer follow it. The owner publishes
+# on Release by running the workflow by hand with the channel `release` (the same commit keeps
+# its Dev number).
 # (scripts/next-build.py). Each platform publishes on its own: a build can have only the
 # system that succeeded, or the one chosen when the workflow is run by hand. Patch notes are written from the commits by Claude.
 # The same build also goes out as a container image (deploy/server.Dockerfile) to
@@ -53,6 +56,11 @@ on:
         type: choice
         options: [all, windows, linux, image]
         default: all
+      channel:
+        description: The channel to publish on
+        type: choice
+        options: [dev, release]
+        default: dev
 
 permissions:
   contents: read
@@ -95,7 +103,12 @@ jobs:
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
         run: |
-          channel=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'release' || '' }}
+          # Pushes publish on Dev; a run by hand on the channel it names. Pull requests and
+          # other branches publish nothing.
+          channel=
+          if [ "${{ github.event_name }}" != pull_request ] && [ "${{ github.ref }}" = refs/heads/main ]; then
+            channel="${{ inputs.channel || 'dev' }}"
+          fi
           python3 scripts/next-build.py server "$channel" "$GITHUB_SHA" windows linux > picked
           grep -v '^previous=' picked >> "$GITHUB_OUTPUT"
           value() { sed -n "s/^$1=//p" picked; }
@@ -170,7 +183,7 @@ jobs:
         if: needs.version.outputs.publish == 'true' && !contains(needs.version.outputs.have, 'windows')
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python scripts/publish-to-portal.py server release windows "${{ needs.version.outputs.version }}" romevi-server-windows.zip --notes notes.md --source "$GITHUB_SHA"
+        run: python scripts/publish-to-portal.py server "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-server-windows.zip --notes notes.md --source "$GITHUB_SHA"
 
   linux:
     name: Linux server
@@ -211,7 +224,7 @@ jobs:
         if: needs.version.outputs.publish == 'true' && !contains(needs.version.outputs.have, 'linux')
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python3 scripts/publish-to-portal.py server release linux "${{ needs.version.outputs.version }}" romevi-server-linux.zip --notes notes.md --source "$GITHUB_SHA"
+        run: python3 scripts/publish-to-portal.py server "${{ needs.version.outputs.channel }}" linux "${{ needs.version.outputs.version }}" romevi-server-linux.zip --notes notes.md --source "$GITHUB_SHA"
 
   # The Linux server as a container image. The server ships for x86-64 only, so the image is
   # amd64 only. Pushed with this run's own token (packages: write), never on a pull request.
