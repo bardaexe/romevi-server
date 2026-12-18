@@ -1388,3 +1388,129 @@ Vector4 = {}
 ---@return boolean
 function Vector4.Is(value) end
 
+---How far each player's voice carries, and channels whose members hear each other anywhere.
+---
+---Players hear the players near them, in their own routing bucket, as far as each speaker's voice
+---carries: the server's own radius (`set voice_radius`), or a **range** a resource set for the
+---speaker. A resource names as many ranges as it likes (`'whisper'`, `'shout'`, `'megaphone'`), each
+---a distance in metres, and gives a player one; changing a range's metres changes it for everyone
+---who has it.
+---
+---A **channel** is a radio, a phone call or a dispatch line: its members hear each other wherever
+---they are in the world, whatever their bucket, at full volume. A player is in a channel to `talk`
+---(heard whenever they speak), on the `radio` (heard only while transmitting), or to `listen` (never
+---heard on it). There is no limit on the number of ranges or channels, nor on how many channels a
+---player is in.
+---
+---The server decides everything: a player's game cannot choose its own range or channel. While the
+---server has no voice (`set voice_radius` was never set) each change answers `false, 'unsupported'`
+---and nothing is kept. Ranges and channels belong to the server, not to the resource that made
+---them: they stay when it stops. A player's range, transmitting and channels go when they leave.
+---
+---Who hears whom is also the server's: `Voice.SetMuted` stops one player's voice reaching another
+---(the server no longer sends it), and `Voice.SetVolume` makes one player louder or quieter for
+---another. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how
+---that player's own game plays another player. Players have no key or menu for any of this: a
+---player can mute someone only where a resource offers it, as a command, a menu or a page.
+---
+---**Whisper, talk and shout with a command**
+---```lua
+---Voice.SetRange('whisper', 3)
+---Voice.SetRange('shout', 40)
+---
+---Command.Register('voice', function(player, args)
+---    if not player then return end
+---    local range = args[1]
+---    if range == 'talk' then range = nil end
+---    local ok, why = Voice.SetPlayerRange(player, range)
+---    print(player.Name, ok and ('now ' .. (range or 'talks')) or why)
+---end, { params = { { name = 'range', type = 'string' } } })
+---```
+---
+---See: ref:setting/voice_radius
+---@class Voice
+Voice = {}
+
+---Whether this game plays another player's voice.
+---
+---Only this game changes: the server still sends the voice, and everyone else hears it. Kept until
+---the player leaves the server.
+---
+---**Mute a player in one player's game only**
+---```lua
+---local muteHere = InGameFunction(function(otherId, muted)
+---    local ok, why = Voice.SetLocalMuted(otherId, muted)
+---    if not ok then Server.Report(why) end
+---end)
+---
+---Command.Register('mutehere', function(player, args)
+---    if not player then return end
+---    muteHere:Run(player, args[1], true)
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param player integer The other player's id.
+---@param muted boolean
+---@return boolean
+---@return reason? # `'unsupported'` while this game has no voice.
+function Voice.SetLocalMuted(player, muted) end
+
+---Whether this game mutes another player.
+---
+---**Report whether a player is muted in this game**
+---```lua
+---local checkMuted = InGameFunction(function(otherId)
+---    Server.Report(Voice.IsLocalMuted(otherId))
+---end)
+---
+---Command.Register('ismuted', function(player, args)
+---    if not player then return end
+---    checkMuted:Run(player, args[1]):OnReport(function(muted)
+---        print(player.Name, muted and 'has them muted' or 'hears them')
+---    end)
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param player integer The other player's id.
+---@return boolean
+function Voice.IsLocalMuted(player) end
+
+---How loud this game plays another player, in percent.
+---
+---100 is as they come, 0 silent, 200 twice as loud; on top of what the server set
+---(`Voice.SetVolume`) and the player's own volume setting.
+---
+---**Turn a player down in one player's game**
+---```lua
+---local setVolume = InGameFunction(function(otherId, percent)
+---    Voice.SetLocalVolume(otherId, percent)
+---end)
+---
+---Command.Register('quieter', function(player, args)
+---    if not player then return end
+---    setVolume:Run(player, args[1], 50)
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param player integer The other player's id.
+---@param percent integer 0 to 200.
+---@return boolean
+---@return reason? # `'unsupported'` while this game has no voice.
+function Voice.SetLocalVolume(player, percent) end
+
+---How loud this game plays another player, in percent.
+---
+---**Report how loud this game plays a player**
+---```lua
+---local readVolume = InGameFunction(function(otherId)
+---    Server.Report(Voice.GetLocalVolume(otherId))
+---end)
+---
+---Command.Register('localvolume', function(player, args)
+---    if not player then return end
+---    readVolume:Run(player, args[1]):OnReport(function(percent)
+---        print(player.Name, 'plays them at', percent .. '%')
+---    end)
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param player integer The other player's id.
+---@return integer # 100 unless a script here changed it.
+function Voice.GetLocalVolume(player) end
+

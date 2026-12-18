@@ -9021,6 +9021,12 @@ function Vehicle.OnDestroyed(fn) end
 ---and nothing is kept. Ranges and channels belong to the server, not to the resource that made
 ---them: they stay when it stops. A player's range, transmitting and channels go when they leave.
 ---
+---Who hears whom is also the server's: `Voice.SetMuted` stops one player's voice reaching another
+---(the server no longer sends it), and `Voice.SetVolume` makes one player louder or quieter for
+---another. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how
+---that player's own game plays another player. Players have no key or menu for any of this: a
+---player can mute someone only where a resource offers it, as a command, a menu or a page.
+---
 ---**Whisper, talk and shout with a command**
 ---```lua
 ---Voice.SetRange('whisper', 3)
@@ -9256,6 +9262,92 @@ function Voice.GetPlayerChannels(player) end
 ---@param channel string
 ---@return Player[]
 function Voice.GetChannelPlayers(channel) end
+
+---Whether one player hears another at all: a muted speaker's voice is not sent to the listener.
+---
+---One way only: the speaker still hears the listener. Kept until changed or one of them leaves; it
+---holds near, on every channel and while transmitting.
+---
+---**A /mute command: stop hearing another player**
+---```lua
+---Command.Register('mute', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    if not other then return end
+---    local ok, why = Voice.SetMuted(player, other, true)
+---    print(player.Name, ok and ('muted ' .. other.Name) or why)
+---end, { params = { { name = 'id', type = 'integer' } } })
+---
+---Command.Register('unmute', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    if other then Voice.SetMuted(player, other, false) end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param listener Player|integer Who no longer hears.
+---@param speaker Player|integer Who is not heard.
+---@param muted boolean
+---@return boolean
+---@return reason? # Why not.
+function Voice.SetMuted(listener, speaker, muted) end
+
+---Whether a listener is kept from hearing a speaker.
+---
+---**List whom a player muted**
+---```lua
+---Command.Register('muted', function(player)
+---    if not player then return end
+---    for _, other in ipairs(Player.All()) do
+---        if Voice.IsMuted(player, other) then
+---            print(player.Name, 'muted', other.Name)
+---        end
+---    end
+---end)
+---```
+---@param listener Player|integer
+---@param speaker Player|integer
+---@return boolean
+function Voice.IsMuted(listener, speaker) end
+
+---How loud one player hears another, in percent.
+---
+---100 is as they speak, 0 silent, 200 twice as loud. One way only, kept until changed or one of
+---them leaves. A player's own volume setting in the launcher still applies on top.
+---
+---**A /volume command: make one player louder or quieter**
+---```lua
+---Command.Register('volume', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    local percent = args[2]
+---    if not other or not percent or percent < 0 or percent > 200 then return end
+---    local ok, why = Voice.SetVolume(player, other, percent)
+---    print(player.Name, ok and ('hears ' .. other.Name .. ' at ' .. percent .. '%') or why)
+---end, { params = { { name = 'id', type = 'integer' }, { name = 'percent', type = 'integer' } } })
+---```
+---@param listener Player|integer Who hears.
+---@param speaker Player|integer Who is heard.
+---@param percent integer 0 to 200.
+---@return boolean
+---@return reason? # Why not.
+function Voice.SetVolume(listener, speaker, percent) end
+
+---How loud a listener hears a speaker, in percent.
+---
+---**Say how loud a player hears another**
+---```lua
+---Command.Register('hears', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    if other then
+---        print(player.Name, 'hears', other.Name, 'at', Voice.GetVolume(player, other) .. '%')
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param listener Player|integer
+---@param speaker Player|integer
+---@return integer # 100 unless a resource changed it.
+function Voice.GetVolume(listener, speaker) end
 
 ---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
 ---

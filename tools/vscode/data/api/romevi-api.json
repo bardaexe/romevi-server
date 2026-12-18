@@ -23,12 +23,12 @@
   },
   "counts": {
     "aces": 34,
-    "classes": 57,
+    "classes": 58,
     "commands": 37,
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 561,
+    "members": 583,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -20165,6 +20165,937 @@
       "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     },
     {
+      "id": "ref:class/Voice",
+      "name": "Voice",
+      "kind": "group",
+      "sides": [
+        "server",
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "How far each player's voice carries, and channels whose members hear each other anywhere.",
+      "description": "Players hear the players near them, in their own routing bucket, as far as each speaker's voice\ncarries: the server's own radius (`set voice_radius`), or a **range** a resource set for the\nspeaker. A resource names as many ranges as it likes (`'whisper'`, `'shout'`, `'megaphone'`), each\na distance in metres, and gives a player one; changing a range's metres changes it for everyone\nwho has it.\n\nA **channel** is a radio, a phone call or a dispatch line: its members hear each other wherever\nthey are in the world, whatever their bucket, at full volume. A player is in a channel to `talk`\n(heard whenever they speak), on the `radio` (heard only while transmitting), or to `listen` (never\nheard on it). There is no limit on the number of ranges or channels, nor on how many channels a\nplayer is in.\n\nThe server decides everything: a player's game cannot choose its own range or channel. While the\nserver has no voice (`set voice_radius` was never set) each change answers `false, 'unsupported'`\nand nothing is kept. Ranges and channels belong to the server, not to the resource that made\nthem: they stay when it stops. A player's range, transmitting and channels go when they leave.\n\nWho hears whom is also the server's: `Voice.SetMuted` stops one player's voice reaching another\n(the server no longer sends it), and `Voice.SetVolume` makes one player louder or quieter for\nanother. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how\nthat player's own game plays another player. Players have no key or menu for any of this: a\nplayer can mute someone only where a resource offers it, as a command, a menu or a page.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Voice.IsEnabled",
+          "name": "IsEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server has voice.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say at start whether the server has voice",
+              "lua": "if Voice.IsEnabled() then\n    print('Voice is on')\nelse\n    print('Voice is off: set voice_radius in server.cfg')\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetDefaultRange",
+          "name": "GetDefaultRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far a voice carries without a range of its own: the server's `voice_radius`.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Metres; nil when the server has no voice."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how far voices carry by default",
+              "lua": "local metres = Voice.GetDefaultRange()\nif metres then\n    print('Voices carry', metres, 'metres')\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetRange",
+          "name": "SetRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes a named range, or changes how far it carries.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 letters, digits or signs, no spaces."
+            },
+            {
+              "name": "metres",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 1,000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "`'unsupported'`."
+            }
+          ],
+          "reasons": [
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A megaphone range for police officers",
+              "lua": "local ok, why = Voice.SetRange('megaphone', 150)\nif ok then\n    print('Megaphone ready')\nelse\n    print('No megaphone:', why)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.RemoveRange",
+          "name": "RemoveRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes a named range away: its players carry the server's own radius again.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there was no such range."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "End a stage's loud range when the show is over",
+              "lua": "Voice.SetRange('stage', 120)\n\nTimer.After(3600000, function()\n    Voice.RemoveRange('stage')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetRange",
+          "name": "GetRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far a named range carries.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Metres; nil when there is no such range."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how far a whisper carries",
+              "lua": "Voice.SetRange('whisper', 3)\nlocal metres = Voice.GetRange('whisper')\nprint('A whisper carries', metres, 'metres')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetRanges",
+          "name": "GetRanges",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every named range and its metres.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, number>",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List every range",
+              "lua": "Voice.SetRange('whisper', 3)\nVoice.SetRange('shout', 40)\nfor name, metres in pairs(Voice.GetRanges()) do\n    print(name, metres)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetPlayerRange",
+          "name": "SetPlayerRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives a player a named range, or with none the server's own radius.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "range",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "A range's name; nil for the server's own."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Shout while holding a key",
+              "lua": "Voice.SetRange('shout', 40)\n\nKey.OnPressed('E', function(player)\n    Voice.SetPlayerRange(player, 'shout')\nend)\n\nKey.OnReleased('E', function(player)\n    Voice.SetPlayerRange(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetPlayerRange",
+          "name": "GetPlayerRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "A player's named range.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when they carry the server's own radius."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player how they are talking",
+              "lua": "Command.Register('range', function(player)\n    if not player then return end\n    print(player.Name, 'talks at', Voice.GetPlayerRange(player) or 'the normal range')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetTransmitting",
+          "name": "SetTransmitting",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a player is heard on the channels they are in on the `radio`, as while a radio key is held.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "transmitting",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A radio key: transmit while it is held",
+              "lua": "Player.OnSpawned(function(player)\n    Voice.JoinChannel(player, 'city', 'radio')\nend)\n\nKey.OnPressed('F5', function(player)\n    Voice.SetTransmitting(player, true)\nend)\n\nKey.OnReleased('F5', function(player)\n    Voice.SetTransmitting(player, false)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.IsTransmitting",
+          "name": "IsTransmitting",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a player is transmitting on their `radio` channels.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show who is on the air",
+              "lua": "Command.Register('onair', function()\n    for _, player in ipairs(Voice.GetChannelPlayers('city')) do\n        if Voice.IsTransmitting(player) then\n            print(player.Name, 'is transmitting')\n        end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.JoinChannel",
+          "name": "JoinChannel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts a player in a channel, or changes how they are in it.",
+          "description": "A channel exists while it has members: the first to join makes it.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 letters, digits or signs, no spaces."
+            },
+            {
+              "name": "how",
+              "type": "'talk'|'radio'|'listen'",
+              "optional": true,
+              "variadic": false,
+              "doc": "`'talk'` if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A phone call between two players",
+              "lua": "Command.Register('call', function(player, args)\n    local other = args[1]\n    if not player or not other then return end\n    local line = 'call-' .. player.Id .. '-' .. other.Id\n    Voice.JoinChannel(player, line)\n    Voice.JoinChannel(other, line)\nend, { params = { { name = 'target', type = 'player' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.LeaveChannel",
+          "name": "LeaveChannel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes a player out of a channel.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they were not in it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hang up",
+              "lua": "Command.Register('hangup', function(player)\n    if not player then return end\n    for channel in pairs(Voice.GetPlayerChannels(player)) do\n        if channel:sub(1, 5) == 'call-' then\n            Voice.LeaveChannel(player, channel)\n        end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetPlayerChannels",
+          "name": "GetPlayerChannels",
+          "sides": [
+            "server"
+          ],
+          "summary": "The channels a player is in, and how.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "table<string, string>",
+              "doc": "Each channel's name and `'talk'`, `'radio'` or `'listen'`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the channels a player is in",
+              "lua": "Command.Register('channels', function(player)\n    if not player then return end\n    for channel, how in pairs(Voice.GetPlayerChannels(player)) do\n        print(channel, how)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetChannelPlayers",
+          "name": "GetChannelPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players in a channel, by id.",
+          "description": "",
+          "params": [
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the officers on the police radio",
+              "lua": "Command.Register('police', function()\n    print(#Voice.GetChannelPlayers('police'), 'on the police radio')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetMuted",
+          "name": "SetMuted",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether one player hears another at all: a muted speaker's voice is not sent to the listener.",
+          "description": "One way only: the speaker still hears the listener. Kept until changed or one of them leaves; it\nholds near, on every channel and while transmitting.",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who no longer hears."
+            },
+            {
+              "name": "speaker",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who is not heard."
+            },
+            {
+              "name": "muted",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A /mute command: stop hearing another player",
+              "lua": "Command.Register('mute', function(player, args)\n    if not player then return end\n    local other = Player.Get(args[1])\n    if not other then return end\n    local ok, why = Voice.SetMuted(player, other, true)\n    print(player.Name, ok and ('muted ' .. other.Name) or why)\nend, { params = { { name = 'id', type = 'integer' } } })\n\nCommand.Register('unmute', function(player, args)\n    if not player then return end\n    local other = Player.Get(args[1])\n    if other then Voice.SetMuted(player, other, false) end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.IsMuted",
+          "name": "IsMuted",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a listener is kept from hearing a speaker.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "speaker",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List whom a player muted",
+              "lua": "Command.Register('muted', function(player)\n    if not player then return end\n    for _, other in ipairs(Player.All()) do\n        if Voice.IsMuted(player, other) then\n            print(player.Name, 'muted', other.Name)\n        end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetVolume",
+          "name": "SetVolume",
+          "sides": [
+            "server"
+          ],
+          "summary": "How loud one player hears another, in percent.",
+          "description": "100 is as they speak, 0 silent, 200 twice as loud. One way only, kept until changed or one of\nthem leaves. A player's own volume setting in the launcher still applies on top.",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who hears."
+            },
+            {
+              "name": "speaker",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who is heard."
+            },
+            {
+              "name": "percent",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 200."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A /volume command: make one player louder or quieter",
+              "lua": "Command.Register('volume', function(player, args)\n    if not player then return end\n    local other = Player.Get(args[1])\n    local percent = args[2]\n    if not other or not percent or percent < 0 or percent > 200 then return end\n    local ok, why = Voice.SetVolume(player, other, percent)\n    print(player.Name, ok and ('hears ' .. other.Name .. ' at ' .. percent .. '%') or why)\nend, { params = { { name = 'id', type = 'integer' }, { name = 'percent', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetVolume",
+          "name": "GetVolume",
+          "sides": [
+            "server"
+          ],
+          "summary": "How loud a listener hears a speaker, in percent.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "speaker",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "100 unless a resource changed it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how loud a player hears another",
+              "lua": "Command.Register('hears', function(player, args)\n    if not player then return end\n    local other = Player.Get(args[1])\n    if other then\n        print(player.Name, 'hears', other.Name, 'at', Voice.GetVolume(player, other) .. '%')\n    end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetLocalMuted@ingame",
+          "name": "SetLocalMuted",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether this game plays another player's voice.",
+          "description": "Only this game changes: the server still sends the voice, and everyone else hears it. Kept until\nthe player leaves the server.",
+          "params": [
+            {
+              "name": "player",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other player's id."
+            },
+            {
+              "name": "muted",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "`'unsupported'` while this game has no voice."
+            }
+          ],
+          "reasons": [
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Mute a player in one player's game only",
+              "lua": "local muteHere = InGameFunction(function(otherId, muted)\n    local ok, why = Voice.SetLocalMuted(otherId, muted)\n    if not ok then Server.Report(why) end\nend)\n\nCommand.Register('mutehere', function(player, args)\n    if not player then return end\n    muteHere:Run(player, args[1], true)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.IsLocalMuted@ingame",
+          "name": "IsLocalMuted",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether this game mutes another player.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other player's id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Report whether a player is muted in this game",
+              "lua": "local checkMuted = InGameFunction(function(otherId)\n    Server.Report(Voice.IsLocalMuted(otherId))\nend)\n\nCommand.Register('ismuted', function(player, args)\n    if not player then return end\n    checkMuted:Run(player, args[1]):OnReport(function(muted)\n        print(player.Name, muted and 'has them muted' or 'hears them')\n    end)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetLocalVolume@ingame",
+          "name": "SetLocalVolume",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "How loud this game plays another player, in percent.",
+          "description": "100 is as they come, 0 silent, 200 twice as loud; on top of what the server set\n(`Voice.SetVolume`) and the player's own volume setting.",
+          "params": [
+            {
+              "name": "player",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other player's id."
+            },
+            {
+              "name": "percent",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 200."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "`'unsupported'` while this game has no voice."
+            }
+          ],
+          "reasons": [
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a player down in one player's game",
+              "lua": "local setVolume = InGameFunction(function(otherId, percent)\n    Voice.SetLocalVolume(otherId, percent)\nend)\n\nCommand.Register('quieter', function(player, args)\n    if not player then return end\n    setVolume:Run(player, args[1], 50)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetLocalVolume@ingame",
+          "name": "GetLocalVolume",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "How loud this game plays another player, in percent.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other player's id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "100 unless a script here changed it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Report how loud this game plays a player",
+              "lua": "local readVolume = InGameFunction(function(otherId)\n    Server.Report(Voice.GetLocalVolume(otherId))\nend)\n\nCommand.Register('localvolume', function(player, args)\n    if not player then return end\n    readVolume:Run(player, args[1]):OnReport(function(percent)\n        print(player.Name, 'plays them at', percent .. '%')\n    end)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:setting/voice_radius"
+      ],
+      "examples": [
+        {
+          "title": "Whisper, talk and shout with a command",
+          "lua": "Voice.SetRange('whisper', 3)\nVoice.SetRange('shout', 40)\n\nCommand.Register('voice', function(player, args)\n    if not player then return end\n    local range = args[1]\n    if range == 'talk' then range = nil end\n    local ok, why = Voice.SetPlayerRange(player, range)\n    print(player.Name, ok and ('now ' .. (range or 'talks')) or why)\nend, { params = { { name = 'range', type = 'string' } } })\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+    },
+    {
       "id": "ref:class/Weapon",
       "name": "Weapon",
       "kind": "class",
@@ -22881,7 +23812,7 @@
     {
       "id": "ref:reason/invalid",
       "name": "invalid",
-      "summary": "The amount is not one: negative, or not a whole number.",
+      "summary": "The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -22965,7 +23896,7 @@
     {
       "id": "ref:reason/unsupported",
       "name": "unsupported",
-      "summary": "The player's game cannot show this part of the game's own interface.",
+      "summary": "The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],
