@@ -1,0 +1,154 @@
+[[class]]
+name = "Area"
+kind = "class"
+sides = ["server"]
+summary = "A resource's own place in the world (a sphere, a box, or a polygon between a floor and a ceiling) that tells it who comes in and goes out."
+description = """
+The server checks every area against where it last accepted each player, each time the players
+move, and the resource that made the area hears `Area.OnEntered` and `Area.OnLeft`. A player who
+has no place in the world yet is in no area. A player who leaves the server is taken out of every
+area without `Area.OnLeft` (`Player.OnLeft` tells it). Players already inside when an area is made
+are heard entering at the next check. Areas count every routing bucket alike: check
+`player:GetBucket()` in the hook where buckets matter.
+
+An area belongs to the resource that made it: another resource's are not in `Get` or `All`, and
+its hooks hear only its own. It goes when `area:Delete()` is called or its resource stops. A
+resource has at most 1,024. Nothing of it reaches the players' games.
+"""
+see = ["ref:hook/Area.OnEntered", "ref:hook/Area.OnLeft"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is an `Area`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "CreateSphere"
+summary = "A new round area: everything within `radius` metres of `center`."
+params = [
+  { name = "center", type = "Vector3|table", doc = "Its middle." },
+  { name = "radius", type = "number", doc = "Metres, above 0, at most 10,000." },
+]
+returns = [{ type = "Area" }]
+
+[[class.function]]
+name = "CreateBox"
+summary = "A new box-shaped area, turned by a heading."
+description = """
+`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 10,000
+metres. With a heading the box turns about the vertical as an entity does: its `y` side points
+along the heading (0 north, 90 west).
+"""
+params = [
+  { name = "center", type = "Vector3|table", doc = "Its middle." },
+  { name = "size", type = "Vector3|table", doc = "Its sides, in metres." },
+  { name = "options", type = "AreaBoxOptions", optional = true, doc = "Its heading." },
+]
+returns = [{ type = "Area" }]
+
+[[class.function]]
+name = "CreatePolygon"
+summary = "A new area by its corners on the map, between a floor and a ceiling."
+description = """
+The corners go round its edge in order, either way round; the edge may turn inwards (an L, a
+U), but should not cross itself. Without a floor or a ceiling it reaches all the way down or
+up.
+"""
+params = [
+  { name = "corners", type = "(Vector2|Vector3|table)[]", doc = "3 to 64 corners; only `x` and `y` count." },
+  { name = "options", type = "AreaPolygonOptions", optional = true, doc = "Its floor and ceiling." },
+]
+returns = [{ type = "Area" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's area with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Area?", doc = "Nil when there is none, or it was deleted." }]
+
+[[class.function]]
+name = "All"
+summary = "Every area of this resource, by id."
+returns = [{ type = "Area[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its id, among this resource's areas."
+
+[[class.method]]
+name = "GetShape"
+summary = "Its shape, as it was made."
+returns = [{ type = "AreaShape" }]
+
+[[class.method]]
+name = "Contains"
+summary = "Whether a place is inside it, its edge included."
+params = [{ name = "position", type = "Vector3|table", doc = "The place." }]
+returns = [{ type = "boolean", doc = "False once it was deleted." }]
+
+[[class.method]]
+name = "GetPlayers"
+summary = "The players in it at the last check, by id."
+returns = [{ type = "Player[]", doc = "Empty once it was deleted." }]
+
+[[class.method]]
+name = "HasPlayer"
+summary = "Whether a player was in it at the last check."
+params = [{ name = "player", type = "Player|integer", doc = "The player, or their id." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "Delete"
+summary = "Takes the area away; nobody in it hears `Area.OnLeft`."
+returns = [{ type = "boolean", doc = "False when it was deleted already." }]
+
+[[class.hook]]
+name = "OnEntered"
+summary = "A player came into one of this resource's areas."
+description = "Heard once each time they come in, after the server accepted a place of theirs inside it."
+asks = false
+args = [
+  { name = "area", type = "Area" },
+  { name = "player", type = "Player" },
+]
+
+[[class.hook]]
+name = "OnLeft"
+summary = "A player went out of one of this resource's areas."
+description = "Not heard when they leave the server, nor when the area is deleted."
+asks = false
+args = [
+  { name = "area", type = "Area" },
+  { name = "player", type = "Player" },
+]
+
+[[shape]]
+name = "AreaBoxOptions"
+summary = "What `Area.CreateBox` takes about a box."
+fields = [
+  { name = "heading", type = "number", optional = true, doc = "Degrees, -360 to 360, as an entity's heading. 0 when left out." },
+]
+
+[[shape]]
+name = "AreaPolygonOptions"
+summary = "What `Area.CreatePolygon` takes about a polygon."
+fields = [
+  { name = "floor", type = "number", optional = true, doc = "The lowest height in it, in metres; no floor when left out." },
+  { name = "ceiling", type = "number", optional = true, doc = "The highest height in it, in metres, not below the floor; no ceiling when left out." },
+]
+
+[[shape]]
+name = "AreaShape"
+summary = "What `area:GetShape` gives: the kind, and the numbers of that kind."
+fields = [
+  { name = "kind", type = "'sphere'|'box'|'polygon'", doc = "Which shape." },
+  { name = "center", type = "Vector3?", doc = "A sphere's or a box's middle." },
+  { name = "radius", type = "number?", doc = "A sphere's radius." },
+  { name = "size", type = "Vector3?", doc = "A box's sides." },
+  { name = "heading", type = "number?", doc = "A box's heading." },
+  { name = "corners", type = "Vector2[]?", doc = "A polygon's corners." },
+  { name = "floor", type = "number?", doc = "A polygon's floor; `-math.huge` when it has none." },
+  { name = "ceiling", type = "number?", doc = "A polygon's ceiling; `math.huge` when it has none." },
+]

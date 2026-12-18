@@ -166,6 +166,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             Arc::clone(&context.aces),
         )
     })?;
+    part(lua, "area.rs", || {
+        crate::classes::area::primitives(resource, &primitives)
+    })?;
     part(lua, "exports.rs", || {
         crate::exports::primitives(
             &primitives,

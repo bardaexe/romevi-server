@@ -138,3 +138,14 @@ end)
 page = '''
 document.body.textContent = Nui.resource
 '''
+
+[["ref:function/Nui.SetCallbackLimit"]]
+title = "Let each player's shop page buy at most 3 times a second"
+lua = '''
+Nui.SetCallbackLimit('buy', 3, 1000)
+
+Nui.OnCallback('buy', function(player, data)
+    print(player.Name, 'buys', data.item)
+    return { ok = true }
+end)
+'''

@@ -165,6 +165,12 @@ end)
 
 - A report goes as JSON, up to 16 KiB. At most 30 reports a second leave one game, all functions
   together: past that `Server.Report` returns `false` and the report is dropped.
+- A run may report less often still:
+  [`task:SetReportLimit(count, milliseconds)`](ref:method/Task:SetReportLimit) and
+  [`group:SetReportLimit(count, milliseconds)`](ref:method/TaskGroup:SetReportLimit) let at most
+  `count` reports through in any `milliseconds` (for a group, from each player's run). The rest
+  are dropped on the server before any `OnReport` handler hears them. Without `count` the limit is
+  lifted.
 - A run's reports reach the server before its end.
 - `task:OnReport` handlers run as threads, so they may wait.
 - In the game, `Server.OnMessage` handlers cannot wait. Messages that arrive while the run waits

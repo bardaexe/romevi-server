@@ -213,6 +213,21 @@ fn group_task_and_keys(resource: &Resource, primitives: &mlua::Table) -> mlua::R
                 .map(|(task, _)| *task))
         })?,
     )?;
+    // `fnReportLimit(id, count, milliseconds)`: the run or group `id` takes at most `count`
+    // reports in any `milliseconds` from each player's game; `count` nil lifts the limit.
+    let state = Arc::clone(&resource.state);
+    primitives.set(
+        "fnReportLimit",
+        lua.create_function(
+            move |_, (id, count, milliseconds): (u64, Option<u64>, Option<u64>)| {
+                let limit = crate::runtime::rate::Limit::of(count, milliseconds)?;
+                locked(&state)?
+                    .rates
+                    .set(&crate::runtime::rate::run(id), limit);
+                Ok(())
+            },
+        )?,
+    )?;
     primitives.set(
         "keyCode",
         lua.create_function(|_, key: Value| {

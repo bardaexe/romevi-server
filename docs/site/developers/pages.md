@@ -80,6 +80,18 @@ so it may wait (an HTTP request, a timer) before it answers. The answer is sent 
 - A handler that fails, or whose answer is not JSON, answers the page with a failure, and its
   error is logged with the resource.
 
+**Limiting a callback.** A page may call as often as it likes, up to the server's 60 calls a
+second from one player, all resources together. Give a callback its own limit with
+[`Nui.SetCallbackLimit(name, count, milliseconds)`](ref:function/Nui.SetCallbackLimit): each
+player's page calls it at most `count` times in any `milliseconds`. A call past that never reaches
+your handler; the page's promise rejects with status 429. `Nui.SetCallbackLimit(name)` lifts the
+limit.
+
+```lua
+-- Each player buys at most 3 times a second, however fast their page clicks.
+Nui.SetCallbackLimit('buy', 3, 1000)
+```
+
 **Messages.** A message is sent as JSON, up to 256 KiB: a table, a string, a number or a boolean.
 Vectors become objects of their fields; an API object in it is an error (send its id). A player
 whose game stops taking messages loses the oldest.
@@ -108,7 +120,7 @@ document.getElementById('close').addEventListener('click', () => {
 ```
 
 `Nui.call` rejects with an `Error` whose `status` says why: 404 when the resource has no callback
-of that name, 500 when its handler failed. A call is refused while the resource is not running.
+of that name, 500 when its handler failed, 429 when the call was past the callback's limit. A call is refused while the resource is not running.
 
 ```js
 Nui.call('buy', { item: 'water' })

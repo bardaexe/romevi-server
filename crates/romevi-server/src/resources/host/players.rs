@@ -76,6 +76,9 @@ impl Host {
         self.players = now;
         for id in joining {
             self.queues.insert(id, VecDeque::new());
+            // Their saved data is there before any resource hears them join.
+            let account = self.players.get(&id).and_then(|p| p.account.clone());
+            player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
             crate::resources::api::phone::lock(&self.phones).joined(id);
             self.runtime.player_joined(id);
             self.look_joined(id);

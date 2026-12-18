@@ -42,6 +42,9 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
 mod animation;
 #[cfg(test)]
 mod animation_tests;
+pub(in crate::resources) mod data;
+#[cfg(test)]
+mod data_lua_tests;
 #[cfg(test)]
 mod health_tests;
 mod look;
@@ -96,6 +99,8 @@ pub(in crate::resources) struct Book {
     orders: Vec<(u64, Order)>,
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
     kicked: BTreeSet<u64>,
+    /// The players' shared data (`player:SetData`).
+    data: data::Shelf,
     /// Who each player is drawn as, the look orders waiting for answers and the spawn holds.
     looks: crate::world::looks::Looks,
 }
@@ -136,6 +141,7 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> bool {
     book.teams.remove(&id);
     book.kits.remove(&id);
     book.orders.retain(|(player, _)| *player != id);
+    book.data.left(id);
     book.kicked.remove(&id)
 }
 
@@ -242,6 +248,7 @@ fn primitives(
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
+    data::primitives(name, lua, &primitives, players, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
     let server = world.clone();

@@ -50,7 +50,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
@@ -61,7 +61,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 36 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 37 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -810,6 +810,23 @@ starts with the owner's `money_start_cash` and `money_start_bank`, once. The con
 `'console'`. `set money_from_game off` refuses the game's own gains before any handler is
 asked.
 
+#### 3.1.3 Data
+
+Named values per player that every resource shares, on the server only. **New.**
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `player:SetData(key, value, { persist })` | `true`, or `false, why` | Sets a key (1 to 64 bytes) to a JSON value (up to 64 KiB); nil removes it. At most 256 keys (`limit`). `persist = true` saves it for the portal account (`no-account` without one); the latest setting of a key decides whether it is saved. |
+| `player:GetData(key)` | `any` | A copy of the value, or nil. |
+| `player:GetAllData()` | `table` | Every key and value. |
+| `player:IsDataPersisted(key)` | `boolean` | Whether it is saved. |
+| `player:ClearData(key?)` | `true`, or `false, why` | One key, or all, saved ones included. |
+
+Saved values live in `world.sqlite` (table `player_data`, per account and key) and are back before
+`Player.OnJoining` at the next join. `Player.OnDataChanged(fn(player, change))` runs in every
+resource after each real change: `change` has `key`, `value`, `old`, `persisted` and `resource`.
+Nothing is sent to games: a resource sends what a page should show.
+
 ### 3.2 `Entity`
 
 What vehicles, peds, objects and pickups have in common. Each of them is an `Entity`: everything
@@ -1339,6 +1356,10 @@ A resource's page in a player's game (`ui_page` in the manifest).
 | `Nui.SetFocus(player, focus, cursor?)` | `boolean` | Gives the player's page the keyboard, and the mouse too with `cursor`; `false` gives them back to the game. |
 | `Nui.OnCallback(name, fn)` | `Handler` | Answers the page's `Nui.call(name, data)`. `fn(player, data)` gets the page's data; what it returns is the answer, as JSON. It runs as a thread, so it may wait before answering. Names of 1 to 64 characters; at most 256. |
 
+`Nui.SetCallbackLimit(name, count?, milliseconds?)` limits each player's page to `count` calls of
+`name` in any `milliseconds` (1 to 10,000 in 1 to 3,600,000); a call past it gets status 429 before
+any handler hears it. No `count` lifts the limit. **New.**
+
 In an in-game function the same group has no player argument: `Nui.Send(data)`,
 `Nui.SetFocus(focus, cursor?)`, and `Nui.OnCallback(name, fn)` with `fn(data)`, which takes the
 page's calls of that name in that game while the function runs (at most 64).
@@ -1431,6 +1452,7 @@ returned and rejects with its error.
 | `task:Then(onDone?, onFailed?)` | `Promise` | Without waiting. |
 | `task:OnReport(fn)` | `Task` | `fn(data)` gets each `Server.Report(data)` of the run. |
 | `task:Send(data)` | `Task` | Hands the running function `data`: its `Server.OnMessage` handler gets it. |
+| `task:SetReportLimit(count?, milliseconds?)` | `Task` | At most `count` reports in any `milliseconds`; the rest are dropped before `OnReport`. No `count` lifts it. **New.** |
 | `task:Cancel()` | `boolean` | Stops the run in the game. |
 | `task:GetState()` | `string` | `'pending'` while it runs, then `'resolved'` or `'rejected'`. |
 
@@ -1440,6 +1462,7 @@ A `TaskGroup` is the runs of one function in everyone's games. It is not a promi
 | --- | --- | --- |
 | `group:OnReport(fn)` | `TaskGroup` | `fn(player, data)` gets each report, with the player it came from. |
 | `group:Send(data)` | `TaskGroup` | Sends `data` to every run. |
+| `group:SetReportLimit(count?, milliseconds?)` | `TaskGroup` | The same, for each player's run. **New.** |
 | `group:Cancel()` | `boolean` | Stops every run, and stops starting it for players who join. |
 | `group:GetTask(player)` | `Task?` | The run in one player's game. **New.** |
 
@@ -1585,6 +1608,28 @@ Marks kept by the server and given to each game that should see them. **New.**
   `Marker.OnEntered(fn(marker, player))` and `Marker.OnLeft(fn(marker, player))`: the server
   judges who is inside about ten times a second.
 - Each belongs to its resource and goes when it stops; 1,024 of each on a server, 256 a resource.
+
+### 3.37 `Area`
+
+A resource's own place in the world, on the server only. **New.**
+
+```lua
+local garage = Area.CreateBox(Vector3(-1000.0, -2700.0, 20.0), Vector3(20.0, 30.0, 8.0), { heading = 45 })
+Area.OnEntered(function(area, player)
+    if area == garage then print(player.Name, 'is in the garage') end
+end)
+```
+
+- `Area.CreateSphere(center, radius)`, `Area.CreateBox(center, size, { heading })`,
+  `Area.CreatePolygon(corners, { floor, ceiling })` (3 to 64 corners, `x` and `y`); sizes above 0
+  and at most 10,000 m; edges count as inside. `Area.Get(id)`, `Area.All()`: the resource's own,
+  at most 1,024.
+- `area.Id`; `area:GetShape()`, `area:Contains(position)`, `area:GetPlayers()`,
+  `area:HasPlayer(player)`, `area:Delete()`.
+- The runtime checks every area against the players' accepted positions each time the server
+  hands it a new list. `Area.OnEntered(fn(area, player))` and `Area.OnLeft(fn(area, player))`
+  run in the owning resource only. A player without a position is in no area; one who leaves the
+  server, or an area that is deleted, is not heard as leaving. Buckets are not considered.
 
 ## 4. Natives
 

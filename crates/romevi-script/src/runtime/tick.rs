@@ -23,9 +23,18 @@ impl Runtime {
         (player, id): (u64, u64),
         body: &serde_json::Value,
     ) {
+        if !self.within_rate(resource, &super::rate::callback(name), player) {
+            self.nui_refuse(resource, (player, id), STATUS_LIMITED, "too many calls");
+            return;
+        }
         if self.nui_hook(resource, name, (player, id), body) {
             return;
         }
+        self.nui_refuse(resource, (player, id), STATUS_NOT_FOUND, "no such callback");
+    }
+
+    /// Answer a page's call `id` of `player` with `status` and an error.
+    fn nui_refuse(&self, resource: &str, (player, id): (u64, u64), status: u16, error: &str) {
         if let Some(running) = self.resources.get(resource)
             && let Ok(mut state) = running.state.lock()
             && state.outgoing.len() < RESOURCE_QUEUE
@@ -33,10 +42,22 @@ impl Runtime {
             state.outgoing.push_back(Outbound::NuiReply {
                 player,
                 id,
-                status: STATUS_NOT_FOUND,
-                body: serde_json::json!({"error": "no such callback"}),
+                status,
+                body: serde_json::json!({ "error": error }),
             });
         }
+    }
+
+    /// Whether one more `what` of `player`'s game for `resource` is within the rate the
+    /// resource set, at the runtime's clock; counted when it is.
+    pub(crate) fn within_rate(&self, resource: &str, what: &str, player: u64) -> bool {
+        let now = self.now;
+        self.resources.get(resource).is_none_or(|running| {
+            running
+                .state
+                .lock()
+                .map_or(true, |mut state| state.rates.allow(what, player, now))
+        })
     }
 
     /// One server frame: HTTP answers, the clock, events and `Server.OnTick`, then the running
@@ -49,6 +70,7 @@ impl Runtime {
             .unwrap_or_else(|| start + FALLBACK_BUDGET);
         self.deliver_http();
         self.before_tick(now);
+        self.check_areas();
         let mut errors = Vec::new();
         // The walk holds the runtime borrowed: no resource starts or stops until it ends (a
         // script's stop or start is queued for the server and carried out after the tick).
