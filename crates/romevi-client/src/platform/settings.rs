@@ -67,6 +67,10 @@ pub const KEY_PROMPTS: &str = "ROMEVI_KEY_PROMPTS";
 /// `1` logs the keys in-game functions see and the reports they send ([`keys_log`]).
 pub const KEYS_LOG: &str = "ROMEVI_KEYS_LOG";
 
+/// `1` puts the copies of other games' vehicles in place each frame, as before they were pushed
+/// by velocity ([`vehicle_placement`]): for comparing the two in the game.
+pub const VEHICLE_PLACEMENT: &str = "ROMEVI_VEHICLE_PLACEMENT";
+
 /// Local voice settings `client-settings.json` may hold.
 pub const VOICE: [&str; 6] = [
     "ROMEVI_ASR_MODEL",
@@ -205,6 +209,13 @@ pub fn guests() -> bool {
 pub fn keys_log() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| switch(KEYS_LOG))
+}
+
+/// Whether the copies of other games' vehicles are put in place each frame
+/// (`ROMEVI_VEHICLE_PLACEMENT=1`) instead of pushed by velocity. Read once.
+pub fn vehicle_placement() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| switch(VEHICLE_PLACEMENT))
 }
 
 /// Whether the page host keeps strict handle checks: the player's switch, on unless it says `0`.

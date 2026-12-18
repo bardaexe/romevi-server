@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::game::making;
 
-use super::copies::{Copy, Vehicles};
+use super::copies::{Copy, Following, Vehicles};
 use super::orders::Order;
 use super::tick::{left_behind, vehicles_of};
 use romevi_session::order::{PROPOSAL, SEAT, SEAT_ORDER};
@@ -86,6 +86,7 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         simulating: Some(true),
         generation: 1,
         wrecked: false,
+        following: Following::default(),
     };
     let then = Instant::now();
     let now = then + Duration::from_secs(60);

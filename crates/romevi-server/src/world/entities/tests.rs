@@ -476,3 +476,40 @@ fn doors_are_named_by_the_hash_their_resource_chose() {
     assert_eq!(registry.door(0xABCD), None);
     assert!(made(&mut registry, 0xABCD).is_ok());
 }
+
+#[test]
+fn a_vehicle_s_lights_horn_doors_and_controls_are_relayed_as_its_driver_s_game_shows_them() {
+    use romevi_session::entity::{door, status};
+    use romevi_session::inputs::{Inputs, PackedInputs};
+    let now = Instant::now();
+    let mut registry = Registry::default();
+    let id = car(&mut registry, 0.0);
+    let a = PlayerId::new(1);
+    registry.sit(a, id, DRIVER, None, true, now).unwrap();
+    let generation = registry.get(id).unwrap().generation;
+    let shown = status::ENGINE | status::LIGHTS | status::HAZARD | status::HORN;
+    let body = Body {
+        flags: shown,
+        doors: door::KNOWN,
+        inputs: Inputs {
+            steering: -1.0,
+            throttle: 1.0,
+            brake: 0.0,
+            handbrake: true,
+        },
+        ..Body::at([1.0, 0.0, 0.0], 0.0)
+    };
+    let sent = Report {
+        id,
+        generation,
+        body: PackedBody::pack(&body).unwrap(),
+    };
+    assert!(registry.report(a, 1, &sent));
+    let kept = registry.get(id).unwrap().body;
+    assert_eq!((kept.flags, kept.doors), (shown, door::KNOWN));
+    assert_eq!(kept.inputs, PackedInputs::pack(&body.inputs));
+    // Wrecked, it stays a wreck whatever its lights say.
+    assert_eq!(registry.wreck_reported(id), Ok(true));
+    assert!(registry.report(a, 2, &sent));
+    assert!(registry.destroyed(id));
+}

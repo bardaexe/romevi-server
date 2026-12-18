@@ -196,6 +196,17 @@ Each game writes `framework.log`, in the game build's folder under `framework\ho
 - at the start, `the game's native lock is checked`: one line that says the framework can read
   the lock in this game build. A line that says it `does not read as expected` is worth
   reporting;
+- for each vehicle another game drives: how it is followed (`vehicle copy 7: pushed by velocity`,
+  `flown on three axes`, `pushed by velocity, as a boat`), a line each time it is put in place at
+  once and why (`far off` or `under the road`), and every five seconds how far off it was on
+  average and at most, how often it was put in place, how often its brake lights came on, and its
+  driver's steering, throttle, brake and handbrake. When its lights, indicators, siren, horn or
+  doors change: `vehicle copy 7 shows: lights, left indicator; doors 0 open`; and in the driver's
+  game, `vehicle 7 driven here shows: ...`. When its driver's controls start or stop being written
+  to it: `vehicle copy 7: driver's controls written to its control component`, or `not written` when
+  this game build does not have the functions they are written with. To compare
+  with putting every copy in place each frame, start the game with the environment variable
+  `ROMEVI_VEHICLE_PLACEMENT=1`; the lines then say `put in place each frame`;
 - a `census:` line a minute while in the world: how many pedestrians and cars the game has, as
   read from its memory for the shared streets, and `census check:` lines comparing that reading
   with what the game's natives say. A line that says `DISAGREE`, `MISSES` or `not trusted` is

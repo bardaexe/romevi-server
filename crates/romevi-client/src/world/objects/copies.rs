@@ -104,6 +104,8 @@ pub(super) fn state(game: &Game, object: &Value) -> Option<State> {
         engine: 0.0,
         body: 0.0,
         flags: 0,
+        doors: 0,
+        inputs: Default::default(),
     };
     state.valid().then_some(state)
 }

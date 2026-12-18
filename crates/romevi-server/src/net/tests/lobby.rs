@@ -380,7 +380,8 @@ fn other_protocol_versions_roles_and_story_frames_are_refused() {
     let server = bind(4);
     let shared = &server.shared;
     let member = join(shared, &format!("JOIN {VERSION} guest first -")).expect("first");
-    for version in (3..=19).chain([21]) {
+    let current: u32 = VERSION.parse().expect("a numeric protocol version");
+    for version in (3..current).chain([current + 1]) {
         assert!(
             matches!(
                 join(shared, &format!("JOIN {version} guest other -")),

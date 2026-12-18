@@ -1,0 +1,237 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! A car's lights, indicators, siren, horn and doors: read where it is driven, written to its
+//! copies in the other games. What to write is decided in [`super::shown`].
+//!
+//! The light channels are read and set with the game's `_GET_LIGHTS_STATE` and `_SET_LIGHTS_STATE`
+//! by the channel's hash; a channel set this way stays as set (the game's own steering does not
+//! cancel an indicator). The hashes and door numbers are as read on this game build: needs
+//! checking in game.
+
+use std::time::Instant;
+
+use romevi_session::entity::{Body, EntityId, door, status};
+use serde_json::{Value, json};
+
+use crate::game::Game;
+use crate::game::native;
+
+use super::shown::{Changes, HORN_SLICE_MS, Shown, describe};
+use super::track::Track;
+
+/// The light channels' hashes (`_GET_LIGHTS_STATE`'s and `_SET_LIGHTS_STATE`'s second argument).
+const LOW_BEAMS: u32 = 0xC6A2_C4F2;
+const HIGH_BEAMS: u32 = 0xE3A0_BAC9;
+const BRAKE_LIGHTS: u32 = 0x6D5B_C0DC;
+const INDICATOR_LEFT: u32 = 0xE91D_4563;
+const INDICATOR_RIGHT: u32 = 0xF9C8_D7FC;
+/// Both indicators at once; the game keeps it apart from the two.
+const HAZARD: u32 = 0x4549_7C0D;
+
+/// `SET_VEHICLE_LIGHTS`' states: always on, always off.
+const LIGHTS_ON: i32 = 2;
+const LIGHTS_OFF: i32 = 1;
+/// `_SET_LIGHTS_STATE`'s last two arguments: no delay.
+const NO_DELAY: i32 = 0;
+/// A door open wider than this share of its swing counts as open.
+const DOOR_OPEN_ABOVE: f32 = 0.1;
+
+/// A copy moving faster than this, in metres a second, runs its engine whatever its driver's
+/// game says (a pushed car with its engine off shows no exhaust and no revs).
+const RUNNING_ABOVE: f32 = 1.0;
+
+fn channel(game: &Game, vehicle: &Value, hash: u32) -> bool {
+    game.bool(
+        native!("_GET_LIGHTS_STATE"),
+        &[vehicle.clone(), json!(hash)],
+    )
+}
+
+fn set_channel(game: &Game, vehicle: &Value, hash: u32, on: bool) {
+    game.run(
+        native!("_SET_LIGHTS_STATE"),
+        &[
+            vehicle.clone(),
+            json!(hash),
+            json!(on),
+            json!(NO_DELAY),
+            json!(NO_DELAY),
+        ],
+    );
+}
+
+/// What a driven car shows, as [`status`] flags (lights, indicators, horn; the siren and the
+/// engine are read with the rest of its state) and its open doors. `driver` is who sits at its
+/// wheel: the horn is theirs.
+pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> (u16, u8) {
+    let mut flags = 0;
+    let high = channel(game, vehicle, HIGH_BEAMS);
+    for (on, bit) in [
+        (high || channel(game, vehicle, LOW_BEAMS), status::LIGHTS),
+        (high, status::HIGH_BEAMS),
+        (channel(game, vehicle, BRAKE_LIGHTS), status::BRAKE_LIGHTS),
+        (channel(game, vehicle, HAZARD), status::HAZARD),
+        (
+            channel(game, vehicle, INDICATOR_LEFT),
+            status::INDICATOR_LEFT,
+        ),
+        (
+            channel(game, vehicle, INDICATOR_RIGHT),
+            status::INDICATOR_RIGHT,
+        ),
+        (
+            game.bool(
+                native!("_IS_PED_PRESSING_HORN"),
+                std::slice::from_ref(driver),
+            ),
+            status::HORN,
+        ),
+    ] {
+        if on {
+            flags |= bit;
+        }
+    }
+    let doors = (0..door::COUNT)
+        .filter(|n| {
+            game.float(
+                native!("GET_VEHICLE_DOOR_ANGLE_RATIO"),
+                &[vehicle.clone(), json!(n)],
+            )
+            .is_some_and(|ratio| ratio > DOOR_OPEN_ABOVE)
+        })
+        .fold(0, |doors, n| doors | 1 << n);
+    (flags, doors)
+}
+
+/// The car this game drives changed what it shows: a line for the log, as its copies will.
+pub(super) fn note_sent(shown: &mut Shown, id: EntityId, body: &Body, now: Instant) {
+    if shown.update(body.flags, body.doors, now).line {
+        tracing::info!(
+            "vehicle {id} driven here shows: {}",
+            describe(body.flags, body.doors)
+        );
+    }
+}
+
+/// Show on the copy `vehicle` what its driver's game shows (`wanted`): what changed, everything
+/// again now and then, the horn while it is held.
+pub(super) fn show(
+    game: &Game,
+    vehicle: &Value,
+    (shown, track): (&mut Shown, &mut Track),
+    id: EntityId,
+    wanted: &Body,
+    now: Instant,
+) {
+    let mut flags = wanted.flags;
+    let speed = wanted.velocity.iter().map(|v| v * v).sum::<f32>().sqrt();
+    if speed > RUNNING_ABOVE {
+        flags |= status::ENGINE;
+    }
+    let changes = shown.update(flags, wanted.doors, now);
+    write(game, vehicle, flags, wanted.doors, &changes);
+    if changes.braked {
+        track.braked();
+    }
+    if changes.line {
+        tracing::info!("vehicle copy {id} shows: {}", describe(flags, wanted.doors));
+    }
+}
+
+/// Stop a copy's horn: it is wrecked, or this game drives it now.
+pub(super) fn silence(game: &Game, vehicle: &Value, shown: &mut Shown) {
+    if shown.flags.is_some_and(|flags| flags & status::HORN != 0) {
+        game.run(native!("_STOP_VEHICLE_HORN"), std::slice::from_ref(vehicle));
+    }
+    *shown = Shown::default();
+}
+
+fn write(game: &Game, vehicle: &Value, flags: u16, doors: u8, changes: &Changes) {
+    let on = |bit: u16| flags & bit != 0;
+    let changed = |bits: u16| changes.flags & bits != 0;
+    if changed(status::ENGINE) {
+        let running = on(status::ENGINE);
+        game.run(
+            native!("SET_VEHICLE_ENGINE_ON"),
+            &[
+                vehicle.clone(),
+                json!(running),
+                json!(true),
+                json!(!running),
+            ],
+        );
+    }
+    if changed(status::LIGHTS) {
+        let state = if on(status::LIGHTS) {
+            LIGHTS_ON
+        } else {
+            LIGHTS_OFF
+        };
+        game.run(
+            native!("SET_VEHICLE_LIGHTS"),
+            &[vehicle.clone(), json!(state)],
+        );
+    }
+    for (bit, hash) in [
+        (status::HIGH_BEAMS, HIGH_BEAMS),
+        (status::BRAKE_LIGHTS, BRAKE_LIGHTS),
+    ] {
+        if changed(bit) {
+            set_channel(game, vehicle, hash, on(bit));
+        }
+    }
+    if changed(status::HAZARD) {
+        let hazard = flags & status::HAZARD == status::HAZARD;
+        // The three are apart: the others go off before one comes on.
+        set_channel(game, vehicle, HAZARD, hazard);
+        set_channel(
+            game,
+            vehicle,
+            INDICATOR_LEFT,
+            !hazard && on(status::INDICATOR_LEFT),
+        );
+        set_channel(
+            game,
+            vehicle,
+            INDICATOR_RIGHT,
+            !hazard && on(status::INDICATOR_RIGHT),
+        );
+    }
+    if changed(status::SIREN) {
+        game.run(
+            native!("SET_VEHICLE_SIREN"),
+            &[vehicle.clone(), json!(on(status::SIREN))],
+        );
+    }
+    sound(game, vehicle, changes);
+    open_doors(game, vehicle, doors, changes.doors);
+}
+
+fn sound(game: &Game, vehicle: &Value, changes: &Changes) {
+    if changes.horn {
+        game.run(
+            native!("_PLAY_VEHICLE_HORN_FOR_DURATION"),
+            &[vehicle.clone(), json!(HORN_SLICE_MS)],
+        );
+    } else if changes.silence {
+        game.run(native!("_STOP_VEHICLE_HORN"), std::slice::from_ref(vehicle));
+    }
+}
+
+/// Open or shut each door among `changed` as `doors` has it.
+fn open_doors(game: &Game, vehicle: &Value, doors: u8, changed: u8) {
+    for n in (0..door::COUNT).filter(|n| changed & 1 << n != 0) {
+        if doors & 1 << n != 0 {
+            game.run(
+                native!("SET_VEHICLE_DOOR_OPEN"),
+                &[vehicle.clone(), json!(n), json!(false), json!(false)],
+            );
+        } else {
+            game.run(
+                native!("SET_VEHICLE_DOOR_SHUT"),
+                &[vehicle.clone(), json!(n), json!(false)],
+            );
+        }
+    }
+}

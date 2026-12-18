@@ -122,6 +122,11 @@ face, a body, clothes), and a **character screen** is built in, where a new play
 theirs before the first spawn. It is on unless you set `set character_creator off`; see
 [Players' characters](characters.md).
 
+Other players' cars, aircraft and boats follow their drivers more smoothly: they are pushed
+along by the driver's speed and left to their own wheels and suspension instead of being put
+in place every frame, and they show their driver's lights, indicators, siren, horn, open doors
+and steering.
+
 Players need a game build made for protocol 20: a game of
 protocol 19 cannot join this server, and a protocol 20 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).

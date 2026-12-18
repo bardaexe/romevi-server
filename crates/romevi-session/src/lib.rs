@@ -18,6 +18,7 @@ pub mod body_pose;
 pub mod bones;
 pub mod clip;
 pub mod entity;
+pub mod inputs;
 mod motion;
 pub mod resource;
 pub use motion::{Action, Combat, DRIVER, Gait, MAX_SEAT, Motion, Ride, Transform, action};
@@ -162,6 +163,10 @@ pub mod state;
 /// played, and the server passes each player's newest on to the games near them, the nearest
 /// most often; the order `features` says whether a server shares them (`bodyPoses`) and their
 /// clips (`bodyPoseClips`).
+/// Also 20: a shared vehicle's body carries what its driver's game shows and does: its
+/// headlights, high beams, brake lights, indicators and horn ([`entity::status`]), its open doors
+/// ([`entity::door`], with the status) and its driver's steering, throttle, brake and handbrake
+/// ([`inputs`], with the velocity).
 /// Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;

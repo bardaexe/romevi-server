@@ -298,6 +298,8 @@ impl Hub {
                         engine,
                         body,
                         flags,
+                        doors: 0,
+                        inputs: Default::default(),
                     },
                     seat,
                 });
