@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What scripts decide about voice: named ranges (how far a voice carries), each player's
-//! range, and channels whose members hear each other wherever they are. Pure data: the voice
-//! relay asks it who a speaker reaches.
+//! range, channels whose members hear each other wherever they are, and how one listener hears
+//! one speaker (muted, or louder or quieter). Pure data: the voice relay asks it who a speaker
+//! reaches, and how loud.
+use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The longest name of a range or a channel, in bytes.
@@ -52,12 +54,32 @@ struct Choice {
     transmitting: bool,
 }
 
+/// How one listener hears one speaker, as scripts set it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Hearing {
+    /// The listener's game is not sent the speaker's voice at all.
+    muted: bool,
+    /// How loud, in percent.
+    volume: u8,
+}
+
+impl Default for Hearing {
+    fn default() -> Self {
+        Self {
+            muted: false,
+            volume: DEFAULT_VOLUME,
+        }
+    }
+}
+
 /// Every range, channel and player choice scripts made.
 #[derive(Default)]
 pub(crate) struct Talk {
     ranges: BTreeMap<String, f32>,
     choices: BTreeMap<u64, Choice>,
     channels: BTreeMap<String, BTreeMap<u64, Membership>>,
+    /// By listener, then speaker; only pairs that differ from the default are kept.
+    hearing: BTreeMap<(u64, u64), Hearing>,
 }
 
 /// A name of 1 to [`MAX_NAME`] bytes, printable and without spaces.
@@ -175,8 +197,54 @@ impl Talk {
         listeners
     }
 
+    /// Changes how `listener` hears `speaker`; false when they are the same player or either
+    /// is none.
+    fn hear(&mut self, listener: u64, speaker: u64, change: impl FnOnce(&mut Hearing)) -> bool {
+        if listener == speaker || listener == 0 || speaker == 0 {
+            return false;
+        }
+        let mut hearing = self.hearing(listener, speaker);
+        change(&mut hearing);
+        if hearing == Hearing::default() {
+            self.hearing.remove(&(listener, speaker));
+        } else {
+            self.hearing.insert((listener, speaker), hearing);
+        }
+        true
+    }
+
+    fn hearing(&self, listener: u64, speaker: u64) -> Hearing {
+        self.hearing
+            .get(&(listener, speaker))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// `listener` no longer hears `speaker` at all (or again). False when they are the same
+    /// player.
+    pub(crate) fn set_muted(&mut self, listener: u64, speaker: u64, muted: bool) -> bool {
+        self.hear(listener, speaker, |hearing| hearing.muted = muted)
+    }
+
+    pub(crate) fn muted(&self, listener: u64, speaker: u64) -> bool {
+        self.hearing(listener, speaker).muted
+    }
+
+    /// `listener` hears `speaker` at `percent` (0 to [`MAX_VOLUME`]). False when out of bounds
+    /// or they are the same player.
+    pub(crate) fn set_volume(&mut self, listener: u64, speaker: u64, percent: u8) -> bool {
+        percent <= MAX_VOLUME && self.hear(listener, speaker, |hearing| hearing.volume = percent)
+    }
+
+    /// How loud `listener` hears `speaker`, in percent.
+    pub(crate) fn volume(&self, listener: u64, speaker: u64) -> u8 {
+        self.hearing(listener, speaker).volume
+    }
+
     /// Player `id` left the server: everything about them goes.
     pub(crate) fn forget(&mut self, id: u64) {
+        self.hearing
+            .retain(|(listener, speaker), _| *listener != id && *speaker != id);
         self.choices.remove(&id);
         self.channels.retain(|_, members| {
             members.remove(&id);
@@ -238,5 +306,27 @@ mod tests {
         assert!(talk.channel("taxi").is_none(), "an empty channel goes");
         assert_eq!(talk.channel_listeners(1), BTreeSet::from([3]));
         assert!(!talk.transmitting(2));
+    }
+
+    #[test]
+    fn a_listener_mutes_or_turns_one_speaker_up_or_down() {
+        let mut talk = Talk::default();
+        assert!(!talk.muted(1, 2));
+        assert_eq!(talk.volume(1, 2), DEFAULT_VOLUME);
+        assert!(talk.set_muted(1, 2, true));
+        assert!(talk.muted(1, 2));
+        // One way only: the speaker still hears the listener.
+        assert!(!talk.muted(2, 1));
+        assert!(talk.set_volume(1, 3, 40));
+        assert_eq!(talk.volume(1, 3), 40);
+        assert!(!talk.set_volume(1, 3, MAX_VOLUME + 1));
+        assert!(!talk.set_muted(4, 4, true), "not oneself");
+        assert!(!talk.set_volume(0, 4, 50), "not nobody");
+        // Back to the default: nothing is kept.
+        assert!(talk.set_volume(1, 3, DEFAULT_VOLUME));
+        assert_eq!(talk.hearing.len(), 1);
+        talk.forget(2);
+        assert!(!talk.muted(1, 2));
+        assert!(talk.hearing.is_empty());
     }
 }

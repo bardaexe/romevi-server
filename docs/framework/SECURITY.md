@@ -318,9 +318,24 @@ window, popup, download, device API or system clipboard, the per-page memory cap
 hang check. What is lost: if the engine itself is broken into (a bug in Servo, SpiderMonkey
 or a GStreamer decoder), the attacker has the Linux user's files and network.
 
+## Voice
+
+- The microphone is read only while the player talks: while the talk key is held with the game
+  in front and no page holding the keyboard, or, with the open microphone the player chose in
+  the launcher, while its "OPEN MIC" sign is drawn on the picture; if the sign cannot be drawn,
+  nothing is read. Nothing a server or a page sends can start it.
+- What leaves the game is the speech itself, encoded; nothing is written to disk. The server
+  hands it on to the players its rules say hear it, and keeps none of it.
+- A server's resources may mute a speaker for a listener or change how loud they are heard;
+  they cannot reach the player's devices, settings or talk key. An in-game function may do the
+  same for its own game only.
+- A relayed frame is checked before it is played (its size, its kind, its range and volume);
+  a frame that fails is counted and dropped. The game keeps at most 64
+  speakers and 1,024 mute or volume entries.
+
 ## Not covered
 
 - The player's own machine against the player: there is no anti-cheat here.
 - The page engine's own bugs: a browser engine is a large attack surface, which is why it
   runs outside the game's process and locked down (on Windows; see Wine above).
-- Voice.
+- What other players say: their speech is played as their game sent it.

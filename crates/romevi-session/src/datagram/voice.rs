@@ -12,13 +12,34 @@
 //! [8..16]  speaker   u64 little-endian, the player who spoke
 //! [16]     how       0 = near (positioned, fading out at the range), 1 = on a channel
 //! [17..21] range     f32 little-endian, metres: how far the voice carries (0 on a channel)
-//! [21..]   the Opus bytes
+//! [21]     volume    0 to 200: how loud this listener hears this speaker, in percent, as a
+//!                    resource set it (100 by default)
+//! [22..]   the Opus bytes
 //! ```
 use super::{CHUNK, HEADER, Packet, VOICE, decode, encode};
 use crate::Error;
 
 /// What the server puts before the Opus bytes of a frame it hands on.
-pub const RELAYED_HEADER: usize = 13;
+pub const RELAYED_HEADER: usize = 14;
+/// The game's voice calls an in-game function makes about another player, through the script
+/// runtime's bridge to the game (its voice operation), by number. Each takes the player's id
+/// first.
+pub mod local {
+    /// `(player, muted)`: this game no longer plays the player (or again); answers true.
+    pub const SET_MUTED: u64 = 1;
+    /// `(player)`: whether this game mutes the player.
+    pub const MUTED: u64 = 2;
+    /// `(player, percent)`: how loud this game plays the player, 0 to
+    /// [`MAX_VOLUME`](super::MAX_VOLUME); answers whether it was taken.
+    pub const SET_VOLUME: u64 = 3;
+    /// `(player)`: how loud this game plays the player, in percent.
+    pub const VOLUME: u64 = 4;
+}
+
+/// The loudest a resource may make one speaker for one listener, in percent.
+pub const MAX_VOLUME: u8 = 200;
+/// How loud a speaker is heard when no resource said otherwise, in percent.
+pub const DEFAULT_VOLUME: u8 = 100;
 /// The most Opus bytes one frame of speech may carry, either way.
 pub const MAX_SPEECH: usize = CHUNK - RELAYED_HEADER;
 /// `how`: heard near the speaker.
@@ -41,6 +62,8 @@ pub struct Relayed<'a> {
     pub speaker: u64,
     pub heard: Heard,
     pub sequence: u32,
+    /// How loud this listener hears this speaker, in percent (0 to [`MAX_VOLUME`]).
+    pub volume: u8,
     pub speech: &'a [u8],
 }
 
@@ -73,7 +96,7 @@ pub fn spoken<'a>(packet: &Packet<'a>) -> Result<(u32, &'a [u8]), Error> {
 
 /// The datagram that hands `frame` to a listener.
 pub fn relay(frame: &Relayed<'_>) -> Result<Vec<u8>, Error> {
-    if frame.speech.is_empty() || frame.speech.len() > MAX_SPEECH {
+    if frame.speech.is_empty() || frame.speech.len() > MAX_SPEECH || frame.volume > MAX_VOLUME {
         return Err(Error::BadFrame);
     }
     let (how, range) = match frame.heard {
@@ -85,6 +108,7 @@ pub fn relay(frame: &Relayed<'_>) -> Result<Vec<u8>, Error> {
     payload.extend_from_slice(&frame.speaker.to_le_bytes());
     payload.push(how);
     payload.extend_from_slice(&range.to_le_bytes());
+    payload.push(frame.volume);
     payload.extend_from_slice(frame.speech);
     encode(&Packet {
         lane: VOICE,
@@ -110,13 +134,15 @@ pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
         CHANNEL => Heard::Channel,
         _ => return Err(Error::BadFrame),
     };
-    if speaker == 0 {
+    let volume = payload[13];
+    if speaker == 0 || volume > MAX_VOLUME {
         return Err(Error::BadFrame);
     }
     Ok(Relayed {
         speaker,
         heard,
         sequence: packet.sequence,
+        volume,
         speech: &payload[RELAYED_HEADER..],
     })
 }
@@ -142,6 +168,7 @@ mod tests {
             speaker: 3,
             heard: Heard::Near { range: 8.5 },
             sequence: 7,
+            volume: 150,
             speech: b"opus",
         };
         let down = relay(&near).unwrap();
@@ -172,6 +199,7 @@ mod tests {
             speaker: 3,
             heard,
             sequence: 1,
+            volume: DEFAULT_VOLUME,
             speech: &most,
         };
         let down = relay(&frame(Heard::Channel)).unwrap();
@@ -190,8 +218,19 @@ mod tests {
         let mut how = down.clone();
         how[HEADER + 8] = 2;
         assert!(relayed(&how).is_err());
-        let mut nobody = down;
+        let mut nobody = down.clone();
         nobody[HEADER..HEADER + 8].fill(0);
         assert!(relayed(&nobody).is_err());
+        // Louder than a resource may make a voice.
+        let mut loud = down;
+        loud[HEADER + 13] = MAX_VOLUME + 1;
+        assert!(relayed(&loud).is_err());
+        assert!(
+            relay(&Relayed {
+                volume: MAX_VOLUME + 1,
+                ..frame(Heard::Channel)
+            })
+            .is_err()
+        );
     }
 }

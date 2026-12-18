@@ -62,7 +62,10 @@ anything is sent. Its streams and datagrams:
   session thread waits on that stream instead of sleeping, so an order or a page message is handled as soon as it
   arrives, not at the next poll. On a local server an order reaches the game in about
   0.3 ms; the frame tick then acts on it at its next frame.
-- **Voice**, when the server has it, as datagrams of the same connection.
+- **Voice**, when the server has it and the player has it on in the launcher, as datagrams of
+  the same connection (lane 2): the game sends 40 ms Opus frames of the player's speech while
+  they talk, and plays the frames the server hands on, each placed where its speaker stands.
+  The voice's settings thread asks the launcher for the player's voice settings every second.
 
 The connection says by itself that it is alive (every 2 seconds), and ends after 5 seconds
 without an answer. The server closes it with a code when it removes the player (kicked 1,

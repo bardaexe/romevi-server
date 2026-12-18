@@ -1,20 +1,23 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Natives through the host: the game runs them, never this library.
+//! Natives and the game's voice through the host: the game runs them, never this library.
 use romevi_script::Game;
 
 /// The host's callback for natives. Operation 1 runs a game native for a resource's script:
 /// `hash` is the native's hash, the input is `{"resource": <name>, "args": [...]}` (the
 /// arguments as JSON in the wire form of `romevi_natives`), and the output is its
 /// results as a JSON array, or `{"error": <reason>}` when the game refused or the native
-/// failed. There is no other operation. It returns the length of the JSON it wrote, or a
+/// failed. Operation 2 calls the game's voice the same way, `hash` saying which call
+/// (`Game::voice`); a host without it refuses. It returns the length of the JSON it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
 /// must not call back into this library.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
 
 /// Run a native.
 const INVOKE: u32 = 1;
+/// Call the game's voice.
+const VOICE: u32 = 2;
 /// The room for a native's answer: the 64 KiB the bridge's contract promises the host.
 const REPLY: usize = 64 * 1024;
 
@@ -23,13 +26,13 @@ pub(crate) struct Bridge(pub(crate) NativeBridge);
 
 impl Bridge {
     /// One call of the bridge: what it wrote, or why nothing usable came back.
-    fn call(&self, hash: u64, input: &[u8]) -> Result<Vec<u8>, String> {
+    fn call(&self, operation: u32, hash: u64, input: &[u8]) -> Result<Vec<u8>, String> {
         let mut output = vec![0u8; REPLY];
         // SAFETY: the host guarantees the callback it gave; both buffers are initialised,
         // disjoint, and live for the whole synchronous call, with their true lengths.
         let written = unsafe {
             (self.0)(
-                INVOKE,
+                operation,
                 hash,
                 input.as_ptr(),
                 input.len(),
@@ -48,16 +51,18 @@ impl Bridge {
     }
 }
 
-impl Game for Bridge {
-    fn invoke(
+impl Bridge {
+    /// `operation` of the host for `resource`'s script, with `args`: the results, or why not.
+    fn results(
         &self,
+        operation: u32,
         resource: &str,
         hash: u64,
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String> {
         let input = serde_json::to_vec(&serde_json::json!({ "resource": resource, "args": args }))
             .map_err(|error| error.to_string())?;
-        let reply = self.call(hash, &input)?;
+        let reply = self.call(operation, hash, &input)?;
         match serde_json::from_slice(&reply).map_err(|error| error.to_string())? {
             serde_json::Value::Array(results) => Ok(results),
             serde_json::Value::Object(object) => match object.get("error") {
@@ -66,6 +71,26 @@ impl Game for Bridge {
             },
             _ => Err("host native reply is malformed".to_owned()),
         }
+    }
+}
+
+impl Game for Bridge {
+    fn invoke(
+        &self,
+        resource: &str,
+        hash: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.results(INVOKE, resource, hash, args)
+    }
+
+    fn voice(
+        &self,
+        resource: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.results(VOICE, resource, which, args)
     }
 }
 

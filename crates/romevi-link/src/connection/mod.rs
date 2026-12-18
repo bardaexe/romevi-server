@@ -10,6 +10,8 @@ mod sync;
 mod voice;
 
 pub use voice::VoiceLane;
+#[cfg(test)]
+pub(crate) use voice::{MAX_OTHERS, lane_over};
 
 use crate::connect::control;
 use crate::{Stream, error::transport, punch::Punch};

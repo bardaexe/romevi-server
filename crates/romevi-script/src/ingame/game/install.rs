@@ -22,7 +22,37 @@ impl Runner {
         name: &str,
     ) -> mlua::Result<()> {
         self.natives_and_keys(primitives, resource, name)?;
+        self.voice(primitives, resource, name)?;
         self.reports_and_messages(primitives, shared, resource)
+    }
+
+    /// `voiceLocal(call, player, value?)`: one of the game's voice calls about `player` (the
+    /// in-game `Voice`): its answer, or nil and why not.
+    fn voice(&self, primitives: &mlua::Table, resource: &Resource, name: &str) -> mlua::Result<()> {
+        let lua = &resource.vm.lua;
+        let (game, owner) = (self.game.clone(), name.to_owned());
+        primitives.set(
+            "voiceLocal",
+            lua.create_function(move |lua, (call, player, value): (u64, i64, Value)| {
+                let Some(game) = &game else {
+                    return Ok((Value::Nil, Some("voice does not run here".to_owned())));
+                };
+                let mut args = vec![serde_json::json!(player)];
+                if !value.is_nil() {
+                    args.push(lua.from_value(value)?);
+                }
+                match game.voice(&owner, call, args) {
+                    Ok(results) => {
+                        let answer = match results.first() {
+                            Some(first) => crate::to_lua(lua, first)?,
+                            None => Value::Nil,
+                        };
+                        Ok((answer, None))
+                    }
+                    Err(why) => Ok((Value::Nil, Some(why))),
+                }
+            })?,
+        )
     }
 
     /// `nativeInvoke`, `keyCode` and `keyState`.

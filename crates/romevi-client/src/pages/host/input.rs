@@ -187,20 +187,29 @@ pub(super) fn changes(
     out
 }
 
+/// The keys and mouse buttons of one poll, by virtual key, and whether the game is not in front
+/// or its menu is open.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    pub codes: Vec<u32>,
+    pub blocked: bool,
+}
+
 /// The keys of the runtime's poll, for in-game functions (`crate::ingame::mailbox`): none while the
 /// game is not in front or its menu is open, or a page has the keyboard (`taken`, what
-/// [`input`] answered).
+/// [`input`] answered). Returns what the poll held, for the talk key; none when the poll is not
+/// one this game reads.
 ///
 /// # Safety
 /// As [`input`].
-pub unsafe fn keys_for_functions(input: *const Input, taken: u32) {
+pub unsafe fn keys_for_functions(input: *const Input, taken: u32) -> Option<Held> {
     if input.is_null() {
-        return;
+        return None;
     }
     // SAFETY: the caller's contract.
     let input = unsafe { &*input };
     if (input.size as usize) < std::mem::size_of::<Input>() || input.version != 1 {
-        return;
+        return None;
     }
     let keys: &[u32] = if input.keys.is_null() || input.count == 0 {
         &[]
@@ -210,6 +219,10 @@ pub unsafe fn keys_for_functions(input: *const Input, taken: u32) {
     };
     crate::ingame::mailbox::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
     crate::prompts::keys_used(keys, input.x, input.y, input.wheel);
+    Some(Held {
+        codes: keys.iter().map(|key| key & KEY_CODE).collect(),
+        blocked: input.flags != 0,
+    })
 }
 
 /// The runtime's poll: take the input, and say who has it ([`KEYBOARD`], [`POINTER`]).

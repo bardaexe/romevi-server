@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `Voice` from scripts: ranges, players' ranges, transmitting and channels, kept by the
-//! server's voice relay.
+//! `Voice` from scripts: ranges, players' ranges, transmitting, channels and who hears whom,
+//! kept by the server's voice relay.
 use crate::resources::host::Host;
 use crate::resources::tests::{Fixture, SEEN, player, seen};
 use crate::world::voice::Membership;
@@ -33,6 +33,13 @@ const RADIO: &str = r#"
             (pcall(Voice.JoinChannel, Player.Get(1), 'x', 'shout')),
             (pcall(Voice.JoinChannel, Player.Get(1), string.rep('x', 65))),
             r(Voice.SetPlayerRange(9, 'whisper')))
+    end)
+    Command.Register('hearing', function()
+        local p, q = Player.Get(1), Player.Get(2)
+        seen('hearing', r(Voice.SetMuted(p, q, true)), Voice.IsMuted(p, q), Voice.IsMuted(q, p),
+            r(Voice.SetVolume(q, p, 40)), Voice.GetVolume(q, p), Voice.GetVolume(p, q),
+            r(Voice.SetMuted(p, p, true)), (pcall(Voice.SetVolume, p, q, 201)),
+            r(Voice.SetMuted(p, 9, true)))
     end)
 "#;
 
@@ -115,6 +122,21 @@ fn scripts_set_ranges_and_channels_on_the_servers_voice() {
             json!("gone"),
         ]]
     );
+    assert_eq!(
+        run(&mut host, "hearing"),
+        [vec![
+            json!("hearing"),
+            json!("ok"),
+            json!(true),
+            json!(false),
+            json!("ok"),
+            json!(40),
+            json!(100),
+            json!("invalid"),
+            json!(false),
+            json!("gone"),
+        ]]
+    );
     // The relay keeps what was set; a player who leaves takes theirs with them.
     let kept = |id| {
         server
@@ -123,12 +145,13 @@ fn scripts_set_ranges_and_channels_on_the_servers_voice() {
                 (
                     talk.player_channels(id).get("police").copied(),
                     talk.transmitting(id),
+                    talk.muted(1, id),
                 )
             })
             .unwrap()
     };
-    assert_eq!(kept(2), (Some(Membership::Radio), true));
+    assert_eq!(kept(2), (Some(Membership::Radio), true, true));
     host.players(vec![player(1)]);
-    assert_eq!(kept(2), (None, false));
+    assert_eq!(kept(2), (None, false, false));
     host.stop_all();
 }

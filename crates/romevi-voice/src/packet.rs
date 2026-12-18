@@ -35,11 +35,15 @@ impl Packet {
     }
 }
 
-/// A packet as a listener receives it: who spoke it and how it is heard, as the server says.
+/// A packet as a listener receives it: who spoke it, how it is heard and how loud, as the
+/// server says.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Received {
     pub speaker: u64,
     pub heard: Heard,
+    /// How loud this listener hears this speaker, in percent, as a resource on the server set
+    /// it.
+    pub volume: u8,
     pub packet: Packet,
 }
 

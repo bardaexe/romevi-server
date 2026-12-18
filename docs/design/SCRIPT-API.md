@@ -1651,9 +1651,17 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
 - Near voices stay within the speaker's routing bucket and range; the frame tells the listener's
   game the range, so it fades out at the right distance. A listener near the speaker and on a
   shared channel hears them once, near.
+- Hearing, per listener and speaker: `Voice.SetMuted(listener, speaker, muted)`,
+  `Voice.IsMuted`, `Voice.SetVolume(listener, speaker, percent)` (0 to 200, 100 as spoken),
+  `Voice.GetVolume`. A mute stops the relay sending that pair; the volume rides in each relayed
+  frame (byte 21). Players have no key or menu for it: a resource opens it up.
+- In-game half (`sides = ["server", "ingame"]`): `Voice.SetLocalMuted(speaker, muted)`,
+  `Voice.IsLocalMuted(speaker)`, `Voice.SetLocalVolume(speaker, percent)`,
+  `Voice.GetLocalVolume(speaker)`, kept in that game until it leaves the server; they reach the
+  game's voice through the runtime's bridge (operation 2). Server and local volumes multiply.
 - `Voice.IsEnabled()`; without voice every change answers `false, 'unsupported'`. Ranges and
-  channels are the server's (they outlive the resource that set them); a player's choices go
-  when they leave.
+  channels are the server's (they outlive the resource that set them); a player's choices,
+  mutes and volumes go when they leave.
 
 ## 4. Natives
 

@@ -26,6 +26,7 @@ ROME VI is under which license is on [Licenses](licenses.md).
 | [FasterMP](https://github.com/traidy2222/FasterMP) (formerly SixM), by traidy2222 and contributors | Other players' bodies as their games drew them: reading a body's skeleton and the clips it plays, and the hooks that show them on other players | GPL 3.0 or later |
 | [VISE](https://github.com/letilav0/VISE), by letilav0 | The addresses and recipes behind that UI, by way of SixM, and native names | MIT |
 | [FasterMP](https://github.com/traidy2222/FasterMP) (formerly SixM), by traidy2222 and contributors | Reading and writing a car's controls | GPL 3.0 or later |
+| [FasterMP](https://github.com/traidy2222/FasterMP) (formerly SixM), by traidy2222 and contributors | The voice's speech chain: noise suppression, levelling quiet voices, rolling off loud peaks, and the open microphone's speech gate | GPL 3.0 or later |
 | [GotTwoApples](https://github.com/TideOPL/GotTwoApples), by TideOPL | Where a car's controls are in the game and how they are written, by way of FasterMP | GPL 3.0 or later |
 | [vise-skate](https://github.com/xdyujx/vise-skate), by xdyujx | The list menu's arguments and labels, by way of SixM | MIT |
 | [KeepMyHUD](https://github.com/neocromicon/KeepMyHUD), by neocromicon | Where the HUD keeps the cash, the bank and the stamina and focus bars, which a server can take off the HUD | MIT |

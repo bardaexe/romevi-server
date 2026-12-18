@@ -69,6 +69,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
             now: Instant::now(),
         },
     );
+    voice(&view, reading.as_ref());
     crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
     crate::world::plates::tick(&game, shown, reading.as_ref(), &view.others);
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
@@ -86,6 +87,25 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::blasts::tick(&game, me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
+}
+
+/// Voice: where the listener and the other players are, for its mix, and its sign over the
+/// picture, which the open microphone needs to have been drawn lately.
+fn voice(
+    view: &crate::platform::session::FrameView,
+    reading: Option<&crate::game::local::Reading>,
+) {
+    let listener = reading.map(|reading| crate::voice::Listener {
+        position: reading.position,
+        heading: reading.heading,
+        camera: reading.camera.map(|(_, towards)| towards),
+    });
+    let sign = crate::voice::frame(view.in_world, listener.as_ref(), &view.others);
+    crate::pages::voice_badge::set(sign.map(|sign| match sign {
+        romevi_voice::state::Sign::Talking => crate::pages::voice_badge::Badge::Talking,
+        romevi_voice::state::Sign::Listening => crate::pages::voice_badge::Badge::Listening,
+    }));
+    crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
 }
 
 /// The shared entities near this player, in their order: the streets first (what this game's

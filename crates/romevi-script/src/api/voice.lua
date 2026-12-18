@@ -1,13 +1,14 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Voice (3.36): how far each player's voice carries, and channels whose members hear each other
--- wherever they are. The server's voice relay keeps it all (romevi-server's
--- resources/api/voice.rs); while the server has no voice (no `set voice_radius`) every change
--- answers false, 'unsupported' and nothing is kept. Only the server decides: a game never sets
--- its own range or channel.
+-- Voice (3.38): how far each player's voice carries, channels whose members hear each other
+-- wherever they are, and who hears whom how loud. The server's voice relay keeps it all
+-- (romevi-server's resources/api/voice.rs); while the server has no voice (no `set
+-- voice_radius`) every change answers false, 'unsupported' and nothing is kept. Only the server
+-- decides: a game never sets its own range or channel (the in-game half, ingame/api.lua, only
+-- changes how that game plays others).
 local api, P = ...
-local type, ipairs, sort = type, ipairs, table.sort
+local type, ipairs, sort, tostring, mathtype = type, ipairs, table.sort, tostring, math.type
 
 local Voice = api.Group('Voice')
 
@@ -153,4 +154,60 @@ Voice:Function('GetChannelPlayers', function(channel)
         if player then players[#players + 1] = player end
     end
     return players
+end)
+
+-- Hearing -------------------------------------------------------------------------------------
+-- How one player hears another: muted (the server does not send the voice) or at a volume.
+
+-- The loudest a player may be made for another, in percent.
+local MAX_VOLUME = 200
+-- How loud a player is heard when no resource said otherwise, in percent.
+local DEFAULT_VOLUME = 100
+
+-- The ids of a listener and a speaker who are both here, or nil.
+local function pair(where, listener, speaker)
+    local listenerId, speakerId = api.PlayerId(listener), api.PlayerId(speaker)
+    if not listenerId then
+        api.Fail("%s: argument 1 (listener) must be a Player or a player's id, not %s", where,
+            api.ClassOf(listener) or type(listener))
+    end
+    if not speakerId then
+        api.Fail("%s: argument 2 (speaker) must be a Player or a player's id, not %s", where,
+            api.ClassOf(speaker) or type(speaker))
+    end
+    if api.Player(listenerId) == nil or api.Player(speakerId) == nil then return nil end
+    return listenerId, speakerId
+end
+
+Voice:Function('SetMuted', function(listener, speaker, muted)
+    local where = 'Voice.SetMuted'
+    local listenerId, speakerId = pair(where, listener, speaker)
+    api.Arg(where, 3, muted, 'boolean', 'muted')
+    if not on() then return false, 'unsupported' end
+    if not listenerId then return false, 'gone' end
+    return answer(P.voiceSetMuted(listenerId, speakerId, muted))
+end)
+
+Voice:Function('IsMuted', function(listener, speaker)
+    local listenerId, speakerId = pair('Voice.IsMuted', listener, speaker)
+    if not listenerId or not on() then return false end
+    return P.voiceMuted(listenerId, speakerId)
+end)
+
+Voice:Function('SetVolume', function(listener, speaker, percent)
+    local where = 'Voice.SetVolume'
+    local listenerId, speakerId = pair(where, listener, speaker)
+    if mathtype(percent) ~= 'integer' or percent < 0 or percent > MAX_VOLUME then
+        api.Fail('%s: argument 3 (percent) must be a whole number from 0 to %d, not %s', where,
+            MAX_VOLUME, tostring(percent))
+    end
+    if not on() then return false, 'unsupported' end
+    if not listenerId then return false, 'gone' end
+    return answer(P.voiceSetVolume(listenerId, speakerId, percent))
+end)
+
+Voice:Function('GetVolume', function(listener, speaker)
+    local listenerId, speakerId = pair('Voice.GetVolume', listener, speaker)
+    if not listenerId or not on() then return DEFAULT_VOLUME end
+    return P.voiceVolume(listenerId, speakerId) or DEFAULT_VOLUME
 end)

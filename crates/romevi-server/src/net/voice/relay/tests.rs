@@ -30,6 +30,18 @@ fn heard_by(relay: &mut Relay, speaker: u64, sequence: u32, roster: &[Presence])
 }
 
 #[test]
+fn a_muted_speaker_is_not_sent_to_that_listener() {
+    let roster = [at(1, 0.0), at(2, 10.0), at(3, 5.0)];
+    let mut relay = relay();
+    assert!(relay.talk.set_muted(2, 1, true));
+    assert_eq!(heard_by(&mut relay, 1, 1, &roster), [3]);
+    // The muted speaker still hears the one who muted them.
+    assert_eq!(heard_by(&mut relay, 2, 1, &roster), [1, 3]);
+    assert!(relay.talk.set_muted(2, 1, false));
+    assert_eq!(heard_by(&mut relay, 1, 2, &roster), [2, 3]);
+}
+
+#[test]
 fn only_nearby_players_in_the_same_world_and_bucket_hear() {
     let now = Instant::now();
     let far_world = Presence {

@@ -34,6 +34,7 @@ pub(crate) fn pin_voice(pins: &mut Pins) {
             speaker: SPEAKER,
             heard,
             sequence: SEQUENCE,
+            volume: voice::DEFAULT_VOLUME,
             speech: &SPEECH,
         };
         let bytes = voice::relay(&frame).unwrap();

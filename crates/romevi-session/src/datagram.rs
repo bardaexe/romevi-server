@@ -319,7 +319,8 @@ impl Lane {
             return Ok(());
         };
         self.waiting.remove(&packet.sequence);
-        self.heard = now;
+        // A datagram another reader kept may come with an earlier arrival than the last.
+        self.heard = self.heard.max(now);
         let round_trip = now.saturating_duration_since(since);
         self.spacing = (round_trip * 2).clamp(MIN_SPACING, MAX_SPACING);
         if self.ready.len() == MAX_READY {

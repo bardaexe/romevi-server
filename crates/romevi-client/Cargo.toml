@@ -22,6 +22,10 @@ romevi-link.workspace = true
 romevi-natives.workspace = true
 romevi-nui.workspace = true
 romevi-script-loader.workspace = true
+# Proximity voice: the voice lane's frames, Opus, the audio devices and the mix.
+romevi-voice.workspace = true
+# Noise suppression and speech detection for the microphone (voice/speech, RNNoise).
+nnnoiseless = { version = "=0.5.2", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 hmac.workspace = true

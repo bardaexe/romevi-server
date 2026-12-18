@@ -44,6 +44,22 @@ Other players are shown as they play in their own game:
 How smooth this looks depends on the connection of the player you watch: what they do reaches you
 a moment after they do it.
 
+## Talking
+
+On servers with voice, you hear the players near you, from where they stand: louder when they
+are close, from the left or the right as they are around you. A server can also put you in
+channels, a radio or a call, where you hear its members from anywhere.
+
+- **Hold N to talk** (push to talk). Choose another key, or a mouse button, in the launcher's
+  **Settings › Voice**. While you talk, **MIC** shows in the bottom-left corner.
+- **Open microphone** (off unless you turn it on in **Settings › Voice**): your game sends your
+  voice whenever you speak, and **OPEN MIC** shows in the bottom-left corner the whole time. If
+  that sign cannot be shown, the microphone stays closed.
+- You never talk while the game is not in front, while the game's own menu is open or while a
+  server's page has the keyboard. A key you pressed while a page had the keyboard talks only
+  once you let it go and press it again.
+- There is no key to mute someone: a server may give you a command or a menu for it.
+
 ## Keys the game shows
 
 The game was made for controllers: wherever it tells you which button to press ("Jump",

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The system's default microphone and speakers, a frame at a time.
+//! The microphone and speakers the player chose (or Windows' default), a frame at a time.
 //!
 //! On Windows these are WinMM wave devices that signal an event when a buffer is done. A few
 //! buffers stay queued with the device so audio flows between calls. The device writes into
@@ -10,6 +10,8 @@
 
 #[cfg(windows)]
 pub(crate) use wave::{Microphone, Speakers};
+
+mod listing;
 
 /// How long a call waits for the device.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -55,8 +57,9 @@ mod wave {
     use super::{
         DEVICE_WAIT_MS, MICROPHONE_FRAME_BYTES, MICROPHONE_SAMPLE_BITS, SPEAKER_FRAME_BYTES,
         SPEAKER_SAMPLE_BITS,
+        listing::{Found, pick, windows_list},
     };
-    use crate::{FRAME_SAMPLES, SAMPLE_RATE, VoiceError};
+    use crate::{FRAME_SAMPLES, SAMPLE_RATE, VoiceError, state::Choice};
 
     /// IEEE float samples (`mmreg.h`); not among the features this crate turns on.
     const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
@@ -64,6 +67,21 @@ mod wave {
     const CAPTURE_BUFFERS: usize = 4;
     /// Buffers queued with the speakers: at most 120 ms ahead of the mix.
     const PLAYBACK_BUFFERS: usize = 3;
+
+    /// The wave number of the device `choice` names among `found`; Windows' default when there
+    /// is no choice or the device is gone.
+    fn number(found: impl FnOnce() -> Vec<Found>, choice: Option<&Choice>, what: &str) -> u32 {
+        let Some(choice) = choice else {
+            return WAVE_MAPPER;
+        };
+        match pick(&found(), choice).and_then(|index| u32::try_from(index).ok()) {
+            Some(number) => number,
+            None => {
+                tracing::info!("voice: the chosen {what} was not found; Windows' default is used");
+                WAVE_MAPPER
+            }
+        }
+    }
 
     /// A header aligned as the system's own, so its flags can be read in place.
     #[repr(C, align(8))]
@@ -184,7 +202,7 @@ mod wave {
         }
     }
 
-    /// The default microphone: 48 kHz, mono, 16-bit.
+    /// A microphone: 48 kHz, mono, 16-bit.
     pub(crate) struct Microphone {
         device: HWAVEIN,
         event: Event,
@@ -194,7 +212,9 @@ mod wave {
     }
 
     impl Microphone {
-        pub(crate) fn open() -> Result<Self, VoiceError> {
+        /// The microphone the player chose, or Windows' default.
+        pub(crate) fn open(choice: Option<&Choice>) -> Result<Self, VoiceError> {
+            let number = number(windows_list::inputs, choice, "microphone");
             let event = Event::new()?;
             let format = WAVEFORMATEX {
                 wFormatTag: WAVE_FORMAT_PCM as u16,
@@ -210,7 +230,7 @@ mod wave {
             check(unsafe {
                 waveInOpen(
                     Some(&mut device),
-                    WAVE_MAPPER,
+                    number,
                     &format,
                     Some(event.as_callback()),
                     None,
@@ -309,7 +329,7 @@ mod wave {
         }
     }
 
-    /// The default speakers: 48 kHz, stereo, 32-bit float.
+    /// Speakers: 48 kHz, stereo, 32-bit float.
     pub(crate) struct Speakers {
         device: HWAVEOUT,
         event: Event,
@@ -321,7 +341,9 @@ mod wave {
     }
 
     impl Speakers {
-        pub(crate) fn open() -> Result<Self, VoiceError> {
+        /// The speakers the player chose, or Windows' default.
+        pub(crate) fn open(choice: Option<&Choice>) -> Result<Self, VoiceError> {
+            let number = number(windows_list::outputs, choice, "speakers");
             let event = Event::new()?;
             let format = WAVEFORMATEX {
                 wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
@@ -337,7 +359,7 @@ mod wave {
             check(unsafe {
                 waveOutOpen(
                     Some(&mut device),
-                    WAVE_MAPPER,
+                    number,
                     &format,
                     Some(event.as_callback()),
                     None,
@@ -429,13 +451,13 @@ mod wave {
 /// Elsewhere there is no device yet: voice refuses to start before it gets here.
 #[cfg(not(windows))]
 mod none {
-    use crate::VoiceError;
+    use crate::{VoiceError, state::Choice};
 
     pub(crate) struct Microphone;
     pub(crate) struct Speakers;
 
     impl Microphone {
-        pub(crate) fn open() -> Result<Self, VoiceError> {
+        pub(crate) fn open(_choice: Option<&Choice>) -> Result<Self, VoiceError> {
             Err(VoiceError::Start("voice needs Windows audio".into()))
         }
         pub(crate) fn read(&mut self) -> Result<Vec<i16>, VoiceError> {
@@ -444,7 +466,7 @@ mod none {
     }
 
     impl Speakers {
-        pub(crate) fn open() -> Result<Self, VoiceError> {
+        pub(crate) fn open(_choice: Option<&Choice>) -> Result<Self, VoiceError> {
             Err(VoiceError::Start("voice needs Windows audio".into()))
         }
         pub(crate) fn play(&mut self, _frame: &[f32]) -> Result<(), VoiceError> {

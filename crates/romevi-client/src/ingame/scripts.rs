@@ -5,7 +5,8 @@
 //!
 //! The Lua runtime (`romevi-lua.dll`) is loaded when the server first sends an in-game
 //! function. The framework's tick runs it once per frame (`tick`), and its natives run at
-//! once in this game through `bridge`, checked like the ones the server sends.
+//! once in this game through `bridge`, checked like the ones the server sends; so do its calls
+//! of the game's voice (`crate::voice::local`).
 //!
 //! The game ticks its scripts, and so the framework, on whichever of its worker threads is free:
 //! one frame's tick may run on another OS thread than the last. There is one runtime for the
@@ -77,6 +78,10 @@ fn turn(
 /// Who asked, when the name the runtime gives is no resource's.
 const SCRIPT: &str = "an in-game function";
 
+/// The bridge's operations: run a native, and call the game's voice.
+const NATIVE: u32 = 1;
+const VOICE: u32 = 2;
+
 /// What a script's native call comes to: checked against the table, laid out, run.
 fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
     let native = romevi_natives::table()
@@ -98,7 +103,8 @@ fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):
 /// operation 1 runs the native `value` names for a resource, with `{"resource": …, "args":
 /// […]}` as `input`, and writes its results to `output` as a JSON array, or `{"error": …}`
-/// with the game's reason. Nothing else is offered.
+/// with the game's reason. Operation 2 is the game's voice call `value`, the same way. Nothing
+/// else is offered.
 unsafe extern "C" fn bridge(
     operation: u32,
     value: u64,
@@ -118,7 +124,16 @@ unsafe extern "C" fn bridge(
             std::slice::from_raw_parts_mut(output, capacity),
         )
     };
-    answer(operation, value, input, output, run)
+    answer(
+        operation,
+        value,
+        input,
+        output,
+        |resource, value, args| match operation {
+            VOICE => crate::voice::local(value, args),
+            _ => run(resource, value, args),
+        },
+    )
 }
 
 /// `bridge` without the game: `run` is what runs a native.
@@ -135,7 +150,7 @@ fn answer(
         args: Vec<Value>,
     }
     let (resource, args) = match operation {
-        1 => match serde_json::from_slice::<Named>(input) {
+        NATIVE | VOICE => match serde_json::from_slice::<Named>(input) {
             // The name is only a label for errors and the log; one that is not a resource's
             // name is not used.
             Ok(named) => match romevi_session::resource::check_name(&named.resource) {
@@ -149,7 +164,7 @@ fn answer(
     let reply = match run(&resource, value, &args) {
         Ok(results) => Value::Array(results),
         Err(error) => {
-            tracing::debug!("a native of {resource} was refused: {error}");
+            tracing::debug!("a call of {resource} into the game was refused: {error}");
             serde_json::json!({ "error": error })
         }
     };
@@ -251,6 +266,18 @@ mod tests {
             -1
         );
         assert_eq!(answer(0, 7, b"[]", &mut output, game), -1);
+        // The game's voice, the same way.
+        let written = answer(
+            VOICE,
+            7,
+            br#"{"resource":"hud","args":[]}"#,
+            &mut output,
+            game,
+        );
+        assert_eq!(
+            reply(written, &output),
+            json!([0, {"x": 1.0, "y": 2.0, "z": 3.0}])
+        );
         assert_eq!(answer(3, 7, b"[]", &mut output, game), -1);
         assert_eq!(answer(4, 0, b"[\"res\"]", &mut output, game), -1);
     }

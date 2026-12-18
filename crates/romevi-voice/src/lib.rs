@@ -9,9 +9,11 @@
 //! carries; the game only fades and pans what it receives by distance and direction
 //! ([`codec::gains`]), and plays what comes on a channel as it is.
 //!
-//! The game side ([`engine`]) is a set of background workers (capture, network, playback)
+//! The game side ([`engine`]) is a set of background workers (capture, receive, playback)
 //! that the game's own threads drive through a small shared state ([`state::Voice`]) without
-//! ever waiting on a device or the network. Audio devices are Windows' own (WinMM).
+//! ever waiting on a device or the network. What the game does to speech on its way (noise
+//! suppression, telling speech from silence) it brings as [`stages`]. Audio devices are
+//! Windows' own (WinMM): the ones the player chose in the launcher, or Windows' default.
 //!
 //! Local companion speech (speech recognition and synthesis for an in-game companion) is not
 //! part of this crate.
@@ -21,6 +23,7 @@ pub mod codec;
 mod device;
 pub mod engine;
 pub mod packet;
+pub mod stages;
 pub mod state;
 
 /// Samples a second, captured, sent and played.

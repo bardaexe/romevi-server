@@ -7,6 +7,7 @@ mod development;
 mod inspect;
 mod keys;
 mod serve;
+mod tone;
 mod updates;
 
 use anyhow::Result;

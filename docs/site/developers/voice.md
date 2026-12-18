@@ -1,6 +1,6 @@
 ---
 title: Voice
-description: How far each player's voice carries, any number of named ranges, and channels for radios and calls, with the Voice group.
+description: How far each player's voice carries, any number of named ranges, channels for radios and calls, and muting or turning players up or down, with the Voice group.
 audience: developers
 order: 25
 section: The shared world
@@ -90,11 +90,60 @@ Key.OnReleased('F5', function(player)
 end)
 ```
 
+## Muting and volume
+
+Players have no key or menu of their own to mute someone or turn them up or down: your resource
+decides whether they can, and how. The server's functions change what one listener hears of one
+speaker; the in-game functions change it in the player's own game only, for a menu or command
+your resource offers there.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Voice.SetMuted(listener, speaker, muted)`](ref:function/Voice.SetMuted) | `boolean, reason?` | Whether `listener` hears `speaker` at all, near and on channels. The server stops sending that speech to that listener. |
+| [`Voice.IsMuted(listener, speaker)`](ref:function/Voice.IsMuted) | `boolean` | Whether it is muted. |
+| [`Voice.SetVolume(listener, speaker, percent)`](ref:function/Voice.SetVolume) | `boolean, reason?` | How loud `listener` hears `speaker`: 0 to 200 percent, 100 as they speak. |
+| [`Voice.GetVolume(listener, speaker)`](ref:function/Voice.GetVolume) | `integer?` | That volume, 100 unless changed. |
+
+```lua
+-- /mute <id> and /unmute <id>: a player mutes another for themselves.
+Command.Register('mute', function(player, args)
+    local other = Player.Get(args[1])
+    if player and other then Voice.SetMuted(player, other, true) end
+end, { params = { { name = 'id', type = 'integer' } } })
+
+Command.Register('unmute', function(player, args)
+    local other = Player.Get(args[1])
+    if player and other then Voice.SetMuted(player, other, false) end
+end, { params = { { name = 'id', type = 'integer' } } })
+```
+
+In an [in-game function](in-game-functions.md), the same for the player whose game runs it. It
+is kept in that game only, until the player leaves the server; the server does not know of it.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Voice.SetLocalMuted(speaker, muted)`](ref:function/Voice.SetLocalMuted@ingame) | `boolean, reason?` | Whether this game plays `speaker` (a player's id). |
+| [`Voice.IsLocalMuted(speaker)`](ref:function/Voice.IsLocalMuted@ingame) | `boolean` | Whether it is muted here. |
+| [`Voice.SetLocalVolume(speaker, percent)`](ref:function/Voice.SetLocalVolume@ingame) | `boolean, reason?` | How loud this game plays them: 0 to 200 percent. |
+| [`Voice.GetLocalVolume(speaker)`](ref:function/Voice.GetLocalVolume@ingame) | `integer` | That volume, 100 unless changed. |
+
+A server volume and an in-game volume multiply: 50 percent on the server and 50 percent in the
+game play a speaker at a quarter. A speaker muted either way is not heard.
+
+## What players hear and say
+
+Players talk while they hold their talk key (N unless they chose another in the launcher), or,
+if they turned on the open microphone in the launcher, whenever they speak; their game then
+shows "OPEN MIC" in the bottom-left corner while it listens, and "MIC" while their speech goes
+out. Nobody talks while the game is not in front, while its own menu is open or while one of
+your [pages](pages.md) has the keyboard. Each player chooses their microphone, speakers,
+microphone volume, voice volume and noise suppression in the launcher; your resource cannot
+change those or the talk key.
+
 ## What lasts
 
 Ranges and channels belong to the server, not to the resource that made them: they stay when it
-stops, and any resource may change them. A player's range, transmitting and channels go when they
-leave the server. Nothing of it is saved across restarts: set your ranges when your resource
+stops, and any resource may change them. A player's range, transmitting, channels, mutes and volumes go when they leave the server. Nothing of it is saved across restarts: set your ranges when your resource
 starts.
 
 ## Limits

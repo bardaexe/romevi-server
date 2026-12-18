@@ -3,9 +3,101 @@
 
 //! The datagram lane over QUIC.
 
+use crate::connection::{MAX_OTHERS, lane_over};
 use romevi_quic::{Conditions, Config, Endpoint, Identity, MemoryNetwork, Trust};
-use romevi_session::datagram::{CHUNK, Lane, MOTION, Packet, decode, encode};
+use romevi_session::datagram::{BODY_POSE, CHUNK, Lane, MOTION, Packet, decode, encode, voice};
 use std::time::{Duration, Instant};
+
+/// A game's connection and the server's end of it, on a link that loses nothing.
+fn linked(
+    seed: u64,
+) -> (
+    romevi_quic::Connection,
+    romevi_quic::Connection,
+    Endpoint,
+    Endpoint,
+) {
+    let network = MemoryNetwork::new(seed);
+    let server_address = "10.0.0.1:46060".parse().unwrap();
+    let identity = Identity::from_seed(&[3; 32]).unwrap();
+    let server =
+        Endpoint::server_on(network.link(server_address), &identity, Config::server()).unwrap();
+    let client = Endpoint::client_on(
+        network.link("10.0.0.2:50000".parse().unwrap()),
+        Config::game(),
+    )
+    .unwrap();
+    let game = client
+        .connect(server_address, Trust::Key(identity.fingerprint()))
+        .unwrap();
+    let accepted = server
+        .accept(Some(Instant::now() + Duration::from_secs(3)))
+        .unwrap();
+    (game, accepted, server, client)
+}
+
+/// A datagram of `lane` the server sends a game.
+fn answer(lane: u8, sequence: u32) -> Vec<u8> {
+    encode(&Packet {
+        lane,
+        response: true,
+        sequence,
+        part: 0,
+        count: 1,
+        payload: b"x",
+    })
+    .unwrap()
+}
+
+/// The voice worker's wait returns the lane's frames and keeps the other lanes' datagrams it
+/// read, a view's part and a body pose among them, for the game's thread.
+#[test]
+fn the_voice_wait_hands_on_its_frames_and_keeps_the_rest() {
+    let (game, server_side, _server, _client) = linked(5);
+    let (shared, lane) = lane_over(&game);
+    let relayed = voice::relay(&voice::Relayed {
+        speaker: 4,
+        heard: voice::Heard::Channel,
+        sequence: 9,
+        volume: voice::DEFAULT_VOLUME,
+        speech: b"opus",
+    })
+    .unwrap();
+    for datagram in [answer(MOTION, 1), answer(BODY_POSE, 2), relayed.clone()] {
+        server_side.send_datagram(&datagram).unwrap();
+    }
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut heard = Vec::new();
+    while heard.is_empty() && Instant::now() < deadline {
+        heard = lane.wait(deadline).unwrap();
+    }
+    assert_eq!(heard, [relayed]);
+    let kept: Vec<Vec<u8>> = shared.take_others().into_iter().map(|(_, b)| b).collect();
+    assert_eq!(kept, [answer(MOTION, 1), answer(BODY_POSE, 2)]);
+    // What the game's thread read for the lane comes first, without asking QUIC.
+    shared.arrived(b"read by the game".to_vec());
+    assert_eq!(
+        lane.wait(Instant::now()).unwrap(),
+        [b"read by the game".to_vec()]
+    );
+    // Nothing pending and no time to wait: empty.
+    assert!(lane.wait(Instant::now()).unwrap().is_empty());
+}
+
+/// The datagrams kept for the game's thread are bounded: the oldest goes.
+#[test]
+fn the_kept_datagrams_drop_their_oldest() {
+    let (game, _server_side, _server, _client) = linked(6);
+    let (shared, _lane) = lane_over(&game);
+    let at = Instant::now();
+    for index in 0..=MAX_OTHERS {
+        shared.other(at, (index as u32).to_le_bytes().to_vec());
+    }
+    let kept = shared.take_others();
+    assert_eq!(kept.len(), MAX_OTHERS);
+    assert_eq!(kept[0].1, 1u32.to_le_bytes());
+    assert!(shared.take_others().is_empty());
+}
 
 /// A view of nine parts, answered to every sync over QUIC datagrams on a link that loses
 /// 10 % and reorders: each one the game takes is whole and newer than the last.

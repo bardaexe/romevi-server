@@ -242,6 +242,7 @@ fn speech_needs_voice_a_seat_with_a_position_and_a_well_formed_frame() {
         speaker: id,
         heard: voice::Heard::Channel,
         sequence: 1,
+        volume: voice::DEFAULT_VOLUME,
         speech: b"opus",
     })
     .unwrap();

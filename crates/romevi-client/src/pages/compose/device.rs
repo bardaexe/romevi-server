@@ -103,6 +103,13 @@ pub(super) struct Compose {
     pub(super) showing: bool,
     /// The notice's picture, and the words and panel it was drawn for.
     pub(super) notice: Option<(Texture, [String; 2], crate::pages::notice::Panel)>,
+    /// The voice's sign: its picture, and the sign and panel it was drawn for; its uploads.
+    pub(super) badge: Option<(
+        Texture,
+        crate::pages::voice_badge::Badge,
+        crate::pages::notice::Panel,
+    )>,
+    pub(super) badge_uploads: Uploads,
     /// The names painted for the name plates.
     pub(super) plates: super::plates::Plates,
     /// What draws the pages in the world, made the first time one shows; its error when it
@@ -217,6 +224,8 @@ impl Compose {
                 notice_uploads: Uploads::default(),
                 showing: false,
                 notice: None,
+                badge: None,
+                badge_uploads: Uploads::default(),
                 plates: super::plates::Plates::default(),
                 quads: None,
             })

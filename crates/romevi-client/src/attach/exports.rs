@@ -52,7 +52,11 @@ pub unsafe extern "C" fn romevi_input_v1(input: *const crate::pages::host::Input
         // SAFETY: the caller's contract, passed on.
         let taken = unsafe { crate::pages::host::input(input) };
         // SAFETY: as above.
-        unsafe { crate::pages::host::keys_for_functions(input, taken) };
+        let held = unsafe { crate::pages::host::keys_for_functions(input, taken) };
+        if let Some(held) = held {
+            let page_has_keyboard = taken & crate::pages::host::KEYBOARD != 0;
+            crate::voice::keys(&held.codes, held.blocked, page_has_keyboard);
+        }
         taken
     })
     .unwrap_or(0)

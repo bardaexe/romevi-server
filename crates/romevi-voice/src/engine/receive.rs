@@ -1,41 +1,38 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The network worker: every 40 ms it sends the freshest captured packet, if any, and takes the
-//! frames the server handed on since.
+//! The receive worker: waits on the voice channel and hands each frame of others to playback as
+//! it arrives. A lost connection is said once; the worker keeps trying, since the seat comes back
+//! after a reconnect.
 use std::{
-    sync::mpsc::{Receiver, SyncSender},
+    sync::mpsc::SyncSender,
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
-use super::{STALE, TICK, Worker, mixer::Arrival};
-use crate::{
-    client::{Client, Transport},
-    packet::Packet,
-};
+use super::{Worker, mixer::Arrival};
+use crate::client::{Client, Transport};
+
+/// How long one wait on the channel lasts: how soon a stopped worker notices.
+const RECEIVE_WAIT: Duration = Duration::from_millis(100);
 
 pub(super) fn exchange<T: Transport>(
     worker: &Worker,
-    mut client: Client<T>,
-    outgoing: &Receiver<(Instant, Packet)>,
+    client: &Client<T>,
     incoming: &SyncSender<Arrival>,
 ) {
+    let mut lost = false;
     while !worker.stopping() {
-        let began = Instant::now();
-        // Speech goes out only while the game knows where the player is, and only while fresh.
-        let packet = outgoing.try_recv().ok().and_then(|(captured, packet)| {
-            let fresh = began.saturating_duration_since(captured) < STALE
-                && worker.voice.fresh_scene(began).is_some();
-            fresh.then_some(packet)
-        });
-        let sent = packet.as_ref().map_or(Ok(()), |packet| client.send(packet));
-        let received = sent.and_then(|()| client.take());
+        let received = client.take(RECEIVE_WAIT, worker.voice.counting());
         if worker.stopping() {
             return;
         }
         match received {
             Ok(received) => {
+                if lost {
+                    lost = false;
+                    worker.say("Voice is back.".to_owned());
+                }
                 let at = Instant::now();
                 for received in received {
                     // Playback is behind: the rest would play too late.
@@ -45,12 +42,13 @@ pub(super) fn exchange<T: Transport>(
                 }
             }
             Err(error) => {
-                worker.say(format!("Voice disconnected: {error}."));
-                return;
+                if !lost {
+                    lost = true;
+                    worker.say(format!("Voice lost its connection: {error}."));
+                }
+                // The channel answers at once while there is no connection: wait as long here.
+                thread::sleep(RECEIVE_WAIT);
             }
-        }
-        if let Some(rest) = TICK.checked_sub(began.elapsed()) {
-            thread::sleep(rest);
         }
     }
 }

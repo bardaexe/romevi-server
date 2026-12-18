@@ -328,10 +328,14 @@ impl Hub {
 
     /// What exists in every game (the map, the places), from the convars.
     pub(crate) fn features(&self) -> world::features::Features {
-        self.convars
+        let mut features = self
+            .convars
             .read()
             .map(|convars| world::features::Features::from_convars(&convars))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // Voice is set once, before the first game joins.
+        features.voice = self.voice.get().is_some();
+        features
     }
 }
 

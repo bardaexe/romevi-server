@@ -18,7 +18,10 @@ use crate::{
 };
 use romevi_session::{
     Error, PlayerId,
-    datagram::{Packet, voice},
+    datagram::{
+        Packet,
+        voice::{self, Heard},
+    },
 };
 
 mod relay;
@@ -102,20 +105,27 @@ impl Hub {
         };
         let (sequence, speech) = voice::spoken(packet)?;
         let (roster, connections) = self.voice_roster(member.id, member.connection)?;
-        let listeners = relay
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .route(member.id.get(), sequence, &roster, now)
-            .map_err(|_| Error::Rate)?;
+        let speaker = member.id.get();
+        let listeners: Vec<(u64, Heard, u8)> = {
+            let mut relay = relay.lock().unwrap_or_else(|e| e.into_inner());
+            let heard = relay
+                .route(speaker, sequence, &roster, now)
+                .map_err(|_| Error::Rate)?;
+            heard
+                .into_iter()
+                .map(|(listener, how)| (listener, how, relay.talk.volume(listener, speaker)))
+                .collect()
+        };
         let mut out = Vec::with_capacity(listeners.len());
-        for (listener, heard) in listeners {
+        for (listener, heard, volume) in listeners {
             let Some(&connection) = connections.get(&listener) else {
                 continue;
             };
             let frame = voice::Relayed {
-                speaker: member.id.get(),
+                speaker,
                 heard,
                 sequence,
+                volume,
                 speech,
             };
             out.push((connection, voice::relay(&frame)?));

@@ -1,7 +1,7 @@
 [[class]]
 name = "Voice"
 kind = "group"
-sides = ["server"]
+sides = ["server", "ingame"]
 summary = "How far each player's voice carries, and channels whose members hear each other anywhere."
 description = """
 Players hear the players near them, in their own routing bucket, as far as each speaker's voice
@@ -20,20 +20,29 @@ The server decides everything: a player's game cannot choose its own range or ch
 server has no voice (`set voice_radius` was never set) each change answers `false, 'unsupported'`
 and nothing is kept. Ranges and channels belong to the server, not to the resource that made
 them: they stay when it stops. A player's range, transmitting and channels go when they leave.
+
+Who hears whom is also the server's: `Voice.SetMuted` stops one player's voice reaching another
+(the server no longer sends it), and `Voice.SetVolume` makes one player louder or quieter for
+another. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how
+that player's own game plays another player. Players have no key or menu for any of this: a
+player can mute someone only where a resource offers it, as a command, a menu or a page.
 """
 see = ["ref:setting/voice_radius"]
 
 [[class.function]]
+side = "server"
 name = "IsEnabled"
 summary = "Whether the server has voice."
 returns = [{ type = "boolean" }]
 
 [[class.function]]
+side = "server"
 name = "GetDefaultRange"
 summary = "How far a voice carries without a range of its own: the server's `voice_radius`."
 returns = [{ type = "number?", doc = "Metres; nil when the server has no voice." }]
 
 [[class.function]]
+side = "server"
 name = "SetRange"
 summary = "Makes a named range, or changes how far it carries."
 params = [
@@ -44,23 +53,27 @@ returns = [{ type = "boolean" }, { type = "reason?", doc = "`'unsupported'`." }]
 reasons = ["unsupported"]
 
 [[class.function]]
+side = "server"
 name = "RemoveRange"
 summary = "Takes a named range away: its players carry the server's own radius again."
 params = [{ name = "name", type = "string" }]
 returns = [{ type = "boolean", doc = "False when there was no such range." }]
 
 [[class.function]]
+side = "server"
 name = "GetRange"
 summary = "How far a named range carries."
 params = [{ name = "name", type = "string" }]
 returns = [{ type = "number?", doc = "Metres; nil when there is no such range." }]
 
 [[class.function]]
+side = "server"
 name = "GetRanges"
 summary = "Every named range and its metres."
 returns = [{ type = "table<string, number>" }]
 
 [[class.function]]
+side = "server"
 name = "SetPlayerRange"
 summary = "Gives a player a named range, or with none the server's own radius."
 params = [
@@ -71,12 +84,14 @@ returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
 reasons = ["gone", "invalid", "unsupported"]
 
 [[class.function]]
+side = "server"
 name = "GetPlayerRange"
 summary = "A player's named range."
 params = [{ name = "player", type = "Player|integer" }]
 returns = [{ type = "string?", doc = "Nil when they carry the server's own radius." }]
 
 [[class.function]]
+side = "server"
 name = "SetTransmitting"
 summary = "Whether a player is heard on the channels they are in on the `radio`, as while a radio key is held."
 params = [
@@ -87,12 +102,14 @@ returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
 reasons = ["gone", "unsupported"]
 
 [[class.function]]
+side = "server"
 name = "IsTransmitting"
 summary = "Whether a player is transmitting on their `radio` channels."
 params = [{ name = "player", type = "Player|integer" }]
 returns = [{ type = "boolean" }]
 
 [[class.function]]
+side = "server"
 name = "JoinChannel"
 summary = "Puts a player in a channel, or changes how they are in it."
 description = "A channel exists while it has members: the first to join makes it."
@@ -105,6 +122,7 @@ returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
 reasons = ["gone", "unsupported"]
 
 [[class.function]]
+side = "server"
 name = "LeaveChannel"
 summary = "Takes a player out of a channel."
 params = [
@@ -114,13 +132,111 @@ params = [
 returns = [{ type = "boolean", doc = "False when they were not in it." }]
 
 [[class.function]]
+side = "server"
 name = "GetPlayerChannels"
 summary = "The channels a player is in, and how."
 params = [{ name = "player", type = "Player|integer" }]
 returns = [{ type = "table<string, string>", doc = "Each channel's name and `'talk'`, `'radio'` or `'listen'`." }]
 
 [[class.function]]
+side = "server"
 name = "GetChannelPlayers"
 summary = "The players in a channel, by id."
 params = [{ name = "channel", type = "string" }]
 returns = [{ type = "Player[]" }]
+
+[[class.function]]
+side = "server"
+name = "SetMuted"
+summary = "Whether one player hears another at all: a muted speaker's voice is not sent to the listener."
+description = """
+One way only: the speaker still hears the listener. Kept until changed or one of them leaves; it
+holds near, on every channel and while transmitting.
+"""
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who no longer hears." },
+  { name = "speaker", type = "Player|integer", doc = "Who is not heard." },
+  { name = "muted", type = "boolean" },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "IsMuted"
+summary = "Whether a listener is kept from hearing a speaker."
+params = [
+  { name = "listener", type = "Player|integer" },
+  { name = "speaker", type = "Player|integer" },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+side = "server"
+name = "SetVolume"
+summary = "How loud one player hears another, in percent."
+description = """
+100 is as they speak, 0 silent, 200 twice as loud. One way only, kept until changed or one of
+them leaves. A player's own volume setting in the launcher still applies on top.
+"""
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who hears." },
+  { name = "speaker", type = "Player|integer", doc = "Who is heard." },
+  { name = "percent", type = "integer", doc = "0 to 200." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "GetVolume"
+summary = "How loud a listener hears a speaker, in percent."
+params = [
+  { name = "listener", type = "Player|integer" },
+  { name = "speaker", type = "Player|integer" },
+]
+returns = [{ type = "integer", doc = "100 unless a resource changed it." }]
+
+[[class.function]]
+side = "ingame"
+name = "SetLocalMuted"
+summary = "Whether this game plays another player's voice."
+description = """
+Only this game changes: the server still sends the voice, and everyone else hears it. Kept until
+the player leaves the server.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The other player's id." },
+  { name = "muted", type = "boolean" },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "`'unsupported'` while this game has no voice." }]
+reasons = ["unsupported"]
+
+[[class.function]]
+side = "ingame"
+name = "IsLocalMuted"
+summary = "Whether this game mutes another player."
+params = [{ name = "player", type = "integer", doc = "The other player's id." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+side = "ingame"
+name = "SetLocalVolume"
+summary = "How loud this game plays another player, in percent."
+description = """
+100 is as they come, 0 silent, 200 twice as loud; on top of what the server set
+(`Voice.SetVolume`) and the player's own volume setting.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The other player's id." },
+  { name = "percent", type = "integer", doc = "0 to 200." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "`'unsupported'` while this game has no voice." }]
+reasons = ["unsupported"]
+
+[[class.function]]
+side = "ingame"
+name = "GetLocalVolume"
+summary = "How loud this game plays another player, in percent."
+params = [{ name = "player", type = "integer", doc = "The other player's id." }]
+returns = [{ type = "integer", doc = "100 unless a script here changed it." }]

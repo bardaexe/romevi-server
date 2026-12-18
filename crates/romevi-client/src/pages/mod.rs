@@ -14,3 +14,4 @@ pub mod host;
 pub(crate) mod notice;
 pub(crate) mod profile_prompt;
 pub(crate) mod radio;
+pub(crate) mod voice_badge;

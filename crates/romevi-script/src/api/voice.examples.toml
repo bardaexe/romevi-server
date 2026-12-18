@@ -179,3 +179,116 @@ Command.Register('police', function()
     print(#Voice.GetChannelPlayers('police'), 'on the police radio')
 end)
 '''
+
+[["ref:function/Voice.SetMuted"]]
+title = "A /mute command: stop hearing another player"
+lua = '''
+Command.Register('mute', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    if not other then return end
+    local ok, why = Voice.SetMuted(player, other, true)
+    print(player.Name, ok and ('muted ' .. other.Name) or why)
+end, { params = { { name = 'id', type = 'integer' } } })
+
+Command.Register('unmute', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    if other then Voice.SetMuted(player, other, false) end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.IsMuted"]]
+title = "List whom a player muted"
+lua = '''
+Command.Register('muted', function(player)
+    if not player then return end
+    for _, other in ipairs(Player.All()) do
+        if Voice.IsMuted(player, other) then
+            print(player.Name, 'muted', other.Name)
+        end
+    end
+end)
+'''
+
+[["ref:function/Voice.SetVolume"]]
+title = "A /volume command: make one player louder or quieter"
+lua = '''
+Command.Register('volume', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    local percent = args[2]
+    if not other or not percent or percent < 0 or percent > 200 then return end
+    local ok, why = Voice.SetVolume(player, other, percent)
+    print(player.Name, ok and ('hears ' .. other.Name .. ' at ' .. percent .. '%') or why)
+end, { params = { { name = 'id', type = 'integer' }, { name = 'percent', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetVolume"]]
+title = "Say how loud a player hears another"
+lua = '''
+Command.Register('hears', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    if other then
+        print(player.Name, 'hears', other.Name, 'at', Voice.GetVolume(player, other) .. '%')
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.SetLocalMuted@ingame"]]
+title = "Mute a player in one player's game only"
+lua = '''
+local muteHere = InGameFunction(function(otherId, muted)
+    local ok, why = Voice.SetLocalMuted(otherId, muted)
+    if not ok then Server.Report(why) end
+end)
+
+Command.Register('mutehere', function(player, args)
+    if not player then return end
+    muteHere:Run(player, args[1], true)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.IsLocalMuted@ingame"]]
+title = "Report whether a player is muted in this game"
+lua = '''
+local checkMuted = InGameFunction(function(otherId)
+    Server.Report(Voice.IsLocalMuted(otherId))
+end)
+
+Command.Register('ismuted', function(player, args)
+    if not player then return end
+    checkMuted:Run(player, args[1]):OnReport(function(muted)
+        print(player.Name, muted and 'has them muted' or 'hears them')
+    end)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.SetLocalVolume@ingame"]]
+title = "Turn a player down in one player's game"
+lua = '''
+local setVolume = InGameFunction(function(otherId, percent)
+    Voice.SetLocalVolume(otherId, percent)
+end)
+
+Command.Register('quieter', function(player, args)
+    if not player then return end
+    setVolume:Run(player, args[1], 50)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetLocalVolume@ingame"]]
+title = "Report how loud this game plays a player"
+lua = '''
+local readVolume = InGameFunction(function(otherId)
+    Server.Report(Voice.GetLocalVolume(otherId))
+end)
+
+Command.Register('localvolume', function(player, args)
+    if not player then return end
+    readVolume:Run(player, args[1]):OnReport(function(percent)
+        print(player.Name, 'plays them at', percent .. '%')
+    end)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''

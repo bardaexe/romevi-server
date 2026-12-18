@@ -3,12 +3,14 @@
 
 //! The game's voice: three background workers.
 //!
-//! - **capture** records while push to talk is held, encodes each 40 ms frame and offers it
-//!   to the network worker;
-//! - **network** runs the voice channel ([`Client`]): every 40 ms it sends at most one fresh
-//!   packet and takes what the server handed on since;
-//! - **playback** decodes what came back, keeps a short queue per speaker, and mixes everyone
-//!   audible into one stereo frame placed by the scene.
+//! - **capture** records while the microphone should be open ([`Voice`] says when), passes
+//!   each 40 ms frame through the game's capture stage, encodes what goes out and sends it at
+//!   once on the voice channel ([`Client`]): no queue, no other thread;
+//! - **receive** waits on the voice channel and hands each frame of others to playback as it
+//!   arrives;
+//! - **playback** decodes what came, keeps a short queue per speaker, passes each voice through
+//!   the game's playback stage, and mixes everyone audible into one stereo frame placed by the
+//!   scene.
 //!
 //! Every queue between them is bounded and drops instead of waiting: late voice is worth
 //! nothing, and no worker may hold up another (or the game).
@@ -25,6 +27,7 @@ use std::{
 use crate::{
     VoiceError,
     client::{Client, Transport},
+    stages::{CaptureStage, PlaybackStage},
     state::Voice,
 };
 
@@ -32,12 +35,10 @@ mod capture;
 mod mixer;
 mod receive;
 
-/// One round of sending and taking per captured frame.
+/// One captured or played frame.
 const TICK: Duration = Duration::from_millis(crate::FRAME_MS as u64);
 /// Audio older than this is not sent or played any more.
 const STALE: Duration = Duration::from_millis(200);
-/// Captured packets waiting for the network worker.
-const OUTGOING_QUEUE: usize = 4;
 /// Received packets waiting for the playback worker.
 const INCOMING_QUEUE: usize = 12;
 
@@ -48,8 +49,10 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 pub struct Options<T> {
     /// The `VOICE` lane of the game's connection to the server.
     pub transport: T,
-    /// The key that talks, as the player should read it.
-    pub talk_key: String,
+    /// What the game does to speech between the microphone and the encoder.
+    pub capture: Box<dyn CaptureStage>,
+    /// What the game does to voices between the decoder and the speakers.
+    pub playback: Box<dyn PlaybackStage>,
 }
 
 /// Running voice. Dropping it stops voice.
@@ -75,13 +78,9 @@ impl Worker {
     }
 }
 
-/// Starts voice: the playback, capture and network workers. Call it once the player turned
-/// voice on and the game joined a server; there is one voice per process. The launcher's
-/// switch for it is `ROMEVI_PROXIMITY_VOICE` (`1` on, `0` off), which the caller reads.
-pub fn start<T>(voice: Arc<Voice>, options: Options<T>) -> Result<Handle, VoiceError>
-where
-    T: Transport + Send + 'static,
-{
+/// Starts voice: the playback, capture and receive workers. Call it once the player turned
+/// voice on and the game is on a server that hands voice on; there is one voice per process.
+pub fn start<T: Transport>(voice: Arc<Voice>, options: Options<T>) -> Result<Handle, VoiceError> {
     if !cfg!(windows) {
         return Err(VoiceError::Start("voice needs Windows audio".into()));
     }
@@ -90,9 +89,10 @@ where
     }
     let Options {
         transport,
-        talk_key,
+        capture,
+        playback,
     } = options;
-    let run = voice.started(format!("Voice is on. Hold {talk_key} to talk."));
+    let run = voice.started("Voice is on.".to_owned());
     let handle = Handle {
         worker: Worker {
             voice,
@@ -100,17 +100,18 @@ where
             run,
         },
     };
-    let (outgoing, to_send) = sync_channel(OUTGOING_QUEUE);
+    let client = Client::new(transport);
     let (incoming, to_play) = sync_channel(INCOMING_QUEUE);
     // Should a thread not start, dropping the handle stops the ones that did.
     spawn("voice playback", &handle.worker, move |w| {
-        mixer::play(&w, &to_play)
+        mixer::play(&w, &to_play, playback)
     })?;
+    let sender = client.clone();
     spawn("voice capture", &handle.worker, move |w| {
-        capture::record(&w, &outgoing)
+        capture::record(&w, &sender, capture)
     })?;
-    spawn("voice network", &handle.worker, move |w| {
-        receive::exchange(&w, Client::new(transport), &to_send, &incoming)
+    spawn("voice receive", &handle.worker, move |w| {
+        receive::exchange(&w, &client, &incoming)
     })?;
     Ok(handle)
 }

@@ -144,7 +144,7 @@ impl Relay {
         let on_channel = self.talk.channel_listeners(speaker);
         let listeners = tracked
             .iter()
-            .filter(|listener| listener.id != speaker)
+            .filter(|listener| listener.id != speaker && !self.talk.muted(listener.id, speaker))
             .filter_map(|listener| {
                 if near(listener, from, range) {
                     Some((listener.id, Heard::Near { range }))

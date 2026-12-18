@@ -31,12 +31,15 @@ pub(in crate::resources) fn left(world: Option<&Weak<Hub>>, id: u64) {
 /// - `voiceSetPlayerRange(id, name?)`, `voicePlayerRange(id)`;
 /// - `voiceTransmit(id, on)`, `voiceTransmitting(id)`;
 /// - `voiceJoin(id, channel, how)`, `voiceLeave(id, channel)`, `voicePlayerChannels(id)`,
-///   `voiceChannel(channel)` (the members' ids, in order).
+///   `voiceChannel(channel)` (the members' ids, in order);
+/// - `voiceSetMuted(listener, speaker, muted)`, `voiceMuted(listener, speaker)`,
+///   `voiceSetVolume(listener, speaker, percent)`, `voiceVolume(listener, speaker)`.
 pub(in crate::resources) fn primitives(lua: &Lua, world: Option<&Weak<Hub>>) -> mlua::Result<()> {
     let table = romevi_script::primitives(lua)?;
     ranges(lua, &table, world)?;
     players(lua, &table, world)?;
-    channels(lua, &table, world)
+    channels(lua, &table, world)?;
+    hearing(lua, &table, world)
 }
 
 fn ranges(lua: &Lua, table: &Table, world: Option<&Weak<Hub>>) -> mlua::Result<()> {
@@ -159,6 +162,51 @@ fn channels(lua: &Lua, table: &Table, world: Option<&Weak<Hub>>) -> mlua::Result
             })
             .unwrap_or_default();
             lua.create_sequence_from(members)
+        })?,
+    )?;
+    Ok(())
+}
+
+/// How one listener hears one speaker: muted, or at a volume.
+fn hearing(lua: &Lua, table: &Table, world: Option<&Weak<Hub>>) -> mlua::Result<()> {
+    let hub = world.cloned();
+    table.set(
+        "voiceSetMuted",
+        lua.create_function(move |_, (listener, speaker, muted): (i64, i64, bool)| {
+            Ok(with(hub.as_ref(), |talk| {
+                talk.set_muted(player(listener), player(speaker), muted)
+            }))
+        })?,
+    )?;
+    let hub = world.cloned();
+    table.set(
+        "voiceMuted",
+        lua.create_function(move |_, (listener, speaker): (i64, i64)| {
+            Ok(with(hub.as_ref(), |talk| {
+                talk.muted(player(listener), player(speaker))
+            })
+            .unwrap_or(false))
+        })?,
+    )?;
+    let hub = world.cloned();
+    table.set(
+        "voiceSetVolume",
+        lua.create_function(move |_, (listener, speaker, percent): (i64, i64, i64)| {
+            let Ok(percent) = u8::try_from(percent) else {
+                return Ok(Some(false));
+            };
+            Ok(with(hub.as_ref(), |talk| {
+                talk.set_volume(player(listener), player(speaker), percent)
+            }))
+        })?,
+    )?;
+    let hub = world.cloned();
+    table.set(
+        "voiceVolume",
+        lua.create_function(move |_, (listener, speaker): (i64, i64)| {
+            Ok(with(hub.as_ref(), |talk| {
+                talk.volume(player(listener), player(speaker))
+            }))
         })?,
     )?;
     Ok(())

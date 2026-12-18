@@ -44,7 +44,7 @@ mod watchdog;
 
 pub use builtin::{Builtin, remove_builtin, reshow_builtin, show_builtin};
 pub use focus::{focused, picture, release_focus, released};
-pub use input::{ESCAPE_HOLD, Input, KEY_CODE, KEYBOARD, POINTER, input, keys_for_functions};
+pub use input::{ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, input, keys_for_functions};
 pub use process::start;
 pub use talk::{callbacks, deliver, fail, page, pages, unload};
 pub(crate) use talk::{view, view_close, view_message};

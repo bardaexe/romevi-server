@@ -19,7 +19,7 @@ pub const SWITCHES: [(&str, &str); 15] = [
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
     ("ROMEVI_COOP_WALK", "1"),
     ("ROMEVI_COMPANION_INTERACTION", "1"),
-    ("ROMEVI_PROXIMITY_VOICE", "1"),
+    (PROXIMITY_VOICE, "1"),
     ("ROMEVI_COMPANION_VOICE", "1"),
     ("ROMEVI_SHARED_WORLD_PEDS", "0"),
     // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`).
@@ -223,6 +223,15 @@ pub fn vehicle_placement() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| switch(VEHICLE_PLACEMENT))
 }
+
+/// Whether voice is on as the game was started (`ROMEVI_PROXIMITY_VOICE`, on unless the launcher
+/// says `0`); the launcher's live settings decide from then on (`crate::voice`).
+pub fn proximity_voice() -> bool {
+    switch(PROXIMITY_VOICE)
+}
+
+/// The switch that turns voice on at the game's start.
+pub const PROXIMITY_VOICE: &str = "ROMEVI_PROXIMITY_VOICE";
 
 /// Whether the page host keeps strict handle checks: the player's switch, on unless it says `0`.
 pub fn pages_strict_handles() -> bool {

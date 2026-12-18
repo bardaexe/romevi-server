@@ -166,6 +166,54 @@ fn voice_reaches_near_players_and_channels_over_quic() {
     assert_eq!((frame.speaker, frame.heard), (one, Heard::Channel));
 }
 
+/// A voice worker waiting on the lane hears a frame as it arrives, and the game's syncs still
+/// get their views while it reads the connection's datagrams.
+#[test]
+fn a_voice_worker_waiting_on_the_lane_misses_no_view() {
+    let server = serve(4);
+    server.set_voice(30.0).unwrap();
+    let first = enter(&server, "first", 0.0);
+    let mut second = enter(&server, "second", 2.0);
+    second
+        .synchronize_waiting(0, 2, pose(2.0), &[], WAIT)
+        .unwrap();
+    let lane = second.voice_lane();
+    let worker = thread::spawn(move || {
+        let until = Instant::now() + WAIT;
+        loop {
+            let heard = lane
+                .wait(Instant::now() + Duration::from_millis(100))
+                .unwrap();
+            if let Some(frame) = heard.into_iter().next() {
+                return frame;
+            }
+            assert!(Instant::now() < until, "no voice came");
+        }
+    });
+    // The game synchronizes while the worker waits: its views come all the same.
+    for sequence in 3..6 {
+        let view = second
+            .synchronize_waiting(0, sequence, pose(2.0), &[], WAIT)
+            .unwrap();
+        assert!(view.players.iter().any(|(id, _)| *id == first.player_id));
+    }
+    let speaker = first.voice_lane();
+    let mut sequence = 1;
+    while !worker.is_finished() {
+        speaker
+            .send(&voice::speak(sequence, b"opus").unwrap())
+            .unwrap();
+        sequence += 1;
+        second.synchronize(0, 10 + sequence, pose(2.0)).unwrap();
+        thread::sleep(Duration::from_millis(10));
+    }
+    let frame = worker.join().unwrap();
+    assert_eq!(
+        voice::relayed(&frame).unwrap().speaker,
+        first.player_id.get()
+    );
+}
+
 #[test]
 fn a_game_with_the_wrong_key_sends_nothing() {
     let server = serve(4);
