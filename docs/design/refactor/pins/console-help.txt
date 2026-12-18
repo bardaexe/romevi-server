@@ -36,6 +36,9 @@ Resources
   ensure <resource>                   Start a resource (or a [category]), or restart it when it runs
   refresh                             Restart every resource from its files
 
+Server
+  reach                               How players reach the server: the home network, UPnP, and the address outside (punchable or not)
+
 Settings
   sv_hostname [name...]               The server's name, or change it
   sv_maxclients [slots]               Player slots, or change them
@@ -63,7 +66,7 @@ verbosity [error|warn|info|debug|trace|default] [topic]
   info          and what happens: starts, joins, commands (the default)
   debug         and hooks, heartbeats, settings and resource output in detail
   trace         and every event handed to resources
-  topics: server, portal, update, player, admin, resource, script, hook, event, command, setting, money
+  topics: server, portal, update, player, admin, resource, script, hook, event, command, setting, reach, money
 
 # help clear
 clear
@@ -195,6 +198,10 @@ ensure <resource>
 refresh
   Restart every resource from its files
 
+# help reach
+reach
+  How players reach the server: the home network, UPnP, and the address outside (punchable or not)
+
 # help sv_hostname
 sv_hostname [name...]
   The server's name, or change it
@@ -245,6 +252,7 @@ stop | Resources |  | forwarded
 restart | Resources |  | forwarded
 ensure | Resources |  | forwarded
 refresh | Resources |  | forwarded
+reach | Server |  | here
 sv_hostname | Settings |  | here
 sv_maxclients | Settings |  | here
 set | Settings | setr sets | here

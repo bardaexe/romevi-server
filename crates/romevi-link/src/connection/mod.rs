@@ -9,14 +9,14 @@ mod resources;
 mod sync;
 
 use crate::connect::control;
-use crate::{Stream, error::transport};
+use crate::{Stream, error::transport, punch::Punch};
 use requests::ask;
 use romevi_quic::Trust;
 use romevi_session::{
     CONNECT_TIMEOUT, Deltas, Error, PLAYER_ROLE, PlayerId, VERSION, Wire, body_pose, check_lease,
     datagram, key_word, parse_joined, validate_key, validate_name, validate_ticket,
 };
-use std::{net::SocketAddr, time::Instant};
+use std::{net::SocketAddr, sync::Arc, time::Instant};
 
 /// A game's seat on one server: the QUIC connection, its control stream, the datagram lane of
 /// players' state and what the deltas of that state build on.
@@ -41,6 +41,9 @@ pub struct Connection {
     /// What takes the seat back after the connection is lost. Secret: it goes only to this
     /// server, in `RESUME`, and is never logged or shown.
     pub(super) token: String,
+    /// How the server is reached through its router, when it was: [`Connection::resume`]
+    /// punches again.
+    pub(super) punch: Option<Arc<Punch>>,
 }
 
 impl Connection {
@@ -71,6 +74,20 @@ impl Connection {
         ticket: Option<&str>,
         launcher: Option<&str>,
     ) -> Result<Self, Error> {
+        Self::join_through(address, trust, name, key, ticket, launcher, None)
+    }
+
+    /// [`Connection::join_with_launcher`], through the server's router when a `punch` is given
+    /// ([`crate::punch`]); a later [`Connection::resume`] punches again.
+    pub fn join_through(
+        address: SocketAddr,
+        trust: Trust,
+        name: &str,
+        key: &str,
+        ticket: Option<&str>,
+        launcher: Option<&str>,
+        punch: Option<Arc<Punch>>,
+    ) -> Result<Self, Error> {
         validate_name(name)?;
         validate_key(key)?;
         if let Some(ticket) = ticket {
@@ -79,7 +96,7 @@ impl Connection {
         if let Some(lease) = launcher {
             check_lease(lease)?;
         }
-        let (quic, mut wire) = control(address, trust)?;
+        let (quic, mut wire) = control(address, trust, punch.as_deref())?;
         let mut request = format!("JOIN {VERSION} {PLAYER_ROLE} {name} {}", key_word(key));
         // The server tells a lease from a ticket by its `l1.` prefix.
         for extra in [ticket, launcher].into_iter().flatten() {
@@ -87,7 +104,9 @@ impl Connection {
             request.push_str(extra);
         }
         let (player_id, token) = parse_joined(&ask(&mut wire, &request)?)?;
-        Ok(Self::seated(quic, wire, player_id, address, trust, token))
+        let mut seated = Self::seated(quic, wire, player_id, address, trust, token);
+        seated.punch = punch;
+        Ok(seated)
     }
 
     /// A connection that just took its seat.
@@ -111,6 +130,7 @@ impl Connection {
             address,
             trust,
             token,
+            punch: None,
         }
     }
 
@@ -121,7 +141,7 @@ impl Connection {
     ///
     /// [`RECONNECT_WINDOW`]: romevi_session::RECONNECT_WINDOW
     pub fn resume(&mut self) -> Result<(), Error> {
-        let (quic, mut wire) = control(self.address, self.trust)?;
+        let (quic, mut wire) = control(self.address, self.trust, self.punch.as_deref())?;
         let answer = ask(&mut wire, &format!("RESUME {VERSION} {}", self.token))?;
         let (player_id, token) = parse_joined(&answer)?;
         if player_id != self.player_id {

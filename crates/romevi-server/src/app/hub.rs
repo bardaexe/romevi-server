@@ -115,6 +115,9 @@ pub(crate) struct Hub {
     pub(crate) started: Instant,
     /// The address the endpoint is bound to.
     pub(crate) address: SocketAddr,
+    /// Reaching the server: the home network's port, the router's forward and the address
+    /// outside.
+    pub(crate) reach: crate::app::reach::Reachability,
 }
 
 /// The wall clock in whole Unix seconds; 0 before 1970.

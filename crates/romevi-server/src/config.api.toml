@@ -179,6 +179,37 @@ console = "set"
 example = "30"
 
 [[setting]]
+name = "sv_upnp"
+summary = "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops."
+description = """
+Off unless you turn it on: a server never opens its router by itself. When another PC has the
+port, the next few are tried, and the server list shows the one the router gave. A router with
+UPnP turned off, or none, is said so in the log; forward the port by hand then. Without either,
+players can still get in through most home routers (hole punching), see `sv_stun`. Read at start.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_stun"]
+
+[[setting]]
+name = "sv_stun"
+summary = "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port."
+description = """
+Up to four `host:port` names, separated by spaces. When it is not set, two public STUN
+servers are asked (Cloudflare's and Google's). Every 20 seconds the server asks the first two,
+one after the other, which also keeps its router's way open. When both see the same port, the
+router keeps one port for every address: the server tells the portal, which lists it even when
+the portal cannot get in itself, and players joining from the list have the server send to them
+first so the router lets them in (hole punching). With one name, its answer is taken as it is.
+Read at start.
+"""
+takes = "up to four `host:port` names, separated by spaces"
+default = "stun.cloudflare.com:3478 stun.l.google.com:19302"
+example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
+see = ["ref:setting/sv_upnp"]
+
+[[setting]]
 name = "verbosity"
 summary = "How much the log shows, from the start."
 takes = "`error`, `warn`, `info`, `debug` or `trace`"

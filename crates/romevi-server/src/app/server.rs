@@ -148,6 +148,7 @@ impl Server {
             streams: Default::default(),
             started: Instant::now(),
             address,
+            reach: Default::default(),
         };
         Self {
             shared: Arc::new(shared),

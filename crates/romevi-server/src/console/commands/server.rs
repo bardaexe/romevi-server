@@ -255,6 +255,7 @@ pub(super) fn status(shared: &Hub) {
     let seats = seats(shared);
     heading(&shared.name());
     say(&format!("  address     UDP {}", shared.address));
+    say(&format!("  reach       {}", shared.reach_line()));
     say(&format!("  server key  {}", shared.server_key));
     say(&format!(
         "  connections {} (games, launchers and looks at the server)",

@@ -75,6 +75,9 @@ impl Endpoint {
         endpoint_config
             .max_udp_payload_size(MAX_UDP_PAYLOAD)
             .map_err(io::Error::other)?;
+        // Peers never clear the fixed bit of a packet to us, so a datagram without it is one
+        // beside QUIC (`crate::stun`).
+        endpoint_config.grease_quic_bit(false);
         let server_config = server_config(identity, &config)?;
         let endpoint = quinn_proto::Endpoint::new(
             Arc::new(endpoint_config),
@@ -90,6 +93,7 @@ impl Endpoint {
             commands: Mutex::new(Vec::new()),
             accept_ready: Condvar::new(),
             datagram_ready: Condvar::new(),
+            beside_ready: Condvar::new(),
         });
         let thread = {
             let shared = shared.clone();
@@ -165,6 +169,8 @@ fn fresh_state(
         notify_datagrams: false,
         transmit: Vec::with_capacity(usize::from(MAX_UDP_PAYLOAD) * TRANSMIT_DATAGRAMS),
         received: Vec::with_capacity(RECEIVE_BATCH),
+        beside: VecDeque::new(),
+        notify_beside: false,
     }
 }
 
@@ -204,6 +210,7 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         state.watch_writable();
         let accept = std::mem::take(&mut state.notify_accept);
         let datagrams = std::mem::take(&mut state.notify_datagrams);
+        let beside = std::mem::take(&mut state.notify_beside);
         if stop {
             state.stopped = true;
             for entry in state.entries.values() {
@@ -216,6 +223,9 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         }
         if datagrams || stop {
             shared.datagram_ready.notify_all();
+        }
+        if beside || stop {
+            shared.beside_ready.notify_all();
         }
         if stop {
             return;
@@ -234,6 +244,7 @@ fn poll_failed(shared: &Shared) {
     drop(state);
     shared.accept_ready.notify_all();
     shared.datagram_ready.notify_all();
+    shared.beside_ready.notify_all();
 }
 
 /// Carries out the handles' commands; whether one asked the endpoint to stop.

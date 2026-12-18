@@ -21,6 +21,7 @@ use mio::Token;
 
 mod accept;
 mod address;
+mod beside;
 mod commands;
 mod drive;
 mod socket;
@@ -45,6 +46,11 @@ const RECEIVE_PASSES: usize = 4;
 
 /// How soon a send that would block is tried again, writable event or not.
 const BLOCKED_RETRY: Duration = Duration::from_millis(2);
+
+/// Datagrams beside QUIC kept until read; the oldest are dropped past it.
+const BESIDE_KEPT: usize = 32;
+/// The largest datagram beside QUIC kept: a STUN answer is far smaller.
+const BESIDE_LARGEST: usize = 548;
 
 /// A client rebinds its socket at most this often after network errors.
 const REBIND_GAP: Duration = Duration::from_secs(1);

@@ -189,6 +189,7 @@ pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
 pub mod gameui;
+pub mod lan;
 pub mod shared_world;
 
 mod control;

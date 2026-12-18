@@ -90,6 +90,55 @@ A `server.cfg` from before still starts: with no `endpoint_add_udp` line, the ad
 With both lines, `endpoint_add_udp` wins; a different `endpoint_add_tcp` address is ignored,
 with a warning. Rename the line to `endpoint_add_udp` and the warning goes.
 
+## Reach
+
+How players get in when your router forwards no port. Both are read at start.
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`set sv_upnp on\|off`](ref:setting/sv_upnp) | Ask your router to forward the server's port (UPnP). `off` when not set | restart |
+| [`set sv_stun "host:port ..."`](ref:setting/sv_stun) | The STUN servers that tell the server its address outside your router. Two public ones when not set | restart |
+
+```cfg
+endpoint_add_udp "0.0.0.0:46060"
+set sv_upnp on
+```
+
+**Your home network.** Launchers on the same PC or the same home network find the server by
+themselves: they ask on UDP ports 46070 to 46077 (the server answers on the first one free, so
+several servers can run on one PC), and the server answers only questions from home addresses
+(`127.x`, `10.x`, `172.16-31.x`, `192.168.x`, link-local). The answer names the server's port
+and key; a player's game still checks the key when it joins. Your system firewall must let UDP
+46070 in for players on other PCs of your network (the firewall's prompt on the server's first
+start covers it when you allow the program).
+
+**UPnP.** With `sv_upnp on` the server asks your router to forward its UDP port, for an hour at a
+time, renewed while it runs and taken back when it stops. When another PC already has that port,
+the next few are tried; the server list uses the port the router gave. The log says
+`the router forwards UDP port 46060 at 203.0.113.7 to this server (UPnP)`, or why not
+(`no router answered (UPnP may be off on it)`): then forward the port by hand. A forward that
+was already there (made by hand) is used and left in place. UPnP is off unless you turn it on:
+a server never opens your router by itself.
+
+**No forwarded port at all (hole punching).** Most home routers let a datagram in only from an
+address the PC inside sent to first. Every 20 seconds the server asks two STUN servers, one
+after the other, where your router puts it outside (`stun.cloudflare.com` and
+`stun.l.google.com` unless `sv_stun` names others); that also keeps your router's way open.
+When both see the same port, your router keeps one port for every address, and the server tells
+the portal: the server list then shows your server even though the portal cannot get in
+itself. When a player joins it from the list, their launcher asks the portal to introduce them:
+the portal tells your server where the player's game is, your server sends it a small datagram
+from its own port so your router lets the player in, and the player's game connects. The log
+says `outside at 203.0.113.7:46060: players from the server list get through the router`.
+
+A router (or a mobile network) that shows another port to each address cannot be punched
+through: the log says `the router shows this server at another port to each address`, and the
+server is listed only when the portal reaches it directly, so forward the port or turn on UPnP.
+Your server learns a player's address only when that player joins it.
+
+`reach` on the console shows how the server is reached now, for example
+`home network on UDP 46070 · UPnP off · outside 203.0.113.7:46060 (punchable)`.
+
 ## Players
 
 | Command | What it does | Console |

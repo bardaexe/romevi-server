@@ -15,6 +15,7 @@ pub(crate) mod moderation;
 pub(crate) mod money;
 mod portal;
 mod questions;
+pub(crate) mod reach;
 mod registry;
 pub(crate) mod server;
 mod settings;

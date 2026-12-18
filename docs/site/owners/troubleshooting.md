@@ -176,6 +176,23 @@ off, or its UDP port is not open to the internet. Some networks block UDP."
 3. If only some players cannot connect, their own network may block UDP (some workplaces,
    schools and public networks do). They can try another network.
 
+**No access to the router, and the server is not in the list.** `reach` on the console says
+how the server is reached ([Reach](server-cfg.md#reach)):
+
+- `UPnP off` with `sv_upnp on` in server.cfg: the log at start says why, for example
+  `UPnP: no router answered (UPnP may be off on it)`. Turn UPnP on in the router's settings, or
+  forward the port by hand.
+- `outside unknown`: no STUN server answered (the log says `no STUN server answered`). Check
+  that the server's PC reaches the internet on UDP, or name other STUN servers with
+  `set sv_stun`.
+- `(the port changes)`: your router (or your provider's network) shows another port to each
+  address, which hole punching cannot pass. Forward the port, or turn on UPnP.
+- Listed, but a player's launcher says "Could not reach the server": that player's own network
+  may change ports too (some mobile networks do). Forward the port so they can join directly.
+- Players on the home network do not see the server under **On this network**: the system
+  firewall on the server's PC must let UDP 46070 in (46070 to 46077 when several servers run on
+  it), and both PCs must be on the same network (not a guest Wi-Fi that keeps devices apart).
+
 **Players are refused when they join.** What the player sees tells you why:
 
 | The player sees | Why |
