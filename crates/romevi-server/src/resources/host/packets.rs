@@ -76,22 +76,12 @@ impl Host {
             } => self.ended(source, &reason, resource.as_deref(), native.as_deref()),
             // The game's own UI: what the player used, chose, answered; the registry decides
             // whether it counts (`crate::world::gameui`).
-            ToServer::UiUsed { id } => self.ui_report(|registry, live, now| {
-                registry.used(live, now, source, id);
-            }),
-            ToServer::UiMenuSelected { serial, row } => self.ui_report(|registry, _, _| {
-                registry.selected(source, serial, row);
-            }),
-            ToServer::UiMenuHighlighted { serial, row } => self.ui_report(|registry, _, now| {
-                registry.highlighted(now, source, serial, row);
-            }),
-            ToServer::UiMenuClosed { serial, reason } => self.ui_report(|registry, _, _| {
-                registry.game_closed(source, serial, reason);
-            }),
-            ToServer::UiDialogAnswer { id, choice } => self.ui_report(|registry, _, _| {
-                registry.answered(source, id, choice);
-            }),
-            ToServer::UiSupport(support) => self.ui_support(source, support),
+            packet @ (ToServer::UiUsed { .. }
+            | ToServer::UiMenuSelected { .. }
+            | ToServer::UiMenuHighlighted { .. }
+            | ToServer::UiMenuClosed { .. }
+            | ToServer::UiDialogAnswer { .. }
+            | ToServer::UiSupport(_)) => self.take_ui(source, packet),
             // The phone: what the registry checks before resources hear it
             // (`crate::world::phone`).
             packet @ (ToServer::PhoneSupport(_)
@@ -124,6 +114,29 @@ impl Host {
             | ToServer::Hooks { .. } => {}
         }
         Ok(())
+    }
+
+    /// One report of the game's own UI from `source`'s game.
+    fn take_ui(&mut self, source: u64, packet: ToServer) {
+        match packet {
+            ToServer::UiUsed { id } => self.ui_report(|registry, live, now| {
+                registry.used(live, now, source, id);
+            }),
+            ToServer::UiMenuSelected { serial, row } => self.ui_report(|registry, _, _| {
+                registry.selected(source, serial, row);
+            }),
+            ToServer::UiMenuHighlighted { serial, row } => self.ui_report(|registry, _, now| {
+                registry.highlighted(now, source, serial, row);
+            }),
+            ToServer::UiMenuClosed { serial, reason } => self.ui_report(|registry, _, _| {
+                registry.game_closed(source, serial, reason);
+            }),
+            ToServer::UiDialogAnswer { id, choice } => self.ui_report(|registry, _, _| {
+                registry.answered(source, id, choice);
+            }),
+            ToServer::UiSupport(support) => self.ui_support(source, support),
+            _ => {}
+        }
     }
 
     /// A page's callback, within the callbacks' rate. Only a running resource's own page calls

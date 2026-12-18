@@ -185,24 +185,17 @@ fn show(
     let Some((guid, name)) = make(game, stand_in, id, pose, &mut round.starts) else {
         return;
     };
-    if !kept(game, stand_in, made, id, guid, &name, seen) {
+    if !kept(game, stand_in, made, id, guid, &name, seen)
+        || renewed(game, stand_in, made, id, guid, pose, &name)
+    {
         return;
     }
     let ped = entity(guid);
-    if renewed(game, stand_in, made, id, guid, pose, &name) {
-        return;
-    }
     if !stand_in.owned {
         own(game, &ped);
         stand_in.owned = true;
     }
-    if super::look::dress_stand_in(id.get(), guid, stand_in.model, &mut stand_in.worn) {
-        game.delete(guid);
-        let making = next_making(made, id);
-        let model = stand_in.model;
-        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
-            game.delete(car);
-        }
+    if redressed(game, stand_in, made, id, guid) {
         return;
     }
     if let Some(live_since) = stand_in.live_since
@@ -242,6 +235,27 @@ fn show(
         }
     }
     record(id, stand_in, pose, seen.now);
+}
+
+/// Whether the stand-in's look changed so that its ped must be made again: then the old ped is
+/// gone and the stand-in loads its model anew.
+fn redressed(
+    game: &Game,
+    stand_in: &mut StandIn,
+    made: &mut BTreeMap<PlayerId, u32>,
+    id: PlayerId,
+    guid: u128,
+) -> bool {
+    if !super::look::dress_stand_in(id.get(), guid, stand_in.model, &mut stand_in.worn) {
+        return false;
+    }
+    game.delete(guid);
+    let making = next_making(made, id);
+    let model = stand_in.model;
+    if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+        game.delete(car);
+    }
+    true
 }
 
 /// The flight recorder's sample of a stand-in this frame: where its player is drawn against
