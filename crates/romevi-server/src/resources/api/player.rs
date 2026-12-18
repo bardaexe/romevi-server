@@ -101,6 +101,8 @@ pub(in crate::resources) struct Book {
     kicked: BTreeSet<u64>,
     /// The players' shared data (`player:SetData`).
     data: data::Shelf,
+    /// Players whose game said it is ending itself (`game.ended`): they leave as `'crashed'`.
+    ended: BTreeSet<u64>,
     /// Who each player is drawn as, the look orders waiting for answers and the spawn holds.
     looks: crate::world::looks::Looks,
 }
@@ -133,8 +135,9 @@ impl Book {
     }
 }
 
-/// Player `id` is gone: the server forgets what it kept.
-pub(in crate::resources) fn left(players: &Players, id: u64) -> bool {
+/// Player `id` is gone: the server forgets what it kept, and says why they went, as
+/// `Player.OnLeft` gives it. A removal the server ordered counts before the game's own end.
+pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     let mut book = book(players);
     book.stop_animation(id);
     book.spawned.remove(&id);
@@ -142,7 +145,14 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> bool {
     book.kits.remove(&id);
     book.orders.retain(|(player, _)| *player != id);
     book.data.left(id);
-    book.kicked.remove(&id)
+    let ended = book.ended.remove(&id);
+    if book.kicked.remove(&id) {
+        "kicked"
+    } else if ended {
+        "crashed"
+    } else {
+        "disconnected"
+    }
 }
 
 /// Whether player `id`'s game confirmed a spawn (and they were not taken out since).
@@ -150,9 +160,12 @@ pub(in crate::resources) fn is_spawned(players: &Players, id: u64) -> bool {
     book(players).spawned.contains(&id)
 }
 
-/// Player `id`'s game reconnected: they are not in the world until spawned again.
+/// Player `id`'s game reconnected: they are not in the world until spawned again, and an end
+/// their old game announced no longer holds.
 pub(in crate::resources) fn reconnected(players: &Players, id: u64) {
-    book(players).spawned.remove(&id);
+    let mut book = book(players);
+    book.spawned.remove(&id);
+    book.ended.remove(&id);
 }
 
 /// Player `id` is out of the world until a spawn is confirmed (despawned, or spawned again).
@@ -174,6 +187,11 @@ pub(in crate::resources) fn spawned(players: &Players, id: u64) {
 /// A removal was ordered for player `id`.
 pub(in crate::resources) fn kicked(players: &Players, id: u64) {
     book(players).kicked.insert(id);
+}
+
+/// Player `id`'s game said it is ending itself.
+pub(in crate::resources) fn ended(players: &Players, id: u64) {
+    book(players).ended.insert(id);
 }
 
 /// A fight rule passed on to the referee: a team is kept here too, for `player:GetTeam`.

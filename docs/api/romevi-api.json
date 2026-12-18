@@ -12835,7 +12835,7 @@
             },
             {
               "name": "reason",
-              "type": "'disconnected'|'reconnected'|'kicked'",
+              "type": "'disconnected'|'reconnected'|'kicked'|'crashed'",
               "optional": false,
               "variadic": false,
               "doc": ""
