@@ -67,8 +67,8 @@ impl Turn {
             // The shorter way round.
             gap = Self::new(-gap.x, -gap.y, -gap.z, -gap.w);
         }
-        let angle = 2.0 * gap.w.clamp(-1.0, 1.0).acos();
-        let sine = (1.0 - gap.w * gap.w).max(0.0).sqrt();
+        let sine = (gap.x * gap.x + gap.y * gap.y + gap.z * gap.z).sqrt();
+        let angle = 2.0 * sine.atan2(gap.w);
         if sine < f32::EPSILON {
             return ([0.0; 3], 0.0);
         }

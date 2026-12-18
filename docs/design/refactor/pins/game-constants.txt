@@ -1216,3 +1216,148 @@ src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
 src/ui/notice.rs: const MOST_TEXT: usize = 200
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
+src/vehicle_input/sites.rs: 0x04EC2D10
+src/vehicle_input/sites.rs: 0x89
+src/vehicle_input/sites.rs: 0xC8
+src/vehicle_input/sites.rs: 0x25
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3E
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3D
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x04
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x75
+src/vehicle_input/sites.rs: 0x3A
+src/vehicle_input/sites.rs: 0x81
+src/vehicle_input/sites.rs: 0xE1
+src/vehicle_input/sites.rs: 0x054943E0
+src/vehicle_input/sites.rs: 0x56
+src/vehicle_input/sites.rs: 0x57
+src/vehicle_input/sites.rs: 0x53
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x30
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x89
+src/vehicle_input/sites.rs: 0xCF
+src/vehicle_input/sites.rs: 0x8B
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0x1C
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0xBE
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x04EC2D60
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x8D
+src/vehicle_input/sites.rs: 0x54
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x20
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0xB8
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0xDC
+src/vehicle_input/sites.rs: 0x04EC2F00
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x8D
+src/vehicle_input/sites.rs: 0x54
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x20
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0xB8
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3C
+src/vehicle_input/sites.rs: 0x04FCF9D0
+src/vehicle_input/sites.rs: 0x56
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x30
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x8D
+src/vehicle_input/sites.rs: 0x74
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0xB8
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x01631990
+src/vehicle_input/sites.rs: 0x56
+src/vehicle_input/sites.rs: 0x57
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x58
+src/vehicle_input/sites.rs: 0xC5
+src/vehicle_input/sites.rs: 0xF8
+src/vehicle_input/sites.rs: 0x29
+src/vehicle_input/sites.rs: 0x74
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x40
+src/vehicle_input/sites.rs: 0xC4
+src/vehicle_input/sites.rs: 0xC1
+src/vehicle_input/sites.rs: 0x78
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x20
+src/vehicle_input/sites.rs: 0x30
+src/vehicle_input/sites.rs: 0x9C
+src/vehicle_input/sites.rs: 0x003E0000
+src/vehicle_input/sites.rs: 0x00040000
+src/vehicle_input/sites.rs: 0xFA
+src/vehicle_input/sites.rs: 0x1DC
+src/vehicle_input/sites.rs: 0x5C
+src/vehicle_input/sites.rs: 0x60
+src/vehicle_input/sites.rs: 0x18
+src/vehicle_input/sites.rs: 0x20000
+src/vehicle_input/sites.rs: 0x74D5E091
+src/vehicle_input/sites.rs: 0xEA0151DC
+src/vehicle_input/sites.rs: 0x0E83633C
+src/vehicle_input/sites.rs: 0x281E61A5
+src/vehicle_input/sites.rs: const COMPONENT_OF: Site = ( 0x04EC_2D10, [ 0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x04, 0x00, 0x75, 0x3A, 0x81, 0xE1, ], )
+src/vehicle_input/sites.rs: const STEERING: Site = ( 0x0549_43E0, [ 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x89, 0xCF, 0x8B, 0x49, 0x1C, 0x48, 0xBE, 0x00, ], )
+src/vehicle_input/sites.rs: const THROTTLE: Site = ( 0x04EC_2D60, [ 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x54, 0x24, 0x20, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, 0xDC, ], )
+src/vehicle_input/sites.rs: const BRAKE: Site = ( 0x04EC_2F00, [ 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x54, 0x24, 0x20, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x3C, ], )
+src/vehicle_input/sites.rs: const HANDBRAKE: Site = ( 0x04FC_F9D0, [ 0x56, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x74, 0x24, 0x28, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, ], )
+src/vehicle_input/sites.rs: const STORE: Site = ( 0x0163_1990, [ 0x56, 0x57, 0x48, 0x83, 0xEC, 0x58, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x40, 0xC4, 0xC1, 0x78, 0x28, ], )
+src/vehicle_input/sites.rs: const MODEL_INFO: u64 = 0x20
+src/vehicle_input/sites.rs: const TYPE: u64 = 0x30
+src/vehicle_input/sites.rs: const VEHICLE: u8 = 2
+src/vehicle_input/sites.rs: const ID: u64 = 0x9C
+src/vehicle_input/sites.rs: const ID_KIND_MASK: u32 = 0x003E_0000
+src/vehicle_input/sites.rs: const ID_VEHICLE: u32 = 0x0004_0000
+src/vehicle_input/sites.rs: const CLASS: u64 = 0xFA
+src/vehicle_input/sites.rs: const MODEL_TYPE: u64 = 0x1DC
+src/vehicle_input/sites.rs: const WAITING_COUNT: u64 = 0x5C
+src/vehicle_input/sites.rs: const WAITING: u64 = 0x60
+src/vehicle_input/sites.rs: const WAITING_SIZE: usize = 0x18
+src/vehicle_input/sites.rs: const VALUE_AT: usize = 8
+src/vehicle_input/sites.rs: const TYPE_AT: usize = 12
+src/vehicle_input/sites.rs: const FLAGS_AT: usize = 16
+src/vehicle_input/sites.rs: const MOST_WAITING: u32 = 64
+src/vehicle_input/sites.rs: const FORCED: u32 = 0x2_0000
+src/vehicle_input/sites.rs: const STEERING_KEY: u32 = 0x74D5_E091
+src/vehicle_input/sites.rs: const THROTTLE_KEY: u32 = 0xEA01_51DC
+src/vehicle_input/sites.rs: const BRAKE_KEY: u32 = 0x0E83_633C
+src/vehicle_input/sites.rs: const HANDBRAKE_KEY: u32 = 0x281E_61A5
+src/vehicle_input/sites.rs: const BIKE_TYPE: u8 = 7
+src/vehicle_input/sites.rs: const ROAD_CLASS_MOST: u8 = 6
