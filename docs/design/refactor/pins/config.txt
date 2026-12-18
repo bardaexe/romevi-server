@@ -243,6 +243,10 @@ Settings {
             "on",
         ),
         (
+            "name_plates",
+            "on",
+        ),
+        (
             "phone_contacts",
             "on",
         ),
