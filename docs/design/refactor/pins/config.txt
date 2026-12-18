@@ -179,6 +179,14 @@ Settings {
             "off",
         ),
         (
+            "body_poses",
+            "on",
+        ),
+        (
+            "body_pose_clips",
+            "off",
+        ),
+        (
             "phone",
             "on",
         ),

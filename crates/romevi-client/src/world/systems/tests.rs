@@ -17,7 +17,8 @@ fn features(systems: &[(&str, bool)]) -> Features {
         .collect();
     Features::parse(&json!({
         "schema": 2, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": {}, "activities": false, "worldEvents": false, "systems": systems
+        "places": {}, "activities": false, "worldEvents": false, "systems": systems,
+        "bodyPoses": true, "bodyPoseClips": false
     }))
     .unwrap()
 }

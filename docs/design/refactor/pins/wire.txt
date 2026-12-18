@@ -17,7 +17,7 @@ packet.to_client.ui_notice	{"t":"ui.notice","kind":"toast","title":"Bank","text"
 packet.to_client.ui_notice_clear	{"t":"ui.notice.clear","kind":"tip"}
 packet.to_client.ui_objective	{"t":"ui.objective","text":"Find the car"}
 packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true}
-packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"mapIdleEntry":false,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true}}
+packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"mapIdleEntry":false,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"bodyPoses":true,"bodyPoseClips":false}
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
 packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}
 packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}
@@ -96,6 +96,8 @@ state.view.delta	560200000072e20100010000000200000004000000000000000900000000000
 state.view.detail	560300000040e20100010000000100000004000000000000000900000000000000000100838040400200
 datagram.sync	00000700000000015309000000000000000100000000000000000000007f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f8410181804002000020410000a0410000f041000000009411000000000000e803e8030000
 datagram.answer_part	0001070000000103aabbcc
+body_pose.up	0100090000000001f2615e70050078563412e11000001f00400020007000400020007000400020007000400020007040ed5f09507b02000000007d00e803010000007d00e80301efbeadde0df0ad0b00406400
+body_pose.down	010109000000000103000000f2615e70050078563412e11000001f00400020007000400020007000400020007000400020007040ed5f09507b02000000007d00e803010000007d00e80301efbeadde0df0ad0b00406400
 protocol.version	20
 limit.frame	8192
 limit.data	262144

@@ -3,7 +3,8 @@
 
 //! What exists in every player's game: the map (`map_revealed`, `map_idle_entry`), each place
 //! type (shops, banks, clubs, ...), the game's activities and street events, and each game system
-//! (the phone, the wheels, the law, ...). The owner sets each with a switch in server.cfg or on
+//! (the phone, the wheels, the law, ...), and whether players' body poses and their clips are
+//! shared (`body_poses`, `body_pose_clips`). The owner sets each with a switch in server.cfg or on
 //! the console (`set gun_shops off`, `set phone off`); the server tells every game in its order
 //! (`Order::Features`, schema 2), sent with the world's: when the push stream opens, every minute
 //! and when a setting changes. A resource may turn a place type or a game system on or off for
@@ -54,10 +55,15 @@ pub(crate) const MAP_REVEALED: (&str, bool) = ("map_revealed", true);
 pub(crate) const MAP_IDLE_ENTRY: (&str, bool) = ("map_idle_entry", false);
 pub(crate) const ACTIVITIES: (&str, bool) = ("activities", false);
 pub(crate) const WORLD_EVENTS: (&str, bool) = ("world_events", false);
+/// Players' body poses are passed on to the games near them.
+pub(crate) const BODY_POSES: (&str, bool) = ("body_poses", true);
+/// With the poses, the clips each player's body plays. Off: a clip played on a stand-in may hold
+/// its walk back, so the server's owner turns it on.
+pub(crate) const BODY_POSE_CLIPS: (&str, bool) = ("body_pose_clips", false);
 
 /// The switches besides the place types' and the game systems': the map revealed, the map's
-/// idle entry, the activities and the street events.
-const OTHER_SWITCHES: usize = 4;
+/// idle entry, the activities, the street events, the body poses and their clips.
+const OTHER_SWITCHES: usize = 6;
 
 /// How many settings this module has.
 const SWITCHES: usize = PLACES.len() + OTHER_SWITCHES + SYSTEMS.len();
@@ -74,6 +80,8 @@ pub(crate) const SETTINGS: [Setting; SWITCHES] = {
     }
     list[2 + PLACES.len()] = switch(ACTIVITIES);
     list[3 + PLACES.len()] = switch(WORLD_EVENTS);
+    list[4 + PLACES.len()] = switch(BODY_POSES);
+    list[5 + PLACES.len()] = switch(BODY_POSE_CLIPS);
     let mut system = 0;
     while system < SYSTEMS.len() {
         list[OTHER_SWITCHES + PLACES.len() + system] = switch(SYSTEMS[system]);
@@ -98,6 +106,8 @@ pub(crate) struct Features {
     pub world_events: bool,
     /// One per [`SYSTEMS`], in its order.
     pub systems: [bool; SYSTEMS.len()],
+    pub body_poses: bool,
+    pub body_pose_clips: bool,
 }
 
 impl Default for Features {
@@ -166,6 +176,8 @@ impl Features {
             activities: switch(ACTIVITIES),
             world_events: switch(WORLD_EVENTS),
             systems: SYSTEMS.map(switch),
+            body_poses: switch(BODY_POSES),
+            body_pose_clips: switch(BODY_POSE_CLIPS),
         }
     }
 
@@ -226,6 +238,8 @@ impl Features {
             activities: self.activities,
             world_events: self.world_events,
             systems: named(&SYSTEMS, &self.systems),
+            body_poses: self.body_poses,
+            body_pose_clips: self.body_pose_clips,
         })
     }
 }
@@ -248,6 +262,7 @@ mod tests {
         assert!(!features.map_idle_entry);
         assert!(!features.activities);
         assert!(!features.world_events);
+        assert!(features.body_poses && !features.body_pose_clips);
         for (name, default) in PLACES {
             assert_eq!(features.place(name), Some(default), "{name}");
         }
@@ -262,6 +277,8 @@ mod tests {
             MAP_IDLE_ENTRY.0,
             ACTIVITIES.0,
             WORLD_EVENTS.0,
+            BODY_POSES.0,
+            BODY_POSE_CLIPS.0,
         ]
         .into_iter()
         .chain(PLACES.map(|(name, _)| name))
@@ -276,6 +293,8 @@ mod tests {
                 flipped.map_idle_entry != base.map_idle_entry,
                 flipped.activities != base.activities,
                 flipped.world_events != base.world_events,
+                flipped.body_poses != base.body_poses,
+                flipped.body_pose_clips != base.body_pose_clips,
             ]
             .into_iter()
             .chain(flipped.places.iter().zip(base.places).map(|(a, b)| *a != b))
@@ -319,6 +338,7 @@ mod tests {
         assert_eq!(received.revision, 42);
         assert!(!received.map_revealed && !received.map_idle_entry);
         assert!(received.activities && !received.world_events);
+        assert!(received.body_poses && !received.body_pose_clips);
         assert!(!received.place("gun_shops"));
         assert!(received.place("banks"));
         assert!(!received.place("real_estate"));
@@ -332,6 +352,8 @@ mod tests {
             MAP_IDLE_ENTRY.0,
             ACTIVITIES.0,
             WORLD_EVENTS.0,
+            BODY_POSES.0,
+            BODY_POSE_CLIPS.0,
         ]
         .into_iter()
         .chain(PLACES.map(|(name, _)| name))

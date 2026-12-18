@@ -138,6 +138,7 @@ impl Server {
             convars: Default::default(),
             config_directory: Default::default(),
             presence: Default::default(),
+            body_poses: Default::default(),
             profiles: Default::default(),
             blobs: Default::default(),
             streamed: Default::default(),

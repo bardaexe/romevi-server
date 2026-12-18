@@ -38,6 +38,9 @@ use serde_json::json;
 
 mod common;
 use common::{Pins, golden};
+#[path = "wire_pins/body_pose.rs"]
+mod body_pose;
+use body_pose::pin_body_pose;
 #[path = "wire_pins/orders.rs"]
 mod orders;
 use orders::orders;
@@ -798,6 +801,7 @@ fn pin_datagrams(pins: &mut Pins, sync: &[u8]) {
     let bytes = datagram::encode(&answer).unwrap();
     assert_eq!(datagram::decode(&bytes).unwrap(), answer);
     pins.bytes("datagram.answer_part", &bytes);
+    pin_body_pose(pins);
 }
 
 // ---- Control frames ----

@@ -14,6 +14,7 @@
 
 pub mod assets;
 pub mod blast;
+pub mod body_pose;
 pub mod bones;
 pub mod clip;
 pub mod entity;
@@ -156,6 +157,11 @@ pub mod state;
 /// assets' state with the packet `assets.state`.
 /// Also 20: a game says when a shared entity it simulates is gone from it (`entity.lost`,
 /// [`packet::ToServer::Lost`]), and the server hands it to another game.
+/// Also 20: players' body poses ([`body_pose`]) on a datagram lane of
+/// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
+/// played, and the server passes each player's newest on to the games near them, the nearest
+/// most often; the order `features` says whether a server shares them (`bodyPoses`) and their
+/// clips (`bodyPoseClips`).
 /// Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;

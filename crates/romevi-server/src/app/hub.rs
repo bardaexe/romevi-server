@@ -102,6 +102,9 @@ pub(crate) struct Hub {
     pub(crate) asset_states: Mutex<resources::assets::States>,
     /// Every connection's asset downloads together (`assets_download_kib_total`).
     pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
+    /// The players' newest body poses and what each game was passed of them. Its lock is taken
+    /// alone: never under the world's lock or a viewer's.
+    pub(crate) body_poses: Mutex<world::body_poses::board::Board>,
     /// Explosions, projectiles and fires.
     /// Each player's push stream channel, with the number of the connection it belongs to.
     pub(crate) streams:

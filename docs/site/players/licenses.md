@@ -19,7 +19,7 @@ free software stay free software under the GNU General Public License (GPL), ver
 | The game client runtime (the program that runs the game) | GPL. It is a changed version of VODKA |
 | The launcher | Mostly GPL: it grew from VILauncher and Mandyhub. Its online features (accounts, friends, servers, downloads) are under the ROME VI Source-Available License |
 | The game server and its framework | The ROME VI Source-Available License, except the parts below |
-| The key-prompt code of the framework, and the game's own UI it shows for server resources | GPL: they come from VODKA, larp and Darner, and from SixM |
+| The key-prompt code of the framework, the game's own UI it shows for server resources, and its code for other players' bodies | GPL: they come from VODKA, larp and Darner, and from SixM and FasterMP |
 | The framework's code that dresses players' characters | GPL: it comes from SixM |
 | The character screen built into the server | GNU Lesser General Public License (LGPL), version 3 or later: it is XEL's character creator, by Xeltax |
 | The script examples, the scripting API definitions, the editor extension, and the code examples in these docs | MIT License |
@@ -56,7 +56,7 @@ official builds only.
 
 ## Credits
 
-ROME VI is built on the work of many people: VODKA, larp, Darner and SixM for the framework's
+ROME VI is built on the work of many people: VODKA, larp, Darner, SixM and FasterMP for the framework's
 game code, XEL for the character screen, VILauncher, Mandyhub, XSEmu and Ignition for the launcher, AutumnSoftwares for the
 first version of the server, the ScriptHook VI NativeDB for the native data, and more.
 [Credits](credits.md) names them all, with what ROME VI uses of theirs and its license.

@@ -23,6 +23,13 @@ pub(crate) struct Arrival {
     pub(crate) at: Instant,
 }
 
+/// A sync's answer: the view, and the other players it shows with how far each is from the
+/// viewer, in metres (what the body poses passed with it are ranked by).
+pub(crate) struct Answered {
+    pub(crate) view: Vec<u8>,
+    pub(crate) nearby: Vec<(PlayerId, f32)>,
+}
+
 /// What a sync leaves when the world's lock is let go.
 struct Taken {
     /// The sync as the viewer read it.
@@ -45,6 +52,7 @@ impl Hub {
     #[cfg(test)]
     pub(crate) fn sync(&self, member: &Requester, bytes: &[u8]) -> Result<Vec<u8>, Error> {
         self.sync_arrived(member, bytes, None)
+            .map(|answered| answered.view)
     }
 
     /// A game's sync (its player's state, as bytes, which came as `arrival`): checked and kept,
@@ -54,11 +62,11 @@ impl Hub {
         member: &Requester,
         bytes: &[u8],
         arrival: Option<Arrival>,
-    ) -> Result<Vec<u8>, Error> {
+    ) -> Result<Answered, Error> {
         let started = Instant::now();
         let answer = self.answer_sync(member, bytes, arrival);
-        self.load
-            .count(started, bytes.len(), answer.as_ref().map_or(0, Vec::len));
+        let sent = answer.as_ref().map_or(0, |answered| answered.view.len());
+        self.load.count(started, bytes.len(), sent);
         answer
     }
 
@@ -69,7 +77,7 @@ impl Hub {
         member: &Requester,
         bytes: &[u8],
         arrival: Option<Arrival>,
-    ) -> Result<Vec<u8>, Error> {
+    ) -> Result<Answered, Error> {
         let id = member.id;
         let moment = self.moment();
         let (since, taken) = self.world(|lobby| {
@@ -87,6 +95,7 @@ impl Hub {
         } = taken?;
         self.load.held(since);
         let parts = synced.view;
+        let nearby = crate::world::body_poses::distances(parts.at, &parts.others);
         let view = {
             let mut viewer = viewer.lock().unwrap_or_else(|e| e.into_inner());
             let view = viewer.view_of(
@@ -108,7 +117,7 @@ impl Hub {
             let decisions = self.world(|world| world.exposure(id, moment));
             self.dispatch(decisions);
         }
-        Ok(view)
+        Ok(Answered { view, nearby })
     }
 
     /// The bytes of a view `viewer` made, by lane, and the still players it showed as before.

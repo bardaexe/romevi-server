@@ -103,6 +103,7 @@ romevi › status
 | --- | --- |
 | `players` | Sent: each view's header and the other players in it (where they are, how they move, their vehicle and weapon). Received: each game's own state, 20 times a second |
 | `entities` | The shared vehicles, peds and objects in the views |
+| `body_poses` | Players' body poses: received, each game's own; sent, the others' passed on ([`body_poses`](ref:setting/body_poses)) |
 | `pushes` | The server's orders to games, resources' events and the pages' messages |
 | `session` | Joining, taking a seat back after a lost connection, and the games' requests with their answers |
 | `files` | Resources' pages and files as games download them |

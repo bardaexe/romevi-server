@@ -3084,6 +3084,139 @@ src/phone/text.rs: const OURS_MOST: usize = 256
 src/phone/text.rs: const OURS_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
 src/phone/text.rs: const VTABLE_SLOTS: usize = 6
 src/phone/text.rs: const WORDS_SLOT: usize = 1
+src/pose/bones.rs: const STEPS_TO_KNOW: usize = 60
+src/pose/bones.rs: const BASE_BONES: usize = 4
+src/pose/bones.rs: const MOST_WATCHED: usize = 64
+src/pose/clips.rs: 0x6677CD8
+src/pose/clips.rs: 0x668BB88
+src/pose/clips.rs: 0x4FBAE10
+src/pose/clips.rs: 0x633D070
+src/pose/clips.rs: 0xD8
+src/pose/clips.rs: 0x1D8
+src/pose/clips.rs: 0x7D8
+src/pose/clips.rs: 0x38
+src/pose/clips.rs: 0x40
+src/pose/clips.rs: 0x98
+src/pose/clips.rs: 0x18
+src/pose/clips.rs: 0x538
+src/pose/clips.rs: 0x78
+src/pose/clips.rs: 0xD0
+src/pose/clips.rs: 0x30
+src/pose/clips.rs: 0x38
+src/pose/clips.rs: 0x3C
+src/pose/clips.rs: 0x40
+src/pose/clips.rs: 0x58
+src/pose/clips.rs: const EVALUATE: u64 = 0x4FB_AE10
+src/pose/clips.rs: const NETWORK: u64 = 0x633_D070
+src/pose/clips.rs: const MOST: usize = 3
+src/pose/clips.rs: const GONE: Duration = Duration::from_millis(250)
+src/pose/clips.rs: const DRIVE_WINDOW: Duration = Duration::from_millis(501)
+src/pose/clips.rs: const MOST_RECORDS: usize = 256
+src/pose/clips.rs: const LONGEST: f32 = 3600.0
+src/pose/clips.rs: const INSTANCE_NETWORK: u64 = 0x38
+src/pose/clips.rs: const INSTANCE_RECORD: u64 = 0x40
+src/pose/clips.rs: const NETWORK_COMPONENT: u64 = 0x98
+src/pose/clips.rs: const COMPONENT_MAIN: u64 = 0x18
+src/pose/clips.rs: const COMPONENT_MORE: u64 = 0x538
+src/pose/clips.rs: const HOLDER_NETWORK: u64 = 0x78
+src/pose/clips.rs: const HOLDER_SECOND: u64 = 0xD0
+src/pose/clips.rs: const RECORD_LENGTH: u64 = 0x30
+src/pose/clips.rs: const DEFINITION_KEY: u64 = 0x58
+src/pose/clips.rs: const DICTIONARY_SHIFT: u32 = 32
+src/pose/hooks.rs: 0x48B3530
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x54
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x53
+src/pose/hooks.rs: 0x48
+src/pose/hooks.rs: 0x81
+src/pose/hooks.rs: 0xEC
+src/pose/hooks.rs: 0xC8
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x4DA5740
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x54
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x53
+src/pose/hooks.rs: 0x48
+src/pose/hooks.rs: 0x81
+src/pose/hooks.rs: 0xEC
+src/pose/hooks.rs: 0x28
+src/pose/hooks.rs: 0x01
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x28
+src/pose/hooks.rs: 0x40
+src/pose/hooks.rs: 0x48
+src/pose/hooks.rs: 0x40
+src/pose/hooks.rs: 0x20
+src/pose/hooks.rs: const DRIVERS: u64 = 0x48B_3530
+src/pose/hooks.rs: const COMPOSE: u64 = 0x4DA_5740
+src/pose/hooks.rs: const JOB_FRAME: u64 = 0x28
+src/pose/hooks.rs: const JOB_CREATURE: u64 = 0x40
+src/pose/hooks.rs: const JOB_MAP: u64 = 0x48
+src/pose/hooks.rs: const CREATURE_SKELETON: u64 = 0x40
+src/pose/hooks.rs: const MAP_START: u64 = 0x20
+src/pose/math.rs: const UNIT_RANGE: std::ops::Range<f32> = 0.8..1.2
+src/pose/math.rs: const SHORTEST_BLEND: f32 = 0.001
+src/pose/sample.rs: const SHIFTED: f32 = 0.005
+src/pose/sample.rs: const MOTION_KEPT: f32 = 0.9
+src/pose/sample.rs: const MOST_HOPS: usize = 64
+src/pose/sample.rs: const ROOT_TURNS: usize = 4
+src/pose/sample.rs: const ROOT_PLACES: usize = 2
+src/pose/sample.rs: const MOST_PLACES: usize = 6
+src/pose/skeleton.rs: 0x4E258A0
+src/pose/skeleton.rs: 0x56
+src/pose/skeleton.rs: 0x48
+src/pose/skeleton.rs: 0x83
+src/pose/skeleton.rs: 0xEC
+src/pose/skeleton.rs: 0x20
+src/pose/skeleton.rs: 0x48
+src/pose/skeleton.rs: 0x89
+src/pose/skeleton.rs: 0xCE
+src/pose/skeleton.rs: 0x1D0
+src/pose/skeleton.rs: 0x1D8
+src/pose/skeleton.rs: 0x18
+src/pose/skeleton.rs: 0x40
+src/pose/skeleton.rs: 0x8000
+src/pose/skeleton.rs: 0x811C9DC5
+src/pose/skeleton.rs: 0x01000193
+src/pose/skeleton.rs: const SKELETON_OF: u64 = 0x4E2_58A0
+src/pose/skeleton.rs: const SHARED_AT: u64 = 0x1D0
+src/pose/skeleton.rs: const COUNT_AT: u64 = 0x1D8
+src/pose/skeleton.rs: const MODEL_AT: u64 = 0x18
+src/pose/skeleton.rs: const MODEL_PARENTS_AT: u64 = 0x40
+src/pose/skeleton.rs: const MAX_BONES: usize = 4096
+src/pose/skeleton.rs: const BONE_BYTES: usize = 48
+src/pose/skeleton.rs: const MAP_ENTRY: u64 = 12
+src/pose/skeleton.rs: const SLOT_UNIT: u64 = 4
+src/pose/skeleton.rs: const NO_ROOM: u16 = 0x8000
+src/pose/skeleton.rs: const UNSET: u32 = u32::MAX
+src/pose/skeleton.rs: const PRINT_START: u32 = 0x811C_9DC5
+src/pose/skeleton.rs: const PRINT_PRIME: u32 = 0x0100_0193
+src/pose/target.rs: const HOLD_POSES: u8 = 12
+src/pose/target.rs: const BASE_REACH: f32 = 1.6
+src/pose/target.rs: const BASE_PLACES: usize = 2
+src/pose/target.rs: const PLACE_SHARE: f32 = 0.15
+src/pose/target.rs: const PLACE_SLACK: f32 = 0.005
 src/probe.rs: 0x4460FB0
 src/probe.rs: 0x4461180
 src/probe.rs: 0x56

@@ -521,6 +521,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("real_estate", "on"),
         ("activities", "off"),
         ("world_events", "on"),
+        ("body_poses", "off"),
+        ("body_pose_clips", "on"),
         ("phone", "off"),
         ("phone_camera", "off"),
         ("weapon_wheel", "off"),

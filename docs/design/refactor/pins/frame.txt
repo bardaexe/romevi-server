@@ -19,6 +19,7 @@ vehicles::tick
 peds::tick
 objects::tick
 others::tick
+body_poses::tick
 indoors::tick
 gameui::tick
 phone::tick

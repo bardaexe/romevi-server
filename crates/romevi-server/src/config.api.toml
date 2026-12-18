@@ -501,6 +501,20 @@ summary = "The game's random street events in every player's game. Off by defaul
 example = "on"
 
 [[setting]]
+name = "body_poses"
+summary = "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default."
+description = "The nearest players' poses go to a game with every view it is sent, farther players' less often, and none past 150 metres. Off: each stand-in animates itself from how its player moves, and nothing of the poses is sent or passed on. Status counts their bytes as `body_poses`."
+example = "off"
+see = ["ref:setting/body_pose_clips"]
+
+[[setting]]
+name = "body_pose_clips"
+summary = "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default."
+description = "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing."
+example = "on"
+see = ["ref:setting/body_poses"]
+
+[[setting]]
 name = "phone"
 summary = "The game's phone in every player's game. Off: the phone key does nothing, so the phone cannot be taken out."
 description = "A phone already in the player's hand when you turn it off stays out until they put it away. A resource can turn it off or on for one player with `player:SetGameSystem('phone', false)`."

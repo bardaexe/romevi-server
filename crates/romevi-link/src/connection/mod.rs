@@ -3,6 +3,7 @@
 
 //! Taking a seat (`JOIN`), taking it back (`RESUME`), and the connection that holds it.
 
+mod body_poses;
 mod requests;
 mod resources;
 mod sync;
@@ -12,8 +13,8 @@ use crate::{Stream, error::transport};
 use requests::ask;
 use romevi_quic::Trust;
 use romevi_session::{
-    CONNECT_TIMEOUT, Deltas, Error, PLAYER_ROLE, PlayerId, VERSION, Wire, check_lease, datagram,
-    key_word, parse_joined, validate_key, validate_name, validate_ticket,
+    CONNECT_TIMEOUT, Deltas, Error, PLAYER_ROLE, PlayerId, VERSION, Wire, body_pose, check_lease,
+    datagram, key_word, parse_joined, validate_key, validate_name, validate_ticket,
 };
 use std::{net::SocketAddr, time::Instant};
 
@@ -25,6 +26,10 @@ pub struct Connection {
     pub(crate) wire: Wire<Stream>,
     /// The `MOTION` lane of the connection's datagrams.
     pub(super) lane: datagram::Lane,
+    /// The `BODY_POSE` lane: the other players' newest body poses, kept until taken.
+    pub(super) body_poses: body_pose::lane::Inbox,
+    /// The number of this game's last body pose sent (0: none yet).
+    pub(super) body_pose_sequence: u32,
     pub(super) deltas: Deltas,
     /// Views that came and could not be read, since the connection was made.
     pub(super) unread_views: u64,
@@ -98,6 +103,8 @@ impl Connection {
             quic,
             wire,
             lane: datagram::Lane::new(Instant::now()),
+            body_poses: body_pose::lane::Inbox::default(),
+            body_pose_sequence: 0,
             deltas: Deltas::default(),
             unread_views: 0,
             player_id,
@@ -125,6 +132,7 @@ impl Connection {
         self.wire = wire;
         self.token = token;
         self.lane = datagram::Lane::new(Instant::now());
+        self.body_poses.clear();
         self.deltas.clear();
         Ok(())
     }

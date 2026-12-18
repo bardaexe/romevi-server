@@ -39,6 +39,8 @@ pub(crate) fn orders() -> Vec<Order> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
+        body_poses: true,
+        body_pose_clips: false,
     };
     assert_eq!(features.clone().checked().unwrap(), features);
     vec![

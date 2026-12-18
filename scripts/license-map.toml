@@ -42,6 +42,9 @@ match = [
     # Kerosene's MIT research, as SixM carries them).
     "crates/romevi-game/src/outfit/**",
     "crates/romevi-client/src/game/dress.rs",
+    # Other players' bodies as their games drew them: the skeleton, the hooks and the clips,
+    # ported from FasterMP.
+    "crates/romevi-game/src/pose/**",
 ]
 
 # The built-in character creator: adapted from XEL's xel_character (LGPL-3.0-or-later). The new

@@ -45,6 +45,8 @@ fn samples() -> Vec<(Order, Event)> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
+        body_poses: true,
+        body_pose_clips: false,
     };
     let (x, y, z, heading) = (1.25f32, -2.1f32, 30.0f32, 0.5f32);
     vec![
@@ -69,6 +71,7 @@ fn samples() -> Vec<(Order, Event)> {
                     "places": {"banks": true, "gun_shops": false},
                     "activities": true, "worldEvents": false,
                     "systems": {"phone": false, "weapon_wheel": true},
+                    "bodyPoses": true, "bodyPoseClips": false,
                 })],
             ),
         ),

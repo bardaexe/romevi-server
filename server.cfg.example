@@ -109,6 +109,10 @@ set real_estate off
 set activities off
 set world_events off
 
+# Other players' bodies as their own games drew them (on), and the clips each body plays (off).
+set body_poses on
+set body_pose_clips off
+
 # --- Game systems -----------------------------------------------------------------------
 
 # Parts of the game every player has, on or off. A resource can change one for one player

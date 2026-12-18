@@ -245,7 +245,8 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
 The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/callhook.rs`,
 `romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-game/src/outfit/**`,
 `romevi-client/src/prompts/**`, `romevi-client/src/gameui/mod.rs`, `romevi-client/src/game/dress.rs`,
-`romevi-game/src/guards/**`, `romevi-game/src/clock/**`); so are data tables and generated code, each listed with a reason.
+`romevi-game/src/guards/**`, `romevi-game/src/clock/**`,
+`romevi-game/src/pose/**`); so are data tables and generated code, each listed with a reason.
 
 ## The checks
 
