@@ -13,14 +13,18 @@ const CHANNEL: &str = "sv_updatechannel";
 /// `set sv_autoupdate_restart on`: restart into a staged build once no player is on.
 const RESTART: &str = "sv_autoupdate_restart";
 
-/// The channels a server may follow, as the portal names them. The portal lists Dev builds to
-/// developer accounts only.
-const CHANNELS: [&str; 2] = ["release", "dev"];
+/// The channel of the builds everyone gets.
+pub(crate) const RELEASE_CHANNEL: &str = "release";
+/// The channel of the newest builds, for developers: the portal lists them only to a server whose
+/// license key's owner has the developer role.
+pub(crate) const DEV_CHANNEL: &str = "dev";
+/// The channels a server may follow, as the portal names them.
+const CHANNELS: [&str; 2] = [RELEASE_CHANNEL, DEV_CHANNEL];
 /// The channels ROME VI no longer publishes: a server.cfg that still names one is refused, with
 /// the reason.
 const RETIRED_CHANNELS: [&str; 2] = ["alpha", "beta"];
 /// The channel when server.cfg names none.
-const DEFAULT_CHANNEL: &str = "release";
+const DEFAULT_CHANNEL: &str = RELEASE_CHANNEL;
 
 /// The update settings, read when the server starts. This module checks their values itself
 /// ([`Options::from_variables`]).
@@ -47,7 +51,8 @@ const fn start_setting(name: &'static str, takes: Takes, default: Value) -> Sett
 pub struct Options {
     /// Download, check and stage a newer build; otherwise only say it is out.
     pub install: bool,
-    /// The channel whose newest build counts: release or dev.
+    /// The channel whose newest build counts: release, or dev when the license key's owner is a
+    /// developer (release otherwise).
     pub channel: &'static str,
     /// Restart into a staged build as soon as no player is on.
     pub restart_when_empty: bool,
@@ -64,6 +69,11 @@ impl Default for Options {
 }
 
 impl Options {
+    /// Whether the server follows the Dev channel, so the portal is asked with its license key.
+    pub fn follows_dev(&self) -> bool {
+        self.channel == DEV_CHANNEL
+    }
+
     /// The update settings among server.cfg's variables, checked.
     pub fn from_variables(variables: &[(String, String)]) -> anyhow::Result<Self> {
         let value = |name: &str| {

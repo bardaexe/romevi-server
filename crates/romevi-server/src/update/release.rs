@@ -29,11 +29,29 @@ pub struct Release {
     pub sha256: String,
 }
 
+/// What the portal answers when asked for a channel's newest build.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Newest {
+    /// The channel's newest build for the system.
+    Build(Release),
+    /// No build for the system on the channel yet.
+    Nothing,
+    /// The Dev channel, which this server may not follow: Dev needs a license key whose owner
+    /// has the developer role, and this server's owner has not (or it has no key).
+    DeveloperOnly,
+}
+
+impl From<Option<Release>> for Newest {
+    fn from(found: Option<Release>) -> Self {
+        found.map_or(Self::Nothing, Self::Build)
+    }
+}
+
 /// Where server builds are found and fetched: the portal ([`super::PortalDownloads`]), or a
 /// fake in the tests.
 pub trait ReleaseSource: Send {
-    /// The newest build of `channel` for `platform`, if there is one.
-    fn newest(&self, channel: &str, platform: &str) -> anyhow::Result<Option<Release>>;
+    /// The newest build of `channel` for `platform`, as the portal answers.
+    fn newest(&self, channel: &str, platform: &str) -> anyhow::Result<Newest>;
     /// The package of `release`, as it is stored (checked by [`super::stage`]).
     fn download(&self, release: &Release) -> anyhow::Result<Vec<u8>>;
 }

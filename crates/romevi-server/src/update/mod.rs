@@ -4,7 +4,9 @@
 //! Keeping the server on the newest build of its channel.
 //!
 //! The release workflow numbers every server build (1, 2, 3, ...) and publishes it on the
-//! portal's Downloads page, where anyone may read the newest build of each channel and system.
+//! portal's Downloads page, where anyone may read the newest Release build of each system. Dev
+//! builds are listed only to a server whose license key's owner has the developer role; any other
+//! server set to `sv_updatechannel dev` says so once and follows Release.
 //! A server checks that list at start and every few hours ([`Updater`]). With
 //! `set sv_autoupdate on` it downloads a newer build, checks it against the SHA-256 the portal
 //! lists and against the package's own `manifest.json`, and unpacks it into `updates/staged`
@@ -27,7 +29,7 @@ pub use apply::{apply_staged, run_again, wait_for_earlier_run};
 pub use check::{Step, Updater};
 pub use downloads::PortalDownloads;
 pub use options::{Options, SETTINGS, ThisBuild};
-pub use release::{Release, ReleaseSource};
+pub use release::{Newest, Release, ReleaseSource};
 pub use stage::stage;
 
 use std::path::{Path, PathBuf};

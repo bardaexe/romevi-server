@@ -9,8 +9,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::options::{Options, ThisBuild};
-use super::release::{Release, ReleaseSource};
+use super::options::{Options, RELEASE_CHANNEL, ThisBuild};
+use super::release::{Newest, Release, ReleaseSource};
 use super::stage::stage;
 
 /// How often the newest build is looked for after the check at start.
@@ -38,6 +38,9 @@ pub struct Updater {
     staged: Option<u64>,
     /// The newest build the log has named, so a build is named once.
     told: Option<u64>,
+    /// The portal refused Dev to this server at the last check, which the log said; it follows
+    /// release until a check finds the key's owner is a developer.
+    dev_refused: bool,
 }
 
 impl Updater {
@@ -55,6 +58,7 @@ impl Updater {
             next_check: None,
             staged: None,
             told: None,
+            dev_refused: false,
         }
     }
 
@@ -78,24 +82,74 @@ impl Updater {
         self.staged
     }
 
+    /// The channel followed: server.cfg's, or release while the portal refuses Dev to this
+    /// server's license key.
+    pub fn following(&self) -> &'static str {
+        if self.dev_refused {
+            RELEASE_CHANNEL
+        } else {
+            self.options.channel
+        }
+    }
+
     fn check(&mut self) {
         let Some(platform) = self.this.platform else {
             return;
         };
-        let channel = self.options.channel;
-        match self.source.newest(channel, platform) {
+        let wanted = self.options.channel;
+        let answer = match self.source.newest(wanted, platform) {
+            Ok(Newest::DeveloperOnly) if wanted != RELEASE_CHANNEL => {
+                self.refused_dev();
+                self.source
+                    .newest(RELEASE_CHANNEL, platform)
+                    .map(|newest| (RELEASE_CHANNEL, newest))
+            }
+            answer => {
+                if answer.is_ok() {
+                    self.allowed(wanted);
+                }
+                answer.map(|newest| (wanted, newest))
+            }
+        };
+        match answer {
             Err(error) => warn!(
                 "update",
                 "could not look for a newer server build: {error:#}"
             ),
-            Ok(None) => debug!("update", "no server build for {platform} on {channel} yet"),
-            Ok(Some(release)) => self.found(release),
+            Ok((channel, Newest::Build(release))) => self.found(release, channel),
+            Ok((channel, Newest::Nothing | Newest::DeveloperOnly)) => {
+                debug!("update", "no server build for {platform} on {channel} yet");
+            }
         }
     }
 
-    /// What to do with the newest build of the channel.
-    fn found(&mut self, release: Release) {
-        let (build, channel) = (release.build, self.options.channel);
+    /// The portal refused Dev: said once, and release is followed so fixes still come.
+    fn refused_dev(&mut self) {
+        if !self.dev_refused {
+            self.dev_refused = true;
+            warn!(
+                "update",
+                "sv_updatechannel {}: the owner of this server's license key is not a developer (Dev needs a license key whose owner has the developer role); following {RELEASE_CHANNEL}, so this server still gets fixes",
+                self.options.channel
+            );
+        }
+    }
+
+    /// The portal answered for `channel`: after a refusal of Dev, the log says Dev is followed
+    /// again.
+    fn allowed(&mut self, channel: &str) {
+        if self.dev_refused && channel != RELEASE_CHANNEL {
+            self.dev_refused = false;
+            info!(
+                "update",
+                "sv_updatechannel {channel}: the license key's owner is a developer now; following {channel}"
+            );
+        }
+    }
+
+    /// What to do with the newest build of `channel`.
+    fn found(&mut self, release: Release, channel: &str) {
+        let build = release.build;
         let Some(this) = self.this.build else {
             self.tell_once(build, || {
                 format!("this is a build made by hand; the newest on {channel} is build {build}")

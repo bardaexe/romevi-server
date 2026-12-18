@@ -5,7 +5,7 @@
 //! folders of their own under the system's temporary folder. Time is passed in.
 use std::{
     fs,
-    io::Write,
+    io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -345,25 +345,45 @@ type Offered = Option<(Release, Vec<u8>)>;
 struct Fake {
     newest: Arc<Mutex<Offered>>,
     fail: Arc<Mutex<bool>>,
+    /// The portal refuses Dev: the license key's owner is not a developer.
+    refuse_dev: Arc<Mutex<bool>>,
     asked: Arc<AtomicUsize>,
+    /// The channels asked for, in order.
+    channels: Arc<Mutex<Vec<String>>>,
     downloads: Arc<AtomicUsize>,
 }
 
 impl Fake {
     fn offer(&self, build: u64) {
+        self.offer_on("release", build);
+    }
+
+    fn offer_on(&self, channel: &str, build: u64) {
         let zip = linux_package(build);
-        *self.newest.lock().unwrap() = Some((release_of(build, &zip), zip));
+        let release = Release {
+            channel: channel.into(),
+            ..release_of(build, &zip)
+        };
+        *self.newest.lock().unwrap() = Some((release, zip));
     }
 }
 
 impl ReleaseSource for Fake {
-    fn newest(&self, channel: &str, platform: &str) -> anyhow::Result<Option<Release>> {
+    fn newest(&self, channel: &str, platform: &str) -> anyhow::Result<Newest> {
         self.asked.fetch_add(1, Ordering::SeqCst);
+        self.channels.lock().unwrap().push(channel.to_owned());
         if *self.fail.lock().unwrap() {
             anyhow::bail!("the portal is unreachable");
         }
-        assert_eq!((channel, platform), ("release", "linux"));
-        Ok(self.newest.lock().unwrap().as_ref().map(|(r, _)| r.clone()))
+        assert_eq!(platform, "linux");
+        if channel == "dev" && *self.refuse_dev.lock().unwrap() {
+            return Ok(Newest::DeveloperOnly);
+        }
+        let offered = self.newest.lock().unwrap();
+        let release = offered.as_ref().map(|(release, _)| release.clone());
+        Ok(Newest::from(
+            release.filter(|release| release.channel == channel),
+        ))
     }
 
     fn download(&self, _release: &Release) -> anyhow::Result<Vec<u8>> {
@@ -466,4 +486,168 @@ fn an_unreachable_portal_or_a_bad_download_stages_nothing() {
     assert_eq!(updates.tick(start + CHECK_EVERY, Some(0)), Step::Wait);
     assert_eq!(updates.staged(), None);
     assert!(!scratch.0.join("staged").exists());
+}
+
+/// Options that follow Dev, installing when `install`.
+fn on_dev(install: bool) -> Options {
+    Options {
+        channel: "dev",
+        install,
+        ..Options::default()
+    }
+}
+
+#[test]
+fn dev_without_a_developers_key_follows_release_until_the_owner_is_a_developer() {
+    let (scratch, fake) = (Scratch::new(), Fake::default());
+    *fake.refuse_dev.lock().unwrap() = true;
+    fake.offer(5);
+    let mut updates = updater(&fake, on_dev(false), BUILD_4, &scratch.0);
+    let start = Instant::now();
+    updates.tick(start, Some(3));
+    assert_eq!(updates.following(), "release");
+    assert_eq!(*fake.channels.lock().unwrap(), ["dev", "release"]);
+    // Every check asks for Dev first: once the key's owner is a developer, Dev is followed.
+    *fake.refuse_dev.lock().unwrap() = false;
+    fake.offer_on("dev", 6);
+    updates.tick(start + CHECK_EVERY, Some(3));
+    assert_eq!(updates.following(), "dev");
+    assert_eq!(*fake.channels.lock().unwrap(), ["dev", "release", "dev"]);
+}
+
+#[test]
+fn a_release_fix_is_staged_for_a_dev_server_whose_key_is_refused() {
+    let (scratch, fake) = (Scratch::new(), Fake::default());
+    *fake.refuse_dev.lock().unwrap() = true;
+    fake.offer(5);
+    let mut updates = updater(&fake, on_dev(true), BUILD_4, &scratch.0);
+    updates.tick(Instant::now(), Some(3));
+    assert_eq!(updates.staged(), Some(5));
+}
+
+#[test]
+fn a_developers_key_follows_dev() {
+    let (scratch, fake) = (Scratch::new(), Fake::default());
+    fake.offer_on("dev", 6);
+    let mut updates = updater(&fake, on_dev(true), BUILD_4, &scratch.0);
+    updates.tick(Instant::now(), Some(3));
+    assert_eq!(updates.following(), "dev");
+    assert_eq!(updates.staged(), Some(6));
+    assert_eq!(*fake.channels.lock().unwrap(), ["dev"]);
+}
+
+/// A made-up license key: never a real one.
+const TEST_KEY: &str = "romevi_sk_madeupkeyforthetests";
+
+/// A portal on this machine giving `answers` (status line, body), one per connection; the thread
+/// gives back the questions it got.
+fn portal_answering(
+    answers: Vec<(&'static str, Vec<u8>)>,
+) -> (String, std::thread::JoinHandle<Vec<String>>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let thread = std::thread::spawn(move || {
+        let mut questions = Vec::new();
+        for (status, body) in answers {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut question = Vec::new();
+            let mut buffer = [0; 1024];
+            while !question.windows(4).any(|end| end == b"\r\n\r\n") {
+                let read = stream.read(&mut buffer).unwrap();
+                if read == 0 {
+                    break;
+                }
+                question.extend_from_slice(&buffer[..read]);
+            }
+            let head = format!(
+                "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(head.as_bytes()).unwrap();
+            stream.write_all(&body).unwrap();
+            questions.push(String::from_utf8(question).unwrap().to_ascii_lowercase());
+        }
+        questions
+    });
+    (origin, thread)
+}
+
+fn refusal(code: &str) -> Vec<u8> {
+    json!({"error": {"code": code, "message": "refused"}})
+        .to_string()
+        .into_bytes()
+}
+
+#[test]
+fn dev_is_asked_with_the_license_key_in_a_header_and_release_without_it() {
+    let key_header = format!("authorization: license {TEST_KEY}");
+    let (origin, questions) = portal_answering(vec![
+        ("403 Forbidden", refusal("developer_only")),
+        ("200 OK", b"[]".to_vec()),
+    ]);
+    let portal = PortalDownloads::new(&origin, Some(TEST_KEY));
+    assert_eq!(
+        portal.newest("dev", "linux").unwrap(),
+        Newest::DeveloperOnly
+    );
+    assert_eq!(portal.newest("release", "linux").unwrap(), Newest::Nothing);
+    let questions = questions.join().unwrap();
+    assert!(questions[0].starts_with("get /api/v1/downloads?channel=dev http/1.1\r\n"));
+    assert!(questions[0].contains(&key_header), "{}", questions[0]);
+    assert_eq!(
+        questions[0].matches(TEST_KEY).count(),
+        1,
+        "the key is in the header only"
+    );
+    assert!(!questions[1].contains(TEST_KEY), "{}", questions[1]);
+}
+
+#[test]
+fn a_dev_build_is_fetched_from_the_portal_with_the_key() {
+    let zip = linux_package(6);
+    let release = Release {
+        channel: "dev".into(),
+        ..release_of(6, &zip)
+    };
+    let file = format!("/api/v1/downloads/{}/file", release.id);
+    let (origin, questions) = portal_answering(vec![
+        ("200 OK", json!({ "url": file }).to_string().into_bytes()),
+        ("200 OK", zip.clone()),
+    ]);
+    let fetched = PortalDownloads::new(&origin, Some(TEST_KEY))
+        .download(&release)
+        .unwrap();
+    assert_eq!(fetched, zip);
+    for question in questions.join().unwrap() {
+        assert!(question.contains(&format!("authorization: license {TEST_KEY}")));
+    }
+}
+
+#[test]
+fn a_key_the_portal_does_not_know_is_named_without_showing_it() {
+    let (origin, questions) =
+        portal_answering(vec![("401 Unauthorized", refusal("license_invalid"))]);
+    let error = PortalDownloads::new(&origin, Some(TEST_KEY))
+        .newest("dev", "linux")
+        .unwrap_err();
+    questions.join().unwrap();
+    let error = format!("{error:#}");
+    assert!(error.contains("unknown or rotated"), "{error}");
+    assert!(!error.contains(TEST_KEY), "{error}");
+}
+
+#[test]
+fn without_a_key_or_https_dev_is_not_asked_for() {
+    // Nothing answers at these addresses: Dev is refused without a question.
+    for (origin, key) in [
+        ("https://portal.invalid", None),
+        ("http://portal.invalid", Some(TEST_KEY)),
+    ] {
+        let portal = PortalDownloads::new(origin, key);
+        assert_eq!(
+            portal.newest("dev", "linux").unwrap(),
+            Newest::DeveloperOnly,
+            "{origin}"
+        );
+    }
 }

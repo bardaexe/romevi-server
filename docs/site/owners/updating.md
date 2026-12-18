@@ -14,8 +14,12 @@ The server is published on the portal's **Downloads** page as numbered builds: B
 Build 2, Build 3, and so on. A higher number is newer. Windows and Linux get the same number;
 now and then one system's package appears a little after the other's.
 
-Server builds are published on the **release** channel, and as a container image
-(`ghcr.io/bardaexe/romevi-server`) of the same number: see [Run it in Docker](docker.md).
+New server builds come out on the **dev** channel first, for servers whose license key belongs
+to a developer (see [The Dev channel](#the-dev-channel)). A build reaches the **release** channel,
+which every other server follows, when the ROME VI team publishes it there, with the same
+number. Each build is also a container image (`ghcr.io/bardaexe/romevi-server`) tagged with its
+number and its channel, `latest` being the newest Release build: see
+[Run it in Docker](docker.md).
 
 ## Updating the server
 
@@ -44,7 +48,7 @@ Three lines in `server.cfg` say what it does with one; each is read when the ser
 | --- | --- | --- |
 | `set sv_autoupdate off` | Only say in the log that a newer build is out | yes |
 | `set sv_autoupdate on` | Download it, check it and install it at the next start | |
-| `set sv_updatechannel release` | Follow `release` or `dev` builds | `release` |
+| `set sv_updatechannel release` | Follow `release` or `dev` builds (`dev` needs a developer's license key: see [The Dev channel](#the-dev-channel)) | `release` |
 | `set sv_autoupdate_restart on` | Restart into an installed build as soon as no player is on | off |
 
 The log tells you each step under the `update` topic:
@@ -58,8 +62,10 @@ The log tells you each step under the `update` topic:
 ### What happens
 
 1. **Check.** The server asks the portal's Downloads page for the newest server build of its
-   channel for its system. It sends no license key and nothing about your server. If the
-   portal cannot be reached, it says so and tries again at the next check.
+   channel for its system. On `release` it sends no license key and nothing about your server;
+   on `dev` it sends its license key, which the portal needs to know whether the key's owner is
+   a developer (see [The Dev channel](#the-dev-channel)). If the portal cannot be reached, it
+   says so and tries again at the next check.
 2. **Download and verify.** With `sv_autoupdate on`, it downloads the package and checks it
    twice: against the size and SHA-256 the portal lists for it, and every file against the
    package's own list (`manifest.json`: each file's size and SHA-256, and the system it is
@@ -85,6 +91,32 @@ by themselves, but a player whose game is older cannot join until it is (see
 [Which games can join which servers](#which-games-can-join-which-servers)). Read a build's
 notes on the Downloads page if you want to know first: then leave `sv_autoupdate` off and
 update by hand.
+
+### The Dev channel
+
+Dev builds are the newest server builds, for developers: every new build comes out on Dev
+first, and reaches `release` later, when the ROME VI team publishes it there. They are tested
+less. A server follows them only when its license key belongs to an account with the developer
+role on the portal:
+
+```cfg
+set license_key "romevi_sk_..."
+set sv_updatechannel dev
+```
+
+With `dev`, the server sends its license key to the portal when it looks for a build (in the
+request's header, over https; never in the address, and never to the storage the package is
+downloaded from). The portal answers with the Dev builds when the key's owner is a developer.
+Otherwise it says the owner is not one, and the server writes this once in its log:
+
+```text
+14:02:12  update    sv_updatechannel dev: the owner of this server's license key is not a developer (Dev needs a license key whose owner has the developer role); following release, so this server still gets fixes
+```
+
+From then on it follows `release`, so it keeps getting fixes, and at every check it asks for
+Dev again: once the key's owner has the developer role, the log says so and the server follows
+Dev. A license key the portal does not know (rotated, or from a deleted server) is named in the
+log as such, and no build is looked for until the key is fixed.
 
 ### Going back to the build before
 
@@ -239,7 +271,7 @@ Players run a **game build** from one of two channels in the launcher:
 | Channel | For |
 | --- | --- |
 | Release | Everyone: the tested build |
-| Dev | The ROME VI team only |
+| Dev | Developers: accounts with the developer role |
 
 Game builds are numbered too ("Build 12" on the Downloads page).
 
