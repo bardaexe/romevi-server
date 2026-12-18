@@ -26,6 +26,12 @@ does:
 
 It is linked to your ROME VI account. Your chat, what you type and your voice are not part of it.
 
+**Your voice.** On servers with voice, your game sends your voice to the server you play on
+while you talk, and that server hands it on at once to the players who hear you. Nothing records
+it: not your game, not the server, not ROME VI. The game's log notes only that voice started or
+stopped and how many pieces of sound it sent and received, never your devices' names or what was
+said.
+
 **Why.** To detect and prevent cheating, including building ROME VI's future anti-cheat, which
 needs to know what real play looks like.
 

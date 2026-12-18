@@ -16,6 +16,7 @@ mod net;
 mod pages;
 pub mod platform;
 mod prompts;
+mod voice;
 mod world;
 
 // The public paths of the modules that moved into `platform`.

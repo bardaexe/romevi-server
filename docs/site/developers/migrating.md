@@ -25,6 +25,9 @@ nothing from resources: an order to write the flight recorder (for the console's
 `flightrecord`), whether a player crouches, and the game's own phone for resources (see
 [The phone](phone.md)).
 
+It also moves voice onto datagrams of the game's connection instead of a stream of its own,
+and adds the [`Voice`](voice.md) group: as many named ranges as you like, and channels.
+
 | Where | What is new | What you do |
 | --- | --- | --- |
 | [`Player`](ref:class/Player) | [`SetLook`](ref:method/Player:SetLook), [`GetLook`](ref:method/Player:GetLook), [`ClearLook`](ref:method/Player:ClearLook), [`PreviewLook`](ref:method/Player:PreviewLook), [`SetSpawnHold`](ref:method/Player:SetSpawnHold) | Nothing, unless you make looks |
@@ -32,6 +35,8 @@ nothing from resources: an order to write the flight recorder (for the console's
 | Resources | The server starts its own resource, `character`, first, unless `set character_creator off` | A resource of yours named `character` runs in its place: rename it, or keep it on purpose |
 | Console | [`look_clear`](ref:command/look_clear) | Nothing |
 | Reasons | [`'timeout'`](ref:reason/timeout): a player's game did not answer in time | Handle it where you handle `'gone'` |
+| [`Voice`](voice.md) | Ranges, channels, talking, radio and listening | Nothing, unless you use voice |
+| Console | [`set voice_radius <m>`](ref:setting/voice_radius) is also the range of every player a resource gave none | Nothing |
 | Protocol | 19 | 20. Players need a game build of protocol 20 |
 
 A game mode that spawns players at `Player.OnJoining` needs no change: its spawn waits. A

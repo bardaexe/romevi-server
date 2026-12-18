@@ -100,12 +100,15 @@ impl Session {
             Entry::Session(error) => format!("The server refused to let you in: {error}."),
         })?;
         tracing::info!("joined {server} as player {}", connection.player_id);
+        crate::voice::seated(connection.voice_lane());
         self.set_status(Status::Online {
             player: connection.player_id.get(),
         });
 
         // Telemetry, straight to the portal, while the server and the player allow it.
         let telemetry = crate::net::telemetry::start(link.clone(), counter.clone());
+        // Voice, as the player set it in the launcher and while the server hands it on.
+        let voice = crate::voice::start(link.clone(), counter.clone());
         // A server's profile prompts, shown here as the launcher shows them.
         let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
         let mut pages =
@@ -117,6 +120,8 @@ impl Session {
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
         prompts.finish();
+        crate::voice::left();
+        voice.finish();
         let lease = seat.lease.take();
         seat.give_back(lease);
         result

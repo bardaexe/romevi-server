@@ -281,3 +281,57 @@ Nui:Hook('OnCallback', {
         return name
     end,
 })
+
+-- Voice (3.38) -----------------------------------------------------------------------------
+-- How this game hears another player: muted here, or louder or quieter. Only this game changes;
+-- the server, and every other player, hear as before.
+
+local Voice = api.Group('Voice')
+
+-- The loudest a player may be made, in percent; 100 is as they come.
+local MAX_VOLUME = 200
+-- The game's voice calls (`romevi_session::datagram::voice::local`).
+local SET_MUTED, MUTED, SET_VOLUME, VOLUME = 1, 2, 3, 4
+
+local function speaker(where, player)
+    if mathtype(player) ~= 'integer' or player < 1 then
+        api.Fail("%s: argument 1 (player) must be a player's id, not %s", where, tostring(player))
+    end
+    return player
+end
+
+-- The game's answer, or nil and why not.
+local function ask(call, player, value)
+    local answer, why = P.voiceLocal(call, player, value)
+    if why ~= nil then return nil, why end
+    return answer
+end
+
+Voice:Function('SetLocalMuted', function(player, muted)
+    local where = 'Voice.SetLocalMuted'
+    local id = speaker(where, player)
+    api.Arg(where, 2, muted, 'boolean', 'muted')
+    local done = ask(SET_MUTED, id, muted)
+    if done == nil then return false, 'unsupported' end
+    return done == true
+end)
+
+Voice:Function('IsLocalMuted', function(player)
+    return ask(MUTED, speaker('Voice.IsLocalMuted', player)) == true
+end)
+
+Voice:Function('SetLocalVolume', function(player, percent)
+    local where = 'Voice.SetLocalVolume'
+    local id = speaker(where, player)
+    if mathtype(percent) ~= 'integer' or percent < 0 or percent > MAX_VOLUME then
+        api.Fail('%s: argument 2 (percent) must be a whole number from 0 to %d, not %s', where,
+            MAX_VOLUME, tostring(percent))
+    end
+    local done = ask(SET_VOLUME, id, percent)
+    if done == nil then return false, 'unsupported' end
+    return done == true
+end)
+
+Voice:Function('GetLocalVolume', function(player)
+    return ask(VOLUME, speaker('Voice.GetLocalVolume', player)) or 100
+end)

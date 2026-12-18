@@ -14,11 +14,9 @@ natives::tick
 assets::tick
 scripts::tick
 census::tick
-streets::tick
-vehicles::tick
-peds::tick
-objects::tick
+shared_entities
 others::tick
+voice
 body_poses::tick
 plates::tick
 indoors::tick

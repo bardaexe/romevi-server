@@ -1,16 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Players' state as QUIC datagrams (RFC 9221), the `MOTION` lane: a game's
+//! QUIC datagrams (RFC 9221) in three lanes. `MOTION` is players' state: a game's
 //! [`crate::state::Sync`] and the server's [`crate::state::View`] in answer, in up to
 //! [`MAX_PARTS`] parts. Players' body poses have a lane of their own, `BODY_POSE`
-//! ([`crate::body_pose::lane`]), with the same header. Events and packets use the push stream
-//! (`Connection::listen`).
+//! ([`crate::body_pose::lane`]), with the same header. `VOICE` is speech, one datagram per
+//! frame each way ([`voice`]). Events and packets use the push stream (`Connection::listen`).
 //!
 //! A datagram is an 8-byte header and its payload:
 //!
 //! ```text
-//! [0]    lane        0 = MOTION, 1 = BODY_POSE (other values are dropped)
+//! [0]    lane        0 = MOTION, 1 = BODY_POSE, 2 = VOICE (other values are dropped)
 //! [1]    flags       bit 0: an answer (server to game)
 //! [2..6] sequence    u32 little-endian, from 1, one more for each sync
 //! [6]    part
@@ -38,6 +38,8 @@ pub const MAX_DATAGRAM: usize = HEADER + CHUNK;
 pub const MOTION: u8 = 0;
 /// The lane of players' body poses ([`crate::body_pose::lane`]).
 pub const BODY_POSE: u8 = 1;
+/// The lane of speech: always one part.
+pub const VOICE: u8 = 2;
 const RESPONSE: u8 = 1;
 
 /// The shortest and longest spacing between two syncs.
@@ -69,8 +71,12 @@ pub struct Packet<'a> {
 
 impl Packet<'_> {
     fn well_formed(&self) -> bool {
-        (self.lane == MOTION || self.lane == BODY_POSE)
-            && self.sequence != 0
+        let lane = match self.lane {
+            MOTION | BODY_POSE => true,
+            VOICE => self.count == 1,
+            _ => false,
+        };
+        lane && self.sequence != 0
             && (1..=MAX_PARTS).contains(&self.count)
             && self.part < self.count
             && self.payload.len() <= CHUNK
@@ -313,7 +319,8 @@ impl Lane {
             return Ok(());
         };
         self.waiting.remove(&packet.sequence);
-        self.heard = now;
+        // A datagram another reader kept may come with an earlier arrival than the last.
+        self.heard = self.heard.max(now);
         let round_trip = now.saturating_duration_since(since);
         self.spacing = (round_trip * 2).clamp(MIN_SPACING, MAX_SPACING);
         if self.ready.len() == MAX_READY {
@@ -323,6 +330,8 @@ impl Lane {
         Ok(())
     }
 }
+
+pub mod voice;
 
 #[cfg(test)]
 mod tests {
@@ -551,6 +560,7 @@ mod tests {
         let start = Instant::now();
         let mut lane = Lane::new(start);
         assert!(lane.outgoing(BODY_POSE, b"sync", start).is_err());
+        assert!(lane.outgoing(VOICE, b"sync", start).is_err());
         assert!(lane.outgoing(MOTION, &[0; CHUNK + 1], start).is_err());
         let (first, _) = lane.outgoing(MOTION, b"sync", start).unwrap().unwrap();
         lane.sent(MOTION, first, true, start);

@@ -136,6 +136,11 @@ Car radios are shared: everyone in a car and around it hears the station its dri
 server can have a radio station of its own, a stream on the web (see
 [The server's radio station](server-cfg.md#the-servers-radio-station)).
 
+Voice now travels as datagrams on the server's UDP port, as players' movement does, so it is
+not held up behind a lost packet; and resources can give players voice ranges and channels
+([Voice](../developers/voice.md)). `set voice_radius` works as before and is the range of every
+player a resource gave none.
+
 Players need a game build made for protocol 20: a game of
 protocol 19 cannot join this server, and a protocol 20 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).

@@ -4,9 +4,13 @@
 //! Server and game end to end over QUIC: on loopback, and on an in-memory network that loses
 //! and reorders.
 use super::*;
+use crate::world::voice::Membership;
 use romevi_link::Connection;
 use romevi_quic::{Conditions, MemoryNetwork, Reason, Trust};
-use romevi_session::{Pushed, Transform};
+use romevi_session::{
+    Pushed, Transform,
+    datagram::voice::{self, Heard},
+};
 
 const WAIT: Duration = Duration::from_secs(5);
 
@@ -88,11 +92,17 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
         .synchronize_waiting(0, 2, pose(2.0), &[], WAIT)
         .unwrap();
     assert!(view.players.iter().any(|(id, _)| *id == first.player_id));
-    // Voice, on a stream of the same connection: the seat is the connection's.
-    let mut voice =
-        romevi_voice::client::Client::attach_over(first.open_stream().unwrap(), VERSION).unwrap();
-    assert_eq!(voice.player, first.player_id.get());
-    assert!(voice.exchange(None).is_ok());
+    // Voice, on the datagram lane of the same connection: the seat is the connection's.
+    let bytes = heard_after(&first, &mut second, 1, 2.0);
+    let frame = voice::relayed(&bytes).unwrap();
+    assert_eq!(
+        (frame.speaker, frame.heard, frame.speech),
+        (
+            first.player_id.get(),
+            Heard::Near { range: 30.0 },
+            &b"opus"[..]
+        )
+    );
     // A look at the server, from a connection of its own, pinned to the server's key.
     let address = server.local_addr().unwrap();
     let snapshot = romevi_link::inspect(address, Trust::Key(server.server_key()), "").unwrap();
@@ -102,6 +112,106 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
         romevi_link::discovery::exchange(address, Trust::Key(server.server_key()), "PUBLIC 1")
             .unwrap();
     assert!(answer.starts_with("SERVER 1 "), "{answer}");
+}
+
+/// What `listener` hears of `speaker`'s frame `sequence`, the listener standing `x` metres along
+/// the first axis: its game takes datagrams while it synchronizes.
+fn heard_after(speaker: &Connection, listener: &mut Connection, sequence: u32, x: f32) -> Vec<u8> {
+    speaker
+        .voice_lane()
+        .send(&voice::speak(sequence, b"opus").unwrap())
+        .unwrap();
+    let until = Instant::now() + WAIT;
+    loop {
+        listener.synchronize(0, 10 + sequence, pose(x)).unwrap();
+        if let Some(frame) = listener.voice_lane().take().pop() {
+            return frame;
+        }
+        assert!(Instant::now() < until, "no voice came");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn voice_reaches_near_players_and_channels_over_quic() {
+    let server = serve(4);
+    server.set_voice(30.0).unwrap();
+    let first = enter(&server, "first", 0.0);
+    let mut second = enter(&server, "second", 2.0);
+    let one = first.player_id.get();
+    // Near, at the server's radius; then at a range a script gave the speaker.
+    let frame = heard_after(&first, &mut second, 1, 2.0);
+    assert_eq!(
+        voice::relayed(&frame).unwrap().heard,
+        Heard::Near { range: 30.0 }
+    );
+    server.shared.voice_talk(|talk| {
+        assert!(talk.set_range("shout", 60.0));
+        assert!(talk.set_player_range(one, Some("shout")));
+    });
+    let frame = heard_after(&first, &mut second, 2, 2.0);
+    assert_eq!(
+        voice::relayed(&frame).unwrap().heard,
+        Heard::Near { range: 60.0 }
+    );
+    // Far apart, on one channel: a third game 900 m away.
+    let mut third = enter(&server, "third", 900.0);
+    let three = third.player_id.get();
+    server.shared.voice_talk(|talk| {
+        assert!(talk.join(one, "taxi", Membership::Talk));
+        assert!(talk.join(three, "taxi", Membership::Listen));
+    });
+    let frame = heard_after(&first, &mut third, 3, 900.0);
+    let frame = voice::relayed(&frame).unwrap();
+    assert_eq!((frame.speaker, frame.heard), (one, Heard::Channel));
+}
+
+/// A voice worker waiting on the lane hears a frame as it arrives, and the game's syncs still
+/// get their views while it reads the connection's datagrams.
+#[test]
+fn a_voice_worker_waiting_on_the_lane_misses_no_view() {
+    let server = serve(4);
+    server.set_voice(30.0).unwrap();
+    let first = enter(&server, "first", 0.0);
+    let mut second = enter(&server, "second", 2.0);
+    second
+        .synchronize_waiting(0, 2, pose(2.0), &[], WAIT)
+        .unwrap();
+    let lane = second.voice_lane();
+    let worker = thread::spawn(move || {
+        let until = Instant::now() + WAIT;
+        loop {
+            let heard = lane
+                .wait(Instant::now() + Duration::from_millis(100))
+                .unwrap();
+            if let Some(frame) = heard.into_iter().next() {
+                return frame;
+            }
+            assert!(Instant::now() < until, "no voice came");
+        }
+    });
+    // The game synchronizes while the worker waits: its views come all the same.
+    for sequence in 3..6 {
+        let view = second
+            .synchronize_waiting(0, sequence, pose(2.0), &[], WAIT)
+            .unwrap();
+        assert!(view.players.iter().any(|(id, _)| *id == first.player_id));
+    }
+    let speaker = first.voice_lane();
+    let mut sequence = 1;
+    while !worker.is_finished() {
+        speaker
+            .send(&voice::speak(sequence, b"opus").unwrap())
+            .unwrap();
+        sequence += 1;
+        second.synchronize(0, 10 + sequence, pose(2.0)).unwrap();
+        thread::sleep(Duration::from_millis(10));
+    }
+    let frame = worker.join().unwrap();
+    assert_eq!(
+        voice::relayed(&frame).unwrap().speaker,
+        first.player_id.get()
+    );
 }
 
 #[test]

@@ -1,0 +1,198 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use super::*;
+
+const HELD: Talk = Talk {
+    key_held: true,
+    in_front: true,
+};
+const RELEASED: Talk = Talk {
+    key_held: false,
+    in_front: true,
+};
+
+#[test]
+fn the_talk_key_survives_position_loss() {
+    let voice = Voice::new();
+    let run = voice.started("talk".into());
+    let start = Instant::now();
+    voice.set_talk(HELD, start);
+    assert_eq!(voice.status().capture, Capture::Opening);
+    assert!(voice.capturing(start).is_some());
+    voice.sending(run, 42, true);
+    for i in 0..100 {
+        voice.update_scene(Scene {
+            position: [i as f32, 0.0, 0.0],
+            ..Scene::default()
+        });
+        assert!(voice.fresh_scene(Instant::now()).is_some());
+        voice.clear_scene();
+    }
+    let status = voice.status();
+    assert!(status.held && status.transmitting && status.enabled);
+    assert_eq!(status.capture, Capture::Recording(42));
+    assert!(voice.fresh_scene(Instant::now()).is_none());
+    assert_eq!(voice.sign(start), Some(Sign::Talking));
+
+    voice.set_talk(RELEASED, start);
+    let status = voice.status();
+    assert!(!status.held && !status.transmitting);
+    assert_eq!(status.capture, Capture::Idle);
+    assert!(voice.capturing(start).is_none());
+    assert_eq!(voice.sign(start), None);
+
+    // After a stop, a late worker changes nothing.
+    voice.set_talk(HELD, start);
+    voice.stopped();
+    voice.say(run, "late".into());
+    voice.sending(run, 10, true);
+    assert_eq!(voice.status(), Status::default());
+    assert!(voice.capturing(start).is_none());
+}
+
+#[test]
+fn the_talk_lease_runs_out_exactly() {
+    let voice = Voice::new();
+    voice.started("talk".into());
+    let start = Instant::now();
+    voice.set_talk(HELD, start);
+    assert!(
+        voice
+            .capturing(start + TALK_LEASE - Duration::from_millis(1))
+            .is_some()
+    );
+    assert!(voice.capturing(start + TALK_LEASE).is_none());
+    // Not in front: closed, whatever the key.
+    voice.set_talk(
+        Talk {
+            key_held: true,
+            in_front: false,
+        },
+        start,
+    );
+    assert!(voice.capturing(start).is_none());
+}
+
+#[test]
+fn the_open_microphone_needs_its_sign() {
+    let voice = Voice::new();
+    voice.started("talk".into());
+    let start = Instant::now();
+    assert!(voice.set_settings(Settings {
+        mode: Mode::OpenMicrophone,
+        ..Settings::default()
+    }));
+    voice.set_talk(RELEASED, start);
+    assert_eq!(voice.sign(start), Some(Sign::Listening));
+    // The sign is not drawn yet: the microphone stays closed.
+    assert!(voice.capturing(start).is_none());
+    voice.set_badge_shown(true);
+    let how = voice.capturing(start).unwrap();
+    assert!(how.open_microphone && !how.key_held);
+    voice.set_badge_shown(false);
+    assert!(voice.capturing(start).is_none());
+    // Push to talk does not need the sign.
+    voice.set_settings(Settings::default());
+    voice.set_talk(HELD, start);
+    assert!(voice.capturing(start).is_some());
+}
+
+#[test]
+fn a_settings_change_raises_the_revision_once() {
+    let voice = Voice::new();
+    let (settings, first) = voice.settings();
+    assert_eq!(settings, Settings::default());
+    assert!(!voice.set_settings(Settings::default()));
+    let louder = Settings {
+        volume_percent: 150,
+        ..Settings::default()
+    };
+    assert!(voice.set_settings(louder.clone()));
+    assert!(!voice.set_settings(louder.clone()));
+    assert_eq!(voice.settings(), (louder, first + 1));
+}
+
+#[test]
+fn a_scene_goes_stale() {
+    let voice = Voice::new();
+    voice.update_scene(Scene::default());
+    let now = Instant::now();
+    assert!(voice.fresh_scene(now).is_some());
+    assert!(voice.fresh_scene(now + SCENE_FRESH).is_none());
+}
+
+#[test]
+fn speakers_are_heard_lately_for_a_while() {
+    let voice = Voice::new();
+    let start = Instant::now();
+    voice.heard(7, start);
+    voice.heard(3, start + Duration::from_millis(100));
+    assert_eq!(
+        voice.heard_recently(start + Duration::from_millis(200)),
+        [3, 7]
+    );
+    assert_eq!(voice.heard_recently(start + STILL_TALKING), [3]);
+    for id in 0..MAX_HEARD as u64 + 10 {
+        voice.heard(100 + id, start);
+    }
+    assert_eq!(voice.lock().heard.len(), MAX_HEARD);
+}
+
+#[test]
+fn counts_are_read_and_subtracted() {
+    let voice = Voice::new();
+    let before = voice.counters();
+    Counters::add(&voice.counting().sent);
+    Counters::add(&voice.counting().sent);
+    Counters::add(&voice.counting().late);
+    let since = voice.counters().since(&before);
+    assert_eq!((since.sent, since.late, since.captured), (2, 1, 0));
+    assert!(!since.is_empty());
+    assert!(voice.counters().since(&voice.counters()).is_empty());
+}
+
+#[test]
+fn levels_are_peaks() {
+    assert_eq!(level(&[0.0, 0.0]), 0);
+    assert_eq!(level(&[0.1, -0.5]), 50);
+    assert_eq!(level(&[-1.0]), 100);
+    assert_eq!(level(&[2.0, f32::NAN]), 100);
+}
+
+#[test]
+fn a_script_mutes_or_turns_a_player_up_or_down_here() {
+    let voice = Voice::new();
+    assert_eq!(voice.hearing(4), Hearing::default());
+    let quiet = Hearing {
+        muted: false,
+        volume: 30,
+    };
+    assert!(voice.set_hearing(4, quiet));
+    assert_eq!(voice.hearing(4), quiet);
+    assert!(!voice.set_hearing(
+        4,
+        Hearing {
+            muted: false,
+            volume: MAX_VOLUME + 1
+        }
+    ));
+    assert!(!voice.set_hearing(0, quiet), "no player");
+    // Back to the default: nothing is kept.
+    assert!(voice.set_hearing(4, Hearing::default()));
+    assert!(voice.hearings().is_empty());
+    for speaker in 1..=MAX_LOCAL_HEARING as u64 {
+        assert!(voice.set_hearing(speaker, quiet));
+    }
+    let one_more = MAX_LOCAL_HEARING as u64 + 1;
+    assert!(!voice.set_hearing(one_more, quiet));
+    assert!(voice.set_hearing(
+        1,
+        Hearing {
+            muted: true,
+            volume: 30
+        }
+    ));
+    voice.forget_hearing();
+    assert!(voice.hearings().is_empty());
+}

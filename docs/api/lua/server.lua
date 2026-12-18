@@ -10,7 +10,7 @@
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
----| 'invalid' # The amount is not one: negative, or not a whole number.
+---| 'invalid' # The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
 ---| 'no-account' # The player joined without a portal account, so the server keeps no money and saves no data for them.
@@ -24,7 +24,7 @@
 ---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
----| 'unsupported' # The player's game cannot show this part of the game's own interface.
+---| 'unsupported' # The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).
 
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
@@ -9001,6 +9001,353 @@ function Vehicle.OnPedLeft(fn) end
 ---@param fn fun(vehicle: Vehicle) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnDestroyed(fn) end
+
+---How far each player's voice carries, and channels whose members hear each other anywhere.
+---
+---Players hear the players near them, in their own routing bucket, as far as each speaker's voice
+---carries: the server's own radius (`set voice_radius`), or a **range** a resource set for the
+---speaker. A resource names as many ranges as it likes (`'whisper'`, `'shout'`, `'megaphone'`), each
+---a distance in metres, and gives a player one; changing a range's metres changes it for everyone
+---who has it.
+---
+---A **channel** is a radio, a phone call or a dispatch line: its members hear each other wherever
+---they are in the world, whatever their bucket, at full volume. A player is in a channel to `talk`
+---(heard whenever they speak), on the `radio` (heard only while transmitting), or to `listen` (never
+---heard on it). There is no limit on the number of ranges or channels, nor on how many channels a
+---player is in.
+---
+---The server decides everything: a player's game cannot choose its own range or channel. While the
+---server has no voice (`set voice_radius` was never set) each change answers `false, 'unsupported'`
+---and nothing is kept. Ranges and channels belong to the server, not to the resource that made
+---them: they stay when it stops. A player's range, transmitting and channels go when they leave.
+---
+---Who hears whom is also the server's: `Voice.SetMuted` stops one player's voice reaching another
+---(the server no longer sends it), and `Voice.SetVolume` makes one player louder or quieter for
+---another. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how
+---that player's own game plays another player. Players have no key or menu for any of this: a
+---player can mute someone only where a resource offers it, as a command, a menu or a page.
+---
+---**Whisper, talk and shout with a command**
+---```lua
+---Voice.SetRange('whisper', 3)
+---Voice.SetRange('shout', 40)
+---
+---Command.Register('voice', function(player, args)
+---    if not player then return end
+---    local range = args[1]
+---    if range == 'talk' then range = nil end
+---    local ok, why = Voice.SetPlayerRange(player, range)
+---    print(player.Name, ok and ('now ' .. (range or 'talks')) or why)
+---end, { params = { { name = 'range', type = 'string' } } })
+---```
+---
+---See: ref:setting/voice_radius
+---@class Voice
+Voice = {}
+
+---Whether the server has voice.
+---
+---**Say at start whether the server has voice**
+---```lua
+---if Voice.IsEnabled() then
+---    print('Voice is on')
+---else
+---    print('Voice is off: set voice_radius in server.cfg')
+---end
+---```
+---@return boolean
+function Voice.IsEnabled() end
+
+---How far a voice carries without a range of its own: the server's `voice_radius`.
+---
+---**Print how far voices carry by default**
+---```lua
+---local metres = Voice.GetDefaultRange()
+---if metres then
+---    print('Voices carry', metres, 'metres')
+---end
+---```
+---@return number? # Metres; nil when the server has no voice.
+function Voice.GetDefaultRange() end
+
+---Makes a named range, or changes how far it carries.
+---
+---**A megaphone range for police officers**
+---```lua
+---local ok, why = Voice.SetRange('megaphone', 150)
+---if ok then
+---    print('Megaphone ready')
+---else
+---    print('No megaphone:', why)
+---end
+---```
+---@param name string 1 to 64 letters, digits or signs, no spaces.
+---@param metres number 1 to 1,000.
+---@return boolean
+---@return reason? # `'unsupported'`.
+function Voice.SetRange(name, metres) end
+
+---Takes a named range away: its players carry the server's own radius again.
+---
+---**End a stage's loud range when the show is over**
+---```lua
+---Voice.SetRange('stage', 120)
+---
+---Timer.After(3600000, function()
+---    Voice.RemoveRange('stage')
+---end)
+---```
+---@param name string
+---@return boolean # False when there was no such range.
+function Voice.RemoveRange(name) end
+
+---How far a named range carries.
+---
+---**Print how far a whisper carries**
+---```lua
+---Voice.SetRange('whisper', 3)
+---local metres = Voice.GetRange('whisper')
+---print('A whisper carries', metres, 'metres')
+---```
+---@param name string
+---@return number? # Metres; nil when there is no such range.
+function Voice.GetRange(name) end
+
+---Every named range and its metres.
+---
+---**List every range**
+---```lua
+---Voice.SetRange('whisper', 3)
+---Voice.SetRange('shout', 40)
+---for name, metres in pairs(Voice.GetRanges()) do
+---    print(name, metres)
+---end
+---```
+---@return table<string, number>
+function Voice.GetRanges() end
+
+---Gives a player a named range, or with none the server's own radius.
+---
+---**Shout while holding a key**
+---```lua
+---Voice.SetRange('shout', 40)
+---
+---Key.OnPressed('E', function(player)
+---    Voice.SetPlayerRange(player, 'shout')
+---end)
+---
+---Key.OnReleased('E', function(player)
+---    Voice.SetPlayerRange(player)
+---end)
+---```
+---@param player Player|integer The player, or their id.
+---@param range? string A range's name; nil for the server's own.
+---@return boolean
+---@return reason? # Why not.
+function Voice.SetPlayerRange(player, range) end
+
+---A player's named range.
+---
+---**Tell a player how they are talking**
+---```lua
+---Command.Register('range', function(player)
+---    if not player then return end
+---    print(player.Name, 'talks at', Voice.GetPlayerRange(player) or 'the normal range')
+---end)
+---```
+---@param player Player|integer
+---@return string? # Nil when they carry the server's own radius.
+function Voice.GetPlayerRange(player) end
+
+---Whether a player is heard on the channels they are in on the `radio`, as while a radio key is held.
+---
+---**A radio key: transmit while it is held**
+---```lua
+---Player.OnSpawned(function(player)
+---    Voice.JoinChannel(player, 'city', 'radio')
+---end)
+---
+---Key.OnPressed('F5', function(player)
+---    Voice.SetTransmitting(player, true)
+---end)
+---
+---Key.OnReleased('F5', function(player)
+---    Voice.SetTransmitting(player, false)
+---end)
+---```
+---@param player Player|integer
+---@param transmitting boolean
+---@return boolean
+---@return reason? # Why not.
+function Voice.SetTransmitting(player, transmitting) end
+
+---Whether a player is transmitting on their `radio` channels.
+---
+---**Show who is on the air**
+---```lua
+---Command.Register('onair', function()
+---    for _, player in ipairs(Voice.GetChannelPlayers('city')) do
+---        if Voice.IsTransmitting(player) then
+---            print(player.Name, 'is transmitting')
+---        end
+---    end
+---end)
+---```
+---@param player Player|integer
+---@return boolean
+function Voice.IsTransmitting(player) end
+
+---Puts a player in a channel, or changes how they are in it.
+---
+---A channel exists while it has members: the first to join makes it.
+---
+---**A phone call between two players**
+---```lua
+---Command.Register('call', function(player, args)
+---    local other = args[1]
+---    if not player or not other then return end
+---    local line = 'call-' .. player.Id .. '-' .. other.Id
+---    Voice.JoinChannel(player, line)
+---    Voice.JoinChannel(other, line)
+---end, { params = { { name = 'target', type = 'player' } } })
+---```
+---@param player Player|integer
+---@param channel string 1 to 64 letters, digits or signs, no spaces.
+---@param how? 'talk'|'radio'|'listen' `'talk'` if left out.
+---@return boolean
+---@return reason? # Why not.
+function Voice.JoinChannel(player, channel, how) end
+
+---Takes a player out of a channel.
+---
+---**Hang up**
+---```lua
+---Command.Register('hangup', function(player)
+---    if not player then return end
+---    for channel in pairs(Voice.GetPlayerChannels(player)) do
+---        if channel:sub(1, 5) == 'call-' then
+---            Voice.LeaveChannel(player, channel)
+---        end
+---    end
+---end)
+---```
+---@param player Player|integer
+---@param channel string
+---@return boolean # False when they were not in it.
+function Voice.LeaveChannel(player, channel) end
+
+---The channels a player is in, and how.
+---
+---**List the channels a player is in**
+---```lua
+---Command.Register('channels', function(player)
+---    if not player then return end
+---    for channel, how in pairs(Voice.GetPlayerChannels(player)) do
+---        print(channel, how)
+---    end
+---end)
+---```
+---@param player Player|integer
+---@return table<string, string> # Each channel's name and `'talk'`, `'radio'` or `'listen'`.
+function Voice.GetPlayerChannels(player) end
+
+---The players in a channel, by id.
+---
+---**Count the officers on the police radio**
+---```lua
+---Command.Register('police', function()
+---    print(#Voice.GetChannelPlayers('police'), 'on the police radio')
+---end)
+---```
+---@param channel string
+---@return Player[]
+function Voice.GetChannelPlayers(channel) end
+
+---Whether one player hears another at all: a muted speaker's voice is not sent to the listener.
+---
+---One way only: the speaker still hears the listener. Kept until changed or one of them leaves; it
+---holds near, on every channel and while transmitting.
+---
+---**A /mute command: stop hearing another player**
+---```lua
+---Command.Register('mute', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    if not other then return end
+---    local ok, why = Voice.SetMuted(player, other, true)
+---    print(player.Name, ok and ('muted ' .. other.Name) or why)
+---end, { params = { { name = 'id', type = 'integer' } } })
+---
+---Command.Register('unmute', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    if other then Voice.SetMuted(player, other, false) end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param listener Player|integer Who no longer hears.
+---@param speaker Player|integer Who is not heard.
+---@param muted boolean
+---@return boolean
+---@return reason? # Why not.
+function Voice.SetMuted(listener, speaker, muted) end
+
+---Whether a listener is kept from hearing a speaker.
+---
+---**List whom a player muted**
+---```lua
+---Command.Register('muted', function(player)
+---    if not player then return end
+---    for _, other in ipairs(Player.All()) do
+---        if Voice.IsMuted(player, other) then
+---            print(player.Name, 'muted', other.Name)
+---        end
+---    end
+---end)
+---```
+---@param listener Player|integer
+---@param speaker Player|integer
+---@return boolean
+function Voice.IsMuted(listener, speaker) end
+
+---How loud one player hears another, in percent.
+---
+---100 is as they speak, 0 silent, 200 twice as loud. One way only, kept until changed or one of
+---them leaves. A player's own volume setting in the launcher still applies on top.
+---
+---**A /volume command: make one player louder or quieter**
+---```lua
+---Command.Register('volume', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    local percent = args[2]
+---    if not other or not percent or percent < 0 or percent > 200 then return end
+---    local ok, why = Voice.SetVolume(player, other, percent)
+---    print(player.Name, ok and ('hears ' .. other.Name .. ' at ' .. percent .. '%') or why)
+---end, { params = { { name = 'id', type = 'integer' }, { name = 'percent', type = 'integer' } } })
+---```
+---@param listener Player|integer Who hears.
+---@param speaker Player|integer Who is heard.
+---@param percent integer 0 to 200.
+---@return boolean
+---@return reason? # Why not.
+function Voice.SetVolume(listener, speaker, percent) end
+
+---How loud a listener hears a speaker, in percent.
+---
+---**Say how loud a player hears another**
+---```lua
+---Command.Register('hears', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(args[1])
+---    if other then
+---        print(player.Name, 'hears', other.Name, 'at', Voice.GetVolume(player, other) .. '%')
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param listener Player|integer
+---@param speaker Player|integer
+---@return integer # 100 unless a resource changed it.
+function Voice.GetVolume(listener, speaker) end
 
 ---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
 ---

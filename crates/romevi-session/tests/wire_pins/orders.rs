@@ -46,6 +46,7 @@ pub(crate) fn orders() -> Vec<Order> {
         ]),
         body_poses: true,
         body_pose_clips: false,
+        voice: true,
     };
     assert_eq!(features.clone().checked().unwrap(), features);
     vec![

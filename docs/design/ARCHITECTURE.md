@@ -25,14 +25,14 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
-| `romevi-voice` | Proximity voice | none |
+| `romevi-voice` | Proximity voice | `romevi-session` (the `VOICE` datagram lane) |
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
 | `romevi-nui` | The page host and what the game shares with it | `romevi-session` |
 | `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
-| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader |
+| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
 | `romevi-server` | The dedicated server | natives, session, link, quic, script, voice |
 | `romevi-api` | The reference | server, script, session, natives |
 
@@ -163,7 +163,10 @@ src/
                 places/, indoors, marks/ (blips and markers), plates (name plates)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
-  pages/        host/, compose/, files, notice, profile_prompt
+  pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
+  voice/        proximity voice in this game: run (the settings thread and the engine's life),
+                carrier (the seat's voice lane), talk (the key), scene, settings, report,
+                speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
   gameui/       mod.rs (GPL), menu, runner, interactions
   prompts/      (GPL)
@@ -176,10 +179,11 @@ src/
 | `natives` | `platform`, `game`, `world::registry` |
 | `world` | `platform`, `game`; across its features only `registry` (exception: `streets` adopts and reads `vehicles` and `peds`); `mod.rs` (the session's lists) also the steps of `combat` and `gameui` it calls in their old order |
 | `combat` | `platform`, `game`, `world::registry` (exception: the fight tells `world::others` a death and `world::peds` damage) |
-| `ingame` | `platform`, `game`, `world::registry` (exception: the mailbox answers pages through `pages::host`) |
+| `voice` | `platform` |
+| `ingame` | `platform`, `game`, `world::registry`, `voice` (its in-game calls) (exception: the mailbox answers pages through `pages::host`) |
 | `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
 | `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
-| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui` |
+| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice` |
 | `frame` | everything above |
 | `attach` | everything |
 
@@ -272,7 +276,7 @@ The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/ca
 `romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-game/src/outfit/**`,
 `romevi-client/src/prompts/**`, `romevi-client/src/gameui/mod.rs`, `romevi-client/src/game/dress.rs`,
 `romevi-game/src/guards/**`, `romevi-game/src/clock/**`,
-`romevi-game/src/pose/**`); so are data tables and generated code, each listed with a reason.
+`romevi-game/src/pose/**`, `romevi-client/src/voice/speech/**`); so are data tables and generated code, each listed with a reason.
 
 ## The checks
 

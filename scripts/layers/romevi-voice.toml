@@ -4,7 +4,7 @@
 # Layers of romevi-voice for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Crates").
 
 [crate]
-uses = []
+uses = ["romevi-session"]
 
 [known]
 crates = [

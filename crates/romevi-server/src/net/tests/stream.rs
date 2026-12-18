@@ -7,7 +7,7 @@
 use super::*;
 use romevi_link::memory::{self, Pipe};
 use romevi_session::{
-    datagram::{self, MOTION, Packet},
+    datagram::{self, MOTION, Packet, voice},
     discovery::{self, Info},
     parse_snapshot,
     state::Sync,
@@ -193,32 +193,75 @@ fn a_game_plays_over_in_memory_streams() {
 }
 
 #[test]
-fn voice_attaches_over_any_stream() {
+fn speech_needs_voice_a_seat_with_a_position_and_a_well_formed_frame() {
     let server = server();
-    server.set_voice(30.0).unwrap();
     let link = connection();
-    // No seat on the connection yet: refused.
-    let (stream, voicing) = open_raw(&server, &link);
-    assert!(matches!(
-        romevi_voice::client::Client::attach_over(stream, VERSION),
-        Err(romevi_voice::VoiceError::Authentication)
-    ));
-    voicing.join().unwrap().unwrap();
     let (mut session, side) = open(&server, &link);
     session
         .write(&format!("JOIN {VERSION} {PLAYER_ROLE} alpha -"))
         .unwrap();
     let (id, _) = joined(&session.read().unwrap());
-    let (stream, voicing) = open_raw(&server, &link);
-    let mut voice = romevi_voice::client::Client::attach_over(stream, VERSION).unwrap();
-    assert_eq!(voice.player, id);
-    // Not in the world yet: no position to hear from.
+    let member = Requester {
+        id: PlayerId::new(id),
+        connection: server.shared.lobby.lock().unwrap().seats[&PlayerId::new(id)].connection,
+    };
+    let now = Instant::now();
+    let frame = voice::speak(1, b"opus").unwrap();
+    let speech = datagram::decode(&frame).unwrap();
+    // Voice is off: refused, and scripts change nothing.
+    assert!(server.shared.voice_datagram(&member, &speech, now).is_err());
+    assert!(
+        server
+            .shared
+            .voice_talk(|talk| talk.set_range("whisper", 2.0))
+            .is_none()
+    );
+    server.set_voice(30.0).unwrap();
+    assert_eq!(
+        server
+            .shared
+            .voice_talk(|talk| talk.set_range("whisper", 2.0)),
+        Some(true)
+    );
+    // Not in the world yet: no position to speak from.
     assert!(matches!(
-        voice.exchange(None),
-        Err(romevi_voice::VoiceError::Position)
+        server.shared.voice_datagram(&member, &speech, now),
+        Err(Error::Rate)
     ));
-    drop(voice);
-    ended_quietly(voicing);
+    // A sync is not speech; nor is a frame going down.
+    let sync = datagram::encode(&Packet {
+        lane: MOTION,
+        response: false,
+        sequence: 1,
+        part: 0,
+        count: 1,
+        payload: b"sync",
+    })
+    .unwrap();
+    let down = voice::relay(&voice::Relayed {
+        speaker: id,
+        heard: voice::Heard::Channel,
+        sequence: 1,
+        volume: voice::DEFAULT_VOLUME,
+        speech: b"opus",
+    })
+    .unwrap();
+    for bytes in [sync, down] {
+        let packet = datagram::decode(&bytes).unwrap();
+        assert!(matches!(
+            server.shared.voice_datagram(&member, &packet, now),
+            Err(Error::BadFrame)
+        ));
+    }
+    // Another connection's seat: the key is wrong.
+    let stranger = Requester {
+        id: PlayerId::new(id),
+        connection: member.connection + 1,
+    };
+    assert!(matches!(
+        server.shared.voice_datagram(&stranger, &speech, now),
+        Err(Error::Key)
+    ));
     drop(session);
     ended_quietly(side);
 }

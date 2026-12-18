@@ -70,6 +70,7 @@
         - developers/streets.md
         - developers/routing-buckets.md
         - developers/blips-and-markers.md
+        - developers/voice.md
     - title: Moving over
       pages:
         - developers/porting.md

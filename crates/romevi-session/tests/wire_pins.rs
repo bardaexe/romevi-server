@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Pins of the protocol's bytes (refactor stage S0): one sample of every packet both ways, a
-//! sync and a view, in full and as deltas, a datagram, every order of the server's, and the
-//! control-frame words it formats or reads, written to
+//! sync and a view, in full and as deltas, a datagram of each lane, every order of the server's,
+//! and the control-frame words it formats or reads, written to
 //! `docs/design/refactor/pins/wire.txt` (`name<TAB>value`, one a line; binary as hex).
 //!
 //! A change here is a change of the protocol. When one is meant, write the file again and
@@ -47,6 +47,8 @@ use orders::orders;
 #[path = "wire_pins/pages.rs"]
 mod pages;
 use pages::{page_name, pages};
+#[path = "wire_pins/voice.rs"]
+mod voice;
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -745,6 +747,7 @@ fn pin_datagrams(pins: &mut Pins, sync: &[u8]) {
     assert_eq!(datagram::decode(&bytes).unwrap(), answer);
     pins.bytes("datagram.answer_part", &bytes);
     pin_body_pose(pins);
+    voice::pin_voice(pins);
 }
 
 // ---- Control frames ----

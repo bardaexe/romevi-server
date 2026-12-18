@@ -108,6 +108,8 @@ pub(crate) struct Features {
     pub systems: [bool; SYSTEMS.len()],
     pub body_poses: bool,
     pub body_pose_clips: bool,
+    /// The server hands voice on (`set voice_radius`); not a switch of its own.
+    pub voice: bool,
 }
 
 impl Default for Features {
@@ -178,6 +180,7 @@ impl Features {
             systems: SYSTEMS.map(switch),
             body_poses: switch(BODY_POSES),
             body_pose_clips: switch(BODY_POSE_CLIPS),
+            voice: false,
         }
     }
 
@@ -240,6 +243,7 @@ impl Features {
             systems: named(&SYSTEMS, &self.systems),
             body_poses: self.body_poses,
             body_pose_clips: self.body_pose_clips,
+            voice: self.voice,
         })
     }
 }

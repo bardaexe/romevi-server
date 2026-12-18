@@ -6,7 +6,10 @@
 
 use super::{Host, WorldAction};
 use crate::identity::moderation;
-use crate::resources::{api::player, entry};
+use crate::resources::{
+    api::{player, voice},
+    entry,
+};
 use romevi_script::ScriptPlayer;
 use romevi_session::order::{Order, SpawnTaken};
 use romevi_session::resource::{self, Event};
@@ -46,6 +49,7 @@ impl Host {
         for id in leaving {
             crate::resources::api::phone::lock(&self.phones).left(id);
             self.runtime.player_left(id);
+            voice::left(self.world.as_ref(), id);
             self.reports.remove(&id);
             // Before the book forgets them: what waited for their game ends as gone.
             self.looks_gone(id, true);

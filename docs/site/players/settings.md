@@ -47,6 +47,23 @@ How the launcher looks.
   with** picks Proton (recommended: it has what the game needs) or Wine. Plain Wine needs
   vkd3d-proton and DXVK installed in its prefix.
 
+## Voice
+
+How you talk and hear on servers with voice. Every change reaches a game already running within
+a second.
+
+- **Voice chat:** off means you neither talk nor hear anyone, on any server.
+- **How you talk:** **Hold a key** (push to talk, the default) or **Open microphone** (your
+  voice goes out whenever you speak, with **OPEN MIC** showing in the game).
+- **Talk key:** press **Change** and then the key or mouse button to hold (any but the left
+  button; Esc cancels). N unless you choose another.
+- **Microphone** and **Speakers:** the devices the game uses, or **Windows default**. A device
+  that is unplugged is replaced by Windows' default until it is back.
+- **Microphone volume** (50 to 150 percent) and **Voice volume** (how loud others are, 0 to 150
+  percent).
+- **Noise suppression:** takes out steady noise around you (fans, keys, hum) before your voice
+  goes out. On by default.
+
 ## Graphics, Shaders and launch, Controllers
 
 The default graphics every build uses unless you change its own, shader and launch options, and

@@ -145,6 +145,8 @@ impl Session {
         self.set_in_world(false);
         (playing.listener, playing.listened) = (None, None);
         self.reconnect(connection, seat, launcher_lost)?;
+        // Joined again, the connection is a new one, with a new voice lane.
+        crate::voice::seated(connection.voice_lane());
         playing.roster = (0, None);
         // A seat taken back starts outside the world again.
         playing.reported = None;

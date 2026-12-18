@@ -55,18 +55,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // seats), then peds (which sit in the vehicles' copies) and objects.
     // The game's own population, read from its pools.
     let population = crate::game::census::tick(&game, view.in_world, reading.as_ref());
-    // The streets first: what this game's population gave is adopted before copies are made.
-    crate::world::streets::tick(
-        &game,
-        me,
-        view.in_world,
-        &view.entities,
-        reading.as_ref(),
-        population.as_ref(),
-    );
-    crate::world::vehicles::tick(&game, me, view.in_world, &view.entities, reading.as_ref());
-    crate::world::peds::tick(&game, me, view.in_world, &view.entities);
-    crate::world::objects::tick(&game, me, view.in_world, &view.entities, reading.as_ref());
+    shared_entities(&game, &view, reading.as_ref(), population.as_ref());
     // The other players near this one as stand-ins, their bodies as their games drew them, names.
     let shown = settings::guests() && view.in_world;
     crate::world::others::tick(
@@ -80,6 +69,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
             now: Instant::now(),
         },
     );
+    voice(&view, reading.as_ref());
     crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
     crate::world::plates::tick(&game, shown, reading.as_ref(), &view.others);
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
@@ -97,4 +87,38 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::blasts::tick(&game, me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
+}
+
+/// Voice: where the listener and the other players are, for its mix, and its sign over the
+/// picture, which the open microphone needs to have been drawn lately.
+fn voice(
+    view: &crate::platform::session::FrameView,
+    reading: Option<&crate::game::local::Reading>,
+) {
+    let listener = reading.map(|reading| crate::voice::Listener {
+        position: reading.position,
+        heading: reading.heading,
+        camera: reading.camera.map(|(_, towards)| towards),
+    });
+    let sign = crate::voice::frame(view.in_world, listener.as_ref(), &view.others);
+    crate::pages::voice_badge::set(sign.map(|sign| match sign {
+        romevi_voice::state::Sign::Talking => crate::pages::voice_badge::Badge::Talking,
+        romevi_voice::state::Sign::Listening => crate::pages::voice_badge::Badge::Listening,
+    }));
+    crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
+}
+
+/// The shared entities near this player, in their order: the streets first (what this game's
+/// population gave is adopted before copies are made), then vehicles, peds and objects.
+fn shared_entities(
+    game: &Game,
+    view: &crate::platform::session::FrameView,
+    reading: Option<&crate::game::local::Reading>,
+    population: Option<&crate::game::census::Population>,
+) {
+    let me = view.me;
+    crate::world::streets::tick(game, me, view.in_world, &view.entities, reading, population);
+    crate::world::vehicles::tick(game, me, view.in_world, &view.entities, reading);
+    crate::world::peds::tick(game, me, view.in_world, &view.entities);
+    crate::world::objects::tick(game, me, view.in_world, &view.entities, reading);
 }

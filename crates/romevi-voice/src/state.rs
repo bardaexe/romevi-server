@@ -1,32 +1,124 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the game and the voice workers share: push to talk, where everyone is, and a status
-//! to show. Every call takes a short lock and returns; nothing here waits on a device or the
-//! network, so the game's own threads may call it freely.
+//! What the game and the voice workers share: the player's settings, the talk key, where
+//! everyone is, how this game hears each other player (as its resources' scripts set it), what
+//! the voice counted, and a status to show. Every call takes a short lock and
+//! returns; nothing here waits on a device or the network, so the game's own threads may call it
+//! freely.
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant},
 };
 
+use crate::stages::Capturing;
+use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
+
 /// How long a scene counts once set: after this the workers act as if there were none.
 pub const SCENE_FRESH: Duration = Duration::from_secs(2);
+/// How long one report of the talk key and the game's focus counts: a game that stops polling
+/// its input cannot leave the microphone open.
+pub const TALK_LEASE: Duration = Duration::from_millis(250);
+/// A speaker counts as talking this long after their last frame.
+pub const STILL_TALKING: Duration = Duration::from_millis(400);
+/// Both volumes' default: as captured and as sent.
+pub const DEFAULT_PERCENT: u16 = 100;
 
 /// The highest level a status shows: a frame at full scale.
 const FULL_LEVEL: u8 = 100;
-/// The magnitude of the loudest 16-bit sample (`i16::MIN`'s), the level's full scale.
-const SAMPLE_FULL_SCALE: u32 = 32_768;
+/// The most speakers remembered as heard lately; one more pushes out the one heard longest ago.
+const MAX_HEARD: usize = 64;
+/// The most other players this game keeps a muting or a volume for; past it a new one is
+/// refused.
+pub const MAX_LOCAL_HEARING: usize = 1024;
+
+/// How this game hears one other player, as its resources' scripts set it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hearing {
+    /// Not played at all.
+    pub muted: bool,
+    /// How loud, in percent (0 to 200).
+    pub volume: u8,
+}
+
+impl Default for Hearing {
+    fn default() -> Self {
+        Self {
+            muted: false,
+            volume: DEFAULT_VOLUME,
+        }
+    }
+}
 
 /// Where the listener is and where the voices are, as the game sees it now.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scene {
     /// The listener's position, in metres.
     pub position: [f32; 3],
-    /// The listener's heading, in radians.
-    pub heading: f32,
+    /// The way the listener faces in the horizontal plane (x, y), unit length; `[0, 0]` when
+    /// unknown, and every voice is then heard in the middle.
+    pub facing: [f32; 2],
     /// Each speaker the game can place, by player id.
     pub speakers: HashMap<u64, [f32; 3]>,
+}
+
+/// How the player talks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    /// Only while the talk key is held.
+    #[default]
+    PushToTalk,
+    /// Whenever the player speaks, while the game shows that the microphone listens.
+    OpenMicrophone,
+}
+
+/// A device the player chose: its system id and its name, as the launcher listed them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Choice {
+    pub id: String,
+    pub name: String,
+}
+
+/// The player's voice settings.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Settings {
+    pub mode: Mode,
+    /// The microphone's volume, in percent.
+    pub microphone_percent: u16,
+    /// Other players' voices' volume, in percent.
+    pub volume_percent: u16,
+    /// Background noise is taken out of the player's speech.
+    pub noise_suppression: bool,
+    /// The microphone; none: Windows' default.
+    pub input: Option<Choice>,
+    /// The speakers; none: Windows' default.
+    pub output: Option<Choice>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            mode: Mode::PushToTalk,
+            microphone_percent: DEFAULT_PERCENT,
+            volume_percent: DEFAULT_PERCENT,
+            noise_suppression: true,
+            input: None,
+            output: None,
+        }
+    }
+}
+
+/// What the game's input says, each time it polls.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Talk {
+    /// The talk key is down for the game (not for a page, not before the game was in front).
+    pub key_held: bool,
+    /// The game is in front and its own menu is not open.
+    pub in_front: bool,
 }
 
 /// What the microphone is doing.
@@ -40,6 +132,15 @@ pub enum Capture {
     Unavailable,
 }
 
+/// The sign the game shows over its picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sign {
+    /// Speech goes out now.
+    Talking,
+    /// The open microphone listens.
+    Listening,
+}
+
 /// A snapshot for the game to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
@@ -47,7 +148,7 @@ pub struct Status {
     pub enabled: bool,
     /// The player's speech is going out now.
     pub transmitting: bool,
-    /// Push to talk is held.
+    /// The talk key is held.
     pub held: bool,
     pub capture: Capture,
     /// A line for the player.
@@ -66,10 +167,97 @@ impl Default for Status {
     }
 }
 
+/// What the voice counted since it was made; each only grows.
+#[derive(Default)]
+pub struct Counters {
+    pub(crate) captured: AtomicU64,
+    pub(crate) sent: AtomicU64,
+    pub(crate) send_failed: AtomicU64,
+    pub(crate) received: AtomicU64,
+    pub(crate) unreadable: AtomicU64,
+    pub(crate) late: AtomicU64,
+    pub(crate) concealed: AtomicU64,
+    pub(crate) speakers_heard: AtomicU64,
+}
+
+/// [`Counters`] read at once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counted {
+    /// Frames the microphone gave.
+    pub captured: u64,
+    /// Frames of speech sent.
+    pub sent: u64,
+    /// Frames that could not be sent.
+    pub send_failed: u64,
+    /// Frames of others received.
+    pub received: u64,
+    /// Datagrams that were not voice frames, or not ones that could be decoded.
+    pub unreadable: u64,
+    /// Frames of others that came too late, or after a newer one.
+    pub late: u64,
+    /// Frames of others that were lost and filled in.
+    pub concealed: u64,
+    /// Speakers heard for the first time in a while.
+    pub speakers_heard: u64,
+}
+
+impl Counted {
+    /// What was counted since `earlier`.
+    pub fn since(&self, earlier: &Counted) -> Counted {
+        Counted {
+            captured: self.captured.saturating_sub(earlier.captured),
+            sent: self.sent.saturating_sub(earlier.sent),
+            send_failed: self.send_failed.saturating_sub(earlier.send_failed),
+            received: self.received.saturating_sub(earlier.received),
+            unreadable: self.unreadable.saturating_sub(earlier.unreadable),
+            late: self.late.saturating_sub(earlier.late),
+            concealed: self.concealed.saturating_sub(earlier.concealed),
+            speakers_heard: self.speakers_heard.saturating_sub(earlier.speakers_heard),
+        }
+    }
+
+    /// Whether nothing was counted.
+    pub fn is_empty(&self) -> bool {
+        *self == Counted::default()
+    }
+}
+
+impl Counters {
+    pub(crate) fn add(counter: &AtomicU64) {
+        counter.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub(crate) fn read(&self) -> Counted {
+        let get = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
+        Counted {
+            captured: get(&self.captured),
+            sent: get(&self.sent),
+            send_failed: get(&self.send_failed),
+            received: get(&self.received),
+            unreadable: get(&self.unreadable),
+            late: get(&self.late),
+            concealed: get(&self.concealed),
+            speakers_heard: get(&self.speakers_heard),
+        }
+    }
+}
+
 #[derive(Default)]
 struct Inner {
     status: Status,
     scene: Option<(Instant, Arc<Scene>)>,
+    settings: Settings,
+    /// Rises with each change of the settings.
+    revision: u64,
+    talk: Talk,
+    /// When the game last said how the talk key and its focus are; none since voice started.
+    renewed: Option<Instant>,
+    /// The game drew the voice's sign lately.
+    badge_shown: bool,
+    /// When each speaker was last heard.
+    heard: HashMap<u64, Instant>,
+    /// How this game hears other players, where a script changed it.
+    hearing: HashMap<u64, Hearing>,
     /// Counts starts and stops, so a worker still winding down after a stop cannot change
     /// what the next run shows.
     run: u64,
@@ -79,6 +267,7 @@ struct Inner {
 #[derive(Default)]
 pub struct Voice {
     inner: Mutex<Inner>,
+    counters: Counters,
 }
 
 impl Voice {
@@ -90,19 +279,43 @@ impl Voice {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Push to talk pressed or released. A press opens the microphone (if voice runs); a
-    /// release stops sending at once.
-    pub fn set_push_to_talk(&self, held: bool) {
+    /// The talk key and the game's focus, as the game's input poll says at `now`. Each report
+    /// counts for [`TALK_LEASE`]. Letting go of the key stops sending at once.
+    pub fn set_talk(&self, talk: Talk, now: Instant) {
         let mut inner = self.lock();
+        inner.renewed = Some(now);
         let status = &mut inner.status;
-        if held && !status.held && status.enabled {
+        if talk.key_held && !status.held && status.enabled {
             status.capture = Capture::Opening;
         }
-        if !held {
+        if !talk.key_held && status.held {
             status.transmitting = false;
             status.capture = Capture::Idle;
         }
-        status.held = held;
+        status.held = talk.key_held;
+        inner.talk = talk;
+    }
+
+    /// Whether the game drew the voice's sign lately: the open microphone listens only then.
+    pub fn set_badge_shown(&self, shown: bool) {
+        self.lock().badge_shown = shown;
+    }
+
+    /// The player's settings. True when they changed (the revision rises).
+    pub fn set_settings(&self, settings: Settings) -> bool {
+        let mut inner = self.lock();
+        if inner.settings == settings {
+            return false;
+        }
+        inner.settings = settings;
+        inner.revision = inner.revision.wrapping_add(1);
+        true
+    }
+
+    /// The player's settings, and their revision.
+    pub fn settings(&self) -> (Settings, u64) {
+        let inner = self.lock();
+        (inner.settings.clone(), inner.revision)
     }
 
     /// Where everyone is now.
@@ -110,7 +323,7 @@ impl Voice {
         self.lock().scene = Some((Instant::now(), Arc::new(scene)));
     }
 
-    /// The game no longer knows where the listener is. Push to talk is left alone: losing the
+    /// The game no longer knows where the listener is. The talk key is left alone: losing the
     /// position must not let go of a held microphone.
     pub fn clear_scene(&self) {
         self.lock().scene = None;
@@ -120,6 +333,95 @@ impl Voice {
         self.lock().status.clone()
     }
 
+    /// What the voice counted since it was made.
+    pub fn counters(&self) -> Counted {
+        self.counters.read()
+    }
+
+    pub(crate) fn counting(&self) -> &Counters {
+        &self.counters
+    }
+
+    /// The sign to show at `now`: talking while speech goes out, listening while the open
+    /// microphone may send; none otherwise.
+    pub fn sign(&self, now: Instant) -> Option<Sign> {
+        let inner = self.lock();
+        if !inner.status.enabled {
+            return None;
+        }
+        if inner.status.transmitting {
+            return Some(Sign::Talking);
+        }
+        let open = inner.settings.mode == Mode::OpenMicrophone;
+        (open && inner.talk.in_front && leased(&inner, now)).then_some(Sign::Listening)
+    }
+
+    /// How this game hears `speaker`.
+    pub fn hearing(&self, speaker: u64) -> Hearing {
+        self.lock()
+            .hearing
+            .get(&speaker)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Changes how this game hears `speaker`. False when the volume is out of bounds, the
+    /// speaker is no player, or [`MAX_LOCAL_HEARING`] players are kept already.
+    pub fn set_hearing(&self, speaker: u64, hearing: Hearing) -> bool {
+        if speaker == 0 || hearing.volume > MAX_VOLUME {
+            return false;
+        }
+        let mut inner = self.lock();
+        if hearing == Hearing::default() {
+            inner.hearing.remove(&speaker);
+            return true;
+        }
+        if inner.hearing.len() >= MAX_LOCAL_HEARING && !inner.hearing.contains_key(&speaker) {
+            return false;
+        }
+        inner.hearing.insert(speaker, hearing);
+        true
+    }
+
+    /// Every player this game hears otherwise than by default.
+    pub(crate) fn hearings(&self) -> HashMap<u64, Hearing> {
+        self.lock().hearing.clone()
+    }
+
+    /// The game left its server: how it heard that server's players goes.
+    pub fn forget_hearing(&self) {
+        self.lock().hearing.clear();
+    }
+
+    /// The speakers with a frame within [`STILL_TALKING`] of `now`.
+    pub fn heard_recently(&self, now: Instant) -> Vec<u64> {
+        let inner = self.lock();
+        let mut ids: Vec<u64> = inner
+            .heard
+            .iter()
+            .filter(|(_, at)| now.saturating_duration_since(**at) < STILL_TALKING)
+            .map(|(id, _)| *id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// A frame of `speaker` was played at `now`.
+    pub(crate) fn heard(&self, speaker: u64, now: Instant) {
+        let mut inner = self.lock();
+        if inner.heard.len() >= MAX_HEARD && !inner.heard.contains_key(&speaker) {
+            let oldest = inner
+                .heard
+                .iter()
+                .min_by_key(|(_, at)| **at)
+                .map(|(id, _)| *id);
+            if let Some(oldest) = oldest {
+                inner.heard.remove(&oldest);
+            }
+        }
+        inner.heard.insert(speaker, now);
+    }
+
     /// The scene, if it was set less than [`SCENE_FRESH`] before `now`.
     pub(crate) fn fresh_scene(&self, now: Instant) -> Option<Arc<Scene>> {
         let inner = self.lock();
@@ -127,33 +429,43 @@ impl Voice {
         (now.saturating_duration_since(*at) < SCENE_FRESH).then(|| Arc::clone(scene))
     }
 
-    /// Push to talk is held and voice runs: the microphone should be open.
-    pub(crate) fn wants_capture(&self) -> bool {
+    /// How the microphone should capture at `now`; none while it should be closed: voice is
+    /// off, the game is not in front, its input went quiet, or neither the key is held nor the
+    /// open microphone listens with its sign shown.
+    pub(crate) fn capturing(&self, now: Instant) -> Option<Capturing> {
         let inner = self.lock();
-        inner.status.enabled && inner.status.held
+        let talk = inner.talk;
+        let open = inner.settings.mode == Mode::OpenMicrophone && inner.badge_shown;
+        let wanted =
+            inner.status.enabled && talk.in_front && leased(&inner, now) && (talk.key_held || open);
+        wanted.then(|| Capturing {
+            key_held: talk.key_held,
+            open_microphone: open,
+            noise_suppression: inner.settings.noise_suppression,
+            microphone_percent: inner.settings.microphone_percent,
+        })
     }
 
-    pub(crate) fn is_held(&self) -> bool {
-        self.lock().status.held
-    }
-
-    /// A frame was captured at peak `level`: if push to talk is still held and voice runs, it
-    /// shows as recording and transmitting, and the frame may go out.
-    pub(crate) fn captured(&self, run: u64, level: u8) -> bool {
+    /// One captured frame at peak `level`: whether speech `went` out with it.
+    pub(crate) fn sending(&self, run: u64, level: u8, went: bool) {
         let mut inner = self.lock();
-        if inner.run != run {
-            return false;
+        if inner.run != run || !inner.status.enabled {
+            return;
         }
-        let status = &mut inner.status;
-        if !(status.enabled && status.held) {
-            return false;
-        }
-        status.capture = Capture::Recording(level.min(FULL_LEVEL));
-        status.transmitting = true;
-        true
+        inner.status.capture = Capture::Recording(level.min(FULL_LEVEL));
+        inner.status.transmitting = went;
     }
 
-    /// The microphone failed: nothing goes out until push to talk is pressed again.
+    /// The microphone closed: nothing goes out.
+    pub(crate) fn idle(&self, run: u64) {
+        let mut inner = self.lock();
+        if inner.run == run && inner.status.capture != Capture::Unavailable {
+            inner.status.capture = Capture::Idle;
+            inner.status.transmitting = false;
+        }
+    }
+
+    /// The microphone failed: nothing goes out until the talk key is pressed again.
     pub(crate) fn capture_failed(&self, run: u64, message: String) {
         let mut inner = self.lock();
         if inner.run == run {
@@ -184,73 +496,27 @@ impl Voice {
         let mut inner = self.lock();
         inner.run = inner.run.wrapping_add(1);
         inner.scene = None;
+        inner.heard.clear();
         inner.status = Status::default();
     }
 }
 
-/// The peak level of a frame of samples, 0 to 100.
-pub(crate) fn level(samples: &[i16]) -> u8 {
+/// Whether the game's last report of its input still counts at `now`.
+fn leased(inner: &Inner, now: Instant) -> bool {
+    inner
+        .renewed
+        .is_some_and(|at| now.saturating_duration_since(at) < TALK_LEASE)
+}
+
+/// The peak level of a frame of samples in −1 to 1, 0 to 100.
+pub(crate) fn level(samples: &[f32]) -> u8 {
     let peak = samples
         .iter()
-        .map(|s| u32::from(s.unsigned_abs()))
-        .max()
-        .unwrap_or(0);
-    (peak * u32::from(FULL_LEVEL) / SAMPLE_FULL_SCALE).min(u32::from(FULL_LEVEL)) as u8
+        .filter(|sample| sample.is_finite())
+        .fold(0.0f32, |peak, sample| peak.max(sample.abs()));
+    (peak.min(1.0) * f32::from(FULL_LEVEL)) as u8
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn push_to_talk_survives_position_loss() {
-        let voice = Voice::new();
-        let run = voice.started("talk".into());
-        voice.set_push_to_talk(true);
-        assert_eq!(voice.status().capture, Capture::Opening);
-        assert!(voice.captured(run, 42));
-        for i in 0..100 {
-            voice.update_scene(Scene {
-                position: [i as f32, 0.0, 0.0],
-                ..Scene::default()
-            });
-            assert!(voice.fresh_scene(Instant::now()).is_some());
-            voice.clear_scene();
-        }
-        let status = voice.status();
-        assert!(status.held && status.transmitting && status.enabled);
-        assert_eq!(status.capture, Capture::Recording(42));
-        assert!(voice.fresh_scene(Instant::now()).is_none());
-
-        voice.set_push_to_talk(false);
-        let status = voice.status();
-        assert!(!status.held && !status.transmitting);
-        assert_eq!(status.capture, Capture::Idle);
-        // A frame captured after the release does not go out.
-        assert!(!voice.captured(run, 10));
-
-        // After a stop, a late worker changes nothing.
-        voice.set_push_to_talk(true);
-        voice.stopped();
-        voice.say(run, "late".into());
-        assert!(!voice.captured(run, 10));
-        assert_eq!(voice.status(), Status::default());
-    }
-
-    #[test]
-    fn a_scene_goes_stale() {
-        let voice = Voice::new();
-        voice.update_scene(Scene::default());
-        let now = Instant::now();
-        assert!(voice.fresh_scene(now).is_some());
-        assert!(voice.fresh_scene(now + SCENE_FRESH).is_none());
-    }
-
-    #[test]
-    fn levels_are_peaks() {
-        assert_eq!(level(&[0, 0]), 0);
-        assert_eq!(level(&[100, -16384]), 50);
-        assert_eq!(level(&[i16::MIN]), 100);
-        assert_eq!(level(&[i16::MAX]), 99);
-    }
-}
+#[path = "state_tests.rs"]
+mod tests;
