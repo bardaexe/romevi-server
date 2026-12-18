@@ -68,11 +68,10 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::vehicles::tick(&game, me, view.in_world, entities, reading.as_ref());
     crate::world::peds::tick(&game, me, view.in_world, entities);
     crate::world::objects::tick(&game, me, view.in_world, entities, reading.as_ref());
-    // The other players near this one, as stand-ins.
-    let shown = settings::guests() && view.in_world;
+    // The other players near this one as stand-ins, then their bodies as their games drew them.
     crate::world::others::tick(
         &game,
-        shown,
+        settings::guests() && view.in_world,
         &view.others,
         &crate::world::others::Seen {
             population: population.as_ref(),
@@ -81,7 +80,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
             now: Instant::now(),
         },
     );
-    // Their bodies as their own games drew them, and this player's for theirs.
     crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.

@@ -72,15 +72,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
             settings::GAME_PHONE
         );
     }
-    // The game hooks only when the switch says so; without them the game runs unpatched.
-    if settings::switch(settings::GAME_HOOKS) {
-        crate::combat::hits::install(image);
-    }
-    // The body pose hooks, unless the switch says no: they pass through until a server shares
-    // poses.
-    if settings::switch(settings::BODY_POSE_HOOKS) {
-        install_body_poses(image);
-    }
+    // The game hooks and the body pose hooks, each only when its switch says so.
+    install_hooks(image);
     // Started last, after every patch is placed and before the game's first frame.
     load_natives();
     tracing::info!(
@@ -89,6 +82,17 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         image.size
     );
     Ok(())
+}
+
+/// The game hooks only when the switch says so (without them the game runs unpatched), and the
+/// body pose hooks unless their switch says no: they pass through until a server shares poses.
+fn install_hooks(image: &Image) {
+    if settings::switch(settings::GAME_HOOKS) {
+        crate::combat::hits::install(image);
+    }
+    if settings::switch(settings::BODY_POSE_HOOKS) {
+        install_body_poses(image);
+    }
 }
 
 /// The body pose hooks placed, and what the runtime refused told.
