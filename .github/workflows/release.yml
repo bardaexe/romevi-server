@@ -6,7 +6,8 @@ name: Server release
 # on Release by running the workflow by hand with the channel `release` (the same commit keeps
 # its Dev number).
 # (scripts/next-build.py). Each platform publishes on its own: a build can have only the
-# system that succeeded, or the one chosen when the workflow is run by hand. Patch notes are written from the commits by Claude.
+# system that succeeded, or the one chosen when the workflow is run by hand. Patch notes come from the commit
+# messages.
 # The same build also goes out as a container image (deploy/server.Dockerfile) to
 # ghcr.io/bardaexe/romevi-server, tagged with its number, its channel, `latest` (the release
 # channel) and its commit. The programs carry their build number (ROMEVI_SERVER_BUILD), which
@@ -79,14 +80,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # Claude sign-in by Workload Identity Federation, for the patch notes
-    env:
-      # The Claude Console's GitHub Actions workload (Workload Identity Federation): not
-      # secret. Rule romevi-release-notes: pushes to main of the three release repos, inference only.
-      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01B24RJWnibYFfsgpW9s9aDQ
-      ANTHROPIC_ORGANIZATION_ID: 5c548ca2-8e7a-4c0b-84da-0ecea960732f
-      ANTHROPIC_WORKSPACE_ID: wrkspc_019mtZAxcoDU9AgN2SyJv7cd
-      ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ github.workspace }}/../gha-jwt
     outputs:
       version: ${{ steps.pick.outputs.version }}
       channel: ${{ steps.pick.outputs.channel }}
@@ -123,17 +116,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      # GitHub's identity token for this run, traded for a short-lived Claude token by the SDK.
-      - name: Sign in to Claude
-        if: steps.pick.outputs.publish == 'true' && env.ANTHROPIC_FEDERATION_RULE_ID != ''
-        run: |
-          curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
-      # Claude Haiku 5.5 writes the notes from every commit; without a sign-in they are the
-      # commit list.
+      # The notes are the ones each commit's message carries (AGENTS.md, Patch notes).
       - name: Write the patch notes
         run: |
-          pip install --quiet anthropic
           python scripts/release-notes.py "ROME VI server" "build ${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v7

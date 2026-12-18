@@ -123,6 +123,31 @@ python scripts/pins.py --check
   publishes a server release (`.github/workflows/release.yml`). If the owner wants a push that
   must not release, the commit message carries `[skip ci]`.
 
+## Patch notes
+
+Players and server owners read the patch notes of every release, and the notes come from the
+commit messages (`scripts/release-notes.py` gathers them). Every commit's message ends, before
+its trailers, with its own notes:
+
+```
+Patch notes:
+- Fixed: Other players' grenades, launchers and stun guns no longer show bullets.
+- Under the hood: The server package keeps a resource's empty folders.
+```
+
+- One line per change, each starting with its group: **New** (something players or server
+  owners could not do before), **Improved** (something that works better), **Fixed** (something
+  that was broken) or **Under the hood** (build, tests, tooling, code cleanup and other internal
+  work).
+- Plain English for players and server owners: what changed for them, not how. No file or
+  function names, commit hashes, links or internal code names. Each line is a full sentence.
+- Cover every change, however small or internal: internal work goes under Under the hood. A
+  commit without notes is listed by its subject under Under the hood, so write them.
+- `Patch notes: none` only on a commit that changes nothing a release ships, such as one that
+  only starts or skips a CI run. Commits that change no file are left out on their own.
+- Commits that make one change together may carry the same line: a release lists it once. A
+  merge commit carries no notes: the commits it brings in do.
+
 ## For AI agents
 
 - Read the files you change and the tests beside them first. Search for every caller before you
