@@ -267,6 +267,7 @@ fn simulate_or_follow(
         }
     } else {
         copy.generation = shared.generation;
+        super::flight::observe(game, vehicle, shared);
         place(game, vehicle, &shared.body);
         if shared.body.flags & status::DESTROYED != 0 && !copy.wrecked {
             copy.wrecked = true;

@@ -6,8 +6,9 @@
 //! The server builds an [`Order`] wherever a rule decides one; the game matches on it. Each
 //! variant carries a body of its own (`bodies`), the same fields both sides read. An order
 //! travels on the push stream as the packet `ToClient::Order` (`{"t":"order","order":"spawn",
-//! ...}`: its name and its body's fields). The game's one answer, that it carried out a spawn, is
-//! the packet `ToServer::Spawned` ([`Spawned`]).
+//! ...}`: its name and its body's fields). The game's answers are packets of their own: that it
+//! carried out a spawn, `ToServer::Spawned` ([`Spawned`]); that it made a look,
+//! `ToServer::LookMade`.
 //!
 //! What the server tells the resources' hooks is no order: those stay the server's own events.
 
@@ -16,9 +17,10 @@ mod bodies;
 mod tests;
 
 pub use bodies::{
-    Appearances, Armour, BlastRefused, Cause, Claim, Damage, Explosion, Fire, GiveWeapon, Pickup,
-    Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport,
+    Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, Pickup, Projectile, Proposal,
+    Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned, StreetAnswer, Streets,
+    Teleport,
 };
 
 use crate::features::Features;
@@ -73,6 +75,22 @@ pub enum Order {
     StreetAnswer(StreetAnswer),
     /// How the streets' own the game asked about look.
     Appearances(Appearances),
+    /// Write the flight recorder now.
+    FlightRecord(FlightRecord),
+    /// What the player's phone shows of the resources ([`crate::phone::Setup`]).
+    Phone(crate::phone::Setup),
+    /// A picture for the phone ([`crate::phone::Picture`]), before the setup that names it.
+    PhonePicture(crate::phone::Picture),
+    /// Become this person (protocol 20), and answer with the token.
+    Look(Become),
+    /// A person only this player sees, or none.
+    LookPreview(LookPreview),
+    /// What players are drawn as: all of them when the push stream opens, one when it changes.
+    Looks(Looks),
+    /// A player's ped plays a resource's animation, or stops it.
+    Animation(Animation),
+    /// An entity set of one of the game's interiors is on or off.
+    InteriorSet(InteriorSet),
 }
 
 /// [`Order::World`]'s name.
@@ -117,9 +135,25 @@ pub const STREETS: &str = "streets";
 pub const STREET_ANSWER: &str = "streetAnswer";
 /// [`Order::Appearances`]'s name.
 pub const APPEARANCES: &str = "appearances";
+/// [`Order::FlightRecord`]'s name.
+pub const FLIGHT_RECORD: &str = "flightRecord";
+/// [`Order::Phone`]'s name.
+pub const PHONE: &str = "phone";
+/// [`Order::PhonePicture`]'s name.
+pub const PHONE_PICTURE: &str = "phonePicture";
+/// [`Order::Look`]'s name.
+pub const LOOK: &str = "look";
+/// [`Order::LookPreview`]'s name.
+pub const LOOK_PREVIEW: &str = "lookPreview";
+/// [`Order::Looks`]'s name.
+pub const LOOKS: &str = "looks";
+/// [`Order::Animation`]'s name.
+pub const ANIMATION: &str = "animation";
+/// [`Order::InteriorSet`]'s name.
+pub const INTERIOR_SET: &str = "interiorSet";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 21] = [
+pub const NAMES: [&str; 29] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -141,6 +175,14 @@ pub const NAMES: [&str; 21] = [
     STREETS,
     STREET_ANSWER,
     APPEARANCES,
+    FLIGHT_RECORD,
+    PHONE,
+    PHONE_PICTURE,
+    LOOK,
+    LOOK_PREVIEW,
+    LOOKS,
+    ANIMATION,
+    INTERIOR_SET,
 ];
 
 impl Order {
@@ -168,6 +210,14 @@ impl Order {
             Self::Streets(_) => STREETS,
             Self::StreetAnswer(_) => STREET_ANSWER,
             Self::Appearances(_) => APPEARANCES,
+            Self::FlightRecord(_) => FLIGHT_RECORD,
+            Self::Phone(_) => PHONE,
+            Self::PhonePicture(_) => PHONE_PICTURE,
+            Self::Look(_) => LOOK,
+            Self::LookPreview(_) => LOOK_PREVIEW,
+            Self::Looks(_) => LOOKS,
+            Self::Animation(_) => ANIMATION,
+            Self::InteriorSet(_) => INTERIOR_SET,
         }
     }
 }

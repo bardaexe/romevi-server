@@ -75,9 +75,13 @@ impl Level {
 }
 
 /// The topics lines are filed under, with what they cover.
-pub const TOPICS: [(&str, &str); 11] = [
+pub const TOPICS: [(&str, &str); 12] = [
     ("server", "starting, stopping, the address and slots"),
     ("portal", "the license, heartbeats, assets"),
+    (
+        "update",
+        "newer server builds: found, downloaded, put in place",
+    ),
     ("player", "joins, leaves, sign-ins"),
     ("admin", "kicks, bans and who may run admin commands"),
     ("resource", "resources starting, stopping and failing"),
@@ -263,6 +267,7 @@ fn topic_color(topic: &str) -> &'static str {
     match topic {
         "server" => "\x1b[38;5;213m",
         "portal" => "\x1b[38;5;141m",
+        "update" => "\x1b[38;5;150m",
         "player" => "\x1b[38;5;79m",
         "admin" => "\x1b[38;5;209m",
         "resource" => "\x1b[38;5;75m",

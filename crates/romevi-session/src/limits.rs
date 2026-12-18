@@ -34,6 +34,11 @@ pub const MODE: &str = "free-roam";
 /// keeps the field; there is no other role.
 pub const PLAYER_ROLE: &str = "guest";
 
+/// The most pieces of one look ([`crate::look::Look`]): a whole person (head, eyes, teeth, body
+/// skin, hair, clothes, make-up) is well under it, and 128 players' looks at this size still
+/// fit one packet many times over.
+pub const MAX_LOOK_PIECES: usize = 64;
+
 /// The most raw bytes one frame may be followed by: a blob chunk or a packet.
 pub const MAX_DATA: usize = if nui::BLOB_CHUNK > packet::MAX_PACKET {
     nui::BLOB_CHUNK

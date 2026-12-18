@@ -250,6 +250,12 @@ fn packets_round_trip_in_both_directions() {
             choice: None,
         },
         ToServer::UiSupport(crate::gameui::Support::ALL),
+        ToServer::AssetsState(crate::assets::state::Report {
+            state: crate::assets::state::State::Downloading,
+            bytes: 312,
+            total: 840,
+            failure: None,
+        }),
     ] {
         assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
     }

@@ -5539,6 +5539,7 @@ dependencies = [
 name = "romevi-game"
 version = "0.1.0"
 dependencies = [
+ "png",
  "romevi-abi",
  "thiserror 2.0.21",
  "tracing",
@@ -5548,9 +5549,12 @@ dependencies = [
 name = "romevi-link"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "romevi-quic",
  "romevi-session",
+ "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5639,6 +5643,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
+ "blake3",
  "chacha20poly1305",
  "chrono",
  "clap",
@@ -5657,6 +5662,7 @@ dependencies = [
  "romevi-script",
  "romevi-session",
  "romevi-voice",
+ "roxmltree",
  "rusqlite",
  "serde",
  "serde_json",

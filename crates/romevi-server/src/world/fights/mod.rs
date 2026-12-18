@@ -36,6 +36,8 @@ pub(crate) mod weapons;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod variant_tests;
 
 pub(crate) use history::History;
 pub(crate) use orders::{PLAYER_DAMAGED, died, part};

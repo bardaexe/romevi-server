@@ -1,0 +1,63 @@
+# Examples of the entries map.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script, written as the examples brief says (section 10 of the
+# scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Map"]]
+title = "Say how many props the resource's maps placed"
+lua = '''
+for _, name in ipairs(Map.List()) do
+    print(name .. ': ' .. #Map.GetObjects(name) .. ' objects')
+end
+'''
+
+[["ref:function/Map.Load"]]
+title = "Put the garage back with a command"
+lua = '''
+Command.Register('garage_on', function()
+    local count = Map.Load('garage')
+    return 'The garage is back: ' .. count .. ' props'
+end, { restricted = true })
+'''
+
+[["ref:function/Map.Unload"]]
+title = "Clear the garage with a command"
+lua = '''
+Command.Register('garage_off', function()
+    if Map.Unload('garage') then
+        return 'The garage is gone'
+    end
+    return 'The garage was not loaded'
+end, { restricted = true })
+'''
+
+[["ref:function/Map.IsLoaded"]]
+title = "Check whether a map is in the world"
+lua = '''
+for _, name in ipairs(Map.List()) do
+    if Map.IsLoaded(name) then
+        print(name .. ' is loaded')
+    end
+end
+'''
+
+[["ref:function/Map.List"]]
+title = "List the resource's maps"
+lua = '''
+for _, name in ipairs(Map.List()) do
+    print('map: ' .. name)
+end
+'''
+
+[["ref:function/Map.GetObjects"]]
+title = "Unfreeze every prop of the resource's maps"
+lua = '''
+for _, name in ipairs(Map.List()) do
+    for _, object in ipairs(Map.GetObjects(name)) do
+        object:SetFrozen(false)
+    end
+end
+'''

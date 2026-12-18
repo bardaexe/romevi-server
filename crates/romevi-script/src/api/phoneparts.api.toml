@@ -1,0 +1,393 @@
+[[class]]
+name = "PhoneContacts"
+kind = "class"
+sides = ["server"]
+summary = "The server's Contacts on one player's phone: `player.Phone.Contacts`."
+description = """
+With contacts, a Contacts app of the server's takes the stock app's place: the game's own list
+screen with the first contact, then every contact a page of 11 at a time (`More` turns the page).
+A contact with actions opens them (`Call`, `Message` or the resource's own) when chosen. It is a
+list of names: the stock Contacts screen, with portraits, is not used yet. `Phone.OnContactSelected`
+and `Phone.OnContactAction` hear the player; nothing else happens by itself (a call is the
+resource's to start). At most 64 contacts.
+"""
+see = ["ref:hook/Phone.OnContactAction", "ref:setting/phone_contacts"]
+
+[[class.method]]
+name = "Set"
+summary = "Replaces every contact; an empty list gives the stock app's place back."
+description = "Raises when a contact is not what it should be."
+params = [
+  { name = "contacts", type = "PhoneContact[]" },
+  { name = "title", type = "string", optional = true, doc = "The app's name, at most 32 bytes (`Contacts` if never given)." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "Get"
+summary = "Copies of the contacts, in order."
+returns = [{ type = "PhoneContact[]" }]
+
+[[class.method]]
+name = "Add"
+summary = "Adds a contact at the end, or replaces the one with its id."
+params = [{ name = "contact", type = "PhoneContact" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "Remove"
+summary = "Removes the contact with this id."
+params = [{ name = "id", type = "string" }]
+returns = [{ type = "boolean", doc = "False when there was none." }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "Clear"
+summary = "Removes every contact: the stock app's place is given back (a call stays)."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "SetTitle"
+summary = "The name of the server's Contacts app."
+params = [{ name = "title", type = "string", doc = "1 to 32 bytes." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class]]
+name = "PhoneCalls"
+kind = "class"
+sides = ["server"]
+summary = "The server's calls on one player's phone: `player.Phone.Call`."
+description = """
+A call is shown in the server's Contacts app (in place of the stock one) on the game's own list
+screen: the name, the status and `Hang up`; a call coming in shows `Answer` and `Decline` and a
+dot on the tile. One call at a time: a new one ends the one before. The voice between players is
+the voice chat's, which the resource connects in `Phone.OnCallAnswered`. The stock call screen is
+not used yet, and the phone does not open by itself: the player opens Contacts.
+"""
+see = ["ref:hook/Phone.OnCallEnded"]
+
+[[class.method]]
+name = "Start"
+summary = "A call the player makes, shown at once."
+params = [{ name = "options", type = "PhoneCallOptions" }]
+returns = [{ type = "PhoneCall?" }, { type = "reason?" }]
+reasons = ["gone", "limit"]
+
+[[class.method]]
+name = "Ring"
+summary = "A call coming in: the player answers or declines it in Contacts."
+params = [{ name = "options", type = "PhoneCallOptions" }]
+returns = [{ type = "PhoneCall?" }, { type = "reason?" }]
+reasons = ["gone", "limit"]
+
+[[class.method]]
+name = "Get"
+summary = "The call on this phone, if this resource made it."
+returns = [{ type = "PhoneCall?" }]
+
+[[class]]
+name = "PhoneCall"
+kind = "class"
+sides = ["server"]
+summary = "One call on a player's phone."
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.property]]
+name = "Player"
+type = "Player?"
+summary = "Whose phone it is on; nil once they left."
+
+[[class.method]]
+name = "SetStatus"
+summary = "The line under the name: `Connected`, a time, anything."
+params = [{ name = "status", type = "string", doc = "1 to 120 bytes." }]
+returns = [{ type = "boolean", doc = "False when the call is over." }]
+
+[[class.method]]
+name = "End"
+summary = "Ends the call: `Phone.OnCallEnded` hears `'server'`."
+returns = [{ type = "boolean", doc = "False when it was over already." }]
+
+[[class]]
+name = "PhoneMessages"
+kind = "class"
+sides = ["server"]
+summary = "The server's Messages on one player's phone: `player.Phone.Messages`."
+description = """
+With threads, a Messages app of the server's takes the stock app's place, on the game's own list
+screen: the threads (a number for the unread), a thread's last messages, and the replies the
+resource offers (choices, not typing). At most 16 threads, 32 messages kept a thread (200 bytes
+each, a row shows the first 120) and 8 replies. A message from the other side counts as unread
+until the player opens its thread.
+"""
+see = ["ref:hook/Phone.OnMessageReply"]
+
+[[class.method]]
+name = "SetThreads"
+summary = "Replaces the threads; a thread kept by its id keeps its messages. An empty list gives the stock app's place back."
+params = [
+  { name = "threads", type = "PhoneThread[]" },
+  { name = "title", type = "string", optional = true, doc = "The app's name, at most 32 bytes." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "SetThread"
+summary = "Replaces a thread's messages, oldest first, and its replies when given."
+params = [
+  { name = "id", type = "string" },
+  { name = "messages", type = "PhoneMessage[]" },
+  { name = "replies", type = "string[]", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "Push"
+summary = "A new message at the end of a thread; one from `'them'` puts a dot on the tile."
+params = [
+  { name = "id", type = "string" },
+  { name = "message", type = "PhoneMessage" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "SetReplies"
+summary = "The replies the player may choose in a thread; an empty list for none."
+params = [
+  { name = "id", type = "string" },
+  { name = "replies", type = "string[]" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "Clear"
+summary = "Removes every thread: the stock app's place is given back."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class]]
+name = "PhoneNews"
+kind = "class"
+sides = ["server"]
+summary = "The server's News on one player's phone: `player.Phone.News`."
+description = """
+With articles, a News app of the server's takes the stock app's place, on the game's own list
+screen: the headlines, and an article's byline and first 120 bytes of text. At most 32 articles.
+"""
+see = ["ref:hook/Phone.OnNewsOpened"]
+
+[[class.method]]
+name = "Set"
+summary = "Replaces the articles; an empty list gives the stock app's place back."
+params = [
+  { name = "articles", type = "PhoneArticle[]" },
+  { name = "title", type = "string", optional = true, doc = "The app's name, at most 32 bytes." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "Clear"
+summary = "Removes every article: the stock app's place is given back."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class]]
+name = "PhoneGallery"
+kind = "class"
+sides = ["server"]
+summary = "The server's Gallery on one player's phone: `player.Phone.Gallery`."
+description = """
+With albums, a Gallery of the server's takes the stock app's place, on the game's own gallery
+screen: up to 3 albums of up to 19 pictures, by the names `phone:SetPicture` gave them.
+"""
+see = ["ref:hook/Phone.OnGalleryPictureSelected", "ref:method/PlayerPhone:SetPicture"]
+
+[[class.method]]
+name = "SetAlbums"
+summary = "Replaces the albums; an empty list gives the stock app's place back."
+params = [
+  { name = "albums", type = "PhoneGalleryAlbum[]" },
+  { name = "title", type = "string", optional = true, doc = "The app's name, at most 32 bytes." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "Clear"
+summary = "Removes every album: the player's own Gallery again."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class]]
+name = "PhoneCamera"
+kind = "class"
+sides = ["server"]
+summary = "The phone's camera on one player's phone: `player.Phone.Camera`."
+description = "For every player at once, the server's `phone_camera` setting turns the camera's key off."
+see = ["ref:setting/phone_camera"]
+
+[[class.method]]
+name = "SetAllowed"
+summary = "False greys the camera's tile out: it opens nothing."
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsAllowed"
+summary = "Whether the camera's tile is not greyed out by a resource."
+returns = [{ type = "boolean" }]
+
+[[extend]]
+class = "Phone"
+
+[[extend.hook]]
+name = "OnContactSelected"
+summary = "A player chose one of the server's contacts."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "id", type = "string", doc = "The contact's id." },
+]
+
+[[extend.hook]]
+name = "OnContactAction"
+summary = "A player chose an action of one of the server's contacts: `'call'`, `'message'` or a resource's own."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "id", type = "string", doc = "The contact's id." },
+  { name = "action", type = "string" },
+]
+
+[[extend.hook]]
+name = "OnCallAnswered"
+summary = "A player answered a call this resource rang."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "call", type = "PhoneCall" },
+]
+
+[[extend.hook]]
+name = "OnCallEnded"
+summary = "A call this resource made ended: `'player'` hung up or declined, `'server'` ended it or started another."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "call", type = "PhoneCall" },
+  { name = "by", type = "'player'|'server'" },
+]
+
+[[extend.hook]]
+name = "OnThreadOpened"
+summary = "A player opened one of the server's message threads."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "id", type = "string", doc = "The thread's id." },
+]
+
+[[extend.hook]]
+name = "OnMessageReply"
+summary = "A player chose a reply in one of the server's threads."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "id", type = "string", doc = "The thread's id." },
+  { name = "index", type = "integer", doc = "Which reply, from 1." },
+  { name = "text", type = "string", doc = "The reply, as the server gave it." },
+]
+
+[[extend.hook]]
+name = "OnNewsOpened"
+summary = "A player opened one of the server's articles."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "id", type = "string", doc = "The article's id." },
+]
+
+[[extend.hook]]
+name = "OnGalleryPictureSelected"
+summary = "A player chose a picture in the server's Gallery."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "album", type = "string", doc = "The album's id." },
+  { name = "index", type = "integer", doc = "Which picture of the album, from 1." },
+]
+
+[[shape]]
+name = "PhoneContact"
+summary = "One contact of `player.Phone.Contacts`."
+fields = [
+  { name = "id", type = "string", doc = "The resource's id for it, 1 to 64 bytes." },
+  { name = "name", type = "string", doc = "1 to 120 bytes." },
+  { name = "actions", type = "(string|PhoneAction)[]", optional = true, doc = "Up to 8: `'call'` (shown `Call`), `'message'` (`Message`), any other word as it is, or an id with a label." },
+]
+
+[[shape]]
+name = "PhoneAction"
+summary = "An action of a contact, with its own label."
+fields = [
+  { name = "id", type = "string", doc = "What `Phone.OnContactAction` hears, 1 to 64 bytes." },
+  { name = "label", type = "string", doc = "What the row says, 1 to 120 bytes." },
+]
+
+[[shape]]
+name = "PhoneCallOptions"
+summary = "What `calls:Start` and `calls:Ring` take."
+fields = [
+  { name = "name", type = "string", doc = "Who is on the other side, 1 to 120 bytes." },
+  { name = "status", type = "string", optional = true, doc = "`Calling` or `Incoming call` if left out." },
+]
+
+[[shape]]
+name = "PhoneThread"
+summary = "One thread of `player.Phone.Messages`."
+fields = [
+  { name = "id", type = "string", doc = "1 to 64 bytes." },
+  { name = "title", type = "string", doc = "Who it is with, 1 to 120 bytes." },
+  { name = "unread", type = "integer", optional = true, doc = "Messages not read yet." },
+]
+
+[[shape]]
+name = "PhoneMessage"
+summary = "One message of a thread."
+fields = [
+  { name = "from", type = "'me'|'them'" },
+  { name = "text", type = "string", doc = "1 to 200 bytes." },
+]
+
+[[shape]]
+name = "PhoneArticle"
+summary = "One article of `player.Phone.News`."
+fields = [
+  { name = "id", type = "string", doc = "1 to 64 bytes." },
+  { name = "headline", type = "string", doc = "1 to 120 bytes." },
+  { name = "byline", type = "string", optional = true, doc = "Who wrote it, at most 120 bytes." },
+  { name = "text", type = "string", optional = true, doc = "At most 200 bytes." },
+]
+
+[[shape]]
+name = "PhoneGalleryAlbum"
+summary = "One album of `player.Phone.Gallery`."
+fields = [
+  { name = "id", type = "string", doc = "1 to 64 bytes." },
+  { name = "title", type = "string", doc = "1 to 120 bytes." },
+  { name = "pictures", type = "string[]", optional = true, doc = "Up to 19 pictures' names." },
+]

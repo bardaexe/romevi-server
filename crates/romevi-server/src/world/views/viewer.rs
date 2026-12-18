@@ -49,6 +49,8 @@ pub(crate) struct Viewer {
     pub(super) entities: BTreeSet<EntityId>,
     /// How many views each changed entity waited for room.
     pub(super) waited: BTreeMap<EntityId, u32>,
+    /// The bytes of the last view's header and players: the rest were its entities.
+    pub(super) players_bytes: usize,
 }
 
 impl Viewer {
@@ -134,6 +136,7 @@ impl Viewer {
         // The players' part is encoded once: its length is the room it leaves the entities,
         // which are then written after it.
         let mut bytes = view.encode_players(base.as_ref());
+        self.players_bytes = bytes.len();
         let room = datagram::CHUNK
             .saturating_sub(bytes.len())
             .max(MIN_ENTITY_ROOM);
@@ -286,6 +289,11 @@ impl Viewer {
     /// The entities in this viewer's range now.
     pub(crate) fn entities_in_range(&self) -> &BTreeSet<EntityId> {
         &self.entities
+    }
+
+    /// Of the last view's bytes, how many were its header and its players' entries.
+    pub(crate) fn players_bytes(&self) -> usize {
+        self.players_bytes
     }
 }
 

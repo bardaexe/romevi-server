@@ -1,18 +1,47 @@
 ---
-title: Moving to protocol 19
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocol 19, and what stays the same.
+title: Moving to protocol 20
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19 and 20, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 19
+# Moving to protocol 20
 
-This build of ROME VI speaks protocol 19. It changes how the server and the game talk, three
-console commands, and the reference that tools read. **Your Lua and your manifests do not
-change.**
+This build of ROME VI speaks protocol 20. **Your Lua and your manifests do not change.**
 
-## What changed
+## What protocol 20 adds
+
+Players' own characters. Five methods of [`Player`](ref:class/Player) make a player a person of
+their own and hold their spawn for a screen; the server carries a character screen of its own,
+on by default. See [Characters](characters.md).
+
+It also adds the game systems: the phone, the wheels, the police and the rest, switches in
+`server.cfg` that a resource may change for one player
+([`player:SetGameSystem`](ref:method/Player:SetGameSystem)).
+
+It also adds what the server and the games say to each other for a few things that need
+nothing from resources: an order to write the flight recorder (for the console's
+`flightrecord`), whether a player crouches, and the game's own phone for resources (see
+[The phone](phone.md)).
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Player`](ref:class/Player) | [`SetLook`](ref:method/Player:SetLook), [`GetLook`](ref:method/Player:GetLook), [`ClearLook`](ref:method/Player:ClearLook), [`PreviewLook`](ref:method/Player:PreviewLook), [`SetSpawnHold`](ref:method/Player:SetSpawnHold) | Nothing, unless you make looks |
+| Spawning | A new player's spawn waits while the built-in character screen is shown; a returning player's, while their look is made (up to 20 seconds) | Nothing: `player:Spawn` goes out when they are ready |
+| Resources | The server starts its own resource, `character`, first, unless `set character_creator off` | A resource of yours named `character` runs in its place: rename it, or keep it on purpose |
+| Console | [`look_clear`](ref:command/look_clear) | Nothing |
+| Reasons | [`'timeout'`](ref:reason/timeout): a player's game did not answer in time | Handle it where you handle `'gone'` |
+| Protocol | 19 | 20. Players need a game build of protocol 20 |
+
+A game mode that spawns players at `Player.OnJoining` needs no change: its spawn waits. A
+resource that changes players' models with natives in an in-game function fights the look the
+server keeps: use `player:SetLook` instead.
+
+## What protocol 19 changed
+
+Protocol 19 changed how the server and the game talk, three console commands, and the reference
+that tools read.
 
 | Where | Before | Now | What you do |
 | --- | --- | --- | --- |
@@ -65,7 +94,7 @@ add_ace resource.my-admin command.set allow
 The reference (`romevi-api.json`, what the docs site, the editor extension and the MCP server
 read) changed with the protocol:
 
-- **`schema_version` is 3**, and `protocol` is 19. A tool that checks the schema accepts 3.
+- **`schema_version` is 3**, and `protocol` is 20 (19 in the build before). A tool that checks the schema accepts 3.
   Update the ROME VI extension for VS Code: an older one reads schema 2 only.
 - **No events.** The `events` list, `counts.events` and the id kind `event` (`ref:event/...`)
   are gone. Scripts hear the server through hooks only: each class's `hooks`

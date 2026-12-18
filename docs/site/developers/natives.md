@@ -240,6 +240,12 @@ errors you may see:
   parameter and your resource. The game keeps the memory a 32-bit number could reach empty, so a
   number cannot be aimed at memory.
 - **Pointers.** Where a native takes a pointer, give `Native.Out(kind)`. Never a number.
+- **Time never runs slow.** [`SET_TIME_SCALE`](ref:native/SET_TIME_SCALE) with a value below
+  `1.0` is refused, with an error naming the native, the value and your resource: every player
+  shares one world, and slow motion in one game would slow the cars and people that game runs for
+  everyone. `1.0` and above are given to the game as usual. The game's own slow motion (its menus,
+  the focus ability, slow motion at death) stays off too while a player is on a server, and the
+  pause menu and the map do not pause the world.
 
 ## Trust
 

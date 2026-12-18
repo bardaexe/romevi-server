@@ -15,11 +15,15 @@
 ---| 'locked' # It is locked.
 ---| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
 ---| 'not-enough' # They have less money than it takes; nothing was taken.
+---| 'not-png' # The bytes are not a PNG picture.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
 ---| 'not-yours' # Another resource made it, and only that one may change it.
+---| 'off' # The `phone` game system is off for this player (`set phone off`, or `player:SetGameSystem('phone', false)`).
 ---| 'refused' # A handler of a hook that asks refused it.
 ---| 'taken' # Someone or something already has it: a seat, a name.
+---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
+---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface.
 
 ---How `ped:PlayAnimation` plays a clip.
@@ -115,6 +119,16 @@
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
 
+---A person: a model and the pieces of its own wardrobe put on it.
+---@class Look
+---@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
+---@field pieces? (string|integer)[] Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0.
+
+---What a player's game made of a look.
+---@class LookResult
+---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
+---@field missing integer[] The pieces the game refused; the person is made without them.
+
 ---One item of a menu.
 ---@class MenuItem
 ---@field id string|integer Unique in the menu.
@@ -183,6 +197,74 @@
 ---@field health number The health left.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
+
+---An action of a contact, with its own label.
+---@class PhoneAction
+---@field id string What `Phone.OnContactAction` hears, 1 to 64 bytes.
+---@field label string What the row says, 1 to 120 bytes.
+
+---One album of `app:ShowGallery`.
+---@class PhoneAlbum
+---@field title string At most 120 bytes.
+---@field pictures? string[] Up to 19 pictures' names.
+
+---What `phone:AddApp` takes.
+---@class PhoneAppOptions
+---@field label string The word under its tile, 1 to 32 bytes.
+---@field icon? string A stock app's icon, or a picture's name.
+---@field badge? boolean The dot of something new.
+
+---One article of `player.Phone.News`.
+---@class PhoneArticle
+---@field id string 1 to 64 bytes.
+---@field headline string 1 to 120 bytes.
+---@field byline? string Who wrote it, at most 120 bytes.
+---@field text? string At most 200 bytes.
+
+---What `calls:Start` and `calls:Ring` take.
+---@class PhoneCallOptions
+---@field name string Who is on the other side, 1 to 120 bytes.
+---@field status? string `Calling` or `Incoming call` if left out.
+
+---One contact of `player.Phone.Contacts`.
+---@class PhoneContact
+---@field id string The resource's id for it, 1 to 64 bytes.
+---@field name string 1 to 120 bytes.
+---@field actions? (string|PhoneAction)[] Up to 8: `'call'` (shown `Call`), `'message'` (`Message`), any other word as it is, or an id with a label.
+
+---One album of `player.Phone.Gallery`.
+---@class PhoneGalleryAlbum
+---@field id string 1 to 64 bytes.
+---@field title string 1 to 120 bytes.
+---@field pictures? string[] Up to 19 pictures' names.
+
+---One message of a thread.
+---@class PhoneMessage
+---@field from 'me'|'them'
+---@field text string 1 to 200 bytes.
+
+---What `app:ShowRows` takes. Every text is at most 120 bytes.
+---@class PhoneRows
+---@field rows string[] Two or three rows.
+---@field title? string The app's label if left out.
+---@field subtitle? string
+---@field section? string The title above the third row.
+---@field list? string[] Up to 11 rows of the list page the second row opens.
+
+---One thread of `player.Phone.Messages`.
+---@class PhoneThread
+---@field id string 1 to 64 bytes.
+---@field title string Who it is with, 1 to 120 bytes.
+---@field unread? integer Messages not read yet.
+
+---What `player:PlayAnimation` takes.
+---@class PlayerAnimationOptions
+---@field loop? boolean Repeat until stopped. False if left out.
+---@field duration? integer 1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out.
+---@field rate? number How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out.
+---@field startPhase? number Where in the clip it starts, 0 to 1. 0 if left out.
+---@field flags? integer The game's own animation flags, as they are. 0 if left out.
+---@field aiFlags? integer The game's animation task flags, as they are. 0 if left out.
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
@@ -253,6 +335,168 @@
 ---@field weapon integer The weapon's 32-bit hash.
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
+
+---What the running resources stream to players' games, and where each player's game is with it.
+---
+---A resource streams the game's own file formats by keeping them in its `stream/` folder (texture
+---dictionaries `.ztd`, models `.zdr`, archetypes `.ztyp` and more) or listing them in `data_files`.
+---Players' games download them by hash, check them, and give the game what this build supports.
+---A streamed model is spawned by its name like a stock one: `Object.Create('garage_shelf', ...)`.
+---
+---The custom assets guide on the docs site says, kind by kind, what works today.
+---
+---**Spawn a streamed prop once the player's game has it**
+---```lua
+---Assets.OnReady(function(player)
+---    if Assets.Has('garage_shelf') then
+---        Object.Create('garage_shelf', player:GetPosition())
+---    end
+---end)
+---```
+---@class Assets
+Assets = {}
+
+---Whether a running resource streams an asset of that name.
+---
+---The name is the file's name without its extension (`garage_shelf` for `garage_shelf.zdr`), any
+---case; for a data file, the game name it stands in for (`as`).
+---
+---**Check that a streamed model is there before using it**
+---```lua
+---Command.Register('shelf', function(player)
+---    if not player then
+---        return
+---    end
+---    if not Assets.Has('garage_shelf') then
+---        print('No running resource streams garage_shelf')
+---        return
+---    end
+---    Object.Create('garage_shelf', player:GetPosition())
+---end)
+---```
+---@param name string 1 to 128 bytes.
+---@return boolean
+function Assets.Has(name) end
+
+---What a running resource streams under that name: its resource, kind, size, hash and whether it replaces a stock asset.
+---
+---**Print where a streamed file comes from**
+---```lua
+---Command.Register('assetinfo', function(player)
+---    local info = Assets.Info('garage_shelf')
+---    if info then
+---        print(info.resource, info.kind, info.size, info.replace)
+---    end
+---end)
+---```
+---@param name string 1 to 128 bytes.
+---@return table? # `{ resource, kind, size, hash, replace }`, or nil when nothing of that name is streamed.
+function Assets.Info(name) end
+
+---The names the running resources stream, of one kind or of all.
+---
+---Kinds: `texture`, `model`, `bounds`, `archetypes`, `map`, `animation`, `metadata`, `kit` and
+---`data` (the files `data_files` lists, by their game name). Sorted, each name once.
+---
+---**Print every streamed model**
+---```lua
+---Command.Register('models', function(player)
+---    for _, name in ipairs(Assets.List('model')) do
+---        print(name)
+---    end
+---end)
+---```
+---@param kind? string One kind; all when left out.
+---@return string[]
+function Assets.List(kind) end
+
+---Where a player's game is with the running resources' assets.
+---
+---`ready`: every asset this build can use is live in their game (also when no resource streams
+---any). `downloading`: it is fetching or giving files to the game. `restart`: some apply only after
+---the player restarts the game (a stock asset that was already loaded). `refused`: their game will
+---not use the assets (`Assets.OnFailed` says why). `unknown`: their game has not said yet; it says
+---again whenever the running resources' assets change.
+---
+---**Tell a player where their download is**
+---```lua
+---Command.Register('assets', function(player)
+---    if not player then
+---        return
+---    end
+---    print(player.Name, Assets.GetState(player))
+---end)
+---```
+---@param player Player|integer
+---@return string
+function Assets.GetState(player) end
+
+---Whether every asset of every running resource is live in a player's game.
+---
+---**Wait with a spawn until the player's game has the assets**
+---```lua
+---Command.Register('garage', function(player)
+---    if not player then
+---        return
+---    end
+---    if Assets.IsReady(player) then
+---        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+---    else
+---        print('Still downloading for', player.Name)
+---    end
+---end)
+---```
+---@param player Player|integer
+---@return boolean
+function Assets.IsReady(player) end
+
+---How many bytes a player's game has of the running resources' assets.
+---
+---**Print how far a player's download is**
+---```lua
+---Command.Register('progress', function(player)
+---    if not player then
+---        return
+---    end
+---    local progress = Assets.GetProgress(player)
+---    print(player.Name, progress.bytes, 'of', progress.total, 'bytes')
+---end)
+---```
+---@param player Player|integer
+---@return table # `{ bytes, total }`; both 0 before their game has said.
+function Assets.GetProgress(player) end
+
+---A player's game says every asset it can use is live.
+---
+---Said again after the running resources' assets change and the game has caught up. A resource may
+---keep a player somewhere quiet until then: their game does not show an entity whose model it does
+---not have yet.
+---
+---**Greet a player once their game has every asset**
+---```lua
+---Assets.OnReady(function(player)
+---    print(player.Name, 'has every streamed asset')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Assets.OnReady(fn) end
+
+---A player's game refused the assets or could not finish them.
+---
+---Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the
+---format), `hash` (a file did not match what the server listed), `disk` (their disk is full or not
+---writable), `build` (their game build is not the one the loader knows; nothing is given to it).
+---
+---**Log why a player's game did not take the assets**
+---```lua
+---Assets.OnFailed(function(player, reason)
+---    print(player.Name, 'could not use the assets:', reason)
+---end)
+---```
+---@param fn fun(player: Player, reason: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Assets.OnFailed(fn) end
 
 ---A routing bucket: a separate copy of the world.
 ---
@@ -1985,6 +2229,97 @@ function Interaction.All() end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Interaction.OnUsed(fn) end
 
+---One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing.
+---
+---An entity set is a group of props an interior shows or hides as one: a shop's shelves full or
+---empty, a room furnished or bare. `interior:SetEntitySet` turns one on or off for every player:
+---the server keeps it, every game in the world applies it when the interior is loaded there, and a
+---game whose player enters the world later gets it too. When the resource stops, each set it
+---changed goes back the other way.
+---
+---The interior is the one at the place given, as each game finds it; a place outside every
+---interior changes nothing. New interiors cannot be added in this version of the game; a room of
+---props placed with `Map` or `Object.Create` stands in for one.
+---
+---**Furnish an interior for everyone (placeholder names)**
+---```lua
+---local shop = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---shop:SetEntitySet('your_shelves_full', true)
+---shop:SetEntitySet('your_shelves_empty', false)
+---```
+---@class Interior
+---@field Position Vector3 The place it was named by.
+local Interior_methods = {}
+
+---Turns an entity set on or off for every player.
+---
+---At most 1024 sets for all resources together; one more is refused with `'limit'`.
+---
+---**Switch a set with a command (placeholder names)**
+---```lua
+---local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---
+---Command.Register('party', function(_, args)
+---    local on = args[1] == 'on'
+---    local ok, why = club:SetEntitySet('your_party_lights', on)
+---    if not ok then return 'Not now: ' .. why end
+---    return on and 'Party on' or 'Party off'
+---end, { restricted = true })
+---```
+---@param set string|integer The set's name in the game, or its 32-bit hash.
+---@param on boolean
+---@return boolean
+---@return reason?
+function Interior_methods:SetEntitySet(set, on) end
+
+---Whether a resource turned this set on: false when one turned it off or none changed it.
+---
+---**Say whether a set is on (placeholder names)**
+---```lua
+---local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---club:SetEntitySet('your_party_lights', true)
+---print(club:IsEntitySetOn('your_party_lights'))
+---```
+---@param set string|integer The set's name in the game, or its 32-bit hash.
+---@return boolean
+function Interior_methods:IsEntitySetOn(set) end
+
+---One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing.
+---@class romevi.class.Interior
+Interior = {}
+
+---Whether a value is an `Interior`.
+---
+---**Check a value before using it as an interior**
+---```lua
+---local function describe(value)
+---    if Interior.Is(value) then
+---        return 'the interior at ' .. tostring(value.Position)
+---    end
+---    return tostring(value)
+---end
+---
+---print(describe(Interior.At(Vector3(-990.0, -2700.0, 20.0))))
+---```
+---@param value any Anything.
+---@return boolean
+function Interior.Is(value) end
+
+---The interior at this place.
+---
+---**Name an interior by the place a player stands**
+---```lua
+---Command.Register('here', function(player)
+---    local position = player and player:GetPosition()
+---    if not position then return end
+---    local interior = Interior.At(position)
+---    return 'Interior at ' .. tostring(interior.Position)
+---end, { restricted = true })
+---```
+---@param position Vector3|Vector4|table A place inside it, within 30000 m of the map's centre.
+---@return Interior
+function Interior.At(position) end
+
 ---Values as JSON text, and back.
 ---
 ---**Turn a table into JSON text and back**
@@ -2078,6 +2413,105 @@ function Key.OnPressed(key, fn) end
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Key.OnReleased(key, fn) end
+
+---Placements from the resource's map files: props the server puts in the world for every player.
+---
+---A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and
+---nothing else runs in it (no API, no globals):
+---
+---```lua
+----- maps/garage.lua
+---return {
+---    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },
+---    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },
+---}
+---```
+---
+---Each placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or
+---`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's
+---game simulates it and it stays exactly there). Every placement becomes an `Object` of this
+---resource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists
+---load before the resource's scripts run; their objects go when the resource stops, or with
+---`Map.Unload`. A map file has at most 1024 placements.
+---
+---**Say how many props the resource's maps placed**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    print(name .. ': ' .. #Map.GetObjects(name) .. ' objects')
+---end
+---```
+---@class Map
+Map = {}
+
+---Load one of the manifest's maps again (after `Map.Unload`): the number of objects it has.
+---
+---A map that is loaded already is not loaded twice. Raises when a placement is not valid or the
+---resource reaches its entity limit; then none of the map's objects stay.
+---
+---**Put the garage back with a command**
+---```lua
+---Command.Register('garage_on', function()
+---    local count = Map.Load('garage')
+---    return 'The garage is back: ' .. count .. ' props'
+---end, { restricted = true })
+---```
+---@param name string The map file's path in the manifest (`maps/garage.lua`), or its name without `.lua` (`garage`).
+---@return integer
+function Map.Load(name) end
+
+---Remove a map's objects; false when it was not loaded.
+---
+---**Clear the garage with a command**
+---```lua
+---Command.Register('garage_off', function()
+---    if Map.Unload('garage') then
+---        return 'The garage is gone'
+---    end
+---    return 'The garage was not loaded'
+---end, { restricted = true })
+---```
+---@param name string The map file's path or name.
+---@return boolean
+function Map.Unload(name) end
+
+---Whether a map's objects are in the world.
+---
+---**Check whether a map is in the world**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    if Map.IsLoaded(name) then
+---        print(name .. ' is loaded')
+---    end
+---end
+---```
+---@param name string The map file's path or name.
+---@return boolean
+function Map.IsLoaded(name) end
+
+---The map files the manifest lists, in its order.
+---
+---**List the resource's maps**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    print('map: ' .. name)
+---end
+---```
+---@return string[]
+function Map.List() end
+
+---The objects of a loaded map that are still there; an empty list when it is not loaded.
+---
+---**Unfreeze every prop of the resource's maps**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    for _, object in ipairs(Map.GetObjects(name)) do
+---        object:SetFrozen(false)
+---    end
+---end
+---```
+---@param name string The map file's path or name.
+---@return Object[]
+function Map.GetObjects(name) end
 
 ---A list of items shown in the game's own list menu, opened for one player at a time.
 ---
@@ -3281,6 +3715,909 @@ Permission = {}
 ---@return boolean
 function Permission.IsAllowed(principal, object) end
 
+---The hooks of the game's own phone: what players do in it.
+---
+---Each player's phone is `player.Phone` (`PlayerPhone`). These hooks say what a player did in it,
+---after the server checked it against what it sent their game: a hook about an app of a resource
+---(`PhoneApp`) is heard only by that resource. Rows, albums and photos count from 1.
+---
+---**Greet every player who takes their phone out**
+---```lua
+---Phone.OnOpened(function(player)
+---    player:Notify('Phone out.')
+---end)
+---```
+---
+---See: ref:class/PlayerPhone, ref:class/PhoneApp
+---@class Phone
+Phone = {}
+
+---A player took their phone out.
+---
+---**Print who takes their phone out**
+---```lua
+---Phone.OnOpened(function(player)
+---    print(player.Name .. ' took their phone out')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnOpened(fn) end
+
+---A player put their phone away.
+---
+---**Print who puts their phone away**
+---```lua
+---Phone.OnClosed(function(player)
+---    print(player.Name .. ' put their phone away')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnClosed(fn) end
+
+---How a player holds their phone changed.
+---
+---**Print every change of how a player holds their phone**
+---```lua
+---Phone.OnStateChanged(function(player, state, before)
+---    print(player.Name, before, '->', state)
+---end)
+---```
+---@param fn fun(player: Player, state: 'away'|'home'|'camera'|'calling'|'call'|'closing'|'other', before: 'away'|'home'|'camera'|'calling'|'call'|'closing'|'other') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnStateChanged(fn) end
+
+---A player opened an app: one of this resource's, or a stock app.
+---
+---A stock app comes as its word (`'camera'`, `'news'`...); one that is taken opens nothing, so this
+---is where a resource shows its own instead. Contacts, Messages, News and the Gallery the server
+---fills (`player.Phone.Contacts` and the others) come as their stock app's word too.
+---
+---**Take the camera and answer its opening with a notice**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:SetApp('camera', 'taken')
+---end)
+---
+---Phone.OnAppOpened(function(player, app)
+---    if app == 'camera' then
+---        player:Notify('No photos here.')
+---    end
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnAppOpened(fn) end
+
+---A player left an app: one of this resource's, or a stock app.
+---
+---**Print which app a player left**
+---```lua
+---Phone.OnAppClosed(function(player, app)
+---    print(player.Name .. ' left ' .. tostring(app))
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnAppClosed(fn) end
+
+---A player pressed back in one of this resource's apps.
+---
+---**Print when a player presses back in an app of this resource**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Bank', icon = 'payments' })
+---    if app then
+---        app:ShowRows({ rows = { 'Balance', 'Help' } })
+---    end
+---end)
+---
+---Phone.OnBack(function(player, app)
+---    print(player.Name .. ' pressed back in ' .. tostring(app))
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnBack(fn) end
+
+---A player chose a row of one of this resource's apps (`app:ShowRows`).
+---
+---`row` counts the screen's rows (1 to 3), or the list page's when `inList` is true.
+---
+---**Answer the rows of a bank app**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Bank', icon = 'payments' })
+---    if app then
+---        app:ShowRows({ rows = { 'Balance', 'Help' } })
+---    end
+---end)
+---
+---Phone.OnRowSelected(function(player, app, row)
+---    if row == 1 then
+---        player:Notify('Your balance: $' .. player:GetBank())
+---    end
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp, row: integer, inList: boolean) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnRowSelected(fn) end
+
+---A player moved to a row of one of this resource's apps.
+---
+---**Print which row a player moves to**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Shop' })
+---    if app then
+---        app:ShowRows({ rows = { 'Coffee', 'Tea' } })
+---    end
+---end)
+---
+---Phone.OnRowHighlighted(function(player, app, row, inList)
+---    print(player.Name, 'is on row', row, inList)
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp, row: integer, inList: boolean) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnRowHighlighted(fn) end
+
+---A player opened an album of one of this resource's apps (`app:ShowGallery`).
+---
+---**Print which album a player opens**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Cars', icon = 'gallery' })
+---    if app then
+---        app:ShowGallery({ { title = 'For sale', pictures = { 'car' } } })
+---    end
+---end)
+---
+---Phone.OnAlbumOpened(function(player, app, album)
+---    print(player.Name .. ' opened album ' .. album)
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp, album: integer) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnAlbumOpened(fn) end
+
+---A player chose a picture in an album of one of this resource's apps.
+---
+---**Answer the picture a player chooses**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Cars', icon = 'gallery' })
+---    if app then
+---        app:ShowGallery({ { title = 'For sale', pictures = { 'car' } } })
+---    end
+---end)
+---
+---Phone.OnPhotoSelected(function(player, app, album, photo)
+---    player:Notify('You chose picture ' .. photo .. ' of album ' .. album)
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp, album: integer, photo: integer) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnPhotoSelected(fn) end
+
+---A player chose one of the server's contacts.
+---
+---**Print which contact a player chose**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Contacts:Set({ { id = 'boss', name = 'Boss' } })
+---end)
+---
+---Phone.OnContactSelected(function(player, id)
+---    print(player.Name .. ' chose ' .. id)
+---end)
+---```
+---@param fn fun(player: Player, id: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnContactSelected(fn) end
+
+---A player chose an action of one of the server's contacts: `'call'`, `'message'` or a resource's own.
+---
+---**Answer a contact's own action**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Contacts:Set({ { id = 'bank', name = 'Bank', actions = { { id = 'balance', label = 'My balance' } } } })
+---end)
+---
+---Phone.OnContactAction(function(player, id, action)
+---    if action == 'balance' then
+---        player:Notify('Your balance: $' .. player:GetBank())
+---    end
+---end)
+---```
+---@param fn fun(player: Player, id: string, action: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnContactAction(fn) end
+
+---A player answered a call this resource rang.
+---
+---**Say when a player answers a call**
+---```lua
+---Phone.OnCallAnswered(function(player, call)
+---    print(player.Name .. ' answered call ' .. call.Id)
+---end)
+---```
+---@param fn fun(player: Player, call: PhoneCall) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnCallAnswered(fn) end
+
+---A call this resource made ended: `'player'` hung up or declined, `'server'` ended it or started another.
+---
+---**Say who ended a call**
+---```lua
+---Phone.OnCallEnded(function(player, call, by)
+---    print('call ' .. call.Id .. ' ended by the ' .. by)
+---end)
+---```
+---@param fn fun(player: Player, call: PhoneCall, by: 'player'|'server') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnCallEnded(fn) end
+
+---A player opened one of the server's message threads.
+---
+---**Print which thread a player opened**
+---```lua
+---Phone.OnThreadOpened(function(player, id)
+---    print(player.Name .. ' opened ' .. id)
+---end)
+---```
+---@param fn fun(player: Player, id: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnThreadOpened(fn) end
+
+---A player chose a reply in one of the server's threads.
+---
+---**Answer a player's reply**
+---```lua
+---Phone.OnMessageReply(function(player, id, index, text)
+---    player.Phone.Messages:Push(id, { from = 'them', text = 'You said: ' .. text })
+---end)
+---```
+---@param fn fun(player: Player, id: string, index: integer, text: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnMessageReply(fn) end
+
+---A player opened one of the server's articles.
+---
+---**Print which article a player read**
+---```lua
+---Phone.OnNewsOpened(function(player, id)
+---    print(player.Name .. ' read ' .. id)
+---end)
+---```
+---@param fn fun(player: Player, id: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnNewsOpened(fn) end
+
+---A player chose a picture in the server's Gallery.
+---
+---**Print which picture a player chose**
+---```lua
+---Phone.OnGalleryPictureSelected(function(player, album, index)
+---    print(player.Name .. ' chose picture ' .. index .. ' of ' .. album)
+---end)
+---```
+---@param fn fun(player: Player, album: string, index: integer) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnGalleryPictureSelected(fn) end
+
+---An app of this resource on one player's phone.
+---
+---A tile on the home screen with a label, an icon and a dot, and the screen it opens: rows on the
+---game's own list screen (`ShowRows`), albums of pictures (`ShowGallery`), or nothing (the resource
+---answers `Phone.OnAppOpened` itself). Its words and pictures are the resource's alone.
+---
+---**Add an app whose rows a player chooses**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Garage', icon = 'vehicles' })
+---    if app then
+---        app:ShowRows({ rows = { 'My car', 'Repairs' } })
+---    end
+---end)
+---
+---Phone.OnRowSelected(function(player, app, row)
+---    print(player.Name .. ' chose row ' .. row .. ' of app ' .. app.Id)
+---end)
+---```
+---
+---See: ref:method/PlayerPhone:AddApp, ref:hook/Phone.OnRowSelected
+---@class PhoneApp
+---@field Id integer The server's id for it.
+---@field Player Player? Whose phone it is on; nil once they left.
+local PhoneApp_methods = {}
+
+---Changes the word under its tile.
+---
+---**Rename an app on its first opening**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp({ label = 'New' })
+---end)
+---
+---Phone.OnAppOpened(function(player, app)
+---    if type(app) ~= 'string' then
+---        app:SetLabel('Seen')
+---    end
+---end)
+---```
+---@param label string 1 to 32 bytes.
+---@return boolean
+---@return reason?
+function PhoneApp_methods:SetLabel(label) end
+
+---Changes its icon: a stock app's, or a picture of this resource; nil for the default.
+---
+---**Give an app the weather's icon**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Forecast' })
+---    if app then
+---        app:SetIcon('weather')
+---    end
+---end)
+---```
+---@param icon? string
+---@return boolean
+---@return reason?
+function PhoneApp_methods:SetIcon(icon) end
+
+---The dot of something new on its tile.
+---
+---**Take an app's dot away once it is opened**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp({ label = 'Mail', badge = true })
+---end)
+---
+---Phone.OnAppOpened(function(player, app)
+---    if type(app) ~= 'string' then
+---        app:SetBadge(false)
+---    end
+---end)
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function PhoneApp_methods:SetBadge(on) end
+
+---Opens the game's own list screen with these words.
+---
+---Two or three rows: the second opens the list page when there is one (up to 11 rows); the third is
+---under the section's title. When the player has it open, the screen changes at once.
+---`Phone.OnRowSelected` hears what they choose. Raises when the screen is not what it should be.
+---
+---**Show rows with a list page**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Shop' })
+---    if app then
+---        app:ShowRows({ title = 'Shop', rows = { 'Open now', 'Menu' }, list = { 'Coffee', 'Tea', 'Cake' } })
+---    end
+---end)
+---```
+---@param screen PhoneRows
+---@return boolean
+---@return reason?
+function PhoneApp_methods:ShowRows(screen) end
+
+---Opens albums of this resource's pictures, on the game's own gallery screen.
+---
+---1 to 3 albums of up to 19 pictures each, by the names `phone:SetPicture` gave them.
+---
+---**Show two albums of pictures**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Homes', icon = 'realestate' })
+---    if app then
+---        app:ShowGallery({ { title = 'Beach', pictures = { 'house1' } }, { title = 'City', pictures = { 'flat1' } } })
+---    end
+---end)
+---```
+---@param albums PhoneAlbum[]
+---@return boolean
+---@return reason?
+function PhoneApp_methods:ShowGallery(albums) end
+
+---Its tile opens nothing again.
+---
+---**Make an app open nothing and answer it with a notice**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Help' })
+---    if app then
+---        app:ShowNothing()
+---    end
+---end)
+---
+---Phone.OnAppOpened(function(player, app)
+---    if type(app) ~= 'string' then
+---        player:Notify('Ask an admin.')
+---    end
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneApp_methods:ShowNothing() end
+
+---Takes it off the phone.
+---
+---**Remove this resource's apps with a command**
+---```lua
+---Command.Register('noapps', function(player)
+---    if not player then return end
+---    for _, app in ipairs(player.Phone:GetApps()) do
+---        app:Remove()
+---    end
+---end)
+---```
+---@return boolean # False when it was removed already.
+function PhoneApp_methods:Remove() end
+
+---One call on a player's phone.
+---
+---**Start a call that says it is connected**
+---```lua
+---Command.Register('call', function(player)
+---    if not player then return end
+---    local call = player.Phone.Call:Start({ name = 'Dispatch' })
+---    if call then
+---        call:SetStatus('Connected')
+---    end
+---end)
+---```
+---@class PhoneCall
+---@field Id integer The server's id for it.
+---@field Player Player? Whose phone it is on; nil once they left.
+local PhoneCall_methods = {}
+
+---The line under the name: `Connected`, a time, anything.
+---
+---**Show a call's status**
+---```lua
+---Command.Register('call', function(player)
+---    if not player then return end
+---    local call = player.Phone.Call:Start({ name = 'Dispatch' })
+---    if call then
+---        print(call:SetStatus('On hold'))
+---    end
+---end)
+---```
+---@param status string 1 to 120 bytes.
+---@return boolean # False when the call is over.
+function PhoneCall_methods:SetStatus(status) end
+
+---Ends the call: `Phone.OnCallEnded` hears `'server'`.
+---
+---**End a call five seconds after it was answered**
+---```lua
+---Phone.OnCallAnswered(function(player, call)
+---    Thread.Wait(5000)
+---    call:End()
+---end)
+---```
+---@return boolean # False when it was over already.
+function PhoneCall_methods:End() end
+
+---The server's calls on one player's phone: `player.Phone.Call`.
+---
+---A call is shown in the server's Contacts app (in place of the stock one) on the game's own list
+---screen: the name, the status and `Hang up`; a call coming in shows `Answer` and `Decline` and a
+---dot on the tile. One call at a time: a new one ends the one before. The voice between players is
+---the voice chat's, which the resource connects in `Phone.OnCallAnswered`. The stock call screen is
+---not used yet, and the phone does not open by itself: the player opens Contacts.
+---
+---**Ring a player when they spawn**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Call:Ring({ name = 'Boss' })
+---end)
+---```
+---
+---See: ref:hook/Phone.OnCallEnded
+---@class PhoneCalls
+local PhoneCalls_methods = {}
+
+---A call the player makes, shown at once.
+---
+---**Start a call with a command**
+---```lua
+---Command.Register('call', function(player)
+---    if not player then return end
+---    local call = player.Phone.Call:Start({ name = 'Dispatch', status = 'Calling' })
+---    print(call)
+---end)
+---```
+---@param options PhoneCallOptions
+---@return PhoneCall?
+---@return reason?
+function PhoneCalls_methods:Start(options) end
+
+---A call coming in: the player answers or declines it in Contacts.
+---
+---**Ring a player and greet them when they answer**
+---```lua
+---Command.Register('ring', function(player)
+---    if not player then return end
+---    player.Phone.Call:Ring({ name = 'Boss' })
+---end)
+---
+---Phone.OnCallAnswered(function(player, call)
+---    call:SetStatus('Connected')
+---end)
+---```
+---@param options PhoneCallOptions
+---@return PhoneCall?
+---@return reason?
+function PhoneCalls_methods:Ring(options) end
+
+---The call on this phone, if this resource made it.
+---
+---**End a player's call with a command**
+---```lua
+---Command.Register('hangup', function(player)
+---    if not player then return end
+---    local call = player.Phone.Call:Get()
+---    if call then
+---        call:End()
+---    end
+---end)
+---```
+---@return PhoneCall?
+function PhoneCalls_methods:Get() end
+
+---The phone's camera on one player's phone: `player.Phone.Camera`.
+---
+---For every player at once, the server's `phone_camera` setting turns the camera's key off.
+---
+---**Grey out the camera with a command**
+---```lua
+---Command.Register('nocamera', function(player)
+---    if not player then return end
+---    player.Phone.Camera:SetAllowed(false)
+---end)
+---```
+---
+---See: ref:setting/phone_camera
+---@class PhoneCamera
+local PhoneCamera_methods = {}
+
+---False greys the camera's tile out: it opens nothing.
+---
+---**Give the camera back with a command**
+---```lua
+---Command.Register('camera', function(player)
+---    if not player then return end
+---    player.Phone.Camera:SetAllowed(true)
+---end)
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function PhoneCamera_methods:SetAllowed(on) end
+
+---Whether the camera's tile is not greyed out by a resource.
+---
+---**Print whether the camera is allowed**
+---```lua
+---Command.Register('camera', function(player)
+---    if not player then return end
+---    print(player.Phone.Camera:IsAllowed())
+---end)
+---```
+---@return boolean
+function PhoneCamera_methods:IsAllowed() end
+
+---The server's Contacts on one player's phone: `player.Phone.Contacts`.
+---
+---With contacts, a Contacts app of the server's takes the stock app's place: the game's own list
+---screen with the first contact, then every contact a page of 11 at a time (`More` turns the page).
+---A contact with actions opens them (`Call`, `Message` or the resource's own) when chosen. It is a
+---list of names: the stock Contacts screen, with portraits, is not used yet. `Phone.OnContactSelected`
+---and `Phone.OnContactAction` hear the player; nothing else happens by itself (a call is the
+---resource's to start). At most 64 contacts.
+---
+---**Give every player a mechanic to call**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Contacts:Set({ { id = 'mechanic', name = 'Mechanic', actions = { 'call' } } })
+---end)
+---
+---Phone.OnContactAction(function(player, id, action)
+---    if action == 'call' then
+---        player.Phone.Call:Start({ name = 'Mechanic' })
+---    end
+---end)
+---```
+---
+---See: ref:hook/Phone.OnContactAction, ref:setting/phone_contacts
+---@class PhoneContacts
+local PhoneContacts_methods = {}
+
+---Replaces every contact; an empty list gives the stock app's place back.
+---
+---Raises when a contact is not what it should be.
+---
+---**Set two contacts under a title of the server's**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Contacts:Set({
+---        { id = 'taxi', name = 'Taxi', actions = { 'call' } },
+---        { id = 'boss', name = 'Boss', actions = { 'call', 'message' } },
+---    }, 'People')
+---end)
+---```
+---@param contacts PhoneContact[]
+---@param title? string The app's name, at most 32 bytes (`Contacts` if never given).
+---@return boolean
+---@return reason?
+function PhoneContacts_methods:Set(contacts, title) end
+
+---Copies of the contacts, in order.
+---
+---**Print a player's contacts**
+---```lua
+---Command.Register('contacts', function(player)
+---    if not player then return end
+---    for _, contact in ipairs(player.Phone.Contacts:Get()) do
+---        print(contact.id, contact.name)
+---    end
+---end)
+---```
+---@return PhoneContact[]
+function PhoneContacts_methods:Get() end
+
+---Adds a contact at the end, or replaces the one with its id.
+---
+---**Add a contact with a command**
+---```lua
+---Command.Register('addtaxi', function(player)
+---    if not player then return end
+---    player.Phone.Contacts:Add({ id = 'taxi', name = 'Taxi', actions = { 'call' } })
+---end)
+---```
+---@param contact PhoneContact
+---@return boolean
+---@return reason?
+function PhoneContacts_methods:Add(contact) end
+
+---Removes the contact with this id.
+---
+---**Remove a contact with a command**
+---```lua
+---Command.Register('notaxi', function(player)
+---    if not player then return end
+---    print(player.Phone.Contacts:Remove('taxi'))
+---end)
+---```
+---@param id string
+---@return boolean # False when there was none.
+---@return reason?
+function PhoneContacts_methods:Remove(id) end
+
+---Removes every contact: the stock app's place is given back (a call stays).
+---
+---**Give the stock Contacts tile its place back**
+---```lua
+---Command.Register('nocontacts', function(player)
+---    if not player then return end
+---    player.Phone.Contacts:Clear()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneContacts_methods:Clear() end
+
+---The name of the server's Contacts app.
+---
+---**Rename the server's Contacts app**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Contacts:Set({ { id = 'boss', name = 'Boss' } })
+---    player.Phone.Contacts:SetTitle('Crew')
+---end)
+---```
+---@param title string 1 to 32 bytes.
+---@return boolean
+---@return reason?
+function PhoneContacts_methods:SetTitle(title) end
+
+---The server's Gallery on one player's phone: `player.Phone.Gallery`.
+---
+---With albums, a Gallery of the server's takes the stock app's place, on the game's own gallery
+---screen: up to 3 albums of up to 19 pictures, by the names `phone:SetPicture` gave them.
+---
+---**Show a picture of the resource's file car.png in the Gallery**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:SetPicture('car', Resource.LoadFile('car.png'))
+---    player.Phone.Gallery:SetAlbums({ { id = 'cars', title = 'Cars', pictures = { 'car' } } })
+---end)
+---```
+---
+---See: ref:hook/Phone.OnGalleryPictureSelected, ref:method/PlayerPhone:SetPicture
+---@class PhoneGallery
+local PhoneGallery_methods = {}
+
+---Replaces the albums; an empty list gives the stock app's place back.
+---
+---**Set one album under a title of the server's**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Gallery:SetAlbums({ { id = 'homes', title = 'Homes', pictures = { 'house1' } } }, 'Listings')
+---end)
+---```
+---@param albums PhoneGalleryAlbum[]
+---@param title? string The app's name, at most 32 bytes.
+---@return boolean
+---@return reason?
+function PhoneGallery_methods:SetAlbums(albums, title) end
+
+---Removes every album: the player's own Gallery again.
+---
+---**Give the player their own Gallery back**
+---```lua
+---Command.Register('mygallery', function(player)
+---    if not player then return end
+---    player.Phone.Gallery:Clear()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneGallery_methods:Clear() end
+
+---The server's Messages on one player's phone: `player.Phone.Messages`.
+---
+---With threads, a Messages app of the server's takes the stock app's place, on the game's own list
+---screen: the threads (a number for the unread), a thread's last messages, and the replies the
+---resource offers (choices, not typing). At most 16 threads, 32 messages kept a thread (200 bytes
+---each, a row shows the first 120) and 8 replies. A message from the other side counts as unread
+---until the player opens its thread.
+---
+---**Give every player a thread with one message**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Messages:SetThreads({ { id = 'boss', title = 'Boss' } })
+---    player.Phone.Messages:Push('boss', { from = 'them', text = 'Come to the office.' })
+---end)
+---```
+---
+---See: ref:hook/Phone.OnMessageReply
+---@class PhoneMessages
+local PhoneMessages_methods = {}
+
+---Replaces the threads; a thread kept by its id keeps its messages. An empty list gives the stock app's place back.
+---
+---**Set two threads, one with an unread message**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Messages:SetThreads({
+---        { id = 'boss', title = 'Boss', unread = 1 },
+---        { id = 'mechanic', title = 'Mechanic' },
+---    })
+---end)
+---```
+---@param threads PhoneThread[]
+---@param title? string The app's name, at most 32 bytes.
+---@return boolean
+---@return reason?
+function PhoneMessages_methods:SetThreads(threads, title) end
+
+---Replaces a thread's messages, oldest first, and its replies when given.
+---
+---**Fill a thread with messages and replies**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Messages:SetThreads({ { id = 'boss', title = 'Boss' } })
+---    player.Phone.Messages:SetThread('boss', {
+---        { from = 'them', text = 'Ready?' },
+---        { from = 'me', text = 'Almost.' },
+---    }, { 'Yes', 'No' })
+---end)
+---```
+---@param id string
+---@param messages PhoneMessage[]
+---@param replies? string[]
+---@return boolean
+---@return reason?
+function PhoneMessages_methods:SetThread(id, messages, replies) end
+
+---A new message at the end of a thread; one from `'them'` puts a dot on the tile.
+---
+---**Send a player a message with a command**
+---```lua
+---Command.Register('text', function(player)
+---    if not player then return end
+---    player.Phone.Messages:SetThreads({ { id = 'server', title = 'Server' } })
+---    player.Phone.Messages:Push('server', { from = 'them', text = 'Welcome!' })
+---end)
+---```
+---@param id string
+---@param message PhoneMessage
+---@return boolean
+---@return reason?
+function PhoneMessages_methods:Push(id, message) end
+
+---The replies the player may choose in a thread; an empty list for none.
+---
+---**Offer two replies in a thread**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.Messages:SetThreads({ { id = 'boss', title = 'Boss' } })
+---    player.Phone.Messages:SetReplies('boss', { 'On my way', 'Later' })
+---end)
+---```
+---@param id string
+---@param replies string[]
+---@return boolean
+---@return reason?
+function PhoneMessages_methods:SetReplies(id, replies) end
+
+---Removes every thread: the stock app's place is given back.
+---
+---**Give the stock Messages tile its place back**
+---```lua
+---Command.Register('nomessages', function(player)
+---    if not player then return end
+---    player.Phone.Messages:Clear()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneMessages_methods:Clear() end
+
+---The server's News on one player's phone: `player.Phone.News`.
+---
+---With articles, a News app of the server's takes the stock app's place, on the game's own list
+---screen: the headlines, and an article's byline and first 120 bytes of text. At most 32 articles.
+---
+---**Show the server's news to every player**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.News:Set({ { id = 'event', headline = 'Race tonight', byline = 'Server' } })
+---end)
+---```
+---
+---See: ref:hook/Phone.OnNewsOpened
+---@class PhoneNews
+local PhoneNews_methods = {}
+
+---Replaces the articles; an empty list gives the stock app's place back.
+---
+---**Set two articles under a title of the server's**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone.News:Set({
+---        { id = 'rules', headline = 'Read the rules', text = 'Be kind to each other.' },
+---        { id = 'race', headline = 'Race tonight', byline = 'Events' },
+---    }, 'Server news')
+---end)
+---```
+---@param articles PhoneArticle[]
+---@param title? string The app's name, at most 32 bytes.
+---@return boolean
+---@return reason?
+function PhoneNews_methods:Set(articles, title) end
+
+---Removes every article: the stock app's place is given back.
+---
+---**Give the stock News tile its place back**
+---```lua
+---Command.Register('nonews', function(player)
+---    if not player then return end
+---    player.Phone.News:Clear()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneNews_methods:Clear() end
+
 ---An object a player takes by walking into it.
 ---
 ---An `Object`. A player in the world, alive and within 3 m of it takes it. What it gives is the
@@ -3446,6 +4783,7 @@ function Pickup.OnRespawned(fn) end
 ---@field Name string Their name.
 ---@field Account string? Their portal account (`account:3f2a-77`): the same on every server and across name changes.
 ---@field Native romevi.native.Player The natives, run in this player's game: `player.Native.<Domain>.<NAME>(...)`.
+---@field Phone PlayerPhone The player's phone: the apps, pictures and parts the server puts in it.
 local Player_methods = {}
 
 ---Whether they are still on the server.
@@ -3475,6 +4813,21 @@ function Player_methods:IsConnected() end
 ---```
 ---@return string[]
 function Player_methods:GetIdentifiers() end
+
+---The round trip to their game, in milliseconds.
+---
+---The server's connection keeps this estimate up to date from its own traffic, so it is never more
+---than a few seconds old. Reading it sends nothing, so a script may read it as often as it likes.
+---
+---**Tell a player their ping**
+---```lua
+---Command.Register('ping', function(player)
+---    if not player then return end
+---    print(player.Name, 'ping:', player:GetPing(), 'ms')
+---end)
+---```
+---@return integer? # Nil once they left, and while their game is reconnecting.
+function Player_methods:GetPing() end
 
 ---Whether they are in `group.admin`.
 ---
@@ -3778,7 +5131,7 @@ function Player_methods:SetArmour(armour) end
 ---    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
 ---end)
 ---```
----@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param weapon string|integer|Weapon A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values.
 ---@return boolean
 ---@return reason?
 function Player_methods:GiveWeapon(weapon) end
@@ -3806,7 +5159,7 @@ function Player_methods:RemoveWeapon() end
 ---    print(player.Name, 'holds hash', player:GetWeapon())
 ---end)
 ---```
----@return integer? # Its 32-bit hash; nil when none was given or it was taken.
+---@return integer|Weapon? # The `Weapon` when it was a defined one; else its 32-bit hash; nil when none was given or it was taken.
 function Player_methods:GetWeapon() end
 
 ---Their team, for friendly fire (`Fight.SetFriendlyFire`).
@@ -3848,6 +5201,72 @@ function Player_methods:GetTeam() end
 ---@return boolean
 ---@return reason?
 function Player_methods:SetOnFire(owner) end
+
+---Turns one game system or place type on or off in this player's game only.
+---
+---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
+---`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
+---`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
+---set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
+---to the owner's setting. Their game is told at once.
+---
+---A name that is neither is a mistake in the script: the call raises an error that names the
+---closest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types
+---whose places are not open yet) takes the value and changes nothing in the game until it can.
+---
+---What a player was set keeps while their game reconnects and goes when they leave. It belongs to
+---no resource: the last call wins, and a resource that stops does not undo it.
+---
+---**No phone and no weapon wheel until the player spawns**
+---```lua
+---Player.OnJoining(function(player)
+---    player:SetGameSystem('phone', false)
+---    player:SetGameSystem('weapon_wheel', false)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    player:SetGameSystem('phone', nil)
+---    player:SetGameSystem('weapon_wheel', nil)
+---end)
+---```
+---@param name string The setting's name, such as `phone` or `atms`.
+---@param enabled? boolean On or off; nil for the owner's setting.
+---@return boolean
+---@return reason?
+function Player_methods:SetGameSystem(name, enabled) end
+
+---Whether a game system or place type is on in this player's game.
+---
+---What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.
+---
+---**Tell a player whether their phone is on**
+---```lua
+---Command.Register('phone', function(player)
+---    if not player then return end
+---    if player:IsGameSystemEnabled('phone') then
+---        print(player.Name .. ' can use the phone')
+---    else
+---        print(player.Name .. ' has no phone')
+---    end
+---end)
+---```
+---@param name string The setting's name, such as `phone` or `atms`.
+---@return boolean # False once they left.
+function Player_methods:IsGameSystemEnabled(name) end
+
+---Every game system and place type with what this player's game is told.
+---
+---**Print every game system that is off for a player**
+---```lua
+---Command.Register('systems', function(player)
+---    if not player then return end
+---    for name, enabled in pairs(player:GetGameSystems()) do
+---        if not enabled then print(name .. ' is off') end
+---    end
+---end)
+---```
+---@return table<string, boolean>? # On or off by setting name; nil once they left.
+function Player_methods:GetGameSystems() end
 
 ---The cash they carry, as the server keeps it.
 ---
@@ -4011,6 +5430,192 @@ function Player_methods:Deposit(amount) end
 ---@return boolean
 ---@return reason?
 function Player_methods:Withdraw(amount) end
+
+---Makes them this person, in their game and for everyone; kept for their account once made.
+---
+---Their game makes a person of the look's model where they stand, dressed in its pieces, and they
+---play as that person. The promise resolves once their game made it, with what it refused. Once
+---made, every other player sees them as that person, and the look is kept for their portal account:
+---at their next join on this server it is made again before they spawn. A player without a portal
+---account keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a
+---newer look replaces one not made yet (the older one resolves with `made = false`).
+---Raises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).
+---
+---**Make every joining player the same street person**
+---```lua
+----- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.
+---local PERSON = { model = 0xF696E2E66386F821,
+---    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }
+---
+---Player.OnJoining(function(player)
+---    if player:GetLook() then return end
+---    player:SetLook(PERSON):Then(function(result)
+---        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)
+---    end, function(why)
+---        print('no look for', player.Name, why)
+---    end)
+---end)
+---```
+---@param look Look
+---@return Promise # Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds.
+function Player_methods:SetLook(look) end
+
+---The look they have: the one made last, or the one kept for their account from the moment they join.
+---
+---**Say who has a look of their own**
+---```lua
+---Command.Register('looks', function()
+---    for _, player in ipairs(Player.All()) do
+---        local look = player:GetLook()
+---        if look then
+---            print(player.Name, 'model', string.format('%016X', look.model), #look.pieces, 'pieces')
+---        else
+---            print(player.Name, 'is the game\'s own character')
+---        end
+---    end
+---end)
+---```
+---@return Look? # Nil for the game's own character, and once they left.
+function Player_methods:GetLook() end
+
+---Back to the game's own character; the look kept for their account is removed.
+---
+---**A command that puts a player back to the game's own character**
+---```lua
+---Command.Register('plainlook', function(_, args)
+---    local player = Player.Get(tonumber(args[1] or '') or 0)
+---    if not player then return 'no such player' end
+---    player:ClearLook():Then(function()
+---        print(player.Name, 'is the game\'s own character again')
+---    end)
+---end)
+---```
+---@return Promise # Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does.
+function Player_methods:ClearLook() end
+
+---Shows a person only they see, standing still: a character screen's preview.
+---
+---One a player: a new one replaces the one before (the new person is made before the old one goes).
+---It stays until replaced, removed with nil, or the resource stops. Others never see it.
+---
+---**Show a player a person beside them for ten seconds**
+---```lua
+---local PERSON = { model = 0xF696E2E66386F821,
+---    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }
+---
+---Command.Register('preview', function(player)
+---    local at = player and player:GetPosition()
+---    if not at then return end
+---    player:PreviewLook(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)
+---    Thread.Wait(10000)
+---    player:PreviewLook(nil)
+---end)
+---```
+---@param look? Look Nil removes the person shown.
+---@param position? Vector3|Vector4|table Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading.
+---@param heading? number Degrees; 0 when left out.
+---@return Promise # Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does.
+function Player_methods:PreviewLook(look, position, heading) end
+
+---Holds their spawn while this resource needs it, or lets go.
+---
+---While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out
+---once every resource let go: a screen of its own before the player enters the world. A hold goes
+---by itself when the resource stops, when the player leaves and when their game reconnects.
+---
+---**Hold a new player's spawn for a welcome screen of your own**
+---```lua
+----- Whatever spawns players waits until the player pressed OK in the page.
+---Player.OnJoining(function(player)
+---    player:SetSpawnHold(true)
+---    Nui.Send(player, { action = 'welcome' })
+---    Nui.SetFocus(player, true, true)
+---end)
+---
+---Nui.OnCallback('ok', function(player)
+---    Nui.SetFocus(player, false, false)
+---    player:SetSpawnHold(false)
+---    return true
+---end)
+---```
+---@param held boolean
+---@return boolean # False once they left.
+function Player_methods:SetSpawnHold(held) end
+
+---Plays a clip on the player's ped, seen by every player.
+---
+---The dictionary and the clip are the game's names (a dictionary streamed by a resource, a `.zcd`
+---file in its `stream/` folder, is named by its file's name without `.zcd`). Their own game plays it
+---and every other game shows it on their ped, a game whose player enters the world later too. One
+---animation a player: another call replaces it. It ends when `player:StopAnimation` is called, its
+---`duration` passed, the resource stops, or the player dies, spawns again or leaves.
+---
+---`loop` sets the game's looping flag; other flags of the game's are passed as they are with
+---`flags` (`eAnimFlags`) and `aiFlags` (its animation task's flags), and nothing translates another
+---game's.
+---
+---**Wave with a command (placeholder names)**
+---```lua
+---Command.Register('wave', function(player)
+---    if not player then return end
+---    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })
+---    if not ok then return 'Not now: ' .. why end
+---end)
+---```
+---@param dictionary string 1 to 64 printable characters without spaces.
+---@param clip string 1 to 64 printable characters without spaces.
+---@param options? PlayerAnimationOptions
+---@return boolean
+---@return reason?
+function Player_methods:PlayAnimation(dictionary, clip, options) end
+
+---Stops the animation a resource played on the player; false when none was playing.
+---
+---**Stop an animation with a command**
+---```lua
+---Command.Register('stop', function(player)
+---    if player and player:StopAnimation() then
+---        return 'Stopped'
+---    end
+---end)
+---```
+---@return boolean
+function Player_methods:StopAnimation() end
+
+---The dictionary and clip the player plays now, as a resource asked; nil when none.
+---
+---**Say what a player plays**
+---```lua
+---Command.Register('playing', function(player)
+---    if not player then return end
+---    local dictionary, clip = player:GetAnimation()
+---    if not dictionary then return 'Nothing' end
+---    return dictionary .. ' / ' .. clip
+---end)
+---```
+---@return string? # The dictionary.
+---@return string? # The clip.
+function Player_methods:GetAnimation() end
+
+---Whether the player plays an animation a resource asked for: any, or this dictionary's (and this clip).
+---
+---**Toggle a looping dance (placeholder names)**
+---```lua
+---local DANCE = 'your@dictionary'
+---
+---Command.Register('dance', function(player)
+---    if not player then return end
+---    if player:IsPlayingAnimation(DANCE) then
+---        player:StopAnimation()
+---    else
+---        player:PlayAnimation(DANCE, 'your_clip', { loop = true })
+---    end
+---end)
+---```
+---@param dictionary? string Any dictionary when left out.
+---@param clip? string Any clip when left out.
+---@return boolean
+function Player_methods:IsPlayingAnimation(dictionary, clip) end
 
 ---Loads in the player's game what is about to be used.
 ---
@@ -4326,6 +5931,202 @@ function Player.OnMoneyChanged(fn) end
 ---@param fn fun(player: Player, change: MoneyChange): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnMoneyChanging(fn) end
+
+---One player's phone: `player.Phone`.
+---
+---What the server puts in a player's phone: apps of resources (`PhoneApp`), pictures, the stock apps
+---shown, taken or hidden, and the parts the server fills (`Contacts`, `Call`, `Messages`, `News`,
+---`Gallery`, `Camera`). The game shows it and reports what the player does, as the hooks of `Phone`.
+---A resource's apps and changes go when it stops. With the `phone` game system off for the player,
+---the phone is the game's own and new apps get `false, 'off'`.
+---
+---The stock Contacts app is never shown as the game has it (it can end the game in free roam): it is
+---taken unless the server's `phone_contacts` hides it, and a resource can give players a Contacts of
+---its own with `player.Phone.Contacts`.
+---
+---**Put an app on every player's phone**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app = player.Phone:AddApp({ label = 'Taxi', icon = 'taxi' })
+---    if app then
+---        app:ShowRows({ title = 'Taxi', rows = { 'Call a taxi', 'Prices' } })
+---    end
+---end)
+---```
+---
+---See: ref:class/Phone, ref:setting/phone_contacts, ref:setting/phone_app_news
+---@class PlayerPhone
+---@field Player Player Whose phone it is.
+---@field Contacts PhoneContacts The server's Contacts on this phone.
+---@field Call PhoneCalls The server's calls on this phone.
+---@field Messages PhoneMessages The server's Messages on this phone.
+---@field News PhoneNews The server's News on this phone.
+---@field Gallery PhoneGallery The server's Gallery on this phone.
+---@field Camera PhoneCamera The phone's camera.
+local PlayerPhone_methods = {}
+
+---Whether resources can put apps in this player's phone.
+---
+---**Say whether a player's phone takes apps**
+---```lua
+---Command.Register('phone', function(player)
+---    if not player then return end
+---    print(player.Phone:CanAddApps())
+---end)
+---```
+---@return boolean
+---@return reason?
+function PlayerPhone_methods:CanAddApps() end
+
+---How the player holds their phone, as their game last said; nil before it said.
+---
+---**Print how a player holds their phone**
+---```lua
+---Command.Register('phonestate', function(player)
+---    if not player then return end
+---    print(player.Phone:GetState())
+---end)
+---```
+---@return string? # `'away'`, `'home'`, `'camera'`, `'calling'`, `'call'`, `'closing'` or `'other'`; nil before their game said.
+function PlayerPhone_methods:GetState() end
+
+---Whether the player has their phone out.
+---
+---**Tell a player to put their phone away**
+---```lua
+---Command.Register('drive', function(player)
+---    if not player then return end
+---    if player.Phone:IsOpen() then
+---        player:Notify('Put your phone away first.')
+---    end
+---end)
+---```
+---@return boolean
+function PlayerPhone_methods:IsOpen() end
+
+---The app the player has open: one of this resource's, or a stock app's word.
+---
+---**Print the app a player has open**
+---```lua
+---Command.Register('app', function(player)
+---    if not player then return end
+---    print(player.Phone:GetOpenApp())
+---end)
+---```
+---@return PhoneApp|string? # Nil when none, or another resource's.
+function PlayerPhone_methods:GetOpenApp() end
+
+---A new app of this resource on the home screen of this player's phone.
+---
+---It opens nothing until it is given a screen (`app:ShowRows`, `app:ShowGallery`); `Phone.OnAppOpened`
+---hears it open. A phone has at most 12 apps, every resource's and the server's parts together.
+---Raises when an option is not what it should be.
+---
+---**Add an app with a stock icon and a dot**
+---```lua
+---Player.OnSpawned(function(player)
+---    local app, why = player.Phone:AddApp({ label = 'Jobs', icon = 'news', badge = true })
+---    print(app, why)
+---end)
+---```
+---@param options PhoneAppOptions
+---@return PhoneApp?
+---@return reason?
+function PlayerPhone_methods:AddApp(options) end
+
+---This resource's apps on this phone, in the order they were added.
+---
+---**Print this resource's apps on a player's phone**
+---```lua
+---Command.Register('apps', function(player)
+---    if not player then return end
+---    for _, app in ipairs(player.Phone:GetApps()) do
+---        print(app.Id)
+---    end
+---end)
+---```
+---@return PhoneApp[]
+function PlayerPhone_methods:GetApps() end
+
+---A picture of this resource for this phone, from a PNG: an app's icon or a gallery's photo by its name.
+---
+---At most 512 pixels a side and 160 KiB; `Resource.LoadFile` gives a file's bytes. A game keeps at
+---most 16 pictures a connection, so set a picture once and name it again rather than making new ones.
+---Setting a name again with other bytes makes a new picture.
+---
+---**Give an app the icon in the resource's file icon.png**
+---```lua
+---Player.OnSpawned(function(player)
+---    local ok, why = player.Phone:SetPicture('bank', Resource.LoadFile('icon.png'))
+---    print(ok, why)
+---    player.Phone:AddApp({ label = 'Bank', icon = 'bank' })
+---end)
+---```
+---@param name string 1 to 64 letters, digits, `_`, `-` and `.`.
+---@param png string The PNG file's bytes.
+---@return boolean
+---@return reason?
+function PlayerPhone_methods:SetPicture(name, png) end
+
+---Shows, takes or hides a stock app on this phone; nil gives it back to the server's switch.
+---
+---The server's switches (`phone_contacts`, `phone_app_news` and the others) hide an app when off.
+---`'taken'` keeps the tile, but opening it opens nothing: `Phone.OnAppOpened` hears it. Contacts
+---cannot be `'shown'` (`false, 'unsupported'`).
+---
+---**Hide the news and take the camera**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:SetApp('news', 'hidden')
+---    player.Phone:SetApp('camera', 'taken')
+---end)
+---```
+---@param app 'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'
+---@param mode? 'shown'|'taken'|'hidden'
+---@return boolean
+---@return reason?
+function PlayerPhone_methods:SetApp(app, mode) end
+
+---Whether a stock app is shown, taken or hidden on this phone.
+---
+---**Print whether the camera is shown, taken or hidden**
+---```lua
+---Command.Register('camera', function(player)
+---    if not player then return end
+---    print(player.Phone:GetApp('camera'))
+---end)
+---```
+---@param app 'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'
+---@return 'shown'|'taken'|'hidden'? # Nil when the player is not here.
+function PlayerPhone_methods:GetApp(app) end
+
+---The dot of something new on a stock app's tile.
+---
+---**Put a dot on the weather app**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:SetAppBadge('weather', true)
+---end)
+---```
+---@param app 'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'
+---@param on boolean
+---@return boolean
+---@return reason?
+function PlayerPhone_methods:SetAppBadge(app, on) end
+
+---Greys a stock app's tile out (false), or gives it back; a greyed app opens nothing.
+---
+---**Grey out the taxi app**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:SetAppEnabled('taxi', false)
+---end)
+---```
+---@param app 'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'
+---@param on boolean
+---@return boolean
+---@return reason?
+function PlayerPhone_methods:SetAppEnabled(app, on) end
 
 ---A value that arrives later.
 ---
@@ -5886,6 +7687,204 @@ function Vehicle.OnPedLeft(fn) end
 ---@param fn fun(vehicle: Vehicle) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnDestroyed(fn) end
+
+---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
+---
+---Every game holds and fires the base weapon (its model, its place in the weapon wheel, its
+---animations and sounds); the server's referee takes the defined weapon's values for the player who
+---was given it with `player:GiveWeapon`:
+---
+---```lua
+---local heavy = Weapon.Define('heavy_service_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    label = 'Heavy service pistol',
+---    damage = 40,
+---    range = 60,
+---    headshot = 2.5,
+---})
+---player:GiveWeapon(heavy)
+---```
+---
+---A hit beyond `range` is refused; a hit on the head takes `damage` times `headshot`. Values left
+---out are the base weapon's (its damage as `Fight.SetWeaponDamage` or the server's table has it, the
+---referee's own range, no headshot multiplier). The definitions and who holds them go when the
+---resource stops. `clip`, `fireRate` and `recoil` are refused for now: this version of the game has
+---no verified way to apply them to a player's weapon.
+---
+---A defined weapon's own model comes with a streamed weapon model in the resource (`stream/`) once
+---replacing a stock weapon's model is proven in game.
+---
+---**Give every player a heavier service pistol**
+---```lua
+---local heavy = Weapon.Define('heavy_service_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    damage = 40,
+---    headshot = 2.5,
+---})
+---
+---Command.Register('heavy', function(player)
+---    if not player then return end
+---    player:GiveWeapon(heavy)
+---end)
+---```
+---@class Weapon
+---@field Name string The name it was defined with.
+---@field Base integer The 32-bit hash of the game's weapon it is a variant of.
+---@field Label string Its label; its name when none was given.
+local Weapon_methods = {}
+
+---Points of a 100-point bar a hit takes; nil: the base weapon's.
+---
+---**Say a defined weapon's damage**
+---```lua
+---local weapon = Weapon.Define('light_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    damage = 15,
+---})
+---print(weapon:GetDamage())
+---```
+---@return number?
+function Weapon_methods:GetDamage() end
+
+---Change its damage, for every player who holds it.
+---
+---**Make a defined weapon stronger with a command**
+---```lua
+---local weapon = Weapon.Define('event_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })
+---
+---Command.Register('event_damage', function(_, args)
+---    local damage = tonumber(args[1])
+---    if not damage then return 'Usage: event_damage <points>' end
+---    weapon:SetDamage(damage)
+---    return 'Event pistol damage: ' .. damage
+---end, { restricted = true })
+---```
+---@param damage? number 0 to 1000; nil for the base weapon's.
+---@return boolean
+function Weapon_methods:SetDamage(damage) end
+
+---The farthest a hit counts, in metres; nil: the referee's own range.
+---
+---**Say a defined weapon's range**
+---```lua
+---local weapon = Weapon.Define('close_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    range = 25,
+---})
+---print(weapon:GetRange())
+---```
+---@return number?
+function Weapon_methods:GetRange() end
+
+---Change its range, for every player who holds it.
+---
+---**Shorten a defined weapon's range**
+---```lua
+---local weapon = Weapon.Define('arena_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---})
+---weapon:SetRange(30)
+---```
+---@param range? number 1 to 1500 m; nil for the referee's own.
+---@return boolean
+function Weapon_methods:SetRange(range) end
+
+---What a hit on the head is multiplied by.
+---
+---**Say a defined weapon's headshot multiplier**
+---```lua
+---local weapon = Weapon.Define('sharp_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    headshot = 3,
+---})
+---print(weapon:GetHeadshot())
+---```
+---@return number
+function Weapon_methods:GetHeadshot() end
+
+---Change its headshot multiplier, for every player who holds it.
+---
+---**Turn headshots off for a defined weapon**
+---```lua
+---local weapon = Weapon.Define('soft_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    headshot = 2,
+---})
+---weapon:SetHeadshot(nil)
+---```
+---@param headshot? number 1 to 10; nil for 1.
+---@return boolean
+function Weapon_methods:SetHeadshot(headshot) end
+
+---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
+---@class romevi.class.Weapon
+Weapon = {}
+
+---Whether a value is a `Weapon`.
+---
+---**Name what a player holds**
+---```lua
+---Command.Register('holding', function(player)
+---    if not player then return end
+---    local weapon = player:GetWeapon()
+---    if Weapon.Is(weapon) then
+---        return 'You hold ' .. weapon.Label
+---    end
+---    return 'You hold no defined weapon'
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Weapon.Is(value) end
+
+---Define a weapon: the new `Weapon`.
+---
+---Raises when the name is taken, the definition has a key that is not one of `base`, `label`,
+---`damage`, `range`, `headshot`, or a value is out of its range.
+---
+---**A short-range marksman pistol**
+---```lua
+---Weapon.Define('marksman_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    label = 'Marksman pistol',
+---    range = 40,
+---    headshot = 4,
+---})
+---```
+---@param name string 1 to 64 letters, digits, `_`, `-` or `.`; unique on the server.
+---@param definition table `base` (a `WEAPONSPEC_` name or 32-bit hash, required), `label` (text, at most 128 bytes), `damage` (0 to 1000 points of a 100-point bar), `range` (1 to 1500 m), `headshot` (1 to 10).
+---@return Weapon
+function Weapon.Define(name, definition) end
+
+---A defined weapon by its name; nil when none has it.
+---
+---**Give a defined weapon by its name**
+---```lua
+---Weapon.Define('training_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', damage = 5 })
+---
+---Command.Register('give', function(player, args)
+---    if not player then return end
+---    local weapon = Weapon.Get(args[1] or '')
+---    if not weapon then return 'No such weapon' end
+---    player:GiveWeapon(weapon)
+---end)
+---```
+---@param name string The name it was defined with.
+---@return Weapon?
+function Weapon.Get(name) end
+
+---Every weapon defined on the server, by name.
+---
+---**List the server's defined weapons**
+---```lua
+---Command.Register('armorylist', function()
+---    for _, weapon in ipairs(Weapon.All()) do
+---        print(weapon.Name .. ': ' .. weapon.Label)
+---    end
+---end)
+---```
+---@return Weapon[]
+function Weapon.All() end
 
 ---Explosions, projectiles and fire.
 ---

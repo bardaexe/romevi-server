@@ -1,16 +1,19 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 //! The dedicated server's program: `romevi-server` and its commands.
+mod bot;
 mod cli;
+mod development;
 mod inspect;
 mod keys;
 mod serve;
+mod updates;
 
 use anyhow::Result;
 use clap::Parser;
 use romevi_server::config::Settings;
 
-use cli::{Cli, Command, ServeOptions};
+use cli::{AssetCommand, Cli, Command, ServeOptions};
 use inspect::inspect;
 use keys::{open_accounts, server_identity};
 use serve::serve;
@@ -49,6 +52,45 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        Some(Command::ExportResource { name, resources }) => {
+            for path in romevi_server::builtin::export(&name, &resources)? {
+                println!("Wrote {}", path.display());
+            }
+            println!(
+                "The copy in {} now runs in place of the built-in one.",
+                resources.join(&name).display()
+            );
+            Ok(())
+        }
+        Some(Command::Asset(AssetCommand::Check { resource })) => {
+            match romevi_server::asset_tools::check_resource(&resource) {
+                Ok(text) => {
+                    print!("{text}");
+                    Ok(())
+                }
+                Err(why) => anyhow::bail!("{} would not start: {why}", resource.display()),
+            }
+        }
+        Some(Command::Asset(AssetCommand::Patch { source, out, set })) => {
+            let edits = set
+                .iter()
+                .map(|text| romevi_server::asset_tools::parse_edit(text))
+                .collect::<Result<Vec<_>, String>>()
+                .map_err(anyhow::Error::msg)?;
+            let said = romevi_server::asset_tools::patch_file(&source, &out, &edits)
+                .map_err(anyhow::Error::msg)?;
+            for line in said {
+                println!("{line}");
+            }
+            println!("Wrote {}", out.display());
+            Ok(())
+        }
+        Some(Command::Asset(AssetCommand::Survey { folder })) => {
+            let found = romevi_server::asset_tools::survey(&folder)?;
+            print!("{}", romevi_server::asset_tools::survey_text(&found));
+            Ok(())
+        }
         Some(Command::Inspect { server, server_key }) => inspect(server, server_key),
+        Some(Command::Bot(options)) => bot::run(options),
     }
 }

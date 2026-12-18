@@ -51,6 +51,8 @@ fn to_host_name(message: &ToHost) -> &'static str {
         ToHost::File { .. } => "file",
         ToHost::Unload { .. } => "unload",
         ToHost::Message { .. } => "message",
+        ToHost::View { .. } => "view",
+        ToHost::ViewClose { .. } => "view_close",
         ToHost::Focus { .. } => "focus",
         ToHost::Reply { .. } => "reply",
         ToHost::Resize { .. } => "resize",
@@ -100,7 +102,24 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
         ToHost::Message {
             resource: "hud".into(),
             data: json!({"action": "open"}),
+            view: None,
         },
+        ToHost::Message {
+            resource: "hud".into(),
+            data: json!({"clock": "12:00"}),
+            view: Some(2),
+        },
+        ToHost::View {
+            view: 2,
+            resource: "hud".into(),
+            page: "ui/screen.html".into(),
+            width: 1280,
+            height: 720,
+            transparent: false,
+            fps: 30,
+            frame: 420,
+        },
+        ToHost::ViewClose { view: 2 },
         ToHost::Focus {
             resource: "hud".into(),
             focus: true,
@@ -144,12 +163,25 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
         },
         FromHost::Hung {
             resource: "hud".into(),
+            view: None,
+        },
+        FromHost::Hung {
+            resource: "hud".into(),
+            view: Some(2),
         },
         FromHost::Callback {
             resource: "hud".into(),
             name: "close".into(),
             id: 9,
             body: json!({"why": "done"}),
+            view: None,
+        },
+        FromHost::Callback {
+            resource: "hud".into(),
+            name: "vote".into(),
+            id: 10,
+            body: json!({"yes": true}),
+            view: Some(2),
         },
         FromHost::Log {
             text: "hud: script error".into(),
@@ -176,7 +208,12 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
             .unwrap()
             .unwrap();
         assert_eq!(&read, message);
-        out.push_str(&format!("from_host.{}\t{text}\n", from_host_name(message)));
+        let mut name = format!("from_host.{}", from_host_name(message));
+        if !names.insert(name.clone()) {
+            name.push_str(".2");
+            assert!(names.insert(name.clone()));
+        }
+        out.push_str(&format!("{name}\t{text}\n"));
     }
     out.push_str(&format!("phases\t{}\n", PHASES.join(" ")));
     out.push_str(&format!("max_line\t{}\n", ipc::MAX_LINE));

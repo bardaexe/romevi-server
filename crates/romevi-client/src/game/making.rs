@@ -149,6 +149,10 @@ pub(crate) fn step(
     };
     match body {
         Body::Loading { model, frames } => {
+            // A streamed model whose files are not live yet is not asked of the game.
+            if crate::assets::waiting(*model) {
+                return;
+            }
             let key = json!(*model as i64);
             game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
             if game.bool(native!("HAS_MODEL_LOADED"), &[key]) {

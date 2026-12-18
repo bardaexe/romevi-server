@@ -5,6 +5,8 @@
 //! resources, the games' world sent again.
 use crate::app::Hub;
 use crate::world::decisions::{Decisions, Outgoing};
+use romevi_session::Order;
+use romevi_session::order::FlightRecord;
 use romevi_session::packet::ToClient;
 
 impl Hub {
@@ -28,6 +30,25 @@ impl Hub {
         let (value, decisions) = self.world(rule)?;
         self.dispatch(decisions);
         Ok(value)
+    }
+
+    /// Ask `player`'s game (none: every game) to write its flight recorder now. False when no
+    /// such player is on the server.
+    pub(crate) fn ask_flight_record(&self, player: Option<romevi_session::PlayerId>) -> bool {
+        let order = Order::FlightRecord(FlightRecord {});
+        let mut decisions = Decisions::default();
+        match player {
+            None => decisions.everyone.push(order),
+            Some(id) => {
+                let here = self.world(|world| world.seats.contains_key(&id));
+                if !here {
+                    return false;
+                }
+                decisions.order([id], &order);
+            }
+        }
+        self.dispatch(decisions);
+        true
     }
 
     /// Carry out what was decided: each order on its player's push stream, the orders for every
