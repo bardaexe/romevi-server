@@ -8,13 +8,17 @@ use crate::config::{self, Setting, Takes, Value, When};
 
 /// `set sv_autoupdate on`: download, check and stage newer builds (off: only say so).
 const AUTOUPDATE: &str = "sv_autoupdate";
-/// `set sv_updatechannel beta`: the channel whose builds count.
+/// `set sv_updatechannel dev`: the channel whose builds count.
 const CHANNEL: &str = "sv_updatechannel";
 /// `set sv_autoupdate_restart on`: restart into a staged build once no player is on.
 const RESTART: &str = "sv_autoupdate_restart";
 
-/// The channels a server may follow, as the portal names them. Dev builds are the team's.
-const CHANNELS: [&str; 3] = ["release", "beta", "alpha"];
+/// The channels a server may follow, as the portal names them. The portal lists Dev builds to
+/// developer accounts only.
+const CHANNELS: [&str; 2] = ["release", "dev"];
+/// The channels ROME VI no longer publishes: a server.cfg that still names one is refused, with
+/// the reason.
+const RETIRED_CHANNELS: [&str; 2] = ["alpha", "beta"];
 /// The channel when server.cfg names none.
 const DEFAULT_CHANNEL: &str = "release";
 
@@ -43,7 +47,7 @@ const fn start_setting(name: &'static str, takes: Takes, default: Value) -> Sett
 pub struct Options {
     /// Download, check and stage a newer build; otherwise only say it is out.
     pub install: bool,
-    /// The channel whose newest build counts: release, beta or alpha.
+    /// The channel whose newest build counts: release or dev.
     pub channel: &'static str,
     /// Restart into a staged build as soon as no player is on.
     pub restart_when_empty: bool,
@@ -79,7 +83,15 @@ impl Options {
             None => DEFAULT_CHANNEL,
             Some(text) => match CHANNELS.iter().find(|c| c.eq_ignore_ascii_case(text)) {
                 Some(channel) => channel,
-                None => bail!("{CHANNEL} must be release, beta or alpha"),
+                None if RETIRED_CHANNELS
+                    .iter()
+                    .any(|retired| retired.eq_ignore_ascii_case(text)) =>
+                {
+                    bail!(
+                        "{CHANNEL} {text}: ROME VI no longer publishes that channel; set {CHANNEL} to release or dev"
+                    )
+                }
+                None => bail!("{CHANNEL} must be release or dev"),
             },
         };
         Ok(Self {

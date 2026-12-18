@@ -44,7 +44,7 @@ Three lines in `server.cfg` say what it does with one; each is read when the ser
 | --- | --- | --- |
 | `set sv_autoupdate off` | Only say in the log that a newer build is out | yes |
 | `set sv_autoupdate on` | Download it, check it and install it at the next start | |
-| `set sv_updatechannel release` | Follow `release`, `beta` or `alpha` builds | `release` |
+| `set sv_updatechannel release` | Follow `release` or `dev` builds | `release` |
 | `set sv_autoupdate_restart on` | Restart into an installed build as soon as no player is on | off |
 
 The log tells you each step under the `update` topic:
@@ -229,13 +229,11 @@ clients to older servers.
 
 ## Players' game builds and channels
 
-Players run a **game build** from one of four channels in the launcher:
+Players run a **game build** from one of two channels in the launcher:
 
 | Channel | For |
 | --- | --- |
 | Release | Everyone: the tested build |
-| Beta | Players who want the next release early |
-| Alpha | Testers. Expect problems |
 | Dev | The ROME VI team only |
 
 Game builds are numbered too ("Build 12" on the Downloads page).
@@ -252,7 +250,7 @@ In practice:
 
 - Keep your server on the newest build. A new protocol usually arrives in the server and in
   the game builds together.
-- When the channels move to a new protocol at different times, players on Release and on Beta
+- When the channels move to a new protocol at different times, players on Release and on Dev
   may for a while be able to join different servers. A server cannot speak two protocols at
   once.
 - The launcher's server list does not show a server's version.

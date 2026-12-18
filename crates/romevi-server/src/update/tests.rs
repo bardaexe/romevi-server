@@ -134,14 +134,24 @@ fn the_settings_default_to_naming_release_builds_only() {
     };
     let options = set(&[
         ("sv_autoupdate", "on"),
-        ("sv_updatechannel", "Beta"),
+        ("sv_updatechannel", "Dev"),
         ("sv_autoupdate_restart", "1"),
     ])
     .unwrap();
     assert!(options.install && options.restart_when_empty);
-    assert_eq!(options.channel, "beta");
-    let error = set(&[("sv_updatechannel", "dev")]).unwrap_err().to_string();
-    assert!(error.contains("release, beta or alpha"), "{error}");
+    assert_eq!(options.channel, "dev");
+    let error = set(&[("sv_updatechannel", "nightly")])
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("release or dev"), "{error}");
+    // A server.cfg from when Alpha and Beta were published: refused, naming the two channels.
+    for retired in ["alpha", "Beta"] {
+        let error = set(&[("sv_updatechannel", retired)])
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no longer publishes"), "{error}");
+        assert!(error.contains("release or dev"), "{error}");
+    }
     let error = set(&[("sv_autoupdate", "sometimes")])
         .unwrap_err()
         .to_string();
@@ -167,7 +177,7 @@ fn the_newest_numbered_server_build_of_the_channel_and_system_is_taken() {
     };
     let list = json!([
         row("launcher", "release", "linux", "40"),
-        row("server", "beta", "linux", "30"),
+        row("server", "dev", "linux", "30"),
         row("server", "release", "windows", "20"),
         row("server", "release", "linux", "3"),
         row("server", "release", "linux", "5"),
@@ -178,8 +188,8 @@ fn the_newest_numbered_server_build_of_the_channel_and_system_is_taken() {
         (newest.build, newest.id.as_str()),
         (5, "id-server-release-linux-5")
     );
-    assert_eq!(newest_in(&list, "beta", "linux").unwrap().build, 30);
-    assert_eq!(newest_in(&list, "alpha", "linux"), None);
+    assert_eq!(newest_in(&list, "dev", "linux").unwrap().build, 30);
+    assert_eq!(newest_in(&list, "dev", "windows"), None);
     let mut bad = row("server", "release", "linux", "8");
     bad["sha256"] = json!("not hex");
     assert_eq!(newest_in(&json!([bad]), "release", "linux"), None);

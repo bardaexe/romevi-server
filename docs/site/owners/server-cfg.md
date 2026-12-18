@@ -544,7 +544,7 @@ folder when moving the server.
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`set sv_autoupdate on\|off`](ref:setting/sv_autoupdate) | Install newer builds by itself; off, only name them in the log | off | start only |
-| [`set sv_updatechannel name`](ref:setting/sv_updatechannel) | The channel whose builds count: `release`, `beta` or `alpha` | `release` | start only |
+| [`set sv_updatechannel name`](ref:setting/sv_updatechannel) | The channel whose builds count: `release` or `dev` | `release` | start only |
 | [`set sv_autoupdate_restart on\|off`](ref:setting/sv_autoupdate_restart) | Restart into an installed build as soon as no player is on | off | start only |
 
 ```cfg
