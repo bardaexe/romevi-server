@@ -11,6 +11,8 @@ use std::time::Instant;
 use romevi_session::PlayerId;
 use serde_json::{Value, json};
 
+use super::acts::Acting;
+use crate::game::arming::Armed;
 use crate::game::making::Body;
 use crate::game::native;
 use crate::game::{Game, entity};
@@ -32,7 +34,10 @@ pub(super) struct StandIn {
     /// The copy of the vehicle this stand-in drives.
     pub(super) car: Option<(u64, Body)>,
     pub(super) tasked: Option<Instant>,
-    pub(super) jumping: bool,
+    /// What it acts out of its player's flags ([`super::acts`]).
+    pub(super) acting: Acting,
+    /// Its player's weapon, given to its ped or being given.
+    pub(super) armed: Armed,
     /// The vehicle and seat it was put in.
     pub(super) seated: Option<(u128, i8)>,
     /// Made the framework's own ([`own`]).
@@ -59,6 +64,14 @@ pub(super) struct StandIn {
     pub(super) checked: Option<Instant>,
     /// What it was last told, for the check line.
     pub(super) told: &'static str,
+    /// Where the game had its ped this frame (on foot), and whether it was put where its
+    /// player is because it was too far: for the flight recorder.
+    pub(super) actual: Option<[f32; 3]>,
+    pub(super) snapped: bool,
+    /// The phone state it holds (none: no phone), and when that last changed
+    /// (`super::phone`).
+    pub(super) phone: Option<i32>,
+    pub(super) phone_at: Option<Instant>,
     /// The look it was dressed in (`super::look`).
     pub(super) worn: super::look::Worn,
 }
@@ -72,7 +85,8 @@ impl StandIn {
             ped: Body::Resting(0),
             car: None,
             tasked: None,
-            jumping: false,
+            acting: Acting::default(),
+            armed: Armed::Unarmed,
             seated: None,
             owned: false,
             dead: false,
@@ -85,6 +99,10 @@ impl StandIn {
             live_since: None,
             checked: None,
             told: "nothing",
+            actual: None,
+            snapped: false,
+            phone: None,
+            phone_at: None,
             worn: None,
         }
     }
@@ -209,7 +227,8 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.dead = false;
     stand_in.tasked = None;
     stand_in.seated = None;
-    stand_in.jumping = false;
+    stand_in.acting = Acting::default();
+    stand_in.armed = Armed::Unarmed;
     stand_in.placed = false;
     stand_in.seen_valid = false;
     stand_in.car_valid = false;
@@ -217,6 +236,8 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.live_since = None;
     stand_in.checked = None;
     stand_in.told = "nothing";
+    stand_in.phone = None;
+    stand_in.phone_at = None;
     stand_in.car.take().and_then(|(_, car)| car.live())
 }
 

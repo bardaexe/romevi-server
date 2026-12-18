@@ -78,6 +78,15 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:method/Player:GetPing"]]
+title = "Tell a player their ping"
+lua = '''
+Command.Register('ping', function(player)
+    if not player then return end
+    print(player.Name, 'ping:', player:GetPing(), 'ms')
+end)
+'''
+
 [["ref:method/Player:GetIdentifiers"]]
 title = "Print the identifiers of every player who joins"
 lua = '''

@@ -98,6 +98,31 @@ pub struct Damage {
     pub cause: Option<Cause>,
 }
 
+/// Player `player`'s ped plays `clip` (none: the script's animation stops), as a resource asked:
+/// sent to their own game and to every other.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Animation {
+    pub player: u64,
+    pub clip: Option<crate::clip::Clip>,
+    /// The game's animation task flags (`eTaskAnimationAiFlags`), as they were given.
+    pub ai_flags: u32,
+    /// How long it plays, in milliseconds; -1 for the clip's own length (or until stopped, when
+    /// it loops).
+    pub duration: i32,
+    /// How long it had played when this was sent, in milliseconds.
+    pub elapsed: u32,
+}
+
+/// The entity set `set` (its 32-bit hash) of the game's interior at `at` is on or off, as a
+/// resource asked: sent to every game in the world.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InteriorSet {
+    pub at: [f32; 3],
+    pub set: u32,
+    pub on: bool,
+}
+
 /// A hit on `target` the server did not take, and why (the referee's refusal code).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Refused {
@@ -223,6 +248,12 @@ pub struct StreetAnswer {
     pub accepted: Vec<(u32, u32)>,
     pub refused: Vec<(u32, u32)>,
 }
+
+/// Write the flight recorder now: the last 90 seconds of where this game put the copies of
+/// other players and of vehicles against where they should be, as a file in the framework's
+/// log folder. Asked from the server's console (`flightrecord`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlightRecord {}
 
 /// How the streets' own asked about look: `(entity, outfit, dirt)`, 0 an outfit not known and
 /// none a dirt not known.

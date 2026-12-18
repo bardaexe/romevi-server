@@ -23,7 +23,8 @@ impl Host {
             self.runtime.drain_into(&mut drained);
             let orders = player::orders(&self.book);
             let changes = self.money_changes();
-            if drained.is_empty() && orders.is_empty() && changes.is_empty() {
+            let phoned = self.phone_outgoing();
+            if drained.is_empty() && orders.is_empty() && changes.is_empty() && !phoned {
                 break;
             }
             for (player, changed) in changes {
@@ -50,6 +51,7 @@ impl Host {
         }
         self.publish_presence();
         self.publish_pages();
+        self.publish_assets();
         std::mem::take(&mut self.actions)
     }
 

@@ -116,11 +116,13 @@ impl Server {
             looks: Default::default(),
             // Account servers want the launcher from the start.
             require_launcher: AtomicBool::new(account_only),
+            development: AtomicBool::new(false),
             launchers: Default::default(),
             removals: Default::default(),
             capacity: AtomicUsize::new(options.capacity),
             slot_limit: AtomicUsize::new(MAX_PLAYERS),
             load: Load::default(),
+            traffic: Default::default(),
             key: options.key,
             endpoint,
             server_key,
@@ -138,6 +140,9 @@ impl Server {
             presence: Default::default(),
             profiles: Default::default(),
             blobs: Default::default(),
+            streamed: Default::default(),
+            asset_states: Default::default(),
+            asset_pace: Default::default(),
             streams: Default::default(),
             started: Instant::now(),
             address,
@@ -157,6 +162,20 @@ impl Server {
     /// From now on every seat needs a live launcher lease; there is no way back.
     pub fn require_launcher(&self) {
         self.shared.require_launcher.store(true, Ordering::Release);
+    }
+
+    /// A development server (`development_mode`): players without an account (the `bot`
+    /// command's headless players) are let in beside the signed-in ones, and no launcher lease
+    /// is asked for. Only for a server that listens on this PC; call it before serving.
+    pub fn develop(&self) -> io::Result<()> {
+        if !self.local_addr()?.ip().to_canonical().is_loopback() {
+            return Err(invalid(
+                "a development server listens on this PC only (endpoint_add_udp \"127.0.0.1:46060\")",
+            ));
+        }
+        self.shared.require_launcher.store(false, Ordering::Release);
+        self.shared.development.store(true, Ordering::Release);
+        Ok(())
     }
 
     /// The shared world, the players' money and their kept looks, all in the database at `path`.

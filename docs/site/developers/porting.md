@@ -67,7 +67,7 @@ the server, where the resource's one program runs.
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.lua`. It takes eight keys and nothing else:
+`fxmanifest.lua` becomes `manifest.lua`. It takes eleven keys and nothing else:
 
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
@@ -79,10 +79,13 @@ the server, where the resource's one program runs.
 | `ui_page` | [`ui_page`](ref:manifest/ui_page) | |
 | `description`, `author`, `version` | [`description`](ref:manifest/description), [`author`](ref:manifest/author), [`version`](ref:manifest/version) | Text for people. |
 | `exports { ... }`, `server_exports { ... }` | none | Offer each function in the script: [`Resource.Export(name, fn)`](ref:function/Resource.Export). |
-| `fx_version`, `game`, `lua54`, `data_file`, `this_is_a_map`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
+| `stream/` folder | `stream/` folder | The game's own formats, checked and downloaded by hash: [Custom assets](custom-assets.md). A file that stands in for one of the game's own is listed in [`replace`](ref:manifest/replace). |
+| `data_file 'TYPE' 'path'` | [`data_file { file = 'path', as = 'game name' }`](ref:manifest/data_files) | Named by the game file it stands in for, not by a type. |
+| `this_is_a_map` and map files | [`maps`](ref:manifest/maps) | Placements are Lua files of `Map` entries. |
+| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
 | `@resource/file.lua` in a list | none | No other resource's files: depend on that resource and use its exports. |
 
-The eighth key, [`ui_sites`](ref:manifest/ui_sites), lists the sites on the web a page may reach.
+The key [`ui_sites`](ref:manifest/ui_sites) lists the sites on the web a page may reach.
 A page that loads a library, a font or images from the web needs each host there, or ships those
 files in `files`.
 
@@ -181,6 +184,7 @@ has every argument and result.
 | `source`, or an id | [`Player.Get(id)`](ref:function/Player.Get) | Handlers already get the player. |
 | `GetPlayerName(id)` | [`player.Name`](ref:property/Player.Name) | |
 | `GetPlayerIdentifiers(id)` | [`player:GetIdentifiers()`](ref:method/Player:GetIdentifiers) | The portal account first. |
+| `GetPlayerPing(id)` | [`player:GetPing()`](ref:method/Player:GetPing) | Nil, not 0, once they left. |
 | `GetPlayerIdentifier(id, 0)`, a `license:` identifier | [`player.Account`](ref:property/Player.Account) | `'account:<id>'`: the same on every server and across name changes. Keep a player's data by it. |
 | `GetNumPlayerIdentifiers(id)` | `#player:GetIdentifiers()` | |
 | `DropPlayer(id, reason)` | [`player:Kick(reason)`](ref:method/Player:Kick) | |
@@ -334,6 +338,11 @@ end)
 | `vector2`, `vector3`, `vector4`, `vec2`, `vec3`, `vec4` | [`Vector2`](ref:class/Vector2), [`Vector3`](ref:class/Vector3), [`Vector4`](ref:class/Vector4) | `Vector3(x, y, z)`. |
 | `#(a - b)` | [`a:Distance(b)`](ref:method/Vector3:Distance) | `#v` is [`v:Length()`](ref:method/Vector3:Length). |
 | `norm(v)` | [`v:Normalized()`](ref:method/Vector3:Normalized) | |
+| `GetDistanceBetweenCoords(x1, y1, z1, x2, y2, z2, true)`, `Vdist(...)` | [`a:Distance(b)`](ref:method/Vector3:Distance) | With `Vector3(x1, y1, z1)` and `Vector3(x2, y2, z2)`. |
+| `GetDistanceBetweenCoords(..., false)` | [`a:ToVector2():Distance(b:ToVector2())`](ref:method/Vector2:Distance) | Height left out. |
+| `Vdist2(...)` | `(a - b):Dot(a - b)` | The square of the distance, for comparing with a radius squared. |
+| `GetRandomIntInRange(a, b)` | `math.random(a, b - 1)` | From `a` up to, not including, `b`: Lua's bounds are both included. |
+| `GetRandomFloatInRange(a, b)` | `a + math.random() * (b - a)` | |
 | `v.xy`, `v.xyz` | [`v:ToVector2()`](ref:method/Vector3:ToVector2), [`v:ToVector3()`](ref:method/Vector4:ToVector3) | |
 | `GetHashKey(name)`, `` `name` `` | [`Hash.Of(name)`](ref:function/Hash.Of) | The 32-bit hash: weapons, relationship groups, controls, weather. |
 | `GetHashKey(model)` for a model | The model's name, or [`Hash.Model(name)`](ref:function/Hash.Model) | GTA VI's models have 64-bit keys. A 32-bit hash where a model goes is simply the wrong number. |
@@ -525,8 +534,8 @@ from there.
 - **`GetGameMode`.** A game mode is a resource.
 - **`-1` for everyone.** Loop over `Player.All()`, or use `Nui.SendAll` and `fn:RunForAll`.
 - **State bags.** A table in the server script, keyed by the object.
-- **Other manifest keys.** Only the eight above. Nothing streams game assets: no `data_file`, no
-  `stream/` folder, no maps, no loading screens.
+- **Other manifest keys.** Only the eleven above: no loading screens. Assets stream in the game's
+  own formats only; nothing converts GTA V's.
 - **CfxLua's extras.** Backtick hashes become `Hash.Of('name')`, `a += 1` becomes `a = a + 1`,
   `a?.b` becomes `a and a.b`.
 - **JavaScript and C# resources.** Scripts are Lua; JavaScript runs only in a page.

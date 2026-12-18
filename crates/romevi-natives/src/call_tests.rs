@@ -548,7 +548,8 @@ fn every_native_can_be_laid_out_with_plain_values() {
             .map(|p| match p.kind {
                 Kind::Int | Kind::Int32 | Kind::Hash | Kind::Hash64 => json!(1),
                 Kind::Bool => json!(true),
-                Kind::Float => json!(0.5),
+                // At least 1.0: a time scale below normal speed is refused (`LIMITS`).
+                Kind::Float => json!(1.5),
                 Kind::Guid => json!("00000000000000010000000000000002"),
                 Kind::Vector => json!({"x": 1, "y": 2, "z": 3}),
                 Kind::Text => json!("text"),

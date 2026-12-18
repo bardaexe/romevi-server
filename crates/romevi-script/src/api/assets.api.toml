@@ -1,0 +1,89 @@
+[[class]]
+name = "Assets"
+kind = "group"
+sides = ["server"]
+summary = "What the running resources stream to players' games, and where each player's game is with it."
+description = """
+A resource streams the game's own file formats by keeping them in its `stream/` folder (texture
+dictionaries `.ztd`, models `.zdr`, archetypes `.ztyp` and more) or listing them in `data_files`.
+Players' games download them by hash, check them, and give the game what this build supports.
+A streamed model is spawned by its name like a stock one: `Object.Create('garage_shelf', ...)`.
+
+The custom assets guide on the docs site says, kind by kind, what works today.
+"""
+
+[[class.function]]
+name = "Has"
+summary = "Whether a running resource streams an asset of that name."
+description = """
+The name is the file's name without its extension (`garage_shelf` for `garage_shelf.zdr`), any
+case; for a data file, the game name it stands in for (`as`).
+"""
+params = [{ name = "name", type = "string", doc = "1 to 128 bytes." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Info"
+summary = "What a running resource streams under that name: its resource, kind, size, hash and whether it replaces a stock asset."
+params = [{ name = "name", type = "string", doc = "1 to 128 bytes." }]
+returns = [{ type = "table?", doc = "`{ resource, kind, size, hash, replace }`, or nil when nothing of that name is streamed." }]
+
+[[class.function]]
+name = "List"
+summary = "The names the running resources stream, of one kind or of all."
+description = """
+Kinds: `texture`, `model`, `bounds`, `archetypes`, `map`, `animation`, `metadata`, `kit` and
+`data` (the files `data_files` lists, by their game name). Sorted, each name once.
+"""
+params = [{ name = "kind", type = "string", optional = true, doc = "One kind; all when left out." }]
+returns = [{ type = "string[]" }]
+
+[[class.function]]
+name = "GetState"
+summary = "Where a player's game is with the running resources' assets."
+description = """
+`ready`: every asset this build can use is live in their game (also when no resource streams
+any). `downloading`: it is fetching or giving files to the game. `restart`: some apply only after
+the player restarts the game (a stock asset that was already loaded). `refused`: their game will
+not use the assets (`Assets.OnFailed` says why). `unknown`: their game has not said yet; it says
+again whenever the running resources' assets change.
+"""
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "string" }]
+
+[[class.function]]
+name = "IsReady"
+summary = "Whether every asset of every running resource is live in a player's game."
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetProgress"
+summary = "How many bytes a player's game has of the running resources' assets."
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "table", doc = "`{ bytes, total }`; both 0 before their game has said." }]
+
+[[class.hook]]
+name = "OnReady"
+summary = "A player's game says every asset it can use is live."
+description = """
+Said again after the running resources' assets change and the game has caught up. A resource may
+keep a player somewhere quiet until then: their game does not show an entity whose model it does
+not have yet.
+"""
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class.hook]]
+name = "OnFailed"
+summary = "A player's game refused the assets or could not finish them."
+description = """
+Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the
+format), `hash` (a file did not match what the server listed), `disk` (their disk is full or not
+writable), `build` (their game build is not the one the loader knows; nothing is given to it).
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "reason", type = "string" },
+]

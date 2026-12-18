@@ -1,0 +1,38 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# A ROME VI server in Docker. Put this file in a folder of its own with your server.cfg and
+# permissions.cfg beside it, then:
+#
+#   docker compose up -d              # start it
+#   docker compose logs -f server     # follow the log
+#   docker attach romevi-server       # the console (leave it with Ctrl+P, Ctrl+Q)
+#   docker compose pull && docker compose up -d   # update to the newest image
+#
+# server.cfg must listen on every address inside the container (endpoint_add_udp
+# "0.0.0.0:46060") and holds your license key: keep it out of any image or repository.
+
+services:
+  server:
+    image: ghcr.io/bardaexe/romevi-server:latest
+    container_name: romevi-server
+    restart: unless-stopped
+    # Keeps the console's input open, for `docker attach`.
+    stdin_open: true
+    tty: true
+    ports:
+      # One UDP port carries everything; the same number outside and inside.
+      - "46060:46060/udp"
+    volumes:
+      - ./server.cfg:/romevi/server.cfg:ro
+      - ./permissions.cfg:/romevi/permissions.cfg:ro
+      # Your resources: a new volume starts with the example resources.
+      - resources:/romevi/resources
+      # The profile store (with the server key), the world and what resources save.
+      - db:/romevi/db
+    # The server stops its resources and releases its license lease on SIGINT; give it time.
+    stop_grace_period: 20s
+
+volumes:
+  resources:
+  db:

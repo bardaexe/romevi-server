@@ -39,10 +39,11 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, UDP address, server key, open connections, players, resources, voice, uptime, what synchronisation costs, and the routing buckets open besides 0 |
+| `status` | Name, UDP address, server key, open connections, players, resources, voice, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
+| `flightrecord [player]` | Ask a player's game (or every game) to write its flight recorder: see [Testing with bots](testing-with-bots.md#the-flight-recorder) |
 | [`money <player> [cash\|bank set\|add\|remove <amount>]`](ref:command/money) | A player's cash and bank, or change one (see below) |
 | [`look_clear <player>\|all`](ref:command/look_clear) | Remove the look kept for a player's account, or every one: [Players' characters](characters.md#removing-kept-looks) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
@@ -83,6 +84,39 @@ They show in `help` with the arguments and `--options` their resource describes,
 complete with Tab like the built-in ones. A resource's own `set` variables are read by its
 scripts with [`Server.GetSetting`](ref:function/Server.GetSetting).
 
+## What `status` says about traffic
+
+After the line about synchronisation, `status` adds what the server has sent and received since
+it started, in all and on average a second, then by kind. A kind that carried nothing yet is
+left out.
+
+```text
+romevi › status
+  ...
+  syncs       48210 answered · 41 µs each, 9 µs under the world's lock · 31 B in, 412 B out each
+  sent        21.3 MB, 9.8 kB/s on average · players 17.1 MB · entities 2.9 MB · pushes 1.1 MB · session 120.4 kB · files 96.0 kB
+  received    1.6 MB, 740 B/s on average · players 1.5 MB · pushes 3.1 kB · session 61.2 kB · files 2.0 kB
+  held back   18342 poses of players standing still, shown as they were a moment before
+```
+
+| Kind | What it carries |
+| --- | --- |
+| `players` | Sent: each view's header and the other players in it (where they are, how they move, their vehicle and weapon). Received: each game's own state, 20 times a second |
+| `entities` | The shared vehicles, peds and objects in the views |
+| `pushes` | The server's orders to games, resources' events and the pages' messages |
+| `session` | Joining, taking a seat back after a lost connection, and the games' requests with their answers |
+| `files` | Resources' pages and files as games download them |
+| `voice` | Proximity voice |
+| `launcher` | The launchers' leases (servers that require the launcher) |
+| `lookups` | Looks at the server: its public facts for the server list, tools reading the roster, account sign-in |
+
+**Held back** counts how often a view showed a player who stands still as they were a moment
+before, instead of a pose that differs from it by a few millimetres or a fraction of a degree.
+Such a player is sent at most four times a second; the first real move (a step, a turn, drawing
+a weapon, getting in or out of a vehicle) goes at once. Nothing about this is a setting: hits,
+the movement checks and resources always use the newest pose; only what other games are sent
+is thinned.
+
 ## How much the log shows
 
 The levels are `error`, `warn`, `info` (the default), `debug` and `trace`. At `debug` and
@@ -94,8 +128,8 @@ romevi › verbosity debug resource     # only the resource topic at debug
 romevi › verbosity default resource   # put that topic back
 ```
 
-The topics are `server`, `portal`, `player`, `admin`, `resource`, `script`, `hook`, `event`,
-`command`, `setting` and `money`. `set verbosity debug` in `server.cfg` sets the level at start.
+The topics are `server`, `portal`, `update`, `player`, `admin`, `resource`, `script`, `hook`,
+`event`, `command`, `setting` and `money`. `set verbosity debug` in `server.cfg` sets the level at start.
 
 ## Money
 
@@ -147,3 +181,4 @@ The program has a few commands of its own, run from a terminal in the server's f
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |
 | `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot. For a server on another PC, add `--server-key <key>` (its `server-key`); it is checked like a game checks it |
+| `romevi-server bot [options]` | Headless players that join a development server on this PC and stand, walk, replay a path or sit in a vehicle; runs beside the server. See [Testing with bots](testing-with-bots.md) |

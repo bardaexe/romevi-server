@@ -27,6 +27,7 @@
 
 mod body;
 mod copies;
+mod flight;
 mod orders;
 mod seat;
 mod tick;

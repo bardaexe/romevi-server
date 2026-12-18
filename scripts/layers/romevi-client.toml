@@ -11,7 +11,10 @@ uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi
 # `gameui::POSITION_PROMPTS` among them; that name is defined in gameui/mod.rs, a GPL file that
 # may not be edited, so platform names it there.
 platform = ["gameui"]
-game = ["platform"]
+# Streamed assets: the assets thread and what the main thread gives the game. The model requests
+# (game, world/objects, world/others) ask it whether a streamed model is live yet.
+assets = ["platform"]
+game = ["platform", "assets"]
 natives = ["platform", "game", "world/registry"]
 # world/mod.rs alone (every feature under it is its own unit): the session's lists (`orders`,
 # `requests`, `clear`) name the fight's, the blasts' and the game UI's steps among the world's
@@ -21,16 +24,22 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/registry" = ["platform", "game"]
 "world/spawn" = ["platform", "game", "world/registry"]
 "world/look" = ["platform", "game", "world/registry"]
-"world/others" = ["platform", "game", "world/registry"]
+# Exception: resources' animations play on the stand-ins just published, in their step
+# (`animations::tick`).
+"world/others" = ["platform", "game", "world/registry", "assets", "world/animations"]
 "world/vehicles" = ["platform", "game", "world/registry"]
 "world/peds" = ["platform", "game", "world/registry"]
-"world/objects" = ["platform", "game", "world/registry"]
+"world/objects" = ["platform", "game", "world/registry", "assets"]
 # Exception: the street population adopts the game's own cars and peds as shared vehicles and
 # peds (`vehicles::adopt`, `peds::adopt`) and reads a vehicle's state and whether it is parked
 # (`vehicles::state`, `vehicles::parked`): those copies are the vehicles' and peds' to keep.
 "world/streets" = ["platform", "game", "world/registry", "world/vehicles", "world/peds"]
 "world/places" = ["platform", "game", "world/registry"]
-"world/indoors" = ["platform", "game", "world/registry"]
+# Exception: the interiors' entity sets are put right in the indoors step (`interiors::tick`).
+"world/indoors" = ["platform", "game", "world/registry", "world/interiors"]
+"world/interiors" = ["platform", "game"]
+"world/animations" = ["platform", "game", "world/registry"]
+"world/phone" = ["platform", "game", "world/registry"]
 # Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
 # (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.
 combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
@@ -44,10 +53,12 @@ prompts = ["platform", "game", "world/registry"]
 # Exception: pages/files.rs routes what the server pushes (`deliver`): natives to run to the
 # natives' queue (`natives::request`), the game UI's words to the game UI (`gameui::deliver`);
 # it also sends the natives' answers back and clears their queue after a reconnect.
-pages = ["platform", "ingame", "prompts", "natives", "gameui"]
+# pages/dui reads the game's camera (`game::native`) in its frame step, to place the pages drawn
+# into the world.
+pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets"]
 net = ["platform", "world!", "combat!", "pages!", "gameui!"]
-frame = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net"]
-attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame"]
+frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net"]
+attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame"]
 
 # Where today's modules go (plan section 2.4). An entry leaves when its module has moved.
 [plan]

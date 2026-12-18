@@ -4,6 +4,7 @@
 //! The game as the framework reads and changes it: the `Game` facade over the game's natives,
 //! the local player's reading, and the census of the game's own population.
 
+pub(crate) mod arming;
 pub(crate) mod calls;
 pub(crate) mod census;
 pub(crate) mod dress;

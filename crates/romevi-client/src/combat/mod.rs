@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Fights in this game: the local player's shots and hits ([`hits`]), the server's fight orders
-//! ([`fight`]), and explosions, projectiles and fire ([`blasts`]).
+//! ([`fight`]) and how a damage order is shown ([`shown`]), and explosions, projectiles and fire
+//! ([`blasts`]).
 
 pub(crate) mod blasts;
 pub(crate) mod fight;
 pub(crate) mod hits;
+mod shown;

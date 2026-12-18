@@ -223,6 +223,8 @@ pub fn marshal<'a>(
     if native.cells() > CALL_CELLS {
         return Err(format!("{} takes more cells than a call has", native.name).into());
     }
+    // A value beyond what a resource may give (slow motion) is refused before anything is laid out.
+    super::limits::check(native, args)?;
     let cells = scratch
         .take((CALL_CELLS + RESULT_CELLS) * CELL_BYTES)?
         .cast::<u64>();

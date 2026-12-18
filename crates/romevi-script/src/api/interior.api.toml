@@ -1,0 +1,50 @@
+[[class]]
+name = "Interior"
+kind = "class"
+sides = ["server"]
+summary = "One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing."
+description = """
+An entity set is a group of props an interior shows or hides as one: a shop's shelves full or
+empty, a room furnished or bare. `interior:SetEntitySet` turns one on or off for every player:
+the server keeps it, every game in the world applies it when the interior is loaded there, and a
+game whose player enters the world later gets it too. When the resource stops, each set it
+changed goes back the other way.
+
+The interior is the one at the place given, as each game finds it; a place outside every
+interior changes nothing. New interiors cannot be added in this version of the game; a room of
+props placed with `Map` or `Object.Create` stands in for one.
+"""
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is an `Interior`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "At"
+summary = "The interior at this place."
+params = [{ name = "position", type = "Vector3|Vector4|table", doc = "A place inside it, within 30000 m of the map's centre." }]
+returns = [{ type = "Interior" }]
+
+[[class.property]]
+name = "Position"
+type = "Vector3"
+summary = "The place it was named by."
+
+[[class.method]]
+name = "SetEntitySet"
+summary = "Turns an entity set on or off for every player."
+description = "At most 1024 sets for all resources together; one more is refused with `'limit'`."
+params = [
+  { name = "set", type = "string|integer", doc = "The set's name in the game, or its 32-bit hash." },
+  { name = "on", type = "boolean" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["limit"]
+
+[[class.method]]
+name = "IsEntitySetOn"
+summary = "Whether a resource turned this set on: false when one turned it off or none changed it."
+params = [{ name = "set", type = "string|integer", doc = "The set's name in the game, or its 32-bit hash." }]
+returns = [{ type = "boolean" }]

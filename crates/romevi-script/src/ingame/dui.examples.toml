@@ -1,0 +1,108 @@
+# Examples of the entries dui.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Dui"]]
+title = "Show a page on a sign near the spawn for every player who spawns"
+lua = '''
+local showSign = InGameFunction(function()
+    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })
+    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })
+    while true do Thread.Wait(1000) end
+end)
+
+Player.OnSpawned(function(player)
+    showSign:Run(player)
+end)
+'''
+
+[["ref:function/Dui.Create"]]
+title = "Load a page into a small transparent DUI and print its number"
+lua = '''
+local makeHint = InGameFunction(function()
+    local hint = Dui.Create('ui/hint.html', { width = 512, height = 256, transparent = true })
+    print('DUI ' .. hint.Id .. ' shows ' .. hint.Page)
+end)
+
+Player.OnSpawned(function(player)
+    makeHint:Run(player)
+end)
+'''
+
+[["ref:function/Dui.Is"]]
+title = "Check that a value is a DUI"
+lua = '''
+local check = InGameFunction(function()
+    local screen = Dui.Create('ui/screen.html')
+    print(Dui.Is(screen), Dui.Is('ui/screen.html'))
+end)
+
+Player.OnSpawned(function(player)
+    check:Run(player)
+end)
+'''
+
+[["ref:method/Dui:AddQuad"]]
+title = "Put a screen on a wall facing east for a minute"
+lua = '''
+local showScreen = InGameFunction(function()
+    local screen = Dui.Create('ui/screen.html')
+    screen:AddQuad('wall', {
+        position = Vector3(-990.0, -2700.0, 24.0),
+        rotation = Vector3(0.0, 0.0, -90.0),
+        width = 8.0, height = 4.5,
+    })
+    Thread.Wait(60000)
+end)
+
+Player.OnSpawned(function(player)
+    showScreen:Run(player)
+end)
+'''
+
+[["ref:method/Dui:Send"]]
+title = "Show the game's timer on a sign, updated every second"
+lua = '''
+local showClock = InGameFunction(function()
+    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })
+    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })
+    while true do
+        clock:Send({ seconds = Timer.Now() // 1000 })
+        Thread.Wait(1000)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    showClock:Run(player)
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.textContent = data.seconds + ' s'
+})
+'''
+
+[["ref:method/Dui:Delete"]]
+title = "Show a sign for ten seconds, then remove it"
+lua = '''
+local flash = InGameFunction(function()
+    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })
+    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })
+    Thread.Wait(10000)
+    sign:Delete()
+end)
+
+Player.OnSpawned(function(player)
+    flash:Run(player)
+end)
+'''

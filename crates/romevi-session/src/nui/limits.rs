@@ -17,3 +17,5 @@ pub const MAX_INDEX: usize = 1024 * 1024;
 pub const BLOB_CHUNK: usize = 256 * 1024;
 /// The most sites on the web one page may reach (`ui_sites`).
 pub const MAX_SITES: usize = 32;
+/// The most pages a resource may draw into the world (`dui_pages`).
+pub const MAX_DUI_PAGES: usize = 32;

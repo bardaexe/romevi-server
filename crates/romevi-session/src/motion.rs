@@ -17,7 +17,27 @@ pub enum Gait {
     Sprint = 3,
 }
 
+/// The ground speeds, in m/s, below which a character stands, walks and runs; it sprints above.
+const STILL_BELOW: f32 = 0.3;
+const WALK_BELOW: f32 = 2.5;
+const RUN_BELOW: f32 = 5.0;
+
 impl Gait {
+    /// The gait of a character moving at `velocity` (metres a second), by its speed over the
+    /// ground: how a copy of a ped walks, and how a headless player says it moves.
+    pub fn of_velocity(velocity: [f32; 3]) -> Self {
+        let speed = (velocity[0].powi(2) + velocity[1].powi(2)).sqrt();
+        if speed < STILL_BELOW {
+            Self::Still
+        } else if speed < WALK_BELOW {
+            Self::Walk
+        } else if speed < RUN_BELOW {
+            Self::Run
+        } else {
+            Self::Sprint
+        }
+    }
+
     pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Still),
@@ -44,8 +64,41 @@ pub mod action {
     pub const MELEE: u16 = 1 << 8;
     pub const RELOADING: u16 = 1 << 9;
     pub const CLIMBING: u16 = 1 << 10;
+    /// Crouched (protocol 20), as the player's own game reports it.
+    pub const CROUCHING: u16 = 1 << 11;
+    /// The phone in the character's hand, three bits from [`PHONE_SHIFT`]: 0 none, else 1 and
+    /// up for the place of its state in [`PHONE_STATES`]. Only states a game shows travel, so no
+    /// game can make the others' copies take a state no game showed.
+    pub const PHONE: u16 = 0b111 << PHONE_SHIFT;
+    /// The first bit of [`PHONE`], after [`CROUCHING`].
+    pub const PHONE_SHIFT: u16 = 12;
+    /// The phone states that travel, by the game's own numbers (`crate::phone`): calling, in a
+    /// call, closing, the home screen, the camera, closing from the camera.
+    pub const PHONE_STATES: [i32; 6] = [
+        crate::phone::CALLING,
+        crate::phone::CALL,
+        crate::phone::CLOSING,
+        crate::phone::HOME,
+        crate::phone::CAMERA,
+        crate::phone::CLOSING_FROM_CAMERA,
+    ];
     /// Every flag this protocol knows; others are dropped when a sample is read.
-    pub const KNOWN: u16 = (1 << 11) - 1;
+    pub const KNOWN: u16 = (1 << 15) - 1;
+
+    /// The [`PHONE`] bits for the game's phone state `state` (none for a state that does not
+    /// travel, the phone away among them).
+    pub fn phone_bits(state: i32) -> u16 {
+        PHONE_STATES
+            .iter()
+            .position(|known| *known == state)
+            .map_or(0, |at| ((at as u16) + 1) << PHONE_SHIFT)
+    }
+
+    /// The phone state `flags` carry: none when the phone is away.
+    pub fn phone_state(flags: u16) -> Option<i32> {
+        let place = usize::from((flags & PHONE) >> PHONE_SHIFT);
+        PHONE_STATES.get(place.checked_sub(1)?).copied()
+    }
 }
 
 /// How a character moves, beside where it stands.
@@ -231,6 +284,18 @@ pub(crate) const fn newer(a: u32, b: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_velocity_gives_the_gait_of_its_speed_over_the_ground() {
+        assert_eq!(
+            Gait::of_velocity([0.1, 0.0, -3.0]),
+            Gait::Still,
+            "falling is not walking"
+        );
+        assert_eq!(Gait::of_velocity([1.2, 0.5, 0.0]), Gait::Walk);
+        assert_eq!(Gait::of_velocity([0.0, 4.0, 0.0]), Gait::Run);
+        assert_eq!(Gait::of_velocity([6.0, 0.0, 0.0]), Gait::Sprint);
+    }
 
     #[test]
     fn sequences_wrap() {

@@ -14,7 +14,7 @@ headers = ["rs", "lua", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css", "html"
 
 # Code ported, taken or copied from these projects (GPL-3.0-or-later; ExtendedShops GPL-3.0-only)
 # may live only in the GPL paths below.
-gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode", "ExtendedShops"]
+gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode", "FasterMP", "ExtendedShops"]
 # The early outside contributor's code (AutumnSoftwares, GPL-3.0-or-later) was replaced by a
 # clean-room rewrite in December 2026 (docs/design/rewrite/), so no path is held under the GPL
 # for it any more.
@@ -31,7 +31,13 @@ match = [
     # The game's own UI for server resources: ported from SixM (with VISE's and vise-skate's
     # MIT recipes), until it moves into a GPL crate of its own beside romevi-prompts.
     "crates/romevi-game/src/ui/**",
+    # The game's own phone for server resources: ported from FasterMP (SixM's new name), with
+    # VISE's MIT recipes.
+    "crates/romevi-game/src/phone/**",
     "crates/romevi-client/src/gameui/mod.rs",
+    # The game's crash guards and the shared clock's hooks: ported from FasterMP.
+    "crates/romevi-game/src/guards/**",
+    "crates/romevi-game/src/clock/**",
     # Dressing a ped in a look's pieces: ported from SixM's outfit code (with GotTwoApples' and
     # Kerosene's MIT research, as SixM carries them).
     "crates/romevi-game/src/outfit/**",
