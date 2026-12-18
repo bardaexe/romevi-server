@@ -45,7 +45,7 @@ means change it in `server.cfg` and restart the server.
 
 | Command | What it does | Console |
 | --- | --- | --- |
-| [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live |
+| [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console, in `status` and on your server's page in the portal (to you only), up to 64 characters | live |
 | [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required, except on a development server | restart |
 | [`set development_mode on`](ref:setting/development_mode) | A development server on this PC for testing: no license key, not listed, and bots may join. See [Testing with bots](testing-with-bots.md) | restart |
 | [`add_blocked_name word`](ref:command/add_blocked_name) | A word player names may not contain, besides the built-in ones. One line per word | restart |
@@ -57,7 +57,8 @@ add_blocked_name admin
 add_blocked_name moderator
 ```
 
-`sv_hostname` does **not** change what players see. The name in the server list, the
+`sv_hostname` does **not** change what players see: the portal shows it to you alone, beside
+the running server. The name in the server list, the
 description, tags, country, logo and banner are set on the portal, on your server's page.
 Older lines for them (`sv_description`, `sv_tags`, `sv_region`, `sv_icon`, `sv_banner`,
 `sets`) are skipped with a note.

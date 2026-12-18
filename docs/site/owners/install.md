@@ -202,7 +202,8 @@ and your online saves are the same as when you join it from the list.
 
 **What players see is set on the portal, not in server.cfg.** Open your server on the portal
 to set its name in the list, description, tags, country, extra details (such as a Discord
-invite), logo and banner. `sv_hostname` only names the server for you, on the console.
+invite), logo and banner. `sv_hostname` only names the server for you: on the console, and on your server's page in the
+portal, where only you see it.
 
 The number of player slots is capped by your portal plan. If `sv_maxclients` asks for more
 than the plan allows, the plan wins.
