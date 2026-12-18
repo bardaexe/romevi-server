@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::cli::BotOptions;
+use crate::tone::Tone;
 
 /// The most bots one command starts.
 const MAX_BOTS: usize = 128;
@@ -41,9 +42,10 @@ pub(crate) fn run(options: BotOptions) -> Result<()> {
     let mut threads = Vec::new();
     for (index, name) in names.into_iter().enumerate() {
         let plan = plan_for(&base, index)?;
-        let (stop, address) = (Arc::clone(&stop), options.server);
+        let (stop, address, tone) = (Arc::clone(&stop), options.server, options.tone);
         threads.push(std::thread::spawn(move || {
-            let result = one(address, &name, Pilot::new(plan, start), until, &stop);
+            let pilot = Pilot::new(plan, start);
+            let result = one(address, &name, (pilot, tone), until, &stop);
             if let Err(error) = &result {
                 eprintln!("{name}: {error:#}");
             }
@@ -128,15 +130,20 @@ fn plan_for(base: &Plan, index: usize) -> Result<Plan> {
     }
 }
 
-/// One bot: joined, stepped every [`TICK`] until `until` (from its start) or `stop`.
+/// One bot: joined, stepped every [`TICK`] until `until` (from its start) or `stop`; with
+/// `tone`, it beeps on its voice ([`Tone`]).
 fn one(
     address: SocketAddr,
     name: &str,
-    pilot: Pilot,
+    (pilot, tone): (Pilot, bool),
     until: Option<Duration>,
     stop: &AtomicBool,
 ) -> Result<()> {
     let connection = Connection::join(address, name, "").map_err(refused)?;
+    let mut tone = match tone {
+        true => Some(Tone::new(connection.voice_lane())?),
+        false => None,
+    };
     let mut bot = Bot::enter(connection, pilot).map_err(refused)?;
     println!("{name} joined as player {}", bot.player_id().get());
     let started = Instant::now();
@@ -154,6 +161,9 @@ fn one(
         }
         for note in bot.notes() {
             println!("{name}: {note}");
+        }
+        if let Some(tone) = &mut tone {
+            tone.speak(now);
         }
         steps = steps.saturating_add(1);
         let due = started + TICK * steps;

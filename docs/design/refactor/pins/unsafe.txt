@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 169, unsafe fn 47, unsafe impl 5
+romevi-client: blocks 173, unsafe fn 49, unsafe impl 5
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -41,12 +41,12 @@ romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
-romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above. The server's streamed assets that arrived go to the game.
 romevi-client: SAFETY: as above. What it found is logged, and kept for the lock's reading.
 romevi-client: SAFETY: as above; `game` is dropped before this returns.
 romevi-client: SAFETY: as above; `guid` is this game's ped.
 romevi-client: SAFETY: as above; the default handling frees what `WM_INPUT` holds.
+romevi-client: SAFETY: as above; the framework's own signs, over the pages.
 romevi-client: SAFETY: as above; the name is NUL-terminated.
 romevi-client: SAFETY: as above; the owner has started.
 romevi-client: SAFETY: as above; the stand-in was found this frame.
@@ -101,6 +101,10 @@ romevi-client: SAFETY: the buffer is ours, its length given with it.
 romevi-client: SAFETY: the buffer is ours, its length given with it.
 romevi-client: SAFETY: the buffer starts with the header, aligned.
 romevi-client: SAFETY: the caller's contract, passed on.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
@@ -693,7 +697,9 @@ romevi-session: SAFETY: the caller's contract is `System`'s.
 romevi-session: SAFETY: the caller's contract is `System`'s.
 romevi-session: SAFETY: the caller's contract is `System`'s.
 romevi-session: SAFETY: the caller's contract is `System`'s.
-romevi-voice: blocks 25, unsafe fn 0, unsafe impl 0
+romevi-voice: blocks 31, unsafe fn 0, unsafe impl 0
+romevi-voice: SAFETY: `caps` is a live structure of the size given.
+romevi-voice: SAFETY: `caps` is a live structure of the size given.
 romevi-voice: SAFETY: `device` and `format` outlive the call; the event outlives the device.
 romevi-voice: SAFETY: `header` points into a live, 8-aligned header array; the flag sits at an aligned offset within it.
 romevi-voice: SAFETY: a header prepared on this device.
@@ -703,12 +709,16 @@ romevi-voice: SAFETY: a prepared header the device gave back.
 romevi-voice: SAFETY: an open device.
 romevi-voice: SAFETY: an unnamed event with default security; the handle is closed on drop.
 romevi-voice: SAFETY: as for the microphone.
+romevi-voice: SAFETY: as for the microphones.
 romevi-voice: SAFETY: as in `header`.
 romevi-voice: SAFETY: as in `is_done`; called only while the device does not hold the header.
 romevi-voice: SAFETY: both came from `Box::into_raw` in `new` and are freed once.
 romevi-voice: SAFETY: callers pass an index below the count given to `new`.
 romevi-voice: SAFETY: closed once.
 romevi-voice: SAFETY: closed once.
+romevi-voice: SAFETY: no arguments.
+romevi-voice: SAFETY: no arguments.
+romevi-voice: SAFETY: the buffers `endpoint` passes are live and of the sizes it says.
 romevi-voice: SAFETY: the device does not hold this buffer now; it has room for a frame.
 romevi-voice: SAFETY: the device is done with this header until it is queued again.
 romevi-voice: SAFETY: the device is open; reset hands every queued buffer back.

@@ -19,16 +19,31 @@ const SYNC_RETRY: Duration = Duration::from_millis(5);
 
 impl Connection {
     /// The datagrams that arrived: answers to this game's syncs and other players' body poses,
-    /// kept until taken.
+    /// kept until taken, and frames of the voice lane (`Connection::voice_lane`).
+    /// Those a voice worker read come first, with when they arrived.
     pub(super) fn receive(&mut self, now: Instant) -> Result<(), Error> {
+        self.read_by_voice()?;
         while let Some(bytes) = self.quic.try_recv_datagram().map_err(transport)? {
             self.arrived(&bytes, now)?;
         }
         Ok(())
     }
 
-    /// One datagram that arrived, to its lane.
+    /// The datagrams of other lanes a voice worker read (`VoiceLane::wait`), to their lanes as
+    /// if read here when they arrived.
+    fn read_by_voice(&mut self) -> Result<(), Error> {
+        for (at, bytes) in self.voice.take_others() {
+            self.arrived(&bytes, at)?;
+        }
+        Ok(())
+    }
+
+    /// One datagram that arrived, to its lane: the voice lane's wait for the voice worker.
     pub(super) fn arrived(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> {
+        if datagram::voice::is_voice(bytes) {
+            self.voice.arrived(bytes.to_vec());
+            return Ok(());
+        }
         if bytes.first() == Some(&datagram::BODY_POSE) {
             self.body_poses.incoming(bytes, now);
             return Ok(());
@@ -86,13 +101,20 @@ impl Connection {
                     again = now + SYNC_RETRY;
                 }
             }
+            // A view a voice worker read is not missed.
+            self.read_by_voice()?;
             if let Some(update) = self.views().pop() {
                 return Ok(update);
             }
             if now >= deadline {
                 return Err(io::Error::new(io::ErrorKind::TimedOut, "no view came").into());
             }
-            match self.quic.recv_datagram(Some(again.min(deadline))) {
+            // While a voice worker reads too, look at what it kept at least this often.
+            let mut until = again.min(deadline);
+            if self.voice.pumped() {
+                until = until.min(now + SYNC_RETRY);
+            }
+            match self.quic.recv_datagram(Some(until)) {
                 Ok(bytes) => self.arrived(&bytes, Instant::now())?,
                 Err(error)
                     if error.kind() == io::ErrorKind::TimedOut && Reason::of(&error).is_none() => {}

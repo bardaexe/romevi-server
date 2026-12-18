@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Each frame: the pages' picture and the notice drawn into the game's.
+//! Each frame: the pages' picture, the notice and the voice's sign drawn into the game's.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -54,7 +54,9 @@ pub unsafe fn present(present: *const Present) -> bool {
     let notice = crate::pages::notice::notice(std::time::Instant::now());
     let plates = crate::platform::plates::current();
     let duis = crate::pages::dui::drawn(present.width, present.height);
-    if picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty() {
+    let badge = crate::pages::voice_badge::current();
+    let nothing = picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty();
+    if nothing && badge.is_none() {
         return false;
     }
     // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
@@ -99,14 +101,8 @@ pub unsafe fn present(present: *const Present) -> bool {
                 false
             });
     }
-    if let Some(lines) = notice {
-        // SAFETY: as above.
-        drawn |= unsafe { compose.draw_notice(device, list, target, present, lines, &keep) }
-            .unwrap_or_else(|error| {
-                tracing::warn!("the framework's notice was not drawn: {error}");
-                false
-            });
-    }
+    // SAFETY: as above; the framework's own signs, over the pages.
+    drawn |= unsafe { compose.draw_signs(device, list, target, present, (notice, badge), &keep) };
     drawn
 }
 
@@ -207,7 +203,7 @@ impl Compose {
     ///
     /// # Safety
     /// As [`Compose::draw`].
-    unsafe fn draw_notice(
+    pub(super) unsafe fn draw_notice(
         &mut self,
         device: &ID3D12Device,
         list: &ID3D12GraphicsCommandList,

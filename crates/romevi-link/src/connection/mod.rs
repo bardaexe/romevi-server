@@ -7,6 +7,11 @@ mod body_poses;
 mod requests;
 mod resources;
 mod sync;
+mod voice;
+
+pub use voice::VoiceLane;
+#[cfg(test)]
+pub(crate) use voice::{MAX_OTHERS, lane_over};
 
 use crate::connect::control;
 use crate::{Stream, error::transport, punch::Punch};
@@ -26,6 +31,8 @@ pub struct Connection {
     pub(crate) wire: Wire<Stream>,
     /// The `MOTION` lane of the connection's datagrams.
     pub(super) lane: datagram::Lane,
+    /// The `VOICE` lane, shared with the voice worker.
+    pub(super) voice: std::sync::Arc<voice::Shared>,
     /// The `BODY_POSE` lane: the other players' newest body poses, kept until taken.
     pub(super) body_poses: body_pose::lane::Inbox,
     /// The number of this game's last body pose sent (0: none yet).
@@ -118,10 +125,13 @@ impl Connection {
         trust: Trust,
         token: String,
     ) -> Self {
+        let shared = std::sync::Arc::new(voice::Shared::default());
+        shared.connected(&quic);
         Self {
             quic,
             wire,
             lane: datagram::Lane::new(Instant::now()),
+            voice: shared,
             body_poses: body_pose::lane::Inbox::default(),
             body_pose_sequence: 0,
             deltas: Deltas::default(),
@@ -148,6 +158,7 @@ impl Connection {
             return Err(Error::BadFrame);
         }
         // Every resume gives a new token; the old one is spent.
+        self.voice.connected(&quic);
         self.quic = quic;
         self.wire = wire;
         self.token = token;

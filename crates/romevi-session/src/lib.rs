@@ -171,6 +171,10 @@ pub mod state;
 /// [`shared_world::Blend`]).
 /// Also 20: car radios ([`radio`]): a vehicle's station in its detail in the views, the
 /// driver's game's `vehicle.radio`, and the server's own station (the order `station`).
+/// Also 20: voice on datagrams ([`datagram::voice`]): each frame of speech is a datagram of the
+/// `VOICE` lane (lane 2), handed on by the server with who spoke it and how far it carries or that
+/// it came on a channel; the `VOICEJOIN` stream is gone. The order `features` says whether the
+/// server hands voice on (`voice`).
 /// Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;

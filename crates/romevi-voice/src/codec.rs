@@ -43,6 +43,20 @@ impl Encoder {
         bytes.truncate(length);
         Packet::new(sequence, bytes)
     }
+
+    /// Encodes exactly one frame of samples in −1 to 1 as packet number `sequence`.
+    pub fn encode_float(&mut self, samples: &[f32], sequence: u32) -> Result<Packet, VoiceError> {
+        if samples.len() != FRAME_SAMPLES {
+            return Err(VoiceError::Frame);
+        }
+        let mut bytes = vec![0; MAX_PACKET];
+        let length = self
+            .0
+            .encode(samples, FRAME_SAMPLES, &mut bytes)
+            .map_err(codec_error)?;
+        bytes.truncate(length);
+        Packet::new(sequence, bytes)
+    }
 }
 
 /// Turns one speaker's packets back into frames. Opus decoders keep state between packets, so
@@ -58,10 +72,25 @@ impl Decoder {
 
     /// Decodes a packet into exactly one frame of samples in −1 to 1.
     pub fn decode(&mut self, packet: &Packet) -> Result<Vec<f32>, VoiceError> {
-        let mut samples = vec![0.0; MAX_PACKET_SAMPLES];
+        self.frame(packet.bytes(), MAX_PACKET_SAMPLES)
+    }
+
+    /// One frame in place of a packet that was lost: the codec's own guess from what came
+    /// before (given no data, it conceals the loss).
+    pub fn conceal(&mut self) -> Result<Vec<f32>, VoiceError> {
+        self.frame(&[], FRAME_SAMPLES)
+    }
+
+    /// Forgets what came before: the next packet starts afresh.
+    pub fn reset(&mut self) -> Result<(), VoiceError> {
+        self.0.reset_state().map_err(codec_error)
+    }
+
+    fn frame(&mut self, bytes: &[u8], room: usize) -> Result<Vec<f32>, VoiceError> {
+        let mut samples = vec![0.0; room];
         let decoded = self
             .0
-            .decode(packet.bytes(), MAX_PACKET_SAMPLES, &mut samples)
+            .decode(bytes, room, &mut samples)
             .map_err(codec_error)?;
         if decoded != FRAME_SAMPLES {
             return Err(VoiceError::Frame);
@@ -72,14 +101,16 @@ impl Decoder {
 }
 
 /// The left and right gains of a voice at `speaker` for a listener at `listener` (position and
-/// heading in radians), fading to silence at `radius` metres and panned by which side of the
-/// listener it is on, at constant power (left² + right² = volume²).
-pub fn gains(listener: ([f32; 3], f32), speaker: [f32; 3], radius: f32) -> [f32; 2] {
-    let (position, heading) = listener;
+/// the way it faces in the horizontal plane, unit length, or `[0, 0]` when unknown), fading to
+/// silence at `radius` metres and panned by which side of the listener it is on, at constant
+/// power (left² + right² = volume²).
+pub fn gains(listener: ([f32; 3], [f32; 2]), speaker: [f32; 3], radius: f32) -> [f32; 2] {
+    let (position, facing) = listener;
     let finite = position
         .iter()
         .chain(&speaker)
-        .chain([&heading, &radius])
+        .chain(&facing)
+        .chain([&radius])
         .all(|v| v.is_finite());
     if !finite || radius <= 0.0 {
         return [0.0; 2];
@@ -91,8 +122,8 @@ pub fn gains(listener: ([f32; 3], f32), speaker: [f32; 3], radius: f32) -> [f32;
     ];
     let distance = offset.iter().map(|v| v * v).sum::<f32>().sqrt();
     let volume = (1.0 - distance / radius).clamp(0.0, 1.0);
-    // The listener's right hand, in the horizontal plane: +y at heading 0.
-    let right = [-heading.sin(), heading.cos()];
+    // The listener's right hand, in the horizontal plane: facing north (+y), east (+x).
+    let right = [facing[1], -facing[0]];
     let side = if distance <= CENTRED_WITHIN {
         0.0
     } else {
@@ -144,19 +175,55 @@ mod tests {
     }
 
     #[test]
+    fn concealment_and_floats_keep_the_frame() {
+        let mut encoder = Encoder::new().unwrap();
+        let mut decoder = Decoder::new().unwrap();
+        let tone: Vec<f32> = (0..FRAME_SAMPLES)
+            .map(|i| (i as f32 * 0.05).sin() * 0.25)
+            .collect();
+        let packet = encoder.encode_float(&tone, 1).unwrap();
+        assert!(packet.bytes().len() <= MAX_PACKET);
+        assert_eq!(decoder.decode(&packet).unwrap().len(), FRAME_SAMPLES);
+        assert_eq!(decoder.conceal().unwrap().len(), FRAME_SAMPLES);
+        decoder.reset().unwrap();
+        assert_eq!(decoder.decode(&packet).unwrap().len(), FRAME_SAMPLES);
+        assert!(matches!(
+            encoder.encode_float(&tone[1..], 2),
+            Err(VoiceError::Frame)
+        ));
+    }
+
+    /// Facing north (+y).
+    const NORTH: [f32; 2] = [0.0, 1.0];
+
+    #[test]
     fn voices_fade_and_pan() {
-        let at = ([0.0, 0.0, 0.0], 0.0);
+        let at = ([0.0, 0.0, 0.0], NORTH);
         assert_eq!(gains(at, [30.0, 0.0, 0.0], 30.0), [0.0, 0.0]);
         assert_eq!(gains(at, [0.0, 0.0, 45.0], 30.0), [0.0, 0.0]);
 
-        let [left, right] = gains(at, [0.0, 10.0, 0.0], 30.0);
+        // Facing north, a voice to the east is on the right, to the west on the left.
+        let [left, right] = gains(at, [10.0, 0.0, 0.0], 30.0);
         assert!(right > left, "{left} {right}");
-        let [left, right] = gains(at, [0.0, -10.0, 0.0], 30.0);
+        let [left, right] = gains(at, [-10.0, 0.0, 0.0], 30.0);
         assert!(left > right, "{left} {right}");
+        // Ahead and behind: in the middle.
+        let [left, right] = gains(at, [0.0, 10.0, 0.0], 30.0);
+        assert!((left - right).abs() < 1e-6);
 
-        // Turned half round, the sides swap.
-        let [left, right] = gains(([0.0; 3], std::f32::consts::PI), [0.0, 10.0, 0.0], 30.0);
-        assert!(left > right, "{left} {right}");
+        // The four ways to face, a voice to the east: on the right facing north, ahead facing
+        // east, on the left facing south, behind facing west.
+        let east = [10.0, 0.0, 0.0];
+        let side = |facing: [f32; 2]| {
+            let [left, right] = gains(([0.0; 3], facing), east, 30.0);
+            right - left
+        };
+        assert!(side(NORTH) > 0.1);
+        assert!(side([1.0, 0.0]).abs() < 1e-6);
+        assert!(side([0.0, -1.0]) < -0.1);
+        assert!(side([-1.0, 0.0]).abs() < 1e-6);
+        // Unknown facing: in the middle.
+        assert!(side([0.0, 0.0]).abs() < 1e-6);
 
         for speaker in [[3.0, 4.0, 0.0], [-7.0, 2.0, 5.0], [0.0, -20.0, 1.0]] {
             let [left, right] = gains(at, speaker, 30.0);
@@ -167,11 +234,11 @@ mod tests {
 
         assert_eq!(gains(at, [f32::NAN, 0.0, 0.0], 30.0), [0.0, 0.0]);
         assert_eq!(
-            gains(([f32::INFINITY, 0.0, 0.0], 0.0), [0.0; 3], 30.0),
+            gains(([f32::INFINITY, 0.0, 0.0], NORTH), [0.0; 3], 30.0),
             [0.0, 0.0]
         );
         assert_eq!(
-            gains(([0.0; 3], f32::NAN), [1.0, 0.0, 0.0], 30.0),
+            gains(([0.0; 3], [f32::NAN, 0.0]), [1.0, 0.0, 0.0], 30.0),
             [0.0, 0.0]
         );
         assert_eq!(gains(at, [1.0, 0.0, 0.0], 0.0), [0.0, 0.0]);

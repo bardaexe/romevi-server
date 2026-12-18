@@ -1,17 +1,19 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Proximity voice: players hear the players near them.
+//! Proximity voice: players hear the players near them, and those on the channels they share.
 //!
-//! The game opens a stream of its own on its connection to the server and says
-//! `VOICEJOIN <version>`; from then on it sends its speech as Opus packets and asks for the
-//! packets waiting for it, one line each way ([`client`], [`packet`]). The server decides who
-//! hears whom; the game only fades and pans what it receives by distance and direction
-//! ([`codec::gains`]).
+//! The game sends each 40 ms Opus frame of its speech as a datagram of the `VOICE` lane of its
+//! connection to the server, and the server hands each frame on at once to everyone who hears
+//! it ([`client`], [`packet`]). The server decides who hears whom and how far each voice
+//! carries; the game only fades and pans what it receives by distance and direction
+//! ([`codec::gains`]), and plays what comes on a channel as it is.
 //!
-//! The game side ([`engine`]) is a set of background workers (capture, network, playback)
+//! The game side ([`engine`]) is a set of background workers (capture, receive, playback)
 //! that the game's own threads drive through a small shared state ([`state::Voice`]) without
-//! ever waiting on a device or the network. Audio devices are Windows' own (WinMM).
+//! ever waiting on a device or the network. What the game does to speech on its way (noise
+//! suppression, telling speech from silence) it brings as [`stages`]. Audio devices are
+//! Windows' own (WinMM): the ones the player chose in the launcher, or Windows' default.
 //!
 //! Local companion speech (speech recognition and synthesis for an in-game companion) is not
 //! part of this crate.
@@ -21,6 +23,7 @@ pub mod codec;
 mod device;
 pub mod engine;
 pub mod packet;
+pub mod stages;
 pub mod state;
 
 /// Samples a second, captured, sent and played.
@@ -29,10 +32,9 @@ pub const SAMPLE_RATE: u32 = 48_000;
 pub const FRAME_MS: u32 = 40;
 /// Samples (a channel) in one frame: 40 ms at 48 kHz.
 pub const FRAME_SAMPLES: usize = 1920;
-/// The most bytes one Opus frame may take.
-pub const MAX_PACKET: usize = 1275;
-/// How far the game hears a voice, in metres: full at the listener, silent here and beyond.
-pub const DEFAULT_RADIUS: f32 = 30.0;
+/// The most bytes one Opus frame may take: what one datagram carries (at the voice's bitrate a
+/// frame takes about 160).
+pub const MAX_PACKET: usize = romevi_session::datagram::voice::MAX_SPEECH;
 
 /// Everything that can go wrong with voice.
 #[derive(Debug, thiserror::Error)]
@@ -64,7 +66,7 @@ pub enum VoiceError {
     /// Voice could not start.
     #[error("voice could not start: {0}")]
     Start(String),
-    /// The stream failed.
+    /// The connection failed.
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

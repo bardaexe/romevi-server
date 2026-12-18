@@ -198,6 +198,10 @@ pub enum Request {
     /// Whether the player allows telemetry now (the launcher's Settings › Privacy): answered
     /// `{telemetry: bool}`. An older launcher does not know it and refuses.
     TelemetryConsent,
+    /// The player's voice settings now (the launcher's Settings › Voice): answered with whether
+    /// voice is on, how they talk, the talk key, the devices and volumes
+    /// (`crate::voice::settings`). An older launcher does not know it and refuses.
+    VoiceSettings,
     /// The game is not on the server, and closes (it could not join or lost the server, or it ended
     /// itself: `crate::platform::fatal`): why, in words for the player, for the launcher to show.
     /// The game's last request. An older launcher does not know it and refuses; the game closes all
@@ -411,6 +415,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Request::TelemetryConsent).unwrap(),
             serde_json::json!({"op": "telemetry-consent"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::VoiceSettings).unwrap(),
+            serde_json::json!({"op": "voice-settings"})
         );
         assert_eq!(
             serde_json::to_value(Request::ProfilePrompt).unwrap(),

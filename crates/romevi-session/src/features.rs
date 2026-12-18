@@ -3,8 +3,9 @@
 
 //! What exists in this game, as the server's owner set it: the map (fog, the game's own idle
 //! entry), each place type, the game's activities and street events, and each game system (the
-//! phone, the wheels, the law, ...), and whether players' body poses and their clips are
-//! shared ([`crate::body_pose`]). It arrives as the order `features`
+//! phone, the wheels, the law, ...), whether players' body poses and their clips are
+//! shared ([`crate::body_pose`]), and whether the server hands voice on ([`crate::datagram::voice`]).
+//! It arrives as the order `features`
 //! ([`crate::Order::Features`], schema 2) with the world's: when the push stream opens, every
 //! minute and when a setting changes. A resource may change a place type or a game system for
 //! one player: the server lays that over the owner's settings in what that player is sent.
@@ -64,6 +65,9 @@ pub struct Features {
     pub body_poses: bool,
     /// With them, the clips each player's body plays.
     pub body_pose_clips: bool,
+    /// The server hands voice on: a game may open the player's microphone. Absent: it does not.
+    #[serde(default)]
+    pub voice: bool,
 }
 
 impl Features {
@@ -141,6 +145,11 @@ mod tests {
         assert!(!features.place("banks"));
         // Not named: off.
         assert!(!features.place("clubs"));
+        // A server that says nothing of voice has none.
+        assert!(!features.voice);
+        let mut voiced = good();
+        voiced["voice"] = json!(true);
+        assert!(Features::parse(&voiced).unwrap().voice);
     }
 
     #[test]

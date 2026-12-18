@@ -19,7 +19,7 @@ free software stay free software under the GNU General Public License (GPL), ver
 | The game client runtime (the program that runs the game) | GPL. It is a changed version of VODKA |
 | The launcher | Mostly GPL: it grew from VILauncher and Mandyhub. Its online features (accounts, friends, servers, downloads) are under the ROME VI Source-Available License |
 | The game server and its framework | The ROME VI Source-Available License, except the parts below |
-| The key-prompt code of the framework, the game's own UI it shows for server resources, and its code for other players' bodies | GPL: they come from VODKA, larp and Darner, and from SixM and FasterMP |
+| The key-prompt code of the framework, the game's own UI it shows for server resources, its code for other players' bodies, and its voice's speech chain (noise suppression, levelling, the open microphone) | GPL: they come from VODKA, larp and Darner, and from SixM and FasterMP |
 | The framework's code for cars' controls | GPL: it comes from FasterMP and GotTwoApples |
 | The framework's code that dresses players' characters | GPL: it comes from SixM, and from ExtendedShops for styles of the other body and of the city's people |
 | The character screen built into the server | GNU Lesser General Public License (LGPL), version 3 or later: it is XEL's character creator, by Xeltax. Its list of every style of the game is GPL: it comes from ExtendedShops, by iMex6K |

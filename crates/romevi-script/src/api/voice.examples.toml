@@ -1,0 +1,294 @@
+# Examples of the entries voice.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Voice"]]
+title = "Whisper, talk and shout with a command"
+lua = '''
+Voice.SetRange('whisper', 3)
+Voice.SetRange('shout', 40)
+
+Command.Register('voice', function(player, args)
+    if not player then return end
+    local range = args[1]
+    if range == 'talk' then range = nil end
+    local ok, why = Voice.SetPlayerRange(player, range)
+    print(player.Name, ok and ('now ' .. (range or 'talks')) or why)
+end, { params = { { name = 'range', type = 'string' } } })
+'''
+
+[["ref:function/Voice.IsEnabled"]]
+title = "Say at start whether the server has voice"
+lua = '''
+if Voice.IsEnabled() then
+    print('Voice is on')
+else
+    print('Voice is off: set voice_radius in server.cfg')
+end
+'''
+
+[["ref:function/Voice.GetDefaultRange"]]
+title = "Print how far voices carry by default"
+lua = '''
+local metres = Voice.GetDefaultRange()
+if metres then
+    print('Voices carry', metres, 'metres')
+end
+'''
+
+[["ref:function/Voice.SetRange"]]
+title = "A megaphone range for police officers"
+lua = '''
+local ok, why = Voice.SetRange('megaphone', 150)
+if ok then
+    print('Megaphone ready')
+else
+    print('No megaphone:', why)
+end
+'''
+
+[["ref:function/Voice.RemoveRange"]]
+title = "End a stage's loud range when the show is over"
+lua = '''
+Voice.SetRange('stage', 120)
+
+Timer.After(3600000, function()
+    Voice.RemoveRange('stage')
+end)
+'''
+
+[["ref:function/Voice.GetRange"]]
+title = "Print how far a whisper carries"
+lua = '''
+Voice.SetRange('whisper', 3)
+local metres = Voice.GetRange('whisper')
+print('A whisper carries', metres, 'metres')
+'''
+
+[["ref:function/Voice.GetRanges"]]
+title = "List every range"
+lua = '''
+Voice.SetRange('whisper', 3)
+Voice.SetRange('shout', 40)
+for name, metres in pairs(Voice.GetRanges()) do
+    print(name, metres)
+end
+'''
+
+[["ref:function/Voice.SetPlayerRange"]]
+title = "Shout while holding a key"
+lua = '''
+Voice.SetRange('shout', 40)
+
+Key.OnPressed('E', function(player)
+    Voice.SetPlayerRange(player, 'shout')
+end)
+
+Key.OnReleased('E', function(player)
+    Voice.SetPlayerRange(player)
+end)
+'''
+
+[["ref:function/Voice.GetPlayerRange"]]
+title = "Tell a player how they are talking"
+lua = '''
+Command.Register('range', function(player)
+    if not player then return end
+    print(player.Name, 'talks at', Voice.GetPlayerRange(player) or 'the normal range')
+end)
+'''
+
+[["ref:function/Voice.SetTransmitting"]]
+title = "A radio key: transmit while it is held"
+lua = '''
+Player.OnSpawned(function(player)
+    Voice.JoinChannel(player, 'city', 'radio')
+end)
+
+Key.OnPressed('F5', function(player)
+    Voice.SetTransmitting(player, true)
+end)
+
+Key.OnReleased('F5', function(player)
+    Voice.SetTransmitting(player, false)
+end)
+'''
+
+[["ref:function/Voice.IsTransmitting"]]
+title = "Show who is on the air"
+lua = '''
+Command.Register('onair', function()
+    for _, player in ipairs(Voice.GetChannelPlayers('city')) do
+        if Voice.IsTransmitting(player) then
+            print(player.Name, 'is transmitting')
+        end
+    end
+end)
+'''
+
+[["ref:function/Voice.JoinChannel"]]
+title = "A phone call between two players"
+lua = '''
+Command.Register('call', function(player, args)
+    local other = args[1]
+    if not player or not other then return end
+    local line = 'call-' .. player.Id .. '-' .. other.Id
+    Voice.JoinChannel(player, line)
+    Voice.JoinChannel(other, line)
+end, { params = { { name = 'target', type = 'player' } } })
+'''
+
+[["ref:function/Voice.LeaveChannel"]]
+title = "Hang up"
+lua = '''
+Command.Register('hangup', function(player)
+    if not player then return end
+    for channel in pairs(Voice.GetPlayerChannels(player)) do
+        if channel:sub(1, 5) == 'call-' then
+            Voice.LeaveChannel(player, channel)
+        end
+    end
+end)
+'''
+
+[["ref:function/Voice.GetPlayerChannels"]]
+title = "List the channels a player is in"
+lua = '''
+Command.Register('channels', function(player)
+    if not player then return end
+    for channel, how in pairs(Voice.GetPlayerChannels(player)) do
+        print(channel, how)
+    end
+end)
+'''
+
+[["ref:function/Voice.GetChannelPlayers"]]
+title = "Count the officers on the police radio"
+lua = '''
+Command.Register('police', function()
+    print(#Voice.GetChannelPlayers('police'), 'on the police radio')
+end)
+'''
+
+[["ref:function/Voice.SetMuted"]]
+title = "A /mute command: stop hearing another player"
+lua = '''
+Command.Register('mute', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    if not other then return end
+    local ok, why = Voice.SetMuted(player, other, true)
+    print(player.Name, ok and ('muted ' .. other.Name) or why)
+end, { params = { { name = 'id', type = 'integer' } } })
+
+Command.Register('unmute', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    if other then Voice.SetMuted(player, other, false) end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.IsMuted"]]
+title = "List whom a player muted"
+lua = '''
+Command.Register('muted', function(player)
+    if not player then return end
+    for _, other in ipairs(Player.All()) do
+        if Voice.IsMuted(player, other) then
+            print(player.Name, 'muted', other.Name)
+        end
+    end
+end)
+'''
+
+[["ref:function/Voice.SetVolume"]]
+title = "A /volume command: make one player louder or quieter"
+lua = '''
+Command.Register('volume', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    local percent = args[2]
+    if not other or not percent or percent < 0 or percent > 200 then return end
+    local ok, why = Voice.SetVolume(player, other, percent)
+    print(player.Name, ok and ('hears ' .. other.Name .. ' at ' .. percent .. '%') or why)
+end, { params = { { name = 'id', type = 'integer' }, { name = 'percent', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetVolume"]]
+title = "Say how loud a player hears another"
+lua = '''
+Command.Register('hears', function(player, args)
+    if not player then return end
+    local other = Player.Get(args[1])
+    if other then
+        print(player.Name, 'hears', other.Name, 'at', Voice.GetVolume(player, other) .. '%')
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.SetLocalMuted@ingame"]]
+title = "Mute a player in one player's game only"
+lua = '''
+local muteHere = InGameFunction(function(otherId, muted)
+    local ok, why = Voice.SetLocalMuted(otherId, muted)
+    if not ok then Server.Report(why) end
+end)
+
+Command.Register('mutehere', function(player, args)
+    if not player then return end
+    muteHere:Run(player, args[1], true)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.IsLocalMuted@ingame"]]
+title = "Report whether a player is muted in this game"
+lua = '''
+local checkMuted = InGameFunction(function(otherId)
+    Server.Report(Voice.IsLocalMuted(otherId))
+end)
+
+Command.Register('ismuted', function(player, args)
+    if not player then return end
+    checkMuted:Run(player, args[1]):OnReport(function(muted)
+        print(player.Name, muted and 'has them muted' or 'hears them')
+    end)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.SetLocalVolume@ingame"]]
+title = "Turn a player down in one player's game"
+lua = '''
+local setVolume = InGameFunction(function(otherId, percent)
+    Voice.SetLocalVolume(otherId, percent)
+end)
+
+Command.Register('quieter', function(player, args)
+    if not player then return end
+    setVolume:Run(player, args[1], 50)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetLocalVolume@ingame"]]
+title = "Report how loud this game plays a player"
+lua = '''
+local readVolume = InGameFunction(function(otherId)
+    Server.Report(Voice.GetLocalVolume(otherId))
+end)
+
+Command.Register('localvolume', function(player, args)
+    if not player then return end
+    readVolume:Run(player, args[1]):OnReport(function(percent)
+        print(player.Name, 'plays them at', percent .. '%')
+    end)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''

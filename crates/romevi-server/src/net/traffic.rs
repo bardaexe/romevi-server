@@ -6,8 +6,8 @@
 //! Counted where they go out and come in: a stream's bytes in its [`Metered`] wrapper, by the
 //! lane its first line named; the views' datagrams where the state thread sends them, split into
 //! the players' part and the entities' part where the view is made; the body poses where the
-//! state thread takes and passes them on. Each count is one relaxed
-//! atomic add: nothing waits for it.
+//! state thread takes and passes them on; speech where it comes in and where it is handed on.
+//! Each count is one relaxed atomic add: nothing waits for it.
 use std::{
     io::{self, Read, Write},
     sync::{
@@ -36,7 +36,7 @@ pub(crate) enum Lane {
     Session,
     /// The files stream: resources' pages and files.
     Files,
-    /// Proximity voice.
+    /// Proximity voice: the `VOICE` datagrams in and the frames handed on out.
     Voice,
     /// The launchers' leases.
     Launcher,
@@ -78,7 +78,6 @@ impl Lane {
         match hello.split_whitespace().next() {
             Some("LISTEN") => Lane::Pushes,
             Some("FILES") => Lane::Files,
-            Some("VOICEJOIN") => Lane::Voice,
             Some("LAUNCHER") => Lane::Launcher,
             Some("PUBLIC" | "INSPECT" | "AUTH") => Lane::Lookups,
             _ => Lane::Session,
@@ -250,7 +249,7 @@ mod tests {
     #[test]
     fn lanes_are_named_by_the_first_line_and_counts_add_up() {
         assert_eq!(Lane::of_hello("LISTEN 20 1 key"), Lane::Pushes);
-        assert_eq!(Lane::of_hello("VOICEJOIN 20"), Lane::Voice);
+        assert_eq!(Lane::of_hello("FILES 20 assets"), Lane::Files);
         assert_eq!(Lane::of_hello("LAUNCHER 1"), Lane::Launcher);
         assert_eq!(Lane::of_hello("PUBLIC 1"), Lane::Lookups);
         assert_eq!(Lane::of_hello("JOIN 20 name key"), Lane::Session);

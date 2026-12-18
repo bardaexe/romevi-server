@@ -1,0 +1,213 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
+-- Voice (3.38): how far each player's voice carries, channels whose members hear each other
+-- wherever they are, and who hears whom how loud. The server's voice relay keeps it all
+-- (romevi-server's resources/api/voice.rs); while the server has no voice (no `set
+-- voice_radius`) every change answers false, 'unsupported' and nothing is kept. Only the server
+-- decides: a game never sets its own range or channel (the in-game half, ingame/api.lua, only
+-- changes how that game plays others).
+local api, P = ...
+local type, ipairs, sort, tostring, mathtype = type, ipairs, table.sort, tostring, math.type
+
+local Voice = api.Group('Voice')
+
+-- A range's or a channel's name: 1 to MAX_NAME printable bytes, no spaces.
+local MAX_NAME = 64
+-- The fewest and most metres a named range carries.
+local MIN_RANGE, MAX_RANGE = 1, 1000
+-- How a player is in a channel.
+local MEMBERSHIPS = { talk = true, radio = true, listen = true }
+
+local function on() return P.voiceRadius ~= nil and P.voiceRadius() ~= nil end
+
+local function name(where, index, value, what)
+    api.Arg(where, index, value, 'string', what)
+    if #value < 1 or #value > MAX_NAME or not value:match('^[%g]+$') then
+        api.Fail("%s: argument %d (%s) must be 1 to %d letters, digits or signs, no spaces, not '%s'",
+            where, index, what, MAX_NAME, value)
+    end
+    return value
+end
+
+-- The id of a player who is here, or nil.
+local function here(where, player)
+    local id = api.PlayerId(player)
+    if not id then
+        api.Fail("%s: argument 1 (player) must be a Player or a player's id, not %s", where,
+            api.ClassOf(player) or type(player))
+    end
+    if api.Player(id) == nil then return nil end
+    return id
+end
+
+-- What a change answers: true, or false and why.
+local function answer(done)
+    if done == nil then return false, 'unsupported' end
+    if not done then return false, 'invalid' end
+    return true
+end
+
+Voice:Function('IsEnabled', function() return on() end)
+
+Voice:Function('GetDefaultRange', function()
+    if not P.voiceRadius then return nil end
+    return P.voiceRadius()
+end)
+
+-- Ranges --------------------------------------------------------------------------------------
+
+Voice:Function('SetRange', function(range, metres)
+    local where = 'Voice.SetRange'
+    name(where, 1, range, 'name')
+    metres = api.Number(where, 2, metres, MIN_RANGE, MAX_RANGE, 'metres')
+    if not on() then return false, 'unsupported' end
+    return answer(P.voiceSetRange(range, metres))
+end)
+
+Voice:Function('RemoveRange', function(range)
+    name('Voice.RemoveRange', 1, range, 'name')
+    if not on() then return false end
+    return P.voiceRemoveRange(range) == true
+end)
+
+Voice:Function('GetRange', function(range)
+    name('Voice.GetRange', 1, range, 'name')
+    if not on() then return nil end
+    return (P.voiceRanges() or {})[range]
+end)
+
+Voice:Function('GetRanges', function()
+    if not on() then return {} end
+    return P.voiceRanges() or {}
+end)
+
+-- Players -------------------------------------------------------------------------------------
+
+Voice:Function('SetPlayerRange', function(player, range)
+    local where = 'Voice.SetPlayerRange'
+    local id = here(where, player)
+    if range ~= nil then name(where, 2, range, 'range') end
+    if not on() then return false, 'unsupported' end
+    if not id then return false, 'gone' end
+    return answer(P.voiceSetPlayerRange(id, range))
+end)
+
+Voice:Function('GetPlayerRange', function(player)
+    local id = here('Voice.GetPlayerRange', player)
+    if not id or not on() then return nil end
+    return P.voicePlayerRange(id)
+end)
+
+Voice:Function('SetTransmitting', function(player, transmitting)
+    local where = 'Voice.SetTransmitting'
+    local id = here(where, player)
+    api.Arg(where, 2, transmitting, 'boolean', 'transmitting')
+    if not on() then return false, 'unsupported' end
+    if not id then return false, 'gone' end
+    return answer(P.voiceTransmit(id, transmitting) or nil)
+end)
+
+Voice:Function('IsTransmitting', function(player)
+    local id = here('Voice.IsTransmitting', player)
+    if not id or not on() then return false end
+    return P.voiceTransmitting(id)
+end)
+
+-- Channels ------------------------------------------------------------------------------------
+
+Voice:Function('JoinChannel', function(player, channel, how)
+    local where = 'Voice.JoinChannel'
+    local id = here(where, player)
+    name(where, 2, channel, 'channel')
+    how = api.Arg(where, 3, how, 'string?', 'how') or 'talk'
+    if not MEMBERSHIPS[how] then
+        api.Fail("%s: argument 3 (how) must be 'talk', 'radio' or 'listen', not '%s'", where, how)
+    end
+    if not on() then return false, 'unsupported' end
+    if not id then return false, 'gone' end
+    return answer(P.voiceJoin(id, channel, how))
+end)
+
+Voice:Function('LeaveChannel', function(player, channel)
+    local where = 'Voice.LeaveChannel'
+    local id = here(where, player)
+    name(where, 2, channel, 'channel')
+    if not id or not on() then return false end
+    return P.voiceLeave(id, channel)
+end)
+
+Voice:Function('GetPlayerChannels', function(player)
+    local id = here('Voice.GetPlayerChannels', player)
+    if not id or not on() then return {} end
+    return P.voicePlayerChannels(id)
+end)
+
+Voice:Function('GetChannelPlayers', function(channel)
+    name('Voice.GetChannelPlayers', 1, channel, 'channel')
+    if not on() then return {} end
+    local ids = P.voiceChannel(channel)
+    sort(ids)
+    local players = {}
+    for _, id in ipairs(ids) do
+        local player = api.Player(id)
+        if player then players[#players + 1] = player end
+    end
+    return players
+end)
+
+-- Hearing -------------------------------------------------------------------------------------
+-- How one player hears another: muted (the server does not send the voice) or at a volume.
+
+-- The loudest a player may be made for another, in percent.
+local MAX_VOLUME = 200
+-- How loud a player is heard when no resource said otherwise, in percent.
+local DEFAULT_VOLUME = 100
+
+-- The ids of a listener and a speaker who are both here, or nil.
+local function pair(where, listener, speaker)
+    local listenerId, speakerId = api.PlayerId(listener), api.PlayerId(speaker)
+    if not listenerId then
+        api.Fail("%s: argument 1 (listener) must be a Player or a player's id, not %s", where,
+            api.ClassOf(listener) or type(listener))
+    end
+    if not speakerId then
+        api.Fail("%s: argument 2 (speaker) must be a Player or a player's id, not %s", where,
+            api.ClassOf(speaker) or type(speaker))
+    end
+    if api.Player(listenerId) == nil or api.Player(speakerId) == nil then return nil end
+    return listenerId, speakerId
+end
+
+Voice:Function('SetMuted', function(listener, speaker, muted)
+    local where = 'Voice.SetMuted'
+    local listenerId, speakerId = pair(where, listener, speaker)
+    api.Arg(where, 3, muted, 'boolean', 'muted')
+    if not on() then return false, 'unsupported' end
+    if not listenerId then return false, 'gone' end
+    return answer(P.voiceSetMuted(listenerId, speakerId, muted))
+end)
+
+Voice:Function('IsMuted', function(listener, speaker)
+    local listenerId, speakerId = pair('Voice.IsMuted', listener, speaker)
+    if not listenerId or not on() then return false end
+    return P.voiceMuted(listenerId, speakerId)
+end)
+
+Voice:Function('SetVolume', function(listener, speaker, percent)
+    local where = 'Voice.SetVolume'
+    local listenerId, speakerId = pair(where, listener, speaker)
+    if mathtype(percent) ~= 'integer' or percent < 0 or percent > MAX_VOLUME then
+        api.Fail('%s: argument 3 (percent) must be a whole number from 0 to %d, not %s', where,
+            MAX_VOLUME, tostring(percent))
+    end
+    if not on() then return false, 'unsupported' end
+    if not listenerId then return false, 'gone' end
+    return answer(P.voiceSetVolume(listenerId, speakerId, percent))
+end)
+
+Voice:Function('GetVolume', function(listener, speaker)
+    local listenerId, speakerId = pair('Voice.GetVolume', listener, speaker)
+    if not listenerId or not on() then return DEFAULT_VOLUME end
+    return P.voiceVolume(listenerId, speakerId) or DEFAULT_VOLUME
+end)

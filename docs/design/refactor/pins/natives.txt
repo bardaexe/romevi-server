@@ -44,6 +44,7 @@ src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
 src/net/telemetry/write.rs::batch: RVTM
 src/pages/dui/camera.rs::read: GET_FINAL_RENDERED_CAM_COORD/0 GET_FINAL_RENDERED_CAM_ROT/1 GET_FINAL_RENDERED_CAM_FOV/0
 src/pages/dui/camera.rs::settle: GET_SCREEN_COORD_FROM_WORLD_COORD/1
+src/pages/voice_badge.rs::word: MIC
 src/platform/launcher.rs::from_env: ROMEVI_LAUNCHER_PIPE ROMEVI_LAUNCHER_SECRET
 src/platform/launcher.rs::request: RESPONSE
 src/platform/settings.rs::home: ROMEVI_HOME

@@ -141,6 +141,18 @@ pictures, check **Button prompts** on the same page: with **Automatic**, a contr
 input (a stick that drifts, a pad left on a button) counts as the device you used last; choose
 **Keys** there. See [Keys the game shows](in-the-game.md#keys-the-game-shows).
 
+## Nobody hears me, or I hear nobody
+
+- The server must have voice: on a server without it the game's log says `voice: off (this
+  server has no voice)`.
+- In the launcher's **Settings › Voice**, **Voice chat** must be on. Check the talk key and the
+  microphone and speakers chosen there; **Windows default** uses the devices Windows uses.
+- With push to talk, hold the key while the game is in front, with no menu or page open. With
+  the open microphone, **OPEN MIC** must show in the game's corner.
+- Windows' **Settings › Privacy › Microphone** must let desktop apps use the microphone.
+- Others hear you only within your range (a server sets it) and in the same part of the world.
+- A server's resource may have muted a player for you, or you for them.
+
 ## Logs
 
 - **The launcher's job logs** (install, update, play): `%LOCALAPPDATA%\romevi\logs`.

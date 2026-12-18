@@ -8,8 +8,7 @@ use crate::{
     app::{Hub, Lobby, Requester, Seat, lobby::SeatLink, server::fresh_identity},
     identity::{auth, moderation, token::key_matches},
     net::{
-        Link,
-        connection::{MIN_REQUEST_GAP, word},
+        connection::{Link, MIN_REQUEST_GAP, word},
         control::Member,
     },
     store::accounts,

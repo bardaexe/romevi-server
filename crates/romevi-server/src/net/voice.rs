@@ -1,24 +1,31 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Optional voice channel: a stream of a game's connection (`VOICEJOIN <version>`), acting for
-//! the seat that connection holds without claiming another. Players hear only those near
-//! them in their own routing bucket (`crate::world::buckets`).
+//! Optional voice: frames of speech on the `VOICE` datagram lane of a game's connection, acting
+//! for the seat that connection holds. Players hear those near them in their own routing bucket
+//! (`crate::world::buckets`), as far as each speaker's range carries, and the members of the
+//! channels they share wherever they are in the world (`crate::world::voice`).
 use std::{
+    collections::BTreeMap,
     sync::{Mutex, atomic::Ordering},
     time::Instant,
 };
 
 use crate::{
     Server,
-    app::Hub,
+    app::{Hub, Requester},
     config::{Setting, Takes, VOICE_RADIUS, Value, When},
-    net::Link,
 };
-use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
-use romevi_voice::VoiceError;
+use romevi_session::{
+    Error, PlayerId,
+    datagram::{
+        Packet,
+        voice::{self, Heard},
+    },
+};
 
 mod relay;
+use crate::world::voice::Talk;
 use relay::Presence;
 pub(crate) use relay::Relay;
 
@@ -84,72 +91,65 @@ impl Hub {
         self.switch_voice_on(radius, "voice was just turned on; try again")
     }
 
-    /// One voice stream for the seat `link` holds: `VOICEJOINED <id>`, then one answer to each
-    /// request until the game ends the stream (whose error is returned as it is) or its seat
-    /// is no longer this connection's.
-    pub(crate) fn serve_voice<S: Duplex>(
+    /// A frame of speech from `member`'s connection at `now`: the datagrams that hand it on,
+    /// each with the number of the connection it goes to. Refused when voice is off, the frame
+    /// is malformed, or the relay does not take it (no position, too fast, replayed).
+    pub(crate) fn voice_datagram(
         &self,
-        mut wire: Wire<S>,
-        hello: &str,
-        link: &Link,
-    ) -> Result<(), Error> {
-        let (id, connection) = match self.voice_identity(hello, link) {
-            Ok(seat) => seat,
-            Err(error) => return wire.write(&format!("ERROR {}", error.code())),
-        };
+        member: &Requester,
+        packet: &Packet<'_>,
+        now: Instant,
+    ) -> Result<Vec<(u64, Vec<u8>)>, Error> {
         let Some(relay) = self.voice.get() else {
-            return wire.write("ERROR voice-off");
-        };
-        wire.write(&format!("VOICEJOINED {}", id.get()))?;
-        loop {
-            // No time limit: a quiet player asks again when it has something to say or hear.
-            let request = wire.read_next()?;
-            let roster = match self.voice_roster(id, connection) {
-                Ok(roster) => roster,
-                Err(refusal) => return wire.write(&format!("ERROR {}", refusal.code())),
-            };
-            let answer = {
-                let mut relay = relay.lock().unwrap_or_else(|e| e.into_inner());
-                relay.update(&roster);
-                relay.answer(id.get(), &request, Instant::now())
-            };
-            match answer {
-                Ok(reply) => wire.write(&reply)?,
-                Err(VoiceError::Position) => wire.write("ERROR voice-position")?,
-                Err(_) => wire.write("ERROR voice")?,
-            }
-        }
-    }
-
-    /// The seat a voice hello speaks for: exactly `VOICEJOIN <version>`, on a connection that
-    /// holds its seat now. The hello carries no token; the connection is the proof.
-    fn voice_identity(&self, hello: &str, link: &Link) -> Result<(PlayerId, u64), Error> {
-        let mut fields = hello.split_whitespace();
-        let (Some("VOICEJOIN"), Some(version), None) =
-            (fields.next(), fields.next(), fields.next())
-        else {
             return Err(Error::BadFrame);
         };
-        if version != VERSION {
-            return Err(Error::Version);
+        let (sequence, speech) = voice::spoken(packet)?;
+        let (roster, connections) = self.voice_roster(member.id, member.connection)?;
+        let speaker = member.id.get();
+        let listeners: Vec<(u64, Heard, u8)> = {
+            let mut relay = relay.lock().unwrap_or_else(|e| e.into_inner());
+            let heard = relay
+                .route(speaker, sequence, &roster, now)
+                .map_err(|_| Error::Rate)?;
+            heard
+                .into_iter()
+                .map(|(listener, how)| (listener, how, relay.talk.volume(listener, speaker)))
+                .collect()
+        };
+        let mut out = Vec::with_capacity(listeners.len());
+        for (listener, heard, volume) in listeners {
+            let Some(&connection) = connections.get(&listener) else {
+                continue;
+            };
+            let frame = voice::Relayed {
+                speaker,
+                heard,
+                sequence,
+                volume,
+                speech,
+            };
+            out.push((connection, voice::relay(&frame)?));
         }
-        let (id, connection) = link.seat().ok_or(Error::Key)?;
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        let held = lobby
-            .seats
-            .get(&id)
-            .is_some_and(|seat| seat.connection == connection && seat.left.is_none());
-        if held {
-            Ok((id, connection))
-        } else {
-            Err(Error::Key)
-        }
+        Ok(out)
+    }
+
+    /// What scripts set about voice, through `change`; none while voice is off.
+    pub(crate) fn voice_talk<R>(&self, change: impl FnOnce(&mut Talk) -> R) -> Option<R> {
+        let relay = self.voice.get()?;
+        Some(change(
+            &mut relay.lock().unwrap_or_else(|e| e.into_inner()).talk,
+        ))
     }
 
     /// Checks the seat is still this connection's (and its launcher lease still valid, where
     /// one is required), and lists the players voice can place: seated, loaded in the current
-    /// world, with a position the server accepted. Players come in id order.
-    fn voice_roster(&self, id: PlayerId, connection: u64) -> Result<Vec<Presence>, Error> {
+    /// world, with a position the server accepted, in id order; and the number of each one's
+    /// connection.
+    fn voice_roster(
+        &self,
+        id: PlayerId,
+        connection: u64,
+    ) -> Result<(Vec<Presence>, BTreeMap<u64, u64>), Error> {
         let (roster, lease) = {
             let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             let Some(seat) = lobby
@@ -165,18 +165,19 @@ impl Hub {
                 lobby.players.contains_key(&id),
             );
             let world = lobby.world_epoch;
-            let roster = lobby
+            let roster: Vec<(Presence, u64)> = lobby
                 .seats
                 .iter()
                 .filter(|(_, seat)| seat.left.is_none() && seat.loaded == Some(world))
-                .filter_map(|(player, _)| {
+                .filter_map(|(player, seat)| {
                     let pose = lobby.players.get(player)?.motion?.transform?;
-                    Some(Presence {
+                    let presence = Presence {
                         id: player.get(),
                         position: pose.position(),
                         world,
                         bucket: lobby.entities.routing.bucket_of(*player),
-                    })
+                    };
+                    Some((presence, seat.connection))
                 })
                 .collect();
             (roster, lease)
@@ -192,9 +193,10 @@ impl Hub {
                 return Err(Error::Launcher);
             }
         }
-        Ok(roster)
+        let connections = roster
+            .iter()
+            .map(|(presence, connection)| (presence.id, *connection))
+            .collect();
+        Ok((roster.into_iter().map(|(p, _)| p).collect(), connections))
     }
 }
-
-#[cfg(test)]
-mod stream_tests;

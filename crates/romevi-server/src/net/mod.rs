@@ -19,7 +19,6 @@ pub(crate) mod reach;
 pub(crate) mod traffic;
 pub(crate) mod upnp;
 pub(crate) mod voice;
-pub(crate) use connection::Link;
 
 #[cfg(test)]
 mod tests;

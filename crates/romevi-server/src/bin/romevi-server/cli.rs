@@ -117,6 +117,10 @@ pub(crate) struct BotOptions {
         allow_hyphen_values = true
     )]
     pub(crate) seat: i8,
+    /// Speak a beep on the bot's voice, half a second on and half off, to test hearing voice
+    /// alone (the server needs `set voice_radius`)
+    #[arg(long)]
+    pub(crate) tone: bool,
 }
 
 /// `x,y,z` in metres.
