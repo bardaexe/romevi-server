@@ -30,7 +30,7 @@ use crate::{
 
 mod capture;
 mod mixer;
-mod network;
+mod receive;
 
 /// One round of sending and taking per captured frame.
 const TICK: Duration = Duration::from_millis(crate::FRAME_MS as u64);
@@ -110,7 +110,7 @@ where
         capture::record(&w, &outgoing)
     })?;
     spawn("voice network", &handle.worker, move |w| {
-        network::exchange(&w, Client::new(transport), &to_send, &incoming)
+        receive::exchange(&w, Client::new(transport), &to_send, &incoming)
     })?;
     Ok(handle)
 }
