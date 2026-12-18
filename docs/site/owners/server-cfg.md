@@ -317,7 +317,8 @@ your switch for that player.
 | [`set police_incidents on\|off`](ref:setting/police_incidents) | The game is told to start none of its own police incidents, investigations or police that appear on their own | on | live |
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
-| [`set money_hud on\|off`](ref:setting/money_hud) | The game's own cash and bank display. Not yet active | on | live |
+| [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
+| [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
@@ -342,7 +343,19 @@ set phone_app_realestate off
 
 A change on the console reaches every game within a few seconds. Each game writes what it did to
 its log (`framework.log`) in `systems:` lines, such as
-`systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`.
+`systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`,
+`systems: stamina unlimited, its bar hidden; focus off on a server, its bar hidden` or
+`systems: hud: cash hidden (money_hud off)`.
+
+**Focus is always off.** Focus, the ability that slows the world around a player, never works
+on a server: in a shared world no player may slow time for the others. There is no switch for
+it, and a resource cannot give it to a player. Its bar never shows.
+
+**The HUD.** `money_hud` and `stamina` off take their part off the game's own HUD in each
+player's game, within a second of the change and again whenever the game makes its HUD
+anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
+map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
+and says so in its log (`systems: hud: bank not reached yet: ...`).
 
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
@@ -353,10 +366,9 @@ resource. `police_incidents` is a separate switch: it is about the game's own po
 streets, not about a player's wanted level. Each game is told on its own, so with the streets
 shared, what one game's police do is not shared with the others either way.
 
-**Not yet active.** `robberies` and `money_hud` are read and sent to every game, and a resource
-can set them for one player, but they change nothing in the game yet: the game's robberies cannot
-run on a server yet, and hiding the game's money display takes a change that is still to come.
-Your server.cfg can carry them already; it will not need to change when they become active.
+**Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
+one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
+yet. Your server.cfg can carry it already; it will not need to change when it becomes active.
 
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as

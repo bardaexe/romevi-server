@@ -4949,6 +4949,13 @@ function Player_methods:GetPosition() end
 
 ---Moves them: their game is ordered to.
 ---
+---A place within 150 metres is reached at once. A farther one is reached in stages, so the player
+---never lands where their game has not loaded the ground yet: they rise above where they are, cross
+---to above the place while their game loads it, go down onto it and are let go once the ground
+---under them is loaded. The trip takes a few seconds (at most about 20, then they are set down
+---all the same); a player who drives takes the car and everyone in it along. Give the position on
+---the ground (or a floor): that is where they land.
+---
 ---**Move the player who runs a command to a fixed place**
 ---```lua
 ---Command.Register('home', function(player)
@@ -5206,13 +5213,13 @@ function Player_methods:SetOnFire(owner) end
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 ---`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
----`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
+---`police`, `robberies`, `money_hud`, `stamina`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
 ---set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
 ---to the owner's setting. Their game is told at once.
 ---
 ---A name that is neither is a mistake in the script: the call raises an error that names the
----closest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types
----whose places are not open yet) takes the value and changes nothing in the game until it can.
+---closest one. A system the game cannot turn on yet (`robberies`, the place types whose places
+---are not open yet) takes the value and changes nothing in the game until it can.
 ---
 ---What a player was set keeps while their game reconnects and goes when they leave. It belongs to
 ---no resource: the last call wins, and a resource that stops does not undo it.

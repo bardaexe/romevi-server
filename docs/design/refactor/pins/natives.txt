@@ -112,9 +112,15 @@ src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRA
 src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/5
 src/world/spawn/police.rs::wanted: GET_MAX_WANTED_LEVEL/0 SET_MAX_WANTED_LEVEL/1
 src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 PLAYER_ID/0 CLEAR_PLAYER_WANTED_LEVEL/1
-src/world/spawn/tick.rs::steps: SET_ENTITY_COORDS RESURRECT_PED SET_ENTITY_HEADING SET_PED_ARMOUR
+src/world/spawn/tick.rs::place: SET_ENTITY_COORDS
+src/world/spawn/tick.rs::steps: RESURRECT_PED SET_ENTITY_HEADING SET_PED_ARMOUR
 src/world/spawn/tick.rs::select: SET_CURRENT_PED_WEAPON
 src/world/spawn/tick.rs::tick: PLAYER_PED_ID
+src/world/spawn/travel.rs::call: FREEZE_ENTITY_POSITION SET_FOCUS_POS_AND_VEL CLEAR_FOCUS REQUEST_COLLISION_AT_COORD
+src/world/spawn/travel.rs::body: GET_VEHICLE_PED_IS_USING/2 GET_PED_IN_VEHICLE_SEAT/2
+src/world/spawn/travel.rs::start: GET_ENTITY_COORDS/2
+src/world/spawn/travel.rs::reading: HAS_COLLISION_LOADED_AROUND_POSITION/1 HAS_COLLISION_LOADED_AROUND_ENTITY
+src/world/spawn/travel.rs::tick: CLEAR_FOCUS/0
 src/world/streets/answers.rs::drive: TASK_VEHICLE_DRIVE_WANDER/6
 src/world/streets/answers.rs::dealt: HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY/4
 src/world/streets/appearance.rs::appearance: _GET_EQUIPPED_OUTFIT_FOR_PED GET_VEHICLE_DIRT_LEVEL
@@ -128,6 +134,8 @@ src/world/streets/look.rs::propose: GET_ENTITY_MODEL
 src/world/streets/look.rs::sweep: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
+src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STAMINA_DEPLETION_MULTIPLIER _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_PED_MAX_STAMINA _GET_PED_STAMINA _RESTORE_PED_STAMINA/2
+src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
 src/world/systems/law.rs::calls: _SET_FORCE_SUPPRESS_INCIDENTS _SET_INVESTIGATIONS_SUPPRESSED SET_CREATE_RANDOM_COPS SET_STUNT_JUMPS_CAN_TRIGGER
 src/world/vehicles/body.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_VEHICLE_ENGINE_HEALTH GET_VEHICLE_BODY_HEALTH GET_IS_VEHICLE_ENGINE_RUNNING IS_VEHICLE_SIREN_ON

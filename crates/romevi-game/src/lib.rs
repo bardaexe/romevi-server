@@ -13,6 +13,7 @@ pub mod clock;
 pub mod entities;
 pub mod guards;
 pub mod hooks;
+pub mod hud;
 pub mod image;
 pub mod map;
 pub mod natives;

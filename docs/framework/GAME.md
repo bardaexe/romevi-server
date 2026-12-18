@@ -158,9 +158,38 @@ places' step):
   game's own maximum is read once (`GET_MAX_WANTED_LEVEL`) before it is first forced; `police on`
   gives it back once and leaves the game's police alone: each game's own, not shared.
 
-`robberies` and `money_hud` are carried in the order but change nothing yet: the robberies are
-programs of their own, which free roam refuses, and hiding the money display needs a patch of
-the HUD that is not written.
+- **The character** (`body.rs`, every frame): `stamina` off reads
+  `_GET_STAMINA_DEPLETION_MULTIPLIER`, sets it to 0 with `_SET_STAMINA_DEPLETION_MULTIPLIER` (the
+  value it had is kept) and refills spent stamina with `_RESTORE_PED_STAMINA` (maximum from
+  `_GET_PED_MAX_STAMINA`, value from `_GET_PED_STAMINA`); on again, the kept drain is given
+  back. Focus has no switch: in free roam on a server both special ability slots (0 and 1) that
+  `IS_SPECIAL_ABILITY_ENABLED` says are on are disabled with
+  `_SPECIAL_ABILITY_SET_DISABLED(ped, slot, true)`, every frame (the owner's decision: no
+  player may slow a shared world; the shared clock keeps time at full speed besides). Kept per ped: a new ped starts as the game made it. The underscored
+  names are proposed ones; their effect needs checking in the game.
+- **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
+  cash and the bank, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
+  (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at
+  `+0x20`, by slot); one rule of each node is an "any of" condition (vtable `+0x61B0E60`) with an
+  array of conditions and its 16-bit count at `+0x10`. Hiding writes that count as 0; showing
+  writes back the game's count. Slots, rule counts, the rule and the number of conditions per
+  element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, stamina 63/3/2/11, focus
+  60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
+  game's count or 0 is ever changed. The pause map's cash and bank are not touched.
+
+`robberies` is carried in the order but changes nothing yet: the robberies are programs of their
+own, which free roam refuses.
+
+**A far teleport** (`world/spawn/trip.rs`, carried out by `travel.rs`). A teleport order to a
+place 150 m or more away goes in stages; nearer ones are one `SET_ENTITY_COORDS` as before. The
+body (the player's ped, or the car they drive) is held with `FREEZE_ENTITY_POSITION`, put 300 m
+above the higher of the two ends over the start for 1 s, then over the target, with
+`SET_FOCUS_POS_AND_VEL` and `REQUEST_COLLISION_AT_COORD` loading it. Once
+`HAS_COLLISION_LOADED_AROUND_POSITION` reads true for 0.5 s (and at least 1 s above it; at most
+15 s) it is put on the target, and once `HAS_COLLISION_LOADED_AROUND_ENTITY` reads true for 0.5 s
+(at most 5 s) it is let go and `CLEAR_FOCUS` gives the streaming back to the player. A new
+teleport, a spawn, leaving the server's world or the body disappearing ends a trip where it is.
+Each stage is logged in `teleport:` lines.
 
 **The framework's own holds.** `_SET_HELD_LOCATION_CATEGORY(category, held)` is the game's own
 way of taking a category of places off the map: a hold belongs to the thread that set it, and a

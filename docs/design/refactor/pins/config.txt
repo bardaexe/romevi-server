@@ -235,6 +235,10 @@ Settings {
             "on",
         ),
         (
+            "stamina",
+            "on",
+        ),
+        (
             "phone_contacts",
             "on",
         ),
