@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Portions from ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit 1e21ca9e),
 // Copyright (c) 2026 iMex6K, under the GNU General Public License version 3.
 // Changed by the ROME VI contributors, 2026.

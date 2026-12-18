@@ -31,8 +31,8 @@ The keys of the two body models in `looks.lua` come from Kerosene
 
 ## Every style: `every_style/`
 
-`every_style/styles.lua` is under the GNU General Public License, version 3 or (at your option)
-any later version (`GPL-3.0.txt`), not the LGPL: it is made from the tables of the game's styles
+`every_style/styles.lua` is under the GNU General Public License, version 3 only (`GPL-3.0.txt`),
+not the LGPL and not any later version, as ExtendedShops is: it is made from the tables of the game's styles
 of ExtendedShops (https://github.com/iMex6K/ExtendedShops), Copyright (c) 2026 iMex6K, under the
 GNU General Public License version 3, at commit `1e21ca9efa3f4d2d4f735d3865d6b13d6c5b1aa4`:
 which styles of the game there are, which part each belongs to, which are copies of one another

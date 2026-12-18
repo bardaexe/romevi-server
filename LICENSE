@@ -26,6 +26,11 @@ stated below.
      crates/romevi-client/src/gameui/mod.rs
      crates/romevi-game/src/outfit/
      crates/romevi-client/src/game/dress.rs
+
+   These paths are ported from ExtendedShops, which is licensed under version 3 of the GNU
+   General Public License only, so they are under that version only and not any later one
+   (LICENSES/GPL-3.0-only.txt), with the same additional terms; they are GPL Files too:
+
      crates/romevi-game/src/every_style/
      crates/romevi-client/src/game/every_style/
      builtin/resources/character/every_style/

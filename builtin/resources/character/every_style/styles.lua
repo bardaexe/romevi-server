@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- SPDX-License-Identifier: GPL-3.0-only
 -- ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit 1e21ca9e), Copyright (c) 2026
 -- iMex6K, under the GNU General Public License version 3: made from its tables of the game's
 -- styles (src/generated/npc_kit_categories.hpp, npc_kit_models.hpp, identical_styles.hpp,
