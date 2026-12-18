@@ -99,6 +99,6 @@ builds and starts is not proof that every feature works in play.
 
 ## Next steps
 
-1. [Install and run a server](install.md).
+1. [Install and run a server](install.md), or [run it in Docker](docker.md).
 2. [Learn server.cfg](server-cfg.md).
 3. [Add resources](resources.md) and [set permissions](permissions.md).

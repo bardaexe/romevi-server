@@ -11,6 +11,9 @@ section: Getting started
 This page takes you from nothing to a server in the launcher's server list. It covers
 Windows and Linux. The steps are the same on both; only the commands differ.
 
+To run the server in Docker instead, see [Run it in Docker](docker.md): steps 3, 4 and 6 below
+are the same there.
+
 ## 1. Download the server
 
 1. Sign in to the portal at `https://portal.romevi.net`.
@@ -229,6 +232,9 @@ TimeoutStopSec=20
 [Install]
 WantedBy=multi-user.target
 ```
+
+The server can keep itself up to date there too: see
+[Automatic updates](updating.md#automatic-updates).
 
 Then:
 

@@ -1,0 +1,351 @@
+# Examples of the entries phone.api.toml describes, keyed by id (see menu.examples.toml for the
+# ids' forms and section 10 of the scripting API's spec for the brief).
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Phone"]]
+title = "Greet every player who takes their phone out"
+lua = '''
+Phone.OnOpened(function(player)
+    player:Notify('Phone out.')
+end)
+'''
+
+[["ref:hook/Phone.OnOpened"]]
+title = "Print who takes their phone out"
+lua = '''
+Phone.OnOpened(function(player)
+    print(player.Name .. ' took their phone out')
+end)
+'''
+
+[["ref:hook/Phone.OnClosed"]]
+title = "Print who puts their phone away"
+lua = '''
+Phone.OnClosed(function(player)
+    print(player.Name .. ' put their phone away')
+end)
+'''
+
+[["ref:hook/Phone.OnStateChanged"]]
+title = "Print every change of how a player holds their phone"
+lua = '''
+Phone.OnStateChanged(function(player, state, before)
+    print(player.Name, before, '->', state)
+end)
+'''
+
+[["ref:hook/Phone.OnAppOpened"]]
+title = "Take the camera and answer its opening with a notice"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:SetApp('camera', 'taken')
+end)
+
+Phone.OnAppOpened(function(player, app)
+    if app == 'camera' then
+        player:Notify('No photos here.')
+    end
+end)
+'''
+
+[["ref:hook/Phone.OnAppClosed"]]
+title = "Print which app a player left"
+lua = '''
+Phone.OnAppClosed(function(player, app)
+    print(player.Name .. ' left ' .. tostring(app))
+end)
+'''
+
+[["ref:hook/Phone.OnBack"]]
+title = "Print when a player presses back in an app of this resource"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Bank', icon = 'payments' })
+    if app then
+        app:ShowRows({ rows = { 'Balance', 'Help' } })
+    end
+end)
+
+Phone.OnBack(function(player, app)
+    print(player.Name .. ' pressed back in ' .. tostring(app))
+end)
+'''
+
+[["ref:hook/Phone.OnRowSelected"]]
+title = "Answer the rows of a bank app"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Bank', icon = 'payments' })
+    if app then
+        app:ShowRows({ rows = { 'Balance', 'Help' } })
+    end
+end)
+
+Phone.OnRowSelected(function(player, app, row)
+    if row == 1 then
+        player:Notify('Your balance: $' .. player:GetBank())
+    end
+end)
+'''
+
+[["ref:hook/Phone.OnRowHighlighted"]]
+title = "Print which row a player moves to"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Shop' })
+    if app then
+        app:ShowRows({ rows = { 'Coffee', 'Tea' } })
+    end
+end)
+
+Phone.OnRowHighlighted(function(player, app, row, inList)
+    print(player.Name, 'is on row', row, inList)
+end)
+'''
+
+[["ref:hook/Phone.OnAlbumOpened"]]
+title = "Print which album a player opens"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Cars', icon = 'gallery' })
+    if app then
+        app:ShowGallery({ { title = 'For sale', pictures = { 'car' } } })
+    end
+end)
+
+Phone.OnAlbumOpened(function(player, app, album)
+    print(player.Name .. ' opened album ' .. album)
+end)
+'''
+
+[["ref:hook/Phone.OnPhotoSelected"]]
+title = "Answer the picture a player chooses"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Cars', icon = 'gallery' })
+    if app then
+        app:ShowGallery({ { title = 'For sale', pictures = { 'car' } } })
+    end
+end)
+
+Phone.OnPhotoSelected(function(player, app, album, photo)
+    player:Notify('You chose picture ' .. photo .. ' of album ' .. album)
+end)
+'''
+
+[["ref:class/PlayerPhone"]]
+title = "Put an app on every player's phone"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Taxi', icon = 'taxi' })
+    if app then
+        app:ShowRows({ title = 'Taxi', rows = { 'Call a taxi', 'Prices' } })
+    end
+end)
+'''
+
+[["ref:method/PlayerPhone:CanAddApps"]]
+title = "Say whether a player's phone takes apps"
+lua = '''
+Command.Register('phone', function(player)
+    if not player then return end
+    print(player.Phone:CanAddApps())
+end)
+'''
+
+[["ref:method/PlayerPhone:GetState"]]
+title = "Print how a player holds their phone"
+lua = '''
+Command.Register('phonestate', function(player)
+    if not player then return end
+    print(player.Phone:GetState())
+end)
+'''
+
+[["ref:method/PlayerPhone:IsOpen"]]
+title = "Tell a player to put their phone away"
+lua = '''
+Command.Register('drive', function(player)
+    if not player then return end
+    if player.Phone:IsOpen() then
+        player:Notify('Put your phone away first.')
+    end
+end)
+'''
+
+[["ref:method/PlayerPhone:GetOpenApp"]]
+title = "Print the app a player has open"
+lua = '''
+Command.Register('app', function(player)
+    if not player then return end
+    print(player.Phone:GetOpenApp())
+end)
+'''
+
+[["ref:method/PlayerPhone:AddApp"]]
+title = "Add an app with a stock icon and a dot"
+lua = '''
+Player.OnSpawned(function(player)
+    local app, why = player.Phone:AddApp({ label = 'Jobs', icon = 'news', badge = true })
+    print(app, why)
+end)
+'''
+
+[["ref:method/PlayerPhone:GetApps"]]
+title = "Print this resource's apps on a player's phone"
+lua = '''
+Command.Register('apps', function(player)
+    if not player then return end
+    for _, app in ipairs(player.Phone:GetApps()) do
+        print(app.Id)
+    end
+end)
+'''
+
+[["ref:method/PlayerPhone:SetPicture"]]
+title = "Give an app the icon in the resource's file icon.png"
+lua = '''
+Player.OnSpawned(function(player)
+    local ok, why = player.Phone:SetPicture('bank', Resource.LoadFile('icon.png'))
+    print(ok, why)
+    player.Phone:AddApp({ label = 'Bank', icon = 'bank' })
+end)
+'''
+
+[["ref:method/PlayerPhone:SetApp"]]
+title = "Hide the news and take the camera"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:SetApp('news', 'hidden')
+    player.Phone:SetApp('camera', 'taken')
+end)
+'''
+
+[["ref:method/PlayerPhone:GetApp"]]
+title = "Print whether the camera is shown, taken or hidden"
+lua = '''
+Command.Register('camera', function(player)
+    if not player then return end
+    print(player.Phone:GetApp('camera'))
+end)
+'''
+
+[["ref:method/PlayerPhone:SetAppBadge"]]
+title = "Put a dot on the weather app"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:SetAppBadge('weather', true)
+end)
+'''
+
+[["ref:method/PlayerPhone:SetAppEnabled"]]
+title = "Grey out the taxi app"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:SetAppEnabled('taxi', false)
+end)
+'''
+
+[["ref:class/PhoneApp"]]
+title = "Add an app whose rows a player chooses"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Garage', icon = 'vehicles' })
+    if app then
+        app:ShowRows({ rows = { 'My car', 'Repairs' } })
+    end
+end)
+
+Phone.OnRowSelected(function(player, app, row)
+    print(player.Name .. ' chose row ' .. row .. ' of app ' .. app.Id)
+end)
+'''
+
+[["ref:method/PhoneApp:SetLabel"]]
+title = "Rename an app on its first opening"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ label = 'New' })
+end)
+
+Phone.OnAppOpened(function(player, app)
+    if type(app) ~= 'string' then
+        app:SetLabel('Seen')
+    end
+end)
+'''
+
+[["ref:method/PhoneApp:SetIcon"]]
+title = "Give an app the weather's icon"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Forecast' })
+    if app then
+        app:SetIcon('weather')
+    end
+end)
+'''
+
+[["ref:method/PhoneApp:SetBadge"]]
+title = "Take an app's dot away once it is opened"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ label = 'Mail', badge = true })
+end)
+
+Phone.OnAppOpened(function(player, app)
+    if type(app) ~= 'string' then
+        app:SetBadge(false)
+    end
+end)
+'''
+
+[["ref:method/PhoneApp:ShowRows"]]
+title = "Show rows with a list page"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Shop' })
+    if app then
+        app:ShowRows({ title = 'Shop', rows = { 'Open now', 'Menu' }, list = { 'Coffee', 'Tea', 'Cake' } })
+    end
+end)
+'''
+
+[["ref:method/PhoneApp:ShowGallery"]]
+title = "Show two albums of pictures"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Homes', icon = 'realestate' })
+    if app then
+        app:ShowGallery({ { title = 'Beach', pictures = { 'house1' } }, { title = 'City', pictures = { 'flat1' } } })
+    end
+end)
+'''
+
+[["ref:method/PhoneApp:ShowNothing"]]
+title = "Make an app open nothing and answer it with a notice"
+lua = '''
+Player.OnSpawned(function(player)
+    local app = player.Phone:AddApp({ label = 'Help' })
+    if app then
+        app:ShowNothing()
+    end
+end)
+
+Phone.OnAppOpened(function(player, app)
+    if type(app) ~= 'string' then
+        player:Notify('Ask an admin.')
+    end
+end)
+'''
+
+[["ref:method/PhoneApp:Remove"]]
+title = "Remove this resource's apps with a command"
+lua = '''
+Command.Register('noapps', function(player)
+    if not player then return end
+    for _, app in ipairs(player.Phone:GetApps()) do
+        app:Remove()
+    end
+end)
+'''

@@ -157,9 +157,34 @@ impl Session {
         self.lock().ok()?.remotes.age(player, clock())
     }
 
-    /// The server's time (its milliseconds) of what is shown now: what a hit report names.
-    pub fn shown_at(&self) -> Option<u32> {
-        self.lock().ok()?.remotes.shown_at(clock())
+    /// The server's times of what is shown now: of shared entities, and of each player in
+    /// range at their own delay. What the reports of shots and blasts name.
+    pub fn shown(&self) -> Shown {
+        let local = clock();
+        let Ok(state) = self.lock() else {
+            return Shown::default();
+        };
+        let remotes = &state.remotes;
+        Shown {
+            entities: remotes.shown_at(local),
+            players: remotes
+                .players()
+                .filter_map(|id| Some((id, remotes.shown_at_of(id, local)?)))
+                .collect(),
+        }
+    }
+
+    /// How far behind the newest state each player in range is drawn now, in milliseconds.
+    pub fn delays(&self) -> Vec<(PlayerId, f64)> {
+        let local = clock();
+        let Ok(state) = self.lock() else {
+            return Vec::new();
+        };
+        let remotes = &state.remotes;
+        remotes
+            .players()
+            .filter_map(|id| Some((id, remotes.delay_of(id, local)?)))
+            .collect()
     }
 
     /// Whether this game is in the server's world: others are shown only then.
@@ -387,5 +412,24 @@ pub(crate) mod tests {
         assert_eq!(getters, IN_WORLD_READS + 4);
         assert_eq!(locks_of(|| drop(session.frame_view_at(READ_AT))), 1);
         assert_eq!(locks_of(|| drop(session.frame_view())), 1);
+    }
+}
+
+/// The server's times (its milliseconds) of what a game shows at one moment: shared entities
+/// (and anything not a player) at one, each player in range at their own delay.
+#[derive(Clone, Debug, Default)]
+pub struct Shown {
+    pub entities: Option<u32>,
+    pub players: std::collections::BTreeMap<PlayerId, u32>,
+}
+
+impl Shown {
+    /// The moment a report about `target` (a player's id, an entity's, or none) names; 0 before
+    /// anything was shown.
+    pub fn of(&self, target: Option<u64>) -> u32 {
+        target
+            .and_then(|id| self.players.get(&PlayerId::new(id)).copied())
+            .or(self.entities)
+            .unwrap_or(0)
     }
 }

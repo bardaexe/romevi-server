@@ -1,0 +1,297 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Pages drawn into the world from in-game functions (`ingame/dui.lua`): the DUIs of this game,
+//! all resources together, their bounds, and the primitives that make, place, tell and delete
+//! them. What they do goes out as [`Page`]'s `Dui*` words; the framework draws them.
+
+use super::*;
+use romevi_session::nui::{self, dui};
+use std::collections::BTreeSet;
+
+/// The DUIs the in-game functions of this game have now.
+#[derive(Default)]
+pub(super) struct Duis {
+    /// The last number given; a DUI's number is never given again in this game.
+    last: u32,
+    live: BTreeMap<u32, Made>,
+}
+
+/// One DUI: whose it is, the run that made it, and what it holds.
+struct Made {
+    resource: String,
+    task: u64,
+    pixels: u64,
+    surfaces: BTreeSet<String>,
+}
+
+impl Duis {
+    /// A number for a new DUI of `resource`'s run `task`, or why it cannot have one.
+    fn make(&mut self, resource: &str, task: u64, picture: &dui::Picture) -> Result<u32, String> {
+        let of_run = self
+            .live
+            .values()
+            .filter(|made| made.resource == resource && made.task == task)
+            .count();
+        if of_run >= dui::MAX_PER_RUN {
+            return Err(format!(
+                "a run has at most {} DUIs at once",
+                dui::MAX_PER_RUN
+            ));
+        }
+        if self.live.len() >= dui::MAX_IN_GAME {
+            return Err(format!(
+                "the in-game functions of a game have at most {} DUIs at once",
+                dui::MAX_IN_GAME
+            ));
+        }
+        let pixels: u64 = self.live.values().map(|made| made.pixels).sum();
+        if pixels + picture.pixels() > dui::MAX_PIXELS {
+            return Err(
+                "the DUIs of this game would hold more pixels than two of 1920 x 1080: make \
+                 them smaller or delete one"
+                    .to_owned(),
+            );
+        }
+        let id = self
+            .last
+            .checked_add(1)
+            .ok_or("no DUI numbers are left in this game")?;
+        self.last = id;
+        self.live.insert(
+            id,
+            Made {
+                resource: resource.to_owned(),
+                task,
+                pixels: picture.pixels(),
+                surfaces: BTreeSet::new(),
+            },
+        );
+        Ok(id)
+    }
+
+    /// DUI `id` when it is `resource`'s.
+    fn owned(&mut self, resource: &str, id: u32) -> Option<&mut Made> {
+        self.live
+            .get_mut(&id)
+            .filter(|made| made.resource == resource)
+    }
+
+    /// Delete `resource`'s DUI `id`; whether it was there.
+    fn delete(&mut self, resource: &str, id: u32) -> bool {
+        self.owned(resource, id).is_some() && self.live.remove(&id).is_some()
+    }
+
+    /// Run `task` of `resource` ended (or every run of it, with `None`): its DUIs go.
+    pub(super) fn end(&mut self, resource: &str, task: Option<u64>) -> Vec<u32> {
+        let gone: Vec<u32> = self
+            .live
+            .iter()
+            .filter(|(_, made)| made.resource == resource && task.is_none_or(|t| made.task == t))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in &gone {
+            self.live.remove(id);
+        }
+        gone
+    }
+}
+
+/// Add `page` to what the resource says this frame, within [`MAX_PAGES`].
+fn say(shared: &Mutex<Shared>, page: Page) -> mlua::Result<()> {
+    let mut shared = locked(shared)?;
+    if shared.pages.len() >= MAX_PAGES {
+        return Err(mlua::Error::runtime(
+            "too much said to the pages at once: spread it over Thread.Wait(0)",
+        ));
+    }
+    shared.pages.push(page);
+    Ok(())
+}
+
+/// `duiCreate`, `duiQuad`, `duiSend` and `duiDelete` for resource `name`.
+pub(super) fn install_dui(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    shared: &Arc<Mutex<Shared>>,
+    duis: &Arc<Mutex<Duis>>,
+    name: &str,
+) -> mlua::Result<()> {
+    let (out, registry, owner) = (Arc::clone(shared), Arc::clone(duis), name.to_owned());
+    primitives.set(
+        "duiCreate",
+        lua.create_function(
+            move |_, (page, width, height, transparent, fps): (String, u32, u32, bool, u32)| {
+                let fail = |why: String| mlua::Error::runtime(format!("Dui.Create: {why}"));
+                let task = locked(&out)?.current.ok_or_else(|| {
+                    mlua::Error::runtime("Dui.Create works inside an in-game function's run")
+                })?;
+                if page.contains("://") {
+                    return Err(fail(
+                        "a page drawn into the world is one of the resource's `dui_pages`".into(),
+                    ));
+                }
+                nui::check_path(&page).map_err(|why| fail(why.to_string()))?;
+                let picture = dui::Picture {
+                    width,
+                    height,
+                    transparent,
+                    fps,
+                };
+                if let Some(why) = picture.problem() {
+                    return Err(fail(why));
+                }
+                let id = locked(&registry)?
+                    .make(&owner, task, &picture)
+                    .map_err(fail)?;
+                say(
+                    &out,
+                    Page::DuiCreate {
+                        id,
+                        resource: owner.clone(),
+                        page,
+                        picture,
+                    },
+                )?;
+                Ok(id)
+            },
+        )?,
+    )?;
+    install_quad(lua, primitives, shared, duis, name)?;
+    install_send_and_delete(lua, primitives, shared, duis, name)
+}
+
+/// The numbers `duiQuad` takes after the DUI and the surface's name: position, rotation, size.
+type QuadNumbers = (f32, f32, f32, f32, f32, f32, f32, f32);
+
+fn install_quad(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    shared: &Arc<Mutex<Shared>>,
+    duis: &Arc<Mutex<Duis>>,
+    name: &str,
+) -> mlua::Result<()> {
+    let (out, registry, owner) = (Arc::clone(shared), Arc::clone(duis), name.to_owned());
+    primitives.set(
+        "duiQuad",
+        lua.create_function(
+            move |_, (id, surface, numbers): (u32, String, QuadNumbers)| {
+                let fail = |why: String| mlua::Error::runtime(format!("dui:AddQuad: {why}"));
+                let (x, y, z, pitch, roll, heading, width, height) = numbers;
+                let quad = dui::Quad {
+                    position: [x, y, z],
+                    rotation: [pitch, roll, heading],
+                    width,
+                    height,
+                };
+                if let Some(why) = dui::name_problem(&surface).or_else(|| quad.problem()) {
+                    return Err(fail(why));
+                }
+                {
+                    let mut duis = locked(&registry)?;
+                    let made = duis
+                        .owned(&owner, id)
+                        .ok_or_else(|| fail("this DUI was deleted".into()))?;
+                    if !made.surfaces.contains(&surface) && made.surfaces.len() >= dui::MAX_SURFACES
+                    {
+                        return Err(fail(format!(
+                            "a DUI is shown on at most {} surfaces",
+                            dui::MAX_SURFACES
+                        )));
+                    }
+                    made.surfaces.insert(surface.clone());
+                }
+                say(
+                    &out,
+                    Page::DuiSurface {
+                        id,
+                        name: surface,
+                        quad,
+                    },
+                )
+            },
+        )?,
+    )
+}
+
+fn install_send_and_delete(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    shared: &Arc<Mutex<Shared>>,
+    duis: &Arc<Mutex<Duis>>,
+    name: &str,
+) -> mlua::Result<()> {
+    let (out, registry, owner) = (Arc::clone(shared), Arc::clone(duis), name.to_owned());
+    primitives.set(
+        "duiSend",
+        lua.create_function(move |lua, (id, data): (u32, Value)| {
+            if locked(&registry)?.owned(&owner, id).is_none() {
+                return Err(mlua::Error::runtime("dui:Send: this DUI was deleted"));
+            }
+            let data: serde_json::Value = lua.from_value(data)?;
+            let size = serde_json::to_vec(&data).map_or(usize::MAX, |bytes| bytes.len());
+            if size > packet::MAX_PACKET {
+                return Err(mlua::Error::runtime(format!(
+                    "dui:Send: at most {} KiB of data",
+                    packet::MAX_PACKET / crate::KIB
+                )));
+            }
+            say(&out, Page::DuiMessage { id, data })
+        })?,
+    )?;
+    let (out, registry, owner) = (Arc::clone(shared), Arc::clone(duis), name.to_owned());
+    primitives.set(
+        "duiDelete",
+        lua.create_function(move |_, id: u32| {
+            if !locked(&registry)?.delete(&owner, id) {
+                return Ok(false);
+            }
+            say(&out, Page::DuiDelete { id })?;
+            Ok(true)
+        })?,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn picture(width: u32, height: u32) -> dui::Picture {
+        dui::Picture {
+            width,
+            height,
+            transparent: false,
+            fps: dui::DEFAULT_FPS,
+        }
+    }
+
+    #[test]
+    fn duis_are_numbered_once_bounded_and_go_with_their_run() {
+        let mut duis = Duis::default();
+        let small = picture(512, 256);
+        let ids: Vec<u32> = (0..dui::MAX_PER_RUN)
+            .map(|_| duis.make("hud", 1, &small).unwrap())
+            .collect();
+        assert_eq!(ids, [1, 2, 3, 4]);
+        assert!(duis.make("hud", 1, &small).unwrap_err().contains("a run"));
+        // Another run, another resource: up to the game's bound.
+        for _ in 0..dui::MAX_PER_RUN {
+            duis.make("signs", 2, &small).unwrap();
+        }
+        assert!(duis.make("signs", 3, &small).unwrap_err().contains("game"));
+        // Only its own resource deletes a DUI.
+        assert!(!duis.delete("signs", 1));
+        assert!(duis.delete("hud", 1));
+        assert!(!duis.delete("hud", 1));
+        // A number is never given twice.
+        assert_eq!(duis.make("hud", 1, &small).unwrap(), 9);
+        assert_eq!(duis.end("hud", Some(1)), [2, 3, 4, 9]);
+        assert_eq!(duis.end("signs", None).len(), dui::MAX_PER_RUN);
+        assert!(duis.live.is_empty());
+        // The pixels of all of them: two full pictures at most.
+        let full = picture(1920, 1080);
+        duis.make("hud", 1, &full).unwrap();
+        duis.make("hud", 2, &full).unwrap();
+        assert!(duis.make("hud", 3, &small).unwrap_err().contains("pixels"));
+    }
+}

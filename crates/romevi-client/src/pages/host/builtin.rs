@@ -24,11 +24,12 @@ const BUILTIN_SERVER: &str = "romevi";
 impl Builtin {
     fn index(&self) -> UiIndex {
         UiIndex {
-            page: self
-                .files
-                .first()
-                .map(|(path, _)| (*path).to_owned())
-                .unwrap_or_default(),
+            page: Some(
+                self.files
+                    .first()
+                    .map(|(path, _)| (*path).to_owned())
+                    .unwrap_or_default(),
+            ),
             files: self
                 .files
                 .iter()
@@ -39,6 +40,7 @@ impl Builtin {
                 })
                 .collect(),
             sites: Vec::new(),
+            dui_pages: Vec::new(),
         }
     }
 

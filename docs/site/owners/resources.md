@@ -53,7 +53,7 @@ A folder without one is not started, and the console says so:
 resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
 ```
 
-The manifest takes eight keys, and no others:
+The manifest takes eleven keys, and no others:
 
 | Key | What it says |
 | --- | --- |
@@ -62,6 +62,9 @@ The manifest takes eight keys, and no others:
 | [`dependencies`](ref:manifest/dependencies) (`dependency`) | Resources that must start before it |
 | [`ui_page`](ref:manifest/ui_page) | Its page, drawn over each player's game |
 | [`ui_sites`](ref:manifest/ui_sites) (`ui_site`) | The sites on the web its page may reach; none by default |
+| [`replace`](ref:manifest/replace) | Files of its `stream/` folder that stand in for the game's own |
+| [`data_files`](ref:manifest/data_files) (`data_file`) | Data files that stand in for the game's own |
+| [`maps`](ref:manifest/maps) (`map`) | Its map placements |
 | [`description`](ref:manifest/description) | What it is; `resources` on the console shows it |
 | [`author`](ref:manifest/author) | Who made it |
 | [`version`](ref:manifest/version) | Its version |
@@ -109,8 +112,10 @@ ensure chat
 ensure nui-demo
 ```
 
-`server.cfg` is the only start list. A server with no `ensure` lines starts with no
-resources. A server runs at most 64 resources.
+`server.cfg` is the only start list, with one exception: the server's own character screen,
+`character`, starts first of all unless `set character_creator off` (see
+[Players' characters](characters.md)). Besides it, a server with no `ensure` lines starts with
+no resources. A server runs at most 64 resources, the character screen counted.
 
 ## The resource commands
 
@@ -164,8 +169,9 @@ A resource lists the resources it needs with `dependencies` in its manifest.
 
 ## What players download
 
-Players' games download a resource's **page** only: the `ui_page` and the files it lists for
-the page (HTML, CSS, JavaScript, images, fonts).
+Players' games download a resource's **page** (the `ui_page` and the files it lists for the
+page: HTML, CSS, JavaScript, images, fonts) and its **streamed assets** (the files of its
+`stream/` folder and its `data_files`: models, textures and the game's other formats).
 
 - A resource's scripts and its `manifest.lua` stay on the server. They are never sent to a
   player.
@@ -177,6 +183,39 @@ the page (HTML, CSS, JavaScript, images, fonts).
 - A page downloads after everything else the game and the server send each other, so a large
   page never holds up the players' movement or the server's messages. Players see a page once
   all of its files are in.
+
+### Streamed assets
+
+- Each player's game downloads a file once, by its hash, and keeps it for every server that
+  streams the same file. Most players get them in the launcher before the game starts, with a
+  progress bar; a game that joins without them downloads them itself.
+- The server checks every file when its resource starts: only the game's own formats, each with
+  its header, no code of any kind. A file that fails stops its resource, and the console says
+  which and why. Players' games check every file again, and its hash, before the game sees it.
+- What you allow is in `server.cfg`:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| [`assets`](ref:setting/assets) | `on` | Whether resources may stream assets at all. |
+| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets. |
+| [`assets_max_file_mb`](ref:setting/assets_max_file_mb) | `256` | The largest file, in MiB (at most 2048). |
+| [`assets_max_resource_mb`](ref:setting/assets_max_resource_mb) | `2048` | The most one resource streams, in MiB. |
+| [`assets_max_total_mb`](ref:setting/assets_max_total_mb) | `8192` | The most every running resource streams together, in MiB. |
+| [`assets_max_files`](ref:setting/assets_max_files) | `4096` | The most files every running resource streams together. |
+| [`assets_download_kib_player`](ref:setting/assets_download_kib_player) | `0` | Each player's download rate in KiB a second; 0 for no limit. |
+| [`assets_download_kib_total`](ref:setting/assets_download_kib_total) | `0` | Every player's downloads together, in KiB a second; 0 for no limit. |
+
+```cfg
+set assets_max_total_mb 4096
+set assets_download_kib_player 8192
+```
+
+- A resource whose files would go over a limit does not start, and the console says which
+  limit. A resource that streams the same game name as a running one, with other content, does
+  not start either: rename one file.
+- Resources from the portal (below) cannot stream assets: they are kept in memory only.
+- The server keeps the files' hashes in `db/asset-hashes.json`, so a restart does not read every
+  file again. Deleting it costs one read of each file at the next start.
 
 ## exec: more .cfg files
 

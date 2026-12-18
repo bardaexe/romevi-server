@@ -66,6 +66,7 @@ pub(crate) enum Owned {
     FriendlyFire,
     Team(PlayerId),
     Zone(String),
+    Variant(PlayerId),
 }
 
 /// What resources set for fights.
@@ -77,6 +78,8 @@ pub(crate) struct Rules {
     pub friendly_fire: bool,
     pub teams: BTreeMap<PlayerId, String>,
     pub zones: BTreeMap<String, Zone>,
+    /// The weapon each player holds as one a resource defined (`Weapon.Define`), and its values.
+    pub variants: BTreeMap<PlayerId, (u32, romevi_script::WeaponVariant)>,
     /// The resource that set each.
     owners: Owners<Owned>,
 }
@@ -88,6 +91,7 @@ impl Default for Rules {
             friendly_fire: true,
             teams: BTreeMap::new(),
             zones: BTreeMap::new(),
+            variants: BTreeMap::new(),
             owners: Owners::default(),
         }
     }
@@ -144,7 +148,51 @@ impl Rules {
                     self.zones.remove(&name);
                 }
             },
+            FightRule::Variant {
+                player,
+                weapon,
+                variant,
+            } => self.hold(owner, PlayerId::new(player), weapon, variant),
         }
+    }
+
+    /// Player `player` holds `weapon` as `variant` (none: the game's own weapon).
+    fn hold(
+        &mut self,
+        owner: &str,
+        player: PlayerId,
+        weapon: u32,
+        variant: Option<romevi_script::WeaponVariant>,
+    ) {
+        let usable = variant.filter(|variant| {
+            variant.damage.is_none_or(f32::is_finite)
+                && variant
+                    .range
+                    .is_none_or(|range| range.is_finite() && range > 0.0)
+                && variant.headshot.is_finite()
+        });
+        self.owners
+            .mark(Owned::Variant(player), owner, usable.is_some());
+        match usable {
+            Some(variant) => {
+                self.variants.insert(player, (weapon, variant));
+            }
+            None => {
+                self.variants.remove(&player);
+            }
+        }
+    }
+
+    /// The defined weapon `player` fires when they fire `weapon`, if they hold one.
+    pub(crate) fn variant(
+        &self,
+        player: PlayerId,
+        weapon: u32,
+    ) -> Option<&romevi_script::WeaponVariant> {
+        self.variants
+            .get(&player)
+            .filter(|(held, _)| *held == weapon)
+            .map(|(_, variant)| variant)
     }
 
     /// Resource `owner` stopped: the rules it set go back to the defaults.
@@ -160,6 +208,9 @@ impl Rules {
                 }
                 Owned::Zone(name) => {
                     self.zones.remove(&name);
+                }
+                Owned::Variant(player) => {
+                    self.variants.remove(&player);
                 }
             }
         }

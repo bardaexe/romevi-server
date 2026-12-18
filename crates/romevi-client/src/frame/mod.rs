@@ -3,6 +3,7 @@
 
 //! The frame: what runs once per frame inside the framework's script scope, in its order.
 
+mod clock;
 mod free_roam;
 mod probe;
 mod schedule;

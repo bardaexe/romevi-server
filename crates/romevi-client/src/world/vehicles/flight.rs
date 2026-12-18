@@ -4,12 +4,25 @@
 //! How a copy of a helicopter or a plane follows its pilot: an aircraft has no road under it, so
 //! it is pushed on all three axes, holds up its own weight, and is turned to its pilot's whole
 //! rotation by spinning it there (or turned at once when far off). Landed and still, it is left to
-//! the ground. Pure.
+//! the ground ([`fly`], pure). And every vehicle copy in the flight recorder: before it is moved
+//! after the views, where the game had it (read only when a sample is due, [`observe`]).
 
-use romevi_session::entity::Body;
+use std::time::Instant;
+
+use romevi_session::entity::{self, Body};
+use serde_json::{Value, json};
+
+use crate::game::Game;
+use crate::game::motion::distance;
+use crate::game::native;
+use crate::platform::recorder::{self, Sample, Track};
 
 use super::push::{Seen, Snap};
 use super::turn::Turn;
+
+/// A copy the game had farther than this (metres) from where the views want it is counted as
+/// snapped when it is put there: more than a fast car covers in a slow frame.
+pub(super) const SNAP_DISTANCE: f32 = 10.0;
 
 /// Farther than this from its pilot's place, in metres, a copy is put there.
 pub(super) const AIR_SNAP: f32 = 30.0;
@@ -92,4 +105,39 @@ pub(super) fn fly(seen: &Seen, wanted: &Body, frame: f32) -> AirStep {
         spin: Some(spin),
         velocity: Some(velocity),
     }
+}
+
+/// The recorder's sample of the copy `vehicle` of `shared`, which is about to be moved after the
+/// views: `told` is what it is told this frame, in a word, and `snapped` whether it is put in
+/// place by force; none when it is put in place each frame, then counted as snapped farther than
+/// [`SNAP_DISTANCE`] off.
+pub(super) fn observe(
+    game: &Game,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    told: &'static str,
+    snapped: Option<bool>,
+) {
+    let now = Instant::now();
+    let track = Track::Vehicle(shared.id.get());
+    if !recorder::due(track, now) {
+        return;
+    }
+    let actual = game.vector(
+        native!("GET_ENTITY_COORDS"),
+        &[vehicle.clone(), json!(true)],
+    );
+    let wanted = shared.body.position;
+    recorder::record(
+        track,
+        Sample {
+            at: now,
+            wanted,
+            heading: shared.body.heading(),
+            actual,
+            told,
+            snapped: snapped
+                .unwrap_or_else(|| actual.is_some_and(|at| distance(at, wanted) > SNAP_DISTANCE)),
+        },
+    );
 }

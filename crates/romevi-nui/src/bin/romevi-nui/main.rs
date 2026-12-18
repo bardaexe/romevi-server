@@ -18,32 +18,36 @@
 //! that gets no processor time is told from one whose loop is stuck. A panic in any thread is
 //! written to the game's log before the program ends.
 use romevi_nui::{
-    ipc::{self, FromHost, ToHost},
+    ipc::{self, FromHost},
     shm::{self, Shared},
     web::{self, Pages},
 };
 use servo::{
-    DevicePoint, Modifiers, Preferences, RenderingContext, ServoBuilder, SoftwareRenderingContext,
+    DevicePoint, Modifiers, RenderingContext, Servo, ServoBuilder, SoftwareRenderingContext,
     WebViewBuilder,
 };
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet, VecDeque},
     fs::File,
-    io::{BufReader, Write},
+    io::Write,
     os::windows::io::{FromRawHandle, RawHandle},
     rc::Rc,
-    sync::{Mutex, PoisonError, atomic::Ordering, mpsc},
+    sync::{Mutex, PoisonError, atomic::Ordering},
     time::{Duration, Instant},
 };
 
+mod canvas;
 mod engine;
 mod input;
 mod turn;
+mod views;
 
+use canvas::*;
 use engine::*;
 use input::*;
 use turn::*;
+use views::*;
 
 struct Arguments {
     input: usize,
@@ -103,35 +107,7 @@ fn main() {
     report_panics();
     heartbeat();
 
-    // The game's messages, read on a thread of their own (a file's bytes with its line);
-    // `None` when it is gone.
-    let (to_host, messages) = mpsc::channel::<Words>();
-    std::thread::spawn(move || {
-        let mut input = BufReader::new(input);
-        loop {
-            let message = match ipc::read::<ToHost>(&mut input) {
-                Ok(Some(ToHost::File {
-                    id,
-                    size: Some(size),
-                })) => match ipc::read_bytes(&mut input, size) {
-                    Ok(bytes) => Some((
-                        ToHost::File {
-                            id,
-                            size: Some(size),
-                        },
-                        Some(bytes),
-                    )),
-                    Err(_) => None,
-                },
-                Ok(Some(message)) => Some((message, None)),
-                _ => None,
-            };
-            let end = message.is_none();
-            if to_host.send(message).is_err() || end {
-                return;
-            }
-        }
-    });
+    let messages = listen(input);
 
     let (width, height) = clamp(arguments.width, arguments.height);
     let context: Rc<dyn RenderingContext> = Rc::new(
@@ -141,31 +117,8 @@ fn main() {
     if let Err(error) = context.make_current() {
         fail("making a picture to draw into", &format!("{error:?}"));
     }
-    let preferences = Preferences {
-        // Nothing behind the pages: the game shows through.
-        shell_background_color_rgba: [0.0, 0.0, 0.0, 0.0],
-        // What a page has no use for over a game, and should not reach.
-        dom_webrtc_enabled: false,
-        dom_bluetooth_enabled: false,
-        dom_geolocation_enabled: false,
-        dom_notification_enabled: false,
-        dom_serviceworker_enabled: false,
-        dom_sharedworker_enabled: false,
-        dom_webxr_enabled: false,
-        dom_webgpu_enabled: false,
-        dom_gamepad_enabled: false,
-        dom_async_clipboard_enabled: false,
-        dom_allow_scripts_to_close_windows: false,
-        devtools_server_enabled: false,
-        network_local_directory_listing_enabled: false,
-        network_http_disk_cache: String::new(),
-        // Each page runs on a script thread of its own (each is its own site): this much
-        // JavaScript memory each, in MiB.
-        js_mem_max: 256,
-        ..Preferences::default()
-    };
     let servo = ServoBuilder::default()
-        .preferences(preferences)
+        .preferences(preferences())
         .event_loop_waker(Box::new(Waker))
         .build();
     let pages = Rc::new(RefCell::new(Pages::default()));
@@ -184,12 +137,13 @@ fn main() {
         .build();
     webview.show();
     webview.set_focused(true);
+    let stats = std::env::var("ROMEVI_NUI_STATS").as_deref() == Ok("1");
     let mut host = Host {
-        webview,
-        context,
+        servo,
+        canvas: Canvas::new(webview, context, picture),
         delegate,
         pages,
-        picture,
+        views: Views::new(stats),
         versions: BTreeMap::new(),
         outbox: Vec::new(),
         files: BTreeMap::new(),
@@ -199,15 +153,13 @@ fn main() {
         scripts: VecDeque::new(),
         pointer: DevicePoint::new(0.0, 0.0),
         modifiers: Modifiers::empty(),
-        pixels: Vec::new(),
-        direct: None,
         sound: sound(),
-        stats: (std::env::var("ROMEVI_NUI_STATS").as_deref() == Ok("1")).then(Stats::default),
+        stats: stats.then(Stats::default),
     };
     let mut ticked = Instant::now();
     'run: loop {
         phase(Phase::Spin);
-        servo.spin_event_loop();
+        host.servo.spin_event_loop();
         phase(Phase::Serve);
         host.serve();
         host.flush();
@@ -223,7 +175,8 @@ fn main() {
         if let Some(note) = host.stats.as_mut().and_then(Stats::note) {
             host.delegate.note(note);
         }
-        let notes: Vec<String> = host.delegate.log.borrow_mut().drain(..).collect();
+        let mut notes: Vec<String> = host.delegate.log.borrow_mut().drain(..).collect();
+        notes.extend(host.views.notes());
         host.outbox
             .extend(notes.into_iter().map(|text| FromHost::Log { text }));
         #[cfg(feature = "media")]
@@ -245,7 +198,9 @@ fn main() {
             }
             let _ = output.flush();
         }
+        // The screen's pages first, then the pages drawn into the world, in turn.
         host.publish();
+        host.views.publish(PAINT_BUDGET);
         // A click or key that came while the picture was made reaches the page in this turn,
         // not after the pause and another picture.
         phase(Phase::Messages);
@@ -253,7 +208,7 @@ fn main() {
             break 'run;
         }
         phase(Phase::Spin);
-        servo.spin_event_loop();
+        host.servo.spin_event_loop();
         TURNED.store(since_born().max(1), Ordering::Release);
         phase(Phase::Rest);
         std::thread::sleep(Duration::from_millis(2));

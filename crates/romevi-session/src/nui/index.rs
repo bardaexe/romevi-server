@@ -1,10 +1,12 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A page's index: the page shown, its files with their sizes and hashes, and the sites it
-//! may reach, as JSON.
+//! A page's index: the page shown, the pages drawn into the world, its files with their sizes
+//! and hashes, and the sites it may reach, as JSON.
 
-use super::{MAX_BUNDLE, MAX_FILE, MAX_FILES, MAX_INDEX, MAX_SITES, check_path, check_site};
+use super::{
+    MAX_BUNDLE, MAX_DUI_PAGES, MAX_FILE, MAX_FILES, MAX_INDEX, MAX_SITES, check_path, check_site,
+};
 use crate::Error;
 use crate::resource::{hash, validate_hash};
 use serde::{Deserialize, Serialize};
@@ -22,14 +24,19 @@ pub struct UiFile {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UiIndex {
-    /// The page shown, one of `files`.
-    pub page: String,
+    /// The page shown over the screen (`ui_page`), one of `files`. None: the resource has only
+    /// pages drawn into the world.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
     pub files: Vec<UiFile>,
     /// The sites on the web the page may reach (`ui_sites` in the manifest), each
     /// `https://host`, `https://host:port` or `https://*.host` ([`check_site`]). None: the page
     /// reaches nothing beyond its own files.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sites: Vec<String>,
+    /// The pages that may be drawn into the world (`dui_pages`), each one of `files`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dui_pages: Vec<String>,
 }
 
 /// The index as the server names it in `UI`: how long it is and its hash.
@@ -42,8 +49,18 @@ pub struct UiEntry {
 impl UiIndex {
     /// The index of `files` (path → bytes) shown through `page`.
     pub fn build(page: &str, files: &BTreeMap<String, Vec<u8>>) -> Result<Self, Error> {
+        Self::build_pages(Some(page), &[], files)
+    }
+
+    /// The index of `files` (path → bytes) shown through `page` over the screen, and
+    /// `dui_pages` in the world; one of them at least.
+    pub fn build_pages(
+        page: Option<&str>,
+        dui_pages: &[String],
+        files: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<Self, Error> {
         let index = Self {
-            page: page.to_owned(),
+            page: page.map(str::to_owned),
             files: files
                 .iter()
                 .map(|(path, bytes)| UiFile {
@@ -53,6 +70,7 @@ impl UiIndex {
                 })
                 .collect(),
             sites: Vec::new(),
+            dui_pages: dui_pages.to_vec(),
         };
         index.check()?;
         Ok(index)
@@ -92,7 +110,7 @@ impl UiIndex {
                 return Err(Error::BadFrame);
             }
         }
-        if total > MAX_BUNDLE || self.file(&self.page).is_none() {
+        if total > MAX_BUNDLE || !self.pages_listed() {
             return Err(Error::BadFrame);
         }
         if self.sites.len() > MAX_SITES
@@ -104,6 +122,16 @@ impl UiIndex {
             return Err(Error::BadFrame);
         }
         Ok(())
+    }
+
+    /// Whether it has a page over the screen or in the world, each one of its files, and no
+    /// more pages for the world than [`MAX_DUI_PAGES`].
+    fn pages_listed(&self) -> bool {
+        let listed = |page: &String| self.file(page).is_some();
+        (self.page.is_some() || !self.dui_pages.is_empty())
+            && self.page.iter().all(listed)
+            && self.dui_pages.len() <= MAX_DUI_PAGES
+            && self.dui_pages.iter().all(listed)
     }
 
     /// The file a page asks for by path. Web servers on Windows ignore case, and many pages

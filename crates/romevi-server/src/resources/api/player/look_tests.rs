@@ -1,0 +1,295 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The look methods of `Player` and the spawn hold, as resources use them: real resources in
+//! the resource host, which the tests drive as the server does; the game's answers are pushed
+//! as its packets.
+use super::tests::{Fixture, player, run, seen, taken, turn};
+use crate::resources::host::Host;
+use crate::world::looks::{ANSWER_WITHIN, JOIN_WAIT};
+use romevi_session::Look;
+use romevi_session::packet::ToServer;
+use serde_json::{Value, json};
+use std::time::Instant;
+
+/// A street people's male body, and a head and its eyes of it.
+const BODY: u64 = 0xF696_E2E6_6386_F821;
+const HEAD: u32 = 0xE90B_86E6;
+const EYES: u32 = 0x9656_D27C;
+
+/// The resource's look, in Lua.
+const LOOK: &str = "{ model = 0xF696E2E66386F821, pieces = { 0xE90B86E6, 0x9656D27C } }";
+
+/// Player `id`'s game answers look order `token`.
+fn answer(host: &mut Host, id: u64, token: u64, made: bool, missing: Vec<u32>) {
+    let packet = ToServer::LookMade {
+        token: token as u32,
+        made,
+        missing,
+    };
+    host.push(id, &packet.encode().unwrap()).unwrap();
+    turn(host);
+}
+
+/// The look orders (`look`) waiting for player `id`'s game, taken out.
+fn looks_for(host: &mut Host, id: u64) -> Vec<Value> {
+    taken(host, id, "look")
+        .into_iter()
+        .map(|args| args[0].clone())
+        .collect()
+}
+
+#[test]
+fn set_look_orders_the_game_and_settles_on_its_answer() {
+    let fixture = Fixture::new(&format!(
+        r#"
+        Command.Register('become', function()
+            local one = Player.Get(1)
+            local ok, why = pcall(one.SetLook, one, {{ model = 0, pieces = {{}} }})
+            assert(not ok and why:find('model'), why)
+            ok, why = pcall(one.SetLook, one, {{ model = 5, pieces = {{ 7, 7 }} }})
+            assert(not ok and why:find('twice'), why)
+            ok, why = pcall(one.SetLook, one, {{ model = 5, colour = 3 }})
+            assert(not ok, 'an unknown field')
+            one:SetLook({LOOK}):Then(function(result)
+                seen('made', result.made, result.missing[1], one:GetLook().model == 0xF696E2E66386F821)
+            end)
+            seen('asked', one:GetLook() == nil)
+        end)
+        "#
+    ));
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    turn(&mut host);
+    run(&mut host, "become");
+    assert_eq!(seen(&mut host), [vec![json!("asked"), json!(true)]]);
+    let orders = looks_for(&mut host, 1);
+    assert_eq!(orders.len(), 1);
+    assert_eq!(orders[0]["model"], json!(BODY));
+    assert_eq!(orders[0]["pieces"], json!([HEAD, EYES]));
+    let token = orders[0]["token"].as_u64().unwrap();
+    // Another player's game cannot answer it.
+    host.players(vec![player(1), player(2)]);
+    answer(&mut host, 2, token, true, vec![]);
+    assert!(seen(&mut host).is_empty());
+    answer(&mut host, 1, token, true, vec![EYES]);
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("made"), json!(true), json!(EYES), json!(true)]]
+    );
+    // Every game hears it.
+    for id in [1, 2] {
+        let heard = taken(&mut host, id, "looks");
+        assert_eq!(
+            heard.last().unwrap()[0]["looks"],
+            json!([[1, BODY, [HEAD, EYES]]])
+        );
+    }
+}
+
+#[test]
+fn a_look_order_ends_as_gone_or_timeout() {
+    let fixture = Fixture::new(&format!(
+        r#"
+        Command.Register('become', function()
+            for _, id in ipairs({{ 1, 2 }}) do
+                Player.Get(id):SetLook({LOOK}):Then(nil, function(why) seen('ended', id, why) end)
+            end
+        end)
+        "#
+    ));
+    let mut host = fixture.host(None);
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "become");
+    host.players(vec![player(2)]);
+    turn(&mut host);
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("ended"), json!(1), json!("gone")]]
+    );
+    host.look_maintain(Instant::now() + ANSWER_WITHIN);
+    turn(&mut host);
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("ended"), json!(2), json!("timeout")]]
+    );
+}
+
+#[test]
+fn a_held_spawn_waits_until_every_hold_lets_go() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnJoining(function(player)
+            seen('held', player:SetSpawnHold(true))
+            player:Spawn(Vector3(1, 2, 10))
+        end)
+        Command.Register('again', function() Player.Get(1):Spawn(Vector3(3, 4, 10)) end)
+        Command.Register('free', function() seen('freed', Player.Get(1):SetSpawnHold(false)) end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    host.in_world(1, true);
+    turn(&mut host);
+    assert_eq!(seen(&mut host), [vec![json!("held"), json!(true)]]);
+    assert!(taken(&mut host, 1, "spawn").is_empty(), "held");
+    // A later spawn replaces the one that waits.
+    run(&mut host, "again");
+    assert!(taken(&mut host, 1, "spawn").is_empty(), "still held");
+    run(&mut host, "free");
+    assert_eq!(seen(&mut host), [vec![json!("freed"), json!(true)]]);
+    let spawns = taken(&mut host, 1, "spawn");
+    assert_eq!(spawns.len(), 1);
+    assert_eq!(spawns[0][0]["x"].as_f64(), Some(3.0));
+}
+
+#[test]
+fn a_hold_goes_with_its_resource() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnJoining(function(player) player:SetSpawnHold(true) end)
+        Command.Register('spawn', function() Player.Get(1):Spawn(Vector3(1, 2, 10)) end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    host.in_world(1, true);
+    turn(&mut host);
+    run(&mut host, "spawn");
+    assert!(taken(&mut host, 1, "spawn").is_empty(), "held");
+    host.console("stop mode").unwrap();
+    turn(&mut host);
+    assert_eq!(taken(&mut host, 1, "spawn").len(), 1, "the hold went");
+}
+
+#[test]
+fn a_preview_is_ordered_and_goes_when_its_resource_stops() {
+    let fixture = Fixture::new(&format!(
+        r#"
+        Command.Register('show', function()
+            Player.Get(1):PreviewLook({LOOK}, Vector3(5, 6, 7), 90):Then(function(result)
+                seen('shown', result.made)
+            end)
+        end)
+        "#
+    ));
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    turn(&mut host);
+    run(&mut host, "show");
+    let shown = taken(&mut host, 1, "lookPreview");
+    assert_eq!(shown.len(), 1);
+    let order = &shown[0][0];
+    assert_eq!(order["model"], json!(BODY));
+    assert_eq!(order["position"], json!([5.0, 6.0, 7.0]));
+    let heading = order["heading"].as_f64().unwrap();
+    assert!(
+        (heading - std::f64::consts::FRAC_PI_2).abs() < 1e-5,
+        "{heading}"
+    );
+    answer(&mut host, 1, order["token"].as_u64().unwrap(), true, vec![]);
+    assert_eq!(seen(&mut host), [vec![json!("shown"), json!(true)]]);
+    host.console("stop mode").unwrap();
+    turn(&mut host);
+    let removed = taken(&mut host, 1, "lookPreview");
+    assert_eq!(removed.len(), 1);
+    assert_eq!(removed[0][0]["model"], json!(0));
+}
+
+/// A host on a server whose looks store keeps `acc1`'s look.
+fn host_with_kept_look(fixture: &Fixture, server: &crate::Server) -> Host {
+    server
+        .shared
+        .looks()
+        .save("acc1", &Look::new(BODY, vec![HEAD]))
+        .unwrap();
+    fixture.host(Some(std::sync::Arc::downgrade(&server.shared)))
+}
+
+fn server() -> crate::Server {
+    crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_returning_player_is_made_their_kept_look_before_the_spawn() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnJoining(function(player)
+            local look = player:GetLook()
+            seen('joining', look and #look.pieces)
+            player:Spawn(Vector3(1, 2, 10))
+        end)
+        "#,
+    );
+    let server = server();
+    let mut host = host_with_kept_look(&fixture, &server);
+    host.players(vec![player(1)]);
+    turn(&mut host);
+    assert_eq!(seen(&mut host), [vec![json!("joining"), json!(1)]]);
+    host.in_world(1, true);
+    turn(&mut host);
+    let orders = looks_for(&mut host, 1);
+    assert_eq!(orders.len(), 1, "the kept look is made first");
+    assert!(taken(&mut host, 1, "spawn").is_empty(), "the spawn waits");
+    answer(
+        &mut host,
+        1,
+        orders[0]["token"].as_u64().unwrap(),
+        true,
+        vec![],
+    );
+    assert_eq!(taken(&mut host, 1, "spawn").len(), 1, "then it goes");
+}
+
+#[test]
+fn a_kept_look_the_game_never_makes_holds_the_spawn_only_for_a_while() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnJoining(function(player) player:Spawn(Vector3(1, 2, 10)) end)
+        "#,
+    );
+    let server = server();
+    let mut host = host_with_kept_look(&fixture, &server);
+    host.players(vec![player(1)]);
+    host.in_world(1, true);
+    turn(&mut host);
+    assert!(taken(&mut host, 1, "spawn").is_empty(), "the spawn waits");
+    host.look_maintain(Instant::now() + JOIN_WAIT);
+    turn(&mut host);
+    assert_eq!(taken(&mut host, 1, "spawn").len(), 1, "the wait is over");
+}
+
+#[test]
+fn a_look_is_kept_for_the_account_only_once_made() {
+    let fixture = Fixture::new(&format!(
+        r#"
+        Command.Register('become', function() Player.Get(1):SetLook({LOOK}) end)
+        Command.Register('plain', function() Player.Get(1):ClearLook() end)
+        "#
+    ));
+    let server = server();
+    let mut host = fixture.host(Some(std::sync::Arc::downgrade(&server.shared)));
+    let mut guest = player(2);
+    guest.account = None;
+    host.players(vec![player(1), guest]);
+    turn(&mut host);
+    run(&mut host, "become");
+    let token = looks_for(&mut host, 1)[0]["token"].as_u64().unwrap();
+    let store = server.shared.looks();
+    assert_eq!(store.load("acc1"), Ok(None), "not before it is made");
+    answer(&mut host, 1, token, true, vec![]);
+    assert_eq!(
+        store.load("acc1"),
+        Ok(Some(Look::new(BODY, vec![HEAD, EYES])))
+    );
+    run(&mut host, "plain");
+    let token = looks_for(&mut host, 1)[0]["token"].as_u64().unwrap();
+    answer(&mut host, 1, token, true, vec![]);
+    assert_eq!(store.load("acc1"), Ok(None));
+}

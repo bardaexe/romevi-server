@@ -262,6 +262,7 @@ fn main() {
             }
             "--message" => steps.push(Step::Say(ToHost::Message {
                 resource: String::new(),
+                view: None,
                 data: serde_json::from_str(&value()).expect("--message takes JSON"),
             })),
             "--focus" => steps.push(Step::Say(ToHost::Focus {
@@ -378,6 +379,7 @@ fn main() {
             ToHost::Message {
                 resource: name.clone(),
                 data,
+                view: None,
             },
         );
     }

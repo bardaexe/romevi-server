@@ -1,0 +1,55 @@
+[[extend]]
+class = "Player"
+
+[[extend.method]]
+name = "PlayAnimation"
+summary = "Plays a clip on the player's ped, seen by every player."
+description = """
+The dictionary and the clip are the game's names (a dictionary streamed by a resource, a `.zcd`
+file in its `stream/` folder, is named by its file's name without `.zcd`). Their own game plays it
+and every other game shows it on their ped, a game whose player enters the world later too. One
+animation a player: another call replaces it. It ends when `player:StopAnimation` is called, its
+`duration` passed, the resource stops, or the player dies, spawns again or leaves.
+
+`loop` sets the game's looping flag; other flags of the game's are passed as they are with
+`flags` (`eAnimFlags`) and `aiFlags` (its animation task's flags), and nothing translates another
+game's.
+"""
+params = [
+  { name = "dictionary", type = "string", doc = "1 to 64 printable characters without spaces." },
+  { name = "clip", type = "string", doc = "1 to 64 printable characters without spaces." },
+  { name = "options", type = "PlayerAnimationOptions", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["not-spawned"]
+
+[[extend.method]]
+name = "StopAnimation"
+summary = "Stops the animation a resource played on the player; false when none was playing."
+returns = [{ type = "boolean" }]
+
+[[extend.method]]
+name = "GetAnimation"
+summary = "The dictionary and clip the player plays now, as a resource asked; nil when none."
+returns = [{ type = "string?", doc = "The dictionary." }, { type = "string?", doc = "The clip." }]
+
+[[extend.method]]
+name = "IsPlayingAnimation"
+summary = "Whether the player plays an animation a resource asked for: any, or this dictionary's (and this clip)."
+params = [
+  { name = "dictionary", type = "string", optional = true, doc = "Any dictionary when left out." },
+  { name = "clip", type = "string", optional = true, doc = "Any clip when left out." },
+]
+returns = [{ type = "boolean" }]
+
+[[shape]]
+name = "PlayerAnimationOptions"
+summary = "What `player:PlayAnimation` takes."
+fields = [
+  { name = "loop", type = "boolean", optional = true, doc = "Repeat until stopped. False if left out." },
+  { name = "duration", type = "integer", optional = true, doc = "1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out." },
+  { name = "rate", type = "number", optional = true, doc = "How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out." },
+  { name = "startPhase", type = "number", optional = true, doc = "Where in the clip it starts, 0 to 1. 0 if left out." },
+  { name = "flags", type = "integer", optional = true, doc = "The game's own animation flags, as they are. 0 if left out." },
+  { name = "aiFlags", type = "integer", optional = true, doc = "The game's animation task flags, as they are. 0 if left out." },
+]

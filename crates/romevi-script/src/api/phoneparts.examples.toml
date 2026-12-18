@@ -1,0 +1,366 @@
+# Examples of the entries phoneparts.api.toml describes, keyed by id (see menu.examples.toml for
+# the ids' forms and section 10 of the scripting API's spec for the brief).
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/PhoneContacts"]]
+title = "Give every player a mechanic to call"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Contacts:Set({ { id = 'mechanic', name = 'Mechanic', actions = { 'call' } } })
+end)
+
+Phone.OnContactAction(function(player, id, action)
+    if action == 'call' then
+        player.Phone.Call:Start({ name = 'Mechanic' })
+    end
+end)
+'''
+
+[["ref:method/PhoneContacts:Set"]]
+title = "Set two contacts under a title of the server's"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Contacts:Set({
+        { id = 'taxi', name = 'Taxi', actions = { 'call' } },
+        { id = 'boss', name = 'Boss', actions = { 'call', 'message' } },
+    }, 'People')
+end)
+'''
+
+[["ref:method/PhoneContacts:Get"]]
+title = "Print a player's contacts"
+lua = '''
+Command.Register('contacts', function(player)
+    if not player then return end
+    for _, contact in ipairs(player.Phone.Contacts:Get()) do
+        print(contact.id, contact.name)
+    end
+end)
+'''
+
+[["ref:method/PhoneContacts:Add"]]
+title = "Add a contact with a command"
+lua = '''
+Command.Register('addtaxi', function(player)
+    if not player then return end
+    player.Phone.Contacts:Add({ id = 'taxi', name = 'Taxi', actions = { 'call' } })
+end)
+'''
+
+[["ref:method/PhoneContacts:Remove"]]
+title = "Remove a contact with a command"
+lua = '''
+Command.Register('notaxi', function(player)
+    if not player then return end
+    print(player.Phone.Contacts:Remove('taxi'))
+end)
+'''
+
+[["ref:method/PhoneContacts:Clear"]]
+title = "Give the stock Contacts tile its place back"
+lua = '''
+Command.Register('nocontacts', function(player)
+    if not player then return end
+    player.Phone.Contacts:Clear()
+end)
+'''
+
+[["ref:method/PhoneContacts:SetTitle"]]
+title = "Rename the server's Contacts app"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Contacts:Set({ { id = 'boss', name = 'Boss' } })
+    player.Phone.Contacts:SetTitle('Crew')
+end)
+'''
+
+[["ref:hook/Phone.OnContactSelected"]]
+title = "Print which contact a player chose"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Contacts:Set({ { id = 'boss', name = 'Boss' } })
+end)
+
+Phone.OnContactSelected(function(player, id)
+    print(player.Name .. ' chose ' .. id)
+end)
+'''
+
+[["ref:hook/Phone.OnContactAction"]]
+title = "Answer a contact's own action"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Contacts:Set({ { id = 'bank', name = 'Bank', actions = { { id = 'balance', label = 'My balance' } } } })
+end)
+
+Phone.OnContactAction(function(player, id, action)
+    if action == 'balance' then
+        player:Notify('Your balance: $' .. player:GetBank())
+    end
+end)
+'''
+
+[["ref:class/PhoneCalls"]]
+title = "Ring a player when they spawn"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Call:Ring({ name = 'Boss' })
+end)
+'''
+
+[["ref:method/PhoneCalls:Start"]]
+title = "Start a call with a command"
+lua = '''
+Command.Register('call', function(player)
+    if not player then return end
+    local call = player.Phone.Call:Start({ name = 'Dispatch', status = 'Calling' })
+    print(call)
+end)
+'''
+
+[["ref:method/PhoneCalls:Ring"]]
+title = "Ring a player and greet them when they answer"
+lua = '''
+Command.Register('ring', function(player)
+    if not player then return end
+    player.Phone.Call:Ring({ name = 'Boss' })
+end)
+
+Phone.OnCallAnswered(function(player, call)
+    call:SetStatus('Connected')
+end)
+'''
+
+[["ref:method/PhoneCalls:Get"]]
+title = "End a player's call with a command"
+lua = '''
+Command.Register('hangup', function(player)
+    if not player then return end
+    local call = player.Phone.Call:Get()
+    if call then
+        call:End()
+    end
+end)
+'''
+
+[["ref:class/PhoneCall"]]
+title = "Start a call that says it is connected"
+lua = '''
+Command.Register('call', function(player)
+    if not player then return end
+    local call = player.Phone.Call:Start({ name = 'Dispatch' })
+    if call then
+        call:SetStatus('Connected')
+    end
+end)
+'''
+
+[["ref:method/PhoneCall:SetStatus"]]
+title = "Show a call's status"
+lua = '''
+Command.Register('call', function(player)
+    if not player then return end
+    local call = player.Phone.Call:Start({ name = 'Dispatch' })
+    if call then
+        print(call:SetStatus('On hold'))
+    end
+end)
+'''
+
+[["ref:method/PhoneCall:End"]]
+title = "End a call five seconds after it was answered"
+lua = '''
+Phone.OnCallAnswered(function(player, call)
+    Thread.Wait(5000)
+    call:End()
+end)
+'''
+
+[["ref:hook/Phone.OnCallAnswered"]]
+title = "Say when a player answers a call"
+lua = '''
+Phone.OnCallAnswered(function(player, call)
+    print(player.Name .. ' answered call ' .. call.Id)
+end)
+'''
+
+[["ref:hook/Phone.OnCallEnded"]]
+title = "Say who ended a call"
+lua = '''
+Phone.OnCallEnded(function(player, call, by)
+    print('call ' .. call.Id .. ' ended by the ' .. by)
+end)
+'''
+
+[["ref:class/PhoneMessages"]]
+title = "Give every player a thread with one message"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Messages:SetThreads({ { id = 'boss', title = 'Boss' } })
+    player.Phone.Messages:Push('boss', { from = 'them', text = 'Come to the office.' })
+end)
+'''
+
+[["ref:method/PhoneMessages:SetThreads"]]
+title = "Set two threads, one with an unread message"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Messages:SetThreads({
+        { id = 'boss', title = 'Boss', unread = 1 },
+        { id = 'mechanic', title = 'Mechanic' },
+    })
+end)
+'''
+
+[["ref:method/PhoneMessages:SetThread"]]
+title = "Fill a thread with messages and replies"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Messages:SetThreads({ { id = 'boss', title = 'Boss' } })
+    player.Phone.Messages:SetThread('boss', {
+        { from = 'them', text = 'Ready?' },
+        { from = 'me', text = 'Almost.' },
+    }, { 'Yes', 'No' })
+end)
+'''
+
+[["ref:method/PhoneMessages:Push"]]
+title = "Send a player a message with a command"
+lua = '''
+Command.Register('text', function(player)
+    if not player then return end
+    player.Phone.Messages:SetThreads({ { id = 'server', title = 'Server' } })
+    player.Phone.Messages:Push('server', { from = 'them', text = 'Welcome!' })
+end)
+'''
+
+[["ref:method/PhoneMessages:SetReplies"]]
+title = "Offer two replies in a thread"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Messages:SetThreads({ { id = 'boss', title = 'Boss' } })
+    player.Phone.Messages:SetReplies('boss', { 'On my way', 'Later' })
+end)
+'''
+
+[["ref:method/PhoneMessages:Clear"]]
+title = "Give the stock Messages tile its place back"
+lua = '''
+Command.Register('nomessages', function(player)
+    if not player then return end
+    player.Phone.Messages:Clear()
+end)
+'''
+
+[["ref:hook/Phone.OnThreadOpened"]]
+title = "Print which thread a player opened"
+lua = '''
+Phone.OnThreadOpened(function(player, id)
+    print(player.Name .. ' opened ' .. id)
+end)
+'''
+
+[["ref:hook/Phone.OnMessageReply"]]
+title = "Answer a player's reply"
+lua = '''
+Phone.OnMessageReply(function(player, id, index, text)
+    player.Phone.Messages:Push(id, { from = 'them', text = 'You said: ' .. text })
+end)
+'''
+
+[["ref:class/PhoneNews"]]
+title = "Show the server's news to every player"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.News:Set({ { id = 'event', headline = 'Race tonight', byline = 'Server' } })
+end)
+'''
+
+[["ref:method/PhoneNews:Set"]]
+title = "Set two articles under a title of the server's"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.News:Set({
+        { id = 'rules', headline = 'Read the rules', text = 'Be kind to each other.' },
+        { id = 'race', headline = 'Race tonight', byline = 'Events' },
+    }, 'Server news')
+end)
+'''
+
+[["ref:method/PhoneNews:Clear"]]
+title = "Give the stock News tile its place back"
+lua = '''
+Command.Register('nonews', function(player)
+    if not player then return end
+    player.Phone.News:Clear()
+end)
+'''
+
+[["ref:hook/Phone.OnNewsOpened"]]
+title = "Print which article a player read"
+lua = '''
+Phone.OnNewsOpened(function(player, id)
+    print(player.Name .. ' read ' .. id)
+end)
+'''
+
+[["ref:class/PhoneGallery"]]
+title = "Show a picture of the resource's file car.png in the Gallery"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:SetPicture('car', Resource.LoadFile('car.png'))
+    player.Phone.Gallery:SetAlbums({ { id = 'cars', title = 'Cars', pictures = { 'car' } } })
+end)
+'''
+
+[["ref:method/PhoneGallery:SetAlbums"]]
+title = "Set one album under a title of the server's"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone.Gallery:SetAlbums({ { id = 'homes', title = 'Homes', pictures = { 'house1' } } }, 'Listings')
+end)
+'''
+
+[["ref:method/PhoneGallery:Clear"]]
+title = "Give the player their own Gallery back"
+lua = '''
+Command.Register('mygallery', function(player)
+    if not player then return end
+    player.Phone.Gallery:Clear()
+end)
+'''
+
+[["ref:hook/Phone.OnGalleryPictureSelected"]]
+title = "Print which picture a player chose"
+lua = '''
+Phone.OnGalleryPictureSelected(function(player, album, index)
+    print(player.Name .. ' chose picture ' .. index .. ' of ' .. album)
+end)
+'''
+
+[["ref:class/PhoneCamera"]]
+title = "Grey out the camera with a command"
+lua = '''
+Command.Register('nocamera', function(player)
+    if not player then return end
+    player.Phone.Camera:SetAllowed(false)
+end)
+'''
+
+[["ref:method/PhoneCamera:SetAllowed"]]
+title = "Give the camera back with a command"
+lua = '''
+Command.Register('camera', function(player)
+    if not player then return end
+    player.Phone.Camera:SetAllowed(true)
+end)
+'''
+
+[["ref:method/PhoneCamera:IsAllowed"]]
+title = "Print whether the camera is allowed"
+lua = '''
+Command.Register('camera', function(player)
+    if not player then return end
+    print(player.Phone.Camera:IsAllowed())
+end)
+'''

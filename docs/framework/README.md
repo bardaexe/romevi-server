@@ -41,7 +41,7 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-One QUIC connection to the server's UDP port carries a session (protocol 19; the messages in
+One QUIC connection to the server's UDP port carries a session (protocol 20; the messages in
 `romevi-session`, the connection in `romevi-link/src/connection/`, over `romevi-quic`). It is
 encrypted, and the game checks the server's certificate against the key the launcher gave before
 anything is sent. Its streams and datagrams:

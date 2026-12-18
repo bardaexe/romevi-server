@@ -35,6 +35,7 @@ pub use mlua;
 pub use presence::Presence;
 pub use runtime::{
     CommandInfo, Convars, FightRule, Game, Hook, HookKind, Outbound, Runtime, ScriptPlayer,
+    WeaponVariant,
 };
 use sandbox::{failure, lex, output, pattern};
 pub use spec::{CommandOption, CommandParam, CommandSpec, ParamKind, Parsed};

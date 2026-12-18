@@ -172,6 +172,30 @@ pub enum ToServer {
     /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
     #[serde(rename = "spawned")]
     Spawned(crate::order::Spawned),
+    /// What this game's phone can do ([`crate::phone::Support`]): sent once a session.
+    #[serde(rename = "phone.support")]
+    PhoneSupport(crate::phone::Support),
+    /// How the player holds their phone now, by the game's own state number
+    /// ([`crate::phone::state_word`]): sent when it changes.
+    #[serde(rename = "phone.state")]
+    PhoneState { state: i32 },
+    /// What the player did in their phone ([`crate::phone::Event`]).
+    #[serde(rename = "phone.event")]
+    PhoneEvent(crate::phone::Event),
+    /// The game made the look of this token (the orders `look` and `lookPreview`): `made` when
+    /// the person stands drawn, with the pieces the game refused (`missing`, at most
+    /// [`crate::MAX_LOOK_PIECES`]); not made when it could not make the person at all.
+    #[serde(rename = "look.made")]
+    LookMade {
+        token: u32,
+        made: bool,
+        #[serde(default)]
+        missing: Vec<u32>,
+    },
+    /// Where the game is with the running resources' assets ([`crate::assets::state`]): sent
+    /// when it changes, at most once a second while downloading.
+    #[serde(rename = "assets.state")]
+    AssetsState(crate::assets::state::Report),
 }
 
 /// The most ambient entities one `street.propose` carries.

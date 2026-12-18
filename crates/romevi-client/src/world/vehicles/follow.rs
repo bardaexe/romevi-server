@@ -27,6 +27,11 @@ use super::track::{Mode, Summary};
 /// How far from the camera a boat copy stays unanchored, in metres: always.
 const UNANCHORED_WITHIN: f32 = 9999.0;
 
+/// What the flight recorder says a copy was told: put in place, pushed by velocity, flown.
+const TOLD_PUT: &str = "put";
+const TOLD_PUSHED: &str = "push";
+const TOLD_FLOWN: &str = "fly";
+
 /// What a copy is told this frame, by how it moves.
 enum Plan {
     Placed,
@@ -52,6 +57,8 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
     let off = seen.map_or(f32::NAN, |seen| {
         motion::distance(seen.position, wanted.position)
     });
+    let (told, snapped) = recorded(&plan);
+    flight::observe(game, vehicle, shared, told, snapped);
     let (summary, changed) = following.track.note(mode, off, now);
     if changed {
         tracing::info!("vehicle copy {}: {}", shared.id, mode.word());
@@ -90,6 +97,18 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
     }
     if let Some(summary) = summary {
         log_summary(shared, &summary, wanted);
+    }
+}
+
+/// What the flight recorder notes of `plan`: what the copy is told, in a word, and whether it is
+/// put in place by force (none when it is put in place each frame).
+fn recorded(plan: &Plan) -> (&'static str, Option<bool>) {
+    match plan {
+        Plan::Placed => (TOLD_PUT, None),
+        Plan::Ground(Step::Snap(_)) => (TOLD_PUT, Some(true)),
+        Plan::Air(step) if step.snap.is_some() => (TOLD_PUT, Some(true)),
+        Plan::Ground(_) => (TOLD_PUSHED, Some(false)),
+        Plan::Air(_) => (TOLD_FLOWN, Some(false)),
     }
 }
 

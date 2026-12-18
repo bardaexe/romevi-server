@@ -134,6 +134,14 @@ Player:Method('GetIdentifiers', function(self)
     return found and found.identifiers or {}
 end)
 
+-- The round trip to their game in whole milliseconds, as the server's connection to it measures
+-- it (P.playerPing, which the server adds). Reading it sends nothing.
+Player:Method('GetPing', function(self)
+    local id, found = now(self)
+    if not found or not P.playerPing then return nil end
+    return P.playerPing(id)
+end)
+
 Player:Method('IsAdmin', function(self)
     local _, found = now(self)
     return found ~= nil and found.admin == true
@@ -339,12 +347,15 @@ Player:Method('SetArmour', function(self, armour)
 end)
 
 Player:Method('GiveWeapon', function(self, weapon)
-    weapon = api.WeaponHash('player:GiveWeapon', 1, weapon)
+    -- A weapon a resource defined (weapon.lua): the game holds its base weapon.
+    local defined = api.DefinedWeapon and api.DefinedWeapon(weapon)
+    weapon = defined and defined.Base or api.WeaponHash('player:GiveWeapon', 1, weapon)
     if weapon == 0 then api.Fail('player:GiveWeapon: argument 1 (weapon) must name a weapon, not 0') end
     local id, found = now(self)
     if not found then return false, 'gone' end
     if found.dead then return false, 'dead' end
     P.setPlayerWeapon(id, weapon)
+    if api.HoldWeapon then api.HoldWeapon(id, defined) end
     return true
 end)
 
@@ -352,13 +363,17 @@ Player:Method('RemoveWeapon', function(self)
     local id, found = now(self)
     if not found then return false end
     P.setPlayerWeapon(id, nil)
+    if api.HoldWeapon then api.HoldWeapon(id, nil) end
     return true
 end)
 
 Player:Method('GetWeapon', function(self)
     local id, found = now(self)
     if not found then return nil end
-    return (kit(id))
+    local weapon = kit(id)
+    local defined = api.HeldWeapon and api.HeldWeapon(id)
+    if defined and weapon == defined.Base then return defined end
+    return weapon
 end)
 
 -- Money ------------------------------------------------------------------------------------------
@@ -501,6 +516,182 @@ Player:Method('SetOnFire', function(self, owner)
     if not spawned(id) then return false, 'not-spawned' end
     if found.dead then return false, 'dead' end
     return out('player:SetOnFire', P.blastOrder({ blast = 'ignite', at = { 0, 0, 0 }, owner = blamed, player = id }))
+end)
+
+-- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
+-- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
+local function gameSystems(where)
+    if not (P.setGameSystem and P.gameSystem and P.gameSystems) then
+        api.Fail('%s: this server has no game systems', where)
+    end
+end
+
+local function unknownSystem(where, name, closest)
+    api.Fail("%s: argument 1 (name) '%s' is no game system or place type (did you mean '%s'?)",
+        where, name, closest)
+end
+
+Player:Method('SetGameSystem', function(self, name, enabled)
+    local where = 'player:SetGameSystem'
+    gameSystems(where)
+    api.Arg(where, 1, name, 'string', 'name')
+    api.Arg(where, 2, enabled, 'boolean?', 'enabled')
+    local _, closest = P.gameSystem(0, name)
+    if closest then unknownSystem(where, name, closest) end
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    local ok, why = P.setGameSystem(id, name, enabled)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('IsGameSystemEnabled', function(self, name)
+    local where = 'player:IsGameSystemEnabled'
+    gameSystems(where)
+    api.Arg(where, 1, name, 'string', 'name')
+    local id, found = now(self)
+    local on, closest = P.gameSystem(id, name)
+    if closest then unknownSystem(where, name, closest) end
+    return found ~= nil and on == true
+end)
+
+Player:Method('GetGameSystems', function(self)
+    gameSystems('player:GetGameSystems')
+    local id, found = now(self)
+    if not found then return nil end
+    return P.gameSystems(id)
+end)
+
+-- Looks ------------------------------------------------------------------------------------------
+-- Who the player is drawn as: a look is { model = a model's name or 64-bit key, pieces = { the
+-- 32-bit hashes (or names) of pieces of that model's own wardrobe } }. The server orders the
+-- player's game (P.setPlayerLook, P.clearPlayerLook, P.previewPlayerLook give the order's token)
+-- and the game's answer settles the promise through the internal hook `romevi:lookMade`.
+
+local lookWaiting = {}   -- token -> promise, this resource's
+local lookListening = false
+
+local function lookSettled(token, made, missing, why)
+    local promise = lookWaiting[token]
+    if promise == nil then return end
+    lookWaiting[token] = nil
+    if why then
+        -- A player who left is no error of the script's.
+        if why == 'gone' then api.Data(promise).handled = true end
+        api.Reject(promise, why)
+    else
+        api.Resolve(promise, { made = made, missing = missing or {} })
+    end
+end
+
+local function lookPromise(where, token)
+    if not lookListening then
+        lookListening = true
+        api.Listen('romevi:lookMade', lookSettled, where)
+    end
+    local promise = api.NewPromise()
+    lookWaiting[token] = promise
+    return promise
+end
+
+local function gone()
+    local promise = api.NewPromise()
+    api.Data(promise).handled = true
+    api.Reject(promise, 'gone')
+    return promise
+end
+
+local function looks(where)
+    if not P.setPlayerLook then api.Fail('%s: this server keeps no looks', where) end
+end
+
+-- A look argument: its model's key and its pieces' hashes.
+local function lookOf(where, index, look)
+    api.Arg(where, index, look, 'table', 'look')
+    for key in pairs(look) do
+        if key ~= 'model' and key ~= 'pieces' then api.Unknown('A look', key, { 'model', 'pieces' }) end
+    end
+    local model = api.Model(where, index, look.model)
+    local pieces = look.pieces or {}
+    if type(pieces) ~= 'table' or api.ClassOf(pieces) then
+        api.Fail('%s: argument %d (look) needs pieces, a list of hashes', where, index)
+    end
+    local list = {}
+    for i, piece in ipairs(pieces) do
+        if type(piece) == 'string' and piece ~= '' then
+            list[i] = P.hashOf(piece)
+        elseif mathtype(piece) == 'integer' then
+            list[i] = piece & 0xFFFFFFFF
+        else
+            api.Fail('%s: piece %d of the look must be a name or a 32-bit hash', where, i)
+        end
+    end
+    return model, list
+end
+
+Player:Method('SetLook', function(self, look)
+    local where = 'player:SetLook'
+    looks(where)
+    local model, pieces = lookOf(where, 1, look)
+    local id, found = now(self)
+    if not found then return gone() end
+    local token, why = P.setPlayerLook(id, model, pieces)
+    if not token then api.Fail('%s: %s', where, why) end
+    return lookPromise(where, token)
+end)
+
+Player:Method('GetLook', function(self)
+    local id, found = now(self)
+    if not found or not P.playerLook then return nil end
+    local model, pieces = P.playerLook(id)
+    if model == nil then return nil end
+    return { model = model, pieces = pieces }
+end)
+
+Player:Method('ClearLook', function(self)
+    local where = 'player:ClearLook'
+    looks(where)
+    local id, found = now(self)
+    if not found then return gone() end
+    return lookPromise(where, P.clearPlayerLook(id))
+end)
+
+Player:Method('PreviewLook', function(self, look, position, heading)
+    local where = 'player:PreviewLook'
+    looks(where)
+    local model, pieces = 0, {}
+    if look ~= nil then model, pieces = lookOf(where, 1, look) end
+    local h = 0.0
+    if api.Is(position, 'Vector4') then h = position.w end
+    if heading ~= nil then h = api.Arg(where, 3, heading, 'number', 'heading') end
+    if h ~= h or h == math.huge or h == -math.huge then
+        api.Fail('%s: argument 3 (heading) must be a number of degrees', where)
+    end
+    local id, found = now(self)
+    if not found then return gone() end
+    local at
+    if position ~= nil then
+        at = place(where, 2, position)
+    elseif look == nil then
+        -- Removing the person needs no place.
+        at = api.Vector(3, 0.0, 0.0, 0.0)
+    elseif found.position then
+        at = api.Vector(3, found.position[1], found.position[2], found.position[3])
+    else
+        api.Fail('%s: argument 2 (position) is needed: the player has no position yet', where)
+    end
+    local radians = (h % 360.0) * pi / 180.0
+    local token, why = P.previewPlayerLook(id, model, pieces, at.x, at.y, at.z, radians)
+    if not token then api.Fail('%s: %s', where, why) end
+    return lookPromise(where, token)
+end)
+
+Player:Method('SetSpawnHold', function(self, held)
+    api.Arg('player:SetSpawnHold', 1, held, 'boolean', 'held')
+    local id, found = now(self)
+    if not found or not P.setSpawnHold then return false end
+    P.setSpawnHold(id, held)
+    return true
 end)
 
 -- Hooks ------------------------------------------------------------------------------------------
