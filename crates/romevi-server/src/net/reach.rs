@@ -12,7 +12,8 @@
 use crate::config::{Setting, Takes, Value, When};
 use anyhow::bail;
 
-/// The settings of reach: read at start, kept with the variables.
+/// The settings of reach: read at start from the variables (not shared-world settings, which
+/// change while the server runs).
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting {
         name: "sv_upnp",
@@ -20,7 +21,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
         default: Value::Switch(false),
         owner: module_path!(),
         when: When::Start,
-        variable: true,
+        variable: false,
     },
     Setting {
         name: "sv_stun",
@@ -28,7 +29,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
         default: Value::Unset,
         owner: module_path!(),
         when: When::Start,
-        variable: true,
+        variable: false,
     },
 ];
 

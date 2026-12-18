@@ -22,10 +22,10 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 33,
+    "aces": 34,
     "classes": 54,
-    "commands": 36,
-    "convars": 76,
+    "commands": 37,
+    "convars": 78,
     "globals": 2,
     "manifest": 12,
     "members": 483,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 18,
-    "settings": 104,
+    "settings": 106,
     "shapes": 44
   },
   "classes": [
@@ -20866,6 +20866,29 @@
       "defined_in": "crates/romevi-server/src/console/commands/server.rs"
     },
     {
+      "id": "ref:command/reach",
+      "name": "reach",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Server",
+      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not)",
+      "description": "",
+      "usage": "reach",
+      "params": [],
+      "options": [],
+      "ace": "command.reach",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/reach.rs"
+    },
+    {
       "id": "ref:command/refresh",
       "name": "refresh",
       "aliases": [],
@@ -23141,6 +23164,25 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_stun",
+      "name": "sv_stun",
+      "summary": "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port.",
+      "description": "Up to four `host:port` names, separated by spaces. When it is not set, two public STUN\nservers are asked (Cloudflare's and Google's). Every 20 seconds the server asks the first two,\none after the other, which also keeps its router's way open. When both see the same port, the\nrouter keeps one port for every address: the server tells the portal, which lists it even when\nthe portal cannot get in itself, and players joining from the list have the server send to them\nfirst so the router lets them in (hole punching). With one name, its answer is taken as it is.\nRead at start.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set sv_stun \"stun.cloudflare.com:3478 stun.l.google.com:19302\"",
+      "see": [
+        "ref:setting/sv_upnp"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_tags",
       "name": "sv_tags",
       "summary": "Skipped with a note: the server's page is set in the portal.",
@@ -23173,6 +23215,25 @@
       "example": "set sv_updatechannel \"beta\"",
       "see": [
         "ref:setting/sv_autoupdate"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_upnp",
+      "name": "sv_upnp",
+      "summary": "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops.",
+      "description": "Off unless you turn it on: a server never opens its router by itself. When another PC has the\nport, the next few are tried, and the server list shows the one the router gave. A router with\nUPnP turned off, or none, is said so in the log; forward the port by hand then. Without either,\nplayers can still get in through most home routers (hole punching), see `sv_stun`. Read at start.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set sv_upnp \"on\"",
+      "see": [
+        "ref:setting/sv_stun"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -23923,6 +23984,22 @@
       "setting": "ref:setting/stunt_jumps"
     },
     {
+      "id": "ref:convar/sv_stun",
+      "name": "sv_stun",
+      "summary": "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/sv_stun"
+    },
+    {
+      "id": "ref:convar/sv_upnp",
+      "name": "sv_upnp",
+      "summary": "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/sv_upnp"
+    },
+    {
       "id": "ref:convar/tattoo_shops",
       "name": "tattoo_shops",
       "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -24270,6 +24347,13 @@
       "summary": "Run the console command `quit` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/quit"
+    },
+    {
+      "id": "ref:ace/command.reach",
+      "object": "command.reach",
+      "summary": "Run the console command `reach` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/reach"
     },
     {
       "id": "ref:ace/command.refresh",
