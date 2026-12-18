@@ -7,7 +7,7 @@
     python scripts/publish-release.py <product> <channel> <platform> <version> <file> [--notes FILE] [--source COMMITS]
     python scripts/publish-release.py notes <release id> <notes FILE>   (replace a release's notes)
 
-product: launcher | build | server; channel: release | beta | alpha | dev;
+product: launcher | build | server; channel: release | dev;
 platform: windows | linux | macos | any. The file is published under its own name. --source
 records what it was built from (scripts/next-build.py numbers builds by it).
 

@@ -222,7 +222,7 @@ set telemetry on
 # log. on: it downloads and checks the build, which takes over at the next start (server.cfg,
 # resources and db are never touched). In Docker, pull the new image instead.
 set sv_autoupdate off
-# Which builds count: release, beta or alpha.
+# Which builds count: release or dev.
 set sv_updatechannel release
 # on: restart into a downloaded build by itself as soon as no player is on.
 set sv_autoupdate_restart off

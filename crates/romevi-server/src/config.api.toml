@@ -796,10 +796,10 @@ see = ["ref:setting/sv_updatechannel", "ref:setting/sv_autoupdate_restart"]
 [[setting]]
 name = "sv_updatechannel"
 summary = "The channel whose builds the server looks for and installs."
-description = "Read at start. Dev builds are the ROME VI team's and cannot be followed."
-takes = "`release`, `beta` or `alpha`"
+description = "Read at start. Dev builds are the ROME VI team's: the portal lists them to developer accounts only, so a server set to `dev` finds none to install."
+takes = "`release` or `dev`"
 default = "release"
-example = "beta"
+example = "dev"
 see = ["ref:setting/sv_autoupdate"]
 
 [[setting]]
