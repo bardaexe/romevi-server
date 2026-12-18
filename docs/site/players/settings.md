@@ -53,10 +53,10 @@ How you talk and hear on servers with voice. Every change reaches a game already
 a second.
 
 - **Voice chat:** off means you neither talk nor hear anyone, on any server.
-- **How you talk:** **Push to talk** (the default: hold the key) or **Open microphone** (your
+- **How you talk:** **Hold a key** (push to talk, the default) or **Open microphone** (your
   voice goes out whenever you speak, with **OPEN MIC** showing in the game).
-- **Talk key:** press **Change** and then the key or mouse button to hold. N unless you choose
-  another.
+- **Talk key:** press **Change** and then the key or mouse button to hold (any but the left
+  button; Esc cancels). N unless you choose another.
 - **Microphone** and **Speakers:** the devices the game uses, or **Windows default**. A device
   that is unplugged is replaced by Windows' default until it is back.
 - **Microphone volume** (50 to 150 percent) and **Voice volume** (how loud others are, 0 to 150
