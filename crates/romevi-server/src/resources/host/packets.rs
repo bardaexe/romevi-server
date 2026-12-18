@@ -96,17 +96,19 @@ impl Host {
                 missing,
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
-            // The server takes shots, vehicles', peds', pickups' and the streets' packets,
-            // explosions, projectiles, fire and the games' word on burning and hooks before
-            // the resources see them.
+            // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
+            // entities games lost, explosions, projectiles, fire and the games' word on burning
+            // and hooks before the resources see them.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
             | ToServer::Appearance { .. }
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
+            | ToServer::Radio { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
+            | ToServer::Lost { .. }
             | ToServer::Explosion(_)
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
@@ -198,12 +200,15 @@ impl Host {
     }
 
     /// The game is closing itself (a native faulted, or its memory for natives ran out): the
-    /// player's word, logged; the player leaves as any player does.
+    /// player's word, logged; the player leaves as `'crashed'` when their seat goes.
     fn ended(&self, source: u64, reason: &str, resource: Option<&str>, native: Option<&str>) {
         let who = self
             .players
             .get(&source)
             .map_or("a player", |player| player.name.as_str());
+        if self.players.contains_key(&source) {
+            crate::resources::api::player::ended(&self.book, source);
+        }
         warn!(
             "resource",
             "{who} · #{source}'s game is ending itself (resource {}, native {}): {}",

@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::environment::{clock, reading, time_of_day};
+use super::environment::{clock, reading, time_of_day, weather_state};
 use super::orders::{KEPT, ORDERS, Order, clear, orders, read};
 use super::tick::{guid, keep, steps};
 
@@ -25,6 +25,37 @@ fn a_frozen_bucket_s_clock_stands_still() {
         ..world.clone()
     };
     assert_ne!(reading(&world), reading(&other));
+}
+
+#[test]
+fn a_change_of_weather_is_shown_as_a_mix_that_moves_on_by_the_game_s_clock() {
+    use std::time::Duration;
+    let mut world: romevi_session::shared_world::Environment = serde_json::from_value(json!({
+        "schema": 2, "id": "a".repeat(32), "seconds": 3600, "weather": 22,
+        "revision": 1, "crowd": 1.0, "traffic": 1.0, "telemetry": true,
+        "blend": { "from": 11, "elapsed_ms": 5000, "duration_ms": 20_000 }
+    }))
+    .unwrap();
+    assert_eq!(weather_state(&world, Duration::ZERO), Some((11, 22, 0.25)));
+    assert_eq!(
+        weather_state(&world, Duration::from_secs(5)),
+        Some((11, 22, 0.5))
+    );
+    // Over: the new weather alone.
+    assert_eq!(
+        weather_state(&world, Duration::from_secs(15)),
+        Some((22, 22, 0.0))
+    );
+    // A change beginning is a new reading.
+    let holding = romevi_session::shared_world::Environment {
+        blend: None,
+        ..world.clone()
+    };
+    assert_ne!(reading(&world), reading(&holding));
+    assert_eq!(weather_state(&holding, Duration::ZERO), Some((22, 22, 0.0)));
+    // The game's own weather is left alone.
+    world.weather = 0;
+    assert_eq!(weather_state(&world, Duration::ZERO), None);
 }
 
 #[test]
@@ -135,4 +166,164 @@ fn orders_that_wait_keep_their_order_before_any_that_came_meanwhile() {
     assert_eq!(waiting.len(), KEPT);
     assert_eq!(waiting.last(), Some(&teleport(3.0)));
     clear();
+}
+
+mod trips {
+    use std::time::{Duration, Instant};
+
+    use serde_json::json;
+
+    use super::super::travel::{call, line};
+    use super::super::trip::{
+        ABOVE, Asks, CROSS_MIN, LAND_LIMIT, LOAD_LIMIT, NEAR, Progress, RISE, STEADY, Stage, Step,
+        Trip, far, release,
+    };
+
+    const FROM: [f32; 3] = [0.0, 0.0, 10.0];
+    const TO: [f32; 3] = [2000.0, -1500.0, 40.0];
+
+    /// Step `trip` from `now` every `frame` until `until`, with `loaded` read each time; the
+    /// progress of the last step and every step asked for.
+    fn run(
+        trip: &mut Trip,
+        now: &mut Instant,
+        until: Duration,
+        loaded: bool,
+    ) -> (Progress, Vec<Step>) {
+        let frame = Duration::from_millis(100);
+        let end = *now + until;
+        let mut all = Vec::new();
+        let mut progress = Progress::Going;
+        while *now < end {
+            *now += frame;
+            let (steps, made) = trip.step(*now, loaded);
+            all.extend(steps);
+            progress = made;
+            if progress != Progress::Going {
+                break;
+            }
+        }
+        (progress, all)
+    }
+
+    #[test]
+    fn only_a_far_teleport_goes_in_stages() {
+        assert!(!far(FROM, [100.0, 0.0, 10.0]));
+        assert!(far(FROM, [NEAR, 0.0, 10.0]));
+        assert!(far(FROM, TO));
+        // Straight up counts too; a reading that is not a number is never taken as near.
+        assert!(far(FROM, [0.0, 0.0, 10.0 + NEAR]));
+        assert!(far([f32::NAN, 0.0, 0.0], TO));
+    }
+
+    #[test]
+    fn a_trip_goes_up_across_down_and_lets_go_on_loaded_ground() {
+        let mut now = Instant::now();
+        let (mut trip, steps) = Trip::start(FROM, TO, now);
+        let height = TO[2] + ABOVE;
+        assert_eq!(trip.height, height);
+        // Held, put up above where it was, the target loading.
+        assert_eq!(
+            steps,
+            [
+                Step::Freeze(true),
+                Step::Place([FROM[0], FROM[1], height]),
+                Step::Focus(Some(TO)),
+            ]
+        );
+        assert_eq!(trip.asks(), Asks::Nothing);
+        // Held up there for RISE, then across.
+        let (steps, progress) = trip.step(now + RISE / 2, true);
+        assert!(steps.is_empty() && progress == Progress::Going);
+        now += RISE;
+        let (steps, _) = trip.step(now, false);
+        assert_eq!(
+            steps,
+            [Step::Place([TO[0], TO[1], height]), Step::Collision(TO)]
+        );
+        assert_eq!((trip.stage, trip.asks()), (Stage::Crossing, Asks::Target));
+        // Loaded at once: still above for CROSS_MIN and the reading held STEADY.
+        let (progress, steps) = run(&mut trip, &mut now, CROSS_MIN + STEADY, true);
+        assert_eq!(progress, Progress::Down { loaded: true });
+        assert_eq!(steps.last(), Some(&Step::Collision(TO)));
+        assert!(steps.contains(&Step::Place(TO)));
+        assert_eq!((trip.stage, trip.asks()), (Stage::Landing, Asks::Body));
+        // On the target: let go once the ground around it holds.
+        let (progress, steps) = run(&mut trip, &mut now, STEADY * 2, true);
+        assert_eq!(progress, Progress::Landed { loaded: true });
+        assert!(steps.ends_with(&release()));
+        assert_eq!(release(), [Step::Freeze(false), Step::Focus(None)]);
+    }
+
+    #[test]
+    fn a_flickering_reading_is_not_believed() {
+        let mut now = Instant::now();
+        let (mut trip, _) = Trip::start(FROM, TO, now);
+        now += RISE;
+        trip.step(now, false);
+        now += CROSS_MIN;
+        // Loaded and not, frame after frame: never STEADY.
+        for frame in 0..20 {
+            now += Duration::from_millis(100);
+            let (_, progress) = trip.step(now, frame % 2 == 0);
+            assert_eq!(progress, Progress::Going);
+        }
+    }
+
+    #[test]
+    fn every_wait_has_a_limit() {
+        let mut now = Instant::now();
+        let (mut trip, _) = Trip::start(FROM, TO, now);
+        now += RISE;
+        trip.step(now, false);
+        // Never loaded: down after LOAD_LIMIT all the same.
+        let (progress, _) = run(&mut trip, &mut now, LOAD_LIMIT * 2, false);
+        assert_eq!(progress, Progress::Down { loaded: false });
+        // And let go after LAND_LIMIT.
+        let (progress, steps) = run(&mut trip, &mut now, LAND_LIMIT * 2, false);
+        assert_eq!(progress, Progress::Landed { loaded: false });
+        assert!(steps.ends_with(&release()));
+        for progress in [
+            Progress::Down { loaded: true },
+            Progress::Down { loaded: false },
+            Progress::Landed { loaded: true },
+            Progress::Landed { loaded: false },
+        ] {
+            assert!(line(progress).unwrap().starts_with("teleport: "));
+        }
+        assert_eq!(line(Progress::Going), None);
+    }
+
+    #[test]
+    fn each_step_is_a_call_the_game_s_check_accepts() {
+        let body = json!("000000000000000000000000000000A1");
+        let steps = [
+            Step::Freeze(true),
+            Step::Place(TO),
+            Step::Focus(Some(TO)),
+            Step::Focus(None),
+            Step::Collision(TO),
+        ];
+        let names: Vec<&str> = steps
+            .iter()
+            .map(|step| call(*step, &body).0.name())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "FREEZE_ENTITY_POSITION",
+                "SET_ENTITY_COORDS",
+                "SET_FOCUS_POS_AND_VEL",
+                "CLEAR_FOCUS",
+                "REQUEST_COLLISION_AT_COORD"
+            ]
+        );
+        for step in steps {
+            let (native, args) = call(step, &body);
+            let native = native.native().unwrap();
+            let wire = romevi_natives::prepare(native, &args).unwrap();
+            let mut scratch = romevi_natives::Scratch::heap(1 << 16);
+            romevi_natives::marshal(native, &wire, &mut scratch).unwrap();
+        }
+    }
 }

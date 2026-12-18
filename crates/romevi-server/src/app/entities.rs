@@ -51,6 +51,11 @@ impl Hub {
         lobby.entities.set_locked(id, locked)
     }
 
+    /// `vehicle:SetRadioStation`: tune vehicle `id`'s radio; the views carry it.
+    pub(crate) fn set_radio(&self, id: EntityId, station: u32) -> Result<(), Refusal> {
+        self.world(|world| world.set_radio(id, station))
+    }
+
     pub(crate) fn set_orphan(&self, id: EntityId, orphan: Orphan) -> Result<(), Refusal> {
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby.entities.set_orphan(id, orphan)
@@ -151,6 +156,23 @@ impl Hub {
         on: bool,
     ) -> Result<(), Refusal> {
         self.world(|world| world.set_object_flag(id, role, flag, on))
+    }
+
+    /// Give vehicle `id` a look (`None`: take its look away); every game is told.
+    pub(crate) fn set_vehicle_look(
+        &self,
+        id: EntityId,
+        look: Option<romevi_session::VehicleLook>,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| match look {
+            Some(look) => world.set_vehicle_look(id, look),
+            None => world.clear_vehicle_look(id),
+        })
+    }
+
+    /// Vehicle `id`'s look, none when it has none.
+    pub(crate) fn vehicle_look(&self, id: EntityId) -> Option<romevi_session::VehicleLook> {
+        self.world(|world| world.vehicle_looks.get(id).cloned())
     }
 
     /// Wreck vehicle `id` by the server's word.

@@ -16,6 +16,10 @@ const MALE_BODY: u64 = 0xF696_E2E6_6386_F821;
 /// Two of that body's pieces: a head and its eyes.
 const HEAD: u32 = 0xE90B_86E6;
 const EYES: u32 = 0x9656_D27C;
+/// The hash of the game's cash machine blip icon, `blip_ambient_atm`.
+const ATM_ICON: u32 = 0xB3A9_1E6D;
+/// The hash of the game's colour name `color_red`.
+const RED: u32 = 0x333F_C632;
 
 /// A sample of each order, with the event protocol 18 carried it as (the same `json!` as the
 /// hand-written code the orders replaced): protocol 19's packet carries the same fields.
@@ -32,6 +36,7 @@ fn samples() -> Vec<(Order, Event)> {
         telemetry: true,
         bucket: 2,
         frozen: true,
+        blend: None,
     };
     let features = Features {
         schema: crate::features::SCHEMA,
@@ -45,6 +50,8 @@ fn samples() -> Vec<(Order, Event)> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
+        body_poses: true,
+        body_pose_clips: false,
     };
     let (x, y, z, heading) = (1.25f32, -2.1f32, 30.0f32, 0.5f32);
     vec![
@@ -69,6 +76,7 @@ fn samples() -> Vec<(Order, Event)> {
                     "places": {"banks": true, "gun_shops": false},
                     "activities": true, "worldEvents": false,
                     "systems": {"phone": false, "weapon_wheel": true},
+                    "bodyPoses": true, "bodyPoseClips": false,
                 })],
             ),
         ),
@@ -413,6 +421,81 @@ fn samples() -> Vec<(Order, Event)> {
             ),
         ),
         (
+            Order::BlipPut(BlipPut {
+                resource: "shops".into(),
+                blips: vec![marks::Blip {
+                    id: 12,
+                    position: [x, y, z],
+                    sprite: Some(ATM_ICON),
+                    scale: 1.5,
+                    radius: None,
+                    player: Some(3),
+                    entity: None,
+                    flashing: true,
+                }],
+            }),
+            old(
+                BLIP_PUT,
+                vec![json!({"resource": "shops", "blips": [{
+                    "id": 12u32, "position": [x, y, z], "sprite": ATM_ICON, "scale": 1.5f32,
+                    "radius": Option::<f32>::None, "player": 3u64, "entity": Option::<u32>::None,
+                    "flashing": true,
+                }]})],
+            ),
+        ),
+        (
+            Order::BlipMove(BlipMove {
+                blips: vec![(12, [x, y, z])],
+            }),
+            old(BLIP_MOVE, vec![json!({"blips": [[12u32, [x, y, z]]]})]),
+        ),
+        (
+            Order::BlipDrop(BlipDrop { ids: vec![12, 13] }),
+            old(BLIP_DROP, vec![json!({"ids": [12u32, 13u32]})]),
+        ),
+        (
+            Order::MarkerPut(MarkerPut {
+                resource: "shops".into(),
+                markers: vec![marks::Marker {
+                    id: 4,
+                    shape: marks::CHEVRON,
+                    position: [x, y, z],
+                    rotation: [0.0, 0.0, 90.0],
+                    radius: 1.5,
+                    height: 2.0,
+                    colour: RED,
+                    alpha: 0.5,
+                }],
+            }),
+            old(
+                MARKER_PUT,
+                vec![json!({"resource": "shops", "markers": [{
+                    "id": 4u32, "shape": marks::CHEVRON, "position": [x, y, z],
+                    "rotation": [0.0f32, 0.0f32, 90.0f32], "radius": 1.5f32, "height": 2.0f32,
+                    "colour": RED, "alpha": 0.5f32,
+                }]})],
+            ),
+        ),
+        (
+            Order::MarkerDrop(MarkerDrop { ids: vec![4] }),
+            old(MARKER_DROP, vec![json!({"ids": [4u32]})]),
+        ),
+        (
+            Order::MarksClear(MarksClear {
+                resource: Some("shops".into()),
+            }),
+            old(MARKS_CLEAR, vec![json!({"resource": "shops"})]),
+        ),
+        (
+            Order::VehicleLooks(VehicleLooks {
+                looks: vec![(1_048_576, 7, vec![HEAD]), (1_048_577, 0, vec![])],
+            }),
+            old(
+                VEHICLE_LOOKS,
+                vec![json!({"looks": [[1_048_576u32, 7u32, [HEAD]], [1_048_577u32, 0u32, []]]})],
+            ),
+        ),
+        (
             Order::InteriorSet(InteriorSet {
                 at: [1.5, -2.0, 30.0],
                 set: 0x0BAD_CAFE,
@@ -423,11 +506,22 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"at": [1.5f32, -2.0f32, 30.0f32], "set": 0x0BAD_CAFEu32, "on": true})],
             ),
         ),
+        // New in protocol 20: no event carried it before; the sample's event is its fields.
+        (
+            Order::Station(Station {
+                name: "Night Drive".into(),
+                url: "https://radio.example.com/live.ogg".into(),
+            }),
+            old(
+                STATION,
+                vec![json!({"name": "Night Drive", "url": "https://radio.example.com/live.ogg"})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 29;
+const VARIANTS: usize = 37;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -459,8 +553,16 @@ fn covered(order: &Order) -> usize {
         Order::Look(_) => 24,
         Order::LookPreview(_) => 25,
         Order::Looks(_) => 26,
-        Order::Animation(_) => 27,
-        Order::InteriorSet(_) => 28,
+        Order::BlipPut(_) => 27,
+        Order::BlipMove(_) => 28,
+        Order::BlipDrop(_) => 29,
+        Order::MarkerPut(_) => 30,
+        Order::MarkerDrop(_) => 31,
+        Order::MarksClear(_) => 32,
+        Order::VehicleLooks(_) => 33,
+        Order::Animation(_) => 34,
+        Order::InteriorSet(_) => 35,
+        Order::Station(_) => 36,
     }
 }
 

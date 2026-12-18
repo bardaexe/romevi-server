@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 14] = [
+pub const SWITCHES: [(&str, &str); 15] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -24,6 +24,10 @@ pub const SWITCHES: [(&str, &str); 14] = [
     ("ROMEVI_SHARED_WORLD_PEDS", "0"),
     // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`).
     (GAME_HOOKS, "0"),
+    // The hooks that show other players' bodies as their games drew them
+    // (`romevi_game::pose`); `0` leaves the game unpatched there, and stand-ins animate
+    // themselves.
+    (BODY_POSE_HOOKS, "1"),
     // Strict handle checks in the pages' sandbox (`romevi_nui::launch::Options::strict_handles`).
     (PAGES_STRICT_HANDLES, "1"),
     // The game's key prompts show the player's own keys (`crate::prompts`); `0` leaves the
@@ -50,6 +54,9 @@ pub const PHONE_CONTACTS_DIAGNOSTIC: &str = "ROMEVI_PHONE_CONTACTS_DIAGNOSTIC";
 /// The switch that installs the game hooks. Off unless the launcher turns it on.
 pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";
 
+/// The switch that places the body pose hooks at attach. On unless the launcher turns it off.
+pub const BODY_POSE_HOOKS: &str = "ROMEVI_BODY_POSE_HOOKS";
+
 /// The switch that keeps strict handle checks on the page host (`romevi-nui.exe`): `1`, as its
 /// sandbox has them; `0` turns them off, for graphics drivers that crash the host with them.
 pub const PAGES_STRICT_HANDLES: &str = "ROMEVI_PAGES_STRICT_HANDLES";
@@ -59,6 +66,10 @@ pub const KEY_PROMPTS: &str = "ROMEVI_KEY_PROMPTS";
 
 /// `1` logs the keys in-game functions see and the reports they send ([`keys_log`]).
 pub const KEYS_LOG: &str = "ROMEVI_KEYS_LOG";
+
+/// `1` puts the copies of other games' vehicles in place each frame, as before they were pushed
+/// by velocity ([`vehicle_placement`]): for comparing the two in the game.
+pub const VEHICLE_PLACEMENT: &str = "ROMEVI_VEHICLE_PLACEMENT";
 
 /// Local voice settings `client-settings.json` may hold.
 pub const VOICE: [&str; 6] = [
@@ -186,6 +197,12 @@ pub fn server_world() -> Option<String> {
     std::env::var("ROMEVI_SERVER_WORLD").ok()
 }
 
+/// Whether the server's own radio station plays in cars tuned to it (`ROMEVI_SERVER_RADIO`, on
+/// unless `0`).
+pub fn server_radio() -> bool {
+    std::env::var("ROMEVI_SERVER_RADIO").map_or(true, |value| value != "0")
+}
+
 /// Whether other players are drawn (`ROMEVI_COOP_GUEST_ACTORS`, on unless `0`). Read once.
 pub fn guests() -> bool {
     static GUESTS: OnceLock<bool> = OnceLock::new();
@@ -198,6 +215,13 @@ pub fn guests() -> bool {
 pub fn keys_log() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| switch(KEYS_LOG))
+}
+
+/// Whether the copies of other games' vehicles are put in place each frame
+/// (`ROMEVI_VEHICLE_PLACEMENT=1`) instead of pushed by velocity. Read once.
+pub fn vehicle_placement() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| switch(VEHICLE_PLACEMENT))
 }
 
 /// Whether the page host keeps strict handle checks: the player's switch, on unless it says `0`.
@@ -224,6 +248,7 @@ mod tests {
             out[GAME_HOOKS], "0",
             "the game hooks are off unless turned on"
         );
+        assert_eq!(out[BODY_POSE_HOOKS], "1", "the body pose hooks are on");
         assert_eq!(
             out[PAGES_STRICT_HANDLES], "1",
             "the page host keeps strict handle checks unless turned off"

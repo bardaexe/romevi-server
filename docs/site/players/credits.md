@@ -23,8 +23,12 @@ ROME VI is under which license is on [Licenses](licenses.md).
 | larp and its contributors | The call-hook thunks, by way of VODKA | GPL 3.0 or later |
 | [Darner](https://git.gtahub.st/TrustNo1/Darner), by tyr0nsur (TrustNo1) and contributors | The glyph outlines and the prompt hooks, by way of VODKA | GPL 3.0 or later |
 | [SixM](https://github.com/traidy2222/sixm), by traidy2222 | The game's own UI for server resources: HUD notices, button prompts, world interactions and the list menu | GPL 3.0 or later |
+| [FasterMP](https://github.com/traidy2222/FasterMP) (formerly SixM), by traidy2222 and contributors | Other players' bodies as their games drew them: reading a body's skeleton and the clips it plays, and the hooks that show them on other players | GPL 3.0 or later |
 | [VISE](https://github.com/letilav0/VISE), by letilav0 | The addresses and recipes behind that UI, by way of SixM, and native names | MIT |
+| [FasterMP](https://github.com/traidy2222/FasterMP) (formerly SixM), by traidy2222 and contributors | Reading and writing a car's controls | GPL 3.0 or later |
+| [GotTwoApples](https://github.com/TideOPL/GotTwoApples), by TideOPL | Where a car's controls are in the game and how they are written, by way of FasterMP | GPL 3.0 or later |
 | [vise-skate](https://github.com/xdyujx/vise-skate), by xdyujx | The list menu's arguments and labels, by way of SixM | MIT |
+| [KeepMyHUD](https://github.com/neocromicon/KeepMyHUD), by neocromicon | Where the HUD keeps the cash, the bank and the stamina and focus bars, which a server can take off the HUD | MIT |
 | [vicehook](https://github.com/0x000NULL/vicehook), by Ethan Aldrich | The layouts of the object and weapon requests, and the weapon list | MIT |
 | [Sprint Indoors & Hotel Fast Travel](https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel), by Derksniff and contributors | The flags for sprinting indoors and running in shops | MIT |
 | ScriptHook VI contributors | The native reference data: "NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors", reduced to the columns ROME VI uses, with names added from VISE and gta6-hash-database | CC BY 4.0 |
@@ -35,6 +39,7 @@ ROME VI is under which license is on [Licenses](licenses.md).
 | [XEL](https://github.com/xel-framework/xel), by Xeltax | The character screen: its page, its catalogue of faces, hair and clothes, and the pictures of them | LGPL 3.0 or later |
 | [SixM](https://github.com/traidy2222/sixm), by traidy2222 | How the game puts clothes on a person and takes them off, and the queue that paces it | GPL 3.0 or later |
 | [GotTwoApples](https://github.com/TideOPL/GotTwoApples), by TideOPL | Parts of that clothes code, by way of SixM | GPL 3.0 or later |
+| [ExtendedShops](https://github.com/iMex6K/ExtendedShops), by iMex6K | Every style on every body in the character screen: the list of the game's styles, how a street person's styles are brought in, and fitting a style to the other body | GPL 3.0 |
 | [Kerosene](https://github.com/ACDevkit/Kerosene), by ACDevkit and contributors | Where the game keeps a piece's kind and how it takes clothes off, by way of SixM; the keys of the two body models, by way of XEL | MIT |
 | [Barlow](https://github.com/jpt/barlow), by The Barlow Project Authors | The character screen's font, Barlow Condensed | SIL Open Font License 1.1 |
 

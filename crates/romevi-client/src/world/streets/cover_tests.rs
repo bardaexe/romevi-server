@@ -1,0 +1,126 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use std::time::{Duration, Instant};
+
+use romevi_session::entity::{Kind, status};
+
+use super::cover::{COPY_WAIT, Cleared, Clearing, Lane, Wait, covered, wait};
+use super::ghosts::{GHOST_FOR, GHOST_GAP, GHOST_SPEED, Watch, moving};
+
+const SIZE: f32 = 128.0;
+
+fn clearing(lane: Lane, since: Instant, refused: bool) -> Clearing {
+    Clearing {
+        guid: 0x55,
+        lane,
+        since,
+        riders: Vec::new(),
+        refused,
+    }
+}
+
+#[test]
+fn lanes_tell_people_driving_cars_and_parked_cars_apart() {
+    assert_eq!(Lane::of(Kind::Ped, status::PARKED), Lane::Walking);
+    assert_eq!(Lane::of(Kind::Vehicle, 0), Lane::Driving);
+    assert_eq!(Lane::of(Kind::Vehicle, status::PARKED), Lane::Parked);
+}
+
+/// A copy covers its own cell and lane only: a parked car does not stand for traffic, nor a car
+/// in the next cell for this one.
+#[test]
+fn a_copy_covers_its_cell_and_its_lane() {
+    let cells = covered(
+        [
+            ([10.0, 10.0, 0.0], Lane::Parked),
+            ([200.0, 10.0, 0.0], Lane::Walking),
+        ],
+        SIZE,
+    );
+    assert!(cells.contains(&((0, 0), Lane::Parked)));
+    assert!(!cells.contains(&((0, 0), Lane::Driving)));
+    assert!(cells.contains(&((1, 0), Lane::Walking)));
+    assert!(!cells.contains(&((0, 0), Lane::Walking)));
+}
+
+/// This game's own waits until a copy of its lane is made in its cell, or for COPY_WAIT; it is
+/// forgotten when it went, or when its cell is this game's again (unless the server refused it).
+#[test]
+fn the_local_one_stays_until_a_copy_stands_for_it() {
+    let start = Instant::now();
+    let held = clearing(Lane::Driving, start, false);
+    let soon = start + Duration::from_secs(1);
+    // (gone, in this game's cells, covered)
+    assert_eq!(wait(&held, (false, false, false), soon), Wait::Keep);
+    assert_eq!(wait(&held, (false, false, true), soon), Wait::Delete);
+    assert_eq!(wait(&held, (true, false, true), soon), Wait::Forget);
+    assert_eq!(wait(&held, (false, true, true), soon), Wait::Forget);
+    assert_eq!(
+        wait(&held, (false, false, false), start + COPY_WAIT),
+        Wait::Delete,
+        "it does not wait for ever"
+    );
+    let refused = clearing(Lane::Walking, start, true);
+    assert_eq!(wait(&refused, (false, true, false), soon), Wait::Keep);
+    assert_eq!(wait(&refused, (false, true, true), soon), Wait::Delete);
+}
+
+#[test]
+fn only_a_real_speed_above_the_threshold_is_moving() {
+    assert!(moving(GHOST_SPEED + 0.5));
+    assert!(!moving(GHOST_SPEED));
+    assert!(!moving(f32::NAN));
+    assert!(!moving(f32::INFINITY));
+}
+
+/// Each `look`, one second apart from `from` to `to` (seconds after `start`): `cars` seen empty
+/// and moving near the player; what went as cars that drive themselves.
+fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]) -> Vec<u32> {
+    (from..=to)
+        .flat_map(|second| {
+            let now = start + Duration::from_secs(second);
+            for car in cars {
+                watch.empty_and_moving(*car, u128::from(*car), now);
+            }
+            watch.ghosts(now)
+        })
+        .map(|(handle, _)| handle)
+        .collect()
+}
+
+/// A car empty and moving near the player for GHOST_FOR in a row goes, once; one that stops, or
+/// is not seen for GHOST_GAP, starts again.
+#[test]
+fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
+    assert_eq!(GHOST_FOR, Duration::from_secs(6));
+    let start = Instant::now();
+    let mut watch = Watch::default();
+    assert!(looks(&mut watch, start, (0, 3), &[1, 2]).is_empty());
+    // Car 2 got a driver (or stopped) at 4: it starts again when it moves empty again.
+    watch.calm(2);
+    assert!(looks(&mut watch, start, (4, 5), &[1]).is_empty());
+    assert_eq!(looks(&mut watch, start, (6, 6), &[1, 2]), [1]);
+    assert!(looks(&mut watch, start, (7, 11), &[2]).is_empty());
+    assert_eq!(looks(&mut watch, start, (12, 12), &[2]), [2]);
+    // A gap longer than GHOST_GAP says nothing of the time between: it starts again.
+    let mut watch = Watch::default();
+    assert!(looks(&mut watch, start, (0, 4), &[3]).is_empty());
+    let after = 4 + GHOST_GAP.as_secs() + 1;
+    assert!(looks(&mut watch, start, (after, after + 5), &[3]).is_empty());
+    assert_eq!(looks(&mut watch, start, (after + 6, after + 6), &[3]), [3]);
+}
+
+/// The log tells of what waited at each power of two of either count, not at every deletion.
+#[test]
+fn the_log_tells_of_deletions_at_powers_of_two() {
+    let before = Cleared {
+        by_copy: 3,
+        waited: 1,
+    };
+    let told = |by_copy, waited| Cleared { by_copy, waited }.worth_telling(before);
+    assert!(told(4, 1));
+    assert!(!told(5, 1));
+    assert!(told(3, 2));
+    assert!(!told(3, 1), "nothing changed");
+}

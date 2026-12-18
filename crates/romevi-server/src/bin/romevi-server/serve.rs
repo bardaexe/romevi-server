@@ -3,7 +3,7 @@
 
 //! `serve`: the dedicated server from server.cfg, until it is stopped.
 use anyhow::{Context, Result, bail};
-use romevi_server::{Server, ServerOptions, error, info, portal, warn};
+use romevi_server::{ReachSettings, RouterPort, Server, ServerOptions, error, info, portal, warn};
 use romevi_server::{config::Settings, debug};
 use romevi_session::MODE;
 use std::path::Path;
@@ -46,6 +46,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         .hostname
         .clone()
         .unwrap_or_else(|| DEFAULT_NAME.to_owned());
+    let reach = ReachSettings::read(&settings.convars)?;
     // The lease comes first: a key runs one server at a time.
     let report = portal::Report {
         hostname: hostname.clone(),
@@ -55,7 +56,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         max_players: settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS),
         key: server_key.to_string(),
     };
-    let (lease, report) = lease_within_plan(&license, report)?;
+    let (router, lease, report) = forward_and_lease(&license, report, reach.upnp)?;
     let capacity = report.max_players;
     let assets = portal::load_assets(&license).context("loading portal assets")?;
 
@@ -84,7 +85,8 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     );
     server.set_accounts(profiles);
     server.keep_lease(Arc::clone(&license), report, lease)?;
-    run_until_stopped(server, Some(license), &db, Some(updates))
+    server.start_reach(reach, router.clone(), Arc::clone(&license))?;
+    run_until_stopped(server, Some(license), &db, Some(updates), router)
 }
 
 /// The server.cfg `options` name, else the one in this folder or next to the program, read.
@@ -127,6 +129,28 @@ pub(crate) fn profiles_and_identity(
         warn!("server", "{}", romevi_quic::keylog::warning(&path));
     }
     Ok((profiles, identity))
+}
+
+/// The router's forward (with `sv_upnp on`) and then the license lease, so the portal hears the
+/// port players use from outside. With no lease the router gets its port back.
+fn forward_and_lease(
+    license: &portal::Portal,
+    mut report: portal::Report,
+    upnp: bool,
+) -> Result<(Option<RouterPort>, portal::Lease, portal::Report)> {
+    let router = upnp
+        .then(|| romevi_server::forward_port(report.port))
+        .flatten();
+    if let Some(router) = &router {
+        report.port = router.port();
+    }
+    match lease_within_plan(license, report) {
+        Ok((lease, report)) => Ok((router, lease, report)),
+        Err(error) => {
+            router.iter().for_each(RouterPort::close);
+            Err(error)
+        }
+    }
 }
 
 /// The license lease, opened for `report`; the slots `report` asks for are lowered to what the
@@ -211,12 +235,14 @@ pub(crate) fn configure(
 
 /// Runs `server` with its console (its history in `db`) and its updater, if it has `updates`,
 /// until the console, Ctrl+C, the window closing or a restart into a new build stops it, then
-/// closes it once (`Shutdown`), freeing the `license` if it has one; never returns.
+/// closes it once (`Shutdown`), freeing the `license` if it has one and the `router`'s forward
+/// if it made one; never returns.
 pub(crate) fn run_until_stopped(
     server: Server,
     license: Option<Arc<portal::Portal>>,
     db: &Path,
     updates: Option<Updates>,
+    router: Option<RouterPort>,
 ) -> Result<()> {
     let updater = updates.as_ref().map(Updates::updater);
     let shutdown = Arc::new(Shutdown {
@@ -224,6 +250,7 @@ pub(crate) fn run_until_stopped(
         connections: server.closer(),
         license,
         updates,
+        router,
         started: false.into(),
     });
     if let Some(updater) = updater {
@@ -262,6 +289,8 @@ struct Shutdown {
     license: Option<Arc<portal::Portal>>,
     /// None on a development server, which never updates itself.
     updates: Option<Updates>,
+    /// The port the router forwards (`sv_upnp on`), taken back on the way out.
+    router: Option<RouterPort>,
     started: std::sync::atomic::AtomicBool,
 }
 
@@ -300,10 +329,13 @@ impl Shutdown {
                 license.release();
             }
         });
+        let router = self.router.clone();
+        let unforwarded = std::thread::spawn(move || router.map(|router| router.close()));
         if !self.resources.stop_resources(STOP_RESOURCES_WITHIN) {
             warn!("resource", "not every resource stopped in time");
         }
         let _ = released.join();
+        let _ = unforwarded.join();
         self.connections.close();
         info!("server", "stopped");
         romevi_server::console::restore_terminal();

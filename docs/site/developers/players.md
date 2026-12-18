@@ -456,6 +456,7 @@ character screen does that for new players. See [Characters](characters.md).
 | `'disconnected'` | They left, or their connection was lost. Players also leave when they close the launcher: online play needs it open. |
 | `'kicked'` | A resource (`player:Kick`) or the server (the console's [`kick`](ref:command/kick), a ban) removed them. |
 | `'reconnected'` | Their game came back. `Player.OnJoining` follows for the **same** object, and they need a new spawn. |
+| `'crashed'` | Their game told the server it was closing itself after a fault, then its connection ended. A game that comes back in time is heard as `'reconnected'` instead. |
 
 Once a player has left, the object's `Id`, `Name` and `Account` still read.
 [`player:IsConnected()`](ref:method/Player:IsConnected) is false, `Get...` methods return nil,

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::game::making;
 
-use super::copies::{Copy, Vehicles};
+use super::copies::{Copy, Following, Vehicles};
 use super::orders::Order;
 use super::tick::{left_behind, vehicles_of};
 use romevi_session::order::{PROPOSAL, SEAT, SEAT_ORDER};
@@ -86,6 +86,7 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         simulating: Some(true),
         generation: 1,
         wrecked: false,
+        following: Following::default(),
     };
     let then = Instant::now();
     let now = then + Duration::from_secs(60);
@@ -144,4 +145,54 @@ fn the_vehicles_are_read_in_place_from_every_shared_entity() {
     assert_eq!(in_place, filtered.iter().collect::<Vec<_>>());
     assert_eq!(in_place.len(), 3);
     assert!(vehicles_of(&[shared(7, Kind::Ped)]).next().is_none());
+}
+
+#[test]
+fn a_copy_plays_the_server_s_station_and_the_driver_s_tuning_is_said_once() {
+    use super::radio::{REPORT_AGAIN, SETTLE, Step, Tuning};
+    use romevi_session::radio::{OFF, SERVER, UNKNOWN};
+    const ROCK: u32 = 0x1111_1111;
+    const TALK: u32 = 0x2222_2222;
+    let start = Instant::now();
+    let at = |seconds: u64| start + Duration::from_secs(seconds);
+
+    // Someone else's car: nothing known leaves it be; a station is tuned once.
+    let mut passenger = Tuning::default();
+    assert_eq!(passenger.step(UNKNOWN, None, at(0)), Step::Keep);
+    assert_eq!(passenger.step(ROCK, None, at(0)), Step::Tune(ROCK));
+    assert_eq!(passenger.step(ROCK, None, at(1)), Step::Keep);
+    assert_eq!(passenger.step(SERVER, None, at(2)), Step::Tune(SERVER));
+
+    // At the wheel of a car nothing was decided of: what the game plays is said, once.
+    let mut driver = Tuning::default();
+    assert_eq!(driver.step(UNKNOWN, Some(ROCK), at(0)), Step::Report(ROCK));
+    assert_eq!(driver.step(UNKNOWN, Some(ROCK), at(1)), Step::Keep);
+    // Not in the views yet after a while: said again.
+    assert_eq!(
+        driver.step(UNKNOWN, Some(ROCK), at(0) + REPORT_AGAIN),
+        Step::Report(ROCK)
+    );
+    // The views carry it: nothing to tune, nothing to say.
+    assert_eq!(driver.step(ROCK, Some(ROCK), at(5)), Step::Keep);
+    // The player tunes another station, then the radio off: each said.
+    assert_eq!(driver.step(ROCK, Some(TALK), at(6)), Step::Report(TALK));
+    assert_eq!(driver.step(TALK, Some(TALK), at(7)), Step::Keep);
+    assert_eq!(driver.step(TALK, Some(OFF), at(8)), Step::Report(OFF));
+    assert_eq!(driver.step(OFF, Some(OFF), at(9)), Step::Keep);
+
+    // A resource tunes it to the server's station: the game's radio goes off, which is not said.
+    assert_eq!(driver.step(SERVER, Some(OFF), at(10)), Step::Tune(SERVER));
+    assert_eq!(driver.step(SERVER, Some(ROCK), at(10)), Step::Keep);
+    assert_eq!(driver.step(SERVER, Some(OFF), at(10) + SETTLE), Step::Keep);
+    // The player picks a station of the game's: the server's station is left.
+    assert_eq!(
+        driver.step(SERVER, Some(ROCK), at(10) + SETTLE),
+        Step::Report(ROCK)
+    );
+    assert_eq!(driver.step(ROCK, Some(ROCK), at(13)), Step::Keep);
+    // The same resource word again later is tuned again.
+    assert_eq!(driver.step(SERVER, Some(ROCK), at(14)), Step::Tune(SERVER));
+    // Nothing the game says that is not a station of its own is said.
+    let mut silent = Tuning::default();
+    assert_eq!(silent.step(UNKNOWN, Some(SERVER), at(0)), Step::Keep);
 }

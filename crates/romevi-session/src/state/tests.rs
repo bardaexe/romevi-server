@@ -192,6 +192,23 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     bad.varint(5);
     bad.u8(entity_part::REMOVED);
     assert!(read_entity(&mut Reader::new(&bad.0), None).is_err());
+    // A radio tuned: its detail alone (seats and the station), read back as it was.
+    let tuned = PackedEntity {
+        detail: crate::entity::Detail::with_radio(crate::radio::SERVER),
+        ..car(1.0)
+    };
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&tuned), Some(&car(1.0)));
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4);
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(tuned.clone()));
+    // Back to nothing known: no detail at all, as before.
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&car(1.0)), Some(&tuned));
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&tuned)).unwrap();
+    assert_eq!(back, Some(car(1.0)));
+    // A ped or an object never has a vehicle's detail.
+    assert!(!crate::entity::Detail::with_radio(crate::radio::OFF).fits(crate::entity::Kind::Ped));
     // A seat taken twice is not a state.
     let twice = PackedEntity {
         seats: vec![(DRIVER, 4), (DRIVER, 7)],
@@ -226,6 +243,10 @@ fn an_entry_s_counted_size_is_what_is_written() {
         },
         PackedEntity {
             seats: vec![(DRIVER, 1 << 40)],
+            ..car(1.0)
+        },
+        PackedEntity {
+            detail: crate::entity::Detail::with_radio(crate::radio::OFF),
             ..car(1.0)
         },
         PackedEntity {

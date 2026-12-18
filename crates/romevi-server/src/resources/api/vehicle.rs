@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
-//! occupants.
+//! occupants, radios.
 
 use crate::app::Hub;
 use crate::world::entities::Entity;
-use romevi_script::mlua::{self, Lua, Table};
+use romevi_script::mlua::{self, Lua, Table, Value};
+use romevi_session::VehicleLook;
 use romevi_session::entity::{Body, Kind};
 use std::sync::Weak;
 
@@ -17,6 +18,34 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     health(lua, table, world)?;
     engine_and_locks(lua, table, world)?;
     wreck_and_occupant(lua, table, world)?;
+    look(lua, table, world)?;
+    radio(lua, table, world)?;
+    Ok(())
+}
+
+/// A vehicle's radio: the station it plays (`romevi_session::radio`), as a number.
+fn radio(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "radio",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.detail.radio()
+            }))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setRadio",
+        lua.create_function(move |_, (id, station): (i64, u32)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_radio(id, station)))
+        })?,
+    )?;
     Ok(())
 }
 
@@ -159,6 +188,38 @@ fn wreck_and_occupant(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Resu
         })?,
     )?;
     Ok(())
+}
+
+/// A vehicle's look: `setLook(id, preset, parts)` (`preset` 0 and no parts take it away) and
+/// `look(id)` (`preset, parts`, or nothing).
+fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setLook",
+        lua.create_function(move |lua, (id, preset, parts): (i64, u32, Value)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            let parts: Vec<u32> = super::interaction::list(lua, parts)?;
+            let look = (preset != 0 || !parts.is_empty()).then(|| VehicleLook::new(preset, parts));
+            Ok(answer(server(&hub)?.set_vehicle_look(id, look)))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "look",
+        lua.create_function(move |_, id: i64| {
+            let Some(id) = id_of(id) else {
+                return Ok((None, None));
+            };
+            Ok(match server(&hub)?.vehicle_look(id) {
+                Some(look) => (Some(look.preset), Some(look.parts)),
+                None => (None, None),
+            })
+        })?,
+    )
 }
 
 #[cfg(test)]

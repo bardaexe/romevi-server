@@ -80,18 +80,4 @@ impl Connection {
             shared: Arc::clone(&self.voice),
         }
     }
-
-    /// One datagram that arrived: the voice lane's wait for the voice worker, the rest are the
-    /// sync lane's.
-    pub(super) fn arrived(
-        &mut self,
-        bytes: &[u8],
-        now: std::time::Instant,
-    ) -> Result<(), romevi_session::Error> {
-        if voice::is_voice(bytes) {
-            self.voice.arrived(bytes.to_vec());
-            return Ok(());
-        }
-        self.lane.incoming(bytes, now)
-    }
 }

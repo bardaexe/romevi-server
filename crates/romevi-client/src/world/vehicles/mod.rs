@@ -5,8 +5,10 @@
 //! `driving.rs`); this game shows, asks and, for the vehicles it simulates, reports.
 //!
 //! - **Copies.** Every shared vehicle the server's views list gets a copy in this game, made with
-//!   the game's own vehicle creation. A copy this game does not simulate is put where the views
-//!   have it (interpolated) each frame, and cannot be hurt here: it is invincible, and with the
+//!   the game's own vehicle creation. A copy this game does not simulate follows the views'
+//!   played-back body (`follow`): pushed by velocity, the driver's own plus what closes the gap,
+//!   and left to its own wheels and suspension; put in place only when far off (`push`). It
+//!   cannot be hurt here: it is invincible, and with the
 //!   game hooks also a stand-in of the hooks' policy (`crate::combat::hits`), which withholds
 //!   damage and fire on it except by the server's order. Its health and wreck are the simulating
 //!   game's, from that game's reports: a copy the server has as a wreck is wrecked here (with the
@@ -22,16 +24,42 @@
 //!   (`vehicle.seat`); the server answers with the order `seat`. Refused, the local player is
 //!   stopped or taken out. Out of a vehicle the server still seats them in, the game says so
 //!   (`vehicle.leave`). A resource's order `seatOrder` puts the player in a seat, or out.
+//! - **Lost.** A copy gone from the game (the game removed it) is made again; when this game
+//!   simulates it, or could not make it, the server is told once a generation (`entity.lost`) and
+//!   hands it to another game (as for the peds' copies).
+//! - **Looks.** A resource's look for a vehicle (`vehicleLooks`) is fitted on its copy when the
+//!   car stands still and empty (`looks`).
+//! - **Radios.** Each copy plays the station the server decided for it; at the wheel, the station
+//!   the player tunes is said (`vehicle.radio`). See `radio`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
 mod body;
+mod controls;
 mod copies;
+mod craft;
 mod flight;
+mod follow;
+mod lights;
+pub(crate) mod looks;
+mod looks_game;
 mod orders;
+mod push;
+mod radio;
 mod seat;
+mod shown;
 mod tick;
+mod track;
+mod turn;
 
+#[cfg(test)]
+mod flight_tests;
+#[cfg(test)]
+mod looks_tests;
+#[cfg(test)]
+mod push_tests;
+#[cfg(test)]
+mod shown_tests;
 #[cfg(test)]
 mod tests;
 
@@ -39,3 +67,8 @@ pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, telemetry_entity};
 pub(crate) use orders::{clear, moved, orders, reports, requests};
 pub(crate) use tick::tick;
+
+/// The looks resources gave shared vehicles: their orders, kept for the frame, and fitted.
+pub(crate) mod look {
+    pub(crate) use super::looks_game::{clear, orders, tick};
+}

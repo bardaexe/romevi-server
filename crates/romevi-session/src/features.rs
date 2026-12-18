@@ -3,7 +3,8 @@
 
 //! What exists in this game, as the server's owner set it: the map (fog, the game's own idle
 //! entry), each place type, the game's activities and street events, and each game system (the
-//! phone, the wheels, the law, ...). It arrives as the order `features`
+//! phone, the wheels, the law, ...), and whether players' body poses and their clips are
+//! shared ([`crate::body_pose`]). It arrives as the order `features`
 //! ([`crate::Order::Features`], schema 2) with the world's: when the push stream opens, every
 //! minute and when a setting changes. A resource may change a place type or a game system for
 //! one player: the server lays that over the owner's settings in what that player is sent.
@@ -25,7 +26,7 @@ const MAX_NAME: usize = 64;
 /// Every game system by its setting's name, with its default: what a game takes for a system
 /// the server does not name, and the server's list of settings. A new system is a new entry
 /// here, not a change of the wire.
-pub const SYSTEMS: [(&str, bool); 12] = [
+pub const SYSTEMS: [(&str, bool); 14] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -38,6 +39,8 @@ pub const SYSTEMS: [(&str, bool); 12] = [
     ("police", false),
     ("robberies", false),
     ("money_hud", true),
+    ("stamina", true),
+    ("name_plates", true),
 ];
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -57,6 +60,10 @@ pub struct Features {
     pub world_events: bool,
     /// Each game system by its setting's name (`phone`, `weapon_wheel`, ...): on or off.
     pub systems: BTreeMap<String, bool>,
+    /// Players' body poses are shared: this game sends its player's and shows the others'.
+    pub body_poses: bool,
+    /// With them, the clips each player's body plays.
+    pub body_pose_clips: bool,
 }
 
 impl Features {
@@ -118,7 +125,8 @@ mod tests {
             "schema": 2, "revision": 7, "mapRevealed": true, "mapIdleEntry": false,
             "places": {"gun_shops": true, "banks": false},
             "activities": false, "worldEvents": true,
-            "systems": {"phone": false, "weapon_wheel": true}
+            "systems": {"phone": false, "weapon_wheel": true},
+            "bodyPoses": true, "bodyPoseClips": false
         })
     }
 
@@ -128,6 +136,7 @@ mod tests {
         assert_eq!(features.revision, 7);
         assert!(features.map_revealed && !features.map_idle_entry);
         assert!(!features.activities && features.world_events);
+        assert!(features.body_poses && !features.body_pose_clips);
         assert!(features.place("gun_shops"));
         assert!(!features.place("banks"));
         // Not named: off.
@@ -168,7 +177,8 @@ mod tests {
         // Every default is the list's.
         let bare = Features::parse(&json!({
             "schema": 2, "revision": 1, "mapRevealed": false, "mapIdleEntry": true,
-            "places": {}, "activities": false, "worldEvents": false, "systems": {}
+            "places": {}, "activities": false, "worldEvents": false, "systems": {},
+            "bodyPoses": false, "bodyPoseClips": false
         }))
         .unwrap();
         for (name, default) in SYSTEMS {
@@ -208,6 +218,8 @@ mod tests {
             ("places", json!(["gun_shops"])),
             ("activities", json!(null)),
             ("systems", json!(["phone"])),
+            ("bodyPoses", json!("on")),
+            ("bodyPoseClips", json!(null)),
         ] {
             let mut bad = good();
             bad[field] = value;

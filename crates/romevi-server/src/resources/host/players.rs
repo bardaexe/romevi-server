@@ -54,11 +54,7 @@ impl Host {
             // Before the book forgets them: what waited for their game ends as gone.
             self.looks_gone(id, true);
             self.forget_assets(id);
-            let reason = if player::left(&self.book, id) {
-                "kicked"
-            } else {
-                "disconnected"
-            };
+            let reason = player::left(&self.book, id);
             if let Some(player) = self.players.get(&id).cloned() {
                 player::leaving(&mut self.runtime, &player, reason);
             }
@@ -80,6 +76,9 @@ impl Host {
         self.players = now;
         for id in joining {
             self.queues.insert(id, VecDeque::new());
+            // Their saved data is there before any resource hears them join.
+            let account = self.players.get(&id).and_then(|p| p.account.clone());
+            player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
             crate::resources::api::phone::lock(&self.phones).joined(id);
             self.runtime.player_joined(id);
             self.look_joined(id);

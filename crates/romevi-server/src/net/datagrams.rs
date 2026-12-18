@@ -3,9 +3,11 @@
 
 //! Players' state and speech as QUIC datagrams: the `romevi-state` thread takes each datagram
 //! from the endpoint, answers a game's sync ([`Hub::sync`]) and sends the view back in up to nine
-//! parts, and hands each frame of speech on to those who hear it (`crate::net::voice`). The
-//! connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS authenticates
-//! every datagram and QUIC stops replays, so only the sequence is checked here.
+//! parts, then the other players' body poses due with it, one datagram each; a game's own body
+//! pose is kept for the others ([`Hub::body_pose_arrived`]); each frame of speech is handed on to
+//! those who hear it (`crate::net::voice`). The connection is the seat (bound when `JOIN` or
+//! `RESUME` succeeded on it); TLS authenticates every datagram and QUIC stops replays, so only
+//! the sequence is checked here.
 use crate::app::{Arrival, Hub, Requester};
 use crate::net::traffic::Lane;
 use romevi_session::{
@@ -67,6 +69,7 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
         .spawn(move || {
             // Every answer's datagrams are written into this one buffer.
             let mut answer = Answer::default();
+            let mut poses = Vec::new();
             loop {
                 let (connection, bytes) = match endpoint.recv_datagram(Some(Instant::now() + POLL))
                 {
@@ -97,9 +100,14 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                     shared.hand_on_voice(&member, &bytes, Instant::now());
                     continue;
                 }
+                if bytes.first() == Some(&datagram::BODY_POSE) {
+                    shared.traffic.received(Lane::BodyPoses, bytes.len());
+                    let _ = shared.body_pose_arrived(&member, &bytes, Instant::now());
+                    continue;
+                }
                 shared.traffic.received(Lane::Players, bytes.len());
                 if shared
-                    .answer_datagram(&member, &bytes, Instant::now(), &mut answer)
+                    .answer_datagram(&member, &bytes, Instant::now(), (&mut answer, &mut poses))
                     .is_err()
                 {
                     continue;
@@ -110,6 +118,12 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                     }
                     // The view's bytes are counted where it is made; here its datagram's header.
                     shared.traffic.sent(Lane::Players, datagram::HEADER);
+                }
+                for pose in poses.drain(..) {
+                    if connection.send_datagram(&pose).is_err() {
+                        break;
+                    }
+                    shared.traffic.sent(Lane::BodyPoses, pose.len());
                 }
             }
         })?;
@@ -143,13 +157,14 @@ impl Hub {
     }
 
     /// A datagram of `member`'s connection: a sync, answered with the member's view in parts,
-    /// written into `answer` in place of the last answer's.
+    /// written into `answer` in place of the last answer's, and the body poses due with it put
+    /// into `poses` (one datagram each).
     pub(crate) fn answer_datagram(
         &self,
         member: &Requester,
         bytes: &[u8],
         now: Instant,
-        answer: &mut Answer,
+        (answer, poses): (&mut Answer, &mut Vec<Vec<u8>>),
     ) -> Result<(), Error> {
         let packet = datagram::decode(bytes)?;
         if packet.lane != datagram::MOTION
@@ -166,11 +181,14 @@ impl Hub {
             sequence: packet.sequence,
             at: now,
         };
-        let view = self.sync_arrived(member, packet.payload, Some(arrival))?;
-        if view.len() > romevi_session::FRAME_LIMIT {
+        let answered = self.sync_arrived(member, packet.payload, Some(arrival))?;
+        if answered.view.len() > romevi_session::FRAME_LIMIT {
             return Err(Error::BadFrame);
         }
-        answer.write(packet.lane, packet.sequence, &view)
+        answer.write(packet.lane, packet.sequence, &answered.view)?;
+        poses.clear();
+        poses.extend(self.body_poses_due(member.id, &answered.nearby, now));
+        Ok(())
     }
 
     /// [`Hub::answer_datagram`] into an answer of its own, each datagram its own bytes: for the
@@ -183,7 +201,8 @@ impl Hub {
         now: Instant,
     ) -> Result<Vec<Vec<u8>>, Error> {
         let mut answer = Answer::default();
-        self.answer_datagram(member, bytes, now, &mut answer)?;
-        Ok(answer.parts().map(<[u8]>::to_vec).collect())
+        let mut poses = Vec::new();
+        self.answer_datagram(member, bytes, now, (&mut answer, &mut poses))?;
+        Ok(answer.parts().map(<[u8]>::to_vec).chain(poses).collect())
     }
 }

@@ -308,6 +308,41 @@ fn a_player_kicked_leaves_as_kicked_and_one_whose_game_reconnected_stays_the_sam
 }
 
 #[test]
+fn a_player_whose_game_ended_itself_leaves_as_crashed_unless_it_came_back() {
+    let fixture =
+        Fixture::new("Player.OnLeft(function(player, reason) seen('left', player.Id, reason) end)");
+    let mut host = fixture.host(None);
+    host.players(vec![player(1), player(2)]);
+    host.connection(1, 11);
+    host.connection(2, 12);
+    turn(&mut host);
+    let ended = romevi_session::packet::ToServer::Ended {
+        reason: "a native faulted".into(),
+        resource: None,
+        native: None,
+    }
+    .encode()
+    .unwrap();
+    // Player 1's game ends itself and comes back on a new connection: the end no longer holds.
+    host.push(1, &ended).unwrap();
+    host.connection(1, 13);
+    // Player 2's game ends itself and their seat goes.
+    host.push(2, &ended).unwrap();
+    host.players(vec![player(1)]);
+    turn(&mut host);
+    host.players(Vec::new());
+    turn(&mut host);
+    assert_eq!(
+        seen(&mut host),
+        [
+            vec![json!("left"), json!(1), json!("reconnected")],
+            vec![json!("left"), json!(2), json!("crashed")],
+            vec![json!("left"), json!(1), json!("disconnected")],
+        ]
+    );
+}
+
+#[test]
 fn players_are_spawned_moved_armed_and_heard_spawning() {
     let fixture = Fixture::new(
         r#"

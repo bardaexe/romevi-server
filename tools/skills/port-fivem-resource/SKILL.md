@@ -176,6 +176,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `GetEntityPopulationType`, `NetworkGetEntityOwner`, `SetEntityOrphanMode` | `entity:IsFromStreets()`, `entity:GetSimulator()`, `entity:SetLifetime(mode)` |
 | `GetEntityRoutingBucket`, `SetEntityRoutingBucket` | `entity:GetBucket()`, `entity:SetBucket(bucket)` |
 | engine, lock, engine and body health of a vehicle | `vehicle:IsEngineOn()`, `vehicle:SetEngineOn(on)`, `vehicle:IsLocked()`, `vehicle:SetLocked(locked)`, `vehicle:GetEngineHealth()`, `vehicle:SetEngineHealth(h)`, `vehicle:GetBodyHealth()`, `vehicle:SetBodyHealth(h)` |
+| a vehicle's radio station | `vehicle:GetRadioStation()`, `vehicle:SetRadioStation(station)` (a station's name or hash, `'off'`, `'server'`, nil) |
 | `GetPedInVehicleSeat(vehicle, seat)` | `vehicle:GetOccupant(seat)` |
 | a ped's health, max health, armour, invincibility, freezing, weapons | `ped:GetHealth()`, `ped:SetHealth(h)`, `ped:GetMaxHealth()`, `ped:SetMaxHealth(m)`, `ped:GetArmour()`, `ped:SetArmour(a)`, `ped:IsInvincible()`, `ped:SetInvincible(on)`, `ped:IsFrozen()`, `ped:SetFrozen(on)`, `ped:GiveWeapon(weapon)`, `ped:RemoveWeapon()`, `ped:GetWeapon()` |
 | `TaskGoToCoordAnyMeans`, `TaskGoStraightToCoord`, `TaskFollowNavMeshToCoord` | `ped:GoTo(position, speed?)` |
@@ -187,7 +188,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `FreezeEntityPosition` on an object | `object:SetFrozen(on)` |
 | `AddDoorToSystem`, `DoorSystemSetDoorState`, `RemoveDoorFromSystem` | `Door.Add(name, model, position)`, `door:SetLocked(locked)`, `door:Remove()` |
 | `SetRoutingBucketPopulationEnabled`, `SetRoutingBucketEntityLockdownMode` | `Bucket.Get(n):SetPopulationEnabled(on)`, `Bucket.Get(n):SetEntityLockdown(mode)` |
-| a weather and time sync resource | `bucket:SetWeather(weather)`, `bucket:SetTime(hour, minute)`, `bucket:SetTimeFrozen(frozen)` |
+| a weather and time sync resource | `bucket:SetWeather(weather, seconds)`, `bucket:SetTime(hour, minute)`, `bucket:SetTimeFrozen(frozen)` |
 
 **Data, web, pages, vectors**
 

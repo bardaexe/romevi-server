@@ -12,9 +12,9 @@ copyright = "Copyright (c) 2026 ROME VI and the ROME VI contributors."
 # files (documentation, data, manifests, pictures) are covered by the root LICENSE alone.
 headers = ["rs", "lua", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css", "html"]
 
-# Code ported, taken or copied from these projects (GPL-3.0-or-later) may live only in the GPL
-# paths below.
-gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode", "FasterMP"]
+# Code ported, taken or copied from these projects (GPL-3.0-or-later; ExtendedShops GPL-3.0-only)
+# may live only in the GPL paths below.
+gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode", "FasterMP", "GotTwoApples", "ExtendedShops"]
 # The early outside contributor's code (AutumnSoftwares, GPL-3.0-or-later) was replaced by a
 # clean-room rewrite in December 2026 (docs/design/rewrite/), so no path is held under the GPL
 # for it any more.
@@ -35,6 +35,9 @@ match = [
     # VISE's MIT recipes.
     "crates/romevi-game/src/phone/**",
     "crates/romevi-client/src/gameui/mod.rs",
+    # A car's control component, read and written: ported from FasterMP, which took it from
+    # GotTwoApples.
+    "crates/romevi-game/src/vehicle_input/**",
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",
@@ -42,6 +45,21 @@ match = [
     # Kerosene's MIT research, as SixM carries them).
     "crates/romevi-game/src/outfit/**",
     "crates/romevi-client/src/game/dress.rs",
+    # Other players' bodies as their games drew them: the skeleton, the hooks and the clips,
+    # ported from FasterMP.
+    "crates/romevi-game/src/pose/**",
+]
+
+# Every style on every body: ported from ExtendedShops, which is GPL version 3 only, so these
+# are too. Bringing street people's styles into the kit store and fitting them to the body, and
+# the character screen's list of every style made from its tables. Before the character
+# creator's LGPL rule below.
+[[paths]]
+license = "GPL-3.0-only"
+match = [
+    "crates/romevi-game/src/every_style/**",
+    "crates/romevi-client/src/game/every_style/**",
+    "builtin/resources/character/every_style/**",
 ]
 
 # The built-in character creator: adapted from XEL's xel_character (LGPL-3.0-or-later). The new

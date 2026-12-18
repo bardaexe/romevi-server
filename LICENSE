@@ -29,6 +29,16 @@ stated below.
      crates/romevi-game/src/clock/
      crates/romevi-game/src/outfit/
      crates/romevi-client/src/game/dress.rs
+     crates/romevi-game/src/pose/
+     crates/romevi-game/src/vehicle_input/
+
+   These paths are ported from ExtendedShops, which is licensed under version 3 of the GNU
+   General Public License only, so they are under that version only and not any later one
+   (LICENSES/GPL-3.0-only.txt), with the same additional terms; they are GPL Files too:
+
+     crates/romevi-game/src/every_style/
+     crates/romevi-client/src/game/every_style/
+     builtin/resources/character/every_style/
 
    The GPL Files are distributed in the hope that they will be useful, but WITHOUT ANY
    WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
@@ -72,7 +82,8 @@ stated below.
    (LICENSES/LGPL-3.0-or-later.txt, which builds on LICENSES/GPL-3.0-or-later.txt):
 
      builtin/resources/character/ (the built-in character creator, adapted from XEL's
-       xel_character, https://github.com/xel-framework/xel; its LICENSE.md says what changed)
+       xel_character, https://github.com/xel-framework/xel; its LICENSE.md says what changed),
+       except builtin/resources/character/every_style/, a GPL path of section 2
 
    The main license of section 1, and its limits on redistribution, do not apply to it. The
    server program carries it as readable source, writes it out on request

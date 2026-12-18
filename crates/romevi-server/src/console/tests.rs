@@ -156,8 +156,12 @@ fn commands_change_a_running_server() {
     assert_eq!(shared.name(), "My test server");
     execute(&shared, "set greeting hello world");
     assert_eq!(shared.convars.read().unwrap()["greeting"], "hello world");
-    // The shared world's settings take on the console what they take in server.cfg.
-    for setting in REGISTRY.settings().filter(|setting| setting.variable) {
+    // The shared world's settings take on the console what they take in server.cfg (a text
+    // setting takes any text, so it refuses nothing).
+    for setting in REGISTRY
+        .settings()
+        .filter(|setting| setting.variable && setting.takes != crate::config::Takes::Text)
+    {
         let name = setting.name;
         execute(&shared, &format!("set {name} 1"));
         assert_eq!(shared.convars.read().unwrap()[name], "1", "{name}");

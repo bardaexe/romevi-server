@@ -11,9 +11,10 @@ use std::{
 use quinn_proto::{DatagramEvent, EcnCodepoint, Transmit};
 
 use crate::link::{Packet, Received};
+use crate::stun;
 
 use super::state::{Blocked, State};
-use super::{BLOCKED_RETRY, LINK, RECEIVE_BATCH, RECEIVE_PASSES};
+use super::{BESIDE_KEPT, BESIDE_LARGEST, BLOCKED_RETRY, LINK, RECEIVE_BATCH, RECEIVE_PASSES};
 
 impl State {
     pub(super) fn rebind(&mut self, now: Instant) -> io::Result<()> {
@@ -160,6 +161,10 @@ impl State {
     }
 
     pub(super) fn datagram(&mut self, now: Instant, datagram: Received) {
+        if stun::is_beside_quic(&datagram.data) {
+            self.beside(datagram);
+            return;
+        }
         let mut buffer = std::mem::take(&mut self.transmit);
         buffer.clear();
         let event = self.endpoint.handle(
@@ -184,5 +189,19 @@ impl State {
             }
             None => {}
         }
+    }
+
+    /// A datagram beside QUIC: a knock only had to pass the router and is dropped; anything
+    /// else small is kept for [`super::Endpoint::recv_beside`].
+    fn beside(&mut self, datagram: Received) {
+        if stun::is_knock(&datagram.data) || datagram.data.len() > BESIDE_LARGEST {
+            return;
+        }
+        if self.beside.len() >= BESIDE_KEPT {
+            self.beside.pop_front();
+        }
+        self.beside
+            .push_back((datagram.source, datagram.data.to_vec()));
+        self.notify_beside = true;
     }
 }

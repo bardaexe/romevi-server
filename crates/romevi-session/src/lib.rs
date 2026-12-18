@@ -14,9 +14,11 @@
 
 pub mod assets;
 pub mod blast;
+pub mod body_pose;
 pub mod bones;
 pub mod clip;
 pub mod entity;
+pub mod inputs;
 mod motion;
 pub mod resource;
 pub use motion::{Action, Combat, DRIVER, Gait, MAX_SEAT, Motion, Ride, Transform, action};
@@ -154,6 +156,21 @@ pub mod state;
 /// launcher fetches the same before the game starts on a stream of its own, `ASSETFILES
 /// <version> <lease>` (its lease from `LAUNCHER`), answered `ASSETFILES`. A game reports its
 /// assets' state with the packet `assets.state`.
+/// Also 20: a game says when a shared entity it simulates is gone from it (`entity.lost`,
+/// [`packet::ToServer::Lost`]), and the server hands it to another game.
+/// Also 20: players' body poses ([`body_pose`]) on a datagram lane of
+/// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
+/// played, and the server passes each player's newest on to the games near them, the nearest
+/// most often; the order `features` says whether a server shares them (`bodyPoses`) and their
+/// clips (`bodyPoseClips`).
+/// Also 20: a shared vehicle's body carries what its driver's game shows and does: its
+/// headlights, high beams, brake lights, indicators and horn ([`entity::status`]), its open doors
+/// ([`entity::door`], with the status) and its driver's steering, throttle, brake and handbrake
+/// ([`inputs`], with the velocity).
+/// Also 20: a change of weather under way in the order `world` (`blend`,
+/// [`shared_world::Blend`]).
+/// Also 20: car radios ([`radio`]): a vehicle's station in its detail in the views, the
+/// driver's game's `vehicle.radio`, and the server's own station (the order `station`).
 /// Also 20: voice on datagrams ([`datagram::voice`]): each frame of speech is a datagram of the
 /// `VOICE` lane, handed on by the server with who spoke it and how far it carries or that it came
 /// on a channel; the `VOICEJOIN` stream is gone.
@@ -167,16 +184,20 @@ pub use files::Files;
 pub mod look;
 pub mod native_args;
 pub use look::Look;
+pub mod vehicle_look;
+pub use vehicle_look::VehicleLook;
 pub mod nui;
 pub mod order;
 pub use order::Order;
 pub mod packet;
 pub mod phone;
 pub mod push;
+pub mod radio;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
 pub mod gameui;
+pub mod lan;
 pub mod shared_world;
 
 mod control;

@@ -26,6 +26,13 @@ set license_key ""
 # your firewall and router.
 endpoint_add_udp "127.0.0.1:46060"
 
+# Ask your router to forward the port above by itself (UPnP). Off unless you turn it on.
+# set sv_upnp on
+
+# The STUN servers that tell the server its address outside your router, so players get in
+# even when no port is forwarded (most home routers). Two public ones when this is left out.
+# set sv_stun "stun.cloudflare.com:3478 stun.l.google.com:19302"
+
 # --- Players ----------------------------------------------------------------------------
 
 # Player slots, 2 to 128. Your license's plan may allow fewer.
@@ -59,11 +66,14 @@ set population_crowd 1
 set population_traffic 1
 
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
-# most one player's game simulates. Set both cell values to 0 to stop sharing the streets.
+# most one player's game simulates; parked cars count apart from the cars that drive. Set
+# street_cell_peds and street_cell_vehicles to 0 to stop sharing the streets.
 set street_cell_peds 12
 set street_cell_vehicles 8
+set street_cell_parked 16
 set street_player_peds 48
 set street_player_vehicles 32
+set street_player_parked 64
 
 # How long a dead ped or a street wreck stays, and how long a vehicle nobody uses (no player
 # within 300 m) stays, in seconds. 0 keeps them for ever.
@@ -74,6 +84,9 @@ set vehicle_abandon_seconds 600
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
 # resources close them. Bucket 0, where everyone starts, never closes.
 set routing_bucket_idle_seconds 300
+# How long a bucket's weather takes to change when a resource does not say, in seconds (0 to
+# 600): 0 changes it at once.
+set weather_change_seconds 0
 
 # --- Map and places ---------------------------------------------------------------------
 
@@ -106,10 +119,14 @@ set real_estate off
 set activities off
 set world_events off
 
+# Other players' bodies as their own games drew them (on), and the clips each body plays (off).
+set body_poses on
+set body_pose_clips off
+
 # --- Game systems -----------------------------------------------------------------------
 
 # Parts of the game every player has, on or off. A resource can change one for one player
-# (player:SetGameSystem). robberies and money_hud are not yet active.
+# (player:SetGameSystem). robberies is not yet active.
 set phone on
 set phone_camera on
 set weapon_wheel on
@@ -122,7 +139,12 @@ set police_incidents on
 # On: each player's game runs its own police, not shared with the others.
 set police off
 set robberies off
+# Off: the cash and bank leave the HUD.
 set money_hud on
+# Off: stamina never runs out and its bar leaves the HUD.
+set stamina on
+# Other players' names over their heads: the four nearest within 50 m.
+set name_plates on
 # The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
 set phone_contacts on
 set phone_app_messages on
@@ -138,6 +160,12 @@ set phone_app_weather on
 set phone_app_realestate on
 set phone_app_video on
 set phone_app_settings on
+
+# --- Radio ------------------------------------------------------------------------------
+# The server's own radio station: an https:// stream that cars a resource tunes to it
+# (vehicle:SetRadioStation('server')) play for everyone in and around them. Unset: none.
+# set radio_station_url "https://radio.example.com/live.ogg"
+# set radio_station_name "Night Drive"
 
 # --- Money ------------------------------------------------------------------------------
 

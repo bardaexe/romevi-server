@@ -2,18 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Connections and streams: the accept loop, each connection, its control, push and files
-//! streams, the players' datagrams, voice, the answers about the server, what the syncs cost and
-//! the bytes each lane carried.
+//! streams, the players' datagrams, voice, the answers about the server, what the syncs cost, the
+//! bytes each lane carried, and reaching the server: the home network's answers, the router's
+//! forward and reach's settings.
 pub(crate) mod accept;
 pub(crate) mod connection;
 pub(crate) mod control;
 pub(crate) mod datagrams;
 mod discovery;
 pub(crate) mod files;
+pub(crate) mod lan;
 mod launcher;
 pub(crate) mod load;
 pub(crate) mod push;
+pub(crate) mod reach;
 pub(crate) mod traffic;
+pub(crate) mod upnp;
 pub(crate) mod voice;
 
 #[cfg(test)]

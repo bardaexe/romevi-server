@@ -179,6 +179,37 @@ console = "set"
 example = "30"
 
 [[setting]]
+name = "sv_upnp"
+summary = "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops."
+description = """
+Off unless you turn it on: a server never opens its router by itself. When another PC has the
+port, the next few are tried, and the server list shows the one the router gave. A router with
+UPnP turned off, or none, is said so in the log; forward the port by hand then. Without either,
+players can still get in through most home routers (hole punching), see `sv_stun`. Read at start.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_stun"]
+
+[[setting]]
+name = "sv_stun"
+summary = "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port."
+description = """
+Up to four `host:port` names, separated by spaces. When it is not set, two public STUN
+servers are asked (Cloudflare's and Google's). Every 20 seconds the server asks the first two,
+one after the other, which also keeps its router's way open. When both see the same port, the
+router keeps one port for every address: the server tells the portal, which lists it even when
+the portal cannot get in itself, and players joining from the list have the server send to them
+first so the router lets them in (hole punching). With one name, its answer is taken as it is.
+Read at start.
+"""
+takes = "up to four `host:port` names, separated by spaces"
+default = "stun.cloudflare.com:3478 stun.l.google.com:19302"
+example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
+see = ["ref:setting/sv_upnp"]
+
+[[setting]]
 name = "verbosity"
 summary = "How much the log shows, from the start."
 takes = "`error`, `warn`, `info`, `debug` or `trace`"
@@ -341,6 +372,12 @@ example = "300"
 see = ["ref:method/Bucket:Close", "ref:hook/Bucket.OnClosed"]
 
 [[setting]]
+name = "weather_change_seconds"
+summary = "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once."
+example = "30"
+see = ["ref:method/Bucket:SetWeather"]
+
+[[setting]]
 name = "resource_entity_limit"
 summary = "How many vehicles, peds and objects one resource may have at once."
 example = "1024"
@@ -357,8 +394,13 @@ example = "12"
 
 [[setting]]
 name = "street_cell_vehicles"
-summary = "Shared streets: the cars a 128 m cell holds, scaled by `population_traffic`."
+summary = "Shared streets: the cars that drive a 128 m cell holds, scaled by `population_traffic`. Parked cars have their own limit, `street_cell_parked`."
 example = "8"
+
+[[setting]]
+name = "street_cell_parked"
+summary = "Shared streets: the parked cars a 128 m cell holds, apart from the traffic, scaled by `population_traffic`."
+example = "16"
 
 [[setting]]
 name = "street_player_peds"
@@ -367,8 +409,13 @@ example = "48"
 
 [[setting]]
 name = "street_player_vehicles"
-summary = "Shared streets: how many cars one player's game simulates at most."
+summary = "Shared streets: how many cars that drive one player's game simulates at most."
 example = "32"
+
+[[setting]]
+name = "street_player_parked"
+summary = "Shared streets: how many parked cars one player's game simulates at most."
+example = "64"
 
 [[setting]]
 name = "map_revealed"
@@ -489,6 +536,20 @@ example = "on"
 name = "world_events"
 summary = "The game's random street events in every player's game. Off by default. Not yet active."
 example = "on"
+
+[[setting]]
+name = "body_poses"
+summary = "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default."
+description = "The nearest players' poses go to a game with every view it is sent, farther players' less often, and none past 150 metres. Off: each stand-in animates itself from how its player moves, and nothing of the poses is sent or passed on. Status counts their bytes as `body_poses`."
+example = "off"
+see = ["ref:setting/body_pose_clips"]
+
+[[setting]]
+name = "body_pose_clips"
+summary = "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default."
+description = "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing."
+example = "on"
+see = ["ref:setting/body_poses"]
 
 [[setting]]
 name = "phone"
@@ -648,8 +709,33 @@ example = "on"
 
 [[setting]]
 name = "money_hud"
-summary = "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update."
+summary = "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources."
+description = "The cash and bank on the pause map's own pages are not changed. Each game hides them itself, so a player who joins sees the switch at once."
 example = "off"
+
+[[setting]]
+name = "stamina"
+summary = "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD."
+description = "On gives each player's character the game's own stamina again, as it was before the switch went off."
+example = "off"
+
+[[setting]]
+name = "name_plates"
+summary = "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn."
+example = "off"
+
+[[setting]]
+name = "radio_station_url"
+summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
+description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."
+example = "https://radio.example.com/live.ogg"
+see = ["ref:setting/radio_station_name", "ref:method/Vehicle:SetRadioStation"]
+
+[[setting]]
+name = "radio_station_name"
+summary = "The name of the server's own radio station, up to 64 characters."
+example = "Night Drive"
+see = ["ref:setting/radio_station_url"]
 
 [[setting]]
 name = "money_start_cash"

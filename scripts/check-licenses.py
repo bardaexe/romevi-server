@@ -28,6 +28,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAP = Path(__file__).resolve().parent / "license-map.toml"
 GPL = "GPL-3.0-or-later"
+# The GPL licenses the GPL paths may have: a project that is GPL version 3 only stays so.
+GPL_LICENSES = (GPL, "GPL-3.0-only")
 HEAD_LINES = 12
 
 # Comment syntax per extension: (line prefix, line suffix).
@@ -167,7 +169,7 @@ def main(argv: list[str]) -> int:
                 f"{path}: SPDX-License-Identifier is {found.group(1).strip()}, "
                 f"the map says {license}"
             )
-        if licenses.ported and license != GPL:
+        if licenses.ported and license not in GPL_LICENSES:
             hit = licenses.ported.search(text)
             if hit:
                 problems.append(

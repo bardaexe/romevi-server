@@ -8,25 +8,29 @@ use romevi_game::image::Image;
 use romevi_game::spawn::{Creation, Progress};
 use serde_json::{Value, json};
 
-use crate::game::{NamedNative, native};
+use crate::game::{Game, NamedNative, native};
 
 use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, WAIT_LOG_EVERY, WAIT_LOGGED};
 
-/// The natives that carry an order out, in order, given the player's ped.
+/// Put `entity` at `position`.
+pub(super) fn place(entity: &Value, position: &[f64; 3]) -> (&'static NamedNative, Vec<Value>) {
+    (
+        native!("SET_ENTITY_COORDS"),
+        vec![
+            entity.clone(),
+            json!({"x": position[0], "y": position[1], "z": position[2]}),
+            json!(false),
+            json!(false),
+            json!(false),
+            json!(false),
+        ],
+    )
+}
+
+/// The natives that carry an order out, in order, given the player's ped. A teleport's is the
+/// near one's; a far one goes in stages (`travel`).
 pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static NamedNative, Vec<Value>)> {
-    let place = |position: &[f64; 3]| {
-        (
-            native!("SET_ENTITY_COORDS"),
-            vec![
-                ped.clone(),
-                json!({"x": position[0], "y": position[1], "z": position[2]}),
-                json!(false),
-                json!(false),
-                json!(false),
-                json!(false),
-            ],
-        )
-    };
+    let place = |position: &[f64; 3]| place(ped, position);
     match order {
         Order::Spawn {
             position, heading, ..
@@ -158,6 +162,9 @@ pub(super) fn keep(waiting: impl DoubleEndedIterator<Item = Order>) {
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
 pub unsafe fn tick(image: &Image, in_world: bool) {
+    // SAFETY: the caller's promise, passed on; `game` is dropped before this returns.
+    let game = unsafe { Game::new(image) };
+    super::travel::tick(&game, in_world);
     if in_world {
         // SAFETY: the caller's promise, passed on.
         unsafe { giving(image) };
@@ -188,7 +195,11 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
             .and_then(|ped| match order {
                 // SAFETY: as above.
                 Order::Weapon { weapon } => unsafe { give(image, &ped, weapon) },
+                Order::Teleport { position } => super::travel::start(&game, &ped, position),
                 _ => {
+                    if matches!(order, Order::Spawn { .. }) {
+                        super::travel::end(&game, "a spawn");
+                    }
                     for (native, args) in steps(&order, &ped) {
                         // SAFETY: as above.
                         unsafe { crate::game::natives::run(image, native, &args) }?;

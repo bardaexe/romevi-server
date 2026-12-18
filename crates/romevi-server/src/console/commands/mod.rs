@@ -17,6 +17,7 @@ use std::sync::{Arc, OnceLock};
 
 mod permissions;
 mod players;
+mod reach;
 mod resources;
 mod server;
 mod settings;
@@ -39,6 +40,7 @@ pub static REGISTRY: Registry = Registry {
         players::TABLE,
         permissions::TABLE,
         resources::TABLE,
+        reach::TABLE,
         settings::TABLE,
         START,
     ],
@@ -118,6 +120,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             Err(why) => fail(&why),
         },
         "resources" => resources(shared),
+        "reach" => reach::reach(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),
         "sv_maxclients" => slots(shared, args.first().copied()),
         "set" => set(

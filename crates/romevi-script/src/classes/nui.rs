@@ -47,7 +47,28 @@ pub(crate) fn here(state: &State, id: i64) -> bool {
 /// A page's call reaches `Nui.OnCallback` through [`Runtime::nui_hook`].
 pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     nui_send(resource, primitives)?;
-    nui_focus(resource, primitives)
+    nui_focus(resource, primitives)?;
+    nui_limit(resource, primitives)
+}
+
+/// `nuiLimit(name, count, milliseconds)`: each player's page calls callback `name` at most
+/// `count` times in any `milliseconds`; `count` nil lifts the limit.
+fn nui_limit(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let state = Arc::clone(&resource.state);
+    primitives.set(
+        "nuiLimit",
+        lua.create_function(
+            move |_, (name, count, milliseconds): (String, Option<u64>, Option<u64>)| {
+                callback_name(&name)?;
+                let limit = crate::runtime::rate::Limit::of(count, milliseconds)?;
+                super::lock(&state)?
+                    .rates
+                    .set(&crate::runtime::rate::callback(&name), limit);
+                Ok(())
+            },
+        )?,
+    )
 }
 
 /// `nuiSend`.

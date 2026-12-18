@@ -1,0 +1,171 @@
+# Examples of the entries area.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Area"]]
+title = "Greet players who walk into the airport's car park"
+lua = '''
+local carPark = Area.CreateBox(Vector3(-1000.0, -2700.0, 20.0), Vector3(40.0, 60.0, 10.0))
+
+Area.OnEntered(function(area, player)
+    if area == carPark then
+        print(player.Name, 'drove into the car park')
+    end
+end)
+'''
+
+[["ref:function/Area.Is"]]
+title = "Check whether a value is an area"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+print(Area.Is(zone))   -- true
+print(Area.Is('zone')) -- false
+'''
+
+[["ref:function/Area.CreateSphere"]]
+title = "A round safe zone around a hospital door"
+lua = '''
+local hospital = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 25.0)
+
+Area.OnEntered(function(area, player)
+    if area == hospital then
+        player:SetHealth(200)
+    end
+end)
+'''
+
+[["ref:function/Area.CreateBox"]]
+title = "A long box along a taxiway, turned to its heading"
+lua = '''
+local center = Vector3(-1000.0, -2710.0, 14.0)
+local taxiway = Area.CreateBox(center, Vector3(20.0, 80.0, 30.0), { heading = 60.0 })
+print('Taxiway area', taxiway.Id)
+'''
+
+[["ref:function/Area.CreatePolygon"]]
+title = "A plot of land by its corners, from the ground up to 40 metres"
+lua = '''
+local plot = Area.CreatePolygon({
+    Vector2(-1000.0, -2700.0),
+    Vector2(-960.0, -2700.0),
+    Vector2(-960.0, -2660.0),
+    Vector2(-1000.0, -2640.0),
+}, { floor = 10.0, ceiling = 50.0 })
+
+Area.OnLeft(function(area, player)
+    if area == plot then
+        print(player.Name, 'left the plot')
+    end
+end)
+'''
+
+[["ref:function/Area.Get"]]
+title = "Find an area again by its id"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+local id = zone.Id
+print(Area.Get(id) == zone)
+'''
+
+[["ref:function/Area.All"]]
+title = "Count this resource's areas"
+lua = '''
+Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+Area.CreateSphere(Vector3(-975.0, -2700.0, 20.0), 5.0)
+print(#Area.All(), 'areas')
+'''
+
+[["ref:property/Area.Id"]]
+title = "Print an area's id"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+local id = zone.Id
+print('Made area', id)
+'''
+
+[["ref:method/Area:GetShape"]]
+title = "Print what kind of shape an area is and where"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+local shape = zone:GetShape()
+print(shape.kind, shape.center, shape.radius)
+'''
+
+[["ref:method/Area:Contains"]]
+title = "Check whether a place is inside a zone"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)
+print(zone:Contains(Vector3(-985.0, -2700.0, 20.0))) -- true: 5 m from the center
+print(zone:Contains(Vector3(-970.0, -2700.0, 20.0))) -- false: 20 m away
+'''
+
+[["ref:method/Area:GetPlayers"]]
+title = "List who is in a zone every ten seconds"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 30.0)
+
+Timer.Every(10000, function()
+    for _, player in ipairs(zone:GetPlayers()) do
+        print(player.Name, 'is in the zone')
+    end
+end)
+'''
+
+[["ref:method/Area:HasPlayer"]]
+title = "Refuse a command outside the shop"
+lua = '''
+local shop = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 10.0)
+
+Command.Register('buy', function(player)
+    if not player then return end
+    if not shop:HasPlayer(player) then
+        print(player.Name, 'is not in the shop')
+        return
+    end
+    print(player.Name, 'bought something')
+end)
+'''
+
+[["ref:method/Area:Delete"]]
+title = "Remove an event's zone when it ends"
+lua = '''
+local race = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 50.0)
+
+Timer.After(600000, function()
+    race:Delete()
+end)
+'''
+
+[["ref:hook/Area.OnEntered"]]
+title = "Tell everyone who reaches the finish line"
+lua = '''
+local finish = Area.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(20.0, 4.0, 10.0))
+
+Area.OnEntered(function(area, player)
+    if area == finish then
+        print(player.Name, 'finished')
+    end
+end)
+'''
+
+[["ref:hook/Area.OnLeft"]]
+title = "Notice who walks out of a shop"
+lua = '''
+local shop = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 10.0)
+
+Area.OnLeft(function(area, player)
+    if area == shop then
+        print(player.Name, 'left the shop')
+    end
+end)
+'''

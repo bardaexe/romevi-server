@@ -55,12 +55,20 @@ Settings {
             "8",
         ),
         (
+            "street_cell_parked",
+            "16",
+        ),
+        (
             "street_player_peds",
             "48",
         ),
         (
             "street_player_vehicles",
             "32",
+        ),
+        (
+            "street_player_parked",
+            "64",
         ),
         (
             "ped_dead_remove_seconds",
@@ -73,6 +81,10 @@ Settings {
         (
             "routing_bucket_idle_seconds",
             "300",
+        ),
+        (
+            "weather_change_seconds",
+            "0",
         ),
         (
             "map_revealed",
@@ -171,6 +183,14 @@ Settings {
             "off",
         ),
         (
+            "body_poses",
+            "on",
+        ),
+        (
+            "body_pose_clips",
+            "off",
+        ),
+        (
             "phone",
             "on",
         ),
@@ -216,6 +236,14 @@ Settings {
         ),
         (
             "money_hud",
+            "on",
+        ),
+        (
+            "stamina",
+            "on",
+        ),
+        (
+            "name_plates",
             "on",
         ),
         (

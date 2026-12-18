@@ -11,18 +11,22 @@
 pub mod callhook;
 pub mod clock;
 pub mod entities;
+pub mod every_style;
 pub mod guards;
 pub mod hooks;
+pub mod hud;
 pub mod image;
 pub mod map;
 pub mod natives;
 pub mod outfit;
 pub mod phone;
+pub mod pose;
 pub mod probe;
 pub mod prompts;
 pub mod script;
 pub mod stream;
 pub mod ui;
+pub mod vehicle_input;
 
 pub use entities::{player, pools, spawn};
 pub use image::{guard, lock, memory, repair};

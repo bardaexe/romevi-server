@@ -251,10 +251,17 @@ impl Hub {
                 self.vehicle_packet(member, packet)
             }
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
+            ToServer::Radio { entity, station } => {
+                self.decide(|world| world.tuned_radio(member, (entity, station)))
+            }
             ToServer::TaskEnded { entity, number } => {
                 self.decide(|world| world.task_ended(member, entity, number))
             }
             ToServer::Take { entity } => self.take_pickup(member, entity),
+            ToServer::Lost { entity } => {
+                let now = self.moment().now;
+                self.decide(|world| world.lost_entity(member, entity, now))
+            }
             ToServer::Street { entities } => self.propose_street(member, &entities),
             ToServer::Appearance { entities } => {
                 self.decide(|world| world.street_appearance(member, &entities))
@@ -294,6 +301,8 @@ impl Hub {
                         engine,
                         body,
                         flags,
+                        doors: 0,
+                        inputs: Default::default(),
                     },
                     seat,
                 });

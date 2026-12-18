@@ -13,8 +13,9 @@
 //!   the server's afterwards, and a death is the server's alone. `Order::Refused` says a hit was
 //!   not taken. Both are recorded for telemetry.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
+use std::time::Instant;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
@@ -51,6 +52,8 @@ static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
 static SETTLE: Mutex<Option<Settle>> = Mutex::new(None);
 /// Shots waiting for the session thread, and whether each still needs its time.
 static REPORTS: Mutex<VecDeque<Report>> = Mutex::new(VecDeque::new());
+/// When a hit was last shown on each player's stand-in.
+static STAND_IN_HITS: Mutex<Option<BTreeMap<PlayerId, Instant>>> = Mutex::new(None);
 
 /// A shot of the local player's, or of a shared ped this game simulates, as the game saw it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -166,6 +169,18 @@ pub(crate) fn clear() {
     if let Ok(mut settle) = SETTLE.lock() {
         *settle = None;
     }
+    if let Ok(mut hits) = STAND_IN_HITS.lock() {
+        *hits = None;
+    }
+}
+
+/// When a hit was last shown on each player's stand-in (the body poses hold back meanwhile).
+pub(crate) fn stand_in_hits() -> BTreeMap<PlayerId, Instant> {
+    STAND_IN_HITS
+        .lock()
+        .ok()
+        .and_then(|hits| hits.clone())
+        .unwrap_or_default()
 }
 
 fn entity_of(player: Option<PlayerId>) -> Entity {
@@ -405,6 +420,10 @@ fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &V
         };
         let plan = shown::plan(shown::health_of(game, &ped), health, dead, damage);
         let after = shown::show_on_stand_in(game, &ped, plan, (bone, weapon), &source);
+        // The flinch is the game's: the stand-in shows no pose of its player for a moment.
+        if let Ok(mut hits) = STAND_IN_HITS.lock() {
+            hits.get_or_insert_default().insert(target, Instant::now());
+        }
         tracing::info!(
             "hit shown on the stand-in of player {}: weapon {weapon:08X}, bone {bone:08X}, \
              health {after:?} set to the server's {}",

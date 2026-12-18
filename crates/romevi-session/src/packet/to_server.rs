@@ -91,6 +91,11 @@ pub enum ToServer {
     /// The game's player left shared entity `entity`.
     #[serde(rename = "vehicle.leave")]
     Leave { entity: u32 },
+    /// The game's player drives shared vehicle `entity` and tuned its radio to `station`
+    /// ([`crate::radio`]: a station's hash, or `OFF`). The server keeps it for the vehicle, and
+    /// the other games near tune their copies.
+    #[serde(rename = "vehicle.radio")]
+    Radio { entity: u32, station: u32 },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]
@@ -110,6 +115,12 @@ pub enum ToServer {
     /// in the order `appearances`.
     #[serde(rename = "street.appearance")]
     Appearance { entities: Vec<u32> },
+    /// Shared entity `entity`, which this game simulates, is gone from this game: the game
+    /// removed its copy, or could not make it. The server hands it to another game that shows
+    /// it, and not back to this one for a while; one of the streets' own that no other game can
+    /// take leaves the world.
+    #[serde(rename = "entity.lost")]
+    Lost { entity: u32 },
     /// An explosion that went off in this game, not by the server's order ([`blast`]).
     #[serde(rename = "blast.explosion")]
     Explosion(blast::Explosion),

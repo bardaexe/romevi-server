@@ -151,8 +151,10 @@ pub(super) fn send(
 /// Stop run `id`, or every run of group `id` (and start no more of it).
 pub(super) fn cancel(state: &mut crate::runtime::State, owner: &str, id: u64) {
     state.functions.groups.remove(&id);
+    state.rates.forget(&crate::runtime::rate::run(id));
     for (task, player) in targets(state, id) {
         state.functions.runs.remove(&task);
+        state.rates.forget(&crate::runtime::rate::run(task));
         // A run still waiting for the game never leaves.
         if !state.functions.joined.contains(&player) {
             state

@@ -4,7 +4,7 @@
 //! The `VOICE` lane: one datagram for each 40 ms frame of speech, each way, never answered and
 //! never sent again. A lost frame is a moment of silence.
 //!
-//! A game's frame is the header (lane 1, no flags, the frame's sequence, part 0 of 1) and the
+//! A game's frame is the header (lane 2, no flags, the frame's sequence, part 0 of 1) and the
 //! Opus bytes. The server hands it to each player who hears it with what the game needs to play
 //! it (the header's answer flag set, the speaker's sequence kept):
 //!

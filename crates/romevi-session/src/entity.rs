@@ -19,6 +19,7 @@
 //! player's state does; the detail travels with it in the views.
 
 use crate::Error;
+use crate::inputs::{Inputs, PackedInputs};
 
 /// Entity ids start here, so a script can tell them from player ids: a player id is always
 /// below it.
@@ -329,12 +330,23 @@ impl ObjectDetail {
     }
 }
 
-/// What views carry of an entity beside its body: a vehicle's is its seats
-/// ([`PackedEntity::seats`]), so it has none here.
+/// What the server decided of a vehicle besides its seats (protocol 20): the station its radio
+/// plays ([`crate::radio`]). A vehicle with nothing decided has [`Detail::None`], which views
+/// carry as a radio of [`crate::radio::UNKNOWN`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VehicleDetail {
+    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`; never `UNKNOWN` (that is
+    /// [`Detail::None`]).
+    pub radio: u32,
+}
+
+/// What views carry of an entity beside its body: a vehicle's seats are
+/// ([`PackedEntity::seats`]); its radio, when one was decided, is [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {
     #[default]
     None,
+    Vehicle(VehicleDetail),
     Ped(PedDetail),
     Object(ObjectDetail),
 }
@@ -344,10 +356,27 @@ impl Detail {
     pub fn fits(&self, kind: Kind) -> bool {
         matches!(
             (kind, self),
-            (Kind::Vehicle, Self::None)
+            (Kind::Vehicle, Self::None | Self::Vehicle(_))
                 | (Kind::Ped, Self::Ped(_))
                 | (Kind::Object, Self::Object(_))
         )
+    }
+
+    /// A vehicle's radio as views carry it: [`crate::radio::UNKNOWN`] when nothing was decided.
+    pub fn radio(&self) -> u32 {
+        match self {
+            Self::Vehicle(vehicle) => vehicle.radio,
+            _ => crate::radio::UNKNOWN,
+        }
+    }
+
+    /// The detail of a vehicle whose radio is `radio`: none for [`crate::radio::UNKNOWN`].
+    pub fn with_radio(radio: u32) -> Self {
+        if radio == crate::radio::UNKNOWN {
+            Self::None
+        } else {
+            Self::Vehicle(VehicleDetail { radio })
+        }
     }
 
     pub fn ped(&self) -> Option<&PedDetail> {
@@ -377,8 +406,34 @@ pub mod status {
     /// Parked: nobody in it, the engine off, at rest. Set by the game that proposed it from the
     /// streets, and kept by the game that simulates it while that holds.
     pub const PARKED: u16 = 1 << 4;
+    /// The high beams are on.
+    pub const HIGH_BEAMS: u16 = 1 << 5;
+    /// The brake lights are on.
+    pub const BRAKE_LIGHTS: u16 = 1 << 6;
+    /// The left indicator flashes; with [`INDICATOR_RIGHT`] too, the hazard lights.
+    pub const INDICATOR_LEFT: u16 = 1 << 7;
+    /// The right indicator flashes.
+    pub const INDICATOR_RIGHT: u16 = 1 << 8;
+    /// Both indicators: the hazard lights.
+    pub const HAZARD: u16 = INDICATOR_LEFT | INDICATOR_RIGHT;
+    /// The horn sounds.
+    pub const HORN: u16 = 1 << 9;
+    /// What the driver's game shows of the car (lights, siren, horn), as opposed to what the
+    /// server decides or keeps (engine, wreck, parked). The server relays these and decides
+    /// nothing by them.
+    pub const SHOWN: u16 = LIGHTS | SIREN | HIGH_BEAMS | BRAKE_LIGHTS | HAZARD | HORN;
     /// Every flag this protocol knows; others are dropped when a body is read.
-    pub const KNOWN: u16 = (1 << 5) - 1;
+    pub const KNOWN: u16 = (1 << 10) - 1;
+}
+
+/// A vehicle's doors, as bits of [`Body::doors`]: bit `n` is the game's door `n` open. The game
+/// numbers them front left 0, rear left 1, front right 2, rear right 3, the hood 4 and the boot 5
+/// (as read on one car: needs checking on others).
+pub mod door {
+    /// The doors a body carries.
+    pub const COUNT: u8 = 6;
+    /// Every door bit this protocol knows; others are dropped when a body is read.
+    pub const KNOWN: u8 = (1 << COUNT) - 1;
 }
 
 /// The farthest from the map's centre a coordinate may be.
@@ -410,6 +465,11 @@ pub struct Body {
     pub engine: f32,
     pub body: f32,
     pub flags: u16,
+    /// A vehicle's open doors ([`door`]); 0 for peds and objects.
+    pub doors: u8,
+    /// A vehicle's driver's controls ([`crate::inputs`]); all 0 for peds, objects and vehicles
+    /// no one drives.
+    pub inputs: Inputs,
 }
 
 impl Body {
@@ -422,6 +482,8 @@ impl Body {
             engine: FULL_HEALTH,
             body: FULL_HEALTH,
             flags: 0,
+            doors: 0,
+            inputs: Inputs::default(),
         }
     }
 
@@ -453,6 +515,8 @@ pub struct PackedBody {
     pub engine: i16,
     pub body: u16,
     pub flags: u16,
+    pub doors: u8,
+    pub inputs: PackedInputs,
 }
 
 /// Hundredths of a degree, wrapped into ±180°.
@@ -481,6 +545,8 @@ impl PackedBody {
             engine: body.engine.round().clamp(MIN_ENGINE_HEALTH, FULL_HEALTH) as i16,
             body: body.body.round().clamp(0.0, FULL_HEALTH) as u16,
             flags: body.flags & status::KNOWN,
+            doors: body.doors & door::KNOWN,
+            inputs: PackedInputs::pack(&body.inputs),
         })
     }
 
@@ -493,6 +559,8 @@ impl PackedBody {
             engine: f32::from(self.engine),
             body: f32::from(self.body),
             flags: self.flags & status::KNOWN,
+            doors: self.doors & door::KNOWN,
+            inputs: self.inputs.unpack(),
         };
         if body.valid() {
             Ok(body)
@@ -626,7 +694,14 @@ mod tests {
             velocity: [20.0, -3.33, 0.0],
             engine: 999.6,
             body: 512.2,
-            flags: status::ENGINE | status::LIGHTS | status::PARKED | 0x8000,
+            flags: status::ENGINE | status::LIGHTS | status::PARKED | status::HAZARD | 0x8000,
+            doors: 0b10_0101 | 0x80,
+            inputs: Inputs {
+                steering: 0.5,
+                throttle: -1.0,
+                brake: 1.0,
+                handbrake: true,
+            },
         };
         let packed = PackedBody::pack(&body).unwrap();
         let back = packed.unpack().unwrap();
@@ -634,7 +709,14 @@ mod tests {
         assert!((back.rotation[2] - 179.99).abs() < 0.01);
         assert!((back.velocity[1] + 3.33).abs() < 0.01);
         assert_eq!((back.engine, back.body), (1000.0, 512.0));
-        assert_eq!(back.flags, status::ENGINE | status::LIGHTS | status::PARKED);
+        assert_eq!(
+            back.flags,
+            status::ENGINE | status::LIGHTS | status::PARKED | status::HAZARD
+        );
+        // The front left and right doors and the boot; a door this protocol does not know goes.
+        assert_eq!(back.doors, 0b10_0101);
+        assert_eq!(back.inputs.throttle, -1.0);
+        assert!(back.inputs.handbrake && (back.inputs.steering - 0.5).abs() < 0.01);
         assert_eq!(PackedBody::pack(&back).unwrap(), packed);
         for bad in [
             Body {

@@ -95,6 +95,21 @@ params = [{ name = "fn", type = "fun(data: any)", doc = "The handler." }]
 returns = [{ type = "Task" }]
 
 [[class.method]]
+name = "SetReportLimit"
+summary = "Limits how often the run's `Server.Report` reaches the server."
+description = """
+From now on the run's reports reach `task:OnReport` at most `count` times in any `milliseconds`;
+one more is dropped before any handler hears it. Leave `count` out to lift the limit. Without a
+limit of its own a run has only the server's: 30 reports a second from one player's game, all
+runs together.
+"""
+params = [
+  { name = "count", type = "integer", optional = true, doc = "1 to 10,000 reports; nil lifts the limit." },
+  { name = "milliseconds", type = "integer", optional = true, doc = "The window, 1 to 3,600,000; needed with `count`." },
+]
+returns = [{ type = "Task" }]
+
+[[class.method]]
 name = "Send"
 summary = "Hands the running function `data`: its `Server.OnMessage` handlers get it."
 description = "As JSON, like the arguments. Nothing is sent once the run ended."
@@ -116,6 +131,20 @@ name = "OnReport"
 summary = "`fn(player, data)` gets each report of the runs, with the player it came from."
 description = "Each call runs as a thread, so it may wait."
 params = [{ name = "fn", type = "fun(player: Player, data: any)", doc = "The handler." }]
+returns = [{ type = "TaskGroup" }]
+
+[[class.method]]
+name = "SetReportLimit"
+summary = "Limits how often each player's run reports to the server."
+description = """
+From now on each player's run of the group reaches `group:OnReport` at most `count` times in any
+`milliseconds`; one more is dropped before any handler hears it. Each player counts on their own.
+Leave `count` out to lift the limit.
+"""
+params = [
+  { name = "count", type = "integer", optional = true, doc = "1 to 10,000 reports; nil lifts the limit." },
+  { name = "milliseconds", type = "integer", optional = true, doc = "The window, 1 to 3,600,000; needed with `count`." },
+]
 returns = [{ type = "TaskGroup" }]
 
 [[class.method]]

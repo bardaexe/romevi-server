@@ -290,3 +290,11 @@ pub struct LookPreview {
 pub struct Looks {
     pub looks: Vec<(u64, u64, Vec<u32>)>,
 }
+
+/// What these shared vehicles look like: `(entity, preset, parts)` (a
+/// [`crate::VehicleLook`]'s fields). An entry with preset 0 and no parts: the vehicle has no
+/// look of a resource's any more (it went, or its look was cleared).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VehicleLooks {
+    pub looks: Vec<(u32, u32, Vec<u32>)>,
+}

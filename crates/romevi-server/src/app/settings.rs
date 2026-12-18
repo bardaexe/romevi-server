@@ -5,13 +5,14 @@
 use std::time::Duration;
 
 use crate::app::Hub;
-use crate::world::buckets::DEFAULT_IDLE;
+use crate::world::buckets::{DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS};
 use crate::world::entities::{self, limits::Limits};
 use crate::world::fights;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
 use crate::world::streets::{
-    DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
+    DEFAULT_CELL_PARKED, DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PARKED,
+    DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
 };
 
 impl Hub {
@@ -91,8 +92,13 @@ impl Hub {
                 read("street_cell_vehicles", DEFAULT_CELL_VEHICLES),
                 world.traffic,
             ),
+            cell_parked: scaled(
+                read("street_cell_parked", DEFAULT_CELL_PARKED),
+                world.traffic,
+            ),
             player_peds: read("street_player_peds", DEFAULT_PLAYER_PEDS),
             player_vehicles: read("street_player_vehicles", DEFAULT_PLAYER_VEHICLES),
+            player_parked: read("street_player_parked", DEFAULT_PLAYER_PARKED),
             closed: false,
         }
     }
@@ -101,5 +107,23 @@ impl Hub {
     /// set; none (0) for ever.
     pub(crate) fn bucket_idle(&self) -> Option<Duration> {
         self.seconds("routing_bucket_idle_seconds", DEFAULT_IDLE)
+    }
+
+    /// How long a bucket's weather takes to change when a resource gives no time:
+    /// `weather_change_seconds` (0 to 600), at once when not set.
+    pub(crate) fn weather_change(&self) -> Duration {
+        let seconds = self
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| {
+                convars
+                    .get("weather_change_seconds")?
+                    .trim()
+                    .parse::<u64>()
+                    .ok()
+            })
+            .unwrap_or(0);
+        Duration::from_secs(seconds.min(MAX_WEATHER_CHANGE_SECONDS))
     }
 }

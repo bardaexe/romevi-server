@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 use super::orders::{Wanted, answer, take_become};
 use crate::game::making::{Body, step};
-use crate::game::{Game, dress, entity, native};
+use crate::game::{Game, entity, every_style, native};
 
 /// The least time between two changes of the player's ped. Four changes in 14 seconds froze
 /// and crashed the game, so changes are 8 seconds apart.
@@ -160,7 +160,7 @@ fn replace(game: &Game, own: &mut Own, wanted: Wanted) {
         Stage::Dressing(old, ped) => (old.token, Some(ped)),
     };
     if let Some(ped) = ped {
-        dress::forget(ped);
+        every_style::forget(ped);
         game.delete(ped);
     }
     tracing::info!("look: order {token} replaced by a newer one");
@@ -226,21 +226,29 @@ fn making(game: &Game, wanted: Wanted, mut body: Body) -> Stage {
         native!("SET_ENTITY_COLLISION"),
         &[value, json!(false), json!(false), json!(false)],
     );
-    dress::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
+    every_style::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
     Stage::Dressing(wanted, ped)
 }
 
 /// One frame of dressing the look's ped; once dressed, the player is moved into it.
 fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant) -> Stage {
-    let Some(dressed) = dress::take(ped) else {
-        if dress::busy(ped) {
+    let Some(dressed) = every_style::take(ped) else {
+        if every_style::busy(ped) {
             return Stage::Dressing(wanted, ped);
         }
         // Dropped without a result (the session was cleared): dressed again.
-        dress::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
+        every_style::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
         return Stage::Dressing(wanted, ped);
     };
-    if !dressed.done || !move_in(game, own, ped, now) {
+    let bare = bare(&wanted.pieces, &dressed.missing);
+    if bare {
+        tracing::warn!(
+            "look: order {}: the game took none of its {} pieces; the player is never moved into a bare body",
+            wanted.token,
+            wanted.pieces.len()
+        );
+    }
+    if !dressed.done || bare || !move_in(game, own, ped, now) {
         game.delete(ped);
         tracing::warn!(
             "look: order {} not made; the player stays as they are",
@@ -262,6 +270,12 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
     });
     answer_unless_own(wanted.token, true, dressed.missing);
     Stage::Idle
+}
+
+/// Whether a look with `pieces` that the game dressed without `missing` is a bare body: pieces
+/// were asked for and the game took none of them. A player is never moved into one.
+pub(super) fn bare(pieces: &[u32], missing: &[u32]) -> bool {
+    !pieces.is_empty() && pieces.iter().all(|piece| missing.contains(piece))
 }
 
 /// Move the player into `ped` at their ped's place; the old ped is hidden (the story character)

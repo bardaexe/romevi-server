@@ -117,7 +117,7 @@ checks them; CI runs it with `cargo deny check licenses`.
 ## Credits
 
 ROME VI uses code and data from other projects: VODKA, larp and Darner (the key prompts),
-Sprint Indoors & Hotel Fast Travel, vicehook, the ScriptHook VI NativeDB and the native name
+Sprint Indoors & Hotel Fast Travel, KeepMyHUD, vicehook, the ScriptHook VI NativeDB and the native name
 lists built on it, Servo, GStreamer, Lua and many Rust libraries. `NOTICE.md` credits each of
 them with its license; every program ships with a `THIRD-PARTY-LICENSES` file. Contributions
 are welcome: see `CONTRIBUTING.md`.

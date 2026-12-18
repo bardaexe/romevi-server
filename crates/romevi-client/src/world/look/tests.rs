@@ -152,3 +152,13 @@ fn a_preview_moves_the_same_look_and_makes_another() {
         "another order of pieces is another look"
     );
 }
+
+#[test]
+fn a_look_whose_every_piece_the_game_refused_is_a_bare_body() {
+    use super::own::bare;
+    assert!(bare(&[1, 2], &[2, 1]));
+    assert!(!bare(&[1, 2], &[2]));
+    // No pieces asked for: the model's own look, not a bare body.
+    assert!(!bare(&[], &[]));
+    assert!(!bare(&[1], &[]));
+}

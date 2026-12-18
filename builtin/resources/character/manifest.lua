@@ -8,7 +8,8 @@ description "The character screen: a face, a body and clothes of one's own"
 author 'Xeltax (XEL), adapted by ROME VI'
 version '1.0.0'
 
-scripts { 'looks.lua', 'pieces.lua', 'sheets.lua', 'config.lua', 'server.lua' }
+-- config.lua and every_style/styles.lua before pieces.lua, which reads both.
+scripts { 'looks.lua', 'every_style/styles.lua', 'config.lua', 'pieces.lua', 'sheets.lua', 'server.lua' }
 
 ui_page 'ui/index.html'
 files { 'ui/**/*' }

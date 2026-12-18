@@ -13,6 +13,8 @@ use serde_json::Value;
 
 use crate::game::entity as handle;
 
+use super::cover::{Cleared, Clearing};
+use super::ghosts::Watch;
 use super::orders::Order;
 
 /// An entity as natives take it.
@@ -29,6 +31,10 @@ pub(super) struct Proposed {
     pub(super) kind: Kind,
     pub(super) model: u64,
     pub(super) since: Instant,
+    /// A parked car.
+    pub(super) parked: bool,
+    /// For someone in a car of the same proposal: the car's reference.
+    pub(super) car: Option<u32>,
 }
 
 /// One of this game's own being deleted.
@@ -74,6 +80,13 @@ pub(super) struct Streets {
     pub(super) deleting: BTreeMap<u32, Deleting>,
     /// What two deletions did not remove: left alone.
     pub(super) stuck: BTreeSet<u32>,
+    /// This game's own waiting for a copy to stand for it before it is deleted, by pool handle
+    /// (`super::cover`).
+    pub(super) clearing: BTreeMap<u32, Clearing>,
+    /// How what waited for a copy went, for the log.
+    pub(super) cleared: Cleared,
+    /// The cars of the game's traffic that move with nobody in them (`super::ghosts`).
+    pub(super) ghosts: Watch,
     pub(super) deletions: Deletions,
     /// Street drivers this game was told to drive about, by generation.
     pub(super) driving: BTreeMap<EntityId, u32>,

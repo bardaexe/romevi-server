@@ -107,6 +107,36 @@ These are `Entity` methods: they work on every vehicle, ped, object and pickup.
 Every change a resource makes is the server's word: the simulating game takes it up, and reports
 it made before the change are dropped.
 
+## How other games show a vehicle
+
+One game drives a vehicle (see [Who made it, and who simulates it](#who-made-it-and-who-simulates-it));
+every other game near it shows a copy, which follows what that game reports:
+
+- **On wheels**, the copy is pushed by the driver's velocity, with a small correction toward where
+  the driver's car is, and left to its own wheels and suspension: it leans in corners, dips when
+  it brakes and rides over kerbs as the driver's car does. When it is too far off (12 metres at
+  rest, more the faster it goes) or has fallen under the road, it is put in place at once.
+- **Aircraft** (helicopters and planes) are flown on three axes: pushed toward the pilot's place,
+  turned toward the pilot's pitch, roll and heading, and held up against their weight. A landed
+  aircraft at its place is left alone. A running aircraft's rotors and propellers turn at full
+  speed. Put in place at once past 30 metres off.
+- **Boats** are pushed as cars are, and anchored while the driver's boat is still, so they do not
+  drift.
+- **What it shows** follows its driver: headlights and high beams, brake lights, the left and right
+  indicators and the hazard lights, the siren, the horn, and each door, the hood and the boot open
+  or shut. A parked car with nobody at the wheel shows nothing of this.
+- **The driver's controls** (steering, throttle, brake and handbrake) are copied to cars, quads and
+  motorbikes, so their wheels turn and spin as the driver's do, standing still too.
+
+None of this is a resource's to set or read: the server passes it on as the driver's game reports
+it and decides nothing by it. A resource that moves a vehicle
+([`vehicle:SetPosition`](ref:method/Entity:SetPosition) and the like) still puts it in place in
+every game.
+
+This is new and not yet tried in the game; how well each part looks needs checking there. What
+each game did is written to its `framework.log` (see
+[Debugging](debugging.md#in-a-players-game)).
+
 ## Health, engine and wrecks
 
 | Method | Returns | Meaning |
@@ -157,6 +187,36 @@ Vehicle.OnEntered(function(vehicle, player, seat)
     if seat == -1 then
         vehicle:SetLocked(true)
         print(player.Name, 'locked', vehicle)
+    end
+end)
+```
+
+## Radio
+
+Every shared vehicle has a radio station that every game near it plays, so the passengers and the
+players around hear what the driver hears. The driver tunes it with the game's own radio
+controls, and the server keeps what they chose. A resource can tune it too; the driver can tune
+it again afterwards, and the last choice wins.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetRadioStation()`](ref:method/Vehicle:GetRadioStation) | `integer\|'off'\|'server'\|nil` | The station: the hash of the game's name for it, `'off'`, `'server'` for the server's own station, or nil when nothing is known yet. |
+| [`vehicle:SetRadioStation(station)`](ref:method/Vehicle:SetRadioStation) | `boolean, reason?` | Tunes it for everyone: a station's name or hash, `'off'`, `'server'`, or nil to leave it to the games again. |
+
+The **server's own station** is a stream on the web that the owner names in server.cfg
+([`radio_station_url`](ref:setting/radio_station_url) and
+[`radio_station_name`](ref:setting/radio_station_name)). A car tuned to `'server'` turns the
+game's radio off and plays the stream instead: loudest in the car, a little softer just outside
+it, and fading out 25 m away. Each player's game fetches the stream itself, so it must be an
+`https://` address on a host name. A driver can only leave the server's station with the game's own
+controls (by tuning another station): only a resource puts a car on it.
+
+```lua
+Command.Register('serverradio', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle and player:GetSeat() == -1 then
+        vehicle:SetRadioStation('server')
     end
 end)
 ```
@@ -279,6 +339,37 @@ if parkedAt then
     vehicle:SetLifetime('forever')
 end
 ```
+
+## Looks
+
+[`vehicle:SetLook(look)`](ref:method/Vehicle:SetLook) gives a vehicle a look every game shows: a
+`preset` (one of the game's own versions of its model, such as a police or a taxi version, which
+brings its own kit) and `parts` (the game's own vehicle parts, by name or hash: paint, liveries,
+wheels, body parts). [`vehicle:GetLook()`](ref:method/Vehicle:GetLook) gives it back, and
+[`vehicle:ClearLook()`](ref:method/Vehicle:ClearLook) forgets it.
+
+- Each game fits the look on its copy of the car once it stands still with nobody in it, so a
+  car being driven changes when it stops. The preset goes on first, then the parts.
+- Only parts the game knows for that model are fitted: a part of another model, or one the game
+  does not have, is left out. Parts already on stay on: nothing is ever taken off, and
+  `ClearLook` does not undo what was fitted.
+- A player who comes near the car later is given its look too. The look goes with the car.
+- At most 256 parts, each once.
+
+```lua
+-- /dress <version> <part> <part>...: names or hashes of the game's own versions and parts.
+Command.Register('dress', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return print('Not in a vehicle') end
+    local parts = {}
+    for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end
+    print(vehicle:SetLook({ preset = tonumber(args[1]) or args[1], parts = parts }))
+end)
+```
+
+Looks are built on the server and in the game client, and **not tried in the game yet**; the
+names a preset or a part goes by depend on the game.
 
 ## Natives on shared vehicles
 

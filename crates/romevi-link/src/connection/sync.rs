@@ -18,13 +18,26 @@ const SYNC_AGAIN: Duration = Duration::from_millis(250);
 const SYNC_RETRY: Duration = Duration::from_millis(5);
 
 impl Connection {
-    /// The datagrams that arrived: answers to this game's syncs, kept until taken, and frames
-    /// of the voice lane (`Connection::voice_lane`).
-    fn receive(&mut self, now: Instant) -> Result<(), Error> {
+    /// The datagrams that arrived: answers to this game's syncs and other players' body poses,
+    /// kept until taken, and frames of the voice lane (`Connection::voice_lane`).
+    pub(super) fn receive(&mut self, now: Instant) -> Result<(), Error> {
         while let Some(bytes) = self.quic.try_recv_datagram().map_err(transport)? {
             self.arrived(&bytes, now)?;
         }
         Ok(())
+    }
+
+    /// One datagram that arrived, to its lane: the voice lane's wait for the voice worker.
+    pub(super) fn arrived(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> {
+        if datagram::voice::is_voice(bytes) {
+            self.voice.arrived(bytes.to_vec());
+            return Ok(());
+        }
+        if bytes.first() == Some(&datagram::BODY_POSE) {
+            self.body_poses.incoming(bytes, now);
+            return Ok(());
+        }
+        self.lane.incoming(bytes, now)
     }
 
     /// Send this game's player's state (`pose`, numbered `sequence`, in the world of

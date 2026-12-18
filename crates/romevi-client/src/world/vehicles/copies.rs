@@ -17,7 +17,11 @@ use crate::game::{Game, making};
 use crate::platform::telemetry::Entity;
 use crate::world::registry;
 
+use super::controls::Written;
+use super::craft::{Craft, Kept};
 use super::orders::Order;
+use super::shown::Shown;
+use super::track::Track;
 
 /// This game's copy of a shared vehicle.
 pub(super) struct Copy {
@@ -33,6 +37,23 @@ pub(super) struct Copy {
     pub(super) generation: u32,
     /// Shown as a wreck here.
     pub(super) wrecked: bool,
+    /// How it follows its driver's car, and what it shows of it.
+    pub(super) following: Following,
+}
+
+/// What a copy keeps of following its driver's car between frames.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Following {
+    /// How well it follows, for the log.
+    pub(super) track: Track,
+    /// What it shows of its driver's car (lights, doors), as last written or read.
+    pub(super) shown: Shown,
+    /// What kind of craft it is, once the game said.
+    pub(super) craft: Option<Craft>,
+    /// A boat's anchor, an aircraft's blades.
+    pub(super) kept: Kept,
+    /// How its driver's controls were last written to it.
+    pub(super) controls: Written,
 }
 
 #[derive(Default)]
@@ -59,6 +80,12 @@ pub(super) struct Vehicles {
     pub(super) released: VecDeque<(u128, Instant)>,
     /// The player changed routing bucket: what this game brought in is the old bucket's.
     pub(super) moved: bool,
+    /// The copies this game simulated that went from the game, with the generation the server
+    /// was told of (`making::lost`).
+    pub(super) lost: BTreeMap<EntityId, u32>,
+    /// What this game did with each copy's radio (`super::radio`), and when it last looked.
+    pub(super) radios: BTreeMap<EntityId, super::radio::Tuning>,
+    pub(super) radio_checked: Option<Instant>,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);
@@ -117,6 +144,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         simulating: None,
         generation: 0,
         wrecked: false,
+        following: Following::default(),
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {

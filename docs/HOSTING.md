@@ -235,6 +235,7 @@ is wanted:
 | `vehicle:IsEngineOn()`, `vehicle:SetEngineOn(on)` | Its engine |
 | `vehicle:Destroy()`, `vehicle:IsDestroyed()` | Wrecks it (no health left, engine off); resources hear `Vehicle.OnDestroyed` |
 | `vehicle:SetLocked(locked)`, `vehicle:IsLocked()` | A locked vehicle's seats are refused to anyone outside it |
+| `vehicle:SetRadioStation(station)`, `vehicle:GetRadioStation()` | The station every game near plays: a station's name or hash, `'off'`, `'server'` (the server's own), or nil |
 | `vehicle:GetOccupant(seat)` | The player or ped in that seat (`-1` the driver's, `0` to `15` the passengers'), or `nil` |
 | `player:GetVehicle()`, `player:GetSeat()` | The vehicle the player sits in (`nil` none), and the seat |
 | `player:PutInVehicle(vehicle, seat)` | Seats the player there at once (whoever had the seat is put out; no lock or distance stops it); their game does it |
@@ -635,7 +636,7 @@ set routing_bucket_idle_seconds 300
 | `entity:SetBucket(bucket)`, `entity:GetBucket()` | A vehicle's, ped's or object's |
 | `bucket:SetPopulationEnabled(on)` | Street population on (the default) or off; off, its street entities leave at once, its games' crowd and traffic are 0 and each game removes its own pedestrians and cars there (never what a resource or the server made) |
 | `bucket:SetEntityLockdown(mode)` | `'inactive'` (the default), `'relaxed'` (no car a game drives in from traffic), `'strict'` (nor its street population) |
-| `bucket:SetWeather(weather)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash (not for bucket 0) |
+| `bucket:SetWeather(weather, seconds)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `set weather_change_seconds` when left out) (not for bucket 0) |
 | `bucket:SetTime(hour, minute)`, `bucket:GetTime()` | Its time of day, which runs on as the server's clock does (not for bucket 0) |
 | `bucket:SetTimeFrozen(frozen)` | Stops or starts its clock (not for bucket 0) |
 | `bucket:Close()` | Closes it (not bucket 0); `false` when it was not open |
@@ -864,10 +865,12 @@ no other files. The console takes the same commands while the server runs, where
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
 | `set routing_bucket_idle_seconds n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
+| `set radio_station_url "https://..."`, `set radio_station_name "name"` | The server's own radio station: a stream cars tuned to it play (`vehicle:SetRadioStation('server')`); unset: none | `set` |
 | `set map_revealed on\|off` | The whole map uncovered, no fog (on); off fogs it again, visited places included | `set` |
 | `set map_idle_entry on\|off` | Keeps the game's "Explore Leonida" map entry (off: removed) | `set` |
 | `set gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`, `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`, `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages` `on\|off` | Each kind of place in every game (on); not yet active | `set` |
 | `set real_estate`, `activities`, `world_events` `on\|off` | Property for sale, the game's activities, its street events (off); not yet active | `set` |
+| `set body_poses on\|off`, `set body_pose_clips on\|off` | Other players' bodies as their games drew them (on), and the clips each body plays (off) | `set` |
 | `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
 | `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
 | `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |

@@ -89,6 +89,27 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetRadioStation"
+summary = "The station its radio plays, as the server knows it."
+description = """
+What its driver tuned, or what a resource set: a station's hash (of the name the game gives it),
+`'off'`, or `'server'` for the server's own station (`radio_station_url`). Nil when nothing is
+known yet: no driver tuned it since it was made, and no resource set it."""
+returns = [{ type = "integer|'off'|'server'|nil" }]
+
+[[class.method]]
+name = "SetRadioStation"
+summary = "Tunes its radio for everyone in it and around it."
+description = """
+Every game that shows the vehicle tunes its copy, and its driver's game too. `'server'` plays the
+server's own station (`radio_station_url`): the games of the players in the car and around it play
+the stream, the nearer the louder. `'off'` turns the radio off. Nil leaves the radio to the games
+again. The driver may tune to another station afterwards: the last word wins."""
+params = [{ name = "station", type = "string|integer|nil", doc = "A station's name or hash, `'off'`, `'server'`, or nil." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "Destroy"
 summary = "Wrecks it; it stays in the world as a wreck."
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -98,6 +119,33 @@ reasons = ["gone"]
 name = "IsDestroyed"
 summary = "Whether it is a wreck."
 returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetLook"
+summary = "Gives it a look: a version of its model and the parts fitted on it, in every game."
+description = """
+A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a
+police or a taxi version, for example); it goes on first. The parts are the game's own vehicle
+parts, by name or hash: paint, liveries, wheels, body parts. Each game fits the look on its copy
+of the vehicle when the car stands still with nobody in it, and fits only the parts the game
+knows for that model: a part of another model, or one the game does not have, is left out. A
+part already on stays on; parts are never taken off. Every game that sees the vehicle later is
+given the look too. The look goes with the vehicle.
+"""
+params = [{ name = "look", type = "VehicleLook" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetLook"
+summary = "The look a resource gave it."
+returns = [{ type = "VehicleLook?", doc = "Nil when it has none. Names come back as their hashes." }]
+
+[[class.method]]
+name = "ClearLook"
+summary = "Takes its look away: games keep what they fitted, and a new copy of it is the model's own."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
 
 [[class.method]]
 name = "GetOccupant"
@@ -178,4 +226,12 @@ fields = [
   { name = "model", type = "integer", doc = "Its 64-bit model key." },
   { name = "position", type = "Vector3", doc = "Where it is." },
   { name = "heading", type = "number", doc = "Its heading, in degrees." },
+]
+
+[[shape]]
+name = "VehicleLook"
+summary = "What `vehicle:SetLook` takes and `vehicle:GetLook` gives."
+fields = [
+  { name = "preset", type = "string|integer", optional = true, doc = "One of the game's versions of the model, by name or hash. The vehicle's own version if left out." },
+  { name = "parts", type = "(string|integer)[]", optional = true, doc = "Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once." },
 ]

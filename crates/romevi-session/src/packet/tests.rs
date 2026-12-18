@@ -172,11 +172,16 @@ fn packets_round_trip_in_both_directions() {
             seat: 0,
         },
         ToServer::Leave { entity: 1 << 20 },
+        ToServer::Radio {
+            entity: 1 << 20,
+            station: crate::radio::OFF,
+        },
         ToServer::TaskEnded {
             entity: 1 << 20,
             number: 3,
         },
         ToServer::Take { entity: 1 << 20 },
+        ToServer::Lost { entity: 1 << 20 },
         ToServer::Street {
             entities: vec![
                 Ambient {

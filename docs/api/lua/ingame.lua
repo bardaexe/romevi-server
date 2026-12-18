@@ -13,7 +13,7 @@
 ---| 'invalid' # The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
----| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
+---| 'no-account' # The player joined without a portal account, so the server keeps no money and saves no data for them.
 ---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-png' # The bytes are not a PNG picture.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
@@ -31,6 +31,35 @@
 ---@field duration? integer Milliseconds; as long as the clip lasts if left out.
 ---@field flags? integer The game's animation flags, passed as they are.
 ---@field aiFlags? integer The game's flags for the animation task, passed as they are.
+
+---What `Area.CreateBox` takes about a box.
+---@class AreaBoxOptions
+---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.
+
+---What `Area.CreatePolygon` takes about a polygon.
+---@class AreaPolygonOptions
+---@field floor? number The lowest height in it, in metres; no floor when left out.
+---@field ceiling? number The highest height in it, in metres, not below the floor; no ceiling when left out.
+
+---What `area:GetShape` gives: the kind, and the numbers of that kind.
+---@class AreaShape
+---@field kind 'sphere'|'box'|'polygon' Which shape.
+---@field center Vector3? A sphere's or a box's middle.
+---@field radius number? A sphere's radius.
+---@field size Vector3? A box's sides.
+---@field heading number? A box's heading.
+---@field corners Vector2[]? A polygon's corners.
+---@field floor number? A polygon's floor; `-math.huge` when it has none.
+---@field ceiling number? A polygon's ceiling; `math.huge` when it has none.
+
+---What `Blip.Create` takes about a blip.
+---@class BlipOptions
+---@field sprite? string|integer One of the game's blip icons: a `blip_` texture's name or its hash. The plain blip if left out.
+---@field scale? number How big it is drawn: 0.1 to 10. 1 if left out.
+---@field radius? number An area of this many metres around its place: 1 to 10000. A point if left out.
+---@field flashing? boolean It goes off and on. False if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 
 ---One `--option` of a command.
 ---@class CommandFlag
@@ -52,6 +81,14 @@
 ---@field optional? boolean
 ---@field choices? string[] The only words it takes: at most 32, each 1 to 32 letters, digits, `_` or `-`.
 ---@field help? string One line, at most 200 characters.
+
+---What `Player.OnDataChanged` hands over about one key.
+---@class DataChange
+---@field key string The key.
+---@field value any The value now; nil when it was cleared.
+---@field old any The value before; nil when there was none.
+---@field persisted boolean Whether the value now is saved for their account.
+---@field resource string The resource that changed it.
 
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
@@ -128,6 +165,18 @@
 ---@class LookResult
 ---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
 ---@field missing integer[] The pieces the game refused; the person is made without them.
+
+---What `Marker.Create` takes about a marker.
+---@class MarkerOptions
+---@field shape? string `cylinder`, `chevron` (an arrow) or `pink_cylinder`. `cylinder` if left out.
+---@field radius? number How wide, in metres from its middle: 0.25 to 100. 1 if left out.
+---@field height? number How tall, in metres: 0.25 to 100. 1 if left out.
+---@field rotation? Vector3|table Degrees about x, y and z. Upright if left out.
+---@field colour? string `red`, `green`, `blue`, `yellow` or `white`. `yellow` if left out.
+---@field alpha? number How opaque: 0 to 1. 1 if left out.
+---@field trigger? boolean False: only drawn, nobody is ever inside. True if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 
 ---One item of a menu.
 ---@class MenuItem
@@ -266,6 +315,10 @@
 ---@field flags? integer The game's own animation flags, as they are. 0 if left out.
 ---@field aiFlags? integer The game's animation task flags, as they are. 0 if left out.
 
+---What `player:SetData` takes about an entry.
+---@class PlayerDataOptions
+---@field persist? boolean Save it for their portal account, to come back when they join again. False when left out.
+
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
 ---@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
@@ -302,6 +355,11 @@
 ---@field position Vector3 Where it is.
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
+
+---What `vehicle:SetLook` takes and `vehicle:GetLook` gives.
+---@class VehicleLook
+---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
+---@field parts? (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal

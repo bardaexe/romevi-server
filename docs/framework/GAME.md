@@ -153,14 +153,49 @@ places' step):
   `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
   the opposite once when turned on; never touched while it was never off. The first two natives
   carry proposed names (the game's scripts call them together); their effect is unchecked.
+- **Name plates** (`world/plates.rs`, drawn by `pages/compose/plates.rs`): `name_plates` on (the
+  default) draws the names of the four nearest other players within 50 m over their heads. Of the
+  eight nearest, two a frame are checked with `IS_ENTITY_ON_SCREEN` and `IS_ENTITY_OCCLUDED`
+  (an answer counts for 500 ms); the point 1.1 m over the stand-in is projected with
+  `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
+  and blended over the frame under the pages. The names come from the server's list of players.
 - **Police** (`world/spawn/police.rs`, with the world's settings each second): `police` off holds
   the wanted level at 0 (`SET_MAX_WANTED_LEVEL(0)`, `CLEAR_PLAYER_WANTED_LEVEL`), as before. The
   game's own maximum is read once (`GET_MAX_WANTED_LEVEL`) before it is first forced; `police on`
   gives it back once and leaves the game's police alone: each game's own, not shared.
 
-`robberies` and `money_hud` are carried in the order but change nothing yet: the robberies are
-programs of their own, which free roam refuses, and hiding the money display needs a patch of
-the HUD that is not written.
+- **The character** (`body.rs`, every frame): `stamina` off reads
+  `_GET_STAMINA_DEPLETION_MULTIPLIER`, sets it to 0 with `_SET_STAMINA_DEPLETION_MULTIPLIER` (the
+  value it had is kept) and refills spent stamina with `_RESTORE_PED_STAMINA` (maximum from
+  `_GET_PED_MAX_STAMINA`, value from `_GET_PED_STAMINA`); on again, the kept drain is given
+  back. Focus has no switch: in free roam on a server both special ability slots (0 and 1) that
+  `IS_SPECIAL_ABILITY_ENABLED` says are on are disabled with
+  `_SPECIAL_ABILITY_SET_DISABLED(ped, slot, true)`, every frame (the owner's decision: no
+  player may slow a shared world; the shared clock keeps time at full speed besides). Kept per ped: a new ped starts as the game made it. The underscored
+  names are proposed ones; their effect needs checking in the game.
+- **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
+  cash and the bank, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
+  (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at
+  `+0x20`, by slot); one rule of each node is an "any of" condition (vtable `+0x61B0E60`) with an
+  array of conditions and its 16-bit count at `+0x10`. Hiding writes that count as 0; showing
+  writes back the game's count. Slots, rule counts, the rule and the number of conditions per
+  element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, stamina 63/3/2/11, focus
+  60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
+  game's count or 0 is ever changed. The pause map's cash and bank are not touched.
+
+`robberies` is carried in the order but changes nothing yet: the robberies are programs of their
+own, which free roam refuses.
+
+**A far teleport** (`world/spawn/trip.rs`, carried out by `travel.rs`). A teleport order to a
+place 150 m or more away goes in stages; nearer ones are one `SET_ENTITY_COORDS` as before. The
+body (the player's ped, or the car they drive) is held with `FREEZE_ENTITY_POSITION`, put 300 m
+above the higher of the two ends over the start for 1 s, then over the target, with
+`SET_FOCUS_POS_AND_VEL` and `REQUEST_COLLISION_AT_COORD` loading it. Once
+`HAS_COLLISION_LOADED_AROUND_POSITION` reads true for 0.5 s (and at least 1 s above it; at most
+15 s) it is put on the target, and once `HAS_COLLISION_LOADED_AROUND_ENTITY` reads true for 0.5 s
+(at most 5 s) it is let go and `CLEAR_FOCUS` gives the streaming back to the player. A new
+teleport, a spawn, leaving the server's world or the body disappearing ends a trip where it is.
+Each stage is logged in `teleport:` lines.
 
 **The framework's own holds.** `_SET_HELD_LOCATION_CATEGORY(category, held)` is the game's own
 way of taking a category of places off the map: a hold belongs to the thread that set it, and a
@@ -411,3 +446,30 @@ has none. The value is kept only when the game's lookup (`+0x7BA630`) names the 
 To confirm in the game: a resource's `GET_CLOSEST_VEHICLE` near a vehicle without a seat
 component (which models have none is to be found in the game) gives a result instead of ending the game, and `framework.log` says
 `GET_CLOSEST_VEHICLE is repaired` at start.
+
+## Every style on every body: the kit store and street people's outfits
+
+From ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit `1e21ca9e`, GPL-3.0), for
+the same build (its image size `0xB06D000` and its addresses of the dresser's ped lookup
+`+0x526E340` and kit store context `+0x2799490` are ours); ported in `romevi_game::every_style`.
+
+- A style's kit is in the kit store only while something holds it: the story characters' own,
+  or an outfit of a street person whose model wears it. `_GET_KIT_CATEGORY(kit)` is 0 for a kit
+  not in the store; putting such a kit on is refused.
+- Loading a model's first outfit without making the person: the model's info
+  (`+0xFB4C70`, `56 57 53 48 83 EC 20 48 8B 3D`, `fn(model) -> info`; outfit count u32 at
+  `+4`, outfits at `+8`, the outfit's hash first), the outfit's id (`+0x27946F0`,
+  `56 48 83 EC 20 48 89 CE 48 B8`, `fn(out, model, outfit hash) -> out`, a 12-byte request) and
+  the request load every outfit load ends in (`+0x7A0E80`, `56 57 48 83 EC 78 4C 89 C8 4C 8B 8C 24`,
+  `fn(out, request, owner 6, 16 zero bytes, on loaded, on failed)`, the callbacks 32-byte
+  delegates, zero for none). The request is taken when the load hands back the same 12 bytes;
+  `_RELEASE_OUTFIT_REQUEST(low, high)` gives it back, once. Loading takes a few seconds.
+- The kit store: a pointer at `+0xAB566C0` to the stores, 0x30 bytes each; store 0 has its
+  records at `+0x10` (0x58 bytes each: base kit u32 at `+4`, part count u32 at `+8`, parts at
+  `+0x10`, 184 bytes a part with four u64 at `+8`: 3D model, material set and two more), its
+  count of slot groups (u32) at `+0x18` and the groups at `+0x20` (0xD0 bytes: 16 control
+  bytes, a set high bit an empty slot, then 16 slots of 12 bytes: kit, record index, one more).
+- A part's 3D model is made for one body (`fr1`, `mr1` in its name). Writing the same model of
+  the other body into the part's first word makes the kit fit that body until it is written
+  back; the hidden head pieces only on kits made for the other body, and the grill models with
+  a material set each draws.

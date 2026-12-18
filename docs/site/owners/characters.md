@@ -16,6 +16,28 @@ female body. Done puts them into the world as that person, and everyone sees the
 The server keeps each player's look for their portal account, in `db/world.sqlite`. When they
 come back they are that person again, made before they spawn: no screen the second time.
 
+## Every style, on both bodies
+
+The screen offers every style the game has, on both bodies: the hair, beards, eyebrows and
+their colours, make-up, tattoos, piercings, grills and nails of the other body and of the
+city's people, beside the screen's own picks. A woman may wear a beard and a man make-up.
+Styles that are copies of one another are listed once.
+
+- The chips above a list sort it: **This body** (made for the body chosen), **Other body**,
+  or **All**. Random leaves out styles made for the other body.
+- Tattoos have more places (face, hands, sides and more), and a **Details** tab holds
+  piercings, grills, nails, toenails and more styles.
+- The face, the skin, the body's shape and the clothes stay each body's own.
+- A style made for the other body is fitted to the body that wears it where the game has the
+  same style for both (some hairstyles, eyebrows, lashes and the grills). Others are worn as
+  they are and may sit a little off: a hairstyle made for a woman on a man's head, for one.
+- Some styles are only worn by people of the city. The player's game loads one such person's
+  clothes first (without making the person), which can take a few seconds the first time;
+  everyone who sees the player does the same.
+
+To offer each body only the screen's own picks, set `Config.EveryStyle = false` in a copy of
+the screen (below).
+
 ## On by default
 
 The screen needs nothing in `server.cfg` and no `ensure` line: it starts first of all, before
@@ -70,9 +92,13 @@ In `config.lua` of the copy:
 
 - `Config.OnJoin`: `false` stops the screen for new players; `/character` still opens it.
 - `Config.Drop`: pieces nobody may choose, by their hash.
+- `Config.EveryStyle`: `false` offers each body only the screen's own picks, not every style of
+  the game.
 - `Config.Spot`: a fixed place where the person shown stands, instead of in front of the camera.
 - `Config.Text`: the words.
 
 The screen is XEL's character creator (by Xeltax), adapted for ROME VI, under the
-LGPL-3.0-or-later: you may change it and hand on your copy, under the same licence. Its
-`LICENSE.md` says what it asks.
+LGPL-3.0-or-later: you may change it and hand on your copy, under the same licence. Its list of
+every style (`every_style/styles.lua`) comes from ExtendedShops (by iMex6K) and is under the
+GPL: a copy you hand on with it carries that file under the GPL. Its `LICENSE.md` says what
+each asks.

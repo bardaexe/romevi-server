@@ -1,15 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! QUIC datagrams (RFC 9221) in two lanes. `MOTION` is players' state: a game's
+//! QUIC datagrams (RFC 9221) in three lanes. `MOTION` is players' state: a game's
 //! [`crate::state::Sync`] and the server's [`crate::state::View`] in answer, in up to
-//! [`MAX_PARTS`] parts. `VOICE` is speech, one datagram per frame each way ([`voice`]). Events
-//! and packets use the push stream (`Connection::listen`).
+//! [`MAX_PARTS`] parts. Players' body poses have a lane of their own, `BODY_POSE`
+//! ([`crate::body_pose::lane`]), with the same header. `VOICE` is speech, one datagram per
+//! frame each way ([`voice`]). Events and packets use the push stream (`Connection::listen`).
 //!
 //! A datagram is an 8-byte header and its payload:
 //!
 //! ```text
-//! [0]    lane        0 = MOTION, 1 = VOICE (other values are dropped)
+//! [0]    lane        0 = MOTION, 1 = BODY_POSE, 2 = VOICE (other values are dropped)
 //! [1]    flags       bit 0: an answer (server to game)
 //! [2..6] sequence    u32 little-endian, from 1, one more for each sync
 //! [6]    part
@@ -35,8 +36,10 @@ pub const HEADER: usize = 8;
 pub const MAX_DATAGRAM: usize = HEADER + CHUNK;
 /// The lane of players' state.
 pub const MOTION: u8 = 0;
+/// The lane of players' body poses ([`crate::body_pose::lane`]).
+pub const BODY_POSE: u8 = 1;
 /// The lane of speech: always one part.
-pub const VOICE: u8 = 1;
+pub const VOICE: u8 = 2;
 const RESPONSE: u8 = 1;
 
 /// The shortest and longest spacing between two syncs.
@@ -69,7 +72,7 @@ pub struct Packet<'a> {
 impl Packet<'_> {
     fn well_formed(&self) -> bool {
         let lane = match self.lane {
-            MOTION => true,
+            MOTION | BODY_POSE => true,
             VOICE => self.count == 1,
             _ => false,
         };
@@ -361,9 +364,9 @@ mod tests {
             changed[index] = value;
             changed
         };
-        // Another lane, unknown flags, sequence 0, a part past the count, too many parts.
+        // An unknown lane, unknown flags, sequence 0, a part past the count, too many parts.
         for bad in [
-            change(0, 1),
+            change(0, 2),
             change(1, 2),
             [&[0, 1, 0, 0, 0, 0, 0, 1][..], b"x"].concat(),
             change(6, 2),
@@ -555,7 +558,8 @@ mod tests {
     fn the_lane_spaces_its_syncs_by_what_it_hears() {
         let start = Instant::now();
         let mut lane = Lane::new(start);
-        assert!(lane.outgoing(1, b"sync", start).is_err());
+        assert!(lane.outgoing(BODY_POSE, b"sync", start).is_err());
+        assert!(lane.outgoing(VOICE, b"sync", start).is_err());
         assert!(lane.outgoing(MOTION, &[0; CHUNK + 1], start).is_err());
         let (first, _) = lane.outgoing(MOTION, b"sync", start).unwrap().unwrap();
         lane.sent(MOTION, first, true, start);

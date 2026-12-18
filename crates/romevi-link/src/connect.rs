@@ -6,6 +6,7 @@
 use crate::{
     Stream,
     error::{closed, transport},
+    punch::Punch,
 };
 use romevi_quic::Trust;
 use romevi_session::{CONNECT_TIMEOUT, Error, Wire};
@@ -19,12 +20,16 @@ pub fn connect(address: SocketAddr, trust: Trust) -> Result<romevi_quic::Connect
     endpoint.connect(address, trust).map_err(closed)
 }
 
-/// A connection and its control stream.
+/// A connection and its control stream; through the server's router when a `punch` is given.
 pub(crate) fn control(
     address: SocketAddr,
     trust: Trust,
+    punch: Option<&Punch>,
 ) -> Result<(romevi_quic::Connection, Wire<Stream>), Error> {
-    let quic = connect(address, trust)?;
+    let quic = match punch {
+        Some(punch) => punch.connect(address, trust)?,
+        None => connect(address, trust)?,
+    };
     let stream = quic
         .open_bi(Some(Instant::now() + CONNECT_TIMEOUT))
         .map_err(transport)?;

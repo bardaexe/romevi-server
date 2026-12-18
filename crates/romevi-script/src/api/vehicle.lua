@@ -3,8 +3,13 @@
 
 -- Vehicle (3.3): a shared vehicle, an Entity. Every game within range shows it; the game of its
 -- driver simulates it. Its helpers are in entity.lua.
-local api = ...
-local type = type
+local api, P = ...
+local type, pairs, ipairs = type, pairs, ipairs
+
+-- Car radios (romevi_session::radio): nothing known (the games' own), off (the hash of the
+-- game's name 'OFF'), the server's station, and the largest 32-bit hash.
+local RADIO_UNKNOWN, RADIO_OFF, RADIO_SERVER = 0, 125735237, 4294967295
+local LAST_HASH = 4294967295
 
 local Vehicle = api.Class('Vehicle', { var = 'vehicle', extends = 'Entity' })
 api.EntityClass(Vehicle)
@@ -68,6 +73,43 @@ Vehicle:Method('SetLocked', function(self, locked)
     return api.Answer('vehicle:SetLocked', E('vehicle:SetLocked').setLocked(found.id, locked))
 end)
 
+Vehicle:Method('GetRadioStation', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local station = E('vehicle:GetRadioStation').radio(found.id)
+    if station == nil or station == RADIO_UNKNOWN then return nil end
+    if station == RADIO_OFF then return 'off' end
+    if station == RADIO_SERVER then return 'server' end
+    return station
+end)
+
+Vehicle:Method('SetRadioStation', function(self, station)
+    local where = 'vehicle:SetRadioStation'
+    local key
+    if station == nil then
+        key = RADIO_UNKNOWN
+    elseif station == 'server' then
+        key = RADIO_SERVER
+    elseif station == 'off' then
+        key = RADIO_OFF
+    elseif type(station) == 'string' then
+        if station == '' then api.Fail('%s: argument 1 (station) must not be empty', where) end
+        key = P.hashOf(station)
+    else
+        key = api.Arg(where, 1, station, 'integer', 'station')
+        if key < -2147483648 or key > LAST_HASH then
+            api.Fail('%s: argument 1 (station) is a name or a 32-bit hash, not %d', where, key)
+        end
+        if key < 0 then key = key + 4294967296 end
+        if key == RADIO_UNKNOWN or key == RADIO_SERVER then
+            api.Fail("%s: argument 1 (station) is a station's hash, not %d", where, key)
+        end
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setRadio(found.id, key))
+end)
+
 Vehicle:Method('Destroy', function(self)
     local found = api.State(self)
     if not found then return false, 'gone' end
@@ -75,6 +117,60 @@ Vehicle:Method('Destroy', function(self)
 end)
 
 reader('IsDestroyed', 'destroyed', false)
+
+-- Looks ------------------------------------------------------------------------------------
+
+local MAX_PARTS = 256
+
+-- A version or a part: the game's name for it, or its 32-bit hash.
+local function lookHash(where, index, value, name)
+    if type(value) == 'string' then
+        if value == '' then api.Fail('%s: argument %d (%s) must not be empty', where, index, name) end
+        return P.hashOf(value)
+    end
+    value = api.Arg(where, index, value, 'integer', name)
+    if value == 0 then api.Fail('%s: argument %d (%s) must not be 0', where, index, name) end
+    return value & 0xFFFFFFFF
+end
+
+Vehicle:Method('SetLook', function(self, look)
+    local where = 'vehicle:SetLook'
+    api.Arg(where, 1, look, 'table', 'look')
+    for key in pairs(look) do
+        if key ~= 'preset' and key ~= 'parts' then api.Unknown('A vehicle look option', key, { 'preset', 'parts' }) end
+    end
+    local preset = look.preset ~= nil and lookHash(where, 1, look.preset, 'preset') or 0
+    local parts, seen = {}, {}
+    for i, part in ipairs(api.Arg(where, 1, look.parts, 'table?', 'parts') or {}) do
+        local hash = lookHash(where, 1, part, 'parts')
+        if not seen[hash] then
+            seen[hash] = true
+            parts[#parts + 1] = hash
+        end
+        if i > MAX_PARTS then api.Fail('%s: a look has at most %d parts', where, MAX_PARTS) end
+    end
+    if preset == 0 and #parts == 0 then
+        api.Fail('%s: a look needs a preset or a part (ClearLook takes a look away)', where)
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setLook(found.id, preset, parts))
+end)
+
+Vehicle:Method('GetLook', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local preset, parts = E('vehicle:GetLook').look(found.id)
+    if preset == nil then return nil end
+    return { preset = preset, parts = parts }
+end)
+
+Vehicle:Method('ClearLook', function(self)
+    local where = 'vehicle:ClearLook'
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setLook(found.id, 0, {}))
+end)
 
 Vehicle:Method('GetOccupant', function(self, seat)
     seat = seatArg('vehicle:GetOccupant', 1, seat)

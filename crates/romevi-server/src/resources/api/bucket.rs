@@ -6,6 +6,7 @@
 //! and follows the server's time and weather; it cannot be deleted.
 
 use std::sync::Weak;
+use std::time::Duration;
 
 use romevi_script::mlua::{self, Lua, Table};
 use romevi_session::PlayerId;
@@ -85,11 +86,16 @@ fn sky(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
     primitives.set(
         "bucketSetWeather",
-        lua.create_function(move |_, (number, weather): (u32, u32)| {
-            server(&hub)?
-                .set_bucket_weather(number, weather)
-                .map_err(mlua::Error::runtime)
-        })?,
+        lua.create_function(
+            move |_, (number, weather, seconds): (u32, u32, Option<f64>)| {
+                let over = seconds
+                    .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+                    .map(Duration::from_secs_f64);
+                server(&hub)?
+                    .set_bucket_weather(number, weather, over)
+                    .map_err(mlua::Error::runtime)
+            },
+        )?,
     )?;
     let hub = world.clone();
     primitives.set(

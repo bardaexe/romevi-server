@@ -45,7 +45,7 @@ means change it in `server.cfg` and restart the server.
 
 | Command | What it does | Console |
 | --- | --- | --- |
-| [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live |
+| [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console, in `status` and on your server's page in the portal (to you only), up to 64 characters | live |
 | [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required, except on a development server | restart |
 | [`set development_mode on`](ref:setting/development_mode) | A development server on this PC for testing: no license key, not listed, and bots may join. See [Testing with bots](testing-with-bots.md) | restart |
 | [`add_blocked_name word`](ref:command/add_blocked_name) | A word player names may not contain, besides the built-in ones. One line per word | restart |
@@ -57,7 +57,8 @@ add_blocked_name admin
 add_blocked_name moderator
 ```
 
-`sv_hostname` does **not** change what players see. The name in the server list, the
+`sv_hostname` does **not** change what players see: the portal shows it to you alone, beside
+the running server. The name in the server list, the
 description, tags, country, logo and banner are set on the portal, on your server's page.
 Older lines for them (`sv_description`, `sv_tags`, `sv_region`, `sv_icon`, `sv_banner`,
 `sets`) are skipped with a note.
@@ -89,6 +90,55 @@ A `server.cfg` from before still starts: with no `endpoint_add_udp` line, the ad
 `server.cfg: endpoint_add_tcp is now endpoint_add_udp: listening on UDP 0.0.0.0:46060; rename the line, and make sure UDP port 46060 is open`.
 With both lines, `endpoint_add_udp` wins; a different `endpoint_add_tcp` address is ignored,
 with a warning. Rename the line to `endpoint_add_udp` and the warning goes.
+
+## Reach
+
+How players get in when your router forwards no port. Both are read at start.
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`set sv_upnp on\|off`](ref:setting/sv_upnp) | Ask your router to forward the server's port (UPnP). `off` when not set | restart |
+| [`set sv_stun "host:port ..."`](ref:setting/sv_stun) | The STUN servers that tell the server its address outside your router. Two public ones when not set | restart |
+
+```cfg
+endpoint_add_udp "0.0.0.0:46060"
+set sv_upnp on
+```
+
+**Your home network.** Launchers on the same PC or the same home network find the server by
+themselves: they ask on UDP ports 46070 to 46077 (the server answers on the first one free, so
+several servers can run on one PC), and the server answers only questions from home addresses
+(`127.x`, `10.x`, `172.16-31.x`, `192.168.x`, link-local). The answer names the server's port
+and key; a player's game still checks the key when it joins. Your system firewall must let UDP
+46070 in for players on other PCs of your network (the firewall's prompt on the server's first
+start covers it when you allow the program).
+
+**UPnP.** With `sv_upnp on` the server asks your router to forward its UDP port, for an hour at a
+time, renewed while it runs and taken back when it stops. When another PC already has that port,
+the next few are tried; the server list uses the port the router gave. The log says
+`the router forwards UDP port 46060 at 203.0.113.7 to this server (UPnP)`, or why not
+(`no router answered (UPnP may be off on it)`): then forward the port by hand. A forward that
+was already there (made by hand) is used and left in place. UPnP is off unless you turn it on:
+a server never opens your router by itself.
+
+**No forwarded port at all (hole punching).** Most home routers let a datagram in only from an
+address the PC inside sent to first. Every 20 seconds the server asks two STUN servers, one
+after the other, where your router puts it outside (`stun.cloudflare.com` and
+`stun.l.google.com` unless `sv_stun` names others); that also keeps your router's way open.
+When both see the same port, your router keeps one port for every address, and the server tells
+the portal: the server list then shows your server even though the portal cannot get in
+itself. When a player joins it from the list, their launcher asks the portal to introduce them:
+the portal tells your server where the player's game is, your server sends it a small datagram
+from its own port so your router lets the player in, and the player's game connects. The log
+says `outside at 203.0.113.7:46060: players from the server list get through the router`.
+
+A router (or a mobile network) that shows another port to each address cannot be punched
+through: the log says `the router shows this server at another port to each address`, and the
+server is listed only when the portal reaches it directly, so forward the port or turn on UPnP.
+Your server learns a player's address only when that player joins it.
+
+`reach` on the console shows how the server is reached now, for example
+`home network on UDP 46070 · UPnP off · outside 203.0.113.7:46060 (punchable)`.
 
 ## Players
 
@@ -126,9 +176,11 @@ How many pedestrians and cars fill the streets, and how the shared streets are s
 | [`set population_crowd n`](ref:setting/population_crowd) | Pedestrians, 0 to 1.5. 1 is the game's own density | 1 | live |
 | [`set population_traffic n`](ref:setting/population_traffic) | Traffic, 0 to 1.5 | 1 | live |
 | [`set street_cell_peds n`](ref:setting/street_cell_peds) | Shared pedestrians a 128 m square of the map may hold, 0 to 64 | 12 | live |
-| [`set street_cell_vehicles n`](ref:setting/street_cell_vehicles) | Shared cars a square may hold, 0 to 64 | 8 | live |
+| [`set street_cell_vehicles n`](ref:setting/street_cell_vehicles) | Shared cars that drive a square may hold, 0 to 64 | 8 | live |
+| [`set street_cell_parked n`](ref:setting/street_cell_parked) | Shared parked cars a square may hold, apart from the traffic, 0 to 64 | 16 | live |
 | [`set street_player_peds n`](ref:setting/street_player_peds) | Shared pedestrians one player's game may simulate, 0 to 256 | 48 | live |
-| [`set street_player_vehicles n`](ref:setting/street_player_vehicles) | Shared cars one player's game may simulate, 0 to 256 | 32 | live |
+| [`set street_player_vehicles n`](ref:setting/street_player_vehicles) | Shared cars that drive one player's game may simulate, 0 to 256 | 32 | live |
+| [`set street_player_parked n`](ref:setting/street_player_parked) | Shared parked cars one player's game may simulate, 0 to 256 | 64 | live |
 
 ```cfg
 # Quieter streets: half the pedestrians, 60% of the traffic.
@@ -143,10 +195,18 @@ within a few seconds.
 games make them, at your densities, and the server shares them, so two players standing
 together see one crowd, not two. Moving cars, parked cars and everyone sitting in a car are
 shared. The cell limits are scaled by `population_crowd` and `population_traffic`. People in a
-car count with the car, not against the pedestrian limits. Setting **both** cell limits to 0
-turns sharing off: each game's streets are its own again, whatever a resource does to a routing
-bucket. The server holds at most 2048 street entities in all, half of the world's 4096, so
-resources keep room.
+car count with the car, not against the pedestrian limits. Parked cars have limits of their own,
+so a car park does not crowd the traffic out of a square, nor the traffic a car park. Setting
+**both** `street_cell_peds` and `street_cell_vehicles` to 0 turns sharing off, parked cars too:
+each game's streets are its own again, whatever a resource does to a routing bucket. The server
+holds at most 2048 street entities in all, half of the world's 4096, so resources keep room.
+
+A player's game keeps its own pedestrians and cars in a square another game fills until that
+game's copies have arrived (10 seconds at most), so a street does not empty while they come. A
+car that moves with nobody in it, the game's traffic before it got its driver, is never shared,
+and one that still drives itself close to the player after 6 seconds is removed. When a game
+loses a pedestrian or car it simulates (the game removed it), another player's game near it takes
+it over, never straight back to the game that lost it.
 
 A routing bucket a resource turned the population off in has empty streets either way: its
 players' games make no pedestrians or traffic and remove what their own streets had made, and
@@ -212,6 +272,8 @@ nothing happens there; a resource can still build its own shop in it.
 | [`set real_estate on\|off`](ref:setting/real_estate) | Property for sale | off | live |
 | [`set activities on\|off`](ref:setting/activities) | The game's activities: gym, golf, races, shooting range and the like | off | live |
 | [`set world_events on\|off`](ref:setting/world_events) | The game's random street events | off | live |
+| [`set body_poses on\|off`](ref:setting/body_poses) | Other players' bodies as their own games drew them | on | live |
+| [`set body_pose_clips on\|off`](ref:setting/body_pose_clips) | With them, the clips each body plays | off | live |
 
 ```cfg
 # The whole map, no gun shops, no cash machines.
@@ -259,6 +321,32 @@ they carry, how their car looks. Until then, apart from the icons above, every p
 does in the game today, whatever its switch says. `real_estate` stays off by default even then:
 buying a home needs the server to keep who owns which house, which is a feature of its own.
 
+## Other players' bodies
+
+With `body_poses on` (the default) each player's game reads how its player's body is posed (the
+arms, the legs, the spine, the head: the bones the game's animation moves) and sends it to your
+server about twenty times a second while another player is within 300 metres. The server passes
+each pose on to the games near that player: the four nearest within 40 metres with every view,
+the next ten within 60 metres every other view, the next twenty within 150 metres every third,
+and no one farther. Each game shows it on that player's stand-in, a moment behind as it shows
+where the player is, so a player who aims, waves, leans or sits looks the same to everyone.
+
+A pose takes at most about a kilobyte. Your console's `status` counts them as `body_poses`.
+With many players close together this is the largest part of what your server sends; turn it
+off and each stand-in animates itself from how its player moves, as before.
+
+```cfg
+set body_poses off
+```
+
+`body_pose_clips on` also sends the clips each body plays (an emote, a dance, a phone call) and
+plays them on the stand-ins at the same point. It is off by default: a clip played on a stand-in
+can hold its walk back for a moment, so try it on your server before you leave it on.
+
+A game shows a pose only on a stand-in whose body is built like the player's own (the same
+model), and never during the moment a hit is shown on it: the flinch is the game's. Its log
+(`framework.log`) says what it does in `body poses:` lines.
+
 ## Game systems
 
 Parts of the game every player has, each a switch like the places'. Defaults keep the game as
@@ -279,7 +367,9 @@ your switch for that player.
 | [`set police_incidents on\|off`](ref:setting/police_incidents) | The game is told to start none of its own police incidents, investigations or police that appear on their own | on | live |
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
-| [`set money_hud on\|off`](ref:setting/money_hud) | The game's own cash and bank display. Not yet active | on | live |
+| [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
+| [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
+| [`set name_plates on\|off`](ref:setting/name_plates) | Other players' names over their heads: the four nearest within 50 m that the player can see. Off: no names | on | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
@@ -304,7 +394,19 @@ set phone_app_realestate off
 
 A change on the console reaches every game within a few seconds. Each game writes what it did to
 its log (`framework.log`) in `systems:` lines, such as
-`systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`.
+`systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`,
+`systems: stamina unlimited, its bar hidden; focus off on a server, its bar hidden` or
+`systems: hud: cash hidden (money_hud off)`.
+
+**Focus is always off.** Focus, the ability that slows the world around a player, never works
+on a server: in a shared world no player may slow time for the others. There is no switch for
+it, and a resource cannot give it to a player. Its bar never shows.
+
+**The HUD.** `money_hud` and `stamina` off take their part off the game's own HUD in each
+player's game, within a second of the change and again whenever the game makes its HUD
+anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
+map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
+and says so in its log (`systems: hud: bank not reached yet: ...`).
 
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
@@ -315,10 +417,9 @@ resource. `police_incidents` is a separate switch: it is about the game's own po
 streets, not about a player's wanted level. Each game is told on its own, so with the streets
 shared, what one game's police do is not shared with the others either way.
 
-**Not yet active.** `robberies` and `money_hud` are read and sent to every game, and a resource
-can set them for one player, but they change nothing in the game yet: the game's robberies cannot
-run on a server yet, and hiding the game's money display takes a change that is still to come.
-Your server.cfg can carry them already; it will not need to change when they become active.
+**Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
+one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
+yet. Your server.cfg can carry it already; it will not need to change when it becomes active.
 
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as
@@ -349,6 +450,7 @@ set hit_rewind_ms 250
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
+| [`set weather_change_seconds n`](ref:setting/weather_change_seconds) | How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 (at once) to 600 s. Meanwhile the players see both weathers, the new one more and more | 0 | live |
 | [`set resource_entity_limit n`](ref:setting/resource_entity_limit) | Vehicles, peds and objects one resource may have at once, 0 to 4096 | 1024 | live |
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
 | [`set interaction_limit n`](ref:setting/interaction_limit) | Interactions (prompts of the game's own that resources put in the world) the server holds at once, 0 to 65536 | 2048 | live |
@@ -358,6 +460,26 @@ set hit_rewind_ms 250
 set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
+
+### The server's radio station
+
+A server can have its own radio station: a stream on the web that cars tuned to it play
+instead of the game's radio, for everyone in them and around them. Resources put a car on it
+([`vehicle:SetRadioStation('server')`](ref:method/Vehicle:SetRadioStation)).
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set radio_station_url "https://..."`](ref:setting/radio_station_url) | The station's stream. Unset or not an `https://` address on a host name: no station on the air | unset | live |
+| [`set radio_station_name "name"`](ref:setting/radio_station_name) | The station's name, up to 64 characters | unset | live |
+
+```cfg
+set radio_station_url "https://radio.example.com/live.ogg"
+set radio_station_name "Night Drive"
+```
+
+Each player's game fetches the stream itself, so it must be reachable from the internet and in
+a format the game's pages play: an Ogg or MP3 stream over HTTPS is the safe choice. A change on the console
+reaches every game within a few seconds. Only stream what you have the right to stream.
 
 A vehicle is abandoned when nobody sits in it and no player is within 300 m. The server holds
 at most 4096 entities in all, and keeps no vehicle across a restart: saving cars is a

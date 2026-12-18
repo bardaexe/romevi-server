@@ -118,6 +118,15 @@ On Linux with `ufw`: `sudo ufw allow 46060/udp`.
 
 The port is yours to choose.
 
+**No access to your router?** Three things help without port forwarding
+([Reach](server-cfg.md#reach) has the details):
+
+- Players on your own PC or home network always find the server in their launcher, under
+  **On this network**.
+- `set sv_upnp on` asks your router to forward the port by itself (UPnP), if the router allows it.
+- Even with no port forwarded, most home routers let players in from the server list: the
+  portal introduces their game and your server, and your server sends first (hole punching).
+
 ## 5. Start the server
 
 On Windows, double-click `romevi-server.exe`, or run it from PowerShell:
@@ -193,7 +202,8 @@ and your online saves are the same as when you join it from the list.
 
 **What players see is set on the portal, not in server.cfg.** Open your server on the portal
 to set its name in the list, description, tags, country, extra details (such as a Discord
-invite), logo and banner. `sv_hostname` only names the server for you, on the console.
+invite), logo and banner. `sv_hostname` only names the server for you: on the console, and on your server's page in the
+portal, where only you see it.
 
 The number of player slots is capped by your portal plan. If `sv_maxclients` asks for more
 than the plan allows, the plan wins.

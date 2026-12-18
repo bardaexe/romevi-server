@@ -1,0 +1,170 @@
+[[class]]
+name = "Blip"
+kind = "class"
+sides = ["server"]
+summary = "A mark on the players' map and radar: at a place, over an area, or following a player or an entity."
+description = """
+The server keeps every blip and gives each game the ones its player should see: everyone, or
+the players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an
+entity is seen only in its target's bucket; it moves with its target in each game, and a game
+far from the target is told where it is about once a second. It goes when what it follows
+leaves or is deleted.
+
+The plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons
+instead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and
+on. The game's blips take one colour each: there is no colour of one's own. Nothing about a blip
+travels from a game to the server.
+
+A blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It
+goes when its resource stops. A server has at most 1,024 blips and a resource 256.
+"""
+see = ["ref:shape/BlipOptions", "ref:class/Marker"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Blip`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Create"
+summary = "A new blip at a place, or following a player or an entity."
+description = """
+Raises when the server or the resource is at its blip limit, when what it should follow is gone,
+or when an option is not what it should be.
+"""
+params = [
+  { name = "target", type = "Vector3|Vector4|Vehicle|Ped|Object|Player|table", doc = "A place, or what it follows." },
+  { name = "options", type = "BlipOptions", optional = true },
+]
+returns = [{ type = "Blip" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's blip with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Blip?", doc = "Nil when there is none, or it is gone." }]
+
+[[class.function]]
+name = "All"
+summary = "Every blip of this resource, by id."
+returns = [{ type = "Blip[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.method]]
+name = "Exists"
+summary = "Whether the server still has it."
+description = "A blip goes with what it follows, when it is deleted, and when its resource stops."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetTarget"
+summary = "What it is on: its place (a `Vector3`), or the player or entity it follows."
+returns = [{ type = "Vector3|Vehicle|Ped|Object|Player" }]
+
+[[class.method]]
+name = "SetTarget"
+summary = "Puts it at a place, or makes it follow a player or an entity."
+description = "Raises when what it should follow is gone."
+params = [{ name = "target", type = "Vector3|Vector4|Vehicle|Ped|Object|Player|table" }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetPosition"
+summary = "Where it is now: for one that follows, where its target is."
+returns = [{ type = "Vector3?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetPosition"
+summary = "Moves it to a place; one that followed something stops following."
+params = [{ name = "position", type = "Vector3|Vector4|table" }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetSprite"
+summary = "The hash of its icon."
+returns = [{ type = "integer?", doc = "Nil for the plain blip, or when it is gone." }]
+
+[[class.method]]
+name = "SetSprite"
+summary = "Draws one of the game's blip icons instead, or the plain blip again."
+params = [{ name = "sprite", type = "string|integer", optional = true, doc = "A `blip_` texture's name or its hash. Nil: the plain blip." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetScale"
+summary = "How big it is drawn."
+returns = [{ type = "number?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetScale"
+summary = "Changes how big it is drawn."
+params = [{ name = "scale", type = "number", doc = "0.1 to 10; 1 is the game's own size." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetRadius"
+summary = "An area's radius, in metres."
+returns = [{ type = "number?", doc = "Nil for a blip that is not an area, or one that is gone." }]
+
+[[class.method]]
+name = "SetRadius"
+summary = "Changes an area's radius."
+description = "Raises for a blip made without a radius: only an area has one."
+params = [{ name = "radius", type = "number", doc = "1 to 10000 metres." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "IsFlashing"
+summary = "Whether it goes off and on."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetFlashing"
+summary = "Makes it go off and on, or stay."
+params = [{ name = "flashing", type = "boolean" }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetVisibleTo"
+summary = "The players who see it, when only some do."
+returns = [{ type = "Player[]?", doc = "Nil when everyone may see it." }]
+
+[[class.method]]
+name = "SetVisibleTo"
+summary = "Shows it only to these players, or to everyone again."
+params = [{ name = "players", type = "Player|Player[]", optional = true, doc = "Nil: everyone." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetBucket"
+summary = "The routing bucket it is shown in, when only one."
+returns = [{ type = "integer?", doc = "Nil when it is shown in every bucket." }]
+
+[[class.method]]
+name = "SetBucket"
+summary = "Shows it only to players in one routing bucket, or in every bucket again."
+description = "A blip that follows a player or an entity is shown only in their bucket in any case."
+params = [{ name = "bucket", type = "Bucket|integer", optional = true, doc = "Nil: every bucket." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "Delete"
+summary = "Takes it away from every game."
+returns = [{ type = "boolean", doc = "False when it was gone already." }]
+
+[[shape]]
+name = "BlipOptions"
+summary = "What `Blip.Create` takes about a blip."
+fields = [
+  { name = "sprite", type = "string|integer", optional = true, doc = "One of the game's blip icons: a `blip_` texture's name or its hash. The plain blip if left out." },
+  { name = "scale", type = "number", optional = true, doc = "How big it is drawn: 0.1 to 10. 1 if left out." },
+  { name = "radius", type = "number", optional = true, doc = "An area of this many metres around its place: 1 to 10000. A point if left out." },
+  { name = "flashing", type = "boolean", optional = true, doc = "It goes off and on. False if left out." },
+  { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "Only players in this routing bucket see it. Every bucket if left out." },
+]

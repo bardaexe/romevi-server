@@ -1,0 +1,168 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Each order's name on the wire, and [`Order::name`].
+
+use super::Order;
+
+/// [`Order::World`]'s name.
+pub const WORLD: &str = "world";
+/// [`Order::Features`]'s name.
+pub const FEATURES: &str = "features";
+/// [`Order::Spawn`]'s name.
+pub const SPAWN: &str = "spawn";
+/// [`Order::SpawnTaken`]'s name.
+pub const SPAWN_TAKEN: &str = "spawnTaken";
+/// [`Order::Teleport`]'s name.
+pub const TELEPORT: &str = "teleport";
+/// [`Order::GiveWeapon`]'s name.
+pub const GIVE_WEAPON: &str = "giveWeapon";
+/// [`Order::Armour`]'s name.
+pub const ARMOUR: &str = "armour";
+/// [`Order::Damage`]'s name.
+pub const DAMAGE: &str = "damage";
+/// [`Order::Refused`]'s name.
+pub const REFUSED: &str = "refused";
+/// [`Order::Explosion`]'s name.
+pub const EXPLOSION: &str = "explosion";
+/// [`Order::Projectile`]'s name.
+pub const PROJECTILE: &str = "projectile";
+/// [`Order::Fire`]'s name.
+pub const FIRE: &str = "fire";
+/// [`Order::BlastRefused`]'s name.
+pub const BLAST_REFUSED: &str = "blastRefused";
+/// [`Order::Proposal`]'s name.
+pub const PROPOSAL: &str = "proposal";
+/// [`Order::Seat`]'s name.
+pub const SEAT: &str = "seat";
+/// [`Order::SeatOrder`]'s name.
+pub const SEAT_ORDER: &str = "seatOrder";
+/// [`Order::Relationships`]'s name.
+pub const RELATIONSHIPS: &str = "relationships";
+/// [`Order::Pickup`]'s name.
+pub const PICKUP: &str = "pickup";
+/// [`Order::Streets`]'s name.
+pub const STREETS: &str = "streets";
+/// [`Order::StreetAnswer`]'s name.
+pub const STREET_ANSWER: &str = "streetAnswer";
+/// [`Order::Appearances`]'s name.
+pub const APPEARANCES: &str = "appearances";
+/// [`Order::FlightRecord`]'s name.
+pub const FLIGHT_RECORD: &str = "flightRecord";
+/// [`Order::Phone`]'s name.
+pub const PHONE: &str = "phone";
+/// [`Order::PhonePicture`]'s name.
+pub const PHONE_PICTURE: &str = "phonePicture";
+/// [`Order::Look`]'s name.
+pub const LOOK: &str = "look";
+/// [`Order::LookPreview`]'s name.
+pub const LOOK_PREVIEW: &str = "lookPreview";
+/// [`Order::Looks`]'s name.
+pub const LOOKS: &str = "looks";
+/// [`Order::BlipPut`]'s name.
+pub const BLIP_PUT: &str = "blipPut";
+/// [`Order::BlipMove`]'s name.
+pub const BLIP_MOVE: &str = "blipMove";
+/// [`Order::BlipDrop`]'s name.
+pub const BLIP_DROP: &str = "blipDrop";
+/// [`Order::MarkerPut`]'s name.
+pub const MARKER_PUT: &str = "markerPut";
+/// [`Order::MarkerDrop`]'s name.
+pub const MARKER_DROP: &str = "markerDrop";
+/// [`Order::MarksClear`]'s name.
+pub const MARKS_CLEAR: &str = "marksClear";
+/// [`Order::VehicleLooks`]'s name.
+pub const VEHICLE_LOOKS: &str = "vehicleLooks";
+
+/// [`Order::Animation`]'s name.
+pub const ANIMATION: &str = "animation";
+/// [`Order::InteriorSet`]'s name.
+pub const INTERIOR_SET: &str = "interiorSet";
+/// [`Order::Station`]'s name.
+pub const STATION: &str = "station";
+
+/// Every order's name, in the order of [`Order`]'s variants.
+pub const NAMES: [&str; 37] = [
+    WORLD,
+    FEATURES,
+    SPAWN,
+    SPAWN_TAKEN,
+    TELEPORT,
+    GIVE_WEAPON,
+    ARMOUR,
+    DAMAGE,
+    REFUSED,
+    EXPLOSION,
+    PROJECTILE,
+    FIRE,
+    BLAST_REFUSED,
+    PROPOSAL,
+    SEAT,
+    SEAT_ORDER,
+    RELATIONSHIPS,
+    PICKUP,
+    STREETS,
+    STREET_ANSWER,
+    APPEARANCES,
+    FLIGHT_RECORD,
+    PHONE,
+    PHONE_PICTURE,
+    LOOK,
+    LOOK_PREVIEW,
+    LOOKS,
+    BLIP_PUT,
+    BLIP_MOVE,
+    BLIP_DROP,
+    MARKER_PUT,
+    MARKER_DROP,
+    MARKS_CLEAR,
+    VEHICLE_LOOKS,
+    ANIMATION,
+    INTERIOR_SET,
+    STATION,
+];
+
+impl Order {
+    /// The order's name, as the wire names it.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::World(_) => WORLD,
+            Self::Features(_) => FEATURES,
+            Self::Spawn(_) => SPAWN,
+            Self::SpawnTaken(_) => SPAWN_TAKEN,
+            Self::Teleport(_) => TELEPORT,
+            Self::GiveWeapon(_) => GIVE_WEAPON,
+            Self::Armour(_) => ARMOUR,
+            Self::Damage(_) => DAMAGE,
+            Self::Refused(_) => REFUSED,
+            Self::Explosion(_) => EXPLOSION,
+            Self::Projectile(_) => PROJECTILE,
+            Self::Fire(_) => FIRE,
+            Self::BlastRefused(_) => BLAST_REFUSED,
+            Self::Proposal(_) => PROPOSAL,
+            Self::Seat(_) => SEAT,
+            Self::SeatOrder(_) => SEAT_ORDER,
+            Self::Relationships(_) => RELATIONSHIPS,
+            Self::Pickup(_) => PICKUP,
+            Self::Streets(_) => STREETS,
+            Self::StreetAnswer(_) => STREET_ANSWER,
+            Self::Appearances(_) => APPEARANCES,
+            Self::FlightRecord(_) => FLIGHT_RECORD,
+            Self::Phone(_) => PHONE,
+            Self::PhonePicture(_) => PHONE_PICTURE,
+            Self::Look(_) => LOOK,
+            Self::LookPreview(_) => LOOK_PREVIEW,
+            Self::Looks(_) => LOOKS,
+            Self::BlipPut(_) => BLIP_PUT,
+            Self::BlipMove(_) => BLIP_MOVE,
+            Self::BlipDrop(_) => BLIP_DROP,
+            Self::MarkerPut(_) => MARKER_PUT,
+            Self::MarkerDrop(_) => MARKER_DROP,
+            Self::MarksClear(_) => MARKS_CLEAR,
+            Self::VehicleLooks(_) => VEHICLE_LOOKS,
+            Self::Animation(_) => ANIMATION,
+            Self::InteriorSet(_) => INTERIOR_SET,
+            Self::Station(_) => STATION,
+        }
+    }
+}

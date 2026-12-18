@@ -22,6 +22,9 @@ pub(crate) struct WorldSent {
     pub(crate) with: Option<(world::Settings, world::features::Features, (u32, u64))>,
     /// Something changed that the read above does not see: send it again.
     pub(crate) stale: bool,
+    /// The server's radio station it last sent (`Order::Station`): sent again only when the
+    /// owner changes it.
+    pub(crate) station: Option<romevi_session::radio::Station>,
 }
 
 impl Hub {
@@ -88,6 +91,10 @@ impl Hub {
         if let Some(groups) = self.world(|world| world.relations.order()) {
             write_orders(wire, [groups])?;
         }
+        // One write each: every order fits a packet, all of them may not.
+        for looks in self.world(|world| world.vehicle_looks.everyone()) {
+            write_orders(wire, [looks])?;
+        }
         let mut world = WorldSent::default();
         loop {
             self.push_world(wire, id, &mut world)?;
@@ -122,6 +129,11 @@ impl Hub {
         id: PlayerId,
         sent: &mut WorldSent,
     ) -> Result<(), Error> {
+        let station = self.radio_station();
+        if sent.station.as_ref() != Some(&station) {
+            write_orders(wire, [Order::Station(station.clone())])?;
+            sent.station = Some(station);
+        }
         let settings = self.world_settings();
         let features = self.features_for(id);
         let (place, stamp) = self.place_of(id);
@@ -137,11 +149,9 @@ impl Hub {
             let orders = [world.order_in(settings, &place, wall), features.order(wall)];
             write_orders(wire, orders)?;
         }
-        *sent = WorldSent {
-            at: Some(Instant::now()),
-            with: Some(now),
-            stale: false,
-        };
+        sent.at = Some(Instant::now());
+        sent.with = Some(now);
+        sent.stale = false;
         Ok(())
     }
 }

@@ -209,7 +209,7 @@ impl Nui {
             pages
                 .values()
                 .any(|shown| !shown.held && !shown.page.index.sites.is_empty())
-        })
+        }) || self.builtins_want_network()
     }
 
     /// One run of the host (number `run`): start it, show the pages, carry the words both ways

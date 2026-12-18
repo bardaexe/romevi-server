@@ -56,14 +56,34 @@ Nui:Function('SetFocus', function(player, focus, cursor)
     return done
 end)
 
-local function callbackName(name)
-    api.Arg('Nui.OnCallback', 1, name, 'string', 'name')
+local function callbackName(name, where)
+    where = where or 'Nui.OnCallback'
+    api.Arg(where, 1, name, 'string', 'name')
     if #name < 1 or #name > 64 or not name:match('^[%w_%-%.:/]+$') then
-        api.Fail("Nui.OnCallback: '%s' cannot be a callback's name: 1 to 64 letters, digits, "
-            .. '`_`, `-`, `.`, `:` or `/`', name)
+        api.Fail("%s: '%s' cannot be a callback's name: 1 to 64 letters, digits, "
+            .. '`_`, `-`, `.`, `:` or `/`', where, name)
     end
     return name
 end
+
+-- A callback's limit: `count` nil lifts it, else 1 to MAX_CALLS in 1 to MAX_WINDOW milliseconds.
+local MAX_CALLS, MAX_WINDOW = 10000, 3600000
+
+Nui:Function('SetCallbackLimit', function(name, count, ms)
+    local where = 'Nui.SetCallbackLimit'
+    api.Arg(where, 1, name, 'string', 'name')
+    count = api.Arg(where, 2, count, 'integer?', 'count')
+    if count ~= nil then
+        ms = api.Arg(where, 3, ms, 'integer', 'milliseconds')
+        if count < 1 or count > MAX_CALLS then
+            api.Fail('%s: argument 2 (count) must be 1 to %d, not %d', where, MAX_CALLS, count)
+        end
+        if ms < 1 or ms > MAX_WINDOW then
+            api.Fail('%s: argument 3 (milliseconds) must be 1 to %d, not %d', where, MAX_WINDOW, ms)
+        end
+    end
+    P.nuiLimit(callbackName(name, where), count, ms)
+end)
 
 -- Rust fires 'Nui.OnCallback <name>' with (resource, player id, data, reply) for the resource
 -- whose page called; `reply(ok, json)` answers the page once.

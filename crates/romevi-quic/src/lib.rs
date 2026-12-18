@@ -15,6 +15,9 @@
 //! - Unreliable datagrams (RFC 9221) beside the streams; close codes ([`Close`]); the reason a
 //!   connection ended ([`Reason`]).
 //! - `ROMEVI_KEYLOGFILE` writes TLS secrets for Wireshark ([`keylog`]).
+//! - Datagrams beside QUIC on the same socket: STUN's question of which address a router gives
+//!   the socket outside ([`Endpoint::outside`]), and knocks that open a router's way back
+//!   ([`Endpoint::knock`], [`stun`]).
 //! - [`MemoryNetwork`] replaces the socket in tests with one that drops, reorders, duplicates and
 //!   delays.
 
@@ -25,6 +28,7 @@ mod identity;
 pub mod keylog;
 mod link;
 mod stream;
+pub mod stun;
 mod trust;
 
 pub use bytes::Bytes;

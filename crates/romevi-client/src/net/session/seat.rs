@@ -7,7 +7,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use romevi_link::Connection;
+use romevi_link::{Connection, Introducer, Punch};
 use romevi_session::PLAYER_ROLE;
 
 use crate::platform::launcher::{self, Joined, Link, Request};
@@ -59,13 +59,23 @@ impl Seat {
                 return Err(Entry::Trust(message));
             }
         };
-        match Connection::join_with_launcher(
+        let punch = joined.punch.map(|with| {
+            Arc::new(Punch::new(
+                with.stun,
+                Box::new(ThroughLauncher {
+                    link: self.link.clone(),
+                    counter: self.counter.clone(),
+                }),
+            ))
+        });
+        match Connection::join_through(
             self.address,
             trust,
             &joined.name,
             "",
             joined.ticket.as_deref(),
             joined.lease.as_deref(),
+            punch,
         ) {
             Ok(connection) => {
                 let before = std::mem::replace(&mut self.lease, joined.lease);
@@ -96,5 +106,32 @@ impl Seat {
         if let Some(lease) = lease {
             let _ = self.link.request(self.next(), &Request::Leave { lease });
         }
+    }
+}
+
+/// The portal as a punch's introducer, reached through the launcher: it gives the portal the
+/// game's address outside, and the portal has the server knock on it.
+struct ThroughLauncher {
+    link: Link,
+    counter: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl Introducer for ThroughLauncher {
+    fn introduce(&self, outside: SocketAddr) -> Result<(), romevi_session::Error> {
+        let number = self.counter.fetch_add(1, Ordering::AcqRel) + 1;
+        self.link
+            .request(
+                number,
+                &Request::Punch {
+                    outside: outside.to_string(),
+                },
+            )
+            .map(|_| ())
+            .map_err(|error| {
+                tracing::warn!("the launcher could not ask the server to let the game in: {error}");
+                romevi_session::Error::Io(std::io::Error::other(
+                    "the launcher could not ask the server to let the game in",
+                ))
+            })
     }
 }

@@ -40,7 +40,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
     free_roam(image, verified, owner, session);
     // SAFETY: as above.
-    unsafe { crate::world::tick(image, view.in_world) };
+    unsafe { crate::world::tick(image, &view, reading.as_ref()) };
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);
     crate::world::systems::tick(&game, view.in_world);
@@ -53,7 +53,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let me = view.me;
     // The shared entities near this player: vehicles (copies, what this game simulates,
     // seats), then peds (which sit in the vehicles' copies) and objects.
-    let entities = &view.entities;
     // The game's own population, read from its pools.
     let population = crate::game::census::tick(&game, view.in_world, reading.as_ref());
     // The streets first: what this game's population gave is adopted before copies are made.
@@ -61,14 +60,14 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         &game,
         me,
         view.in_world,
-        entities,
+        &view.entities,
         reading.as_ref(),
         population.as_ref(),
     );
-    crate::world::vehicles::tick(&game, me, view.in_world, entities, reading.as_ref());
-    crate::world::peds::tick(&game, me, view.in_world, entities);
-    crate::world::objects::tick(&game, me, view.in_world, entities, reading.as_ref());
-    // The other players near this one, as stand-ins.
+    crate::world::vehicles::tick(&game, me, view.in_world, &view.entities, reading.as_ref());
+    crate::world::peds::tick(&game, me, view.in_world, &view.entities);
+    crate::world::objects::tick(&game, me, view.in_world, &view.entities, reading.as_ref());
+    // The other players near this one as stand-ins, their bodies as their games drew them, names.
     let shown = settings::guests() && view.in_world;
     crate::world::others::tick(
         &game,
@@ -81,6 +80,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
             now: Instant::now(),
         },
     );
+    crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
+    crate::world::plates::tick(&game, shown, reading.as_ref(), &view.others);
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.
     crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());

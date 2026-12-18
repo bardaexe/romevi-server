@@ -39,7 +39,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, UDP address, server key, open connections, players, resources, voice, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
+| `status` | Name, UDP address, how it is reached, server key, open connections, players, resources, voice, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
@@ -52,6 +52,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable; put one back to its default |
 | `verbosity [level] [topic]` | How much the log shows |
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
+| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router ([Reach](server-cfg.md#reach)) |
 | `clear`, `quit` | Clear the screen; stop the server |
 
 The console and `server.cfg` share one list of commands, so a command has the same name in
@@ -103,6 +104,7 @@ romevi › status
 | --- | --- |
 | `players` | Sent: each view's header and the other players in it (where they are, how they move, their vehicle and weapon). Received: each game's own state, 20 times a second |
 | `entities` | The shared vehicles, peds and objects in the views |
+| `body_poses` | Players' body poses: received, each game's own; sent, the others' passed on ([`body_poses`](ref:setting/body_poses)) |
 | `pushes` | The server's orders to games, resources' events and the pages' messages |
 | `session` | Joining, taking a seat back after a lost connection, and the games' requests with their answers |
 | `files` | Resources' pages and files as games download them |

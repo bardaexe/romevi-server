@@ -60,6 +60,8 @@ What to know:
 
 - A look's pieces belong to its model: a head of one body does not go on the other. A piece
   the model does not have is refused and listed in `missing`; the rest is made.
+- Styles (hair, beards, brows, make-up, tattoos, piercings, grills, nails) of the other body
+  and of the city's people go on any model: see [Every style on every body](#every-style-on-every-body).
 - A whole person needs the pieces of a face (head, eyes, teeth, upper and lower body) and
   clothes. A look with only a hat is a person with only a hat.
 - Two changes are at least 8 seconds apart in a player's game. A newer look replaces one not
@@ -69,6 +71,23 @@ What to know:
 - A player without a portal account keeps their look for this visit only.
 - The console's [`look_clear`](ref:command/look_clear) removes kept looks, for one player on
   the server or all. The players affected are the story character at their next join.
+
+## Every style on every body
+
+The game keeps many styles only while a person of the city who wears them is around, and makes
+each style's 3D model for one body. ROME VI's games handle both for every look, whichever
+resource made it:
+
+- A piece of a look that only people of the city wear is brought in first: the game loads one
+  such person's clothes without making the person, then puts the look on. That can take a few
+  seconds the first time; a look waits at most ten seconds for it, then is made with what is
+  there, and what did not come is in `missing`.
+- On the two bodies of the character screen (`0xF696E2E66386F821`, `0xF78BB15D0A04C78B`) and on
+  the two story characters, a style made for the other body is fitted to the body that wears
+  it where the game has the same style for both: some hairstyles, eyebrows, lashes, the grills.
+  Others are worn as they are and may sit a little off.
+- The game keeps one fit of a style at a time: while a person of one body wears a style fitted
+  for them, a person of the other body wearing the same style at the same time sees it as made.
 
 ## A screen before the spawn
 
@@ -104,8 +123,11 @@ ROME VI. It runs first of all, unless the owner sets
 [`set character_creator off`](ref:setting/character_creator) in `server.cfg`.
 
 - A player who joins without a look is held and sees the screen: the face, skin, hair, beard,
-  make-up, the body's shape, tattoos and clothes, for a male or female body. Done makes them
-  that person and lets their spawn go.
+  make-up, the body's shape, tattoos, piercings, grills, nails and clothes, for a male or
+  female body. Done makes them that person and lets their spawn go.
+- It offers every style of the game on both bodies, the other body's and the city's people's
+  beside its own picks (`Config.EveryStyle`; the face, skin, shape and clothes stay each
+  body's own).
 - A player with a look is not held and sees nothing.
 - An admin opens the screen for a player with `/character <id>`.
 - Its scripts use only the methods on this page, an [in-game function](in-game-functions.md)
@@ -114,8 +136,9 @@ ROME VI. It runs first of all, unless the owner sets
 
 To change it, the owner writes it out: `romevi-server export-resource character` puts it in
 `resources/character`. A resource of that name, in the resources folder or from the portal,
-runs in place of the built-in one. Its code is under the LGPL-3.0-or-later (its `LICENSE.md`
-says what that asks of a changed copy you hand on).
+runs in place of the built-in one. Its code is under the LGPL-3.0-or-later, and its list of
+every style (`every_style/styles.lua`, from ExtendedShops by iMex6K) under the GPL (its
+`LICENSE.md` says what each asks of a changed copy you hand on).
 
 Your own game mode needs nothing for it: its spawn waits until the player is done. A resource
 that makes players' looks itself (a job's uniform, a game mode with teams) calls

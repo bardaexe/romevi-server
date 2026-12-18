@@ -663,6 +663,69 @@ src/entities/spawn/vehicles.rs: 0xBF80000000000000
 src/entities/spawn/vehicles.rs: const MINUS_ONE_AT_1C: u64 = 0xFFFF_FFFF_0000_0000
 src/entities/spawn/vehicles.rs: const CREATE_FLAGS: u64 = 0x10100
 src/entities/spawn/vehicles.rs: const MINUS_ONE_FLOAT_AT_54: u64 = 0xBF80_0000_0000_0000
+src/every_style/fit.rs: 0x1A49A1C5BB7DA0A2
+src/every_style/fit.rs: 0xF1F972A2338A2A96
+src/every_style/fit.rs: 0x9B29D574E588E437
+src/every_style/fit.rs: 0x2767914AD41EAA07
+src/every_style/fit.rs: 0xDB74B93326BEAF3F
+src/every_style/fit.rs: 0x6EB9DCFFA44D73E3
+src/every_style/fit.rs: 0xD2288F458AC8C7E2
+src/every_style/fit.rs: 0x010BEF701CBAF3B7
+src/every_style/fit.rs: 0xD2288F458AC8C7E2
+src/every_style/fit.rs: 0xD2288F458AC8C7E2
+src/every_style/fit.rs: 0x13B3A5B916AC7F30
+src/every_style/fit.rs: 0x8DC90D4805245ED9
+src/every_style/fit.rs: const MOST_DEPTH: usize = 4
+src/every_style/fit.rs: const MOST_PARTS: usize = 16
+src/every_style/fit.rs: const FEMALE_GRILL: u64 = 0x9B29_D574_E588_E437
+src/every_style/fit.rs: const MALE_GRILL: u64 = 0x2767_914A_D41E_AA07
+src/every_style/kits.rs: 0xF696E2E66386F821
+src/every_style/kits.rs: 0xF78BB15D0A04C78B
+src/every_style/kits.rs: 0xFBF1DAE41545B75D
+src/every_style/kits.rs: 0x6B13B6B43F959856
+src/every_style/kits.rs: const KIT_MODELS: &str = include_str!("data/kit_models.txt")
+src/every_style/kits.rs: const RIG_PAIRS: &str = include_str!("data/rig_pairs.txt")
+src/every_style/kits.rs: const COMMENT: char = '#'
+src/every_style/outfits.rs: 0xFB4C70
+src/every_style/outfits.rs: 0x27946F0
+src/every_style/outfits.rs: 0x7A0E80
+src/every_style/outfits.rs: const MODEL_INFO: Code = Code { name: "a model's outfits", rva: 0xFB_4C70, bytes: "56 57 53 48 83 EC 20 48 8B 3D", }
+src/every_style/outfits.rs: const OUTFIT_ID: Code = Code { name: "an outfit's id", rva: 0x279_46F0, bytes: "56 48 83 EC 20 48 89 CE 48 B8", }
+src/every_style/outfits.rs: const REQUEST_LOAD: Code = Code { name: "an outfit request's load", rva: 0x7A_0E80, bytes: "56 57 48 83 EC 78 4C 89 C8 4C 8B 8C 24", }
+src/every_style/outfits.rs: const OWNER: u8 = 6
+src/every_style/outfits.rs: const INFO_OUTFIT_COUNT: u64 = 4
+src/every_style/outfits.rs: const INFO_OUTFITS: u64 = 8
+src/every_style/outfits.rs: const DELEGATE_BYTES: usize = 32
+src/every_style/outfits.rs: const ZERO_BYTES: usize = 16
+src/every_style/store.rs: 0xAB566C0
+src/every_style/store.rs: 0x10
+src/every_style/store.rs: 0x18
+src/every_style/store.rs: 0x20
+src/every_style/store.rs: 0xD0
+src/every_style/store.rs: 0x10
+src/every_style/store.rs: 0x80
+src/every_style/store.rs: 0x58
+src/every_style/store.rs: 0x10
+src/every_style/store.rs: const KIT_STORES: u64 = 0xAB5_66C0
+src/every_style/store.rs: const STORE_RECORDS: u64 = 0x10
+src/every_style/store.rs: const STORE_GROUPS: u64 = 0x18
+src/every_style/store.rs: const STORE_CONTROL: u64 = 0x20
+src/every_style/store.rs: const GROUP_BYTES: usize = 0xD0
+src/every_style/store.rs: const GROUP_SLOTS: usize = 16
+src/every_style/store.rs: const SLOTS_START: usize = 0x10
+src/every_style/store.rs: const SLOT_BYTES: usize = 12
+src/every_style/store.rs: const SLOT_INDEX: usize = 4
+src/every_style/store.rs: const EMPTY: u8 = 0x80
+src/every_style/store.rs: const MOST_GROUPS: u32 = 1 << 20
+src/every_style/store.rs: const MOST_READ: usize = 1 << 20
+src/every_style/store.rs: const RECORD_BYTES: u64 = 0x58
+src/every_style/store.rs: const RECORD_BASE: u64 = 4
+src/every_style/store.rs: const RECORD_COUNT: u64 = 8
+src/every_style/store.rs: const RECORD_PARTS: u64 = 0x10
+src/every_style/store.rs: const PART_BYTES: u64 = 184
+src/every_style/store.rs: const PART_WORDS: u64 = 8
+src/every_style/store.rs: const WORDS_BYTES: usize = 32
+src/every_style/store.rs: const MOST_PARTS: u32 = 16
 src/guards/code.rs: 0xFF
 src/guards/code.rs: 0x25
 src/guards/code.rs: 0x7F
@@ -1980,6 +2043,32 @@ src/guards/world.rs: 0x75
 src/guards/world.rs: 0x31
 src/guards/world.rs: 0xC0
 src/guards/world.rs: 0xC3
+src/guards/world.rs: 0x9B2AF4
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x4E
+src/guards/world.rs: 0x18
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xC9
+src/guards/world.rs: 0x74
+src/guards/world.rs: 0x0A
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x01
+src/guards/world.rs: 0xBA
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0x10
+src/guards/world.rs: 0x21B9C40
+src/guards/world.rs: 0x0F
+src/guards/world.rs: 0x0B
+src/guards/world.rs: 0x74
+src/guards/world.rs: 0x49
+src/guards/world.rs: 0xB8
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x39
+src/guards/world.rs: 0x00
+src/guards/world.rs: 0x74
 src/guards/world.rs: const LINK_AT: usize = 0x81_2884
 src/guards/world.rs: const LINK_GONE: usize = 0x81_299C
 src/guards/world.rs: const MODEL_FLAGS_AT: usize = 0x62_568F
@@ -1996,6 +2085,10 @@ src/guards/world.rs: const HELD_AT: usize = 0x518_D310
 src/guards/world.rs: const LIST_AT: usize = 0x519_FF3C
 src/guards/world.rs: const LIST_EMPTY: usize = 0x51A_0168
 src/guards/world.rs: const BLIP_AT: usize = 0x548_F2D0
+src/guards/world.rs: const FLIP_AT: usize = 0x9B_2AF4
+src/guards/world.rs: const FLIP_CALL_AT: usize = FLIP_AT + FLIP_BYTES.len()
+src/guards/world.rs: const STOP_AT: usize = 0x21B_9C40
+src/guards/world.rs: const FLIP_LOAD_LEN: usize = 12
 src/hooks/decode.rs: const NONE: Entity = Entity { address: 0, kind: None, }
 src/hooks/handlers.rs: 0x28
 src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }
@@ -2217,6 +2310,31 @@ src/hooks/starts.rs: 0x00
 src/hooks/starts.rs: 0x00
 src/hooks/starts.rs: const SITE: u64 = 0x3DD_F4AB
 src/hooks/starts.rs: const WORKER: u64 = 0x3DD_F4F0
+src/hud.rs: 0x78AEED0
+src/hud.rs: 0x61B0E60
+src/hud.rs: 0x20
+src/hud.rs: 0x8
+src/hud.rs: 0xC
+src/hud.rs: 0x10
+src/hud.rs: 0x18
+src/hud.rs: 0x0
+src/hud.rs: 0x8
+src/hud.rs: 0x8
+src/hud.rs: 0x10
+src/hud.rs: const MANAGER: u64 = 0x78A_EED0
+src/hud.rs: const ANY_OF_VTABLE: u64 = 0x61B_0E60
+src/hud.rs: const MANAGER_NODES: u64 = 0x20
+src/hud.rs: const POINTER: u64 = 8
+src/hud.rs: const KIND: u64 = 0x8
+src/hud.rs: const SLOT: u64 = 0xC
+src/hud.rs: const RULES: u64 = 0x10
+src/hud.rs: const RULE_COUNT: u64 = 0x18
+src/hud.rs: const VISIBILITY: u32 = 8
+src/hud.rs: const KIND: u64 = 0x0
+src/hud.rs: const CONDITION: u64 = 0x8
+src/hud.rs: const ANY_OF: u32 = 4
+src/hud.rs: const ARRAY: u64 = 0x8
+src/hud.rs: const COUNT: u64 = 0x10
 src/image/guard.rs: 0xC0000005
 src/image/guard.rs: 0xC0000006
 src/image/guard.rs: 0xC000001D
@@ -3084,6 +3202,139 @@ src/phone/text.rs: const OURS_MOST: usize = 256
 src/phone/text.rs: const OURS_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
 src/phone/text.rs: const VTABLE_SLOTS: usize = 6
 src/phone/text.rs: const WORDS_SLOT: usize = 1
+src/pose/bones.rs: const STEPS_TO_KNOW: usize = 60
+src/pose/bones.rs: const BASE_BONES: usize = 4
+src/pose/bones.rs: const MOST_WATCHED: usize = 64
+src/pose/clips.rs: 0x6677CD8
+src/pose/clips.rs: 0x668BB88
+src/pose/clips.rs: 0x4FBAE10
+src/pose/clips.rs: 0x633D070
+src/pose/clips.rs: 0xD8
+src/pose/clips.rs: 0x1D8
+src/pose/clips.rs: 0x7D8
+src/pose/clips.rs: 0x38
+src/pose/clips.rs: 0x40
+src/pose/clips.rs: 0x98
+src/pose/clips.rs: 0x18
+src/pose/clips.rs: 0x538
+src/pose/clips.rs: 0x78
+src/pose/clips.rs: 0xD0
+src/pose/clips.rs: 0x30
+src/pose/clips.rs: 0x38
+src/pose/clips.rs: 0x3C
+src/pose/clips.rs: 0x40
+src/pose/clips.rs: 0x58
+src/pose/clips.rs: const EVALUATE: u64 = 0x4FB_AE10
+src/pose/clips.rs: const NETWORK: u64 = 0x633_D070
+src/pose/clips.rs: const MOST: usize = 3
+src/pose/clips.rs: const GONE: Duration = Duration::from_millis(250)
+src/pose/clips.rs: const DRIVE_WINDOW: Duration = Duration::from_millis(501)
+src/pose/clips.rs: const MOST_RECORDS: usize = 256
+src/pose/clips.rs: const LONGEST: f32 = 3600.0
+src/pose/clips.rs: const INSTANCE_NETWORK: u64 = 0x38
+src/pose/clips.rs: const INSTANCE_RECORD: u64 = 0x40
+src/pose/clips.rs: const NETWORK_COMPONENT: u64 = 0x98
+src/pose/clips.rs: const COMPONENT_MAIN: u64 = 0x18
+src/pose/clips.rs: const COMPONENT_MORE: u64 = 0x538
+src/pose/clips.rs: const HOLDER_NETWORK: u64 = 0x78
+src/pose/clips.rs: const HOLDER_SECOND: u64 = 0xD0
+src/pose/clips.rs: const RECORD_LENGTH: u64 = 0x30
+src/pose/clips.rs: const DEFINITION_KEY: u64 = 0x58
+src/pose/clips.rs: const DICTIONARY_SHIFT: u32 = 32
+src/pose/hooks.rs: 0x48B3530
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x54
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x53
+src/pose/hooks.rs: 0x48
+src/pose/hooks.rs: 0x81
+src/pose/hooks.rs: 0xEC
+src/pose/hooks.rs: 0xC8
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x4DA5740
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x41
+src/pose/hooks.rs: 0x54
+src/pose/hooks.rs: 0x56
+src/pose/hooks.rs: 0x57
+src/pose/hooks.rs: 0x55
+src/pose/hooks.rs: 0x53
+src/pose/hooks.rs: 0x48
+src/pose/hooks.rs: 0x81
+src/pose/hooks.rs: 0xEC
+src/pose/hooks.rs: 0x28
+src/pose/hooks.rs: 0x01
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x00
+src/pose/hooks.rs: 0x28
+src/pose/hooks.rs: 0x40
+src/pose/hooks.rs: 0x48
+src/pose/hooks.rs: 0x40
+src/pose/hooks.rs: 0x20
+src/pose/hooks.rs: const DRIVERS: u64 = 0x48B_3530
+src/pose/hooks.rs: const COMPOSE: u64 = 0x4DA_5740
+src/pose/hooks.rs: const JOB_FRAME: u64 = 0x28
+src/pose/hooks.rs: const JOB_CREATURE: u64 = 0x40
+src/pose/hooks.rs: const JOB_MAP: u64 = 0x48
+src/pose/hooks.rs: const CREATURE_SKELETON: u64 = 0x40
+src/pose/hooks.rs: const MAP_START: u64 = 0x20
+src/pose/math.rs: const UNIT_RANGE: std::ops::Range<f32> = 0.8..1.2
+src/pose/math.rs: const SHORTEST_BLEND: f32 = 0.001
+src/pose/sample.rs: const SHIFTED: f32 = 0.005
+src/pose/sample.rs: const MOTION_KEPT: f32 = 0.9
+src/pose/sample.rs: const MOST_HOPS: usize = 64
+src/pose/sample.rs: const ROOT_TURNS: usize = 4
+src/pose/sample.rs: const ROOT_PLACES: usize = 2
+src/pose/sample.rs: const MOST_PLACES: usize = 6
+src/pose/skeleton.rs: 0x4E258A0
+src/pose/skeleton.rs: 0x56
+src/pose/skeleton.rs: 0x48
+src/pose/skeleton.rs: 0x83
+src/pose/skeleton.rs: 0xEC
+src/pose/skeleton.rs: 0x20
+src/pose/skeleton.rs: 0x48
+src/pose/skeleton.rs: 0x89
+src/pose/skeleton.rs: 0xCE
+src/pose/skeleton.rs: 0x1D0
+src/pose/skeleton.rs: 0x1D8
+src/pose/skeleton.rs: 0x18
+src/pose/skeleton.rs: 0x40
+src/pose/skeleton.rs: 0x8000
+src/pose/skeleton.rs: 0x811C9DC5
+src/pose/skeleton.rs: 0x01000193
+src/pose/skeleton.rs: const SKELETON_OF: u64 = 0x4E2_58A0
+src/pose/skeleton.rs: const SHARED_AT: u64 = 0x1D0
+src/pose/skeleton.rs: const COUNT_AT: u64 = 0x1D8
+src/pose/skeleton.rs: const MODEL_AT: u64 = 0x18
+src/pose/skeleton.rs: const MODEL_PARENTS_AT: u64 = 0x40
+src/pose/skeleton.rs: const MAX_BONES: usize = 4096
+src/pose/skeleton.rs: const BONE_BYTES: usize = 48
+src/pose/skeleton.rs: const MAP_ENTRY: u64 = 12
+src/pose/skeleton.rs: const SLOT_UNIT: u64 = 4
+src/pose/skeleton.rs: const NO_ROOM: u16 = 0x8000
+src/pose/skeleton.rs: const UNSET: u32 = u32::MAX
+src/pose/skeleton.rs: const PRINT_START: u32 = 0x811C_9DC5
+src/pose/skeleton.rs: const PRINT_PRIME: u32 = 0x0100_0193
+src/pose/target.rs: const HOLD_POSES: u8 = 12
+src/pose/target.rs: const BASE_REACH: f32 = 1.6
+src/pose/target.rs: const BASE_PLACES: usize = 2
+src/pose/target.rs: const PLACE_SHARE: f32 = 0.15
+src/pose/target.rs: const PLACE_SLACK: f32 = 0.005
 src/probe.rs: 0x4460FB0
 src/probe.rs: 0x4461180
 src/probe.rs: 0x56
@@ -3356,3 +3607,148 @@ src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
 src/ui/notice.rs: const MOST_TEXT: usize = 200
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
+src/vehicle_input/sites.rs: 0x04EC2D10
+src/vehicle_input/sites.rs: 0x89
+src/vehicle_input/sites.rs: 0xC8
+src/vehicle_input/sites.rs: 0x25
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3E
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3D
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x04
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x75
+src/vehicle_input/sites.rs: 0x3A
+src/vehicle_input/sites.rs: 0x81
+src/vehicle_input/sites.rs: 0xE1
+src/vehicle_input/sites.rs: 0x054943E0
+src/vehicle_input/sites.rs: 0x56
+src/vehicle_input/sites.rs: 0x57
+src/vehicle_input/sites.rs: 0x53
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x30
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x89
+src/vehicle_input/sites.rs: 0xCF
+src/vehicle_input/sites.rs: 0x8B
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0x1C
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0xBE
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x04EC2D60
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x8D
+src/vehicle_input/sites.rs: 0x54
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x20
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0xB8
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0xDC
+src/vehicle_input/sites.rs: 0x04EC2F00
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x8D
+src/vehicle_input/sites.rs: 0x54
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x20
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0xB8
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3C
+src/vehicle_input/sites.rs: 0x04FCF9D0
+src/vehicle_input/sites.rs: 0x56
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x30
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x8D
+src/vehicle_input/sites.rs: 0x74
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x49
+src/vehicle_input/sites.rs: 0xB8
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x01631990
+src/vehicle_input/sites.rs: 0x56
+src/vehicle_input/sites.rs: 0x57
+src/vehicle_input/sites.rs: 0x48
+src/vehicle_input/sites.rs: 0x83
+src/vehicle_input/sites.rs: 0xEC
+src/vehicle_input/sites.rs: 0x58
+src/vehicle_input/sites.rs: 0xC5
+src/vehicle_input/sites.rs: 0xF8
+src/vehicle_input/sites.rs: 0x29
+src/vehicle_input/sites.rs: 0x74
+src/vehicle_input/sites.rs: 0x24
+src/vehicle_input/sites.rs: 0x40
+src/vehicle_input/sites.rs: 0xC4
+src/vehicle_input/sites.rs: 0xC1
+src/vehicle_input/sites.rs: 0x78
+src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x20
+src/vehicle_input/sites.rs: 0x30
+src/vehicle_input/sites.rs: 0x9C
+src/vehicle_input/sites.rs: 0x003E0000
+src/vehicle_input/sites.rs: 0x00040000
+src/vehicle_input/sites.rs: 0xFA
+src/vehicle_input/sites.rs: 0x1DC
+src/vehicle_input/sites.rs: 0x5C
+src/vehicle_input/sites.rs: 0x60
+src/vehicle_input/sites.rs: 0x18
+src/vehicle_input/sites.rs: 0x20000
+src/vehicle_input/sites.rs: 0x74D5E091
+src/vehicle_input/sites.rs: 0xEA0151DC
+src/vehicle_input/sites.rs: 0x0E83633C
+src/vehicle_input/sites.rs: 0x281E61A5
+src/vehicle_input/sites.rs: const COMPONENT_OF: Site = ( 0x04EC_2D10, [ 0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x04, 0x00, 0x75, 0x3A, 0x81, 0xE1, ], )
+src/vehicle_input/sites.rs: const STEERING: Site = ( 0x0549_43E0, [ 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x89, 0xCF, 0x8B, 0x49, 0x1C, 0x48, 0xBE, 0x00, ], )
+src/vehicle_input/sites.rs: const THROTTLE: Site = ( 0x04EC_2D60, [ 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x54, 0x24, 0x20, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, 0xDC, ], )
+src/vehicle_input/sites.rs: const BRAKE: Site = ( 0x04EC_2F00, [ 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x54, 0x24, 0x20, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x3C, ], )
+src/vehicle_input/sites.rs: const HANDBRAKE: Site = ( 0x04FC_F9D0, [ 0x56, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x74, 0x24, 0x28, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, ], )
+src/vehicle_input/sites.rs: const STORE: Site = ( 0x0163_1990, [ 0x56, 0x57, 0x48, 0x83, 0xEC, 0x58, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x40, 0xC4, 0xC1, 0x78, 0x28, ], )
+src/vehicle_input/sites.rs: const MODEL_INFO: u64 = 0x20
+src/vehicle_input/sites.rs: const TYPE: u64 = 0x30
+src/vehicle_input/sites.rs: const VEHICLE: u8 = 2
+src/vehicle_input/sites.rs: const ID: u64 = 0x9C
+src/vehicle_input/sites.rs: const ID_KIND_MASK: u32 = 0x003E_0000
+src/vehicle_input/sites.rs: const ID_VEHICLE: u32 = 0x0004_0000
+src/vehicle_input/sites.rs: const CLASS: u64 = 0xFA
+src/vehicle_input/sites.rs: const MODEL_TYPE: u64 = 0x1DC
+src/vehicle_input/sites.rs: const WAITING_COUNT: u64 = 0x5C
+src/vehicle_input/sites.rs: const WAITING: u64 = 0x60
+src/vehicle_input/sites.rs: const WAITING_SIZE: usize = 0x18
+src/vehicle_input/sites.rs: const VALUE_AT: usize = 8
+src/vehicle_input/sites.rs: const TYPE_AT: usize = 12
+src/vehicle_input/sites.rs: const FLAGS_AT: usize = 16
+src/vehicle_input/sites.rs: const MOST_WAITING: u32 = 64
+src/vehicle_input/sites.rs: const FORCED: u32 = 0x2_0000
+src/vehicle_input/sites.rs: const STEERING_KEY: u32 = 0x74D5_E091
+src/vehicle_input/sites.rs: const THROTTLE_KEY: u32 = 0xEA01_51DC
+src/vehicle_input/sites.rs: const BRAKE_KEY: u32 = 0x0E83_633C
+src/vehicle_input/sites.rs: const HANDBRAKE_KEY: u32 = 0x281E_61A5
+src/vehicle_input/sites.rs: const BIKE_TYPE: u8 = 7
+src/vehicle_input/sites.rs: const ROAD_CLASS_MOST: u8 = 6

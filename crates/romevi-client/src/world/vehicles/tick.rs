@@ -18,8 +18,10 @@ use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
-use super::body::{place, record, state, take_up, wreck};
-use super::copies::{Copy, VEHICLES, Vehicles, guid, publish};
+use super::body::{record, state, take_up, wreck};
+use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
+use super::follow::follow;
+use super::lights;
 use super::orders::KEPT;
 use super::orders::Order;
 use super::seat::seat;
@@ -91,6 +93,7 @@ fn advance(
     if let (Some(me), Some(reading)) = (me, reading) {
         seat(game, vehicles, me, entities, reading);
     }
+    super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -115,14 +118,19 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     }
     vehicles.riders.clear();
     vehicles.reports.clear();
+    vehicles.lost.clear();
     (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
     vehicles.reset = false;
     vehicles.released.clear();
+    // No car near plays the server's station any more.
+    vehicles.radios.clear();
+    crate::platform::radio::set_nearest(None);
 }
 
 /// Copies of the vehicles that left this game's view go.
 fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) {
     let listed: BTreeSet<EntityId> = vehicles_of(entities).map(|entity| entity.id).collect();
+    vehicles.lost.retain(|id, _| listed.contains(id));
     let gone: Vec<EntityId> = vehicles
         .copies
         .keys()
@@ -157,19 +165,24 @@ fn show(
     reports: &mut Vec<Report>,
     riders: &mut BTreeMap<PlayerId, (u128, i8)>,
 ) {
-    let copy = vehicles.copies.entry(shared.id).or_insert_with(|| Copy {
-        model: shared.model,
-        body: making::Body::Loading {
-            model: shared.model,
-            frames: 0,
-        },
-        place: shared.body.position,
-        adopted: false,
-        simulating: None,
-        generation: 0,
-        wrecked: false,
-    });
+    let copy = vehicles
+        .copies
+        .entry(shared.id)
+        .or_insert_with(|| new_copy(shared));
     copy.place = shared.body.position;
+    let simulating = me.is_some() && shared.simulator == me;
+    let shown = (shared.id, shared.generation, simulating);
+    // Gone from the game: made again, and the server told when this game simulated it.
+    if making::lost(
+        game,
+        &copy.body,
+        shown,
+        &mut vehicles.lost,
+        &mut vehicles.outgoing,
+    ) {
+        *copy = new_copy(shared);
+        return;
+    }
     if matches!(copy.body, making::Body::Resting(0)) {
         copy.body = making::Body::Loading {
             model: copy.model,
@@ -189,9 +202,25 @@ fn show(
         return;
     };
     let vehicle = handle(guid);
-    let simulating = me.is_some() && shared.simulator == me;
     simulate_or_follow(game, copy, &vehicle, shared, simulating, reports);
     seat_riders(game, &vehicles.riders, me, shared, guid, &vehicle, riders);
+}
+
+/// A new copy of `shared`, its model loading.
+fn new_copy(shared: &entity::Shared) -> Copy {
+    Copy {
+        model: shared.model,
+        body: making::Body::Loading {
+            model: shared.model,
+            frames: 0,
+        },
+        place: shared.body.position,
+        adopted: false,
+        simulating: None,
+        generation: 0,
+        wrecked: false,
+        following: Following::default(),
+    }
 }
 
 /// A copy this game simulates is its own to drive and damage: a new generation is taken up
@@ -215,6 +244,9 @@ fn simulate_or_follow(
             native!("SET_ENTITY_INVINCIBLE"),
             &[vehicle.clone(), json!(!simulating)],
         );
+        lights::silence(game, vehicle, &mut copy.following.shown);
+        // Its controls are this game's own now, or written again from the next body.
+        copy.following.controls = Default::default();
         if copy.simulating.is_some() {
             record(
                 decision::SIMULATION,
@@ -237,6 +269,7 @@ fn simulate_or_follow(
         if let Some(state) = state(game, vehicle, shared.body.flags)
             && let Ok(body) = PackedBody::pack(&state)
         {
+            lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
             reports.push(Report {
                 id: shared.id,
                 generation: shared.generation,
@@ -245,11 +278,17 @@ fn simulate_or_follow(
         }
     } else {
         copy.generation = shared.generation;
-        super::flight::observe(game, vehicle, shared);
-        place(game, vehicle, &shared.body);
-        if shared.body.flags & status::DESTROYED != 0 && !copy.wrecked {
-            copy.wrecked = true;
-            wreck(game, vehicle);
+        let now = Instant::now();
+        follow(game, vehicle, copy, shared, now);
+        if shared.body.flags & status::DESTROYED != 0 {
+            if !copy.wrecked {
+                copy.wrecked = true;
+                lights::silence(game, vehicle, &mut copy.following.shown);
+                wreck(game, vehicle);
+            }
+        } else {
+            let shown = (&mut copy.following.shown, &mut copy.following.track);
+            lights::show(game, vehicle, shown, shared.id, &shared.body, now);
         }
     }
 }
@@ -358,6 +397,7 @@ fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<Ent
                     simulating: None,
                     generation: 0,
                     wrecked: false,
+                    following: Following::default(),
                 },
             );
             record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);

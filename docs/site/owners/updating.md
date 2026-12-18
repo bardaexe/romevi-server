@@ -122,6 +122,20 @@ face, a body, clothes), and a **character screen** is built in, where a new play
 theirs before the first spawn. It is on unless you set `set character_creator off`; see
 [Players' characters](characters.md).
 
+Other players' cars, aircraft and boats follow their drivers more smoothly: they are pushed
+along by the driver's speed and left to their own wheels and suspension instead of being put
+in place every frame, and they show their driver's lights, indicators, siren, horn, open doors
+and steering.
+
+A routing bucket's weather can also change over a while instead of at once: the players' games
+show both weathers, the new one more and more (see
+[`weather_change_seconds`](server-cfg.md#vehicles-and-entities) and the developer guide's
+Routing buckets). Nothing changes until you or a resource asks for it.
+
+Car radios are shared: everyone in a car and around it hears the station its driver tuned, and a
+server can have a radio station of its own, a stream on the web (see
+[The server's radio station](server-cfg.md#the-servers-radio-station)).
+
 Voice now travels as datagrams on the server's UDP port, as players' movement does, so it is
 not held up behind a lost packet; and resources can give players voice ranges and channels
 ([Voice](../developers/voice.md)). `set voice_radius` works as before and is the range of every

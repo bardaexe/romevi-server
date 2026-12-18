@@ -50,6 +50,9 @@ pub(super) struct Peds {
     pub(super) relations: Option<Relations>,
     pub(super) applied_relations: Option<Relations>,
     pub(super) reset: bool,
+    /// The copies this game simulated that went from the game, with the generation the server
+    /// was told of (`making::lost`).
+    pub(super) lost: BTreeMap<EntityId, u32>,
 }
 
 pub(super) static PEDS: LazyLock<Mutex<Peds>> = LazyLock::new(Mutex::default);
@@ -190,6 +193,8 @@ pub(super) fn state(game: &Game, ped: &Value, server: &State) -> Option<State> {
         engine: health,
         body: server.body,
         flags,
+        doors: 0,
+        inputs: Default::default(),
     };
     state.valid().then_some(state)
 }

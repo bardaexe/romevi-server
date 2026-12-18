@@ -5,8 +5,9 @@
 //!
 //! Counted where they go out and come in: a stream's bytes in its [`Metered`] wrapper, by the
 //! lane its first line named; the views' datagrams where the state thread sends them, split into
-//! the players' part and the entities' part where the view is made; speech where it comes in and
-//! where it is handed on. Each count is one relaxed atomic add: nothing waits for it.
+//! the players' part and the entities' part where the view is made; the body poses where the
+//! state thread takes and passes them on; speech where it comes in and where it is handed on.
+//! Each count is one relaxed atomic add: nothing waits for it.
 use std::{
     io::{self, Read, Write},
     sync::{
@@ -27,6 +28,8 @@ pub(crate) enum Lane {
     Players,
     /// The views' entity entries.
     Entities,
+    /// Players' body poses: in, each game's own; out, the others' passed on.
+    BodyPoses,
     /// The push stream: the server's orders, the resources' events, the pages' messages.
     Pushes,
     /// The control stream: joining, taking a seat back, the games' requests and their answers.
@@ -42,9 +45,10 @@ pub(crate) enum Lane {
 }
 
 /// Every lane, in the order `status` names them.
-pub(crate) const LANES: [Lane; 8] = [
+pub(crate) const LANES: [Lane; 9] = [
     Lane::Players,
     Lane::Entities,
+    Lane::BodyPoses,
     Lane::Pushes,
     Lane::Session,
     Lane::Files,
@@ -59,6 +63,7 @@ impl Lane {
         match self {
             Lane::Players => "players",
             Lane::Entities => "entities",
+            Lane::BodyPoses => "body_poses",
             Lane::Pushes => "pushes",
             Lane::Session => "session",
             Lane::Files => "files",
@@ -257,7 +262,8 @@ mod tests {
         let counted = traffic.read();
         assert_eq!(counted.len(), LANES.len());
         assert_eq!((counted[0].lane, counted[0].sent), (Lane::Players, 120));
-        assert_eq!(counted[5].received, 7);
+        let voice = LANES.iter().position(|lane| *lane == Lane::Voice).unwrap();
+        assert_eq!(counted[voice].received, 7);
         assert_eq!(traffic.held_count(), 3);
         // Every lane is its own index.
         for (index, lane) in LANES.iter().enumerate() {

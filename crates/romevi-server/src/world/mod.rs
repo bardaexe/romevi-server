@@ -9,6 +9,7 @@
 //! keeps it (`service`), the players' views (`views`), the motion checks (`motion`) and each
 //! feature's own parts sit beside it.
 pub(crate) mod blasts;
+pub(crate) mod body_poses;
 pub(crate) mod buckets;
 pub(crate) mod decisions;
 pub(crate) mod entities;
@@ -16,11 +17,13 @@ pub(crate) mod features;
 pub(crate) mod fights;
 pub(crate) mod gameui;
 pub(crate) mod looks;
+pub(crate) mod marks;
 pub(crate) mod money;
 pub(crate) mod motion;
 pub(crate) mod objects;
 pub(crate) mod peds;
 pub(crate) mod phone;
+pub(crate) mod radio;
 pub(crate) mod roster;
 pub(crate) mod routing;
 pub(crate) mod rules;
@@ -77,6 +80,8 @@ pub(crate) struct World<L> {
     pub(crate) blasts: blasts::Book,
     /// The relationship groups resources set.
     pub(crate) relations: peds::Relations,
+    /// The looks resources gave shared vehicles.
+    pub(crate) vehicle_looks: vehicles::looks::Looks,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
@@ -103,6 +108,7 @@ impl<L> World<L> {
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
+            vehicle_looks: vehicles::looks::Looks::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,
             #[cfg(test)]

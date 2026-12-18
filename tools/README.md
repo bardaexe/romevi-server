@@ -19,6 +19,11 @@ ROME VI docs MCP server, which answers from the same reference as the docs site'
 The VS Code extension for resources: completion and checking of the API and the natives from
 the reference (`docs/api`), the manifest's keys, and snippets. See `vscode/README.md`.
 
+## clothing-names
+
+Reads the game's clothing item names and their hashes out of a memory dump of the game taken
+on your own machine; see `clothing-names/README.md`.
+
 ## framework-re
 
 Scripts used to study the previous, source-less client DLL; see `docs/framework/README.md`.
@@ -28,3 +33,13 @@ Scripts used to study the previous, source-less client DLL; see `docs/framework/
 `generate.py` builds the natives table, `crates/romevi-natives/data/natives.tsv`, and the native
 pages in `docs/natives/`; `natives/NOTICE.md` says where the table comes from and how to make it
 again.
+
+## every-style
+
+`generate.py` builds the character screen's list of every style of the game
+(`builtin/resources/character/every_style/styles.lua`) and the game side's tables of which
+street person brings each style and which 3D models exist for both bodies
+(`crates/romevi-game/src/every_style/data/`), from a checkout of ExtendedShops
+(https://github.com/iMex6K/ExtendedShops, GPL-3.0) at commit `1e21ca9e`:
+`python tools/every-style/generate.py <ExtendedShops checkout>`. What it writes is GPL, in the
+GPL paths of the root `LICENSE`.

@@ -94,6 +94,15 @@ pub struct Report {
     pub key: String,
 }
 
+/// What each heartbeat says about reaching the server.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reached {
+    /// The port the server's router gives its socket outside, as STUN saw it, when the router
+    /// keeps that port for every address (players can punch through it); `None` otherwise. The
+    /// portal lists a server with one even when its probe cannot get in.
+    pub outside_port: Option<u16>,
+}
+
 #[derive(Debug, Clone)]
 pub struct AssignedAsset {
     pub name: String,
@@ -164,14 +173,22 @@ impl Portal {
     }
 
     /// Renews the lease. `LeaseLost` means it expired or another server took it. `accounts`:
-    /// the portal accounts playing now, so their friends see which server they are on.
+    /// the portal accounts playing now, so their friends see which server they are on;
+    /// `reached`: the port its router gives it outside, when players can punch through to it.
     pub fn heartbeat(
         &self,
         players: usize,
         max_players: usize,
         accounts: &[String],
+        reached: &Reached,
     ) -> Result<Lease, PortalError> {
-        let body = json!({ "instance_id": self.instance, "players": players, "max_players": max_players, "accounts": accounts });
+        let body = json!({
+            "instance_id": self.instance,
+            "players": players,
+            "max_players": max_players,
+            "accounts": accounts,
+            "outside_port": reached.outside_port,
+        });
         lease(&self.post("/api/v1/game/heartbeat", &body)?)
     }
 
@@ -316,7 +333,7 @@ impl Portal {
         reply(response)
     }
 
-    fn get_json(&self, path: &str) -> Result<Value, PortalError> {
+    pub(super) fn get_json(&self, path: &str) -> Result<Value, PortalError> {
         let response = self
             .agent
             .get(format!("{}{path}", self.base))

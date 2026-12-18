@@ -85,10 +85,14 @@ end)
 '''
 
 [["ref:method/Bucket:SetWeather"]]
-title = "Set clear weather in bucket 5"
+title = "Clear weather at once, or rain over a minute, in bucket 5"
 lua = '''
 Command.Register('clear', function()
     Bucket.Get(5):SetWeather('CLEAR')
+end)
+
+Command.Register('rain', function()
+    Bucket.Get(5):SetWeather('RAIN', 60)
 end)
 '''
 

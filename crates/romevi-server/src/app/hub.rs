@@ -38,6 +38,8 @@ pub(crate) struct Hub {
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
+    /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
+    pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
     /// The looks kept for accounts, once set.
     pub(crate) looks: std::sync::OnceLock<crate::app::looks::Store>,
     /// Every seat needs a live launcher lease. Never turned off once serving (a development
@@ -102,6 +104,9 @@ pub(crate) struct Hub {
     pub(crate) asset_states: Mutex<resources::assets::States>,
     /// Every connection's asset downloads together (`assets_download_kib_total`).
     pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
+    /// The players' newest body poses and what each game was passed of them. Its lock is taken
+    /// alone: never under the world's lock or a viewer's.
+    pub(crate) body_poses: Mutex<world::body_poses::board::Board>,
     /// Explosions, projectiles and fires.
     /// Each player's push stream channel, with the number of the connection it belongs to.
     pub(crate) streams:
@@ -110,6 +115,9 @@ pub(crate) struct Hub {
     pub(crate) started: Instant,
     /// The address the endpoint is bound to.
     pub(crate) address: SocketAddr,
+    /// Reaching the server: the home network's port, the router's forward and the address
+    /// outside.
+    pub(crate) reach: crate::app::reach::Reachability,
 }
 
 /// The wall clock in whole Unix seconds; 0 before 1970.
@@ -214,6 +222,14 @@ impl Hub {
         self.account_only.load(Ordering::Acquire) || self.resources.get().is_some()
     }
 
+    /// The players' persisted data. A server given no world file keeps it in memory.
+    pub(crate) fn player_data(&self) -> &crate::store::player_data::Store {
+        self.player_data.get_or_init(|| {
+            crate::store::player_data::Store::memory()
+                .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
+        })
+    }
+
     /// Every seat needs a live launcher lease.
     pub(crate) fn requires_launcher(&self) -> bool {
         self.require_launcher.load(Ordering::Acquire)
@@ -300,6 +316,14 @@ impl Hub {
             .read()
             .map(|convars| world::Settings::from_convars(&convars))
             .unwrap_or_else(|_| world::Settings::from_convars(&Default::default()))
+    }
+
+    /// The server's own radio station, from the convars.
+    pub(crate) fn radio_station(&self) -> romevi_session::radio::Station {
+        self.convars
+            .read()
+            .map(|convars| world::radio::station(&convars))
+            .unwrap_or_default()
     }
 
     /// What exists in every game (the map, the places), from the convars.

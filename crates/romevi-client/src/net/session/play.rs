@@ -61,10 +61,14 @@ impl Session {
             let pose = self
                 .pose()
                 .filter(|_| playing.reported == Some(playing.epoch));
-            // With it, the state of the shared vehicles this game simulates.
+            // With it, the state of the shared vehicles this game simulates, and the body's pose.
             let simulated = simulated(pose.is_some(), playing.sequence);
+            send_body_pose(connection, pose.is_some())?;
             match connection.synchronize_with(playing.epoch, playing.sequence, pose, &simulated) {
-                Ok(updates) => self.synchronized(connection, updates, pages, &mut playing)?,
+                Ok(updates) => {
+                    self.synchronized(connection, updates, pages, &mut playing)?;
+                    take_body_poses(connection);
+                }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
                     self.take_back(connection, seat, launcher_lost, pages, &mut playing, &error)?;
@@ -146,6 +150,7 @@ impl Session {
         playing.reported = None;
         pages.reconnected();
         crate::world::clear();
+        crate::pages::radio::clear();
         self.set_status(Status::Online {
             player: connection.player_id.get(),
         });
@@ -231,6 +236,27 @@ fn listen(connection: &mut Connection, playing: &mut Playing) -> Result<(), Stri
         }
     }
     Ok(())
+}
+
+/// The local player's newest body pose, sent while the game is in the server's world
+/// (`sending`). A pose that cannot go is dropped: the next replaces it.
+fn send_body_pose(connection: &mut Connection, sending: bool) -> Result<(), String> {
+    let Some(pose) = crate::world::body_poses::outgoing().filter(|_| sending) else {
+        return Ok(());
+    };
+    match connection.send_body_pose(&pose) {
+        Ok(()) => Ok(()),
+        Err(error) if final_error(&error) => Err(error.to_string()),
+        // The synchronisation right after finds out whether the connection is gone.
+        Err(_) => Ok(()),
+    }
+}
+
+/// The other players' body poses that came, for the frame.
+fn take_body_poses(connection: &mut Connection) {
+    if let Ok(poses) = connection.body_poses() {
+        crate::world::body_poses::arrived(poses);
+    }
 }
 
 /// The state of the shared entities this game simulates, sent with the player's (`sending`). A

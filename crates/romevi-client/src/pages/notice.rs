@@ -70,6 +70,33 @@ pub(crate) fn panel(width: u32, height: u32) -> Panel {
 /// The panel's picture, `width` x `height`, with `lines` centred on it (the first larger), white
 /// on the dimmed background. None when the system cannot draw text.
 pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<u8>> {
+    let lines: Vec<Line> = lines
+        .iter()
+        .zip(LINES)
+        .map(|(text, (top, bottom, size, weight))| Line {
+            text,
+            top,
+            bottom,
+            size,
+            weight,
+        })
+        .collect();
+    paint_lines(&lines, width, height, DIM)
+}
+
+/// A line of text on a picture: its band (the top and bottom, as shares of the picture's
+/// height), its letters' height as a share of it, and the font's weight.
+pub(crate) struct Line<'a> {
+    pub text: &'a str,
+    pub top: f32,
+    pub bottom: f32,
+    pub size: f32,
+    pub weight: FONT_WEIGHT,
+}
+
+/// A picture, `width` x `height`, with `lines` centred in their bands, white on a black
+/// background this opaque (`dim`), premultiplied BGRA. None when the system cannot draw text.
+pub(crate) fn paint_lines(lines: &[Line], width: u32, height: u32, dim: f32) -> Option<Vec<u8>> {
     if width == 0 || height == 0 {
         return None;
     }
@@ -93,47 +120,58 @@ pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<
         std::ptr::write_bytes(bits.cast::<u8>(), 0, length);
         SetTextColor(dc, COLORREF(WHITE));
         SetBkMode(dc, TRANSPARENT);
-        for (line, (top, bottom, size, weight)) in lines.iter().zip(LINES) {
-            let font = CreateFontW(
-                -((height as f32 * size).round() as i32).max(MIN_LETTER_HEIGHT),
-                0,
-                0,
-                0,
-                weight.0 as i32,
-                0,
-                0,
-                0,
-                DEFAULT_CHARSET,
-                OUT_DEFAULT_PRECIS,
-                CLIP_DEFAULT_PRECIS,
-                ANTIALIASED_QUALITY,
-                u32::from(DEFAULT_PITCH.0 | FF_SWISS.0),
-                w!("Segoe UI"),
-            );
-            let previous = SelectObject(dc, font.into());
-            let mut text: Vec<u16> = line.encode_utf16().collect();
-            let mut area = RECT {
-                left: 0,
-                top: (height as f32 * top) as i32,
-                right: w,
-                bottom: (height as f32 * bottom) as i32,
-            };
-            DrawTextW(
-                dc,
-                &mut text,
-                &mut area,
-                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
-            );
-            SelectObject(dc, previous);
-            let _ = DeleteObject(font.into());
+        for line in lines {
+            draw_line(dc, line, width, height);
         }
         let _ = GdiFlush();
         let drawn = std::slice::from_raw_parts(bits.cast::<u8>(), length);
-        let pixels = compose(drawn);
+        let pixels = compose(drawn, dim);
         SelectObject(dc, before);
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(dc);
         Some(pixels)
+    }
+}
+
+/// Draw `line` on `dc`'s picture of `width` x `height`.
+///
+/// # Safety
+/// `dc` is a live memory DC with a bitmap of that size selected.
+unsafe fn draw_line(dc: HDC, line: &Line, width: u32, height: u32) {
+    // SAFETY: the caller's promise; the font is made and deleted here.
+    unsafe {
+        let font = CreateFontW(
+            -((height as f32 * line.size).round() as i32).max(MIN_LETTER_HEIGHT),
+            0,
+            0,
+            0,
+            line.weight.0 as i32,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            ANTIALIASED_QUALITY,
+            u32::from(DEFAULT_PITCH.0 | FF_SWISS.0),
+            w!("Segoe UI"),
+        );
+        let previous = SelectObject(dc, font.into());
+        let mut text: Vec<u16> = line.text.encode_utf16().collect();
+        let mut area = RECT {
+            left: 0,
+            top: (height as f32 * line.top) as i32,
+            right: width as i32,
+            bottom: (height as f32 * line.bottom) as i32,
+        };
+        DrawTextW(
+            dc,
+            &mut text,
+            &mut area,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
+        );
+        SelectObject(dc, previous);
+        let _ = DeleteObject(font.into());
     }
 }
 
@@ -154,14 +192,14 @@ fn bitmap_info(w: i32, h: i32) -> BITMAPINFO {
     }
 }
 
-/// White text whose coverage GDI drew (gray on black, BGRX) over the dimmed background, as
-/// premultiplied BGRA.
-fn compose(drawn: &[u8]) -> Vec<u8> {
+/// White text whose coverage GDI drew (gray on black, BGRX) over a background this opaque
+/// (`dim`), as premultiplied BGRA.
+fn compose(drawn: &[u8], dim: f32) -> Vec<u8> {
     let mut pixels = Vec::with_capacity(drawn.len());
     for texel in drawn.as_chunks::<PIXEL_BYTES>().0 {
         let cover = texel[0].max(texel[1]).max(texel[2]);
         let alpha = f32::from(cover) / FULL;
-        let opaque = ((alpha + DIM * (1.0 - alpha)) * FULL).round() as u8;
+        let opaque = ((alpha + dim * (1.0 - alpha)) * FULL).round() as u8;
         pixels.extend_from_slice(&[cover, cover, cover, opaque]);
     }
     pixels

@@ -18,6 +18,8 @@ local type, ipairs, mathtype = type, ipairs, math.type
 
 local Bucket = api.Class('Bucket', { var = 'bucket' })
 local LAST = 4294967295
+-- The longest a change of weather takes, in seconds (the server's limit).
+local MAX_WEATHER_CHANGE = 600
 
 local function server(where)
     if not P.bucketList then api.Fail('%s: routing buckets need the server', where) end
@@ -105,8 +107,12 @@ Bucket:Method('GetWeather', function(self)
     return weather
 end)
 
-Bucket:Method('SetWeather', function(self, weather)
+Bucket:Method('SetWeather', function(self, weather, seconds)
     local where = 'bucket:SetWeather'
+    seconds = api.Arg(where, 2, seconds, 'number?', 'seconds')
+    if seconds ~= nil and not (seconds >= 0 and seconds <= MAX_WEATHER_CHANGE) then
+        api.Fail('%s: argument 2 (seconds) is 0 to %d, not %g', where, MAX_WEATHER_CHANGE, seconds)
+    end
     local key
     if type(weather) == 'string' then
         if weather == '' then api.Fail('%s: argument 1 (weather) must not be empty', where) end
@@ -120,7 +126,7 @@ Bucket:Method('SetWeather', function(self, weather)
     end
     notZero(self, where)
     server(where)
-    P.bucketSetWeather(id(self), key)
+    P.bucketSetWeather(id(self), key, seconds)
     return true
 end)
 

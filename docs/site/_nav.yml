@@ -57,16 +57,19 @@
         - developers/players.md
         - developers/characters.md
         - developers/money.md
+        - developers/player-data.md
         - developers/player-profiles.md
         - developers/fights.md
         - developers/vehicles.md
         - developers/peds-and-objects.md
         - developers/interactions-and-menus.md
+        - developers/areas.md
         - developers/game-systems.md
         - developers/phone.md
         - developers/explosions-and-fire.md
         - developers/streets.md
         - developers/routing-buckets.md
+        - developers/blips-and-markers.md
         - developers/voice.md
     - title: Moving over
       pages:

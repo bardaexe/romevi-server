@@ -1,0 +1,250 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The blips the server gave this game, and the game's blips for them.
+//!
+//! - A blip the server put is made at most [`PER_FRAME`] a frame, with the game's plain
+//!   objective style ([`PLAIN`]), then given its icon, its scale and its flashing. A put again
+//!   with the same state changes nothing.
+//! - A blip that follows a player or a shared entity is moved from this game's copy of its target
+//!   while there is one (once it is [`STEP`] away), and otherwise put where the server last said
+//!   it is (`blipMove`).
+//! - A blip the game lost is made again: a few are looked at each frame.
+//! - Out of the world the game shows none (they are made again when it is back); a new session
+//!   removes them all.
+
+use std::collections::{BTreeMap, VecDeque};
+
+use romevi_session::order::marks::Blip;
+
+/// The most blips made in one frame.
+pub(crate) const PER_FRAME: usize = 16;
+/// The most blips looked at for being lost in one frame.
+const CHECKS_PER_FRAME: usize = 32;
+/// How far a following blip's target moves before the blip is moved, in metres.
+pub(crate) const STEP: f32 = 0.5;
+/// The style `BLIP_ADD_FOR_COORDS` and `BLIP_ADD_FOR_RADIUS` make a blip with: a key of the
+/// game's blip style table, the hash of `BLIP_STYLE_OBJECTIVE`, the plainest style the in-game
+/// probe of the game's styles found (an icon given later is drawn instead of its own).
+pub(crate) const PLAIN: u32 = 0x1857_A152;
+
+/// The game's blip natives, as the frame calls them; the tests give a fake.
+pub(crate) trait Map {
+    /// A new blip at `position` (over `radius` metres when given); none when the game made none.
+    fn add(&mut self, position: [f32; 3], radius: Option<f32>) -> Option<i64>;
+    fn sprite(&mut self, blip: i64, sprite: u32);
+    fn scale(&mut self, blip: i64, scale: f32);
+    fn flashing(&mut self, blip: i64, flashing: bool);
+    fn place(&mut self, blip: i64, position: [f32; 3]);
+    fn exists(&mut self, blip: i64) -> bool;
+    fn remove(&mut self, blip: i64);
+    /// Where a following blip's target is in this game: from its copy, or the local player.
+    fn target(&mut self, player: Option<u64>, entity: Option<u32>) -> Option<[f32; 3]>;
+}
+
+/// What the game's blip was given.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Applied {
+    at: [f32; 3],
+    sprite: Option<u32>,
+    scale: f32,
+    flashing: bool,
+}
+
+/// One blip this game shows.
+#[derive(Debug)]
+struct Shown {
+    resource: String,
+    /// As the server last put it.
+    state: Blip,
+    /// Where the server last said its target is (`blipMove`).
+    told: Option<[f32; 3]>,
+    /// The game's blip, once made.
+    handle: Option<i64>,
+    applied: Option<Applied>,
+}
+
+impl Shown {
+    fn follows(&self) -> bool {
+        self.state.player.is_some() || self.state.entity.is_some()
+    }
+}
+
+/// What this game was given, and the game's blips for it.
+#[derive(Debug, Default)]
+pub(crate) struct Blips {
+    blips: BTreeMap<u32, Shown>,
+    /// The game's blips to remove at the next frame.
+    doomed: Vec<i64>,
+    /// The blips to look at next for being lost.
+    checks: VecDeque<u32>,
+}
+
+impl Blips {
+    pub(crate) fn put(&mut self, resource: &str, state: Blip) {
+        match self.blips.get_mut(&state.id) {
+            Some(shown) => {
+                // A blip over an area and one at a point are different blips of the game, and an
+                // icon cannot be taken off: such a change makes the blip again.
+                let remake = shown.state.radius != state.radius
+                    || (shown.state.sprite.is_some() && state.sprite.is_none());
+                if remake && let Some(handle) = shown.handle.take() {
+                    self.doomed.push(handle);
+                    shown.applied = None;
+                }
+                if state.player.is_none() && state.entity.is_none() {
+                    shown.told = None;
+                }
+                shown.state = state;
+                resource.clone_into(&mut shown.resource);
+            }
+            None => {
+                self.checks.push_back(state.id);
+                let shown = Shown {
+                    resource: resource.to_owned(),
+                    state,
+                    told: None,
+                    handle: None,
+                    applied: None,
+                };
+                self.blips.insert(shown.state.id, shown);
+            }
+        }
+    }
+
+    /// Where the server says a following blip's target is.
+    pub(crate) fn moved(&mut self, id: u32, at: [f32; 3]) {
+        if let Some(shown) = self.blips.get_mut(&id)
+            && at.iter().all(|v| v.is_finite())
+        {
+            shown.told = Some(at);
+        }
+    }
+
+    pub(crate) fn drop_blip(&mut self, id: u32) {
+        if let Some(shown) = self.blips.remove(&id)
+            && let Some(handle) = shown.handle
+        {
+            self.doomed.push(handle);
+        }
+    }
+
+    /// Every blip of `resource` goes, or every blip.
+    pub(crate) fn clear(&mut self, resource: Option<&str>) {
+        let ids: Vec<u32> = self
+            .blips
+            .iter()
+            .filter(|(_, shown)| resource.is_none_or(|r| r == shown.resource))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            self.drop_blip(id);
+        }
+        if resource.is_none() {
+            self.checks.clear();
+        }
+    }
+
+    /// One frame: the game's blips brought in line with what this game was given. Out of the
+    /// world (`shown` false) the game has none.
+    pub(crate) fn frame(&mut self, map: &mut impl Map, shown: bool) {
+        for handle in self.doomed.drain(..) {
+            map.remove(handle);
+        }
+        if !shown {
+            for blip in self.blips.values_mut() {
+                if let Some(handle) = blip.handle.take() {
+                    map.remove(handle);
+                }
+                blip.applied = None;
+            }
+            return;
+        }
+        self.look_for_lost(map);
+        let mut made = 0;
+        for blip in self.blips.values_mut() {
+            let followed = if blip.follows() {
+                map.target(blip.state.player, blip.state.entity)
+            } else {
+                None
+            };
+            let position = followed.or(blip.told).unwrap_or(blip.state.position);
+            if blip.handle.is_none() {
+                if made >= PER_FRAME {
+                    continue;
+                }
+                made += 1;
+                blip.handle = map.add(position, blip.state.radius);
+                blip.applied = None;
+            }
+            if let Some(handle) = blip.handle {
+                bring_in_line(map, handle, blip, position);
+            }
+        }
+    }
+
+    /// A few blips are looked at for being lost; a lost one is made again.
+    fn look_for_lost(&mut self, map: &mut impl Map) {
+        for _ in 0..CHECKS_PER_FRAME.min(self.checks.len()) {
+            let Some(id) = self.checks.pop_front() else {
+                break;
+            };
+            let Some(blip) = self.blips.get_mut(&id) else {
+                continue;
+            };
+            self.checks.push_back(id);
+            if let Some(handle) = blip.handle
+                && !map.exists(handle)
+            {
+                tracing::debug!("blip {id} of {} was lost; making it again", blip.resource);
+                blip.handle = None;
+                blip.applied = None;
+            }
+        }
+    }
+
+    /// How many blips this game was given, and how many the game has.
+    #[cfg(test)]
+    pub(crate) fn counts(&self) -> (usize, usize) {
+        let made = self.blips.values().filter(|b| b.handle.is_some()).count();
+        (self.blips.len(), made)
+    }
+}
+
+/// The game's blip `handle` given what `blip` should be, at `position`.
+fn bring_in_line(map: &mut impl Map, handle: i64, blip: &mut Shown, position: [f32; 3]) {
+    // A blip the game just made is at its place, the plain blip's, at the game's own size.
+    let before = blip.applied.unwrap_or(Applied {
+        at: position,
+        sprite: None,
+        scale: 1.0,
+        flashing: false,
+    });
+    let mut at = before.at;
+    if distance(at, position) > STEP {
+        map.place(handle, position);
+        at = position;
+    }
+    let state = &blip.state;
+    if let Some(wanted) = state.sprite
+        && before.sprite != Some(wanted)
+    {
+        map.sprite(handle, wanted);
+    }
+    if before.scale != state.scale {
+        map.scale(handle, state.scale);
+    }
+    if before.flashing != state.flashing {
+        map.flashing(handle, state.flashing);
+    }
+    blip.applied = Some(Applied {
+        at,
+        sprite: state.sprite,
+        scale: state.scale,
+        flashing: state.flashing,
+    });
+}
+
+fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}

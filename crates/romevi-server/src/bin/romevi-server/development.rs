@@ -54,7 +54,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
         server.local_addr()?
     );
     server.set_accounts(profiles);
-    run_until_stopped(server, None, &db, None)
+    run_until_stopped(server, None, &db, None, None)
 }
 
 /// The address a development server listens on: on this PC, and never with a license key.
