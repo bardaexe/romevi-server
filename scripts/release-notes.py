@@ -22,6 +22,8 @@ import sys
 MODEL = os.environ.get("NOTES_MODEL", "claude-haiku-5-5")
 # Never named in anything players read: taken out of a line, never the line itself.
 HIDDEN = re.compile(r"\b(darner|cnf|victory)\b", re.IGNORECASE)
+# The portal keeps notes of at most this many characters (releases.notes) and refuses longer ones.
+NOTES_MOST = 20000
 
 SYSTEM = (
     "You write patch notes for players of ROME VI, a multiplayer mod. You get every commit since "
@@ -109,7 +111,22 @@ def main(argv):
     log = commits(previous)
     notes = claude(product, version, log) or fallback(log)
     notes = "\n".join(re.sub(r"  +", " ", HIDDEN.sub("", line)).rstrip() for line in notes.splitlines()).strip()
-    print(notes or "- Maintenance and fixes.")
+    print(fitted(notes or "- Maintenance and fixes."))
+
+
+def fitted(notes):
+    # Notes longer than the portal keeps lose their last lines, the oldest commits, to one line
+    # that counts them.
+    if len(notes) <= NOTES_MOST:
+        return notes
+    lines = notes.splitlines()
+    kept = []
+    for count, line in enumerate(lines):
+        rest = f"- And {len(lines) - count} earlier changes."
+        if len("\n".join([*kept, line, rest])) > NOTES_MOST:
+            return "\n".join([*kept, rest])
+        kept.append(line)
+    return "\n".join(kept)
 
 
 if __name__ == "__main__":
