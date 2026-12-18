@@ -187,6 +187,8 @@ port, the next few are tried, and the server list shows the one the router gave.
 UPnP turned off, or none, is said so in the log; forward the port by hand then. Without either,
 players can still get in through most home routers (hole punching), see `sv_stun`. Read at start.
 """
+takes = "`on` or `off`"
+default = "off"
 example = "on"
 see = ["ref:setting/sv_stun"]
 
@@ -202,6 +204,8 @@ the portal cannot get in itself, and players joining from the list have the serv
 first so the router lets them in (hole punching). With one name, its answer is taken as it is.
 Read at start.
 """
+takes = "up to four `host:port` names, separated by spaces"
+default = "stun.cloudflare.com:3478 stun.l.google.com:19302"
 example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
 see = ["ref:setting/sv_upnp"]
 
