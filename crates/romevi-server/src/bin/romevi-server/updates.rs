@@ -8,6 +8,7 @@ use romevi_server::identity::auth::portal::DEFAULT_PORTAL;
 use romevi_server::update::{self, Options, PortalDownloads, ThisBuild, Updater};
 use romevi_server::{config::Settings, error, info, warn};
 use std::{env, path::PathBuf};
+use zeroize::Zeroizing;
 
 /// What a run knows of its updates.
 pub(crate) struct Updates {
@@ -17,6 +18,9 @@ pub(crate) struct Updates {
     program: PathBuf,
     /// The updates folder beside it.
     folder: PathBuf,
+    /// server.cfg's license key, kept only with `sv_updatechannel dev`: the portal lists Dev
+    /// builds only to a server whose key's owner has the developer role. Never logged.
+    license_key: Option<Zeroizing<String>>,
 }
 
 impl Updates {
@@ -29,11 +33,17 @@ impl Updates {
         let program = env::current_exe().context("finding the server program")?;
         let folder = update::folder(&program);
         update::wait_for_earlier_run(&folder);
+        let license_key = settings
+            .license_key
+            .clone()
+            .filter(|_| options.follows_dev())
+            .map(Zeroizing::new);
         let updates = Self {
             options,
             this,
             program,
             folder,
+            license_key,
         };
         updates.say_how();
         if updates.options.install
@@ -49,10 +59,11 @@ impl Updates {
         Ok(updates)
     }
 
-    /// The updater for this run, asking the portal.
+    /// The updater for this run, asking the portal (with the license key for Dev).
     pub(crate) fn updater(&self) -> Updater {
+        let license_key = self.license_key.as_deref().map(String::as_str);
         Updater::new(
-            Box::new(PortalDownloads::new(DEFAULT_PORTAL)),
+            Box::new(PortalDownloads::new(DEFAULT_PORTAL, license_key)),
             self.options.clone(),
             self.this,
             self.folder.clone(),

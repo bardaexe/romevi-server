@@ -796,7 +796,13 @@ see = ["ref:setting/sv_updatechannel", "ref:setting/sv_autoupdate_restart"]
 [[setting]]
 name = "sv_updatechannel"
 summary = "The channel whose builds the server looks for and installs."
-description = "Read at start. Dev builds are the ROME VI team's: the portal lists them to developer accounts only, so a server set to `dev` finds none to install."
+description = """
+Read at start. Dev builds are for developers: with `dev` the server asks the portal with its
+license key (in a header, over https), and the portal lists Dev builds only when the account
+that owns the key has the developer role. Any other server set to `dev` says once in its log that
+the key's owner is not a developer and follows `release`, so it still gets fixes; each later
+check asks for Dev again.
+"""
 takes = "`release` or `dev`"
 default = "release"
 example = "dev"

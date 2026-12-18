@@ -544,7 +544,7 @@ folder when moving the server.
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`set sv_autoupdate on\|off`](ref:setting/sv_autoupdate) | Install newer builds by itself; off, only name them in the log | off | start only |
-| [`set sv_updatechannel name`](ref:setting/sv_updatechannel) | The channel whose builds count: `release` or `dev` | `release` | start only |
+| [`set sv_updatechannel name`](ref:setting/sv_updatechannel) | The channel whose builds count: `release` or `dev` (Dev needs a license key whose owner has the developer role) | `release` | start only |
 | [`set sv_autoupdate_restart on\|off`](ref:setting/sv_autoupdate_restart) | Restart into an installed build as soon as no player is on | off | start only |
 
 ```cfg
@@ -558,6 +558,12 @@ and keeps it ready; the next start puts it in place, and with `sv_autoupdate_res
 server restarts into it by itself once nobody is playing. Your `server.cfg`,
 `permissions.cfg`, `resources` and `db` are never touched. In Docker, the image is updated
 instead. See [Updating](updating.md#automatic-updates).
+
+New server builds come out on Dev first and reach Release when the ROME VI team publishes them
+there. `set sv_updatechannel dev` follows the Dev builds, which are for developers: the server asks
+for them with its license key, and the portal lists them only when the account that owns the
+key has the developer role. Any other server set to `dev` says so once in its log and follows
+`release`, so it still gets fixes. See [The Dev channel](updating.md#the-dev-channel).
 
 ## Logging
 
