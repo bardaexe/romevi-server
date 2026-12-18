@@ -25,6 +25,7 @@ outlive the container.
 | --- | --- |
 | `latest` | The newest build of the release channel |
 | `release` | The same: the newest build of that channel |
+| `dev` | The newest build of the dev channel, where new builds come out first; for developers (see [The Dev channel](updating.md#the-dev-channel)) |
 | `42` | Build 42, for ever. Pin a number to update only when you choose |
 | `sha-<commit>` | The build made from that commit of the server's source |
 

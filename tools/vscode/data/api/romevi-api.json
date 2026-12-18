@@ -27227,7 +27227,7 @@
       "id": "ref:setting/sv_updatechannel",
       "name": "sv_updatechannel",
       "summary": "The channel whose builds the server looks for and installs.",
-      "description": "Read at start. Dev builds are the ROME VI team's: the portal lists them to developer accounts only, so a server set to `dev` finds none to install.",
+      "description": "Read at start. Dev builds are for developers: with `dev` the server asks the portal with its\nlicense key (in a header, over https), and the portal lists Dev builds only when the account\nthat owns the key has the developer role. Any other server set to `dev` says once in its log that\nthe key's owner is not a developer and follows `release`, so it still gets fixes; each later\ncheck asks for Dev again.",
       "type": "text",
       "takes": "`release` or `dev`",
       "range": null,
