@@ -263,6 +263,7 @@ impl Marks {
     }
 
     /// `player` may be in another routing bucket now: their game is brought up to date.
+    #[cfg(test)]
     pub(crate) fn refresh(&mut self, view: &dyn View, player: PlayerId) {
         self.refresh_player(view, player);
     }

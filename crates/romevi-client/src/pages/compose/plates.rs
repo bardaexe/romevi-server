@@ -67,7 +67,7 @@ pub(super) fn place(
         && y >= 0
         && x + i64::from(wide) <= i64::from(width)
         && y + i64::from(tall) <= i64::from(height);
-    fits.then(|| Panel {
+    fits.then_some(Panel {
         x: x as u32,
         y: y as u32,
         width: wide,

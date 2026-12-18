@@ -54,17 +54,9 @@ impl Marks {
         std::mem::take(&mut self.fired)
     }
 
+    #[cfg(test)]
     pub(crate) fn blip(&self, id: u32) -> Option<&Blip> {
         self.blips.get(&id)
-    }
-
-    pub(crate) fn marker(&self, id: u32) -> Option<&Marker> {
-        self.markers.get(&id)
-    }
-
-    /// The resource that made marker `id`.
-    pub(crate) fn marker_owner(&self, id: u32) -> Option<&str> {
-        self.markers.get(&id).map(|marker| marker.resource.as_str())
     }
 
     /// `resource`'s blip `id`.
