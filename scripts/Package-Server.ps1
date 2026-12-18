@@ -161,6 +161,13 @@ if ([System.IO.Directory]::Exists($examples)) {
     $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2'
     foreach ($file in Get-FilesBelow $examples) {
         $relative = Get-RelativePath $examples $file
+        # A .keep file only holds an empty folder in git, such as a resource's stream/ folder
+        # for a host's own files: the package gets the folder, empty.
+        if ([System.IO.Path]::GetFileName($file) -eq '.keep') {
+            $folder = Split-Path (Join-Path $packageResources $relative) -Parent
+            [void][System.IO.Directory]::CreateDirectory($folder)
+            continue
+        }
         $extension = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
         if ($extension -notin $allowed) {
             throw "Unexpected example resource file type: $relative"
