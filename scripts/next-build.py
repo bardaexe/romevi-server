@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 """Picks a build's number: plain numbers (1, 2, 3, ...), one count per product across every
-channel, because a build goes to Dev first and then on to Alpha, Beta and Release.
+channel, because a build goes to Dev first and then on to Release.
 
     python scripts/next-build.py <product> <channel> <source> [platform...] >> "$GITHUB_OUTPUT"
 
@@ -12,8 +12,8 @@ other joined by `+` (the game client: `<client commit>+<framework commit>`). The
 every release of the product (GET /api/v1/releases, with PORTAL_RELEASE_TOKEN; Dev included):
 
 - A release already made from this exact source keeps its number (a rerun).
-- Else, when this commit was built for an earlier channel (dev, alpha, beta, release, in that
-  order), the build is promoted: it keeps that number and that build's whole source, so the
+- Else, when this commit was built for an earlier channel (dev before release), the build is
+  promoted: it keeps that number and that build's whole source, so the
   same commits are built again.
 - Else the next number: one more than the highest so far (1 for the first). Releases numbered
   the old way (X.Y.Z) don't count.
@@ -32,7 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-ORDER = ["dev", "alpha", "beta", "release"]
+ORDER = ["dev", "release"]
 
 
 def number(version):

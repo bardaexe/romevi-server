@@ -22,14 +22,14 @@ class Pick(unittest.TestCase):
         self.assertEqual(nb.pick(old, "dev", "a+s"), ("1", "a+s", [], ""))
 
     def test_one_count_across_every_channel(self):
-        listed = [rel("alpha", "7", "x+s"), rel("dev", "9", "y+s"), rel("release", "5", "z+s")]
+        listed = [rel("dev", "7", "x+s"), rel("dev", "9", "y+s"), rel("release", "5", "z+s")]
         self.assertEqual(nb.pick(listed, "dev", "n+s")[0], "10")
         self.assertEqual(nb.pick(listed, "release", "n+s")[0], "10")
 
     def test_a_promoted_build_keeps_its_number_and_its_framework(self):
         listed = [rel("dev", "12", "c2+s9"), rel("dev", "11", "c1+s1")]
-        # c1 goes on to Alpha while the framework has moved to s9: still build 11, built from s1.
-        self.assertEqual(nb.pick(listed, "alpha", "c1+s9"), ("11", "c1+s1", [], ""))
+        # c1 goes on to Release while the framework has moved to s9: still build 11, built from s1.
+        self.assertEqual(nb.pick(listed, "release", "c1+s9"), ("11", "c1+s1", [], ""))
         # Not backwards: a Release commit reaching Dev later is a new build there.
         listed = [rel("release", "4", "r+s")]
         self.assertEqual(nb.pick(listed, "dev", "r+s2")[0], "5")
@@ -43,9 +43,9 @@ class Pick(unittest.TestCase):
         self.assertEqual(nb.pick(listed, "dev", "c+s2")[:2], ("5", "c+s2"))
 
     def test_previous_is_the_channels_build_before_this_commit(self):
-        listed = [rel("beta", "6", "b6+s"), rel("dev", "8", "d8+s"), rel("beta", "3", "b3+s")]
-        self.assertEqual(nb.pick(listed, "beta", "new+s")[3], "b6")
-        self.assertEqual(nb.pick(listed, "beta", "b6+s")[3], "b3")
+        listed = [rel("release", "6", "r6+s"), rel("dev", "8", "d8+s"), rel("release", "3", "r3+s")]
+        self.assertEqual(nb.pick(listed, "release", "new+s")[3], "r6")
+        self.assertEqual(nb.pick(listed, "release", "r6+s")[3], "r3")
 
 
 if __name__ == "__main__":

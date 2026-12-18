@@ -1,6 +1,6 @@
 ---
 title: Builds and channels
-description: What a build is, the four channels, installing and updating, and which build can join which server.
+description: What a build is, the two channels, installing and updating, and which build can join which server.
 audience: players
 order: 3
 section: Getting started
@@ -16,8 +16,6 @@ with your game files. Builds come in **channels**, from the most tested to the n
 | Channel | For |
 | --- | --- |
 | **Release** | The tested build, for everyone. Start here |
-| **Beta** | The next release, early |
-| **Alpha** | New work for testers. Expect problems |
 | **Dev** | The team's working build. Only for accounts with the developer role, with Developer mode on |
 
 The **PLAY** page lists the channels on the left. Pick one to see its page.
@@ -91,7 +89,7 @@ the settings they started with: their page asks you to close the game to change 
 
 The game makes its shaders while it plays, which can stutter the first minutes in new places.
 **Shaders › Prepare shaders now** does that work ahead; the first time takes minutes, later only
-what changed. Each channel (Release, Beta, Alpha, Dev, and your own build) keeps one shader cache,
+what changed. Each channel (Release, Dev, and your own build) keeps one shader cache,
 shared by its builds and kept when the channel updates, so a new build reuses what still fits.
 **Clear shader cache** empties the channel's. **Prepare before each Play** checks the cache each
 time you press Play (if it fails, the game starts anyway), and **Also build the pipelines** goes
@@ -107,4 +105,5 @@ game itself, so servers can use them.
 
 ## Can I have several?
 
-Yes. Each channel installs on its own, and you can keep Release and Beta side by side.
+Yes. Each channel installs on its own: with the developer role, you can keep Release and Dev
+side by side.
