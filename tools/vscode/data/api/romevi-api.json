@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 583,
+    "members": 585,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -15143,6 +15143,58 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/profile.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetWaypoint",
+          "name": "SetWaypoint",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets the player's map waypoint, so their game draws its GPS route there.",
+          "description": "It is the waypoint a click on the pause map sets: its blip, and the route to it on the map and\nthe minimap. A new one takes the place of the old, and the player can still move or clear it\nthemselves. The position is checked before anything is sent: three numbers on the map, within\n30,000 m of its centre. The call is sent and goes on, like `player.Native`; a player whose game\nis still getting ready gets it as soon as it is. The game's function behind it has not been\nchecked in the game yet.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where the waypoint goes: a `Vector3`, or `{ x, y, z }`."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Route a player to the garage with a command",
+              "lua": "local GARAGE = Vector3(-1000.0, -2710.0, 20.0)\n\nCommand.Register('garage', function(player)\n    if not player then return end\n    player:SetWaypoint(GARAGE)\n    player:Notify('The route to the garage is on your map.')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/waypoint.api.toml"
+        },
+        {
+          "id": "ref:method/Player:ClearWaypoint",
+          "name": "ClearWaypoint",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes the player's map waypoint away, and the GPS route to it.",
+          "description": "",
+          "params": [],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Clear the route once the player arrives",
+              "lua": "local GARAGE = Vector3(-1000.0, -2710.0, 20.0)\nlocal ARRIVED_METRES = 10.0\n\nCommand.Register('arrived', function(player)\n    if not player then return end\n    if player:GetPosition():Distance(GARAGE) <= ARRIVED_METRES then\n        player:ClearWaypoint()\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/waypoint.api.toml"
         }
       ],
       "hooks": [

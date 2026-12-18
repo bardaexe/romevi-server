@@ -1,6 +1,6 @@
 ---
 title: Blips and markers
-description: Marks on the players' map with the Blip class, and markers drawn in the world with the Marker class, with hooks when players come inside them and go out.
+description: Marks on the players' map with the Blip class, the player's own GPS waypoint, and markers drawn in the world with the Marker class, with hooks when players come inside them and go out.
 audience: developers
 order: 25
 section: The shared world
@@ -51,6 +51,25 @@ Command.Register('meet', function(player)
     -- A flashing mark on the caller, seen by everyone for a minute.
     local mark = Blip.Create(player, { flashing = true })
     Timer.After(60000, function() mark:Delete() end)
+end)
+```
+
+## The player's waypoint
+
+A player's **waypoint** is the one mark on the map that their game draws its GPS route to, the
+one a click on the pause map sets. [`player:SetWaypoint(position)`](ref:method/Player:SetWaypoint)
+puts it at a place, in place of the one they had, and
+[`player:ClearWaypoint()`](ref:method/Player:ClearWaypoint) takes it away with its route. It is
+the player's own, not the server's: they can move or clear it themselves, and another resource
+setting it moves it too. A position that is not three numbers on the map raises before anything
+is sent. It is **not tried in the game yet**.
+
+```lua
+local GARAGE = Vector3(-1000.0, -2710.0, 20.0)
+
+Command.Register('garage', function(player)
+    if not player then return end
+    player:SetWaypoint(GARAGE)
 end)
 ```
 
