@@ -18,9 +18,9 @@ see = ["ref:global/require"]
 name = "files"
 aliases = ["file"]
 takes = "list"
-summary = "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind."
+summary = "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind."
 description = """
-With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and
+With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and
 the page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts
 and the manifest are never sent, whatever a pattern matches.
 """
@@ -44,10 +44,23 @@ example = "ui_page 'ui/index.html'"
 see = ["ref:function/Nui.Send", "ref:hook/Nui.OnCallback", "ref:manifest/ui_sites"]
 
 [[manifest]]
+name = "dui_pages"
+aliases = ["dui_page"]
+takes = "list"
+summary = "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen."
+description = """
+Only the pages named here can be shown with `Dui.Create`; a resource may name up to 32. They
+need not be listed in `files` again, and they share `files` and `ui_sites` with `ui_page`: a
+resource can have both, or only these. Each page drawn knows its number as `Nui.dui`.
+"""
+example = "dui_page 'ui/clock.html'"
+see = ["ref:function/Dui.Create", "ref:manifest/ui_page"]
+
+[[manifest]]
 name = "ui_sites"
 aliases = ["ui_site"]
 takes = "list"
-summary = "The sites on the web the page may reach; none by default."
+summary = "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default."
 description = """
 Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is
 example.com and every name under it. No path, no `http://`, no address in digits, nothing on the
@@ -72,3 +85,48 @@ name = "version"
 takes = "string"
 summary = "The resource's version."
 example = "version '1.0.0'"
+
+[[manifest]]
+name = "replace"
+takes = "list"
+summary = "Files of the resource's `stream/` folder allowed to stand in for a stock asset of the same name."
+description = """
+Every file in `stream/` is streamed to players by itself; `replace` only says which of them may
+take the place of one of the game's own (a texture dictionary, a prop). A file whose name the game
+already knows and that is not listed here is refused in the player's game, so a new prop can never
+replace part of the game by accident. Entries are file names (`garage_sign.ztd`), not paths. A
+server's owner can forbid replacements altogether (`assets_replace off`).
+"""
+example = "replace { 'garage_sign.ztd' }"
+see = ["ref:class/Assets"]
+
+[[manifest]]
+name = "data_files"
+aliases = ["data_file"]
+takes = "list"
+summary = "Game data files the resource streams, each with the game's own name it stands in for (`as`)."
+description = """
+Each entry is `{ file = 'data/x.zmt', as = 'name' }`: `file` is the path in the resource, `as` the
+game's name for the file it replaces (the archive path without extension for streamed metadata,
+such as `zion2/handlinginfo`). Up to 64 entries; two may not stand in for the same name. Streamed
+metadata is `.zmt`; text data (`.meta`, `.xml`) is accepted and served, and given to the game once
+this build supports it.
+"""
+example = "data_file { file = 'data/shelf_tuning.zmt', as = 'zion2/handlinginfo' }"
+see = ["ref:class/Assets"]
+
+[[manifest]]
+name = "maps"
+aliases = ["map"]
+takes = "list"
+summary = "Map files: Lua files that return placements the server creates as static objects when the resource starts."
+description = """
+A map file returns a list of placements, each `{ model = 'name', position = { x, y, z },
+heading = 90.0, frozen = true }`, and nothing else runs in it. The maps load before the resource's
+scripts run; each placement becomes an object of the resource (frozen unless it says
+`frozen = false`), counts toward its entity limit, is streamed to players by distance and goes
+when the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads
+them by name.
+"""
+example = "maps { 'maps/garage.lua' }"
+see = ["ref:class/Map"]

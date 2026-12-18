@@ -258,7 +258,7 @@ Order to build in (no change to SERVER-AUTHORITY.md's phases, one study added):
 Question 14 of SERVER-AUTHORITY.md is answered: the study was done, and the layer is not usable.
 
 **ROME VI's own wire, for contrast.** This page is about the game's netcode, which ROME VI does not
-use. ROME VI's session (protocol 19, `romevi-session`) carries the server's word to a game as
+use. ROME VI's session (protocol 20, `romevi-session`) carries the server's word to a game as
 typed orders: each is a packet (`ToClient::Order`, `romevi-session/src/order/`) in the push
 stream's `DATA` frames (`spawn`, `damage`, `explosion`, `world`...), read by the framework and
 carried out with the natives and hooks above; the answer to a spawn is the packet `spawned`. None

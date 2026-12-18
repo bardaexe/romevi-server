@@ -323,6 +323,10 @@
           "enum": ["crash", "unnamed", null],
           "description": "Why it never runs, or null."
         },
+        "limit": {
+          "type": "string",
+          "description": "The least value a resource may give one of its parameters, in a sentence. Only natives with a limit have it."
+        },
         "fully_documented": { "type": "boolean" },
         "docs_page": { "type": "string" },
         "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } }

@@ -46,7 +46,7 @@ pub(super) const TABLE: Table = Table {
             name: "status",
             aliases: &[],
             group: GROUP,
-            help: "The server at a glance: name, address, server key, connections, players, resources",
+            help: "The server at a glance: name, address, server key, connections, players, bytes by lane, resources",
             params: &[],
             when: When::Console,
             runs: Runs::Here,
@@ -273,6 +273,10 @@ pub(super) fn status(shared: &Hub) {
         }
     ));
     say_syncs(shared);
+    let up = shared.started.elapsed().as_secs();
+    for line in super::traffic::traffic_lines(shared, up) {
+        say(&line);
+    }
     say_buckets(&seats.buckets);
     say_resources(shared);
     say(&format!(
@@ -281,7 +285,6 @@ pub(super) fn status(shared: &Hub) {
             .voice_radius()
             .map_or("off".to_owned(), |radius| format!("{radius} m"))
     ));
-    let up = shared.started.elapsed().as_secs();
     say(&format!(
         "  up for      {}h {:02}m {:02}s",
         up / SECONDS_PER_HOUR,

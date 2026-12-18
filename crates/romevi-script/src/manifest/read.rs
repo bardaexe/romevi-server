@@ -20,6 +20,10 @@ pub struct Manifest {
     /// The page (NUI): an HTML file shown over the game.
     #[serde(default)]
     pub ui_page: Option<String>,
+    /// Pages drawn into the world (DUIs): HTML files an in-game function shows on surfaces with
+    /// `Dui.Create`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dui_pages: Vec<String>,
     /// With a page: every `files` entry as written, patterns included; the server expands them.
     #[serde(default)]
     pub ui_files: Vec<String>,
@@ -32,6 +36,15 @@ pub struct Manifest {
     pub author: Option<String>,
     #[serde(default)]
     pub version: Option<String>,
+    /// Asset files of `stream/`, by name, allowed to stand in for a stock asset of that name.
+    #[serde(default)]
+    pub replace: Vec<String>,
+    /// Game data files the resource streams, each with the game's name it stands in for.
+    #[serde(default)]
+    pub data_files: Vec<DataFile>,
+    /// Map files: placements the server creates as static objects when the resource starts.
+    #[serde(default)]
+    pub maps: Vec<String>,
     /// Lines that were read but do nothing, each saying where and why.
     #[serde(default, skip)]
     pub notes: Vec<String>,
@@ -60,8 +73,10 @@ impl Manifest {
         if let Err(error) = run {
             return Err(Read::Manifest(located(&error)));
         }
+        let dui_pages = std::mem::take(&mut reading.dui_pages);
         let (ui_page, ui_files, ui_sites) = match reading.page.take() {
             Some((page, _)) => (Some(page), reading.ui_files, reading.sites),
+            None if !dui_pages.is_empty() => (None, reading.ui_files, reading.sites),
             None => {
                 if let Some(refusal) = reading.page_only.take() {
                     return Err(Read::Manifest(refusal));
@@ -69,7 +84,8 @@ impl Manifest {
                 if !reading.sites.is_empty() {
                     reading.notes.push(note(
                         reading.sites_at,
-                        "`ui_sites` does nothing without `ui_page`; ignored".to_owned(),
+                        "`ui_sites` does nothing without `ui_page` or `dui_pages`; ignored"
+                            .to_owned(),
                     ));
                 }
                 (None, Vec::new(), Vec::new())
@@ -77,6 +93,10 @@ impl Manifest {
         };
         let mut list = |name: &str| reading.lists.remove(name).unwrap_or_default();
         let (scripts, files, dependencies) = (list("scripts"), list("files"), list("dependencies"));
+        let (replace, maps) = (list("replace"), list("maps"));
+        if let Some(why) = super::streamed::too_many_replaced(replace.len()) {
+            return Err(Read::Manifest(ManifestError::new(None, why)));
+        }
         let listed = scripts.len() + files.len();
         if listed > FILES {
             return Err(Read::Manifest(ManifestError::new(
@@ -93,14 +113,29 @@ impl Manifest {
             files,
             dependencies,
             ui_page,
+            dui_pages,
             ui_files,
             ui_sites,
             description,
             author,
             version,
+            replace,
+            data_files: reading.data_files,
+            maps,
             notes: reading.notes,
         })
     }
+}
+
+/// One entry of `data_files`: a file of the resource and the game's own name it stands in for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DataFile {
+    /// Its path in the resource.
+    pub file: String,
+    /// The game's name, lowercase: an archive path without extension (`zion2/handlinginfo`) or a
+    /// mount path (`common:/data/dlclist.xml`).
+    #[serde(rename = "as")]
+    pub game_name: String,
 }
 
 pub(super) enum Read {

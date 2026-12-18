@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The page's `Nui` object (the bridge every page is given), run in Node with a stand-in for the
-//! browser: `Nui.resource`, `Nui.call` to the page's own address with its secret,
+//! browser: `Nui.resource`, `Nui.dui`, `Nui.call` to the page's own address with its secret,
 //! `Nui.onMessage`, and the word to the frame holder that the page is ready for its messages.
 //! Skipped, with a note, where `node` is not installed.
 use std::{path::PathBuf, process::Command};
@@ -49,6 +49,8 @@ window.fetch = async (url, init) => {
 const AFTER: &str = r#"
 (async () => {
   assert.strictEqual(Nui.resource, 'hud');
+  // A page drawn into the world knows its DUI's number.
+  assert.strictEqual(Nui.dui, 4);
   assert.ok(Object.isFrozen(Nui));
   // Not ready for messages: the page's code does not listen yet.
   assert.deepStrictEqual(parent.posted, []);
@@ -98,7 +100,8 @@ fn the_page_object_calls_the_server_and_hears_its_messages() {
     let quote = |text: &str| serde_json::to_string(text).unwrap();
     let bridge = BRIDGE
         .replace("__RESOURCE__", &quote("hud"))
-        .replace("__TOKEN__", &quote("secret"));
+        .replace("__TOKEN__", &quote("secret"))
+        .replace("__DUI__", "4");
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
     let script = dir.join("nui-bridge-page.js");
     std::fs::write(&script, format!("{BEFORE}\n{bridge}\n{AFTER}")).unwrap();

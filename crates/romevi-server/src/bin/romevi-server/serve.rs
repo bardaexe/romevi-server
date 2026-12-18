@@ -11,22 +11,22 @@ use std::{env, path::PathBuf, sync::Arc};
 
 use crate::cli::ServeOptions;
 use crate::keys::{open_accounts, server_identity};
+use crate::updates::Updates;
 use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
 /// The server's name when server.cfg gives none.
-const DEFAULT_NAME: &str = "ROME VI dedicated server";
+pub(crate) const DEFAULT_NAME: &str = "ROME VI dedicated server";
 /// How long the resources have to stop when the server closes.
 const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Runs the dedicated server until it is stopped; never returns once it is up.
 pub(crate) fn serve(options: ServeOptions) -> Result<()> {
-    let Some(path) = options.config.or_else(find_config) else {
-        bail!(
-            "No server.cfg in this folder or next to the program. Run `romevi-server init` to make one, then add your license key."
-        );
-    };
-    info!("server", "reading {}", path.display());
-    let mut settings = Settings::load(&path, &romevi_server::console::REGISTRY)?;
+    let mut settings = read_settings(options)?;
+    if settings.development {
+        return crate::development::serve_development(settings);
+    }
+    // Before anything is opened: a staged build may take this run's place.
+    let updates = Updates::at_start(&settings)?;
     let license = Arc::new(license(&mut settings)?);
 
     let (listen, warning) = settings.listen();
@@ -69,7 +69,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         &identity,
     )
     .with_context(|| format!("starting the dedicated server on UDP {listen}"))?;
-    configure(&server, &mut settings, &hostname, &lease, assets)?;
+    configure(&server, &mut settings, &hostname, Some(&lease), assets)?;
 
     info!(
         "server",
@@ -86,7 +86,18 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     server.set_accounts(profiles);
     server.keep_lease(Arc::clone(&license), report, lease)?;
     server.start_reach(reach, router.clone(), Arc::clone(&license))?;
-    run_until_stopped(server, license, router, &db)
+    run_until_stopped(server, Some(license), &db, Some(updates), router)
+}
+
+/// The server.cfg `options` name, else the one in this folder or next to the program, read.
+fn read_settings(options: ServeOptions) -> Result<Settings> {
+    let Some(path) = options.config.or_else(find_config) else {
+        bail!(
+            "No server.cfg in this folder or next to the program. Run `romevi-server init` to make one, then add your license key."
+        );
+    };
+    info!("server", "reading {}", path.display());
+    Settings::load(&path, &romevi_server::console::REGISTRY)
 }
 
 /// The portal client with server.cfg's license key, which leaves `settings`. Sign-in and the
@@ -102,7 +113,10 @@ fn license(settings: &mut Settings) -> Result<portal::Portal> {
 
 /// The profile store (with sign-in at the portal) in the folder `db`, made if it is not there,
 /// and the server's identity kept in it (its key is logged).
-fn profiles_and_identity(settings: &Settings, db: &Path) -> Result<(Auth, romevi_quic::Identity)> {
+pub(crate) fn profiles_and_identity(
+    settings: &Settings,
+    db: &Path,
+) -> Result<(Auth, romevi_quic::Identity)> {
     std::fs::create_dir_all(db).with_context(|| format!("making {}", db.display()))?;
     let profiles = open_accounts(
         &settings.accounts,
@@ -166,21 +180,33 @@ fn lease_within_plan(
 
 /// Gives the bound server what server.cfg and the lease say: its name, world, slots,
 /// permissions, owner (a warning when the portal names none), variables and resources, and
-/// voice.
-fn configure(
+/// voice. A development server has no lease: its slots are server.cfg's, and it has no owner
+/// but permissions.cfg's admins.
+pub(crate) fn configure(
     server: &Server,
     settings: &mut Settings,
     hostname: &str,
-    lease: &portal::Lease,
-    assets: romevi_server::Assets,
+    lease: Option<&portal::Lease>,
+    mut assets: romevi_server::Assets,
 ) -> Result<()> {
     server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
-    server.set_slot_limit(lease.max_players);
+    let slots = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
+    server.set_slot_limit(lease.map_or(slots, |lease| lease.max_players));
     // Before any resource can ask who may do what.
     server.set_permissions(std::mem::take(&mut settings.permissions));
-    server.set_owner(lease.owner.clone());
-    server.set_portal_id(lease.server_id.clone());
+    server.set_owner(lease.and_then(|lease| lease.owner.clone()));
+    server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
+    // The resources built into the program (the character screen) start first, unless
+    // server.cfg turns them off or a resource of the same name replaces them.
+    for name in romevi_server::builtin::add(
+        &settings.resources,
+        &settings.convars,
+        &mut assets,
+        &mut settings.starts,
+    ) {
+        info!("resource", "{name} is built in and starts first");
+    }
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_config_directory(settings.config_directory.clone());
     if settings.starts.is_empty() {
@@ -198,7 +224,7 @@ fn configure(
     if let Some(radius) = settings.voice_radius {
         server.set_voice(radius)?;
     }
-    if lease.owner.is_none() {
+    if lease.is_some_and(|lease| lease.owner.is_none()) {
         warn!(
             "admin",
             "the portal did not name this server's owner; only permissions.cfg's admins can run admin commands"
@@ -207,21 +233,30 @@ fn configure(
     Ok(())
 }
 
-/// Runs `server` with its console (its history in `db`) until the console, Ctrl+C or the window
-/// closing stops it, then closes it once (`Shutdown`); never returns.
-fn run_until_stopped(
+/// Runs `server` with its console (its history in `db`) and its updater, if it has `updates`,
+/// until the console, Ctrl+C, the window closing or a restart into a new build stops it, then
+/// closes it once (`Shutdown`), freeing the `license` if it has one and the `router`'s forward
+/// if it made one; never returns.
+pub(crate) fn run_until_stopped(
     server: Server,
-    license: Arc<portal::Portal>,
-    router: Option<RouterPort>,
+    license: Option<Arc<portal::Portal>>,
     db: &Path,
+    updates: Option<Updates>,
+    router: Option<RouterPort>,
 ) -> Result<()> {
+    let updater = updates.as_ref().map(Updates::updater);
     let shutdown = Arc::new(Shutdown {
         resources: server.handle(),
         connections: server.closer(),
         license,
+        updates,
         router,
         started: false.into(),
     });
+    if let Some(updater) = updater {
+        let on_update = Arc::clone(&shutdown);
+        server.keep_updated(updater, Arc::new(move |build| on_update.restart(build)))?;
+    }
     let on_signal = Arc::clone(&shutdown);
     ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
         .context("installing the shutdown handler")?;
@@ -231,7 +266,9 @@ fn run_until_stopped(
         Arc::new(move |why: &str| on_quit.close(why, 0)),
     )?;
 
-    info!("portal", "licensed · listed on the portal while running");
+    if shutdown.license.is_some() {
+        info!("portal", "licensed · listed on the portal while running");
+    }
     info!("server", "ready · type help for commands, quit to stop");
     match server.run().context("running the dedicated server") {
         Ok(()) => shutdown.close("the server stopped", 0),
@@ -248,7 +285,10 @@ struct Shutdown {
     /// Closes every player's connection with "the server is stopping", so games reconnect at
     /// once when it comes back.
     connections: romevi_server::Closer,
-    license: Arc<portal::Portal>,
+    /// None on a development server.
+    license: Option<Arc<portal::Portal>>,
+    /// None on a development server, which never updates itself.
+    updates: Option<Updates>,
     /// The port the router forwards (`sv_upnp on`), taken back on the way out.
     router: Option<RouterPort>,
     started: std::sync::atomic::AtomicBool,
@@ -256,6 +296,23 @@ struct Shutdown {
 
 impl Shutdown {
     fn close(&self, why: &str, code: i32) -> ! {
+        self.stop(why);
+        std::process::exit(code);
+    }
+
+    /// Closes the server, then runs the build staged in its place (the same program when that
+    /// fails to be put in place); exits when the program cannot be started.
+    fn restart(&self, build: u64) {
+        self.stop(&format!("restarting into build {build}"));
+        if let Some(updates) = &self.updates {
+            updates.restart();
+        }
+        std::process::exit(1);
+    }
+
+    /// Stops the resources, releases the license and closes every connection, once: a second
+    /// caller waits for the first to end the process.
+    fn stop(&self, why: &str) {
         use std::sync::atomic::Ordering;
         if self.started.swap(true, Ordering::AcqRel) {
             // Someone else is closing it; wait for them to exit.
@@ -266,8 +323,12 @@ impl Shutdown {
         info!("server", "stopping ({why})");
         // Windows gives a closing console window about five seconds: free the license first,
         // while the resources stop.
-        let license = Arc::clone(&self.license);
-        let released = std::thread::spawn(move || license.release());
+        let license = self.license.clone();
+        let released = std::thread::spawn(move || {
+            if let Some(license) = license {
+                license.release();
+            }
+        });
         let router = self.router.clone();
         let unforwarded = std::thread::spawn(move || router.map(|router| router.close()));
         if !self.resources.stop_resources(STOP_RESOURCES_WITHIN) {
@@ -278,7 +339,6 @@ impl Shutdown {
         self.connections.close();
         info!("server", "stopped");
         romevi_server::console::restore_terminal();
-        std::process::exit(code);
     }
 }
 

@@ -1,0 +1,422 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Becoming a look: the game's own model change does nothing here, so a ped of the look's model
+//! is made where the player stands, dressed, and the player is moved into it
+//! (`CHANGE_PLAYER_PED`); it is put at the old ped's place and heading. The story character is
+//! hidden and frozen where it was (not deleted), a ped of an earlier look is deleted. Changes
+//! are at least [`MIN_BETWEEN_CHANGES`] apart; the newest order wins. Then the server hears
+//! `look.made`.
+//!
+//! Keeping: once a second, when the player's ped is not the made one (the game put the story
+//! character back after a death or a loading screen), the player is moved back into it, or the
+//! look is made again when its ped is gone. Each time is logged.
+
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use romevi_game::outfit::Source;
+use serde_json::{Value, json};
+
+use super::orders::{Wanted, answer, take_become};
+use crate::game::making::{Body, step};
+use crate::game::{Game, dress, entity, native};
+
+/// The least time between two changes of the player's ped. Four changes in 14 seconds froze
+/// and crashed the game, so changes are 8 seconds apart.
+pub(crate) const MIN_BETWEEN_CHANGES: Duration = Duration::from_secs(8);
+
+/// How often the player's ped is checked against the made one.
+pub(crate) const KEEP_EVERY: Duration = Duration::from_secs(1);
+
+/// The player whose ped is changed: this game's own.
+const LOCAL_PLAYER: i64 = 0;
+
+/// Where a look being made is.
+enum Stage {
+    Idle,
+    /// Waiting to start: the player in the world, the last change long enough ago.
+    Waiting(Wanted),
+    /// Its ped being made.
+    Making(Wanted, Body),
+    /// Its ped being dressed.
+    Dressing(Wanted, u128),
+}
+
+/// The look made, and its ped.
+#[derive(Clone, Debug)]
+struct Made {
+    ped: u128,
+    model: u64,
+    pieces: Vec<u32>,
+}
+
+/// The token of a look made again by the framework itself (no script waits for it).
+const NO_TOKEN: u32 = 0;
+
+struct Own {
+    stage: Stage,
+    made: Option<Made>,
+    /// The story character, hidden while the player is a made person.
+    story: Option<u128>,
+    last_change: Option<Instant>,
+    kept: Option<Instant>,
+}
+
+static OWN: Mutex<Own> = Mutex::new(Own {
+    stage: Stage::Idle,
+    made: None,
+    story: None,
+    last_change: None,
+    kept: None,
+});
+
+/// Whether the player's ped may change now, `last` the last change.
+pub(crate) fn may_change(now: Instant, last: Option<Instant>) -> bool {
+    last.is_none_or(|last| now.saturating_duration_since(last) >= MIN_BETWEEN_CHANGES)
+}
+
+/// What keeping a made look does once a second.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Keeping {
+    /// The player is the made person.
+    Fine,
+    /// The player is another ped and the made one is there: move back in.
+    MoveBack,
+    /// The made ped is gone: make the look again.
+    Remake,
+}
+
+/// `player` the player's ped now, `made` the made one and whether it is still in the game.
+pub(crate) fn keeping(player: Option<u128>, made: u128, made_there: bool) -> Keeping {
+    if !made_there {
+        Keeping::Remake
+    } else if player == Some(made) {
+        Keeping::Fine
+    } else {
+        Keeping::MoveBack
+    }
+}
+
+/// Whether a body being made for `model` failed: resting, or the making fell back to another
+/// model (the look's did not load).
+pub(crate) fn making_failed(body: &Body, model: u64) -> bool {
+    match body {
+        Body::Resting(_) => true,
+        Body::Loading { model: loading, .. } => *loading != model,
+        Body::Creating(_) | Body::Live(_) => false,
+    }
+}
+
+fn guid(value: &Value) -> Option<u128> {
+    u128::from_str_radix(value.as_str()?, 16).ok()
+}
+
+/// Once a frame, on the main thread.
+pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
+    let mut own = OWN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(wanted) = take_become() {
+        replace(game, &mut own, wanted);
+    }
+    if !in_world {
+        return;
+    }
+    let stage = std::mem::replace(&mut own.stage, Stage::Idle);
+    own.stage = match stage {
+        Stage::Idle => {
+            keep(game, &mut own, now);
+            return;
+        }
+        Stage::Waiting(wanted) if !may_change(now, own.last_change) => Stage::Waiting(wanted),
+        Stage::Waiting(wanted) if wanted.model == 0 => {
+            back_to_story(game, &mut own, now);
+            answer_unless_own(wanted.token, true, Vec::new());
+            Stage::Idle
+        }
+        Stage::Waiting(wanted) => {
+            tracing::info!(
+                "look: making the player model {:016X} with {} pieces (order {})",
+                wanted.model,
+                wanted.pieces.len(),
+                wanted.token
+            );
+            let model = wanted.model;
+            Stage::Making(wanted, Body::Loading { model, frames: 0 })
+        }
+        Stage::Making(wanted, body) => making(game, wanted, body),
+        Stage::Dressing(wanted, ped) => dressing(game, &mut own, wanted, ped, now),
+    };
+}
+
+/// A newer look to become: what was under way for an older one is dropped and answered.
+fn replace(game: &Game, own: &mut Own, wanted: Wanted) {
+    let old = std::mem::replace(&mut own.stage, Stage::Waiting(wanted));
+    let (token, ped) = match old {
+        Stage::Idle => return,
+        Stage::Waiting(old) => (old.token, None),
+        Stage::Making(old, body) => (old.token, body.live()),
+        Stage::Dressing(old, ped) => (old.token, Some(ped)),
+    };
+    if let Some(ped) = ped {
+        dress::forget(ped);
+        game.delete(ped);
+    }
+    tracing::info!("look: order {token} replaced by a newer one");
+    answer_unless_own(token, false, Vec::new());
+}
+
+/// An answer to the server, unless the framework made the look again itself.
+fn answer_unless_own(token: u32, made: bool, missing: Vec<u32>) {
+    if token != NO_TOKEN {
+        answer(token, made, missing);
+    }
+}
+
+/// Where the player's ped stands and faces (degrees).
+fn player_place(game: &Game) -> Option<(Value, [f32; 3], f32)> {
+    let ped = game.ped()?;
+    let at = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(false)])?;
+    let heading = game
+        .float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(&ped))
+        .unwrap_or(0.0);
+    Some((ped, at, heading))
+}
+
+/// One frame of making the look's ped at the player's place; dressed (hidden) once it is there.
+fn making(game: &Game, wanted: Wanted, mut body: Body) -> Stage {
+    let Some((_, at, heading)) = player_place(game) else {
+        return Stage::Making(wanted, body);
+    };
+    let mut starts = 0;
+    let token = wanted.token;
+    step(game, &mut body, at, heading, false, &mut starts, &|| {
+        format!("look of order {token}")
+    });
+    if making_failed(&body, wanted.model) {
+        if let Some(ped) = body.live() {
+            game.delete(ped);
+        }
+        tracing::warn!(
+            "look: model {:016X} could not be made (order {token}); the player stays as they are",
+            wanted.model
+        );
+        answer_unless_own(token, false, Vec::new());
+        return Stage::Idle;
+    }
+    let Some(ped) = body.live() else {
+        return Stage::Making(wanted, body);
+    };
+    let value = entity(ped);
+    // The framework's own, out of sight and still while it is dressed.
+    game.run(
+        native!("SET_ENTITY_AS_MISSION_ENTITY"),
+        &[value.clone(), json!(true), json!(true)],
+    );
+    game.run(
+        native!("SET_ENTITY_VISIBLE"),
+        &[value.clone(), json!(false)],
+    );
+    game.run(
+        native!("FREEZE_ENTITY_POSITION"),
+        &[value.clone(), json!(true)],
+    );
+    game.run(
+        native!("SET_ENTITY_COLLISION"),
+        &[value, json!(false), json!(false), json!(false)],
+    );
+    dress::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
+    Stage::Dressing(wanted, ped)
+}
+
+/// One frame of dressing the look's ped; once dressed, the player is moved into it.
+fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant) -> Stage {
+    let Some(dressed) = dress::take(ped) else {
+        if dress::busy(ped) {
+            return Stage::Dressing(wanted, ped);
+        }
+        // Dropped without a result (the session was cleared): dressed again.
+        dress::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
+        return Stage::Dressing(wanted, ped);
+    };
+    if !dressed.done || !move_in(game, own, ped, now) {
+        game.delete(ped);
+        tracing::warn!(
+            "look: order {} not made; the player stays as they are",
+            wanted.token
+        );
+        answer_unless_own(wanted.token, false, dressed.missing);
+        return Stage::Idle;
+    }
+    tracing::info!(
+        "look: the player is model {:016X} now (order {}, {} pieces missing)",
+        wanted.model,
+        wanted.token,
+        dressed.missing.len()
+    );
+    own.made = Some(Made {
+        ped,
+        model: wanted.model,
+        pieces: wanted.pieces,
+    });
+    answer_unless_own(wanted.token, true, dressed.missing);
+    Stage::Idle
+}
+
+/// Move the player into `ped` at their ped's place; the old ped is hidden (the story character)
+/// or deleted (an earlier look's).
+fn move_in(game: &Game, own: &mut Own, ped: u128, now: Instant) -> bool {
+    let Some((old, at, heading)) = player_place(game) else {
+        return false;
+    };
+    let old = guid(&old);
+    let value = entity(ped);
+    place(game, &value, at, heading);
+    game.run(native!("SET_ENTITY_VISIBLE"), &[value.clone(), json!(true)]);
+    game.run(
+        native!("FREEZE_ENTITY_POSITION"),
+        &[value.clone(), json!(false)],
+    );
+    game.run(
+        native!("SET_ENTITY_COLLISION"),
+        &[value.clone(), json!(true), json!(true), json!(true)],
+    );
+    if !change_player_ped(game, ped) {
+        return false;
+    }
+    own.last_change = Some(now);
+    let earlier = own.made.take().map(|made| made.ped);
+    match old {
+        Some(old) if Some(old) == earlier => game.delete(old),
+        Some(old) if old != ped => {
+            if own.story.is_none() {
+                own.story = Some(old);
+            }
+            hide(game, old, true);
+        }
+        _ => {}
+    }
+    if let Some(earlier) = earlier.filter(|earlier| *earlier != ped) {
+        game.delete(earlier);
+    }
+    true
+}
+
+/// Put `ped` at `at`, facing `heading` (degrees).
+pub(super) fn place(game: &Game, ped: &Value, at: [f32; 3], heading: f32) {
+    game.run(
+        native!("SET_ENTITY_COORDS"),
+        &[
+            ped.clone(),
+            json!({"x": at[0], "y": at[1], "z": at[2]}),
+            json!(false),
+            json!(false),
+            json!(false),
+            json!(false),
+        ],
+    );
+    game.run(
+        native!("SET_ENTITY_HEADING"),
+        &[ped.clone(), json!(heading)],
+    );
+}
+
+/// Move this game's player into `ped`.
+fn change_player_ped(game: &Game, ped: u128) -> bool {
+    let changed = game.bool(
+        native!("CHANGE_PLAYER_PED"),
+        &[
+            json!(LOCAL_PLAYER),
+            entity(ped),
+            json!(true),
+            json!(false),
+            json!(false),
+        ],
+    );
+    // The answer is not trusted alone: the player's ped is read back.
+    changed || game.ped().as_ref().and_then(guid) == Some(ped)
+}
+
+/// Hide the story character where it stands (or show it again).
+fn hide(game: &Game, ped: u128, hidden: bool) {
+    if !game.valid(ped) {
+        return;
+    }
+    let value = entity(ped);
+    game.run(
+        native!("SET_ENTITY_VISIBLE"),
+        &[value.clone(), json!(!hidden)],
+    );
+    game.run(
+        native!("FREEZE_ENTITY_POSITION"),
+        &[value.clone(), json!(hidden)],
+    );
+    game.run(
+        native!("SET_ENTITY_COLLISION"),
+        &[value, json!(!hidden), json!(!hidden), json!(!hidden)],
+    );
+}
+
+/// The look cleared: the player is the story character again, where the made person stood.
+fn back_to_story(game: &Game, own: &mut Own, now: Instant) {
+    let Some(made) = own.made.take() else {
+        return;
+    };
+    match own.story.take().filter(|story| game.valid(*story)) {
+        Some(story) => {
+            if let Some((_, at, heading)) = player_place(game) {
+                place(game, &entity(story), at, heading);
+            }
+            hide(game, story, false);
+            if change_player_ped(game, story) {
+                game.delete(made.ped);
+                own.last_change = Some(now);
+                tracing::info!("look: the player is the story character again");
+            }
+        }
+        None => tracing::warn!(
+            "look: the story character is gone; the player keeps model {:016X}",
+            made.model
+        ),
+    }
+}
+
+/// Once a second: the player is still the made person, or is made it again.
+fn keep(game: &Game, own: &mut Own, now: Instant) {
+    let Some(made) = own.made.clone() else {
+        return;
+    };
+    if own
+        .kept
+        .is_some_and(|kept| now.saturating_duration_since(kept) < KEEP_EVERY)
+    {
+        return;
+    }
+    own.kept = Some(now);
+    let player = game.ped().as_ref().and_then(guid);
+    match keeping(player, made.ped, game.valid(made.ped)) {
+        Keeping::Fine => {}
+        Keeping::MoveBack => {
+            tracing::info!(
+                "look: the game gave the player another ped ({}); moving them back into the \
+                 made person",
+                player.map_or("none".to_owned(), |ped| format!("{ped:032X}"))
+            );
+            if change_player_ped(game, made.ped)
+                && let Some(player) = player.filter(|player| Some(*player) == own.story)
+            {
+                hide(game, player, true);
+            }
+        }
+        Keeping::Remake => {
+            tracing::info!("look: the made person is gone from the game; making it again");
+            own.made = None;
+            own.stage = Stage::Waiting(Wanted {
+                token: NO_TOKEN,
+                model: made.model,
+                pieces: made.pieces,
+            });
+        }
+    }
+}

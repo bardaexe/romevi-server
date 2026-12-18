@@ -42,6 +42,7 @@ pub(crate) struct Ending {
 /// [`GOODBYE`] has passed.
 pub(crate) fn end(ending: Ending) -> ! {
     tracing::error!("ending the game: {}", ending.reason);
+    crate::platform::recorder::write_now(crate::platform::recorder::Reason::SessionEnd);
     if let Some(session) = crate::platform::session::session() {
         session.end(ToServer::Ended {
             reason: ending.reason.clone(),
@@ -88,6 +89,7 @@ const REASON_CHARS: usize = 300;
 /// launcher, which shows it; then the game closes. From the game's main thread.
 pub(crate) fn offline(reason: &str) -> ! {
     tracing::error!("not on the server, the game closes (exit code {OFFLINE_EXIT_CODE}): {reason}");
+    crate::platform::recorder::write_now(crate::platform::recorder::Reason::SessionEnd);
     tell_launcher(reason);
     std::process::exit(OFFLINE_EXIT_CODE)
 }

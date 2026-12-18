@@ -140,3 +140,21 @@ fn the_shared_world_s_settings_read_as_the_server_uses_them() {
         ]]
     );
 }
+
+#[test]
+fn a_player_s_ping_is_nil_without_a_connection_to_measure() {
+    let fixture = Fixture::new(
+        r#"
+        Command.Register('ping', function(player)
+            seen('ping', player.Id, player:GetPing() == nil)
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    turn(&mut host);
+    host.player_command(1, "/ping");
+    turn(&mut host);
+    tick(&mut host, 5);
+    assert_eq!(seen(&mut host)[0], [json!("ping"), json!(1), json!(true)]);
+}

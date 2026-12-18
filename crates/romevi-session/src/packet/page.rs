@@ -3,6 +3,7 @@
 
 //! In-game functions as the server defines them, and what code in a game does with its page.
 
+use crate::nui::dui::{Picture, Quad};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -48,7 +49,8 @@ pub struct Keys {
 }
 
 /// What code running in a player's game (legacy client scripts, in-game functions) does with its
-/// own resource's page. Never on the wire: the Lua runtime hands it to the framework.
+/// own resource's page, and its pages drawn into the world (DUIs, [`crate::nui::dui`]). Never on
+/// the wire: the Lua runtime hands it to the framework.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Page {
@@ -65,6 +67,21 @@ pub enum Page {
     /// `RegisterNUICallback(name, ...)` in the game: the page's calls to `name` are this game's
     /// to answer, not the server's.
     Callback { resource: String, name: String },
-    /// The resource's code in this game is gone: its page's calls go to the server again.
+    /// The resource's code in this game is gone: its page's calls go to the server again, and
+    /// its DUIs go.
     Release { resource: String },
+    /// `Dui.Create(page, options)` in an in-game function: DUI `id` (this game's number for it)
+    /// shows `page`, one of the resource's `dui_pages`.
+    DuiCreate {
+        id: u32,
+        resource: String,
+        page: String,
+        picture: Picture,
+    },
+    /// `dui:AddQuad(name, options)`: the DUI is shown on this quad (the same name again moves it).
+    DuiSurface { id: u32, name: String, quad: Quad },
+    /// `dui:Send(data)`: a message to the DUI's page.
+    DuiMessage { id: u32, data: Value },
+    /// `dui:Delete()`, or the run that made it ended: the DUI goes.
+    DuiDelete { id: u32 },
 }

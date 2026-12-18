@@ -12,8 +12,10 @@
 //! this crate (never the other way round). The format functions here are public so the server
 //! can share them; they only check that a message is well formed, not whether it is allowed.
 
+pub mod assets;
 pub mod blast;
 pub mod bones;
+pub mod clip;
 pub mod entity;
 mod motion;
 pub mod resource;
@@ -133,19 +135,40 @@ pub mod state;
 /// Protocol 19 types the server's orders ([`order`]): what went as named events with JSON
 /// arguments (`EVENTS`, `romevi:spawn`, `romevi:damage` and the rest) is the packet `order`
 /// ([`packet::ToClient::Order`]), and the game's answer to a spawn, once `EVENT romevi:spawned`,
-/// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone. Only a
-/// game and a server that are both 19 talk.
-pub const VERSION: &str = "19";
+/// is the packet `spawned` ([`packet::ToServer::Spawned`]). `EVENTS` and `EVENT` are gone.
+/// Protocol 20 adds the game systems to the order `features` (schema 2,
+/// [`features::Features::systems`]): the phone, the wheels, the law and the rest, each on or off,
+/// as the owner set them or a resource set them for one player; orders of its own (the flight
+/// recorder's, [`order::FlightRecord`], among them); to a player's state whether the player
+/// crouches ([`action::CROUCHING`]), as the player's own game reports it, so the other games show
+/// it; the game's own phone for server resources ([`phone`]): the orders `phone` and
+/// `phonePicture`, the reports `phone.support`, `phone.state` and `phone.event`, and the phone in
+/// a player's hand as three bits of their action flags ([`action::PHONE`]), so the others' copies
+/// hold it too; and looks ([`look`]): the orders `look` (become this person), `lookPreview` (a
+/// person only this player sees) and `looks` (what every player is drawn as), and the game's
+/// answer `look.made`.
+/// Also 20: streamed assets ([`assets`]). The files stream answers
+/// `ASSETS` (the asset index's size and hash, `ASSETS 0 -` when no running resource streams
+/// any) and `ASSET <hash> <offset>` (a piece of the index or of an asset file, as `DATA`), and
+/// a seat may open a second files stream for them alone, `FILES <version> assets`; a
+/// launcher fetches the same before the game starts on a stream of its own, `ASSETFILES
+/// <version> <lease>` (its lease from `LAUNCHER`), answered `ASSETFILES`. A game reports its
+/// assets' state with the packet `assets.state`.
+/// Only a game and a server that are both 20 talk.
+pub const VERSION: &str = "20";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
 pub mod files;
 pub use files::Files;
+pub mod look;
 pub mod native_args;
+pub use look::Look;
 pub mod nui;
 pub mod order;
 pub use order::Order;
 pub mod packet;
+pub mod phone;
 pub mod push;
 pub use push::Pushed;
 mod wire;
@@ -165,7 +188,7 @@ pub use error::Error;
 pub use ids::{Player, PlayerId};
 pub use limits::{
     CONNECT_TIMEOUT, DEFAULT_ADDRESS, FRAME_LIMIT, FRAME_TIMEOUT, FREE_ROAM, FREE_ROAM_WITHIN,
-    MAX_DATA, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
+    MAX_DATA, MAX_LOOK_PIECES, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
 };
 pub use validate::{
     check_lease, check_token, key_word, parse_field, validate_key, validate_name, validate_ticket,

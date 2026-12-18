@@ -1,0 +1,276 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Players' animations a resource played (`Order::Animation`): on the local player's ped and on
+//! the other players' stand-ins, with `PLAY_ENTITY_SCRIPTED_ANIM` as the shared peds' tasks play
+//! theirs (`crate::world::peds`).
+//!
+//! An order names the clip by its hashes and says how long it had played when the server sent
+//! it. A clip with a duration that has passed by the time this game could play it is not
+//! played; the game has no native for a clip's length, so a late game starts a clip at its start
+//! phase rather than where it is now (`romevi_session::clip::phase_after` works that out once
+//! the length is known). A dictionary that does not load within [`ANIMATION_LOAD_WAIT`] frames is
+//! given up.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use romevi_game::spawn::{AnimFlags, ScriptedAnim};
+use romevi_session::PlayerId;
+use romevi_session::order::{Animation, Order};
+use serde_json::json;
+
+use crate::game::{Game, entity as handle, native};
+
+/// Frames a dictionary has to load before its animation is given up: about five seconds.
+pub(crate) const ANIMATION_LOAD_WAIT: u32 = 300;
+/// An entity's two cells: the high one is the guid shifted by this.
+const HIGH_HALF: u32 = 64;
+
+/// What happens next with a player's animation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// Its dictionary is loading, or its ped is not in this game yet.
+    Wait,
+    /// Play it now.
+    Play,
+    /// Its time is over, or its dictionary never loaded: forget it.
+    Drop,
+}
+
+/// An animation the server ordered, as this game keeps it.
+#[derive(Clone, Debug, PartialEq)]
+struct Wanted {
+    animation: Animation,
+    received: Instant,
+    /// Frames spent waiting for the dictionary.
+    waited: u32,
+}
+
+/// Each player's animation still to play, and the stops still to carry out.
+#[derive(Default)]
+struct Animations {
+    wanted: BTreeMap<PlayerId, Wanted>,
+    /// Players whose animation stops.
+    stops: Vec<PlayerId>,
+}
+
+static ANIMATIONS: Mutex<Option<Animations>> = Mutex::new(None);
+
+/// What to do with an animation that had played `elapsed` when it arrived, `since` ago, for
+/// `duration` (ms, negative: its own length), its dictionary loaded or not after `waited` frames.
+pub(crate) fn step(
+    duration: i32,
+    elapsed: u32,
+    since: Duration,
+    loaded: bool,
+    waited: u32,
+) -> Step {
+    let played = u128::from(elapsed) + since.as_millis();
+    if u128::try_from(duration).is_ok_and(|duration| played >= duration) {
+        return Step::Drop;
+    }
+    match (loaded, waited >= ANIMATION_LOAD_WAIT) {
+        (true, _) => Step::Play,
+        (false, true) => Step::Drop,
+        (false, false) => Step::Wait,
+    }
+}
+
+/// From the session thread: the server's animation orders of one turn.
+pub(crate) fn orders(received: &[Order]) {
+    let Ok(mut guard) = ANIMATIONS.lock() else {
+        return;
+    };
+    let animations = guard.get_or_insert_with(Animations::default);
+    for order in received {
+        let Order::Animation(animation) = order else {
+            continue;
+        };
+        if animation.player == 0 {
+            continue;
+        }
+        let player = PlayerId::new(animation.player);
+        animations.wanted.remove(&player);
+        match animation.clip.filter(|clip| clip.valid()) {
+            Some(_) => {
+                animations.wanted.insert(
+                    player,
+                    Wanted {
+                        animation: animation.clone(),
+                        received: Instant::now(),
+                        waited: 0,
+                    },
+                );
+            }
+            None => animations.stops.push(player),
+        }
+    }
+}
+
+/// The session ended: its animations are void.
+pub(crate) fn clear() {
+    if let Ok(mut guard) = ANIMATIONS.lock() {
+        *guard = None;
+    }
+}
+
+/// Once a frame: the stops carried out, and the animations whose peds and dictionaries are
+/// ready played.
+pub(crate) fn tick(game: &Game) {
+    let Ok(mut guard) = ANIMATIONS.lock() else {
+        return;
+    };
+    let Some(animations) = guard.as_mut() else {
+        return;
+    };
+    for player in std::mem::take(&mut animations.stops) {
+        if let Some(ped) = ped_of(game, player) {
+            game.run(
+                native!("CLEAR_PED_TASKS"),
+                &[handle(ped), json!(false), json!(false)],
+            );
+        }
+    }
+    animations
+        .wanted
+        .retain(|player, wanted| !advance(game, *player, wanted));
+}
+
+/// One animation's frame: whether it is done with (played or dropped).
+fn advance(game: &Game, player: PlayerId, wanted: &mut Wanted) -> bool {
+    let Some(clip) = wanted.animation.clip else {
+        return true;
+    };
+    let Some(ped) = ped_of(game, player) else {
+        return false;
+    };
+    let dictionary = json!(clip.dictionary);
+    let exists = game.bool(
+        native!("DOES_ANIM_DICT_EXIST"),
+        std::slice::from_ref(&dictionary),
+    );
+    if exists {
+        game.run(
+            native!("REQUEST_ANIM_DICT"),
+            std::slice::from_ref(&dictionary),
+        );
+    }
+    let loaded = exists && game.bool(native!("HAS_ANIM_DICT_LOADED"), &[dictionary]);
+    let Wanted {
+        animation,
+        received,
+        waited,
+    } = wanted;
+    match step(
+        animation.duration,
+        animation.elapsed,
+        received.elapsed(),
+        loaded,
+        *waited,
+    ) {
+        Step::Wait => {
+            *waited = waited.saturating_add(1);
+            false
+        }
+        Step::Drop => true,
+        Step::Play => {
+            play(game, ped, animation);
+            true
+        }
+    }
+}
+
+/// The ped this game shows for `player`.
+fn ped_of(game: &Game, player: PlayerId) -> Option<u128> {
+    // SAFETY: called from the frame's tick, in the framework's script scope.
+    unsafe { crate::world::registry::player_ped(game.image(), player.get()) }
+        .filter(|ped| game.valid(*ped))
+}
+
+/// The block `animation` plays with.
+pub(crate) fn block(animation: &Animation) -> Option<ScriptedAnim> {
+    let clip = animation.clip?;
+    let flags = AnimFlags::anim_ai(u64::from(clip.flags), u64::from(animation.ai_flags));
+    Some(
+        ScriptedAnim::new(clip.dictionary, clip.clip, flags)
+            .at(clip.phase_fraction(), clip.rate_multiple()),
+    )
+}
+
+/// Play `animation` on `ped`.
+fn play(game: &Game, ped: u128, animation: &Animation) {
+    let Some(block) = block(animation) else {
+        return;
+    };
+    // SAFETY: the entity's two cells, then the address of the framework's own block, which
+    // lives on this frame through the call and is as large as the native reads (the task copies
+    // what it keeps).
+    unsafe {
+        game.raw(
+            native!("PLAY_ENTITY_SCRIPTED_ANIM"),
+            &[
+                ped as u64,
+                (ped >> HIGH_HALF) as u64,
+                (&raw const block) as u64,
+            ],
+        )
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use romevi_game::spawn::anim_field;
+    use romevi_session::clip::{Clip, phase_units, rate_units};
+
+    #[test]
+    fn an_animation_waits_for_its_dictionary_and_not_past_its_time() {
+        let now = Duration::ZERO;
+        assert_eq!(step(-1, 0, now, true, 0), Step::Play);
+        assert_eq!(step(-1, 0, now, false, 0), Step::Wait);
+        assert_eq!(step(-1, 0, now, false, ANIMATION_LOAD_WAIT), Step::Drop);
+        // 3 s long, 2.5 s played when sent, 0.4 s since: still on; 0.6 s since: over.
+        let since = Duration::from_millis(400);
+        assert_eq!(step(3000, 2500, since, true, 0), Step::Play);
+        assert_eq!(
+            step(3000, 2500, Duration::from_millis(600), true, 0),
+            Step::Drop
+        );
+        // Its own length (or a loop) is never over by time.
+        assert_eq!(step(-1, u32::MAX, since, true, 0), Step::Play);
+    }
+
+    #[test]
+    fn the_block_carries_the_clip_its_phase_rate_and_flags() {
+        let clip = Clip {
+            phase: phase_units(0.5),
+            rate: rate_units(2.0),
+            ..Clip::script(0xAABB_CCDD, 0x1122_3344, 1)
+        };
+        let animation = Animation {
+            player: 2,
+            clip: Some(clip),
+            ai_flags: 1,
+            duration: -1,
+            elapsed: 0,
+        };
+        let made = block(&animation).unwrap();
+        let read = |at: usize| u32::from_le_bytes(made.0[at..at + 4].try_into().unwrap());
+        let float = |at: usize| f32::from_bits(read(at));
+        assert_eq!(read(anim_field::DICTIONARY), 0xAABB_CCDD);
+        assert_eq!(read(anim_field::CLIP), 0x1122_3344);
+        assert!((float(anim_field::PHASE) - 0.5).abs() < 1e-4);
+        assert_eq!(float(anim_field::RATE), 2.0);
+        assert_eq!(read(anim_field::ANIM_FLAGS), 1);
+        assert!(made.secondary());
+        assert!(
+            block(&Animation {
+                clip: None,
+                ..animation
+            })
+            .is_none()
+        );
+    }
+}

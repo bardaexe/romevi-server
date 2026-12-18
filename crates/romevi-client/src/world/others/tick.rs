@@ -10,16 +10,20 @@ use std::time::Instant;
 use romevi_session::{DRIVER, PlayerId, Transform, action};
 use serde_json::Value;
 
+use super::acts::SHOTS_PER_FRAME;
 use super::check::{check, check_due};
 use super::follow::follow;
 use super::model::{first_model, follow_model};
+use super::perform::{Round, act};
 use super::stand_in::{
     REMAKE_FRAMES, STAND_INS, StandIn, StandIns, die, leave_car, next_making, own, publish, remove,
     restart,
 };
 use crate::game::census::Population;
 use crate::game::making::{Body, Told, first, step};
+use crate::game::native;
 use crate::game::{Game, entity};
+use crate::platform::recorder::{self, Sample, Track};
 use crate::world::registry;
 
 /// What a frame knows besides the poses, for the stand-ins' check lines: the census taken this
@@ -69,6 +73,8 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)], 
     if let Ok(stand_ins) = STAND_INS.lock() {
         publish(&stand_ins);
     }
+    // Resources' animations on the players' peds, this one's and the stand-ins just published.
+    crate::world::animations::tick(game);
 }
 
 /// The frame's work of [`tick`], in its steps.
@@ -81,11 +87,38 @@ fn advance(game: &Game, shown: bool, players: &[(PlayerId, Transform)], seen: &S
     if !shown {
         return;
     }
-    let mut starts = 0;
     let copies = drivers_copies(list, players);
+    let mut round = Round {
+        starts: 0,
+        gives: 0,
+        shots: SHOTS_PER_FRAME,
+        targets: targets(game, list, players, seen.me),
+        me: seen.me,
+    };
     for player in players {
-        show(game, list, made, player, seen, &copies, &mut starts);
+        show(game, list, made, player, seen, &copies, &mut round);
     }
+}
+
+/// What a swing may reach this frame: every live stand-in where its player is, and the local
+/// player.
+fn targets(
+    game: &Game,
+    list: &BTreeMap<PlayerId, StandIn>,
+    players: &[(PlayerId, Transform)],
+    me: Option<[f32; 3]>,
+) -> Vec<(u128, [f32; 3])> {
+    let mut targets: Vec<(u128, [f32; 3])> = players
+        .iter()
+        .filter_map(|(id, pose)| Some((list.get(id)?.ped.live()?, pose.position())))
+        .collect();
+    let local = game
+        .ped()
+        .and_then(|ped| u128::from_str_radix(ped.as_str()?, 16).ok());
+    if let Some((guid, at)) = local.zip(me) {
+        targets.push((guid, at));
+    }
+    targets
 }
 
 /// The stand-ins of the players no longer listed go; with `shown` false, every one.
@@ -140,7 +173,7 @@ fn show(
     player: &(PlayerId, Transform),
     seen: &Seen,
     copies: &[(u128, [f32; 3])],
-    starts: &mut usize,
+    round: &mut Round,
 ) {
     let (id, pose) = (player.0, &player.1);
     let stand_in = match list.entry(id) {
@@ -149,7 +182,7 @@ fn show(
             entry.insert(StandIn::new(next_making(made, id)))
         }
     };
-    let Some((guid, name)) = make(game, stand_in, id, pose, starts) else {
+    let Some((guid, name)) = make(game, stand_in, id, pose, &mut round.starts) else {
         return;
     };
     if !kept(game, stand_in, made, id, guid, &name, seen) {
@@ -163,21 +196,68 @@ fn show(
         own(game, &ped);
         stand_in.owned = true;
     }
+    if super::look::dress_stand_in(id.get(), guid, stand_in.model, &mut stand_in.worn) {
+        game.delete(guid);
+        let making = next_making(made, id);
+        let model = stand_in.model;
+        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+            game.delete(car);
+        }
+        return;
+    }
     if let Some(live_since) = stand_in.live_since
         && check_due(live_since, stand_in.checked, seen.now)
     {
         stand_in.checked = Some(seen.now);
         check(game, id, stand_in, guid, pose, seen);
     }
+    let rider = registry::rider(id);
+    super::phone::hold(game, stand_in, &ped, pose, rider.is_some(), seen.now);
     // In a shared vehicle: this game's copy of it seats the stand-in.
-    if let Some(seated) = registry::rider(id) {
+    if let Some(seated) = rider {
         leave_car(game, stand_in);
         stand_in.seated = Some(seated);
         stand_in.tasked = None;
         stand_in.told = "sit in a shared vehicle";
-        return;
+        (stand_in.actual, stand_in.snapped) = (None, false);
+    } else {
+        let held = act(
+            game,
+            (name.as_str(), guid),
+            (&mut stand_in.acting, &mut stand_in.armed),
+            pose,
+            round,
+            seen.now,
+        );
+        // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
+        // ended that way while it is in use); it gets up by itself.
+        if stand_in.acting.ragdoll_allowed
+            && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(&ped))
+        {
+            stand_in.tasked = None;
+            stand_in.told = "lie limp";
+            (stand_in.actual, stand_in.snapped) = (None, false);
+        } else {
+            follow(game, stand_in, &ped, pose, copies, &mut round.starts, held);
+        }
     }
-    follow(game, stand_in, &ped, pose, copies, starts);
+    record(id, stand_in, pose, seen.now);
+}
+
+/// The flight recorder's sample of a stand-in this frame: where its player is drawn against
+/// where the game had its ped, and what it was told.
+fn record(id: PlayerId, stand_in: &StandIn, pose: &Transform, now: Instant) {
+    recorder::record(
+        Track::Player(id.get()),
+        Sample {
+            at: now,
+            wanted: pose.position(),
+            heading: pose.heading().to_degrees(),
+            actual: stand_in.actual,
+            told: stand_in.told,
+            snapped: stand_in.snapped,
+        },
+    );
 }
 
 /// A stand-in's ped made with its player's model (`crate::game::making::step`): its entity and

@@ -74,6 +74,20 @@ time the game starts.
 
 Where builds, caches and saves go, **Save Protection**, and the disk space each uses.
 
+**Server assets**: servers can stream their own textures, props, clothing and vehicles to your
+game. Choose whether the launcher downloads them before Play:
+
+| Choice | What happens |
+| --- | --- |
+| **Always** | Every server's assets are downloaded before the game starts. |
+| **Up to a size** (the default, 1024 MB) | A server whose assets you still lack weigh more than **Most per server** starts without them. |
+| **Never** | Nothing is downloaded, and the game takes none from the server. You can still join; you see the game's own things where the server uses its own. |
+
+**Most to keep** (20 GB by default) caps the downloaded files: past it, those used least recently
+are removed, and the next server that needs them downloads them again. Servers that use the same
+file share one copy. Every file is checked against its hash before the game uses it, files are
+kept only in ROME VI's own folder, and no server can send programs or scripts this way.
+
 ## Developer
 
 **Developer mode**: see [Developer mode](developer-mode.md).

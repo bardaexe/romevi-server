@@ -92,7 +92,20 @@ impl Host {
                 registry.answered(source, id, choice);
             }),
             ToServer::UiSupport(support) => self.ui_support(source, support),
+            // The phone: what the registry checks before resources hear it
+            // (`crate::world::phone`).
+            packet @ (ToServer::PhoneSupport(_)
+            | ToServer::PhoneState { .. }
+            | ToServer::PhoneEvent(_)) => {
+                self.phone_report(source, &packet);
+            }
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
+            ToServer::LookMade {
+                token,
+                made,
+                missing,
+            } => self.look_made(source, token, made, missing),
+            ToServer::AssetsState(report) => self.assets_state(source, report),
             // The server takes shots, vehicles', peds', pickups' and the streets' packets,
             // explosions, projectiles, fire and the games' word on burning and hooks before
             // the resources see them.

@@ -11,13 +11,17 @@
 //! teleport the server authorised ([`MotionCheck::authorize_teleport`]) moves a player far.
 //!
 //! [`sanitize`] also takes out of a pose the vehicle or the aim point the server does not
-//! believe, keeping the rest.
+//! believe, keeping the rest. [`IdlePose`] is what the others are shown of a player standing
+//! still: their newest pose at most every [`idle::IDLE_REFRESH`].
 //!
 //! The limits are generous placeholders rather than values measured in play; they can be
 //! tuned later, on the server alone, without any game changing.
 
 use std::ops::RangeInclusive;
 use std::time::{Duration, Instant};
+
+mod idle;
+pub(crate) use idle::IdlePose;
 
 use romevi_session::{Combat, Error, Transform};
 

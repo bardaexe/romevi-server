@@ -26,10 +26,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod dui;
 mod install;
 mod keyboard;
 mod space;
 
+use dui::*;
 use install::*;
 use keyboard::*;
 use space::*;
@@ -74,6 +76,8 @@ pub struct Runner {
     keys: Arc<Mutex<Keyboard>>,
     /// When the last reports were made, all resources together.
     reports: Arc<Mutex<VecDeque<Duration>>>,
+    /// The pages drawn into the world, all resources together.
+    duis: Arc<Mutex<Duis>>,
     turn: Turn,
     cursor: usize,
     /// Frames counted, and how many of them ran out of time with runs left to resume: said in
@@ -114,6 +118,7 @@ impl Runner {
             now: Duration::ZERO,
             keys: Arc::default(),
             reports: Arc::default(),
+            duis: Arc::default(),
             turn: Turn::default(),
             cursor: 0,
             short: (0, 0),
@@ -184,7 +189,8 @@ impl Runner {
         let primitives = crate::classes::install_game(&resource, name)?;
         crate::classes::part(lua, "ingame/game.rs", || {
             self.install_api(&primitives, &shared, &resource, name)?;
-            install_page(lua, &primitives, &shared, name)
+            install_page(lua, &primitives, &shared, name)?;
+            install_dui(lua, &primitives, &shared, &self.duis, name)
         })?;
         crate::classes::load_game(&resource)?;
         let built_in = lua
@@ -192,8 +198,10 @@ impl Runner {
             .set_name("=romevi")
             .eval::<BTreeMap<String, Function>>()?;
         Ok(Space {
+            name: name.to_owned(),
             resource,
             shared,
+            duis: Arc::clone(&self.duis),
             functions: BTreeMap::new(),
             broken: BTreeMap::new(),
             built_in,
@@ -252,10 +260,16 @@ impl Runner {
         }
     }
 
-    /// `fn.forget`: the resource stopped; its functions and runs go, and its page's callbacks
-    /// are the server's again.
+    /// `fn.forget`: the resource stopped; its functions, runs and DUIs go, and its page's
+    /// callbacks are the server's again.
     pub fn forget(&mut self, resource: &str) {
         if self.spaces.remove(resource).is_some() {
+            if let Ok(mut duis) = self.duis.lock() {
+                let gone = duis.end(resource, None);
+                self.turn
+                    .pages
+                    .extend(gone.into_iter().map(|id| Page::DuiDelete { id }));
+            }
             self.turn.pages.push(Page::Release {
                 resource: resource.to_owned(),
             });

@@ -1,0 +1,140 @@
+---
+title: Pages in the world
+description: Draw a resource's HTML page on a sign or a screen in the world, from an in-game function, and keep it up to date.
+audience: developers
+order: 16
+section: In players' games
+---
+
+# Pages in the world
+
+A resource can draw an HTML page **into the world**: on a sign, a screen on a wall, a board
+over a door. The page is a page like the one over the screen (see [Pages](pages.md)): ordinary
+HTML, CSS and JavaScript, with its own animations and scripts. An in-game function puts it on a
+flat surface in the player's world and sends it messages.
+
+Such a page is called a DUI. Each player's game draws its own copy.
+
+## The manifest
+
+```lua
+scripts { 'server.lua' }
+
+dui_page 'ui/clock.html'
+files {
+    'ui/clock.html',
+    'ui/clock.css',
+    'ui/clock.js',
+}
+```
+
+- [`dui_pages`](ref:manifest/dui_pages) (or `dui_page`) names the pages an in-game function may
+  draw into the world, up to 32. They need not be listed in `files` again.
+- Their files go in [`files`](ref:manifest/files), as a page's do: files of any kind, and
+  patterns. A resource can have `ui_page` and `dui_pages` together, or only `dui_pages`.
+- [`ui_sites`](ref:manifest/ui_sites) holds for them too.
+
+## In an in-game function
+
+| Call | Returns | What it does |
+| --- | --- | --- |
+| [`Dui.Create(page, options?)`](ref:function/Dui.Create) | `Dui` | Loads one of the resource's `dui_pages` into a picture of its own. |
+| [`dui:AddQuad(name, options)`](ref:method/Dui:AddQuad) | `boolean` | Shows it on a flat rectangle in the world; the same name again moves that one. |
+| [`dui:Send(data)`](ref:method/Dui:Send) | `boolean` | Sends the page a message: its `Nui.onMessage` handler gets `data`. |
+| [`dui:Delete()`](ref:method/Dui:Delete) | `boolean` | Removes it from the world and unloads its page. |
+| [`dui.Id`](ref:property/Dui.Id), [`dui.Page`](ref:property/Dui.Page), [`dui.Width`](ref:property/Dui.Width), [`dui.Height`](ref:property/Dui.Height) | | Its number, its page and its size in pixels. |
+
+`Dui.Create` options:
+
+- `width` and `height`: the page's size in pixels, 64 to 1920 wide and 64 to 1080 high; 1280 by
+  720 when not given. The page is laid out at this size, as in a browser window of that size.
+- `transparent`: `true` lets the world show through where the page draws nothing. By default
+  the page is opaque, black behind its content, like a screen.
+- `fps`: how many times a second the page is drawn, 5 to 60; 30 by default. A page that does
+  not change is not drawn again, whatever its `fps`.
+
+`dui:AddQuad` options:
+
+- `position`: the rectangle's centre, a `Vector3`.
+- `rotation`: how it is turned, in degrees, as an entity is: pitch, roll and heading (x, y and
+  z). With none it stands upright and its page faces north; a heading of 90 faces west, -90
+  east.
+- `width` and `height`: its size in metres. Give it the page's own proportions (512 by 256
+  pixels on 4 by 2 metres), or the page is stretched.
+
+A DUI belongs to the run of the in-game function that made it: it goes when that run ends, when
+the resource stops, and with `dui:Delete()`. So a function that shows a sign keeps running while
+the sign should stay, with `Thread.Wait`.
+
+## A clock on a sign
+
+The in-game function makes the sign once, then sends it the game's time every second:
+
+```lua
+local Clock = InGameFunction(function()
+    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })
+    clock:AddQuad('sign', {
+        position = Vector3(-998.0, -2700.0, 22.5),
+        rotation = Vector3(0.0, 0.0, -90.0),
+        width = 4.0, height = 2.0,
+    })
+    while true do
+        clock:Send({
+            hours = Native.Clock.GET_CLOCK_HOURS(),
+            minutes = Native.Clock.GET_CLOCK_MINUTES(),
+        })
+        Thread.Wait(1000)
+    end
+end)
+
+Clock:RunForAll()
+```
+
+The page listens as any page does:
+
+```js
+Nui.onMessage((data) => {
+  document.getElementById('time').textContent =
+    String(data.hours).padStart(2, '0') + ':' + String(data.minutes).padStart(2, '0')
+})
+```
+
+The package's example resources include this one as `world-clock`.
+
+## The page side
+
+A page drawn into the world has the same `Nui` object as the page over the screen
+(`Nui.resource`, `Nui.call`, `Nui.onMessage`), and one more member:
+
+| Member | What it is |
+| --- | --- |
+| [`Nui.dui`](ref:page/dui) | The number of the DUI the page is drawn into (`dui.Id` in the game); `null` in the page over the screen. |
+
+Messages wait for the page, as they do for the page over the screen: what `dui:Send` sends
+before the page listens reaches it once it does. `Nui.call` from a page in the world goes to the
+resource's callbacks, as the page over the screen's calls do. A page in the world cannot be
+clicked or typed into yet.
+
+## How it is drawn
+
+- A surface is drawn **over the game's picture**: something that stands between the camera and
+  the sign does not hide it yet. Place signs where nothing walks in front of them.
+- It is drawn from its front only, and up to 60 metres from the camera.
+- The pages over the screen (HUDs, menus) stay on top of the pages in the world.
+- The picture follows the camera a frame late; a fast turn can show the sign trailing by a
+  little.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| DUIs one run of an in-game function has at once | 4 |
+| DUIs in one game, all resources together | 8 |
+| Their pixels together | two pictures of 1920 x 1080 |
+| Surfaces of one DUI | 8 |
+| Pages a resource names in `dui_pages` | 32 |
+| One message | 256 KiB |
+
+`Dui.Create` raises when a limit is reached, outside a run, or for an option it does not know.
+A page that is not one of the resource's `dui_pages` shows nothing, and the game's log says
+why.
