@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Script starts by name: once free roam has begun, the game may start no script but the story's
-//! own (`story::start_allowed`).
+//! own and the pause menu's Photo Mode (`story::start_allowed`).
 //!
 //! Every start of a script by its name hash goes through one call: `START_NEW_SCRIPT_WITH_NAME_HASH`
 //! (`+0x3DDF420`) calls the worker [`WORKER`] at [`SITE`] (`E8 40 00 00 00`) with the name hash in

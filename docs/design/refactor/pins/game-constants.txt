@@ -3446,12 +3446,14 @@ src/script/script.rs: const PRIORITY: usize = 0x34C
 src/script/script.rs: const SPAN: usize = 0x350
 src/script/script.rs: const REQUEST_EXIT: natives::Native = natives::Native { id: 0xA852_9B93_821B_9BCE, offset: 0x446_1290, }
 src/script/story.rs: 0xFF
+src/script/story.rs: 0xE1B6886F
 src/script/story.rs: const SETTLE: Duration = Duration::from_secs(2)
 src/script/story.rs: const READY_DISTANCE: f32 = 50.0
 src/script/story.rs: const CLEAN_PASSES: u8 = 2
 src/script/story.rs: const GRACE: Duration = Duration::from_secs(10)
 src/script/story.rs: const MAX_PLAYER_INDEX: u64 = 0xFF
 src/script/story.rs: const STORY_HASH: u32 = script::HOST_SCRIPT_HASH
+src/script/story.rs: const PHOTO_MODE_HASH: u32 = 0xE1B6_886F
 src/script/story.rs: const PLAYER_INDEX: usize = 39
 src/script/story.rs: const PLAYER_PLAYING: usize = 80
 src/script/story.rs: const PLAYER_ACTIVE: usize = 78

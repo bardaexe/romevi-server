@@ -7,8 +7,9 @@
 //! the world, the framework asks every mission and other story script to leave, the way the
 //! game's own script launcher does, and ends the ones that do not. It keeps the story's own
 //! script, `story000` ([`STORY_HASH`]): that script runs the pause menu and the map, which do not
-//! open without it. From then on the game may start no other script by name
-//! ([`start_allowed`], used by `hooks::starts`).
+//! open without it. It also keeps the pause menu's Photo Mode ([`PHOTO_MODE_HASH`]), no mission.
+//! From then on the game may start no other script by name ([`start_allowed`], used by
+//! `hooks::starts`).
 //!
 //! 1. **Ready:** the player is really in control: the game's own position for the player (native
 //!    91) is within [`READY_DISTANCE`] of the pose in memory, natives 78 and 80 (for the player
@@ -16,8 +17,8 @@
 //! 2. **Settled:** ready for [`SETTLE`] without a break. From then on it stays settled, and
 //!    [`begun`] is true.
 //! 3. **Plan**, every frame once settled, over the threads that are alive (state 1 or 2):
-//!    - **keep** `story000`, the framework's own thread and every animation script thread (the
-//!      other kind, [`script::Kind::Animation`]); they are never touched;
+//!    - **keep** `story000`, Photo Mode, the framework's own thread and every animation script
+//!      thread (the other kind, [`script::Kind::Animation`]); they are never touched;
 //!    - **ask** each other script thread to exit (`_REQUEST_THREAD_EXIT`), once per thread;
 //!    - **end** (`TERMINATE_THREAD`) a thread still alive [`GRACE`] after it was asked, and check
 //!      the framework's thread survived it.
@@ -47,6 +48,16 @@ const MAX_PLAYER_INDEX: u64 = 0xFF;
 /// their script library), so it is never asked to exit or ended. The framework's own thread is a
 /// copy of it.
 pub const STORY_HASH: u32 = script::HOST_SCRIPT_HASH;
+/// The pause menu's Photo Mode, the script `photomode` (the game's name hash of it). The menu
+/// starts it when the player picks Photo Mode; refused, the button does nothing. It is no
+/// mission, so free roam lets it start and keeps it.
+pub const PHOTO_MODE_HASH: u32 = 0xE1B6_886F;
+
+/// Whether free roam keeps the script `hash` as one of the game's own tools (the story's
+/// script, Photo Mode) or one the development probe names ([`crate::probe::allows`]).
+fn kept(hash: u32) -> bool {
+    hash == STORY_HASH || hash == PHOTO_MODE_HASH || crate::probe::allows(hash)
+}
 
 /// The local player's index (fits a byte).
 pub const PLAYER_INDEX: usize = 39;
@@ -86,10 +97,10 @@ pub fn begun() -> bool {
 
 /// Whether the game may start the script `hash` by name: everything before free roam has
 /// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
-/// copy of it), and a script the development probe names ([`crate::probe::allows`]; never on for
-/// players).
+/// copy of it), Photo Mode, and a script the development probe names ([`crate::probe::allows`];
+/// never on for players).
 pub fn start_allowed(hash: u32, begun: bool) -> bool {
-    !begun || hash == STORY_HASH || crate::probe::allows(hash)
+    !begun || kept(hash)
 }
 
 /// What the readiness natives answered, in one frame.
@@ -236,10 +247,7 @@ impl Isolation {
             still
         });
         for thread in live.iter().copied() {
-            if thread.kind == Kind::Animation
-                || thread.hash == STORY_HASH
-                || crate::probe::allows(thread.hash)
-            {
+            if thread.kind == Kind::Animation || kept(thread.hash) {
                 plan.keep.push(thread.id);
                 continue;
             }
@@ -601,5 +609,16 @@ mod tests {
         for hash in [MISSION, SHOP, ANIMATION, 0] {
             assert!(!start_allowed(hash, true), "{hash:08X} after");
         }
+    }
+
+    #[test]
+    fn photo_mode_starts_and_stays_in_free_roam() {
+        assert_eq!(crate::ui::list_menu::joaat("photomode"), PHOTO_MODE_HASH);
+        assert!(start_allowed(PHOTO_MODE_HASH, true));
+        let mut isolation = Isolation::default();
+        let threads = [thread(7, PHOTO_MODE_HASH, 1, Kind::Program)];
+        let plan = isolation.plan(&threads, OWNER, Instant::now());
+        assert_eq!(plan.keep, vec![7]);
+        assert!(plan.ask.is_empty() && plan.end.is_empty());
     }
 }
