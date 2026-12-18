@@ -5,14 +5,18 @@
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
 // `mods/sixm/src/native_guards.rs`. Changed by the ROME VI contributors, 2026: split by what
 // the guards protect (people, objects and the world here), the shared code pieces moved to `code.rs`, and the addresses the
-// stubs go on to named here.
+// stubs go on to named here. The frame flip's guard (`FLIP_AT`, `flip`, and its test) is
+// from FasterMP commit b913366d, `mods/sixm/src/crashfix.rs` (`flip`), changed by the ROME VI
+// contributors, 2026: its short jumps are set with `jump_from` and `land`, and the code around
+// it is checked by the installer's list.
 
 //! Guards in the game's code for people, objects and the world: a linked object gone midway,
 //! a model without its info, the world unloaded, a ground check, contact lists given back by
-//! two jobs at once, a list that is not there, a blip looked up before the map has its list.
+//! two jobs at once, a list that is not there, a blip looked up before the map has its list, a
+//! frame's buffer whose object is already torn down.
 //! Position independent; the failure targets belong to the original functions.
 
-use super::code::{call, conditional, jump, near_target};
+use super::code::{call, conditional, jump, jump_from, land, near_target};
 
 /// A state machine's running update uses the object at its +780h, calls four
 /// helpers, then uses it again without looking: a read of 0 at title+0x812893
@@ -286,4 +290,84 @@ pub(super) fn nothing(head: &[u8], resume: usize) -> Vec<u8> {
     code.extend_from_slice(head);
     code.extend_from_slice(&jump(resume));
     code
+}
+
+/// A per-frame flip of two buffers resets the one it moves to and deletes that buffer's object
+/// at +18h through its vtable. Sometimes the object is already torn down: its vtable is then an
+/// abstract base's, whose first entry is the title's stop ([`STOP_AT`]), and the game ends (in a
+/// tour of fast teleports, 2026-12-18).
+pub(super) const FLIP_AT: usize = 0x9B_2AF4;
+/// The bytes before the delete's `call [rax]`, which stays the title's own: the stub never calls,
+/// so nothing of ours is ever on the stack under the destructor.
+pub(super) const FLIP_BYTES: [u8; 17] = [
+    0x48, 0x8B, 0x4E, 0x18, // mov rcx,[rsi+18h]
+    0x48, 0x85, 0xC9, // test rcx,rcx
+    0x74, 0x0A, // jz past the call
+    0x48, 0x8B, 0x01, // mov rax,[rcx]
+    0xBA, 1, 0, 0, 0, // mov edx,1
+];
+/// The title's `call [rax]` right after [`FLIP_BYTES`] (the slot is cleared after it).
+pub(super) const FLIP_CALL: [u8; 2] = [0xFF, 0x10];
+/// Where [`FLIP_CALL`] is.
+pub(super) const FLIP_CALL_AT: usize = FLIP_AT + FLIP_BYTES.len();
+/// The title's stop: the first entry of an abstract base's vtable.
+pub(super) const STOP_AT: usize = 0x21B_9C40;
+/// The stop's bytes (`ud2`).
+pub(super) const STOP_BYTES: [u8; 2] = [0x0F, 0x0B];
+/// How many of [`FLIP_BYTES`] load the object and its vtable, before `mov edx,1`.
+const FLIP_LOAD_LEN: usize = 12;
+
+/// The flip's delete, skipped for an object whose first vtable entry is `stop` (it is gone, or
+/// going; the slot is cleared after as before). Otherwise it goes back to the title's own call
+/// (`call_at`) with the same registers; `after`: right after that call.
+pub(super) fn flip(call_at: usize, after: usize, stop: usize) -> Vec<u8> {
+    let mut code = FLIP_BYTES[..7].to_vec(); // mov rcx,[rsi+18h]; test rcx,rcx
+    let none = jump_from(&mut code, 0x74); // jz skip
+    code.extend_from_slice(&FLIP_BYTES[9..FLIP_LOAD_LEN]); // mov rax,[rcx]
+    code.extend_from_slice(&[0x49, 0xB8]); // mov r8, stop
+    code.extend_from_slice(&(stop as u64).to_le_bytes());
+    code.extend_from_slice(&[0x4C, 0x39, 0x00]); // cmp [rax],r8
+    let torn_down = jump_from(&mut code, 0x74); // je skip
+    code.extend_from_slice(&FLIP_BYTES[FLIP_LOAD_LEN..]); // mov edx,1
+    code.extend_from_slice(&jump(call_at));
+    land(&mut code, none);
+    land(&mut code, torn_down);
+    code.extend_from_slice(&jump(after));
+    code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::guards::code::{JUMP_LEN, jump_target};
+
+    /// Where a short jump whose offset byte is at `at` lands.
+    fn lands(code: &[u8], at: usize) -> usize {
+        at + 1 + usize::from(code[at])
+    }
+
+    #[test]
+    fn the_flip_skips_a_torn_down_object_and_otherwise_uses_the_titles_own_call() {
+        let (call_at, after, stop) = (0x1111_2222_3333_4444, 0x1111_2222_3333_4446, 0xAAAA_BBBB);
+        let code = flip(call_at, after, stop);
+        let skip = code.len() - JUMP_LEN;
+        assert_eq!(jump_target(&code[skip..]), Some(after));
+        let jumps: Vec<usize> = (0..skip - 1)
+            .filter(|&at| code[at] == 0x74 && lands(&code, at + 1) == skip)
+            .collect();
+        assert_eq!(jumps.len(), 2, "no object and a torn-down one both skip");
+        assert!(code.windows(8).any(|w| w == (stop as u64).to_le_bytes()));
+        let back = skip - JUMP_LEN;
+        assert_eq!(jump_target(&code[back..]), Some(call_at));
+        assert_eq!(
+            &code[back - 5..back],
+            &FLIP_BYTES[FLIP_LOAD_LEN..],
+            "edx as before"
+        );
+        assert!(
+            !code.windows(2).any(|w| w == FLIP_CALL),
+            "no call in the stub"
+        );
+        assert!(FLIP_BYTES.len() >= JUMP_LEN, "room for the jump");
+    }
 }
