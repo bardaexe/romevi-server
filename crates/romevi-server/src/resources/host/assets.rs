@@ -1,0 +1,179 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The running resources' streamed assets: the rules a resource is loaded with, what keeps one
+//! from starting beside the others, what the connections serve, and what the players' games
+//! say about them.
+
+use super::Host;
+use crate::resources::assets::Heard;
+use crate::resources::assets::problems::mebibytes;
+use crate::resources::assets::scan::Scan;
+use crate::resources::assets::{Published, Rules};
+use crate::resources::catalog::{self, Bundle};
+use romevi_session::assets::state::Report;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::Instant;
+
+impl Host {
+    /// What the owner allows of streamed assets now.
+    pub(super) fn asset_rules(&self) -> Rules {
+        self.world
+            .as_ref()
+            .and_then(std::sync::Weak::upgrade)
+            .and_then(|shared| {
+                shared
+                    .convars
+                    .read()
+                    .ok()
+                    .map(|convars| Rules::from_convars(&convars))
+            })
+            .unwrap_or_default()
+    }
+
+    /// Load `names` from the resources folder or the portal's copies, their assets checked
+    /// with the owner's rules and the kept hashes.
+    pub(super) fn load(&mut self, names: &[String]) -> catalog::Loaded {
+        let rules = self.asset_rules();
+        let mut scan = Scan {
+            rules,
+            cache: &mut self.hashes,
+        };
+        catalog::load_with_assets(&self.root, names, &self.assets, &mut scan)
+    }
+
+    /// Why `bundle` cannot start beside the running resources for its assets: a game name
+    /// another running resource streams with other content, or the server's totals.
+    pub(super) fn asset_clash(&self, bundle: &Bundle) -> Option<String> {
+        if bundle.streamed.is_empty() {
+            return None;
+        }
+        let rules = self.asset_rules();
+        let mut claimed: BTreeMap<String, (&str, &str)> = BTreeMap::new();
+        let (mut weight, mut count) = (0u64, 0usize);
+        for running in self
+            .running_bundles()
+            .filter(|b| b.info.name != bundle.info.name)
+        {
+            for scanned in &running.streamed {
+                claimed.insert(
+                    scanned.file.game_key(),
+                    (running.info.name.as_str(), scanned.file.hash.as_str()),
+                );
+                weight += scanned.file.size;
+                count += 1;
+            }
+        }
+        for scanned in &bundle.streamed {
+            if let Some((owner, hash)) = claimed.get(&scanned.file.game_key())
+                && *hash != scanned.file.hash
+            {
+                return Some(format!(
+                    "{} would be the same game asset as a file of {owner}, with different \
+                     content; rename one",
+                    scanned.file.path
+                ));
+            }
+            weight += scanned.file.size;
+            count += 1;
+        }
+        if weight > rules.max_total {
+            return Some(format!(
+                "every resource's assets together would weigh {}; this server streams at most {}",
+                mebibytes(weight),
+                mebibytes(rules.max_total)
+            ));
+        }
+        (count > rules.max_files).then(|| {
+            format!(
+                "every resource's assets together would be {count} files; this server streams at \
+                 most {}",
+                rules.max_files
+            )
+        })
+    }
+
+    /// The bundles of the resources that run now.
+    fn running_bundles(&self) -> impl Iterator<Item = &Bundle> {
+        let active = self.runtime.names();
+        self.bundles
+            .iter()
+            .filter(move |bundle| active.contains(&bundle.info.name))
+    }
+
+    /// Hands the running resources' assets to the connections (which serve `ASSETS` and
+    /// `ASSET`) when they changed; every game says where it is again.
+    pub(super) fn publish_assets(&mut self) {
+        let key: Vec<String> = self
+            .running_bundles()
+            .filter(|bundle| !bundle.streamed.is_empty())
+            .map(|bundle| bundle.info.version_hash.clone())
+            .collect();
+        if self.assets_published.as_ref() == Some(&key) {
+            return;
+        }
+        let running: Vec<(&str, &[_])> = self
+            .running_bundles()
+            .map(|bundle| (bundle.info.name.as_str(), bundle.streamed.as_slice()))
+            .collect();
+        let published = match Published::build(running) {
+            Ok(published) => published,
+            Err(error) => {
+                error!(
+                    "resource",
+                    "the running resources' assets could not be listed: {error}"
+                );
+                Published::default()
+            }
+        };
+        let kept: Vec<std::path::PathBuf> = self
+            .running_bundles()
+            .flat_map(|bundle| bundle.streamed.iter().map(|scanned| scanned.disk.clone()))
+            .collect();
+        self.hashes.save(&kept);
+        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+            if let Ok(mut slot) = shared.streamed.write() {
+                *slot = Arc::new(published);
+            }
+            if let Ok(mut states) = shared.asset_states.lock() {
+                states.reset();
+            }
+        }
+        self.assets_published = Some(key);
+    }
+
+    /// `source`'s game says where it is with the assets: kept for `Assets.GetState`, and the
+    /// resources hear a game that became ready or refused.
+    pub(super) fn assets_state(&mut self, source: u64, report: Report) {
+        let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
+            return;
+        };
+        let heard = match shared.asset_states.lock() {
+            Ok(mut states) => states.report(source, report, Instant::now()),
+            Err(_) => return,
+        };
+        match heard {
+            Some(Heard::Ready) => {
+                self.runtime
+                    .fire("Assets.OnReady", &[serde_json::json!(source)]);
+            }
+            Some(Heard::Failed(failure)) => {
+                self.runtime.fire(
+                    "Assets.OnFailed",
+                    &[serde_json::json!(source), serde_json::json!(failure.word())],
+                );
+            }
+            None => {}
+        }
+    }
+
+    /// The player left: what their game said is forgotten.
+    pub(super) fn forget_assets(&self, player: u64) {
+        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade)
+            && let Ok(mut states) = shared.asset_states.lock()
+        {
+            states.forget(player);
+        }
+    }
+}

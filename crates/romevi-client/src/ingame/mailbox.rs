@@ -256,7 +256,33 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
                 cursor,
             },
             Page::Reply { id, status, body } => ToClient::NuiReply { id, status, body },
-            Page::Callback { .. } | Page::Release { .. } => continue,
+            Page::Callback { .. } => continue,
+            // The resource's DUIs go with its code.
+            Page::Release { resource } => {
+                crate::pages::dui::release(&resource);
+                continue;
+            }
+            Page::DuiCreate {
+                id,
+                resource,
+                page,
+                picture,
+            } => {
+                crate::pages::dui::create(id, resource, page, picture);
+                continue;
+            }
+            Page::DuiSurface { id, name, quad } => {
+                crate::pages::dui::surface(id, name, quad);
+                continue;
+            }
+            Page::DuiMessage { id, data } => {
+                crate::pages::dui::message(id, data);
+                continue;
+            }
+            Page::DuiDelete { id } => {
+                crate::pages::dui::delete(id);
+                continue;
+            }
         };
         let _ = crate::pages::host::deliver(packet);
     }

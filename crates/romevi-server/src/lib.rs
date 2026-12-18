@@ -27,12 +27,13 @@ pub mod console;
 mod heard;
 mod net;
 mod resources;
-pub use resources::Assets;
+pub use resources::{Assets, asset_tools, builtin};
 pub mod config;
 pub mod identity;
 pub mod portal;
 #[doc(hidden)]
 pub mod reference;
 pub mod store;
+pub mod update;
 mod world;
 pub use app::server::{Closer, Server, ServerOptions};

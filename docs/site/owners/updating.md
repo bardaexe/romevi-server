@@ -14,9 +14,12 @@ The server is published on the portal's **Downloads** page as numbered builds: B
 Build 2, Build 3, and so on. A higher number is newer. Windows and Linux get the same number;
 now and then one system's package appears a little after the other's.
 
-Server builds are published on the **release** channel.
+Server builds are published on the **release** channel, and as a container image
+(`ghcr.io/bardaexe/romevi-server`) of the same number: see [Run it in Docker](docker.md).
 
 ## Updating the server
+
+The server can update itself: see [Automatic updates](#automatic-updates). By hand:
 
 1. Download the newest server build for your system from **Downloads**.
 2. Stop the server (`quit` on the console, or `sudo systemctl stop romevi`).
@@ -30,13 +33,106 @@ reset is needed between builds unless a build's notes say otherwise.
 The package also carries new example resources. Copy those over if you want them; nothing
 makes you.
 
+In Docker, pull the new image instead: see [Updating the image](docker.md#updating-the-image).
+
+## Automatic updates
+
+Every server looks for a newer build of its channel when it starts and every six hours after.
+Three lines in `server.cfg` say what it does with one; each is read when the server starts.
+
+| Line | What it does | Default |
+| --- | --- | --- |
+| `set sv_autoupdate off` | Only say in the log that a newer build is out | yes |
+| `set sv_autoupdate on` | Download it, check it and install it at the next start | |
+| `set sv_updatechannel release` | Follow `release`, `beta` or `alpha` builds | `release` |
+| `set sv_autoupdate_restart on` | Restart into an installed build as soon as no player is on | off |
+
+The log tells you each step under the `update` topic:
+
+```text
+14:02:11  update    build 41 · channel release · newer builds are installed, and taken up at the next start
+14:02:12  update    build 42 is out (this is build 41); downloading it
+14:02:19  update    build 42 is checked and ready: it takes over at the next start
+```
+
+### What happens
+
+1. **Check.** The server asks the portal's Downloads page for the newest server build of its
+   channel for its system. It sends no license key and nothing about your server. If the
+   portal cannot be reached, it says so and tries again at the next check.
+2. **Download and verify.** With `sv_autoupdate on`, it downloads the package and checks it
+   twice: against the size and SHA-256 the portal lists for it, and every file against the
+   package's own list (`manifest.json`: each file's size and SHA-256, and the system it is
+   for). A package that fails a check is thrown away. The checked files wait in the `updates`
+   folder beside the program (`updates/staged`).
+3. **Install at the next start.** When the server starts and finds a checked build newer than
+   itself, it puts it in place before it opens anything: the program and the files that ship
+   with it (the license texts, `server.cfg.example`, `permissions.cfg.example`, the package's
+   notes) are replaced, and the files they replace are kept in `updates/previous`. Then it
+   starts the new program, which carries on with your `server.cfg`.
+4. **Or restart when it is empty.** With `sv_autoupdate_restart on`, the server does not wait
+   for you: as soon as a checked build is ready and no player is on, it stops as `quit` does
+   (resources stop, the license is released) and starts again on the new build. It checks
+   once a minute and never restarts while a player is on.
+
+The server never installs a build while it runs, never goes back to an older build, and never
+touches `server.cfg`, `permissions.cfg`, `resources` or `db`. The rest of the new package (its
+example resources and assistant skills) waits in `updates/package`; copy what you want from
+there.
+
+Builds of a new protocol install the same way. Players' launchers bring their games up to date
+by themselves, but a player whose game is older cannot join until it is (see
+[Which games can join which servers](#which-games-can-join-which-servers)). Read a build's
+notes on the Downloads page if you want to know first: then leave `sv_autoupdate` off and
+update by hand.
+
+### Going back to the build before
+
+Stop the server and move the files from `updates/previous` back beside the program, then turn
+`sv_autoupdate` off so the server does not install the newer build again at its next start.
+
+### Running as a service
+
+With `sv_autoupdate_restart on`, the server restarts in place: on Linux the new program takes
+over the same process, so systemd (see [Run it as a service on Linux](install.md#run-it-as-a-service-on-linux))
+sees no stop. On Windows the new program starts in the same console window and the old one
+exits. A service manager on Windows that restarts the server when its process ends should run
+it with `sv_autoupdate_restart off`: then a restart, by you or by the service manager, installs
+the new build.
+
+The `updates` folder must be writable by the user the server runs as. A server built by hand
+(not downloaded from the portal) has no build number: it names the newest build and installs
+nothing.
+
 ## What changed in this build
 
-This build speaks **protocol 19**. The server now sends its orders to a player's game (a spawn,
-a teleport, damage, the time and weather...) in a compact form of their own instead of as named
-messages. Players notice nothing, but their game build must be one made for protocol 19: a game
-of protocol 18 cannot join this server, and a protocol 19 game cannot join an older server. See
+This build speaks **protocol 20**. It adds the game systems to what the server tells every game:
+the phone, the weapon, emote and character wheels, the stunt jumps, the collectibles' and photo
+ops' icons, the police and the rest, each a switch in `server.cfg` (see
+[Game systems](server-cfg.md#game-systems)). Their defaults keep the game as it was, except the
+story's character wheel, which is off; and `activities off` (the default) now also takes the
+activities' icons off the map. It also adds one order from the server to a player's game: write
+the flight recorder (the console's `flightrecord`, see [Testing with bots](testing-with-bots.md)).
+A player's game now also tells the server when the player crouches, so the other players see
+them crouch; other players act out what they do (their shots, punches, jumps, climbs, reloads,
+falls), and a hit looks like a hit.
+
+It also adds players' own characters: the server can make a player a person of their own (a
+face, a body, clothes), and a **character screen** is built in, where a new player chooses
+theirs before the first spawn. It is on unless you set `set character_creator off`; see
+[Players' characters](characters.md).
+
+Players need a game build made for protocol 20: a game of
+protocol 19 cannot join this server, and a protocol 20 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
+
+New for testing: a **development server** (`set development_mode on`) that runs on your own PC
+without a license key, and **bots** (`romevi-server bot`), headless players that join it. See
+[Testing with bots](testing-with-bots.md). A development server never updates itself.
+
+Protocol 19, the build before, sends the server's orders to a player's game (a spawn, a
+teleport, damage, the time and weather...) in a compact form of their own instead of as named
+messages. Players notice nothing of it.
 
 Your files keep working:
 
@@ -45,7 +141,7 @@ Your files keep working:
   `set master_directory`, `sv_description` and the others): see
   [Lines that are gone](server-cfg.md#lines-that-are-gone).
 - Resources need no change: their Lua and their `manifest.lua` work as they are. Their
-  authors find the details in [Moving to protocol 19](../developers/migrating.md).
+  authors find the details in [Moving to protocol 20](../developers/migrating.md).
 - No database needs a reset.
 
 What changed for you is on the console. `server.cfg` and the console now share one list of
@@ -76,7 +172,7 @@ What follows from that:
 
 ## This version listens on one UDP port
 
-Servers of this version speak protocol 19: everything (players' games, their launchers, voice
+Servers of this version speak protocol 20: everything (players' games, their launchers, voice
 and the portal's check) goes over one **UDP** port. Nothing listens on TCP any more. When you
 update a server from an earlier version:
 
@@ -113,7 +209,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 19 (see below): players need this version's game client
+This version's session protocol is 20 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
@@ -133,9 +229,9 @@ Game builds are numbered too ("Build 12" on the Downloads page).
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 19, so it needs a game build of
-protocol 19 as well: protocol 18 games cannot join it, nor can this build's games join a protocol
-18 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 20, so it needs a game build of
+protocol 20 as well: protocol 19 games cannot join it, nor can this build's games join a protocol
+19 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

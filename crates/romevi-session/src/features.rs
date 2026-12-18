@@ -2,22 +2,43 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What exists in this game, as the server's owner set it: the map (fog, the game's own idle
-//! entry), each place type, the game's activities and its street events. It arrives as the order
-//! `features` ([`crate::Order::Features`], schema 1) with the world's: when the push stream
-//! opens, every minute and when a setting changes.
+//! entry), each place type, the game's activities and street events, and each game system (the
+//! phone, the wheels, the law, ...). It arrives as the order `features`
+//! ([`crate::Order::Features`], schema 2) with the world's: when the push stream opens, every
+//! minute and when a setting changes. A resource may change a place type or a game system for
+//! one player: the server lays that over the owner's settings in what that player is sent.
 //!
 //! Only a server of the same protocol sends it, so every field is there and of its type. Place
-//! types this game does not know are kept and ignored; a place type the server does not name is
-//! off.
+//! types and game systems this game does not know are kept and ignored; a place type the server
+//! does not name is off, a game system the server does not name keeps its default ([`SYSTEMS`]).
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// The schema this game reads.
-pub const SCHEMA: u32 = 1;
-/// The most place types one message names, and the longest name.
-const MAX_PLACES: usize = 256;
+pub const SCHEMA: u32 = 2;
+/// The most names one map of a message holds (the place types, the game systems).
+const MAX_NAMES: usize = 256;
+/// The longest name of a place type or a game system.
 const MAX_NAME: usize = 64;
+
+/// Every game system by its setting's name, with its default: what a game takes for a system
+/// the server does not name, and the server's list of settings. A new system is a new entry
+/// here, not a change of the wire.
+pub const SYSTEMS: [(&str, bool); 12] = [
+    ("phone", true),
+    ("phone_camera", true),
+    ("weapon_wheel", true),
+    ("character_wheel", false),
+    ("emote_wheel", true),
+    ("stunt_jumps", true),
+    ("collectibles", true),
+    ("photo_ops", true),
+    ("police_incidents", true),
+    ("police", false),
+    ("robberies", false),
+    ("money_hud", true),
+];
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -34,11 +55,13 @@ pub struct Features {
     pub activities: bool,
     /// The game's random street events.
     pub world_events: bool,
+    /// Each game system by its setting's name (`phone`, `weapon_wheel`, ...): on or off.
+    pub systems: BTreeMap<String, bool>,
 }
 
 impl Features {
     /// Read the order's fields: every one must be there with its type, and the schema must be
-    /// [`SCHEMA`]. Place types this game does not know are kept.
+    /// [`SCHEMA`]. Place types and game systems this game does not know are kept.
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
         Self::deserialize(value)
             .map_err(|_| Error::BadFrame)?
@@ -49,10 +72,9 @@ impl Features {
     pub fn checked(self) -> Result<Self, Error> {
         let features = self;
         let named = |name: &String| (1..=MAX_NAME).contains(&name.len());
-        if features.schema != SCHEMA
-            || features.places.len() > MAX_PLACES
-            || !features.places.keys().all(named)
-        {
+        let bounded =
+            |map: &BTreeMap<String, bool>| map.len() <= MAX_NAMES && map.keys().all(named);
+        if features.schema != SCHEMA || !bounded(&features.places) || !bounded(&features.systems) {
             return Err(Error::BadFrame);
         }
         Ok(features)
@@ -61,6 +83,17 @@ impl Features {
     /// Whether place type `name` is on: off when the server did not name it.
     pub fn place(&self, name: &str) -> bool {
         self.places.get(name).copied().unwrap_or(false)
+    }
+
+    /// Whether game system `name` is on: its default ([`SYSTEMS`]) when the server did not name
+    /// it, off when this game does not know it either.
+    pub fn system(&self, name: &str) -> bool {
+        self.systems.get(name).copied().unwrap_or_else(|| {
+            SYSTEMS
+                .iter()
+                .find(|(known, _)| *known == name)
+                .is_some_and(|(_, default)| *default)
+        })
     }
 
     /// The same settings, whatever their revision.
@@ -82,9 +115,10 @@ mod tests {
 
     fn good() -> serde_json::Value {
         json!({
-            "schema": 1, "revision": 7, "mapRevealed": true, "mapIdleEntry": false,
+            "schema": 2, "revision": 7, "mapRevealed": true, "mapIdleEntry": false,
             "places": {"gun_shops": true, "banks": false},
-            "activities": false, "worldEvents": true
+            "activities": false, "worldEvents": true,
+            "systems": {"phone": false, "weapon_wheel": true}
         })
     }
 
@@ -109,20 +143,71 @@ mod tests {
         // Kept, but nothing in this game asks for it.
         assert!(features.place("space_stations"));
         // Without places, activities or world events: not this protocol's features.
-        let bare = json!({"schema": 1, "revision": 1, "mapRevealed": false, "mapIdleEntry": true});
+        let bare = json!({"schema": 2, "revision": 1, "mapRevealed": false, "mapIdleEntry": true});
         assert!(Features::parse(&bare).is_err());
+        let mut no_systems = good();
+        no_systems.as_object_mut().unwrap().remove("systems");
+        assert!(Features::parse(&no_systems).is_err());
+    }
+
+    #[test]
+    fn game_systems_are_read_with_their_defaults() {
+        let mut more = good();
+        more["systems"]["jetpacks"] = json!(true);
+        let features = Features::parse(&more).unwrap();
+        // Named by the server: its value, whatever the default.
+        assert!(!features.system("phone"));
+        assert!(features.system("weapon_wheel"));
+        // Not named: the default of the list.
+        assert!(features.system("emote_wheel"));
+        assert!(!features.system("character_wheel"));
+        assert!(!features.system("police"));
+        // Kept, though nothing in this game asks for it; unknown and not named: off.
+        assert!(features.system("jetpacks"));
+        assert!(!features.system("hoverboards"));
+        // Every default is the list's.
+        let bare = Features::parse(&json!({
+            "schema": 2, "revision": 1, "mapRevealed": false, "mapIdleEntry": true,
+            "places": {}, "activities": false, "worldEvents": false, "systems": {}
+        }))
+        .unwrap();
+        for (name, default) in SYSTEMS {
+            assert_eq!(bare.system(name), default, "{name}");
+        }
+    }
+
+    #[test]
+    fn too_many_or_too_long_system_names_are_refused() {
+        let mut long = good();
+        long["systems"]["x".repeat(MAX_NAME + 1)] = json!(true);
+        assert!(Features::parse(&long).is_err());
+        let mut empty = good();
+        empty["systems"][""] = json!(true);
+        assert!(Features::parse(&empty).is_err());
+        let mut many = good();
+        for index in 0..=MAX_NAMES {
+            many["systems"][format!("system_{index}")] = json!(true);
+        }
+        assert!(Features::parse(&many).is_err());
+        let mut many_places = good();
+        for index in 0..=MAX_NAMES {
+            many_places["places"][format!("place_{index}")] = json!(true);
+        }
+        assert!(Features::parse(&many_places).is_err());
     }
 
     #[test]
     fn wrong_types_and_schemas_are_refused() {
         for (field, value) in [
-            ("schema", json!(2)),
-            ("schema", json!("1")),
+            ("schema", json!(1)),
+            ("schema", json!(3)),
+            ("schema", json!("2")),
             ("revision", json!(-1)),
             ("mapRevealed", json!("on")),
             ("mapIdleEntry", json!(1)),
             ("places", json!(["gun_shops"])),
             ("activities", json!(null)),
+            ("systems", json!(["phone"])),
         ] {
             let mut bad = good();
             bad[field] = value;
@@ -130,6 +215,9 @@ mod tests {
         }
         let mut bad = good();
         bad["places"]["gun_shops"] = json!("yes");
+        assert!(Features::parse(&bad).is_err());
+        let mut bad = good();
+        bad["systems"]["phone"] = json!(0);
         assert!(Features::parse(&bad).is_err());
         let mut bad = good();
         bad.as_object_mut().unwrap().remove("mapRevealed");

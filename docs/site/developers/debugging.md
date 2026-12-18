@@ -108,7 +108,7 @@ thread simply ends: nothing the script could do next would matter. That is one l
 | `a script ran too long without returning (100,000 Lua instructions); move long work into Thread.Create and Thread.Wait between steps` | A loop that does not wait. A thread may run 100,000 instructions between two waits. |
 | `it used more than 16 MiB of memory; keep less in Lua tables` | A table that only grows. Clear per-player data in `Player.OnLeft`. |
 | `Player.OnDied: a resource has at most 256 handlers; remove some with handler:Remove()` | Handlers registered again and again, such as inside another handler. |
-| `manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only eight keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
+| `manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only eleven keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
 | `<folder> has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })` | A resource folder without `manifest.lua`. |
 | An in-game function is refused at start, naming a variable | It used a local variable of the server script. Pass the value as an argument of `fn:Run`. See [In-game functions](in-game-functions.md). |
 | The player never appears | No resource calls `player:Spawn` in `Player.OnJoining`. |

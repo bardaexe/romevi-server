@@ -44,8 +44,12 @@ impl Host {
         }
         self.runtime.share_players(players);
         for id in leaving {
+            crate::resources::api::phone::lock(&self.phones).left(id);
             self.runtime.player_left(id);
             self.reports.remove(&id);
+            // Before the book forgets them: what waited for their game ends as gone.
+            self.looks_gone(id, true);
+            self.forget_assets(id);
             let reason = if player::left(&self.book, id) {
                 "kicked"
             } else {
@@ -75,7 +79,9 @@ impl Host {
             // Their saved data is there before any resource hears them join.
             let account = self.players.get(&id).and_then(|p| p.account.clone());
             player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
+            crate::resources::api::phone::lock(&self.phones).joined(id);
             self.runtime.player_joined(id);
+            self.look_joined(id);
             player::joining(&mut self.runtime, id);
         }
     }
@@ -103,9 +109,11 @@ impl Host {
         // The runs of its in-game functions are void.
         self.runtime.player_left(source);
         player::reconnected(&self.book, source);
+        self.looks_gone(source, false);
         crate::resources::gameui::lock(&self.ui)
             .registry
             .reconnected(source);
+        crate::resources::api::phone::lock(&self.phones).reconnected(source);
         if let Some(player) = self.players.get(&source).cloned() {
             player::leaving(&mut self.runtime, &player, "reconnected");
             self.runtime.player_joined(source);
@@ -121,6 +129,15 @@ impl Host {
             return;
         }
         if !self.in_world.insert(source) {
+            return;
+        }
+        self.look_entered(source, Instant::now());
+        if self.spawn_waits(source) {
+            debug!(
+                "player",
+                "{} · #{source} is in free roam: the spawn waits for their look or a resource's hold",
+                self.name(source)
+            );
             return;
         }
         if let Some(order) = self.entries.send(source, Instant::now()) {
@@ -262,6 +279,13 @@ impl Host {
             info!(
                 "player",
                 "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · sent once in free roam · #{player}"
+            );
+            return;
+        }
+        if self.spawn_waits(player) {
+            info!(
+                "player",
+                "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · sent once their look is made and no resource holds it · #{player}"
             );
             return;
         }

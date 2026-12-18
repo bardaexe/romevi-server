@@ -78,6 +78,7 @@ impl Runtime {
             .collect();
         crate::ingame::server::open(resource, scripts)?;
         lock(&resource.state)?.functions.joined = self.joined.clone();
+        crate::classes::map::start(resource, bundle, &manifest.maps)?;
         for path in &manifest.scripts {
             let Some(bytes) = bundle.files.get(path) else {
                 return Err(mlua::Error::runtime(format!("missing script {path}")));

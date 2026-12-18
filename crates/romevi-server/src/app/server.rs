@@ -114,13 +114,16 @@ impl Server {
             world_store: Default::default(),
             money: Default::default(),
             player_data: Default::default(),
+            looks: Default::default(),
             // Account servers want the launcher from the start.
             require_launcher: AtomicBool::new(account_only),
+            development: AtomicBool::new(false),
             launchers: Default::default(),
             removals: Default::default(),
             capacity: AtomicUsize::new(options.capacity),
             slot_limit: AtomicUsize::new(MAX_PLAYERS),
             load: Load::default(),
+            traffic: Default::default(),
             key: options.key,
             endpoint,
             server_key,
@@ -138,6 +141,9 @@ impl Server {
             presence: Default::default(),
             profiles: Default::default(),
             blobs: Default::default(),
+            streamed: Default::default(),
+            asset_states: Default::default(),
+            asset_pace: Default::default(),
             streams: Default::default(),
             started: Instant::now(),
             address,
@@ -159,8 +165,22 @@ impl Server {
         self.shared.require_launcher.store(true, Ordering::Release);
     }
 
-    /// The shared world, the players' money and their persisted data, all in the database at
-    /// `path`.
+    /// A development server (`development_mode`): players without an account (the `bot`
+    /// command's headless players) are let in beside the signed-in ones, and no launcher lease
+    /// is asked for. Only for a server that listens on this PC; call it before serving.
+    pub fn develop(&self) -> io::Result<()> {
+        if !self.local_addr()?.ip().to_canonical().is_loopback() {
+            return Err(invalid(
+                "a development server listens on this PC only (endpoint_add_udp \"127.0.0.1:46060\")",
+            ));
+        }
+        self.shared.require_launcher.store(false, Ordering::Release);
+        self.shared.development.store(true, Ordering::Release);
+        Ok(())
+    }
+
+    /// The shared world, the players' money, their kept looks and their persisted data, all in
+    /// the database at `path`.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
         let wall = crate::app::hub::wall_clock();
         let stored = crate::store::world::open(path, weather, wall, world::service::NOON)?;
@@ -171,6 +191,10 @@ impl Server {
         let money = crate::app::money::Store::open(path)?;
         if self.shared.money.set(money).is_err() {
             anyhow::bail!("the money store is already configured");
+        }
+        let looks = crate::app::looks::Store::open(path)?;
+        if self.shared.looks.set(looks).is_err() {
+            anyhow::bail!("the looks store is already configured");
         }
         let data = crate::store::player_data::Store::open(path)?;
         if self.shared.player_data.set(data).is_err() {

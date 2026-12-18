@@ -118,6 +118,7 @@ impl Nui {
     pub(super) fn carry(
         &self,
         next: Result<Out, mpsc::RecvTimeoutError>,
+        host: &launch::Host,
         output: &mut impl Write,
         watch: &mut Watch,
         run: u64,
@@ -159,20 +160,20 @@ impl Nui {
                     return Carried::Broken;
                 }
             }
+            Ok(Out::View(id)) => {
+                if let Some(view) = super::process::view_for(host, id)
+                    && ipc::write(output, &view).is_err()
+                {
+                    return Carried::Broken;
+                }
+            }
             Ok(Out::Hung {
                 run: hung,
                 resource,
+                view,
             }) if hung == run => {
-                let held = self.pages.lock().is_ok_and(|mut pages| {
-                    pages
-                        .get_mut(&resource)
-                        .is_some_and(|shown| !std::mem::replace(&mut shown.held, true))
-                });
-                if held {
-                    return Carried::Ended(Ended::Failed(Failure::Other(format!(
-                        "the page of {resource} stopped answering (its script does not \
-                         return); it is left out until its resource sends it again"
-                    ))));
+                if let Some(failure) = self.hung(&resource, view) {
+                    return Carried::Ended(Ended::Failed(failure));
                 }
             }
             // An earlier host's: its file or its hung page are nothing to this one.
@@ -181,6 +182,31 @@ impl Nui {
             Err(mpsc::RecvTimeoutError::Disconnected) => return Carried::Ended(Ended::Closed),
         }
         Carried::On
+    }
+
+    /// A page of `resource` stopped answering (the one over the screen, or the one drawn into
+    /// the world as DUI `view`): it is held, and the host restarted without it. `None` when it
+    /// was held already.
+    fn hung(&self, resource: &str, view: Option<u32>) -> Option<Failure> {
+        if let Some(view) = view {
+            return crate::pages::dui::hold(view).then(|| {
+                Failure::Other(format!(
+                    "the page {resource} draws into the world (DUI {view}) stopped answering \
+                     (its script does not return); it is left out from now on"
+                ))
+            });
+        }
+        let held = self.pages.lock().is_ok_and(|mut pages| {
+            pages
+                .get_mut(resource)
+                .is_some_and(|shown| !std::mem::replace(&mut shown.held, true))
+        });
+        held.then(|| {
+            Failure::Other(format!(
+                "the page of {resource} stopped answering (its script does not return); it is \
+                 left out until its resource sends it again"
+            ))
+        })
     }
 
     /// Pages that list sites came while this host has no network: once they stop coming, it is

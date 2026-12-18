@@ -1,0 +1,68 @@
+# Examples of the entries interior.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script, written as the examples brief says (section 10 of the
+# scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Interior"]]
+title = "Furnish an interior for everyone (placeholder names)"
+lua = '''
+local shop = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+shop:SetEntitySet('your_shelves_full', true)
+shop:SetEntitySet('your_shelves_empty', false)
+'''
+
+[["ref:function/Interior.Is"]]
+title = "Check a value before using it as an interior"
+lua = '''
+local function describe(value)
+    if Interior.Is(value) then
+        return 'the interior at ' .. tostring(value.Position)
+    end
+    return tostring(value)
+end
+
+print(describe(Interior.At(Vector3(-990.0, -2700.0, 20.0))))
+'''
+
+[["ref:function/Interior.At"]]
+title = "Name an interior by the place a player stands"
+lua = '''
+Command.Register('here', function(player)
+    local position = player and player:GetPosition()
+    if not position then return end
+    local interior = Interior.At(position)
+    return 'Interior at ' .. tostring(interior.Position)
+end, { restricted = true })
+'''
+
+[["ref:property/Interior.Position"]]
+title = "Print where an interior was named"
+lua = '''
+local interior = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+local position = interior.Position
+print(position.x, position.y, position.z)
+'''
+
+[["ref:method/Interior:SetEntitySet"]]
+title = "Switch a set with a command (placeholder names)"
+lua = '''
+local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+
+Command.Register('party', function(_, args)
+    local on = args[1] == 'on'
+    local ok, why = club:SetEntitySet('your_party_lights', on)
+    if not ok then return 'Not now: ' .. why end
+    return on and 'Party on' or 'Party off'
+end, { restricted = true })
+'''
+
+[["ref:method/Interior:IsEntitySetOn"]]
+title = "Say whether a set is on (placeholder names)"
+lua = '''
+local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+club:SetEntitySet('your_party_lights', true)
+print(club:IsEntitySetOn('your_party_lights'))
+'''

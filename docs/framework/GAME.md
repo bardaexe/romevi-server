@@ -135,6 +135,60 @@ one warning says so and a script that starts later is asked to leave like the ot
 Only then does the client report `LOADED <epoch> free-roam`. The server lets no one into its world
 without it, and removes a player whose game has not reported it within 5 minutes (`ERROR story`).
 
+## Game systems, and the place categories the framework holds
+
+The server's `features` order (schema 2, protocol 20) carries each game system by its setting's
+name (`romevi_session::features::SYSTEMS` lists them with their defaults). Once free roam has
+begun, `romevi-client/src/world/systems/` carries them out from the frame (right after the
+places' step):
+
+- **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel`, `character_wheel` and
+  `emote_wheel` off run `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
+  `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
+  (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
+  (`0xE2B557A3`): each the joaat hash of the action's name. The game UI for resources disables
+  `INPUT_PHONE` the same way while a menu is open. A phone already out stays out.
+- **Law and stunts** (`law.rs`): `police_incidents` off runs `_SET_FORCE_SUPPRESS_INCIDENTS(true)`,
+  `_SET_INVESTIGATIONS_SUPPRESSED(true)` and `SET_CREATE_RANDOM_COPS(false)`; `stunt_jumps` off
+  `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
+  the opposite once when turned on; never touched while it was never off. The first two natives
+  carry proposed names (the game's scripts call them together); their effect is unchecked.
+- **Police** (`world/spawn/police.rs`, with the world's settings each second): `police` off holds
+  the wanted level at 0 (`SET_MAX_WANTED_LEVEL(0)`, `CLEAR_PLAYER_WANTED_LEVEL`), as before. The
+  game's own maximum is read once (`GET_MAX_WANTED_LEVEL`) before it is first forced; `police on`
+  gives it back once and leaves the game's police alone: each game's own, not shared.
+
+`robberies` and `money_hud` are carried in the order but change nothing yet: the robberies are
+programs of their own, which free roam refuses, and hiding the money display needs a patch of
+the HUD that is not written.
+
+**The framework's own holds.** `_SET_HELD_LOCATION_CATEGORY(category, held)` is the game's own
+way of taking a category of places off the map: a hold belongs to the thread that set it, and a
+category stays held while any thread holds it. The story holds 14 categories and never releases
+them in free roam; the places' step releases each in the story thread's own scope
+(`world/places/holds.rs`). A category whose switches are all off (`world/places/categories.rs`):
+
+| Category | Hash | Governed by |
+| --- | --- | --- |
+| atms | `1C7A8485` | `atms` |
+| shops | `3BCF3E4C` | any of the nine shop switches |
+| realestate | `8A6A62BF` | `real_estate` |
+| activitylocations, activitylocation | `BD25851A`, `9559B6BD` | `activities` |
+| basketball | `602F31AB` | `activities` |
+| collectibles | `9E20C73C` | `collectibles` |
+| stunts | `84ED18E1` | `stunt_jumps` |
+| photoops | `ACEB78B8` | `photo_ops` |
+
+is not released, and is held by the framework's own thread too (`world/places/own.rs`), in its
+own scope, once; turned on again, that hold is released once. The names are ours: the joaat hash
+of each word matches the category. The other six categories the story holds (`255E422A`,
+`C8D95C91`, `676EB230`, `47D19306`, `D52D0355`, `2C71251F`) have no name and are released as
+before. The holders' read every 5 s sets the framework's own entries aside from the story's (its
+thread id is the framework's) and notes them: an own hold a later read no longer lists (a new
+session, the thread started again) is made again. Logged as `places: holding atms (1C7A8485)
+(own): atms off`. Whether a hold also stops a cash machine or a shop from working, or only takes
+its icon off the map, needs checking in the game.
+
 ## Making peds and vehicles
 
 The game has no `CREATE_PED`, no `CREATE_OBJECT` that gives an object, and no

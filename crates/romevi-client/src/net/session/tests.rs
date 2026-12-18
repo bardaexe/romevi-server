@@ -9,7 +9,7 @@ use romevi_link::quic::Trust;
 use crate::platform::launcher;
 use crate::platform::session::Session;
 
-use super::inbox::{Line, ViewLog, changed_bucket};
+use super::inbox::{Line, ViewLog, changed_bucket, delays_line};
 use super::thread::{UPDATE_LAUNCHER, resolve, trust};
 
 #[test]
@@ -118,4 +118,18 @@ fn offline_without_the_launcher() {
     // No ROMEVI_LAUNCHER_PIPE in the test environment.
     let session = Session::default();
     assert_eq!(session.run(), Err(launcher::REQUIRED.to_string()));
+}
+
+#[test]
+fn the_playback_line_names_the_players_drawn_later() {
+    use romevi_session::PlayerId;
+    assert_eq!(delays_line(&[]), None);
+    assert_eq!(
+        delays_line(&[(PlayerId::new(2), 100.0), (PlayerId::new(3), 100.2)]).as_deref(),
+        Some("playback delay: 100 ms for 2 players")
+    );
+    assert_eq!(
+        delays_line(&[(PlayerId::new(2), 100.0), (PlayerId::new(5), 163.4)]).as_deref(),
+        Some("playback delay: 100 ms for 1 player; player 5 163 ms")
+    );
 }

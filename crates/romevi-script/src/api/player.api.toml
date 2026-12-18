@@ -78,6 +78,15 @@ description = "Put `identifier.` in front of one to name the player in an ACE (`
 returns = [{ type = "string[]" }]
 
 [[class.method]]
+name = "GetPing"
+summary = "The round trip to their game, in milliseconds."
+description = """
+The server's connection keeps this estimate up to date from its own traffic, so it is never more
+than a few seconds old. Reading it sends nothing, so a script may read it as often as it likes.
+"""
+returns = [{ type = "integer?", doc = "Nil once they left, and while their game is reconnecting." }]
+
+[[class.method]]
 name = "IsAdmin"
 summary = "Whether they are in `group.admin`."
 returns = [{ type = "boolean" }]
@@ -225,7 +234,7 @@ description = """
 The server keeps it and their game is ordered to give it and put it in hand, at once and again
 after each spawn their game confirms. Another call replaces it.
 """
-params = [{ name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." }]
+params = [{ name = "weapon", type = "string|integer|Weapon", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead"]
 
@@ -238,7 +247,7 @@ returns = [{ type = "boolean", doc = "False once they left." }]
 [[class.method]]
 name = "GetWeapon"
 summary = "The weapon the server gave."
-returns = [{ type = "integer?", doc = "Its 32-bit hash; nil when none was given or it was taken." }]
+returns = [{ type = "integer|Weapon?", doc = "The `Weapon` when it was a defined one; else its 32-bit hash; nil when none was given or it was taken." }]
 
 [[class.method]]
 name = "SetTeam"
@@ -258,6 +267,42 @@ summary = "Sets them alight."
 params = [{ name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for the fire's damage." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "not-spawned"]
+
+[[class.method]]
+name = "SetGameSystem"
+summary = "Turns one game system or place type on or off in this player's game only."
+description = """
+`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
+`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
+`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
+set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
+to the owner's setting. Their game is told at once.
+
+A name that is neither is a mistake in the script: the call raises an error that names the
+closest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types
+whose places are not open yet) takes the value and changes nothing in the game until it can.
+
+What a player was set keeps while their game reconnects and goes when they leave. It belongs to
+no resource: the last call wins, and a resource that stops does not undo it.
+"""
+params = [
+  { name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." },
+  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil for the owner's setting." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsGameSystemEnabled"
+summary = "Whether a game system or place type is on in this player's game."
+description = "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
+params = [{ name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." }]
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "GetGameSystems"
+summary = "Every game system and place type with what this player's game is told."
+returns = [{ type = "table<string, boolean>?", doc = "On or off by setting name; nil once they left." }]
 
 [[class.method]]
 name = "GetCash"
@@ -353,6 +398,60 @@ params = [
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["invalid", "limit"]
+
+[[class.method]]
+name = "SetLook"
+summary = "Makes them this person, in their game and for everyone; kept for their account once made."
+description = """
+Their game makes a person of the look's model where they stand, dressed in its pieces, and they
+play as that person. The promise resolves once their game made it, with what it refused. Once
+made, every other player sees them as that person, and the look is kept for their portal account:
+at their next join on this server it is made again before they spawn. A player without a portal
+account keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a
+newer look replaces one not made yet (the older one resolves with `made = false`).
+Raises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).
+"""
+params = [{ name = "look", type = "Look" }]
+returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds." }]
+reasons = ["gone", "timeout"]
+
+[[class.method]]
+name = "GetLook"
+summary = "The look they have: the one made last, or the one kept for their account from the moment they join."
+returns = [{ type = "Look?", doc = "Nil for the game's own character, and once they left." }]
+
+[[class.method]]
+name = "ClearLook"
+summary = "Back to the game's own character; the look kept for their account is removed."
+params = []
+returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+reasons = ["gone", "timeout"]
+
+[[class.method]]
+name = "PreviewLook"
+summary = "Shows a person only they see, standing still: a character screen's preview."
+description = """
+One a player: a new one replaces the one before (the new person is made before the old one goes).
+It stays until replaced, removed with nil, or the resource stops. Others never see it.
+"""
+params = [
+  { name = "look", type = "Look", optional = true, doc = "Nil removes the person shown." },
+  { name = "position", type = "Vector3|Vector4|table", optional = true, doc = "Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading." },
+  { name = "heading", type = "number", optional = true, doc = "Degrees; 0 when left out." },
+]
+returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+reasons = ["gone", "timeout"]
+
+[[class.method]]
+name = "SetSpawnHold"
+summary = "Holds their spawn while this resource needs it, or lets go."
+description = """
+While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out
+once every resource let go: a screen of its own before the player enters the world. A hold goes
+by itself when the resource stops, when the player leaves and when their game reconnects.
+"""
+params = [{ name = "held", type = "boolean" }]
+returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.hook]]
 name = "OnJoining"
@@ -553,4 +652,20 @@ summary = "What `Player.GetMoney` gives: both balances of an account."
 fields = [
   { name = "cash", type = "integer", doc = "Cash, 0 to 2,147,483,647." },
   { name = "bank", type = "integer", doc = "The bank balance, 0 to 2,147,483,647." },
+]
+
+[[shape]]
+name = "Look"
+summary = "A person: a model and the pieces of its own wardrobe put on it."
+fields = [
+  { name = "model", type = "string|integer", doc = "A ped model's name or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "pieces", type = "(string|integer)[]", optional = true, doc = "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0." },
+]
+
+[[shape]]
+name = "LookResult"
+summary = "What a player's game made of a look."
+fields = [
+  { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)." },
+  { name = "missing", type = "integer[]", doc = "The pieces the game refused; the person is made without them." },
 ]
