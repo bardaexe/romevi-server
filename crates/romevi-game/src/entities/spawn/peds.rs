@@ -75,7 +75,8 @@ pub const SCRIPTED_ANIM_TASK: i32 = 0x97;
 pub const SECONDARY_ANIM_TASK: i32 = 0x98;
 
 /// Bits of an animation's flags (the game's `eAnimFlags`, bit numbers from its reflection
-/// data). Bit 0 is copied to the task's looping flag.
+/// data). Bit 0 is copied to the task's looping flag. Seen in the game: `LOOPING` starts the
+/// clip again at its end and `HOLD_LAST_FRAME` holds its last frame.
 pub mod anim_flags {
     pub const LOOPING: u64 = 1 << 0;
     pub const HOLD_LAST_FRAME: u64 = 1 << 1;
@@ -144,24 +145,27 @@ pub mod anim_field {
     pub const DICTIONARY: usize = 0x08;
     /// The clip's 32-bit hash, beside the dictionary as in the game's clip references.
     pub const CLIP: usize = 0x0C;
-    /// Two floats and a third copied with the clip (engine defaults 0, 1 and 1; the third is
-    /// likely the rate).
+    /// Where in the clip it starts, 0 to 1 (engine default 0; traced, not yet seen in the game).
     pub const PHASE: usize = 0x10;
-    pub const WEIGHT: usize = 0x14;
-    pub const RATE: usize = 0x18;
-    /// A dword taken only when not 0.
-    pub const OPTION: usize = 0x1C;
+    /// The playback speed (f32): 1.0 plays the clip at its own speed; at 0 the body holds the
+    /// clip's first frame. Seen in the game.
+    pub const SPEED: usize = 0x14;
+    /// Two floats that are 1.0 in a block seen playing in the game; what they do is unknown.
+    pub const UNKNOWN_ONE: usize = 0x18;
+    pub const UNKNOWN_TWO: usize = 0x1C;
     /// Blend in and out (engine default 8 each).
     pub const BLEND_IN: usize = 0x20;
     pub const BLEND_OUT: usize = 0x24;
-    /// A dword kept with the second clip ([`SECOND_CLIP`]).
-    pub const SECOND_CLIP_OPTION: usize = 0x28;
+    /// How long the clip plays, in milliseconds (u32); [`super::ScriptedAnim::NO_DURATION`] for
+    /// no set length. Seen in the game.
+    pub const DURATION: usize = 0x28;
     /// Eight bytes, 0 by default.
     pub const EXTRA: usize = 0x2C;
     /// `eTaskAnimationPhysicsControlFlags` (32 bits); bit 0 makes the native act on the ped's
     /// physics first.
     pub const PHYSICS_FLAGS: usize = 0x34;
-    /// `eAnimFlags` (64 bits); bit 0 sets the task's looping flag.
+    /// `eAnimFlags` (64 bits, [`super::anim_flags`]). Seen in the game: 1 starts the clip again
+    /// at its end, 2 holds its last frame, `0x400` keeps it from playing.
     pub const ANIM_FLAGS: usize = 0x38;
     /// `eTaskAnimationAiFlags` (64 bits); bit 0 makes it the secondary task.
     pub const AI_FLAGS: usize = 0x40;
@@ -194,15 +198,23 @@ impl ScriptedAnim {
     pub const SIZE: usize = 0x90;
     /// The engine's blend default.
     pub const BLEND: f32 = 8.0;
+    /// The clip's own speed, and what [`anim_field::UNKNOWN_ONE`] and
+    /// [`anim_field::UNKNOWN_TWO`] hold.
+    pub const ONE: f32 = 1.0;
+    /// [`anim_field::DURATION`]'s value for a clip with no set length.
+    pub const NO_DURATION: u32 = u32::MAX;
 
-    /// Play `clip` of `dictionary` (their 32-bit hashes) with `flags`, from where the entity is.
+    /// Play `clip` of `dictionary` (their 32-bit hashes) with `flags`, from where the entity is,
+    /// at its own speed and with no set length.
     pub fn new(dictionary: u32, clip: u32, flags: AnimFlags) -> Self {
         let mut block = Self([0; Self::SIZE]);
         block.put(anim_field::DICTIONARY, &dictionary.to_le_bytes());
         block.put(anim_field::CLIP, &clip.to_le_bytes());
         block.put(anim_field::PHASE, &0f32.to_le_bytes());
-        block.put(anim_field::WEIGHT, &1f32.to_le_bytes());
-        block.put(anim_field::RATE, &1f32.to_le_bytes());
+        block.put(anim_field::SPEED, &Self::ONE.to_le_bytes());
+        block.put(anim_field::UNKNOWN_ONE, &Self::ONE.to_le_bytes());
+        block.put(anim_field::UNKNOWN_TWO, &Self::ONE.to_le_bytes());
+        block.put(anim_field::DURATION, &Self::NO_DURATION.to_le_bytes());
         block.put(anim_field::BLEND_IN, &Self::BLEND.to_le_bytes());
         block.put(anim_field::BLEND_OUT, &Self::BLEND.to_le_bytes());
         block.put(anim_field::BLEND_THIRD, &Self::BLEND.to_le_bytes());
@@ -213,11 +225,18 @@ impl ScriptedAnim {
         block
     }
 
-    /// Start `phase` (0 to 1) through the clip and play it at `rate` times its own speed. Which
-    /// of the block's floats the task reads as each is traced, not yet seen in the game.
+    /// Start `phase` (0 to 1) through the clip and play it at `rate` times its own speed. The
+    /// speed's place is seen in the game; the phase's is traced, not yet seen.
     pub fn at(mut self, phase: f32, rate: f32) -> Self {
         self.put(anim_field::PHASE, &phase.clamp(0.0, 1.0).to_le_bytes());
-        self.put(anim_field::RATE, &rate.to_le_bytes());
+        self.put(anim_field::SPEED, &rate.to_le_bytes());
+        self
+    }
+
+    /// Play it for `milliseconds` (none: no set length).
+    pub fn lasting(mut self, milliseconds: Option<u32>) -> Self {
+        let duration = milliseconds.unwrap_or(Self::NO_DURATION);
+        self.put(anim_field::DURATION, &duration.to_le_bytes());
         self
     }
 

@@ -144,7 +144,8 @@ fn the_animation_block_is_laid_out_as_the_native_reads_it() {
     let read = |field: usize| field - 8;
     assert_eq!(read(anim_field::DICTIONARY), 0x00);
     assert_eq!(read(anim_field::CLIP), 0x04);
-    assert_eq!(read(anim_field::RATE), 0x10);
+    assert_eq!(read(anim_field::SPEED), 0x0C);
+    assert_eq!(read(anim_field::DURATION), 0x20);
     assert_eq!(read(anim_field::BLEND_IN), 0x18);
     assert_eq!(read(anim_field::PHYSICS_FLAGS), 0x2C);
     assert_eq!(read(anim_field::ANIM_FLAGS), 0x30);
@@ -161,15 +162,7 @@ fn the_animation_block_is_laid_out_as_the_native_reads_it() {
     assert_eq!(qword(0), 0);
     assert_eq!(dword(anim_field::DICTIONARY), joaat("dict"));
     assert_eq!(dword(anim_field::CLIP), joaat("clip"));
-    assert_eq!(
-        [
-            float(anim_field::PHASE),
-            float(anim_field::WEIGHT),
-            float(anim_field::RATE)
-        ],
-        [0.0, 1.0, 1.0]
-    );
-    assert_eq!(dword(anim_field::OPTION), 0);
+    assert_eq!(float(anim_field::PHASE), 0.0);
     for blend in [
         anim_field::BLEND_IN,
         anim_field::BLEND_OUT,
@@ -195,6 +188,48 @@ fn the_animation_block_is_laid_out_as_the_native_reads_it() {
     assert_eq!(secondary.task_id(), SECONDARY_ANIM_TASK);
     // The table takes the entity and one pointer.
     assert_eq!(romevi_session_cells("PLAY_ENTITY_SCRIPTED_ANIM").2, 3);
+}
+
+#[test]
+fn the_animation_block_holds_the_speed_length_and_flags_where_the_game_reads_them() {
+    // As seen in the game: the speed at +0x14, 1.0 at +0x18 and +0x1C, the length in ms at
+    // +0x28 (0xFFFFFFFF for none), the flags at +0x38.
+    assert_eq!(
+        (
+            anim_field::SPEED,
+            anim_field::UNKNOWN_ONE,
+            anim_field::UNKNOWN_TWO
+        ),
+        (0x14, 0x18, 0x1C)
+    );
+    assert_eq!((anim_field::DURATION, anim_field::ANIM_FLAGS), (0x28, 0x38));
+    let flags = AnimFlags::anim(anim_flags::HOLD_LAST_FRAME);
+    let block = ScriptedAnim::new(1, 2, flags);
+    let dword = |block: &ScriptedAnim, at: usize| {
+        u32::from_le_bytes(block.0[at..at + 4].try_into().unwrap())
+    };
+    let float = |block: &ScriptedAnim, at: usize| f32::from_bits(dword(block, at));
+    for field in [
+        anim_field::SPEED,
+        anim_field::UNKNOWN_ONE,
+        anim_field::UNKNOWN_TWO,
+    ] {
+        assert_eq!(float(&block, field), 1.0);
+    }
+    assert_eq!(dword(&block, anim_field::DURATION), 0xFFFF_FFFF);
+    assert_eq!(dword(&block, anim_field::ANIM_FLAGS), 2);
+    // A rate goes to the speed, and nowhere else; a length to the duration.
+    let timed = block.at(0.25, 0.5).lasting(Some(1500));
+    assert_eq!(float(&timed, anim_field::SPEED), 0.5);
+    assert_eq!(float(&timed, anim_field::UNKNOWN_ONE), 1.0);
+    assert_eq!(float(&timed, anim_field::UNKNOWN_TWO), 1.0);
+    assert_eq!(float(&timed, anim_field::PHASE), 0.25);
+    assert_eq!(dword(&timed, anim_field::DURATION), 1500);
+    let endless = timed.lasting(None);
+    assert_eq!(
+        dword(&endless, anim_field::DURATION),
+        ScriptedAnim::NO_DURATION
+    );
 }
 
 #[test]

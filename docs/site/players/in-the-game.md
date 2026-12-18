@@ -27,8 +27,10 @@ Running indoors is part of ROME VI on every server. Neither you nor a server can
 Other players are shown as they play in their own game:
 
 - **Their weapon** is in their hand, the one they hold.
-- **Their shots** are drawn from them toward where they aim. A shot you see is only a picture: it
-  hurts no one in your game. The server decides every hit.
+- **Their shots** with a gun (pistol, revolver, submachine gun, machine gun, rifle, shotgun or
+  sniper rifle) are drawn from them toward where they aim. Other weapons, such as a thrown
+  grenade, a launcher or the stun gun, are not drawn as a bullet. A shot you see is only a
+  picture: it hurts no one in your game. The server decides every hit.
 - **Punches and melee swings**, **jumps**, **climbs and vaults**, **reloads** and **crouching**
   play on them as they do them. A player crouching while walking is shown walking.
 - **When they fall** (knocked down, thrown by a car, after a long drop) they go limp until they

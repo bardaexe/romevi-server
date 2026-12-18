@@ -37,10 +37,10 @@ multiplier) never change it, and a hit the server says the player survives never
 their game. A health a resource sets with `player:SetHealth` is set as it is, with no hit shown.
 
 Other players' copies also show what each player does, from what their own game reports: the
-weapon in hand, their shots (drawn only: a copy's shot hurts no one, and every hit is the
-server's), punches and melee swings, jumps, climbs and vaults, reloads, crouching, and falling to
-the ground. Nothing of this is sent as an amount or decided by a game: the server is still the
-referee of every hit.
+weapon in hand, their shots with a gun (drawn only: a copy's shot hurts no one, and every hit is
+the server's; a thrown weapon, a launcher or the stun gun is not drawn as a bullet), punches and
+melee swings, jumps, climbs and vaults, reloads, crouching, and falling to the ground. Nothing of
+this is sent as an amount or decided by a game: the server is still the referee of every hit.
 
 ## The weapon table
 

@@ -5,6 +5,7 @@
 
 mod clock;
 mod free_roam;
+mod player_group;
 mod probe;
 mod schedule;
 pub(crate) mod telemetry;

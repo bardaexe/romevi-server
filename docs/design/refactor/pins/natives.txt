@@ -8,6 +8,7 @@ src/combat/shown.rs::health_of: GET_ENTITY_HEALTH
 src/combat/shown.rs::set_health: SET_ENTITY_HEALTH/6
 src/combat/shown.rs::dying: IS_PED_DEAD_OR_DYING/2
 src/combat/shown.rs::show_on_stand_in: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_INVINCIBLE/2
+src/frame/player_group.rs::keep_player_group: GET_PED_RELATIONSHIP_GROUP_HASH SET_PED_RELATIONSHIP_GROUP_HASH/2
 src/game/arming.rs::select: SET_CURRENT_PED_WEAPON/8
 src/game/calls.rs::ped: PLAYER_PED_ID/0
 src/game/calls.rs::delete: DELETE_ENTITY
@@ -91,6 +92,7 @@ src/world/others/check.rs::check: GET_ENTITY_COORDS/2 IS_ENTITY_A_MISSION_ENTITY
 src/world/others/follow.rs::seat_driver: SET_ENTITY_AS_MISSION_ENTITY/3 SET_PED_INTO_VEHICLE/3 SET_ENTITY_VELOCITY/2
 src/world/others/follow.rs::ride_along: SET_PED_INTO_VEHICLE/3
 src/world/others/follow.rs::on_foot: CLEAR_PED_TASKS_IMMEDIATELY/3
+src/world/others/guns.rs::is_gun: GET_WEAPONTYPE_GROUP/1
 src/world/others/model.rs::follow_model: REQUEST_MODEL/2 HAS_MODEL_LOADED/1
 src/world/others/perform.rs::perform: TASK_JUMP/2 TASK_CLIMB/2 TASK_DUCK/2 CLEAR_PED_TASKS/3
 src/world/others/perform.rs::reload: TASK_RELOAD_WEAPON/2 MAKE_PED_RELOAD
@@ -127,7 +129,7 @@ src/world/registry.rs::player_ped: PLAYER_PED_ID
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
 src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/4
 src/world/spawn/police.rs::wanted: GET_MAX_WANTED_LEVEL/0 SET_MAX_WANTED_LEVEL/1
-src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 PLAYER_ID/0 CLEAR_PLAYER_WANTED_LEVEL/1
+src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 CLEAR_PLAYER_WANTED_LEVEL/1
 src/world/spawn/tick.rs::place: SET_ENTITY_COORDS
 src/world/spawn/tick.rs::steps: RESURRECT_PED SET_ENTITY_HEADING SET_PED_ARMOUR
 src/world/spawn/tick.rs::select: SET_CURRENT_PED_WEAPON

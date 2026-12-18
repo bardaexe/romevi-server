@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What a stand-in acts out of its player's flags, decided without the game: jumps and climbs on
-//! the rising edge of their flag, reloads, melee swings, shots drawn at a limited rate, crouching
-//! while its player stands crouched, and falling limp while its player is down. While an action
-//! plays the stand-in is not walked (a walk task would end it). [`super::perform`] carries the
-//! acts out in the game.
+//! the rising edge of their flag, reloads, melee swings, a gun's shots drawn at a limited rate
+//! (no other weapon's: [`super::guns`]), crouching while its player stands crouched, and falling
+//! limp while its player is down. While an action plays the stand-in is not walked (a walk task
+//! would end it). [`super::perform`] carries the acts out in the game.
 
 use std::time::{Duration, Instant};
 
@@ -98,12 +98,14 @@ pub(super) fn due(last: Option<Instant>, now: Instant, every: Duration) -> bool 
 }
 
 /// What a stand-in whose player has `pose` does this frame (`shots_left`: the frame's shots not
-/// drawn yet, taken from). A dead player's or one in a vehicle acts nothing.
+/// drawn yet, taken from; `is_gun`: whether a weapon fires bullets, asked only for a shot). A
+/// dead player's or one in a vehicle acts nothing. Only a gun's shots are drawn.
 pub(super) fn decide(
     acting: &mut Acting,
     pose: &Transform,
     now: Instant,
     shots_left: &mut usize,
+    is_gun: &mut dyn FnMut(u32) -> bool,
 ) -> Vec<Act> {
     let motion = pose.action();
     let (before, flags) = (acting.flags, motion.flags);
@@ -145,17 +147,8 @@ pub(super) fn decide(
         acting.swung_at = Some(now);
         hold(&mut acts, Act::Swing, SWING_HOLD);
     }
-    let armed = pose.combat().is_some_and(|combat| combat.weapon != 0);
-    if motion.has(action::SHOOTING)
-        && armed
-        && *shots_left > 0
-        && due(acting.shot_at, now, SHOT_EVERY)
-    {
-        *shots_left -= 1;
-        let first = due(acting.shot_at, now, BURST_GAP);
-        acting.shot_at = Some(now);
-        let aim = pose.combat().and_then(|combat| combat.aim);
-        acts.push(Act::Shoot { aim, first });
+    if motion.has(action::SHOOTING) {
+        acts.extend(shot(acting, pose, now, shots_left, is_gun));
     }
     if crouched_still(flags, motion.gait) {
         if due(acting.ducked_at, now, DUCK_EVERY) {
@@ -166,6 +159,32 @@ pub(super) fn decide(
         acting.ducked_at = None;
     }
     acts
+}
+
+/// The shot a stand-in whose player shoots draws this frame: none while the frame has no shot
+/// left, too soon after its last, or when its player's weapon is no gun (`is_gun`, asked last).
+fn shot(
+    acting: &mut Acting,
+    pose: &Transform,
+    now: Instant,
+    shots_left: &mut usize,
+    is_gun: &mut dyn FnMut(u32) -> bool,
+) -> Option<Act> {
+    let combat = pose.combat()?;
+    let drawn = *shots_left > 0
+        && due(acting.shot_at, now, SHOT_EVERY)
+        && combat.weapon != 0
+        && is_gun(combat.weapon);
+    if !drawn {
+        return None;
+    }
+    *shots_left -= 1;
+    let first = due(acting.shot_at, now, BURST_GAP);
+    acting.shot_at = Some(now);
+    Some(Act::Shoot {
+        aim: combat.aim,
+        first,
+    })
 }
 
 /// Whether a player crouches standing still (and not aiming): only then is the stand-in

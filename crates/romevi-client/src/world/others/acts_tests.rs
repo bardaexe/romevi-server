@@ -28,6 +28,11 @@ fn pose(gait: Gait, flags: u16, aim: Option<[f32; 3]>) -> Transform {
         .unwrap()
 }
 
+/// Every weapon is a gun, for the tests that are not about which ones are.
+fn any_gun(_: u32) -> bool {
+    true
+}
+
 fn still(flags: u16) -> Transform {
     pose(Gait::Still, flags, None)
 }
@@ -41,7 +46,13 @@ fn frames(poses: &[Transform], apart: Duration) -> Vec<Vec<Act>> {
         .enumerate()
         .map(|(frame, pose)| {
             let mut shots = SHOTS_PER_FRAME;
-            decide(&mut acting, pose, start + apart * frame as u32, &mut shots)
+            decide(
+                &mut acting,
+                pose,
+                start + apart * frame as u32,
+                &mut shots,
+                &mut any_gun,
+            )
         })
         .collect()
 }
@@ -71,7 +82,7 @@ fn an_act_holds_the_walk_until_it_has_played() {
     let mut acting = Acting::default();
     let mut shots = SHOTS_PER_FRAME;
     let jumping = still(action::JUMPING);
-    decide(&mut acting, &jumping, start, &mut shots);
+    decide(&mut acting, &jumping, start, &mut shots, &mut any_gun);
     assert!(held(&acting, &jumping, start + JUMP_HOLD / 2));
     let landed = still(0);
     assert!(!held(&acting, &landed, start + JUMP_HOLD));
@@ -117,7 +128,8 @@ fn shots_are_drawn_at_a_limited_rate_and_only_with_a_weapon() {
             &mut Acting::default(),
             &firing,
             Instant::now(),
-            &mut none_left
+            &mut none_left,
+            &mut any_gun
         )
         .is_empty()
     );
@@ -134,12 +146,59 @@ fn shots_are_drawn_at_a_limited_rate_and_only_with_a_weapon() {
 }
 
 #[test]
+fn only_a_gun_s_shots_are_drawn() {
+    let firing = pose(Gait::Still, action::SHOOTING, Some([10.0, 0.0, 1.0]));
+    let mut asked = Vec::new();
+    let mut no_gun = |weapon: u32| {
+        asked.push(weapon);
+        false
+    };
+    let mut acting = Acting::default();
+    let mut shots = SHOTS_PER_FRAME;
+    assert!(
+        decide(
+            &mut acting,
+            &firing,
+            Instant::now(),
+            &mut shots,
+            &mut no_gun
+        )
+        .is_empty()
+    );
+    assert_eq!(asked, [WEAPON], "the player's weapon is asked about");
+    assert_eq!(shots, SHOTS_PER_FRAME, "no shot of the frame's is taken");
+    assert_eq!(acting.shot_at, None);
+    // Not shooting: the weapon is not asked about.
+    let mut not_asked = |_: u32| panic!("asked without a shot");
+    let standing = still(0);
+    assert!(
+        decide(
+            &mut acting,
+            &standing,
+            Instant::now(),
+            &mut shots,
+            &mut not_asked
+        )
+        .is_empty()
+    );
+}
+
+#[test]
 fn a_frame_draws_at_most_its_share_of_shots() {
     let firing = still(action::SHOOTING);
     let mut shots = SHOTS_PER_FRAME;
     let now = Instant::now();
     let drawn = (0..SHOTS_PER_FRAME + 2)
-        .filter(|_| !decide(&mut Acting::default(), &firing, now, &mut shots).is_empty())
+        .filter(|_| {
+            !decide(
+                &mut Acting::default(),
+                &firing,
+                now,
+                &mut shots,
+                &mut any_gun,
+            )
+            .is_empty()
+        })
         .count();
     assert_eq!(drawn, SHOTS_PER_FRAME);
 }

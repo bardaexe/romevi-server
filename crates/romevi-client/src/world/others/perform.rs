@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A stand-in's acts ([`super::acts`]) carried out in the game, and the weapon its player holds
-//! put in its hand. Nothing a stand-in does here hurts anyone: a drawn shot carries no damage
-//! and stops short of the local player, a swing is shown only while the game hooks make a
-//! stand-in's blows harmless, and every hit is the server's to show (`crate::combat::shown`).
+//! put in its hand. Only a gun's shots are drawn, as bullets of that gun. Nothing a stand-in
+//! does here hurts anyone: a drawn shot carries no damage and stops short of the local player,
+//! a swing is shown only while the game hooks make a stand-in's blows harmless, and every hit is
+//! the server's to show (`crate::combat::shown`).
 
 use std::time::Instant;
 
@@ -65,7 +66,8 @@ pub(super) fn act(
         hold_weapon(game, name, guid, weapon, armed, &mut round.gives);
     }
     let ped = entity(guid);
-    for act in acts::decide(acting, pose, now, &mut round.shots) {
+    let mut is_gun = |weapon: u32| super::guns::is_gun(game, weapon);
+    for act in acts::decide(acting, pose, now, &mut round.shots, &mut is_gun) {
         perform(game, name, (guid, &ped), act, acting, pose, round);
     }
     acts::held(acting, pose, now)
