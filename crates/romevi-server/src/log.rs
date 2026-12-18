@@ -75,7 +75,7 @@ impl Level {
 }
 
 /// The topics lines are filed under, with what they cover.
-pub const TOPICS: [(&str, &str); 12] = [
+pub const TOPICS: [(&str, &str); 13] = [
     ("server", "starting, stopping, the address and slots"),
     ("portal", "the license, heartbeats, assets"),
     (
