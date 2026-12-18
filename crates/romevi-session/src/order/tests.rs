@@ -36,6 +36,7 @@ fn samples() -> Vec<(Order, Event)> {
         telemetry: true,
         bucket: 2,
         frozen: true,
+        blend: None,
     };
     let features = Features {
         schema: crate::features::SCHEMA,

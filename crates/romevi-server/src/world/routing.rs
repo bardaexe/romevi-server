@@ -7,6 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
+use romevi_session::shared_world::Blend;
+
+mod weather;
+use weather::Weather;
 
 /// The server's clock runs this many times faster than real time (`world`).
 const CLOCK_RATE: u64 = 30;
@@ -59,12 +63,13 @@ impl Lockdown {
 }
 
 /// A bucket's time of day (seconds after midnight) and weather (the game's key; 0 the game's
-/// own), and whether its clock stands still.
+/// own), whether its clock stands still, and the change of weather under way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Sky {
     pub seconds: u32,
     pub weather: u32,
     pub frozen: bool,
+    pub blend: Option<Blend>,
 }
 
 impl Sky {
@@ -73,6 +78,7 @@ impl Sky {
         seconds: NOON,
         weather: 0,
         frozen: false,
+        blend: None,
     };
 }
 
@@ -108,7 +114,7 @@ pub(crate) struct Bucket {
     pub population: bool,
     pub lockdown: Lockdown,
     /// Its own clock and weather; none for bucket 0, which follows the server's.
-    sky: Option<(Clock, u32)>,
+    sky: Option<(Clock, Weather)>,
     /// Since when no player is in it, as [`Routing::idle`] last saw.
     empty_since: Option<Instant>,
     /// Changes with each of its settings, and is never the same in two buckets: what a game was
@@ -164,7 +170,7 @@ impl Routing {
                     since: now,
                     frozen: false,
                 },
-                zero.weather,
+                Weather::holding(zero.weather),
             )),
             empty_since: Some(now),
             revision: fresh,
@@ -286,18 +292,18 @@ impl Routing {
             })
     }
 
-    /// Set `bucket`'s weather. False for bucket 0.
+    /// Set `bucket`'s weather, changing to it over `over` (at once for zero). False for bucket 0.
     pub(crate) fn set_weather(
         &mut self,
         bucket: u32,
-        weather: u32,
+        (weather, over): (u32, Duration),
         zero: Sky,
         now: Instant,
     ) -> bool {
         bucket != 0
             && self.change(bucket, zero, now, |b| {
                 if let Some((_, own)) = &mut b.sky {
-                    *own = weather;
+                    own.change_to(weather, over, now);
                 }
                 true
             })
@@ -309,8 +315,9 @@ impl Routing {
         match self.buckets.get(&bucket).and_then(|b| b.sky) {
             Some((clock, weather)) => Sky {
                 seconds: clock.at(now),
-                weather,
+                weather: weather.key,
                 frozen: clock.frozen,
+                blend: weather.blend(now),
             },
             None => zero,
         }

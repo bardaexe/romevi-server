@@ -866,19 +866,29 @@ function Bucket_methods:SetEntityLockdown(mode) end
 ---@return integer?
 function Bucket_methods:GetWeather() end
 
----Sets its weather.
+---Sets its weather, at once or over a while.
 ---
----Its players' games change to it at once. Not bucket 0, which has the server's weather.
+---The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to
+---it at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and
+---more, until only it is left. A player who joins the bucket during the change sees it from where it
+---is. Another change while one is under way starts from the weather that shows most. A change to or
+---from the game's own weather (`GetWeather` nil) is always at once. Not bucket 0, which has the
+---server's weather.
 ---
----**Set clear weather in bucket 5**
+---**Clear weather at once, or rain over a minute, in bucket 5**
 ---```lua
 ---Command.Register('clear', function()
 ---    Bucket.Get(5):SetWeather('CLEAR')
 ---end)
+---
+---Command.Register('rain', function()
+---    Bucket.Get(5):SetWeather('RAIN', 60)
+---end)
 ---```
 ---@param weather string|integer The weather's name (`'CLEAR'`, `'RAIN'`) or its hash.
+---@param seconds? number How long the change takes, 0 to 600. The server's `weather_change_seconds` if left out (0, at once, unless the owner set it).
 ---@return boolean # True.
-function Bucket_methods:SetWeather(weather) end
+function Bucket_methods:SetWeather(weather, seconds) end
 
 ---Its time of day: the hour and the minute.
 ---

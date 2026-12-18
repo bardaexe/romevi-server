@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::environment::{clock, reading, time_of_day};
+use super::environment::{clock, reading, time_of_day, weather_state};
 use super::orders::{KEPT, ORDERS, Order, clear, orders, read};
 use super::tick::{guid, keep, steps};
 
@@ -25,6 +25,37 @@ fn a_frozen_bucket_s_clock_stands_still() {
         ..world.clone()
     };
     assert_ne!(reading(&world), reading(&other));
+}
+
+#[test]
+fn a_change_of_weather_is_shown_as_a_mix_that_moves_on_by_the_game_s_clock() {
+    use std::time::Duration;
+    let mut world: romevi_session::shared_world::Environment = serde_json::from_value(json!({
+        "schema": 2, "id": "a".repeat(32), "seconds": 3600, "weather": 22,
+        "revision": 1, "crowd": 1.0, "traffic": 1.0, "telemetry": true,
+        "blend": { "from": 11, "elapsed_ms": 5000, "duration_ms": 20_000 }
+    }))
+    .unwrap();
+    assert_eq!(weather_state(&world, Duration::ZERO), Some((11, 22, 0.25)));
+    assert_eq!(
+        weather_state(&world, Duration::from_secs(5)),
+        Some((11, 22, 0.5))
+    );
+    // Over: the new weather alone.
+    assert_eq!(
+        weather_state(&world, Duration::from_secs(15)),
+        Some((22, 22, 0.0))
+    );
+    // A change beginning is a new reading.
+    let holding = romevi_session::shared_world::Environment {
+        blend: None,
+        ..world.clone()
+    };
+    assert_ne!(reading(&world), reading(&holding));
+    assert_eq!(weather_state(&holding, Duration::ZERO), Some((22, 22, 0.0)));
+    // The game's own weather is left alone.
+    world.weather = 0;
+    assert_eq!(weather_state(&world, Duration::ZERO), None);
 }
 
 #[test]

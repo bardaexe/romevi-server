@@ -494,7 +494,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `SetRoutingBucketEntityLockdownMode` | S | `bucket:SetEntityLockdown(mode)` |  |
 | `SetRoutingBucketPopulationEnabled` | S | `bucket:SetPopulationEnabled(enabled)` |  |
 | `SetRoutingBucketTime` | S | `bucket:SetTime(hour, minute)` |  |
-| `SetRoutingBucketWeather` | S | `bucket:SetWeather(weather)` | The weather's name or its hash. |
+| `SetRoutingBucketWeather` | S | `bucket:SetWeather(weather, seconds)` | The weather's name or its hash; `seconds` (optional, 0 to 600) changes it over a while. |
 
 **`crates/romevi-script/src/ingame/server.api.toml`** (13)
 
@@ -1018,7 +1018,7 @@ weather and cannot be closed.
 | `bucket:SetPopulationEnabled(enabled)` | `boolean` | Whether its players' streets have the game's own traffic and pedestrians. |
 | `bucket:SetEntityLockdown(mode)` | `boolean` | What players may bring in. `'inactive'` (the default): cars they drive off in and their streets' population. `'relaxed'`: the population, no cars of their own. `'strict'`: only what resources make. |
 | `bucket:GetWeather()` | `integer?` | Its weather's hash. |
-| `bucket:SetWeather(weather)` | `boolean` | Sets its weather, by name (`'CLEAR'`) or hash. Not bucket 0. |
+| `bucket:SetWeather(weather, seconds)` | `boolean` | Sets its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `weather_change_seconds` when left out). Not bucket 0. |
 | `bucket:GetTime()` | `integer, integer` | Its time of day: the hour and the minute. |
 | `bucket:SetTime(hour, minute)` | `boolean` | Sets it. Not bucket 0. |
 | `bucket:SetTimeFrozen(frozen)` | `boolean` | Stops or starts its clock. Not bucket 0. |

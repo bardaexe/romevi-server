@@ -155,6 +155,12 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
         assert(five:GetWeather() == Hash.Of('CLEAR'))
         assert(five:SetWeather(-1) and five:GetWeather() == 4294967295)
         assert(five:SetWeather(Hash.Of('RAIN')) and five:GetWeather() == Hash.Of('RAIN'))
+        -- Over a while: the bucket's weather is the new one at once, its games blend to it.
+        assert(five:SetWeather('CLEAR', 30) and five:GetWeather() == Hash.Of('CLEAR'))
+        assert(five:SetWeather('RAIN', 0.5))
+        fails('bucket:SetWeather: argument 2 %(seconds%) is 0 to 600', five.SetWeather, five, 'RAIN', 601)
+        fails('bucket:SetWeather: argument 2 %(seconds%) is 0 to 600', five.SetWeather, five, 'RAIN', -1)
+        fails('bucket:SetWeather: argument 2 %(seconds%) must be a number', five.SetWeather, five, 'RAIN', 'slow')
         assert(zero:GetWeather() == 7, 'bucket 0 keeps the server\'s')
         fails('bucket:SetWeather: argument 1 %(weather%) must not be empty', five.SetWeather, five, '')
         fails('bucket:SetWeather: argument 1 %(weather%) is a name or a 32%-bit hash', five.SetWeather, five, 4294967296)

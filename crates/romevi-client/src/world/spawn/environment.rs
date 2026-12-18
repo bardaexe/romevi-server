@@ -8,6 +8,8 @@ use std::sync::Mutex;
 
 use serde_json::json;
 
+use romevi_session::shared_world::Blend;
+
 use crate::game::native;
 
 /// The world settings in force (the server's world, the reading, its clock, its routing bucket
@@ -15,8 +17,8 @@ use crate::game::native;
 pub(super) static RECEIVED: Mutex<Option<(Reading, std::time::Instant)>> = Mutex::new(None);
 
 /// What tells one order `world` apart from the one before: within a second, a routing bucket
-/// may change, or its time or weather.
-pub(super) type Reading = (String, u64, u32, u32, u32, bool);
+/// may change, or its time or weather, or a change of weather may begin.
+pub(super) type Reading = (String, u64, u32, u32, u32, bool, Option<Blend>);
 
 pub(super) fn reading(world: &romevi_session::shared_world::Environment) -> Reading {
     (
@@ -26,6 +28,7 @@ pub(super) fn reading(world: &romevi_session::shared_world::Environment) -> Read
         world.bucket,
         world.weather,
         world.frozen,
+        world.blend,
     )
 }
 
@@ -47,6 +50,11 @@ pub(super) static SET_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// How often the weather and the police are set again.
 pub(super) const SET_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+/// How often the weather is set while it changes from one to another: often enough that the
+/// mix moves smoothly.
+const BLEND_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
+/// The share of the new weather when the weather holds: none, it is the only one.
+const HOLDING: f32 = 0.0;
 
 /// The server's clock runs this many times faster than real time.
 pub(super) const CLOCK_RATE: u64 = 30;
@@ -119,15 +127,39 @@ pub(crate) fn environment(game: &crate::game::Game) {
             json!(false),
         ],
     );
+    let weather = weather_state(&world, elapsed);
+    let every = match weather {
+        Some((from, to, _)) if from != to => BLEND_EVERY,
+        _ => SET_EVERY,
+    };
     let due = SET_AT.lock().is_ok_and(|mut at| {
-        let due = at.is_none_or(|at| at.elapsed() >= SET_EVERY);
+        let due = at.is_none_or(|at| at.elapsed() >= every);
         if due {
             *at = Some(std::time::Instant::now());
         }
         due
     });
     if due {
-        weather_and_wanted(game, &world);
+        weather_and_wanted(game, weather);
+    }
+}
+
+/// The weather to show `elapsed` after the order `world` arrived: the weather it changes from,
+/// the one it changes to and the new one's share (0 to 1), or the one weather and 0 when it
+/// holds. `None` for the game's own weather.
+pub(crate) fn weather_state(
+    world: &romevi_session::shared_world::Environment,
+    elapsed: std::time::Duration,
+) -> Option<(u32, u32, f32)> {
+    if world.weather == 0 {
+        return None;
+    }
+    let since_sent = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
+    match world.blend {
+        Some(blend) if blend.fraction(since_sent) < 1.0 => {
+            Some((blend.from, world.weather, blend.fraction(since_sent)))
+        }
+        _ => Some((world.weather, world.weather, HOLDING)),
     }
 }
 
@@ -141,9 +173,11 @@ fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
             if fresh {
                 *received = Some((now.clone(), std::time::Instant::now()));
             }
-            // Another routing bucket or weather: set at once, not at the next second.
-            let changed = before
-                .is_some_and(|(_, _, _, bucket, weather, _)| (bucket, weather) != (now.3, now.4));
+            // Another routing bucket, weather or change of weather: set at once, not at the next
+            // second.
+            let changed = before.is_some_and(|(_, _, _, bucket, weather, _, blend)| {
+                (bucket, weather, blend) != (now.3, now.4, now.6)
+            });
             Some((
                 received
                     .as_ref()
@@ -155,18 +189,14 @@ fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
     }
 }
 
-/// The server's weather (`0`: the game's own) and the wanted level as the `police` switch says
-/// ([`super::police`]), set again every [`SET_EVERY`].
-fn weather_and_wanted(game: &crate::game::Game, world: &romevi_session::shared_world::Environment) {
-    if world.weather != 0 {
+/// The server's weather ([`weather_state`]: none for the game's own) and the wanted level as the
+/// `police` switch says ([`super::police`]), set again every [`SET_EVERY`], or every
+/// [`BLEND_EVERY`] while the weather changes.
+fn weather_and_wanted(game: &crate::game::Game, weather: Option<(u32, u32, f32)>) {
+    if let Some((from, to, share)) = weather {
         game.run(
             native!("SET_CURR_WEATHER_STATE"),
-            &[
-                json!(world.weather),
-                json!(world.weather),
-                json!(0.0),
-                json!(true),
-            ],
+            &[json!(from), json!(to), json!(share), json!(true)],
         );
     }
     // The server's `police` switch: off (also before the features arrive) holds the wanted

@@ -96,6 +96,7 @@ impl Service {
             seconds: self.seconds_at(wall),
             weather: self.weather,
             frozen: false,
+            blend: None,
         }
     }
 
@@ -134,6 +135,7 @@ impl Service {
             telemetry: settings.telemetry,
             bucket: place.bucket,
             frozen: place.sky.frozen,
+            blend: place.sky.blend,
         })
     }
 }

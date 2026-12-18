@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use crate::app::Hub;
-use crate::world::buckets::DEFAULT_IDLE;
+use crate::world::buckets::{DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS};
 use crate::world::entities::{self, limits::Limits};
 use crate::world::fights;
 use crate::world::rules::blasts::Timing;
@@ -107,5 +107,23 @@ impl Hub {
     /// set; none (0) for ever.
     pub(crate) fn bucket_idle(&self) -> Option<Duration> {
         self.seconds("routing_bucket_idle_seconds", DEFAULT_IDLE)
+    }
+
+    /// How long a bucket's weather takes to change when a resource gives no time:
+    /// `weather_change_seconds` (0 to 600), at once when not set.
+    pub(crate) fn weather_change(&self) -> Duration {
+        let seconds = self
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| {
+                convars
+                    .get("weather_change_seconds")?
+                    .trim()
+                    .parse::<u64>()
+                    .ok()
+            })
+            .unwrap_or(0);
+        Duration::from_secs(seconds.min(MAX_WEATHER_CHANGE_SECONDS))
     }
 }

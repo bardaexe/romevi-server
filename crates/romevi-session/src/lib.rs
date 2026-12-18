@@ -167,6 +167,8 @@ pub mod state;
 /// headlights, high beams, brake lights, indicators and horn ([`entity::status`]), its open doors
 /// ([`entity::door`], with the status) and its driver's steering, throttle, brake and handbrake
 /// ([`inputs`], with the velocity).
+/// Also 20: a change of weather under way in the order `world` (`blend`,
+/// [`shared_world::Blend`]).
 /// Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;

@@ -83,6 +83,10 @@ Settings {
             "300",
         ),
         (
+            "weather_change_seconds",
+            "0",
+        ),
+        (
             "map_revealed",
             "on",
         ),

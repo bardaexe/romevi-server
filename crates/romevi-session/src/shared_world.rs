@@ -8,7 +8,9 @@
 //! weather and population are the player's bucket's: the order comes again at once when the
 //! player changes bucket or a
 //! resource changes theirs, and names the bucket (`bucket`, absent for bucket 0) and whether its
-//! clock stands still (`frozen`, absent when it runs).
+//! clock stands still (`frozen`, absent when it runs). Protocol 20: while the weather changes from
+//! one to another over a while, the order says from which and how far along ([`Blend`], `blend`,
+//! absent when the weather holds).
 use crate::Error;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +23,8 @@ const DAY: u32 = 86_400;
 pub const MAX_POPULATION: f32 = 1.5;
 /// The length of a shared world's id: 16 bytes as hex.
 const WORLD_ID_TEXT_LEN: usize = 32;
+/// The longest a change of weather may take: ten minutes, in milliseconds.
+pub const MAX_BLEND_MS: u32 = 600_000;
 
 /// The server's world as the order `world` (schema 2) carries it. Its JSON form is the wire
 /// format; a key it does not know is refused.
@@ -49,6 +53,43 @@ pub struct Environment {
     /// Whether the bucket's clock stands still; left out when it runs.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub frozen: bool,
+    /// The weather changes to `weather` from another; left out when it holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend: Option<Blend>,
+}
+
+/// A change of weather under way: from `from` to the order's `weather` over `duration_ms`, of
+/// which `elapsed_ms` had passed when the server sent the order. A game goes on from there by its
+/// own clock, as it does with the time of day.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Blend {
+    /// The weather it changes from (the game's key, never 0).
+    pub from: u32,
+    /// How far along it was when sent, in milliseconds.
+    pub elapsed_ms: u32,
+    /// How long the whole change takes, in milliseconds: 1 to [`MAX_BLEND_MS`].
+    pub duration_ms: u32,
+}
+
+impl Blend {
+    /// How far the change is `since_sent` milliseconds after the order was sent: 0 all `from`,
+    /// 1 all the new weather.
+    pub fn fraction(&self, since_sent: u64) -> f32 {
+        if self.duration_ms == 0 {
+            return 1.0;
+        }
+        let done = u64::from(self.elapsed_ms).saturating_add(since_sent);
+        (done as f64 / f64::from(self.duration_ms)).min(1.0) as f32
+    }
+
+    /// Whether this is a change a game takes: from a weather, within the longest time, not yet
+    /// over when sent.
+    fn valid(&self) -> bool {
+        self.from != 0
+            && (1..=MAX_BLEND_MS).contains(&self.duration_ms)
+            && self.elapsed_ms < self.duration_ms
+    }
 }
 
 fn is_zero(value: &u32) -> bool {
@@ -73,6 +114,9 @@ impl Environment {
             || world.seconds >= DAY
             || !world.crowd.is_finite()
             || !world.traffic.is_finite()
+            || world
+                .blend
+                .is_some_and(|blend| !blend.valid() || world.weather == 0)
         {
             return Err(Error::BadFrame);
         }
@@ -104,5 +148,45 @@ mod tests {
         assert!(!Environment::parse(&good).unwrap().frozen);
         // Schema 1 (protocol 13) had no population or telemetry.
         assert!(Environment::parse(&serde_json::json!({"schema":1,"id":"a".repeat(32),"seconds":0,"weather":0,"revision":1})).is_err());
+    }
+
+    #[test]
+    fn a_change_of_weather_goes_on_from_where_it_was_sent() {
+        let changing = |blend: serde_json::Value| {
+            Environment::parse(
+                &serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":10,"weather":7,"revision":1,"crowd":1.0,"traffic":1.0,"telemetry":true,"blend":blend}),
+            )
+        };
+        let world =
+            changing(serde_json::json!({"from":3,"elapsed_ms":10_000,"duration_ms":40_000}))
+                .unwrap();
+        let blend = world.blend.unwrap();
+        assert_eq!(blend.fraction(0), 0.25);
+        assert_eq!(blend.fraction(10_000), 0.5);
+        assert_eq!(blend.fraction(30_000), 1.0);
+        assert_eq!(blend.fraction(u64::MAX), 1.0, "and stays there");
+        // A change from nothing, over nothing, too long, or over already is refused.
+        for bad in [
+            serde_json::json!({"from":0,"elapsed_ms":0,"duration_ms":1000}),
+            serde_json::json!({"from":3,"elapsed_ms":0,"duration_ms":0}),
+            serde_json::json!({"from":3,"elapsed_ms":0,"duration_ms":MAX_BLEND_MS + 1}),
+            serde_json::json!({"from":3,"elapsed_ms":1000,"duration_ms":1000}),
+            serde_json::json!({"from":3,"elapsed_ms":0,"duration_ms":1000,"extra":1}),
+        ] {
+            assert!(changing(bad.clone()).is_err(), "{bad}");
+        }
+        // Nor is a change to the game's own weather.
+        assert!(Environment::parse(&serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":10,"weather":0,"revision":1,"crowd":1.0,"traffic":1.0,"telemetry":true,"blend":{"from":3,"elapsed_ms":0,"duration_ms":1000}})).is_err());
+        // Left out when the weather holds.
+        let holding = Environment {
+            blend: None,
+            ..world
+        };
+        assert!(
+            serde_json::to_value(&holding)
+                .unwrap()
+                .get("blend")
+                .is_none()
+        );
     }
 }

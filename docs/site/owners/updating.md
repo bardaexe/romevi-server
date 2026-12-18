@@ -127,6 +127,11 @@ along by the driver's speed and left to their own wheels and suspension instead 
 in place every frame, and they show their driver's lights, indicators, siren, horn, open doors
 and steering.
 
+A routing bucket's weather can also change over a while instead of at once: the players' games
+show both weathers, the new one more and more (see
+[`weather_change_seconds`](server-cfg.md#vehicles-and-entities) and the developer guide's
+Routing buckets). Nothing changes until you or a resource asks for it.
+
 Players need a game build made for protocol 20: a game of
 protocol 19 cannot join this server, and a protocol 20 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).

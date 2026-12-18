@@ -123,7 +123,7 @@ src/world/plates.rs::on_screen: IS_ENTITY_ON_SCREEN IS_ENTITY_OCCLUDED
 src/world/plates.rs::project: GET_ENTITY_COORDS/2 GET_SCREEN_COORD_FROM_WORLD_COORD/3
 src/world/registry.rs::player_ped: PLAYER_PED_ID
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
-src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/5
+src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/4
 src/world/spawn/police.rs::wanted: GET_MAX_WANTED_LEVEL/0 SET_MAX_WANTED_LEVEL/1
 src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 PLAYER_ID/0 CLEAR_PLAYER_WANTED_LEVEL/1
 src/world/spawn/tick.rs::place: SET_ENTITY_COORDS

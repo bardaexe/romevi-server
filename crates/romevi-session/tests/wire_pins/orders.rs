@@ -25,6 +25,11 @@ pub(crate) fn orders() -> Vec<Order> {
         telemetry: true,
         bucket: 2,
         frozen: true,
+        blend: Some(romevi_session::shared_world::Blend {
+            from: 916_995_460,
+            elapsed_ms: 12_000,
+            duration_ms: 30_000,
+        }),
     };
     assert_eq!(world.clone().checked().unwrap(), world);
     let features = Features {

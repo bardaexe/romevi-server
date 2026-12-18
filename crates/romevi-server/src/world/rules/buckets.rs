@@ -212,11 +212,12 @@ impl<L> World<L> {
             .ok_or(ZERO_FOLLOWS)
     }
 
-    /// `SetRoutingBucketWeather`. Refused for bucket 0.
+    /// `SetRoutingBucketWeather`: `weather`, changing to it over a while (at once for zero).
+    /// Refused for bucket 0.
     pub(crate) fn set_bucket_weather(
         &mut self,
         bucket: u32,
-        weather: u32,
+        weather: (u32, Duration),
         (zero, now): (Sky, Instant),
     ) -> Result<Decisions, &'static str> {
         let changed = self
