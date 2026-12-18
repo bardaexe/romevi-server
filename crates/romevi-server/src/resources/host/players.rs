@@ -50,11 +50,7 @@ impl Host {
             // Before the book forgets them: what waited for their game ends as gone.
             self.looks_gone(id, true);
             self.forget_assets(id);
-            let reason = if player::left(&self.book, id) {
-                "kicked"
-            } else {
-                "disconnected"
-            };
+            let reason = player::left(&self.book, id);
             if let Some(player) = self.players.get(&id).cloned() {
                 player::leaving(&mut self.runtime, &player, reason);
             }

@@ -467,7 +467,7 @@ description = "The object's `Id`, `Name` and `Account` still read. A game that r
 asks = false
 args = [
   { name = "player", type = "Player" },
-  { name = "reason", type = "'disconnected'|'reconnected'|'kicked'" },
+  { name = "reason", type = "'disconnected'|'reconnected'|'kicked'|'crashed'" },
 ]
 
 [[class.hook]]

@@ -198,12 +198,15 @@ impl Host {
     }
 
     /// The game is closing itself (a native faulted, or its memory for natives ran out): the
-    /// player's word, logged; the player leaves as any player does.
+    /// player's word, logged; the player leaves as `'crashed'` when their seat goes.
     fn ended(&self, source: u64, reason: &str, resource: Option<&str>, native: Option<&str>) {
         let who = self
             .players
             .get(&source)
             .map_or("a player", |player| player.name.as_str());
+        if self.players.contains_key(&source) {
+            crate::resources::api::player::ended(&self.book, source);
+        }
         warn!(
             "resource",
             "{who} · #{source}'s game is ending itself (resource {}, native {}): {}",
