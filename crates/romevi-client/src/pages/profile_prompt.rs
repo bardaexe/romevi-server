@@ -65,6 +65,7 @@ static PAGE: Builtin = Builtin {
         "index.html",
         include_bytes!("../../assets/profile-prompt.html"),
     )],
+    sites: Vec::new,
 };
 
 /// A prompt, as the launcher gives it.

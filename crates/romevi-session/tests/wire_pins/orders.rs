@@ -224,6 +224,10 @@ pub(crate) fn orders() -> Vec<Order> {
             set: 0x0BAD_CAFE,
             on: true,
         }),
+        Order::Station(order::Station {
+            name: "Night Drive".into(),
+            url: "https://radio.example.com/live.ogg".into(),
+        }),
     ]
 }
 

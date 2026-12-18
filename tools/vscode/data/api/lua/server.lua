@@ -7971,6 +7971,46 @@ function Vehicle_methods:IsLocked() end
 ---@return reason?
 function Vehicle_methods:SetLocked(locked) end
 
+---The station its radio plays, as the server knows it.
+---
+---What its driver tuned, or what a resource set: a station's hash (of the name the game gives it),
+---`'off'`, or `'server'` for the server's own station (`radio_station_url`). Nil when nothing is
+---known yet: no driver tuned it since it was made, and no resource set it.
+---
+---**Say what the car you sit in plays**
+---```lua
+---Command.Register('station', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    local station = vehicle:GetRadioStation()
+---    player:Notify('Station: ' .. tostring(station or 'not known'))
+---end)
+---```
+---@return integer|'off'|'server'|nil
+function Vehicle_methods:GetRadioStation() end
+
+---Tunes its radio for everyone in it and around it.
+---
+---Every game that shows the vehicle tunes its copy, and its driver's game too. `'server'` plays the
+---server's own station (`radio_station_url`): the games of the players in the car and around it play
+---the stream, the nearer the louder. `'off'` turns the radio off. Nil leaves the radio to the games
+---again. The driver may tune to another station afterwards: the last word wins.
+---
+---**Play the server's station in the car you sit in**
+---```lua
+---Command.Register('serverradio', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    vehicle:SetRadioStation('server')
+---end)
+---```
+---@param station string|integer|nil A station's name or hash, `'off'`, `'server'`, or nil.
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetRadioStation(station) end
+
 ---Wrecks it; it stays in the world as a wreck.
 ---
 ---**Wreck a new vehicle**

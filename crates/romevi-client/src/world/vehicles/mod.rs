@@ -29,6 +29,8 @@
 //!   hands it to another game (as for the peds' copies).
 //! - **Looks.** A resource's look for a vehicle (`vehicleLooks`) is fitted on its copy when the
 //!   car stands still and empty (`looks`).
+//! - **Radios.** Each copy plays the station the server decided for it; at the wheel, the station
+//!   the player tunes is said (`vehicle.radio`). See `radio`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
@@ -43,6 +45,7 @@ pub(crate) mod looks;
 mod looks_game;
 mod orders;
 mod push;
+mod radio;
 mod seat;
 mod shown;
 mod tick;

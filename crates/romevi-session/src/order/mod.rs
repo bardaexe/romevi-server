@@ -18,6 +18,7 @@ mod names;
 #[cfg(test)]
 mod tests;
 
+pub use crate::radio::Station;
 pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
     FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, Pickup, Projectile, Proposal,
@@ -110,4 +111,7 @@ pub enum Order {
     Animation(Animation),
     /// An entity set of one of the game's interiors is on or off.
     InteriorSet(InteriorSet),
+    /// The server's own radio station, or none on the air (protocol 20): when the push stream
+    /// opens and when the owner changes it.
+    Station(Station),
 }

@@ -150,6 +150,7 @@ impl Session {
         playing.reported = None;
         pages.reconnected();
         crate::world::clear();
+        crate::pages::radio::clear();
         self.set_status(Status::Online {
             player: connection.player_id.get(),
         });

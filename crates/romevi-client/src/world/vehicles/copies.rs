@@ -83,6 +83,9 @@ pub(super) struct Vehicles {
     /// The copies this game simulated that went from the game, with the generation the server
     /// was told of (`making::lost`).
     pub(super) lost: BTreeMap<EntityId, u32>,
+    /// What this game did with each copy's radio (`super::radio`), and when it last looked.
+    pub(super) radios: BTreeMap<EntityId, super::radio::Tuning>,
+    pub(super) radio_checked: Option<Instant>,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

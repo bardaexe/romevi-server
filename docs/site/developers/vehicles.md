@@ -191,6 +191,36 @@ Vehicle.OnEntered(function(vehicle, player, seat)
 end)
 ```
 
+## Radio
+
+Every shared vehicle has a radio station that every game near it plays, so the passengers and the
+players around hear what the driver hears. The driver tunes it with the game's own radio
+controls, and the server keeps what they chose. A resource can tune it too; the driver can tune
+it again afterwards, and the last choice wins.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetRadioStation()`](ref:method/Vehicle:GetRadioStation) | `integer\|'off'\|'server'\|nil` | The station: the hash of the game's name for it, `'off'`, `'server'` for the server's own station, or nil when nothing is known yet. |
+| [`vehicle:SetRadioStation(station)`](ref:method/Vehicle:SetRadioStation) | `boolean, reason?` | Tunes it for everyone: a station's name or hash, `'off'`, `'server'`, or nil to leave it to the games again. |
+
+The **server's own station** is a stream on the web that the owner names in server.cfg
+([`radio_station_url`](ref:setting/radio_station_url) and
+[`radio_station_name`](ref:setting/radio_station_name)). A car tuned to `'server'` turns the
+game's radio off and plays the stream instead: loudest in the car, a little softer just outside
+it, and fading out 25 m away. Each player's game fetches the stream itself, so it must be an
+`https://` address on a host name. A driver can only leave the server's station with the game's own
+controls (by tuning another station): only a resource puts a car on it.
+
+```lua
+Command.Register('serverradio', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle and player:GetSeat() == -1 then
+        vehicle:SetRadioStation('server')
+    end
+end)
+```
+
 ## Refusing a seat or a car
 
 Two hooks ask: a handler that returns `false` refuses, and any other result allows. One refusal

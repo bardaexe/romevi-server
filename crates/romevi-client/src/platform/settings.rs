@@ -197,6 +197,12 @@ pub fn server_world() -> Option<String> {
     std::env::var("ROMEVI_SERVER_WORLD").ok()
 }
 
+/// Whether the server's own radio station plays in cars tuned to it (`ROMEVI_SERVER_RADIO`, on
+/// unless `0`).
+pub fn server_radio() -> bool {
+    std::env::var("ROMEVI_SERVER_RADIO").map_or(true, |value| value != "0")
+}
+
 /// Whether other players are drawn (`ROMEVI_COOP_GUEST_ACTORS`, on unless `0`). Read once.
 pub fn guests() -> bool {
     static GUESTS: OnceLock<bool> = OnceLock::new();

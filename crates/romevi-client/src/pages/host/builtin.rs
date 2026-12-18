@@ -1,13 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The framework's own pages, whose files are in this DLL (the profile prompt).
+//! The framework's own pages, whose files are in this DLL (the profile prompt, the server's radio
+//! station).
 
 use romevi_nui::ipc::ToHost;
 use romevi_session::nui::{UiFile, UiIndex};
 use romevi_session::resource::hash;
 
-use super::process::{nui, start};
+use super::process::{Nui, Out, nui, start};
 
 /// A page of the framework's own, not a resource's: its files are in this DLL, and its server
 /// is `BUILTIN_SERVER`, which no server's cache folder is named (those are `s` and hex).
@@ -16,6 +17,9 @@ pub struct Builtin {
     pub resource: &'static str,
     /// Its files, by path; the first is the page shown.
     pub files: &'static [(&'static str, &'static [u8])],
+    /// The sites it reaches, read each time it is shown (`https://host`): the host is started
+    /// with the network for a page that lists any. Most list none (`Vec::new`).
+    pub sites: fn() -> Vec<String>,
 }
 
 /// The server the framework's own pages are from.
@@ -39,7 +43,7 @@ impl Builtin {
                     hash: hash(bytes),
                 })
                 .collect(),
-            sites: Vec::new(),
+            sites: (self.sites)(),
             dui_pages: Vec::new(),
         }
     }
@@ -77,6 +81,38 @@ pub fn show_builtin(page: &'static Builtin) -> bool {
         nui.send(page.message());
     }
     true
+}
+
+/// Show one of the framework's own pages again, its sites read anew: as a resource's page that
+/// changed, the host running shows it, or one started with the network when it lists sites and
+/// the host running was started without. `false` when pages cannot be shown in this game.
+pub fn reshow_builtin(page: &'static Builtin) -> bool {
+    if !start() {
+        return false;
+    }
+    let Some(nui) = nui() else { return false };
+    if let Ok(mut builtins) = nui.builtins.lock() {
+        builtins.insert(page.resource, page);
+    }
+    nui.out(Out::Page(page.resource.to_owned()));
+    true
+}
+
+impl Nui {
+    /// The framework's own page `resource`, as the host is told of it, and whether it lists
+    /// sites; none when it is not shown.
+    pub(super) fn builtin_shown(&self, resource: &str) -> Option<(ToHost, bool)> {
+        let builtins = self.builtins.lock().ok()?;
+        let page = builtins.get(resource)?;
+        Some((page.message(), !(page.sites)().is_empty()))
+    }
+
+    /// Whether one of the framework's own pages shown lists sites.
+    pub(super) fn builtins_want_network(&self) -> bool {
+        self.builtins
+            .lock()
+            .is_ok_and(|builtins| builtins.values().any(|page| !(page.sites)().is_empty()))
+    }
 }
 
 /// The framework's own page goes, with its focus.

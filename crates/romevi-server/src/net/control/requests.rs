@@ -251,6 +251,9 @@ impl Hub {
                 self.vehicle_packet(member, packet)
             }
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
+            ToServer::Radio { entity, station } => {
+                self.decide(|world| world.tuned_radio(member, (entity, station)))
+            }
             ToServer::TaskEnded { entity, number } => {
                 self.decide(|world| world.task_ended(member, entity, number))
             }

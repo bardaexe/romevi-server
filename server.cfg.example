@@ -161,6 +161,12 @@ set phone_app_realestate on
 set phone_app_video on
 set phone_app_settings on
 
+# --- Radio ------------------------------------------------------------------------------
+# The server's own radio station: an https:// stream that cars a resource tunes to it
+# (vehicle:SetRadioStation('server')) play for everyone in and around them. Unset: none.
+# set radio_station_url "https://radio.example.com/live.ogg"
+# set radio_station_name "Night Drive"
+
 # --- Money ------------------------------------------------------------------------------
 
 # The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in

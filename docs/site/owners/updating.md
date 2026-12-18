@@ -132,6 +132,10 @@ show both weathers, the new one more and more (see
 [`weather_change_seconds`](server-cfg.md#vehicles-and-entities) and the developer guide's
 Routing buckets). Nothing changes until you or a resource asks for it.
 
+Car radios are shared: everyone in a car and around it hears the station its driver tuned, and a
+server can have a radio station of its own, a stream on the web (see
+[The server's radio station](server-cfg.md#the-servers-radio-station)).
+
 Players need a game build made for protocol 20: a game of
 protocol 19 cannot join this server, and a protocol 20 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).

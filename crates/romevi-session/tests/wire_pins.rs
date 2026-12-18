@@ -28,7 +28,7 @@ use romevi_session::{
         Report, Role, Task,
     },
     gameui,
-    nui::{UiIndex, dui},
+    nui::UiIndex,
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
     parse_snapshot, resource,
@@ -44,6 +44,9 @@ use body_pose::pin_body_pose;
 #[path = "wire_pins/orders.rs"]
 mod orders;
 use orders::orders;
+#[path = "wire_pins/pages.rs"]
+mod pages;
+use pages::{page_name, pages};
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -90,6 +93,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Propose { .. } => "propose",
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
+        ToServer::Radio { .. } => "radio",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
@@ -113,20 +117,6 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneEvent(_) => "phone_event",
         ToServer::LookMade { .. } => "look_made",
         ToServer::AssetsState(_) => "assets_state",
-    }
-}
-
-fn page_name(page: &Page) -> &'static str {
-    match page {
-        Page::Message { .. } => "message",
-        Page::Focus { .. } => "focus",
-        Page::Reply { .. } => "reply",
-        Page::Callback { .. } => "callback",
-        Page::Release { .. } => "release",
-        Page::DuiCreate { .. } => "dui_create",
-        Page::DuiSurface { .. } => "dui_surface",
-        Page::DuiMessage { .. } => "dui_message",
-        Page::DuiDelete { .. } => "dui_delete",
     }
 }
 
@@ -331,6 +321,10 @@ fn to_server() -> Vec<ToServer> {
             seat: 0,
         },
         ToServer::Leave { entity: 1_048_577 },
+        ToServer::Radio {
+            entity: 1_048_577,
+            station: romevi_session::radio::OFF,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,
@@ -450,58 +444,6 @@ fn to_server() -> Vec<ToServer> {
             total: 4_194_304,
             failure: None,
         }),
-    ]
-}
-
-fn pages() -> Vec<Page> {
-    vec![
-        Page::Message {
-            resource: "hud".into(),
-            data: json!({"show": true}),
-        },
-        Page::Focus {
-            resource: "hud".into(),
-            focus: true,
-            cursor: true,
-        },
-        Page::Reply {
-            id: 4,
-            status: 404,
-            body: json!(null),
-        },
-        Page::Callback {
-            resource: "hud".into(),
-            name: "close".into(),
-        },
-        Page::Release {
-            resource: "hud".into(),
-        },
-        Page::DuiCreate {
-            id: 3,
-            resource: "hud".into(),
-            page: "ui/screen.html".into(),
-            picture: dui::Picture {
-                width: 1280,
-                height: 720,
-                transparent: false,
-                fps: 30,
-            },
-        },
-        Page::DuiSurface {
-            id: 3,
-            name: "wall".into(),
-            quad: dui::Quad {
-                position: [-990.0, -2700.0, 24.0],
-                rotation: [0.0, 0.0, 90.0],
-                width: 8.0,
-                height: 4.5,
-            },
-        },
-        Page::DuiMessage {
-            id: 3,
-            data: json!({"clock": "12:00"}),
-        },
-        Page::DuiDelete { id: 3 },
     ]
 }
 
@@ -663,7 +605,8 @@ fn street_car() -> PackedEntity {
         simulator: 7,
         generation: 4,
         seats: vec![],
-        detail: Detail::None,
+        // Its radio: a station's hash (protocol 20).
+        detail: Detail::with_radio(0x1234_5678),
     }
 }
 

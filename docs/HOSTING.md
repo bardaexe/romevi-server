@@ -235,6 +235,7 @@ is wanted:
 | `vehicle:IsEngineOn()`, `vehicle:SetEngineOn(on)` | Its engine |
 | `vehicle:Destroy()`, `vehicle:IsDestroyed()` | Wrecks it (no health left, engine off); resources hear `Vehicle.OnDestroyed` |
 | `vehicle:SetLocked(locked)`, `vehicle:IsLocked()` | A locked vehicle's seats are refused to anyone outside it |
+| `vehicle:SetRadioStation(station)`, `vehicle:GetRadioStation()` | The station every game near plays: a station's name or hash, `'off'`, `'server'` (the server's own), or nil |
 | `vehicle:GetOccupant(seat)` | The player or ped in that seat (`-1` the driver's, `0` to `15` the passengers'), or `nil` |
 | `player:GetVehicle()`, `player:GetSeat()` | The vehicle the player sits in (`nil` none), and the seat |
 | `player:PutInVehicle(vehicle, seat)` | Seats the player there at once (whoever had the seat is put out; no lock or distance stops it); their game does it |
@@ -864,6 +865,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
 | `set routing_bucket_idle_seconds n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
+| `set radio_station_url "https://..."`, `set radio_station_name "name"` | The server's own radio station: a stream cars tuned to it play (`vehicle:SetRadioStation('server')`); unset: none | `set` |
 | `set map_revealed on\|off` | The whole map uncovered, no fog (on); off fogs it again, visited places included | `set` |
 | `set map_idle_entry on\|off` | Keeps the game's "Explore Leonida" map entry (off: removed) | `set` |
 | `set gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`, `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`, `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages` `on\|off` | Each kind of place in every game (on); not yet active | `set` |

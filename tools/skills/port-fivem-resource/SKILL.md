@@ -176,6 +176,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `GetEntityPopulationType`, `NetworkGetEntityOwner`, `SetEntityOrphanMode` | `entity:IsFromStreets()`, `entity:GetSimulator()`, `entity:SetLifetime(mode)` |
 | `GetEntityRoutingBucket`, `SetEntityRoutingBucket` | `entity:GetBucket()`, `entity:SetBucket(bucket)` |
 | engine, lock, engine and body health of a vehicle | `vehicle:IsEngineOn()`, `vehicle:SetEngineOn(on)`, `vehicle:IsLocked()`, `vehicle:SetLocked(locked)`, `vehicle:GetEngineHealth()`, `vehicle:SetEngineHealth(h)`, `vehicle:GetBodyHealth()`, `vehicle:SetBodyHealth(h)` |
+| a vehicle's radio station | `vehicle:GetRadioStation()`, `vehicle:SetRadioStation(station)` (a station's name or hash, `'off'`, `'server'`, nil) |
 | `GetPedInVehicleSeat(vehicle, seat)` | `vehicle:GetOccupant(seat)` |
 | a ped's health, max health, armour, invincibility, freezing, weapons | `ped:GetHealth()`, `ped:SetHealth(h)`, `ped:GetMaxHealth()`, `ped:SetMaxHealth(m)`, `ped:GetArmour()`, `ped:SetArmour(a)`, `ped:IsInvincible()`, `ped:SetInvincible(on)`, `ped:IsFrozen()`, `ped:SetFrozen(on)`, `ped:GiveWeapon(weapon)`, `ped:RemoveWeapon()`, `ped:GetWeapon()` |
 | `TaskGoToCoordAnyMeans`, `TaskGoStraightToCoord`, `TaskFollowNavMeshToCoord` | `ped:GoTo(position, speed?)` |

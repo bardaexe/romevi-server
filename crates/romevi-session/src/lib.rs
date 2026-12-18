@@ -169,6 +169,8 @@ pub mod state;
 /// ([`inputs`], with the velocity).
 /// Also 20: a change of weather under way in the order `world` (`blend`,
 /// [`shared_world::Blend`]).
+/// Also 20: car radios ([`radio`]): a vehicle's station in its detail in the views, the
+/// driver's game's `vehicle.radio`, and the server's own station (the order `station`).
 /// Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;
@@ -187,6 +189,7 @@ pub use order::Order;
 pub mod packet;
 pub mod phone;
 pub mod push;
+pub mod radio;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
