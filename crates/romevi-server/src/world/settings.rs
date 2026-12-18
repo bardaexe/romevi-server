@@ -20,6 +20,7 @@ const PARTS: &[&[Setting]] = &[
     super::radio::SETTINGS,
     super::money::SETTINGS,
     super::gameui::SETTINGS,
+    super::phone::SETTINGS,
 ];
 
 /// The world's settings.

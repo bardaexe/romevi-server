@@ -52,6 +52,18 @@ pub(crate) enum Command {
         #[arg(long, default_value = ACCOUNTS)]
         accounts: PathBuf,
     },
+    /// Write a resource built into the program (`character`) into the resources folder, to
+    /// change it there: the copy then runs in its place
+    ExportResource {
+        /// The built-in resource: `character`
+        name: String,
+        /// The resources folder
+        #[arg(long, default_value = "resources")]
+        resources: PathBuf,
+    },
+    /// Check streamed assets: a resource against the server's rules, or a folder of game files
+    #[command(subcommand)]
+    Asset(AssetCommand),
     /// List who is on a running server, without taking a seat
     Inspect {
         /// The server's address
@@ -60,6 +72,89 @@ pub(crate) enum Command {
         /// The server's key (what its server-key prints); needed for a server on another PC
         #[arg(long)]
         server_key: Option<Fingerprint>,
+    },
+    /// Join a development server on this PC as headless players that stand, walk, replay a
+    /// recorded path or sit in a vehicle: testing without a second person. The server needs
+    /// `set development_mode on`; a bot never uses a license key or an account
+    Bot(BotOptions),
+}
+
+#[derive(Args, Debug)]
+pub(crate) struct BotOptions {
+    /// The server's address: a development server on this PC
+    #[arg(long, default_value = DEFAULT_ADDRESS)]
+    pub(crate) server: SocketAddr,
+    /// The bot's name; with --count above 1 each gets a number after it (bot1, bot2, ...)
+    #[arg(long, default_value = "bot")]
+    pub(crate) name: String,
+    /// How many bots join
+    #[arg(long, default_value_t = 1)]
+    pub(crate) count: usize,
+    /// How long they stay, in seconds; without it, until Ctrl+C
+    #[arg(long)]
+    pub(crate) seconds: Option<u64>,
+    /// Where a bot is until the server spawns it, as x,y,z in metres
+    #[arg(long, value_parser = parse_place, allow_hyphen_values = true)]
+    pub(crate) at: Option<[f32; 3]>,
+    /// Walk a loop of 10 m that starts where the bot was put
+    #[arg(long, group = "plan")]
+    pub(crate) walk: bool,
+    /// Replay a recorded path over and over: a CSV file of seconds,x,y,z,heading
+    #[arg(long, group = "plan")]
+    pub(crate) path: Option<PathBuf>,
+    /// Play the path from where the bot was put, not where it was recorded
+    #[arg(long, requires = "path")]
+    pub(crate) from_spawn: bool,
+    /// Go to this shared vehicle (its server id) once the bot sees it, and ask for a seat
+    #[arg(long, group = "plan")]
+    pub(crate) vehicle: Option<u64>,
+    /// The seat asked for: -1 drives, 0 and up are passengers; each further bot asks for the
+    /// next one
+    #[arg(
+        long,
+        default_value_t = 0,
+        requires = "vehicle",
+        allow_hyphen_values = true
+    )]
+    pub(crate) seat: i8,
+}
+
+/// `x,y,z` in metres.
+fn parse_place(text: &str) -> Result<[f32; 3], String> {
+    let values: Vec<f32> = text
+        .split(',')
+        .map(|value| value.trim().parse::<f32>())
+        .collect::<Result<_, _>>()
+        .map_err(|_| "a place is three numbers: x,y,z".to_owned())?;
+    match values[..] {
+        [x, y, z] if values.iter().all(|value| value.is_finite()) => Ok([x, y, z]),
+        _ => Err("a place is three numbers: x,y,z".to_owned()),
+    }
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum AssetCommand {
+    /// Run the server's rules on a resource's streamed assets without starting a server: each
+    /// file's kind and size, or why the resource would not start
+    Check {
+        /// The resource's folder
+        resource: PathBuf,
+    },
+    /// Count the header versions and sizes of the game files in a folder, by extension
+    Survey {
+        /// A folder of files extracted from your own game
+        folder: PathBuf,
+    },
+    /// Write a copy of a metadata file (.zmt) with scalar values changed at byte offsets
+    Patch {
+        /// The file to copy, extracted from your own game
+        source: PathBuf,
+        /// The new file to write
+        #[arg(long)]
+        out: PathBuf,
+        /// An edit: <offset>:<type>=<value>, types u8, u16, u32, i32, u64, f32 (0x1A4:f32=1.25)
+        #[arg(long = "set", required = true)]
+        set: Vec<String>,
     },
 }
 
@@ -120,6 +215,73 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(parse(&["inspect", "--server-key", "not-a-key"]).is_err());
+        match parse(&["bot"]).unwrap().command {
+            Some(Command::Bot(options)) => {
+                assert_eq!(options.server.to_string(), "127.0.0.1:46060");
+                assert_eq!((options.name.as_str(), options.count), ("bot", 1));
+                assert!(!options.walk && options.path.is_none() && options.vehicle.is_none());
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&[
+            "bot",
+            "--count",
+            "3",
+            "--seconds",
+            "60",
+            "--at",
+            "-10.5,2,30",
+            "--vehicle",
+            "1048576",
+            "--seat",
+            "-1",
+        ])
+        .unwrap()
+        .command
+        {
+            Some(Command::Bot(options)) => {
+                assert_eq!(options.at, Some([-10.5, 2.0, 30.0]));
+                assert_eq!((options.vehicle, options.seat), (Some(1_048_576), -1));
+                assert_eq!((options.count, options.seconds), (3, Some(60)));
+            }
+            other => panic!("{other:?}"),
+        }
+        // One plan at a time; the path's and the seat's options need theirs.
+        assert!(parse(&["bot", "--walk", "--path", "a.csv"]).is_err());
+        assert!(parse(&["bot", "--walk", "--vehicle", "1048576"]).is_err());
+        assert!(parse(&["bot", "--from-spawn"]).is_err());
+        assert!(parse(&["bot", "--seat", "1"]).is_err());
+        assert!(parse(&["bot", "--at", "1,2"]).is_err());
+        assert!(parse(&["bot", "--license-key", "x"]).is_err());
+        match parse(&["export-resource", "character"]).unwrap().command {
+            Some(Command::ExportResource { name, resources }) => {
+                assert_eq!(name, "character");
+                assert_eq!(resources, PathBuf::from("resources"));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(parse(&["export-resource"]).is_err(), "a name is needed");
+        assert!(matches!(
+            parse(&["asset", "check", "resources/garage"])
+                .unwrap()
+                .command,
+            Some(Command::Asset(AssetCommand::Check { .. }))
+        ));
+        assert!(parse(&["asset", "survey", "extracted"]).is_ok());
+        assert!(
+            parse(&[
+                "asset",
+                "patch",
+                "a.zmt",
+                "--out",
+                "b.zmt",
+                "--set",
+                "0x20:f32=1"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["asset", "patch", "a.zmt", "--out", "b.zmt"]).is_err());
+        assert!(parse(&["asset"]).is_err());
         for accounts in ["server-key", "auth-key", "profiles"] {
             assert!(parse(&[accounts]).is_ok(), "{accounts}");
             assert!(

@@ -2,21 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What exists in every player's game: the map (`map_revealed`, `map_idle_entry`), each place
-//! type (shops, banks, clubs, ...), the game's activities and its street events. The owner sets
-//! each with a switch in server.cfg or on the console (`set gun_shops off`); the server tells
-//! every game in its order (`Order::Features`, schema 1), sent with the world's: when the push
-//! stream opens, every minute and when a setting changes.
+//! type (shops, banks, clubs, ...), the game's activities and street events, and each game system
+//! (the phone, the wheels, the law, ...). The owner sets each with a switch in server.cfg or on
+//! the console (`set gun_shops off`, `set phone off`); the server tells every game in its order
+//! (`Order::Features`, schema 2), sent with the world's: when the push stream opens, every minute
+//! and when a setting changes. A resource may turn a place type or a game system on or off for
+//! one player ([`Overrides`]); that player's order carries it laid over the owner's switches.
 //!
-//! The place types travel as a map from the setting's name to its switch, so a new place type
-//! changes no schema: a game ignores a name it does not know and takes a name that is missing as
-//! off.
+//! The place types and the game systems travel as maps from the setting's name to its switch, so
+//! a new one changes no schema: a game ignores a name it does not know, takes a place type that
+//! is missing as off and a game system that is missing as its default.
 
 use crate::config::{Setting, Takes, Value};
 use romevi_session::Order;
 use std::collections::BTreeMap;
 
 /// The order's schema.
-pub(crate) const SCHEMA: u32 = 1;
+pub(crate) const SCHEMA: u32 = romevi_session::features::SCHEMA;
 
 /// The place types, each its own switch, with its default. Each is in [`SETTINGS`] too.
 pub(crate) const PLACES: [(&str, bool); 20] = [
@@ -42,20 +44,28 @@ pub(crate) const PLACES: [(&str, bool); 20] = [
     ("real_estate", false),
 ];
 
+/// The game systems, each its own switch, with its default: the list the game reads too. Each
+/// is in [`SETTINGS`].
+pub(crate) const SYSTEMS: [(&str, bool); romevi_session::features::SYSTEMS.len()] =
+    romevi_session::features::SYSTEMS;
+
 /// The other switches of this module and their defaults.
 pub(crate) const MAP_REVEALED: (&str, bool) = ("map_revealed", true);
 pub(crate) const MAP_IDLE_ENTRY: (&str, bool) = ("map_idle_entry", false);
 pub(crate) const ACTIVITIES: (&str, bool) = ("activities", false);
 pub(crate) const WORLD_EVENTS: (&str, bool) = ("world_events", false);
 
-/// The switches besides the place types': the map revealed, the map's idle entry, the
-/// activities and the street events.
+/// The switches besides the place types' and the game systems': the map revealed, the map's
+/// idle entry, the activities and the street events.
 const OTHER_SWITCHES: usize = 4;
 
-/// The switches of the map, of each place type, of the activities and of the street events, as
-/// settings.
-pub(crate) const SETTINGS: [Setting; PLACES.len() + OTHER_SWITCHES] = {
-    let mut list = [switch(MAP_REVEALED); PLACES.len() + OTHER_SWITCHES];
+/// How many settings this module has.
+const SWITCHES: usize = PLACES.len() + OTHER_SWITCHES + SYSTEMS.len();
+
+/// The switches of the map, of each place type, of the activities, of the street events and of
+/// each game system, as settings, in the order the console and the reference show them.
+pub(crate) const SETTINGS: [Setting; SWITCHES] = {
+    let mut list = [switch(MAP_REVEALED); SWITCHES];
     list[1] = switch(MAP_IDLE_ENTRY);
     let mut place = 0;
     while place < PLACES.len() {
@@ -64,6 +74,11 @@ pub(crate) const SETTINGS: [Setting; PLACES.len() + OTHER_SWITCHES] = {
     }
     list[2 + PLACES.len()] = switch(ACTIVITIES);
     list[3 + PLACES.len()] = switch(WORLD_EVENTS);
+    let mut system = 0;
+    while system < SYSTEMS.len() {
+        list[OTHER_SWITCHES + PLACES.len() + system] = switch(SYSTEMS[system]);
+        system += 1;
+    }
     list
 };
 
@@ -81,12 +96,57 @@ pub(crate) struct Features {
     pub places: [bool; PLACES.len()],
     pub activities: bool,
     pub world_events: bool,
+    /// One per [`SYSTEMS`], in its order.
+    pub systems: [bool; SYSTEMS.len()],
 }
 
 impl Default for Features {
     fn default() -> Self {
         Self::from_convars(&BTreeMap::new())
     }
+}
+
+/// The place types and game systems a resource set for one player, by setting name: laid over
+/// the owner's switches in what that player's game is sent ([`Features::with`]). Only names of
+/// [`PLACES`] and [`SYSTEMS`] are kept ([`overridable`]).
+pub(crate) type Overrides = BTreeMap<&'static str, bool>;
+
+/// The setting's own name when `name` is a place type or a game system, the two kinds a
+/// resource may set for one player.
+pub(crate) fn overridable(name: &str) -> Option<&'static str> {
+    PLACES
+        .iter()
+        .chain(SYSTEMS.iter())
+        .find(|(known, _)| *known == name)
+        .map(|(known, _)| *known)
+}
+
+/// The place type or game system whose name is closest to `name`: what a script that misspelt
+/// one most likely meant.
+pub(crate) fn closest_overridable(name: &str) -> &'static str {
+    PLACES
+        .iter()
+        .chain(SYSTEMS.iter())
+        .map(|(known, _)| *known)
+        .min_by_key(|known| edit_distance(name, known))
+        .unwrap_or(SYSTEMS[0].0)
+}
+
+/// How many single-character insertions, deletions and substitutions turn `from` into `to`.
+fn edit_distance(from: &str, to: &str) -> usize {
+    let to: Vec<char> = to.chars().collect();
+    let mut previous: Vec<usize> = (0..=to.len()).collect();
+    for (row, left) in from.chars().enumerate() {
+        let mut current = vec![row + 1; to.len() + 1];
+        for (column, right) in to.iter().enumerate() {
+            let substitution = previous[column] + usize::from(left != *right);
+            current[column + 1] = substitution
+                .min(previous[column + 1] + 1)
+                .min(current[column] + 1);
+        }
+        previous = current;
+    }
+    previous[to.len()]
 }
 
 impl Features {
@@ -105,7 +165,39 @@ impl Features {
             places: PLACES.map(switch),
             activities: switch(ACTIVITIES),
             world_events: switch(WORLD_EVENTS),
+            systems: SYSTEMS.map(switch),
         }
+    }
+
+    /// These switches with one player's `overrides` laid over them.
+    pub(crate) fn with(mut self, overrides: &Overrides) -> Self {
+        for (name, on) in overrides {
+            if let Some(at) = PLACES.iter().position(|(known, _)| known == name) {
+                self.places[at] = *on;
+            } else if let Some(at) = SYSTEMS.iter().position(|(known, _)| known == name) {
+                self.systems[at] = *on;
+            }
+        }
+        self
+    }
+
+    /// Whether place type or game system `name` is on; `None` when it is neither.
+    pub(crate) fn switch(&self, name: &str) -> Option<bool> {
+        self.switches()
+            .into_iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, on)| on)
+    }
+
+    /// Every place type and game system with its switch, the place types first, each list in
+    /// its order.
+    pub(crate) fn switches(&self) -> Vec<(&'static str, bool)> {
+        let places = PLACES.iter().zip(self.places);
+        let systems = SYSTEMS.iter().zip(self.systems);
+        places
+            .chain(systems)
+            .map(|((name, _), on)| (*name, on))
+            .collect()
     }
 
     /// Whether place type `name` is on; `None` when it is not one.
@@ -117,21 +209,23 @@ impl Features {
             .map(|at| self.places[at])
     }
 
-    /// The order every game is sent, with `revision` (the server's clock, as the world's).
+    /// The order a game is sent, with `revision` (the server's clock, as the world's).
     pub(crate) fn order(&self, revision: u64) -> Order {
-        let places = PLACES
-            .iter()
-            .zip(self.places)
-            .map(|((name, _), on)| ((*name).to_owned(), on))
-            .collect();
+        let named = |list: &[(&str, bool)], values: &[bool]| -> BTreeMap<String, bool> {
+            list.iter()
+                .zip(values)
+                .map(|((name, _), on)| ((*name).to_owned(), *on))
+                .collect()
+        };
         Order::Features(romevi_session::features::Features {
             schema: SCHEMA,
             revision,
             map_revealed: self.map_revealed,
             map_idle_entry: self.map_idle_entry,
-            places,
+            places: named(&PLACES, &self.places),
             activities: self.activities,
             world_events: self.world_events,
+            systems: named(&SYSTEMS, &self.systems),
         })
     }
 }
@@ -170,7 +264,8 @@ mod tests {
             WORLD_EVENTS.0,
         ]
         .into_iter()
-        .chain(PLACES.map(|(name, _)| name));
+        .chain(PLACES.map(|(name, _)| name))
+        .chain(SYSTEMS.map(|(name, _)| name));
         let base = Features::default();
         for name in names {
             let default = crate::world::default_of(name).unwrap() == "on";
@@ -184,6 +279,13 @@ mod tests {
             ]
             .into_iter()
             .chain(flipped.places.iter().zip(base.places).map(|(a, b)| *a != b))
+            .chain(
+                flipped
+                    .systems
+                    .iter()
+                    .zip(base.systems)
+                    .map(|(a, b)| *a != b),
+            )
             .filter(|differs| *differs)
             .count();
             assert_eq!(differences, 1, "{name}");
@@ -233,6 +335,7 @@ mod tests {
         ]
         .into_iter()
         .chain(PLACES.map(|(name, _)| name))
+        .chain(SYSTEMS.map(|(name, _)| name))
         {
             let setting = crate::world::setting(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(setting.takes, Takes::Switch, "{name}");
@@ -241,5 +344,78 @@ mod tests {
         let check = |name: &str, value: &str| crate::world::setting(name).unwrap().check(value);
         assert!(check("gun_shops", "sometimes").is_err());
         assert!(check("atms", "off").is_ok());
+        assert!(check("phone", "off").is_ok());
+        assert!(check("weapon_wheel", "often").is_err());
+    }
+
+    #[test]
+    fn game_systems_read_their_defaults_and_their_set_values() {
+        let features = Features::default();
+        for (name, default) in SYSTEMS {
+            assert_eq!(features.switch(name), Some(default), "{name}");
+            assert_eq!(
+                crate::world::default_of(name).as_deref(),
+                Some(if default { "on" } else { "off" }),
+                "{name}"
+            );
+        }
+        // Today's behaviour stays the default, except the character wheel.
+        assert_eq!(features.switch("phone"), Some(true));
+        assert_eq!(features.switch("character_wheel"), Some(false));
+        assert_eq!(features.switch("police"), Some(false));
+        assert_eq!(features.switch("robberies"), Some(false));
+        let set = Features::from_convars(&convars(&[
+            ("phone", "off"),
+            ("police", "on"),
+            ("money_hud", "0"),
+        ]));
+        assert_eq!(set.switch("phone"), Some(false));
+        assert_eq!(set.switch("police"), Some(true));
+        assert_eq!(set.switch("money_hud"), Some(false));
+        assert_eq!(set.switch("map_revealed"), None);
+    }
+
+    #[test]
+    fn the_order_carries_every_game_system() {
+        let features = Features::from_convars(&convars(&[("phone", "off")]));
+        let Order::Features(sent) = features.order(5) else {
+            panic!("the features' order");
+        };
+        assert_eq!(sent.schema, romevi_session::features::SCHEMA);
+        assert_eq!(sent.systems.len(), SYSTEMS.len());
+        assert!(!sent.system("phone"));
+        for (name, default) in SYSTEMS.iter().skip(1) {
+            assert_eq!(sent.system(name), *default, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_player_s_overrides_win_over_the_owner_s_switches() {
+        let owner = Features::from_convars(&convars(&[("atms", "off")]));
+        let mut overrides = Overrides::new();
+        overrides.insert(overridable("phone").unwrap(), false);
+        overrides.insert(overridable("atms").unwrap(), true);
+        let theirs = owner.with(&overrides);
+        assert_eq!(theirs.switch("phone"), Some(false));
+        assert_eq!(theirs.switch("atms"), Some(true));
+        // Everything else as the owner set it, and the owner's own untouched.
+        assert_eq!(theirs.switch("weapon_wheel"), Some(true));
+        assert_eq!(owner.switch("phone"), Some(true));
+        assert_eq!(owner.with(&Overrides::new()), owner);
+        assert_eq!(theirs.switches().len(), PLACES.len() + SYSTEMS.len());
+    }
+
+    #[test]
+    fn only_place_types_and_game_systems_may_be_overridden() {
+        assert_eq!(overridable("phone"), Some("phone"));
+        assert_eq!(overridable("gun_shops"), Some("gun_shops"));
+        for other in ["map_revealed", "activities", "sv_maxclients", "", "Phone"] {
+            assert_eq!(overridable(other), None, "{other}");
+        }
+        assert_eq!(closest_overridable("phnoe"), "phone");
+        assert_eq!(closest_overridable("weapon_whel"), "weapon_wheel");
+        assert_eq!(closest_overridable("atm"), "atms");
+        assert_eq!(edit_distance("", "abc"), 3);
+        assert_eq!(edit_distance("kitten", "sitting"), 3);
     }
 }

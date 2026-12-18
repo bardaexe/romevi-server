@@ -481,6 +481,7 @@ fn a_wait_keeps_the_words_for_the_pages_but_not_input() {
     out.send(Out::Say(ToHost::Message {
         resource: "hud".into(),
         data: serde_json::json!({"health": 100}),
+        view: None,
     }))
     .unwrap();
     out.send(Out::Page("hud".into())).unwrap();
@@ -517,7 +518,7 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
     assert_eq!(version, hash(index.to_string().as_bytes()));
     // The host reads the index as it reads a resource's.
     let index = UiIndex::parse(index.to_string().as_bytes()).unwrap();
-    assert_eq!(index.page, "index.html");
+    assert_eq!(index.page.as_deref(), Some("index.html"));
     assert_eq!(index.file("style.css").unwrap().hash, hash(b"p{}"));
     assert_eq!(PAGE.read("index.html").unwrap(), b"<p>hi</p>");
     assert!(PAGE.read("other.js").is_none());

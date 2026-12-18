@@ -11,11 +11,15 @@
 //! did not move.
 //!
 //! Pixels are BGRA, 8 bits each, colour premultiplied by alpha, rows top to bottom.
+//!
+//! The screen's memory holds pictures up to 4K ([`Shared::create`]); a page drawn into the world
+//! (a view of its own) has memory for pictures of its own size ([`Shared::create_sized`]), and
+//! the header says that size, so the side that is handed the memory maps all of it and no more.
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
 use windows::Win32::System::Memory::{
-    CreateFileMappingW, FILE_MAP_ALL_ACCESS, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile,
-    PAGE_READWRITE, UnmapViewOfFile,
+    CreateFileMappingW, FILE_MAP_ALL_ACCESS, MEMORY_BASIC_INFORMATION, MEMORY_MAPPED_VIEW_ADDRESS,
+    MapViewOfFile, PAGE_READWRITE, UnmapViewOfFile, VirtualQuery,
 };
 use windows::core::PCWSTR;
 
@@ -35,6 +39,8 @@ const SEQUENCE_WRITING: u64 = 1;
 /// What a slot's sequence has grown by when the host has written it: even again.
 const SEQUENCE_WRITTEN: u64 = 2;
 const SIZE: usize = HEADER + SLOTS * CAPACITY;
+/// A slot's pixels start on a page of their own: a slot's bytes are rounded up to this.
+const PAGE: usize = 4096;
 
 #[repr(C)]
 struct Slot {
@@ -53,13 +59,36 @@ struct Header {
     /// The slot of the latest picture.
     latest: AtomicU32,
     slots: [Slot; SLOTS],
+    /// The largest picture the memory holds, set by its maker; 0 (memory made before views
+    /// existed, or by [`Shared::create`]): [`MAX_WIDTH`] x [`MAX_HEIGHT`]. The magic stays: the
+    /// fields before these are where they were, and a side that does not know these reads only
+    /// memory of the full size.
+    limit_width: AtomicU32,
+    limit_height: AtomicU32,
 }
 
 const _: () = assert!(std::mem::size_of::<Header>() <= HEADER);
+// The screen's memory is as large as it always was.
+const _: () = assert!(bytes_for(MAX_WIDTH, MAX_HEIGHT) == SIZE);
 
 pub struct Shared {
     handle: HANDLE,
     view: MEMORY_MAPPED_VIEW_ADDRESS,
+    /// The largest picture it holds.
+    width: u32,
+    height: u32,
+    /// The bytes of one slot.
+    capacity: usize,
+}
+
+/// The bytes of one slot of pictures up to `width` x `height`, whole pages.
+const fn slot_bytes(width: u32, height: u32) -> usize {
+    (width as usize * height as usize * BYTES_PER_PIXEL).next_multiple_of(PAGE)
+}
+
+/// The bytes of memory for pictures up to `width` x `height`: the header and three slots.
+pub const fn bytes_for(width: u32, height: u32) -> usize {
+    HEADER + SLOTS * slot_bytes(width, height)
 }
 
 // SAFETY: the mapping is plain memory, reached only through atomics and the sequence protocol.
@@ -80,7 +109,25 @@ impl Shared {
     /// Make the memory (the game does, before it starts the host). It has no name: the host
     /// is handed it when it starts ([`crate::launch`]), and nothing else can open it.
     pub fn create() -> std::io::Result<Self> {
-        let size = SIZE as u64;
+        Self::make(MAX_WIDTH, MAX_HEIGHT, false)
+    }
+
+    /// Make memory for pictures up to `width` x `height` (a page drawn into the world, handed
+    /// to a running host by duplicating its handle). Refused for no size or one over 4K.
+    pub fn create_sized(width: u32, height: u32) -> std::io::Result<Self> {
+        if width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT {
+            return Err(std::io::Error::other(format!(
+                "a picture of {width} x {height} pixels cannot be shared (1 to {MAX_WIDTH} x 1 \
+                 to {MAX_HEIGHT})"
+            )));
+        }
+        Self::make(width, height, true)
+    }
+
+    /// Make memory for pictures up to `width` x `height`; `sized`: the size goes in the header
+    /// (else it stays 0, as the screen's memory always had it).
+    fn make(width: u32, height: u32, sized: bool) -> std::io::Result<Self> {
+        let size = bytes_for(width, height) as u64;
         // SAFETY: a pagefile-backed mapping of a fixed size, without a name.
         let handle = unsafe {
             CreateFileMappingW(
@@ -93,8 +140,13 @@ impl Shared {
             )
         }
         .map_err(std::io::Error::other)?;
-        let shared = Self::map(handle)?;
-        shared.header().magic.store(MAGIC, Ordering::Release);
+        let shared = Self::map(handle, width, height)?;
+        let header = shared.header();
+        if sized {
+            header.limit_width.store(width, Ordering::Release);
+            header.limit_height.store(height, Ordering::Release);
+        }
+        header.magic.store(MAGIC, Ordering::Release);
         Ok(shared)
     }
 
@@ -103,28 +155,89 @@ impl Shared {
         self.handle
     }
 
-    /// The memory the game handed this host, by its handle's number.
-    pub fn from_handle(handle: usize) -> std::io::Result<Self> {
-        let handle = HANDLE(handle as *mut std::ffi::c_void);
-        let shared = Self::map(handle)?;
-        if shared.header().magic.load(Ordering::Acquire) != MAGIC {
-            return Err(std::io::Error::other(
-                "not a NUI picture of this version (the game and the page host do not match)",
-            ));
-        }
-        Ok(shared)
+    /// The largest picture it holds.
+    pub fn limit(&self) -> (u32, u32) {
+        (self.width, self.height)
     }
 
-    fn map(handle: HANDLE) -> std::io::Result<Self> {
-        // SAFETY: maps the whole section the handle names; unmapped in Drop.
-        let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, SIZE) };
+    /// The memory the game handed this host, by its handle's number: all of it, as large as
+    /// its header says.
+    pub fn from_handle(handle: usize) -> std::io::Result<Self> {
+        let handle = HANDLE(handle as *mut std::ffi::c_void);
+        // The header first, for the size; then the whole memory.
+        let header = Self::map_bytes(handle, HEADER)?;
+        // SAFETY: HEADER bytes are mapped; Header is atomics only.
+        let (magic, width, height) = unsafe {
+            let header = &*header.Value.cast::<Header>();
+            (
+                header.magic.load(Ordering::Acquire),
+                header.limit_width.load(Ordering::Acquire),
+                header.limit_height.load(Ordering::Acquire),
+            )
+        };
+        // SAFETY: the view is ours and not used again.
+        let _ = unsafe { UnmapViewOfFile(header) };
+        let fail = |why: &str| {
+            // SAFETY: the handle is ours and not used again.
+            let _ = unsafe { CloseHandle(handle) };
+            Err(std::io::Error::other(why.to_owned()))
+        };
+        if magic != MAGIC {
+            return fail(
+                "not a NUI picture of this version (the game and the page host do not match)",
+            );
+        }
+        let (width, height) = match (width, height) {
+            (0, 0) => (MAX_WIDTH, MAX_HEIGHT),
+            (1..=MAX_WIDTH, 1..=MAX_HEIGHT) => (width, height),
+            _ => return fail("the picture's memory says a size it cannot have"),
+        };
+        Self::map(handle, width, height)
+    }
+
+    /// Map `bytes` of the section `handle` names; the handle is closed when it cannot be.
+    fn map_bytes(handle: HANDLE, bytes: usize) -> std::io::Result<MEMORY_MAPPED_VIEW_ADDRESS> {
+        // SAFETY: maps the first `bytes` of the section; a section smaller fails here.
+        let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, bytes) };
         if view.Value.is_null() {
             let error = std::io::Error::last_os_error();
             // SAFETY: the handle is ours and not used again.
             let _ = unsafe { CloseHandle(handle) };
             return Err(error);
         }
-        Ok(Self { handle, view })
+        Ok(view)
+    }
+
+    fn map(handle: HANDLE, width: u32, height: u32) -> std::io::Result<Self> {
+        let size = bytes_for(width, height);
+        let view = Self::map_bytes(handle, size)?;
+        // What the system mapped (whole pages), at least what the header says.
+        let mut found = MEMORY_BASIC_INFORMATION::default();
+        // SAFETY: asks about our own view, into a struct of ours.
+        let asked = unsafe {
+            VirtualQuery(
+                Some(view.Value.cast_const()),
+                &mut found,
+                std::mem::size_of::<MEMORY_BASIC_INFORMATION>(),
+            )
+        };
+        if asked == 0 || found.RegionSize < size {
+            // SAFETY: the view and handle are ours and not used again.
+            unsafe {
+                let _ = UnmapViewOfFile(view);
+                let _ = CloseHandle(handle);
+            }
+            return Err(std::io::Error::other(
+                "the picture's memory is smaller than its header says",
+            ));
+        }
+        Ok(Self {
+            handle,
+            view,
+            width,
+            height,
+            capacity: slot_bytes(width, height),
+        })
     }
 
     fn header(&self) -> &Header {
@@ -134,13 +247,18 @@ impl Shared {
     }
 
     fn pixels(&self, slot: usize) -> *mut u8 {
-        // SAFETY: every slot's CAPACITY bytes are inside the view.
+        // SAFETY: every slot's `capacity` bytes are inside the view.
         unsafe {
             self.view
                 .Value
                 .cast::<u8>()
-                .add(HEADER + slot.min(SLOTS - 1) * CAPACITY)
+                .add(HEADER + slot.min(SLOTS - 1) * self.capacity)
         }
+    }
+
+    /// Whether a picture of `width` x `height` fits.
+    fn fits(&self, width: u32, height: u32) -> bool {
+        width > 0 && width <= self.width && height > 0 && height <= self.height
     }
 
     /// Publish a picture (the host). `bgra` is `width * height * 4` bytes.
@@ -165,7 +283,7 @@ impl Shared {
         fill: impl FnOnce(&mut [u8]) -> Option<bool>,
     ) -> bool {
         let length = width as usize * height as usize * BYTES_PER_PIXEL;
-        if width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT {
+        if !self.fits(width, height) {
             return false;
         }
         let header = self.header();
@@ -176,7 +294,7 @@ impl Shared {
         let slot = &header.slots[index];
         slot.sequence
             .store(last + SEQUENCE_WRITING, Ordering::Release);
-        // SAFETY: length <= CAPACITY by the bounds above, inside the slot; only the host
+        // SAFETY: length <= capacity by the bounds above, inside the slot; only the host
         // writes it, and the reader copes with torn reads through the sequence.
         let pixels = unsafe { std::slice::from_raw_parts_mut(self.pixels(index), length) };
         let filled = fill(pixels);
@@ -209,10 +327,7 @@ impl Shared {
             visible: slot.visible.load(Ordering::Acquire) != 0,
             slot: index,
         };
-        let sane = picture.width > 0
-            && picture.width <= MAX_WIDTH
-            && picture.height > 0
-            && picture.height <= MAX_HEIGHT;
+        let sane = self.fits(picture.width, picture.height);
         (sane && slot.sequence.load(Ordering::Acquire) == sequence).then_some(picture)
     }
 
@@ -232,7 +347,7 @@ impl Shared {
         if output.len() < length {
             return None;
         }
-        // SAFETY: length <= CAPACITY, inside the slot; a torn copy is discarded by the check
+        // SAFETY: length <= capacity, inside the slot; a torn copy is discarded by the check
         // below.
         unsafe {
             std::ptr::copy_nonoverlapping(self.pixels(picture.slot), output.as_mut_ptr(), length)
@@ -255,7 +370,7 @@ impl Shared {
         }
         let pixels = self.pixels(expected.slot);
         for (y, line) in output.chunks_mut(pitch).take(height).enumerate() {
-            // SAFETY: row * height <= CAPACITY (the picture's bounds were checked by `peek`),
+            // SAFETY: row * height <= capacity (the picture's bounds were checked by `peek`),
             // inside the slot; a torn copy is discarded by the check below.
             unsafe { std::ptr::copy_nonoverlapping(pixels.add(y * row), line.as_mut_ptr(), row) };
         }
@@ -359,5 +474,56 @@ mod tests {
         assert!(host.write(4, 4, true, &[9; 64]));
         assert!(game.read(&mut buffer[..8]).is_none());
         assert!(Shared::from_handle(0).is_err());
+    }
+
+    /// The host's copy of `game`'s handle, as the game hands it over.
+    fn handed(game: &Shared) -> usize {
+        use windows::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle};
+        use windows::Win32::System::Threading::GetCurrentProcess;
+        let mut handed = HANDLE::default();
+        // SAFETY: duplicates a handle of this process into this process.
+        unsafe {
+            DuplicateHandle(
+                GetCurrentProcess(),
+                game.handle(),
+                GetCurrentProcess(),
+                &mut handed,
+                0,
+                false,
+                DUPLICATE_SAME_ACCESS,
+            )
+        }
+        .unwrap();
+        handed.0 as usize
+    }
+
+    #[test]
+    fn memory_for_one_size_holds_pictures_up_to_it_and_says_its_size() {
+        let game = Shared::create_sized(64, 32).unwrap();
+        assert_eq!(game.limit(), (64, 32));
+        // Three slots of whole pages after the header: far less than the screen's 4K.
+        assert_eq!(bytes_for(64, 32), HEADER + 3 * 8192);
+        let host = Shared::from_handle(handed(&game)).unwrap();
+        assert_eq!(host.limit(), (64, 32));
+        let pixels = vec![7u8; 64 * 32 * 4];
+        assert!(host.write(64, 32, true, &pixels));
+        let mut buffer = vec![0u8; pixels.len()];
+        let picture = game.read(&mut buffer).unwrap();
+        assert_eq!((picture.width, picture.height), (64, 32));
+        assert_eq!(buffer, pixels);
+        // Smaller is fine; larger in either way is refused.
+        assert!(host.write(10, 10, false, &[0; 400]));
+        assert!(!host.write(65, 1, true, &[0; 260]));
+        assert!(!host.write(1, 33, true, &[0; 132]));
+        // The screen's memory still holds 4K, and its header says no size (as before views).
+        let screen = Shared::create().unwrap();
+        assert_eq!(screen.limit(), (MAX_WIDTH, MAX_HEIGHT));
+        assert_eq!(screen.header().limit_width.load(Ordering::Acquire), 0);
+        let host = Shared::from_handle(handed(&screen)).unwrap();
+        assert_eq!(host.limit(), (MAX_WIDTH, MAX_HEIGHT));
+        // No size, or one over 4K, is no memory.
+        assert!(Shared::create_sized(0, 10).is_err());
+        assert!(Shared::create_sized(MAX_WIDTH + 1, 10).is_err());
+        assert!(Shared::create_sized(10, MAX_HEIGHT + 1).is_err());
     }
 }

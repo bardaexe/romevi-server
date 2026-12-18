@@ -101,6 +101,14 @@ type = "string"
 summary = "The name of the resource whose page this is."
 
 [[page]]
+name = "dui"
+kind = "property"
+type = "number | null"
+summary = "The number of the DUI this page is drawn into (`dui.Id` in the game), or null in the resource's page over the screen."
+description = "A page listed in `dui_pages` can tell which DUI it is drawn into, when one resource shows it on several."
+see = ["ref:class/Dui", "ref:manifest/dui_pages"]
+
+[[page]]
 name = "call"
 summary = "Calls the resource's server callback `name` (`Nui.OnCallback`) with `data`; a promise of the answer, already parsed."
 description = """

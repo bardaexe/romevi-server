@@ -28,7 +28,7 @@ use romevi_session::{
         Report, Role, Task,
     },
     gameui,
-    nui::UiIndex,
+    nui::{UiIndex, dui},
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
     parse_snapshot, resource,
@@ -105,6 +105,11 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
         ToServer::Spawned(_) => "spawned",
+        ToServer::PhoneSupport(_) => "phone_support",
+        ToServer::PhoneState { .. } => "phone_state",
+        ToServer::PhoneEvent(_) => "phone_event",
+        ToServer::LookMade { .. } => "look_made",
+        ToServer::AssetsState(_) => "assets_state",
     }
 }
 
@@ -115,6 +120,10 @@ fn page_name(page: &Page) -> &'static str {
         Page::Reply { .. } => "reply",
         Page::Callback { .. } => "callback",
         Page::Release { .. } => "release",
+        Page::DuiCreate { .. } => "dui_create",
+        Page::DuiSurface { .. } => "dui_surface",
+        Page::DuiMessage { .. } => "dui_message",
+        Page::DuiDelete { .. } => "dui_delete",
     }
 }
 
@@ -418,6 +427,29 @@ fn to_server() -> Vec<ToServer> {
         ToServer::Spawned(order::Spawned {
             token: "ab".repeat(16),
         }),
+        ToServer::PhoneSupport(romevi_session::phone::Support {
+            apps: true,
+            pictures: false,
+        }),
+        ToServer::PhoneState { state: 9 },
+        ToServer::PhoneEvent(romevi_session::phone::Event {
+            kind: romevi_session::phone::Kind::Selected,
+            app: romevi_session::phone::Target::App(2),
+            row: 4,
+            list: false,
+            album: Some(1),
+        }),
+        ToServer::LookMade {
+            token: 7,
+            made: true,
+            missing: vec![0x9656_D27C],
+        },
+        ToServer::AssetsState(romevi_session::assets::state::Report {
+            state: romevi_session::assets::state::State::Downloading,
+            bytes: 1_048_576,
+            total: 4_194_304,
+            failure: None,
+        }),
     ]
 }
 
@@ -444,6 +476,32 @@ fn pages() -> Vec<Page> {
         Page::Release {
             resource: "hud".into(),
         },
+        Page::DuiCreate {
+            id: 3,
+            resource: "hud".into(),
+            page: "ui/screen.html".into(),
+            picture: dui::Picture {
+                width: 1280,
+                height: 720,
+                transparent: false,
+                fps: 30,
+            },
+        },
+        Page::DuiSurface {
+            id: 3,
+            name: "wall".into(),
+            quad: dui::Quad {
+                position: [-990.0, -2700.0, 24.0],
+                rotation: [0.0, 0.0, 90.0],
+                width: 8.0,
+                height: 4.5,
+            },
+        },
+        Page::DuiMessage {
+            id: 3,
+            data: json!({"clock": "12:00"}),
+        },
+        Page::DuiDelete { id: 3 },
     ]
 }
 
@@ -522,14 +580,14 @@ fn pose() -> Transform {
         .unwrap()
 }
 
-/// A plain pose: walking, no car, no fight.
+/// A plain pose: walking crouched, no car, no fight, the phone's home screen in hand.
 fn walker() -> Transform {
     Transform::new([-10.0, 5.5, 2.0], -2.0)
         .unwrap()
         .with_action(Action {
             velocity: [1.0, 0.0, 0.0],
             gait: Gait::Walk,
-            flags: 0,
+            flags: action::CROUCHING | action::phone_bits(romevi_session::phone::HOME),
         })
         .unwrap()
         .with_model(0x705E_61F2)

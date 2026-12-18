@@ -8,11 +8,11 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
-use romevi_game::spawn::Creation;
 use romevi_session::entity::{Body as State, EntityId, PedDetail, Report, ped};
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
+use crate::game::arming::Armed;
 use crate::game::native;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record};
@@ -40,20 +40,6 @@ pub(super) struct Copy {
     pub(super) tasked: Option<Instant>,
     /// The server's weapon, given to this game's ped or being given.
     pub(super) armed: Armed,
-}
-
-/// Giving a copy the server's weapon: which weapon, to which of this game's peds.
-#[derive(Default)]
-pub(super) enum Armed {
-    #[default]
-    Unarmed,
-    Giving {
-        weapon: u32,
-        ped: u128,
-        give: Creation,
-    },
-    /// Given, or refused (then it is not asked again for that ped).
-    Done { weapon: u32, ped: u128 },
 }
 
 #[derive(Default)]

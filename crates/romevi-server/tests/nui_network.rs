@@ -174,7 +174,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     assert!(files_a.ui("plain").unwrap().is_none());
     assert!(matches!(files_a.ui("missing"), Err(Error::Resource)));
     let page = cache.sync(&mut files_a, "hud").unwrap().unwrap();
-    assert_eq!(page.index.page, "ui/index.html");
+    assert_eq!(page.index.page.as_deref(), Some("ui/index.html"));
     let paths: Vec<_> = page.index.files.iter().map(|f| f.path.as_str()).collect();
     assert_eq!(
         paths,

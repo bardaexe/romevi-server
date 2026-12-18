@@ -1,14 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the framework stands on: the environment it reads, the save scope, `framework.log`,
-//! ending the game on purpose, and the link to the launcher. Uses nothing else of the crate.
+//! What the framework stands on: the environment it reads, the save scope, `framework.log` and
+//! the flight recorder beside it, ending the game on purpose, and the link to the launcher. Uses
+//! nothing else of the crate.
 
 pub(crate) mod fatal;
 pub(crate) mod features;
 pub mod launcher;
 pub(crate) mod log;
 pub(crate) mod radio;
+pub(crate) mod recorder;
 pub mod session;
 pub mod settings;
 pub(crate) mod shared_world;

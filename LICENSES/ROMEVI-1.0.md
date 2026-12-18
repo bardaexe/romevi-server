@@ -125,7 +125,7 @@ Unless the Licensor has agreed in writing, You may not:
 
 ## 6. Names and marks
 
-This License gives no right to use the names "ROME VI" and "Rage Online Modding Engine VI",
+This License gives no right to use the names "ROME VI" and "Runtime Online Modding Engine VI",
 the Licensor's logos, or any other mark of the Licensor, except to state truthfully where the
 Software comes from. You may not present anything as official, or as approved or endorsed by
 the Licensor, without written permission.

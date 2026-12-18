@@ -1,0 +1,848 @@
+// Copyright (c) 2026 traidy2222 and the FasterMP (formerly SixM) contributors.
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7: the tests of
+// `mods/sixm/src/native_guards.rs`. Changed by the ROME VI contributors, 2026: the contact
+// lists' test no longer measures time, and the stubs are the split files' (`vehicle.rs`,
+// `world.rs`, `update.rs`).
+
+//! The guards' stubs, run: each is put behind a stand-in for the code before it (a wrapper with
+//! the title's frame) and given stand-ins for where it goes on (the valid way and the failure
+//! way), then called with present, missing and partial objects.
+
+use super::code::{call, jump};
+use super::kernel;
+use super::update::*;
+use super::vehicle::*;
+use super::world::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static GATE_LOOKUPS: AtomicUsize = AtomicUsize::new(0);
+static FIRST: AtomicUsize = AtomicUsize::new(0);
+static SECOND: AtomicUsize = AtomicUsize::new(0);
+extern "system" fn gate_lookup(handle: u32) -> usize {
+    GATE_LOOKUPS.fetch_add(1, Ordering::SeqCst);
+    usize::from(handle & 1 != 0)
+}
+extern "system" fn first_getter(handle: u32) -> usize {
+    FIRST.store(handle as usize, Ordering::SeqCst);
+    11
+}
+extern "system" fn second_getter(handle: u32) -> usize {
+    SECOND.store(handle as usize, Ordering::SeqCst);
+    22
+}
+static ENABLED: [u32; 11] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4];
+static DISABLED: [u32; 11] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8];
+static COLLISION_HANDLE: AtomicUsize = AtomicUsize::new(0);
+static COLLISION_FLAGS: [[u32; 11]; 5] = [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8],
+    [0; 11],
+];
+extern "system" fn collision_lookup(handle: u32) -> usize {
+    COLLISION_HANDLE.store(handle as usize, Ordering::SeqCst);
+    if handle == 0 {
+        0
+    } else {
+        COLLISION_FLAGS[(handle - 1) as usize].as_ptr() as usize
+    }
+}
+static MOTION_LOOKUPS: AtomicUsize = AtomicUsize::new(0);
+extern "system" fn motion_lookup(handle: u32) -> usize {
+    MOTION_LOOKUPS.fetch_add(1, Ordering::SeqCst);
+    // A real call may overwrite every volatile argument register.
+    unsafe {
+        std::arch::asm!(
+            "pxor xmm0,xmm0", "pxor xmm1,xmm1", "pxor xmm2,xmm2",
+            "pxor xmm3,xmm3", "pxor xmm4,xmm4", "pxor xmm5,xmm5",
+            "xor r8d,r8d", "xor r9d,r9d", "xor edx,edx",
+            out("xmm0") _, out("xmm1") _, out("xmm2") _,
+            out("xmm3") _, out("xmm4") _, out("xmm5") _,
+            out("r8") _, out("r9") _, out("rdx") _, options(nostack)
+        );
+    }
+    usize::from(handle & 1 != 0)
+}
+extern "system" fn later_lookup(handle: u32) -> usize {
+    match handle {
+        0 => 0,
+        1 => DISABLED.as_ptr() as usize,
+        _ => ENABLED.as_ptr() as usize,
+    }
+}
+
+/// The harness's memory: the wrapper, the valid way, the failure way and the stub, 64 bytes
+/// apart (the stub gets the rest).
+const HARNESS: usize = 512;
+
+struct Harness(*mut u8);
+impl Drop for Harness {
+    fn drop(&mut self) {
+        // SAFETY: the harness's own memory; nothing runs in it once the test is done.
+        unsafe { kernel::free(self.0) };
+    }
+}
+impl Harness {
+    fn new(
+        wrapper: &[u8],
+        valid: &[u8],
+        fail: &[u8],
+        make: impl FnOnce(usize, usize) -> Vec<u8>,
+    ) -> Self {
+        unsafe {
+            let p = kernel::allocate(HARNESS, kernel::EXECUTE_READWRITE);
+            assert!(!p.is_null());
+            let h = Self(p);
+            let stub = make(p.add(64) as usize, p.add(128) as usize);
+            for (offset, bytes) in [
+                (0, wrapper),
+                (wrapper.len(), jump(p.add(192) as usize).as_slice()),
+                (64, valid),
+                (128, fail),
+                (192, &stub),
+            ] {
+                assert!(offset + bytes.len() <= HARNESS);
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), p.add(offset), bytes.len());
+            }
+            kernel::flush(p, HARNESS);
+            h
+        }
+    }
+    unsafe fn call(&self, a: usize, b: usize) -> u64 {
+        let f: extern "system" fn(usize, usize) -> u64 = unsafe { std::mem::transmute(self.0) };
+        f(a, b)
+    }
+}
+
+extern "system" fn link_place(me: *const usize, out: *mut [u32; 4]) {
+    unsafe {
+        out.write([me.add(1).read() as u32, 2, 3, 4]);
+    }
+}
+
+static MODEL: [u8; 0xA2] = [0x20; 0xA2];
+extern "system" fn model_info(id: u32) -> usize {
+    if id == 0 { 0 } else { MODEL.as_ptr() as usize }
+}
+#[test]
+fn a_person_without_model_info_takes_the_no_flags_way() {
+    let wrapper = [0x53, 0x48, 0x83, 0xEC, 0x20]; // push rbx; sub rsp,20h
+    let end = [0x48, 0x83, 0xC4, 0x20, 0x5B, 0xC3];
+    // The flag tests: what the model info says; the no-flags way: the object + 1.
+    let valid = [&[0x48, 0x0F, 0xB6, 0x40, 0x15][..], &end].concat(); // movzx rax,byte [rax+15h]
+    let none = [&[0x48, 0x8D, 0x41, 0x01][..], &end].concat(); // lea rax,[rcx+1]
+    let h = Harness::new(&wrapper, &valid, &none, |resume, none| {
+        model_flags(resume, none, model_info as *const () as usize)
+    });
+    let mut object = [0u32; 0xA0 / 4];
+    let flags = object[0x9C / 4..].as_mut_ptr();
+    let with = object.as_ptr() as usize;
+    // SAFETY: a word of the object, which the stub reads through its address.
+    unsafe { flags.write_volatile(0xBAE) };
+    assert_eq!(unsafe { h.call(with, 0) }, 0x20);
+    // SAFETY: as above.
+    unsafe { flags.write_volatile(0) };
+    assert_eq!(unsafe { h.call(with, 0) }, with as u64 + 1);
+}
+
+#[test]
+fn a_link_gone_midway_takes_the_updates_own_way_out() {
+    // The real frame's scratch at +20h, with RSI and RDI kept.
+    let wrapper = [0x56, 0x57, 0x48, 0x83, 0xEC, 0x48, 0x48, 0x89, 0xCE];
+    let end = [0x48, 0x83, 0xC4, 0x48, 0x5F, 0x5E, 0xC3];
+    let valid = [&[0x48, 0x8B, 0x07][..], &end].concat(); // mov rax,[rdi]
+    // and byte [rsi+804h],DFh as the title has it; xor eax,eax.
+    let gone = [&LINK_GONE_BYTES[..7], &[0x31, 0xC0], &end].concat();
+    let h = Harness::new(&wrapper, &valid, &gone, link);
+    let mut table = [0usize; 0xB0 / 8 + 1];
+    table[0xB0 / 8] = link_place as *const () as usize;
+    let object = [table.as_ptr() as usize, 7];
+    let mut update = [0usize; 0x810 / 8];
+    update[0x780 / 8] = object.as_ptr() as usize;
+    update[0x800 / 8] = 0x21 << 32;
+    unsafe {
+        assert_eq!(h.call(update.as_mut_ptr() as usize, 0), (2 << 32) | 7);
+        assert_eq!(update.as_ptr().add(0x800 / 8).read_volatile(), 0x21 << 32);
+        update.as_mut_ptr().add(0x780 / 8).write_volatile(0);
+        assert_eq!(h.call(update.as_mut_ptr() as usize, 0), 0);
+        assert_eq!(update.as_ptr().add(0x800 / 8).read_volatile(), 0x01 << 32);
+    }
+}
+
+extern "system" fn registered(handle: u32) -> u8 {
+    u8::from(handle != 7)
+}
+
+#[test]
+fn an_object_already_gone_is_left_be_and_the_next_is_destroyed() {
+    // What the title does on from its check, with its own frame's end:
+    // mov eax,esi; add rsp,30h; pop rbx; pop rdi; pop rsi; ret.
+    let on = [0x89, 0xF0, 0x48, 0x83, 0xC4, 0x30, 0x5B, 0x5F, 0x5E, 0xC3];
+    let stub = |resume, _| destroy(resume, registered as *const () as usize);
+    let h = Harness::new(&[], &on, &[0xC3], stub);
+    assert_eq!(
+        unsafe { h.call(7, 0) } & 0xFF,
+        0,
+        "gone: the check's own no"
+    );
+    assert_eq!(unsafe { h.call(0xFB797, 0) }, 0xFB797);
+    assert_eq!(unsafe { h.call(0xFB798, 0) }, 0xFB798);
+}
+
+#[test]
+fn a_ground_check_without_its_list_finds_no_ground() {
+    // rbx, rsi kept; rsi = the contacts; the second argument at +D8h,
+    // where the title's frame has its flag.
+    let wrapper = [
+        0x53, 0x56, 0x48, 0x81, 0xEC, 0xE8, 0, 0, 0, // push rbx; push rsi; sub rsp,E8h
+        0x48, 0x89, 0xCE, // mov rsi,rcx
+        0x88, 0x94, 0x24, 0xD8, 0, 0, 0, // mov [rsp+D8h],dl
+    ];
+    let end = [0x48, 0x81, 0xC4, 0xE8, 0, 0, 0, 0x5E, 0x5B, 0xC3];
+    // setne al; movzx eax,al; shl eax,16; or eax,ebx: the flag, the count.
+    let on = [
+        &[
+            0x0F, 0x95, 0xC0, 0x0F, 0xB6, 0xC0, 0xC1, 0xE0, 0x10, 0x09, 0xD8,
+        ][..],
+        &end,
+    ]
+    .concat();
+    // The title's own way out, then movzx eax,al.
+    let none = [&GROUND_NONE_BYTES[..], &[0x0F, 0xB6, 0xC0], &end].concat();
+    let h = Harness::new(&wrapper, &on, &none, ground);
+    let list = [0u64; 8];
+    let contacts = |list: usize, count: u64| [list, 0, 0, (count << 48) as usize];
+    let call = |c: &[usize; 4], flag: usize| unsafe { h.call(c.as_ptr() as usize, flag) };
+    let at = list.as_ptr() as usize;
+    assert_eq!(call(&contacts(at, 3), 0), 3);
+    assert_eq!(call(&contacts(at, 3), 1), (1 << 16) | 3);
+    assert_eq!(call(&contacts(at, 0), 0), 0);
+    assert_eq!(call(&contacts(0, 3), 0), 0, "a count and no list");
+}
+
+extern "system" fn nap(ms: u32) {
+    std::thread::sleep(std::time::Duration::from_millis(u64::from(ms)));
+}
+extern "system" fn first_call(handle: u32) -> u64 {
+    u64::from(handle)
+}
+static INSIDE: AtomicUsize = AtomicUsize::new(0);
+static MOST_INSIDE: AtomicUsize = AtomicUsize::new(0);
+static GIVEN_BACK: AtomicUsize = AtomicUsize::new(0);
+/// What the title does from there: its list given back, if there is one.
+extern "system" fn empty_contacts(list: *mut usize) {
+    MOST_INSIDE.fetch_max(INSIDE.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+    unsafe {
+        if list.read_volatile() != 0 {
+            for _ in 0..200 {
+                std::hint::spin_loop();
+            }
+            GIVEN_BACK.fetch_add(1, Ordering::SeqCst);
+            list.write_volatile(0);
+        }
+    }
+    INSIDE.fetch_sub(1, Ordering::SeqCst);
+}
+
+#[test]
+fn contacts_are_given_back_once_by_whoever_is_first() {
+    let locks: Vec<std::sync::atomic::AtomicU32> =
+        (0..CONTACTS_LOCKS).map(|_| Default::default()).collect();
+    // mov rcx,rsi; call; add rsp,20h; pop rsi; ret
+    let on = [
+        &[0x48, 0x89, 0xF1][..],
+        &call(empty_contacts as *const () as usize),
+        &[0x48, 0x83, 0xC4, 0x20, 0x5E, 0xC3],
+    ]
+    .concat();
+    let h = Harness::new(&[], &on, &[0xC3], |resume, _| {
+        contacts(
+            resume,
+            first_call as *const () as usize,
+            locks.as_ptr() as usize,
+            nap as *const () as usize,
+        )
+    });
+    let at = h.0 as usize;
+    let run = move |list: usize| {
+        let f: extern "system" fn(usize) = unsafe { std::mem::transmute(at) };
+        f(list)
+    };
+    let mut list = [1usize; 8];
+    let p = list.as_mut_ptr() as usize;
+    const ROUNDS: usize = 3000;
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                for _ in 0..ROUNDS {
+                    if start.wait().is_leader() {
+                        unsafe { (p as *mut usize).write_volatile(1) };
+                    }
+                    start.wait();
+                    run(p);
+                }
+            });
+        }
+    });
+    assert_eq!(
+        (
+            GIVEN_BACK.load(Ordering::SeqCst),
+            MOST_INSIDE.load(Ordering::SeqCst)
+        ),
+        (ROUNDS, 1)
+    );
+    assert!(locks.iter().all(|l| l.load(Ordering::SeqCst) == 0));
+    // Its holder faulted and never gave it back: taken over, then free.
+    locks.iter().for_each(|l| l.store(1, Ordering::SeqCst));
+    run(p);
+    assert_eq!(
+        locks
+            .iter()
+            .filter(|l| l.load(Ordering::SeqCst) == 0)
+            .count(),
+        1
+    );
+    // The lock taken over is given back: the next call takes it at once.
+    run(p);
+    assert_eq!(
+        locks
+            .iter()
+            .filter(|l| l.load(Ordering::SeqCst) == 0)
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn what_an_object_holds_is_taken_by_one() {
+    // add rsp,20h; pop rbx; pop rdi; pop rsi; ret: what was taken.
+    let h = Harness::new(
+        &[],
+        &[0x48, 0x83, 0xC4, 0x20, 0x5B, 0x5F, 0x5E, 0xC3],
+        &[0xC3],
+        |resume, _| held(resume),
+    );
+    let mut object = [5usize; 0xC0 / 8 + 2];
+    let p = object.as_mut_ptr();
+    unsafe {
+        assert_eq!(h.call(p as usize, 0), 5);
+        assert_eq!(h.call(p as usize, 0), 0);
+        assert_eq!(
+            (
+                p.add(0xC0 / 8 - 1).read_volatile(),
+                p.add(0xC0 / 8 + 1).read_volatile()
+            ),
+            (5, 5)
+        );
+    }
+}
+
+#[test]
+fn a_missing_part_is_passed_over() {
+    // push rbx; push r15; mov eax,edx; movzx r15d,dx; mov rbx,rcx
+    let wrapper = [
+        0x53, 0x41, 0x57, 0x89, 0xD0, 0x44, 0x0F, 0xB7, 0xFA, 0x48, 0x89, 0xCB,
+    ];
+    let on = [0x48, 0x8D, 0x04, 0x11, 0x41, 0x5F, 0x5B, 0xC3]; // lea rax,[rcx+rdx]
+    let h = Harness::new(&wrapper, &on, &[0x31, 0xC0, 0x41, 0x5F, 0x5B, 0xC3], piece);
+    let (wheel, door) = ([0u64, 0, 8], [0u64, 0, 7]);
+    let parts = [wheel.as_ptr() as usize, door.as_ptr() as usize, 0];
+    let p = parts.as_ptr() as usize;
+    unsafe {
+        assert_eq!(h.call(p, 0), p as u64);
+        assert_eq!((h.call(p, 1), h.call(p, 2)), (0, 0));
+    }
+}
+
+#[test]
+fn no_list_is_an_empty_list() {
+    // push rbp; push r15; mov rax,rcx
+    let on = [0x4A, 0x8D, 0x44, 0x3D, 0, 0x41, 0x5F, 0x5D, 0xC3]; // lea rax,[rbp+r15]
+    let h = Harness::new(
+        &[0x55, 0x41, 0x57, 0x48, 0x89, 0xC8],
+        &on,
+        &[0x31, 0xC0, 0x41, 0x5F, 0x5D, 0xC3],
+        list,
+    );
+    let (two, none) = ([2u64 << 32, 100], [0u64, 100]);
+    unsafe {
+        assert_eq!(h.call(two.as_ptr() as usize, 0), 102);
+        assert_eq!((h.call(none.as_ptr() as usize, 0), h.call(0, 0)), (0, 0));
+    }
+}
+
+#[test]
+fn natives_on_what_is_not_there_answer_nothing() {
+    let hand = [
+        0x48, 0x8D, 0x04, 0x1E, 0x48, 0x83, 0xC4, 0x40, 0x5B, 0x5F, 0x5E, 0xC3,
+    ]; // lea rax,[rsi+rbx]
+    let h = Harness::new(&[], &hand, &[0xC3], |resume, _| {
+        handbrake(resume, first_call as *const () as usize)
+    });
+    assert_eq!(unsafe { (h.call(0, 1), h.call(0x1000, 1)) }, (0, 0x1001));
+    let controls = [0x4C, 0x01, 0xC0, 0x5B, 0x5F, 0x5E, 0x41, 0x5E, 0xC3]; // add rax,r8
+    let h = Harness::new(&[], &controls, &[0xC3], |resume, _| {
+        nothing(&CONTROL_BYTES, resume)
+    });
+    let car = [0u64, 0, 0, 0, 0, 40];
+    assert_eq!(
+        unsafe { (h.call(0, 2 << 32), h.call(car.as_ptr() as usize, 2 << 32)) },
+        (0, 42)
+    );
+    let blips = [
+        0x48, 0x89, 0xF0, 0x48, 0x29, 0xF8, 0x48, 0x83, 0xC4, 0x28, 0x5B, 0x5D, 0x5F, 0x5E, 0xC3,
+    ]; // rsi-rdi
+    let h = Harness::new(&[], &blips, &[0xC3], |resume, _| {
+        nothing(&BLIP_BYTES, resume)
+    });
+    assert_eq!(unsafe { (h.call(0, 0), h.call(0x1000, 0)) }, (0, 0x78));
+}
+
+static CONTACT_CALLS: AtomicUsize = AtomicUsize::new(0);
+extern "system" fn sample_contact(
+    out: *mut [u32; 4],
+    surface: *const u32,
+    handle: u64,
+    point: *const [u32; 4],
+    mask: u32,
+) -> u64 {
+    CONTACT_CALLS.fetch_add(1, Ordering::SeqCst);
+    // A null surface reaching this function would recreate the crash.
+    unsafe {
+        out.write([surface.read(), handle as u32, (*point)[2], mask]);
+    }
+    0xABCD
+}
+
+#[test]
+fn missing_contact_surface_uses_zero_fallback_before_locks_and_preserves_valid_samples() {
+    // Model the real caller's aligned stack scratch at +C0h and its fifth
+    // stack argument at +20h. Preserve RSI/XMM6 across the harness itself.
+    let wrapper = [
+        0x56, 0x48, 0x81, 0xEC, 0, 1, 0, 0, 0xC5, 0xF8, 0x29, 0xB4, 0x24, 0xE0, 0, 0, 0, 0x48,
+        0x89, 0xCE, // rsi = destination
+        0x48, 0x8D, 0x8C, 0x24, 0xC0, 0, 0, 0, // rcx = scratch
+        0x8B, 0x84, 0x24, 0x30, 1, 0, 0, // fifth incoming argument
+        0x89, 0x44, 0x24, 0x20, 0xC5, 0xC8, 0x57, 0xF6, // xmm6 = zero, as in the real loop
+    ];
+    let unwind = [
+        0xC5, 0xF8, 0x28, 0xB4, 0x24, 0xE0, 0, 0, 0, 0x48, 0x81, 0xC4, 0, 1, 0, 0, 0x5E, 0xC3,
+    ];
+    let mut valid = vec![0xC5, 0xF8, 0x29, 0x06, 0xB8, 1, 0, 0, 0];
+    valid.extend_from_slice(&unwind);
+    let mut empty = vec![0xC5, 0xF8, 0x29, 0x36, 0xB8, 2, 0, 0, 0];
+    empty.extend_from_slice(&unwind);
+    let h = Harness::new(&wrapper, &valid, &empty, |resume, fail| {
+        contact(resume, fail, sample_contact as *const () as usize)
+    });
+    let f: extern "system" fn(*mut [u32; 4], *const u32, u64, *const [u32; 4], u32) -> u64 =
+        unsafe { std::mem::transmute(h.0) };
+    #[repr(align(16))]
+    struct Vector([u32; 4]);
+    let mut out = Vector([0xDEAD; 4]);
+    let point = Vector([11, 22, 33, 44]);
+    let surface = 0x12345678;
+    CONTACT_CALLS.store(0, Ordering::SeqCst);
+    for present in [false, true, false, true] {
+        out.0 = [0xDEAD; 4];
+        let before = CONTACT_CALLS.load(Ordering::SeqCst);
+        let result = f(
+            &mut out.0,
+            if present { &surface } else { std::ptr::null() },
+            0x98765432,
+            &point.0,
+            0xAABBCCDD,
+        );
+        assert_eq!(result, if present { 1 } else { 2 });
+        assert_eq!(
+            out.0,
+            if present {
+                [surface, 0x98765432, 33, 0xAABBCCDD]
+            } else {
+                [0; 4]
+            }
+        );
+        assert_eq!(
+            CONTACT_CALLS.load(Ordering::SeqCst),
+            before + usize::from(present)
+        );
+    }
+}
+
+#[test]
+fn collision_target_checks_both_flag_bits_and_keeps_cleanup_and_call_arguments() {
+    let wrapper = [0x53, 0x55, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCB];
+    let end = [0x48, 0x83, 0xC4, 0x28, 0x5D, 0x5B, 0xC3];
+    // Original continuation sets EDX=[target+E8h], ECX=EBP for F2A400.
+    let mut valid = vec![
+        0x8B, 0x93, 0xE8, 0, 0, 0, 0x89, 0xE9, 0x48, 0xC1, 0xE2, 32, 0x89, 0xC8, 0x48, 0x09, 0xD0,
+    ];
+    valid.extend_from_slice(&end);
+    let mut cleanup = vec![0xFF, 0x83, 0xEC, 0, 0, 0, 0x31, 0xC0];
+    cleanup.extend_from_slice(&end);
+    let h = Harness::new(&wrapper, &valid, &cleanup, |resume, fail| {
+        collision(resume, fail, collision_lookup as *const () as usize)
+    });
+    let mut target = [0u32; 64];
+    target[0xE8 / 4] = 0xAABB;
+    for handle in 0..6u32 {
+        target[0x9C / 4] = handle;
+        target[0xEC / 4] = 0;
+        let result = unsafe { h.call(target.as_ptr() as usize, 0) };
+        assert_eq!(COLLISION_HANDLE.load(Ordering::SeqCst), handle as usize);
+        if handle < 4 {
+            assert_eq!(result, 0);
+            assert_eq!(target[0xEC / 4], 1); // cleanup, not a raw early RET
+        } else {
+            assert_eq!(result, (0xAABBu64 << 32) | u64::from(handle));
+            assert_eq!(target[0xEC / 4], 0);
+        }
+    }
+}
+
+#[test]
+fn part_set_rejects_incomplete_members_before_any_update_and_preserves_arguments() {
+    // Resume after the actual 518D3C0 prologue, including a fifth argument
+    // on the original stack. A rejected set must never enter this code.
+    let valid = [
+        0x48, 0x89, 0xC8, 0x4C, 0x01, 0xC0, 0x44, 0x8B, 0x92, 0x94, 0, 0, 0, 0x66, 0x0F, 0x7E,
+        0xDA, 0x48, 0x01, 0xD0, 0x4C, 0x01, 0xD0, 0x48, 0x03, 0x84, 0x24, 0, 3, 0, 0, 0x48, 0x81,
+        0xC4, 0x98, 2, 0, 0, 0x5B, 0x5D, 0x5F, 0x5E, 0x41, 0x5C, 0x41, 0x5D, 0x41, 0x5E, 0x41,
+        0x5F, 0xC3,
+    ];
+    let h = Harness::new(&[], &valid, &[0xC3], |resume, _| parts(resume));
+    let f: extern "system" fn(u64, usize, u64, f32, u64) -> u64 =
+        unsafe { std::mem::transmute(h.0) };
+    let mut state = [0usize; 20];
+    let mut first = [0usize; 0x11A0 / 8];
+    let mut second = [0usize; 0x11A0 / 8];
+    for part in [&mut first, &mut second] {
+        part[0x1168 / 8] = 1;
+        part[0x1180 / 8] = 1;
+        part[0x1198 / 8] = 4;
+    }
+    let mut members = [first.as_ptr() as usize, second.as_ptr() as usize];
+    let base = 0x123 + 0x456 + u64::from(1.25f32.to_bits()) + 0x789;
+    let run = |state| f(0x123, state, 0x456, 1.25, 0x789);
+    assert_eq!(run(0), 0);
+    assert_eq!(run(state.as_ptr() as usize), base); // zero members, no array
+    unsafe {
+        state
+            .as_mut_ptr()
+            .cast::<u8>()
+            .add(0x94)
+            .cast::<u32>()
+            .write(2);
+    }
+    assert_eq!(run(state.as_ptr() as usize), 0); // missing array
+    let count = members.len();
+    let slots = members.as_mut_ptr();
+    state[0x98 / 8] = slots as usize;
+    assert_eq!(run(state.as_ptr() as usize), base + 2);
+    // Each member missing in turn: written through the address the stub reads them by.
+    for index in 0..count {
+        // SAFETY: a slot of `members`, inside it.
+        unsafe {
+            let slot = slots.add(index);
+            let saved = slot.read_volatile();
+            slot.write_volatile(0);
+            assert_eq!(run(state.as_ptr() as usize), 0);
+            slot.write_volatile(saved);
+        }
+    }
+    for part in [&mut first, &mut second] {
+        for member in [0x1168 / 8, 0x1180 / 8] {
+            part[member] = 0;
+            assert_eq!(run(state.as_ptr() as usize), 0);
+            part[member] = 1;
+        }
+    }
+    assert_eq!(run(state.as_ptr() as usize), base + 2);
+    first[0x1180 / 8] = 0;
+    first[0x1198 / 8] = 0;
+    assert_eq!(run(state.as_ptr() as usize), base + 2); // no physics-dependent work
+    for offset in [0x930, 0x934, 0x938] {
+        let value = unsafe { first.as_mut_ptr().cast::<u8>().add(offset).cast::<u32>() };
+        for (bits, expected) in [(0x80000000u32, base + 2), (0x3F800000, 0), (0x7FC00000, 0)] {
+            unsafe {
+                value.write(bits);
+            }
+            assert_eq!(run(state.as_ptr() as usize), expected);
+        }
+        unsafe {
+            value.write(0);
+        }
+    }
+}
+
+#[test]
+fn steering_rechecks_physics_and_unwinds_the_actual_frame_on_null() {
+    let mut wrapper = STEER_ENTRY.to_vec();
+    wrapper.extend_from_slice(&[0xC5, 0xF8, 0x28, 0xC1, 0xB8, 4, 0, 0, 0]);
+    // Execute the original two scalar operations after the guarded loads.
+    let mut valid = vec![
+        0xC4, 0xC1, 0x7A, 0x5C, 0x40, 0x64, 0xC4, 0xC1, 0x7A, 0x58, 0x40, 0x3C, 0x66, 0x41, 0x0F,
+        0x7E, 0xC1, 0x4C, 0x01, 0xC8, 0x48, 0x01, 0xD0,
+    ];
+    valid.extend_from_slice(&STEER_EXIT);
+    let h = Harness::new(&wrapper, &valid, &STEER_EXIT, steer);
+    let f: extern "system" fn(usize, f32) -> u64 = unsafe { std::mem::transmute(h.0) };
+    let mut part = [0usize; 0x1188 / 8];
+    part[0x1168 / 8] = 0x12345;
+    assert_eq!(f(part.as_ptr() as usize, 1.25), 0);
+    let mut physics = [0f32; 0x68 / 4];
+    physics[0x64 / 4] = 2.0;
+    physics[0x3C / 4] = 4.0;
+    part[0x1180 / 8] = physics.as_ptr() as usize;
+    assert_eq!(
+        f(part.as_ptr() as usize, 1.25),
+        0x12345 + 4 + u64::from(3.25f32.to_bits())
+    );
+    part[0x1180 / 8] = 0; // disappear after an earlier successful admission
+    assert_eq!(f(part.as_ptr() as usize, 1.25), 0);
+}
+
+#[test]
+fn motion_boundary_preserves_arguments_and_bypasses_non_vehicle_pools() {
+    // The guard replays the actual prologue. Resume computes a checksum
+    // from RCX, R8, R9 and XMM1 and then unwinds that original stack frame.
+    let valid = [
+        0x66, 0x0F, 0x7E, 0xC8, // movd eax,xmm1
+        0x4C, 0x01, 0xC0, 0x4C, 0x01, 0xC8, 0x8B, 0x91, 0x9C, 0, 0, 0, 0x48, 0x01, 0xD0, 0x48,
+        0x81, 0xC4, 0x28, 8, 0, 0, 0x5B, 0x5D, 0x5F, 0x5E, 0x41, 0x5C, 0x41, 0x5D, 0x41, 0x5E,
+        0x41, 0x5F, 0xC3,
+    ];
+    let h = Harness::new(&[], &valid, &[0xC3], |resume, _| {
+        motion_entry(resume, motion_lookup as *const () as usize)
+    });
+    let mut entity = [0u32; 40];
+    let f: extern "system" fn(usize, f32, usize, usize) -> u64 =
+        unsafe { std::mem::transmute(h.0) };
+    for handle in [0x40000, 0x40001, 0x60000, 0x20000, 0] {
+        entity[0x9C / 4] = handle;
+        MOTION_LOOKUPS.store(0, Ordering::SeqCst);
+        let result = f(entity.as_ptr() as usize, 1.25, 0x123, 0x456);
+        assert_eq!(
+            result,
+            if handle == 0x40000 {
+                0
+            } else {
+                u64::from(1.25f32.to_bits()) + 0x579 + u64::from(handle)
+            }
+        );
+        assert_eq!(
+            MOTION_LOOKUPS.load(Ordering::SeqCst),
+            usize::from(handle & 0x3E0000 == 0x40000)
+        );
+    }
+}
+
+#[test]
+fn motion_consumer_exits_on_null_or_set_bit_but_runs_when_bit_clear() {
+    let wrapper = [0x53, 0x89, 0xCB, 0x48, 0x83, 0xEC, 0x20];
+    let end = [0x48, 0x83, 0xC4, 0x20, 0x5B, 0xC3];
+    let mut valid = vec![0xB8, 0x55, 0, 0, 0];
+    valid.extend_from_slice(&end);
+    let mut failure = vec![0x31, 0xC0];
+    failure.extend_from_slice(&end);
+    let h = Harness::new(&wrapper, &valid, &failure, |resume, fail| {
+        motion(resume, fail, later_lookup as *const () as usize)
+    });
+    unsafe {
+        assert_eq!(h.call(0, 0), 0);
+        assert_eq!(h.call(1, 0), 0x55); // bit 4 clear
+        assert_eq!(h.call(2, 0), 0); // bit 4 set: opposite earlier consumer
+    }
+}
+
+#[test]
+fn common_boundary_skips_invalid_vehicle_but_preserves_peds_and_valid_dispatch() {
+    // The actual shared caller's completed prologue, so the native test
+    // exercises the failure stack unwind and preserved XMM6/GPRs too.
+    let head = [
+        0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC,
+        0x88, 0, 0, 0, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x70, 0x8B, 0xB1, 0x9C, 0, 0, 0, 0x48, 0x89,
+        0xCB, 0xC5, 0xF8, 0x28, 0xF2, 0x49, 0x89, 0xD6,
+    ];
+    let mut valid = vec![0x4C, 0x01, 0xE8]; // add rax,r13: both getters' outputs
+    valid.extend_from_slice(&BOUNDARY_EPILOGUE);
+    let h = Harness::new(&head, &valid, &[0xC3], |resume, _| {
+        boundary(
+            resume,
+            gate_lookup as *const () as usize,
+            first_getter as *const () as usize,
+            second_getter as *const () as usize,
+        )
+    });
+    let mut entity = [0u32; 40];
+    unsafe {
+        for handle in [0x40000u32, 0x40001, 0x60000, 0x20000, 0] {
+            entity[0x9C / 4] = handle;
+            GATE_LOOKUPS.store(0, Ordering::SeqCst);
+            FIRST.store(0, Ordering::SeqCst);
+            SECOND.store(0, Ordering::SeqCst);
+            let result = h.call(entity.as_ptr() as usize, 0xABC);
+            if handle == 0x40000 {
+                assert_eq!(result, 0);
+                assert_eq!(FIRST.load(Ordering::SeqCst), 0);
+                assert_eq!(SECOND.load(Ordering::SeqCst), 0);
+            } else {
+                assert_eq!(result, 33);
+                assert_eq!(FIRST.load(Ordering::SeqCst), handle as usize);
+                assert_eq!(SECOND.load(Ordering::SeqCst), handle as usize);
+            }
+            assert_eq!(
+                GATE_LOOKUPS.load(Ordering::SeqCst),
+                usize::from(handle & 0x3E0000 == 0x40000)
+            );
+        }
+    }
+}
+
+#[test]
+fn later_consumer_rechecks_lookup_and_preserves_original_flag_branch() {
+    // A disappearing component must not be trusted just because the
+    // common boundary previously admitted this entity.
+    let wrapper = [0x53, 0x89, 0xCB, 0x48, 0x83, 0xEC, 0x20];
+    let end = [0x48, 0x83, 0xC4, 0x20, 0x5B, 0xC3];
+    let mut valid = vec![0x0D, 0, 0, 1, 0];
+    valid.extend_from_slice(&end);
+    let h = Harness::new(&wrapper, &valid, &end, |resume, fail| {
+        second_vehicle(resume, fail, later_lookup as *const () as usize)
+    });
+    unsafe {
+        assert_eq!(h.call(0, 0), 0);
+        assert_eq!(h.call(1, 0), 8);
+        assert_eq!(h.call(2, 0), 0x10004);
+    }
+}
+
+#[test]
+fn vehicle_null_disabled_and_valid_paths() {
+    // Save RSI; supply RAX=arg1, RSI=arg2. Return the original AL/CL loads.
+    let h = Harness::new(
+        &[0x56, 0x48, 0x89, 0xC8, 0x48, 0x89, 0xD6],
+        &[
+            0x0F, 0xB6, 0xC0, 0x0F, 0xB6, 0xC9, 0xC1, 0xE1, 8, 0x09, 0xC8, 0x5E, 0xC3,
+        ],
+        &[0xB8, 0, 0, 1, 0, 0x5E, 0xC3],
+        vehicle,
+    );
+    unsafe {
+        assert_eq!(h.call(0, 0), 0x10000);
+        let mut object = [0u8; 0x29];
+        assert_eq!(h.call(object.as_ptr() as usize, 0), 0x10000);
+        let mut entity = [0u8; 0x37];
+        entity[0x31] = 0xA5;
+        entity[0x36] = 0x5A;
+        object[0x28] = 4;
+        assert_eq!(
+            h.call(object.as_ptr() as usize, entity.as_ptr() as usize),
+            0x5AA5
+        );
+        object[0x28] = 0xFB;
+        assert_eq!(h.call(object.as_ptr() as usize, 0), 0x10000);
+    }
+}
+
+#[test]
+fn setup_rejects_partial_allocations_and_replays_both_float_loads() {
+    // Save RDI; supply the state object. Valid returns both float bit patterns.
+    let h = Harness::new(
+        &[0x57, 0x48, 0x89, 0xCF],
+        &[
+            0xC5, 0xF9, 0x7E, 0xC8, 0xC5, 0xF9, 0x7E, 0xD2, 0x48, 0xC1, 0xE2, 32, 0x48, 0x09, 0xD0,
+            0x5F, 0xC3,
+        ],
+        &[0xB8, 0, 0, 1, 0, 0x5F, 0xC3],
+        setup,
+    );
+    let mut state = [0u64; 0x690 / 8];
+    // +66Ch straddles a qword; write the values explicitly.
+    unsafe {
+        let p = state.as_mut_ptr().cast::<u8>();
+        p.add(0x66C).cast::<u32>().write_unaligned(0x3F800000);
+        p.add(0x670).cast::<u32>().write_unaligned(0x40000000);
+        for (a, b) in [(0, 0), (1, 0), (0, 1)] {
+            state[0x590 / 8] = a;
+            state[0x598 / 8] = b;
+            assert_eq!(h.call(state.as_ptr() as usize, 0), 0x10000);
+        }
+        state[0x590 / 8] = 1;
+        state[0x598 / 8] = 1;
+        assert_eq!(h.call(state.as_ptr() as usize, 0), 0x400000003F800000);
+    }
+}
+
+#[test]
+fn record_preserves_unsigned_comparison_flags() {
+    // SBB returns -1 iff the original comparison sets carry (status 3/4).
+    let h = Harness::new(
+        &[0x57, 0x48, 0x89, 0xCF],
+        &[0x19, 0xC0, 0x5F, 0xC3],
+        &[0xB8, 0, 0, 1, 0, 0x5F, 0xC3],
+        record,
+    );
+    let mut state = [0u64; 0x600 / 8];
+    let mut item = [0u32; 10];
+    unsafe {
+        assert_eq!(h.call(state.as_ptr() as usize, 0), 0x10000);
+        state[0x590 / 8] = item.as_ptr() as u64;
+        for status in [0, 1, 2, 3, 4, 5, u32::MAX] {
+            item[8] = status;
+            assert_eq!(
+                h.call(state.as_ptr() as usize, 0),
+                if status == 3 || status == 4 {
+                    u32::MAX as u64
+                } else {
+                    0
+                }
+            );
+        }
+    }
+}
+
+#[test]
+fn array_checks_base_and_preserves_indexed_record_semantics() {
+    // Supply RAX=base,RDX=record offset; return status-3 on the valid branch.
+    let h = Harness::new(
+        &[0x48, 0x89, 0xC8],
+        &[0x44, 0x89, 0xC0, 0xC3],
+        &[0xB8, 0, 0, 1, 0, 0xC3],
+        array,
+    );
+    let mut items = [0u32; 20];
+    unsafe {
+        assert_eq!(h.call(0, 0), 0x10000);
+        items[8] = 3;
+        items[18] = 4;
+        assert_eq!(h.call(items.as_ptr() as usize, 0), 0);
+        assert_eq!(h.call(items.as_ptr() as usize, 40), 1);
+        for status in [0, 1, 2, 5, u32::MAX] {
+            items[8] = status;
+            assert_eq!(h.call(items.as_ptr() as usize, 0), 0x10000);
+        }
+    }
+}
+
+#[test]
+fn second_array_loop_checks_base_and_preserves_record_extent() {
+    let h = Harness::new(
+        &[0x56, 0x48, 0x89, 0xCE, 0xB9, 1, 0, 0, 0],
+        &[0x48, 0x89, 0xC8, 0x5E, 0xC3],
+        &[0xB8, 0, 0, 1, 0, 0x5E, 0xC3],
+        array_scan,
+    );
+    let mut state = [0u64; 0x600 / 8];
+    unsafe {
+        assert_eq!(h.call(state.as_ptr() as usize, 0), 0x10000);
+        state[0x598 / 8] = 1;
+        assert_eq!(h.call(state.as_ptr() as usize, 0), 40);
+        assert_eq!(h.call(state.as_ptr() as usize, 2), 120);
+    }
+}

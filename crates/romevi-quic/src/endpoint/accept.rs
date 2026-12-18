@@ -16,8 +16,8 @@ use crate::{
     trust::Seen,
 };
 
-use super::Endpoint;
 use super::state::{Entry, Slot, State};
+use super::{Endpoint, address};
 
 impl Endpoint {
     pub(super) fn insert(
@@ -60,6 +60,7 @@ impl State {
         let limits = self.config.limits.clone();
         let ip = incoming.remote_address().ip().to_canonical();
         let loopback = ip.is_loopback();
+        let ip = address::counted(ip);
         if !self.server || self.closing || self.entries.len() >= limits.max_connections {
             return self.refuse(incoming);
         }

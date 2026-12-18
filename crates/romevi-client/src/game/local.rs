@@ -35,6 +35,9 @@ pub(crate) struct Reading {
     pub max_health: i64,
     /// The gameplay camera: where it is and the unit vector it looks along.
     pub camera: Option<([f32; 3], [f32; 3])>,
+    /// The phone in the player's hand, by the game's own state number
+    /// ([`romevi_session::phone::AWAY`] when none).
+    pub phone: i32,
 }
 
 /// The unit vector a rotation (degrees: pitch about x, heading about z) looks along.
@@ -79,7 +82,10 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
         is(native!("IS_PED_WALKING")),
     );
     let player = game.int(native!("PLAYER_ID"), &[]).unwrap_or(0);
-    let flags = action_flags(game, &ped, player);
+    let phone = game
+        .int(native!("_GET_MOBILE_PHONE_STATE_FOR_PED"), &one)
+        .map_or(romevi_session::phone::AWAY, |state| state as i32);
+    let flags = with_phone(action_flags(game, &ped, player), phone);
     let (ride, vehicle) = if flags & action::IN_VEHICLE != 0 {
         ride(game, &ped).map_or((None, None), |(ride, vehicle)| (Some(ride), Some(vehicle)))
     } else {
@@ -111,7 +117,17 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
         health,
         max_health,
         camera,
+        phone,
     })
+}
+
+/// The flags with the phone in hand among them: not in a vehicle or dead, where the others'
+/// copies cannot hold one.
+pub(crate) fn with_phone(flags: u16, phone: i32) -> u16 {
+    if flags & (action::IN_VEHICLE | action::DEAD) != 0 {
+        return flags;
+    }
+    flags | action::phone_bits(phone)
 }
 
 /// The local player's actions as [`action`] flags; `player` is their player id.
@@ -143,6 +159,7 @@ fn action_flags(game: &Game, ped: &Value, player: i64) -> u16 {
         (action::MELEE, is(native!("IS_PED_IN_MELEE_COMBAT"))),
         (action::RELOADING, is(native!("IS_PED_RELOADING"))),
         (action::CLIMBING, is(native!("IS_PED_CLIMBING"))),
+        (action::CROUCHING, is(native!("IS_PED_DUCKING"))),
     ] {
         if on {
             flags |= flag;
@@ -258,6 +275,7 @@ mod tests {
             health: 180,
             max_health: 200,
             camera: Some(([0.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
+            phone: romevi_session::phone::AWAY,
         }
     }
 
@@ -280,6 +298,19 @@ mod tests {
             ..reading()
         };
         assert_eq!(transform(&calm).unwrap().combat().unwrap().aim, None);
+    }
+
+    #[test]
+    fn the_phone_in_hand_travels_on_foot_only() {
+        use romevi_session::phone::{AWAY, CAMERA, HOME};
+        assert_eq!(action::phone_state(with_phone(0, HOME)), Some(HOME));
+        assert_eq!(
+            action::phone_state(with_phone(action::AIMING, CAMERA)),
+            Some(CAMERA)
+        );
+        assert_eq!(with_phone(0, AWAY), 0);
+        assert_eq!(with_phone(action::IN_VEHICLE, HOME), action::IN_VEHICLE);
+        assert_eq!(with_phone(action::DEAD, HOME), action::DEAD);
     }
 
     #[test]

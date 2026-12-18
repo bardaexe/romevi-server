@@ -1,0 +1,96 @@
+# Pages drawn into the world from inside an in-game function (ingame/dui.lua): the Dui class.
+
+[[class]]
+name = "Dui"
+kind = "class"
+sides = ["ingame"]
+summary = "A page of the resource drawn into the world, on flat surfaces such as a sign or a screen."
+description = """
+A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game
+and shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs
+its own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows
+its DUI's number as `Nui.dui`. What it draws only shows; it cannot be clicked yet.
+
+A DUI belongs to the run of the in-game function that made it, and goes when that run ends, or
+when the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources
+together; their pictures together hold at most two pictures of 1920 x 1080 pixels.
+
+Each player's game draws its own copy of the page. A surface is drawn over the game's picture
+(things in front of it do not hide it yet), up to 60 metres from the camera, and only from its
+front.
+"""
+see = ["ref:manifest/dui_pages", "ref:page/dui"]
+
+[[class.function]]
+name = "Create"
+side = "ingame"
+summary = "Loads one of the resource's `dui_pages` into a new DUI; it shows once it is on a surface."
+description = """
+The size is the page's own, in pixels: 64 to 1920 wide and 64 to 1080 high, 1280 by 720 when not
+given. `fps` is how often the page is drawn, 5 to 60 times a second (30 by default); a page that
+does not change is not drawn again. A page is opaque, black behind its content, unless
+`transparent` is true. Raises outside a run, past a limit, or for an option it does not know.
+A page that is not one of the resource's `dui_pages` shows nothing, and the game's log says why.
+"""
+params = [
+  { name = "page", type = "string", doc = "One of the resource's `dui_pages`, such as `'ui/clock.html'`." },
+  { name = "options", type = "table", optional = true, doc = "`width`, `height` (pixels), `transparent` (boolean), `fps`." },
+]
+returns = [{ type = "Dui" }]
+
+[[class.function]]
+name = "Is"
+side = "ingame"
+summary = "Whether a value is a `Dui`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The DUI's number in this game: what its page sees as `Nui.dui`."
+
+[[class.property]]
+name = "Page"
+type = "string"
+summary = "The page it shows."
+
+[[class.property]]
+name = "Width"
+type = "integer"
+summary = "Its width in pixels."
+
+[[class.property]]
+name = "Height"
+type = "integer"
+summary = "Its height in pixels."
+
+[[class.method]]
+name = "AddQuad"
+side = "ingame"
+summary = "Shows the DUI on a flat rectangle in the world; the same name again moves that one."
+description = """
+`position` is the rectangle's centre. `rotation` turns it as an entity is turned, in degrees:
+pitch, roll and heading (x, y and z); with none it stands upright, its page facing north. `width`
+and `height` are its size in metres, more than 0 and at most 200; match them to the page's own
+proportions, or the page is stretched. A DUI is shown on at most 8 surfaces.
+"""
+params = [
+  { name = "name", type = "string", doc = "The surface's name, 1 to 64 bytes." },
+  { name = "options", type = "table", doc = "`position` (Vector3), `rotation` (Vector3, optional), `width` and `height` (metres)." },
+]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "Send"
+side = "ingame"
+summary = "Sends the DUI's page a message: its `Nui.onMessage` handler gets `data`."
+description = "Sent as JSON, up to 256 KiB."
+params = [{ name = "data", type = "any", doc = "What to send." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "Delete"
+side = "ingame"
+summary = "Removes the DUI from the world and unloads its page."
+returns = [{ type = "boolean", doc = "False when it was already gone." }]

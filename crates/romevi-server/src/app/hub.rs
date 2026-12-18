@@ -6,7 +6,7 @@
 use crate::{
     app::{Lobby, Seat, catalog},
     identity::{auth, launcher, moderation},
-    net::{connection::Links, load::Load, voice},
+    net::{connection::Links, load::Load, traffic::Traffic, voice},
     portal::profiles,
     resources,
     world::{self, Moment},
@@ -38,8 +38,14 @@ pub(crate) struct Hub {
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
-    /// Every seat needs a live launcher lease. Never turned off once on.
+    /// The looks kept for accounts, once set.
+    pub(crate) looks: std::sync::OnceLock<crate::app::looks::Store>,
+    /// Every seat needs a live launcher lease. Never turned off once serving (a development
+    /// server is started without it).
     pub(crate) require_launcher: AtomicBool,
+    /// A development server (`development_mode`): on this PC only, unlicensed, and players
+    /// without an account (headless bots) are let in. Set before serving, never turned off.
+    pub(crate) development: AtomicBool,
     /// The launchers' leases.
     pub(crate) launchers: launcher::Registry,
     /// Why a connection's seat was taken, told on its next request.
@@ -50,6 +56,8 @@ pub(crate) struct Hub {
     pub(crate) slot_limit: AtomicUsize,
     /// What the syncs cost.
     pub(crate) load: Load,
+    /// The bytes each lane sent and received.
+    pub(crate) traffic: Arc<Traffic>,
     /// The join key; empty on account servers and open servers.
     pub(crate) key: String,
     /// The QUIC endpoint.
@@ -88,6 +96,12 @@ pub(crate) struct Hub {
     pub(crate) profiles: profiles::Broker,
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// The running resources' streamed assets: what `ASSETS` and `ASSET` serve.
+    pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
+    /// What each player's game last said about the assets.
+    pub(crate) asset_states: Mutex<resources::assets::States>,
+    /// Every connection's asset downloads together (`assets_download_kib_total`).
+    pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
     /// Explosions, projectiles and fires.
     /// Each player's push stream channel, with the number of the connection it belongs to.
     pub(crate) streams:

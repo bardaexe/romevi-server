@@ -58,6 +58,20 @@ fn a_sample_survives_packing_within_its_quantum() {
 }
 
 #[test]
+fn crouching_travels_and_flags_past_it_are_dropped() {
+    let beyond = action::KNOWN + 1;
+    let crouched = Transform::new([0.0; 3], 0.0)
+        .unwrap()
+        .with_action(Action {
+            flags: action::CROUCHING | beyond,
+            ..Action::default()
+        })
+        .unwrap();
+    let back = Packed::pack(crouched).unpack().unwrap();
+    assert_eq!(back.action().flags, action::CROUCHING);
+}
+
+#[test]
 fn a_player_at_rest_costs_two_bytes_and_a_change_only_its_part() {
     let id = PlayerId::new(3);
     let still = Packed::pack(full());

@@ -54,6 +54,12 @@ section: Help
     `framework.log` if it happens more than once.
   - "they failed 5 times in ten minutes, so the next try is in 60 s": the wait above. The pages
     come back by themselves after it.
+- **Near other players' cars and people.** ROME VI guards about thirty places in the game's own
+  code where it can crash when a car or person another player brought along is being made or
+  removed. Each guard checks the game's code first and stays out when it is not exactly what it
+  expects. `framework.log` lists them when the game starts, a line starting `crash guard` each:
+  "the guard is in" is normal; a guard that says "no guard" is not protecting you. Send a problem
+  report with `framework.log` if the game crashes near other players.
 - **Only on one server.** A server can run anything its resources ask of your game. Try another
   server; if the crash only happens on that one, tell its owner.
 

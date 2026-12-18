@@ -1,0 +1,29 @@
+# What the server image's build (deploy/server.Dockerfile) leaves out of its context: build
+# output, git, and anything of an owner's or a developer's own (configuration with keys,
+# databases, resources, secrets), so none of it can reach an image.
+.git
+target
+**/target
+**/node_modules
+**/__pycache__
+*.log
+
+# Keys and configuration with them.
+**/.env
+**/.env.*
+server.cfg
+permissions.cfg
+**/*.pem
+**/*.key
+
+# Databases.
+db
+**/*.sqlite
+**/*.sqlite-shm
+**/*.sqlite-wal
+**/*.redb
+**/*.redb.*
+
+# A local server's own resources and updates (the package script would take resources/).
+resources
+updates

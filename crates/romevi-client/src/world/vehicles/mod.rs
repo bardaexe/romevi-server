@@ -29,6 +29,7 @@
 
 mod body;
 mod copies;
+mod flight;
 mod orders;
 mod radio;
 mod seat;

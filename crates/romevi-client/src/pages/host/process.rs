@@ -43,11 +43,16 @@ pub(super) enum Out {
         id: u64,
         bytes: Option<Vec<u8>>,
     },
-    /// That resource's page stopped answering in host `run`: end it, start one without it.
+    /// That resource's page (or its DUI `view`'s) stopped answering in host `run`: end it,
+    /// start one without it.
     Hung {
         run: u64,
         resource: String,
+        view: Option<u32>,
     },
+    /// DUI `view` was made ([`crate::pages::dui`]): its memory handed to the host, which loads
+    /// its page.
+    View(u32),
 }
 
 /// A page shown: what it is, where its files are, and whether it is left out.
@@ -241,7 +246,7 @@ impl Nui {
             )),
         };
         let mut output = std::io::BufWriter::new(&host.to_host);
-        if self.show_pages(&mut output).is_err() {
+        if self.show_pages(&host, &mut output).is_err() {
             return stopped();
         }
         let mut watch = Watch::new(network);
@@ -255,7 +260,7 @@ impl Nui {
                     WAIT_FOR_WORDS
                 }),
             };
-            match self.carry(next, &mut output, &mut watch, run) {
+            match self.carry(next, &host, &mut output, &mut watch, run) {
                 Carried::On => {}
                 Carried::Broken => return stopped(),
                 Carried::Ended(ended) => return ended,
@@ -294,8 +299,9 @@ impl Nui {
         }
     }
 
-    /// The pages shown (not left out) and the framework's own, to a host just started.
-    fn show_pages(&self, output: &mut impl Write) -> std::io::Result<()> {
+    /// The pages shown (not left out), the framework's own and the DUIs, to a host just
+    /// started.
+    fn show_pages(&self, host: &launch::Host, output: &mut impl Write) -> std::io::Result<()> {
         let mut shown: Vec<ToHost> = self
             .pages
             .lock()
@@ -312,6 +318,11 @@ impl Nui {
         }
         for message in shown {
             ipc::write(output, &message)?;
+        }
+        for id in crate::pages::dui::live() {
+            if let Some(view) = view_for(host, id) {
+                ipc::write(output, &view)?;
+            }
         }
         Ok(())
     }
@@ -417,11 +428,13 @@ fn listen(
                     heard.alive(started.elapsed(), turned_ms, phase);
                 }
             }
+            // A DUI's page calls its resource as the page over the screen does.
             FromHost::Callback {
                 resource,
                 name,
                 id,
                 body,
+                ..
             } => {
                 let callback = ToServer::NuiCallback {
                     resource,
@@ -437,8 +450,34 @@ fn listen(
                 let bytes = read(nui, &resource, &path);
                 nui.out(Out::File { run, id, bytes });
             }
-            FromHost::Hung { resource } => nui.out(Out::Hung { run, resource }),
+            FromHost::Hung { resource, view } => nui.out(Out::Hung {
+                run,
+                resource,
+                view,
+            }),
             FromHost::Log { text } => tracing::info!("page: {text}"),
+        }
+    }
+}
+
+/// The host's word to load DUI `id`, its memory handed to `host`; none for a DUI gone or left
+/// out, or memory that cannot be handed (said in the log).
+pub(super) fn view_for(host: &launch::Host, id: u32) -> Option<ToHost> {
+    let (resource, page, picture, memory) = crate::pages::dui::view(id)?;
+    match host.hand(&memory.0) {
+        Ok(frame) => Some(ToHost::View {
+            view: id,
+            resource,
+            page,
+            width: picture.width,
+            height: picture.height,
+            transparent: picture.transparent,
+            fps: picture.fps,
+            frame,
+        }),
+        Err(error) => {
+            tracing::warn!("{resource}: the page {page} cannot be drawn into the world: {error}");
+            None
         }
     }
 }

@@ -52,7 +52,9 @@ impl Hub {
             let renewed = token::issue();
             let to = lobby.connect();
             let from = lobby.seats.get_mut(&id).map_or(0, |seat| {
-                let link = SeatLink::new(renewed.clone(), seat.link.launcher.take());
+                let mut link = SeatLink::new(renewed.clone(), seat.link.launcher.take());
+                // What resources set for this player stays theirs on the new connection.
+                link.game_systems = std::mem::take(&mut seat.link.game_systems);
                 seat.restart(link, to, Instant::now())
             });
             let handover = Handover { id, from, to };

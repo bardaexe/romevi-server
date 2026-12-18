@@ -13,15 +13,26 @@ use super::client::{Portal, PortalError, Report, unexpected};
 use crate::config::{self, Setting, Takes, When};
 
 /// The license key's setting: the portal's key for this server, read from server.cfg at start
-/// and kept by the reader (never logged).
-pub(crate) const SETTINGS: &[Setting] = &[Setting {
-    name: "license_key",
-    takes: Takes::Text,
-    default: config::Value::Unset,
-    owner: module_path!(),
-    when: When::Start,
-    variable: false,
-}];
+/// and kept by the reader (never logged). And its opposite, a development server: no license
+/// and no lease, on this PC only, refused while a license key is set.
+pub(crate) const SETTINGS: &[Setting] = &[
+    Setting {
+        name: "license_key",
+        takes: Takes::Text,
+        default: config::Value::Unset,
+        owner: module_path!(),
+        when: When::Start,
+        variable: false,
+    },
+    Setting {
+        name: "development_mode",
+        takes: Takes::Switch,
+        default: config::Value::Switch(false),
+        owner: module_path!(),
+        when: When::Start,
+        variable: false,
+    },
+];
 
 #[derive(Debug, Clone)]
 pub struct Lease {

@@ -1,0 +1,162 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The routes against a fake game: its assets by 64-bit name, which are loaded, and what was
+//! called.
+
+use super::routes::{Game, Offer, Outcome, Raw, Refusal, Routes, Slot};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Default)]
+struct Fake {
+    /// The game's own assets: name -> slot.
+    stock: BTreeMap<u64, Slot>,
+    loaded: BTreeSet<Slot>,
+    /// Paths the raw streamer refuses.
+    unreadable: BTreeSet<String>,
+    refuse_archetypes: bool,
+    calls: Vec<String>,
+    next_slot: Slot,
+}
+
+/// A fake 64-bit name: the path's stem, as bytes summed (enough for distinct test names).
+fn name_of(path: &str) -> u64 {
+    let leaf = path.rsplit('/').next().unwrap_or(path);
+    let stem = leaf.split('.').next().unwrap_or(leaf);
+    stem.bytes().map(u64::from).sum::<u64>() * 1000 + stem.len() as u64
+}
+
+impl Game for Fake {
+    fn bind(&mut self, path: &str) -> Result<Raw, Refusal> {
+        self.calls.push(format!("bind {path}"));
+        if self.unreadable.contains(path) {
+            return Err("the game would not take the file");
+        }
+        Ok(Raw {
+            index: 7,
+            type_id: 1,
+            hash32: 0,
+            hash64: name_of(path),
+            resource: true,
+        })
+    }
+
+    fn find(&mut self, raw: &Raw) -> Result<Option<Slot>, Refusal> {
+        Ok(self.stock.get(&raw.hash64).copied())
+    }
+
+    fn loaded(&mut self, slot: Slot) -> bool {
+        self.loaded.contains(&slot)
+    }
+
+    fn add(&mut self, raw: &Raw) -> Result<Slot, Refusal> {
+        self.next_slot += 1;
+        self.calls.push(format!("add {}", raw.hash64));
+        Ok(1000 + self.next_slot)
+    }
+
+    fn replace(&mut self, slot: Slot, _raw: &Raw) -> Result<(), Refusal> {
+        self.calls.push(format!("replace {slot}"));
+        Ok(())
+    }
+
+    fn request_archetypes(&mut self, slot: Slot) -> Result<(), Refusal> {
+        self.calls.push(format!("archetypes {slot}"));
+        if self.refuse_archetypes {
+            return Err("the game refused the archetype request");
+        }
+        Ok(())
+    }
+}
+
+fn offer<'a>(key: &'a str, hash: &'a str, path: &'a str, replace: bool) -> Offer<'a> {
+    Offer {
+        key,
+        hash,
+        path,
+        replace,
+        archetypes: path.ends_with(".ztyp"),
+    }
+}
+
+#[test]
+fn a_new_name_is_added_and_archetypes_are_requested_after() {
+    let mut game = Fake::default();
+    let mut routes = Routes::default();
+    let shelf = offer("zdr:shelf", "a", "m/shelf.zdr", false);
+    assert_eq!(routes.offer(&mut game, &shelf), Outcome::Added);
+    let types = offer("ztyp:shelf", "b", "m/shelf.ztyp", false);
+    assert_eq!(routes.offer(&mut game, &types), Outcome::Added);
+    assert_eq!(
+        game.calls,
+        [
+            "bind m/shelf.zdr",
+            &format!("add {}", name_of("shelf")),
+            "bind m/shelf.ztyp",
+            &format!("add {}", name_of("shelf")),
+            "archetypes 1002",
+        ]
+    );
+    assert_eq!(routes.given(), 2);
+}
+
+#[test]
+fn a_listed_stock_name_is_replaced_unless_it_is_loaded_and_an_unlisted_one_is_left() {
+    let mut game = Fake::default();
+    game.stock.insert(name_of("bench"), 40);
+    game.stock.insert(name_of("sign"), 41);
+    game.loaded.insert(41);
+    let mut routes = Routes::default();
+    assert_eq!(
+        routes.offer(&mut game, &offer("ztd:bench", "a", "m/bench.ztd", false)),
+        Outcome::NotListed
+    );
+    assert_eq!(
+        routes.offer(&mut game, &offer("ztd:bench", "a", "m/bench.ztd", true)),
+        Outcome::Replaced
+    );
+    assert_eq!(
+        routes.offer(&mut game, &offer("ztd:sign", "c", "m/sign.ztd", true)),
+        Outcome::Restart
+    );
+    assert!(game.calls.contains(&"replace 40".to_owned()));
+    assert!(!game.calls.iter().any(|call| call.starts_with("add")));
+}
+
+#[test]
+fn a_file_given_stays_given_and_another_under_its_name_waits_for_a_restart() {
+    let mut game = Fake::default();
+    let mut routes = Routes::default();
+    let first = offer("zdr:shelf", "a", "m/aaaa/shelf.zdr", false);
+    assert_eq!(routes.offer(&mut game, &first), Outcome::Added);
+    assert_eq!(routes.offer(&mut game, &first), Outcome::Already);
+    let changed = offer("ZDR:Shelf", "b", "m/bbbb/shelf.zdr", false);
+    assert_eq!(routes.offer(&mut game, &changed), Outcome::Differs);
+    assert!(Outcome::Differs.after_restart() && Outcome::Already.live());
+    // Nothing was bound for the second file: the game never sees it.
+    assert_eq!(
+        game.calls.iter().filter(|c| c.starts_with("bind")).count(),
+        1
+    );
+}
+
+#[test]
+fn refusals_are_reported_and_leave_nothing_given() {
+    let mut game = Fake {
+        unreadable: BTreeSet::from(["m/bad.zdr".to_owned()]),
+        refuse_archetypes: true,
+        ..Fake::default()
+    };
+    let mut routes = Routes::default();
+    assert!(matches!(
+        routes.offer(&mut game, &offer("zdr:bad", "a", "m/bad.zdr", false)),
+        Outcome::Refused(_)
+    ));
+    assert_eq!(routes.given(), 0);
+    // An archetype file whose request fails is still given (the game holds it), and refused.
+    assert!(matches!(
+        routes.offer(&mut game, &offer("ztyp:t", "b", "m/t.ztyp", false)),
+        Outcome::Refused(_)
+    ));
+    assert_eq!(routes.given(), 1);
+}

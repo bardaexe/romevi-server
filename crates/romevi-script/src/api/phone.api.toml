@@ -1,0 +1,378 @@
+[[reason]]
+name = "off"
+summary = "The `phone` game system is off for this player (`set phone off`, or `player:SetGameSystem('phone', false)`)."
+
+[[reason]]
+name = "not-png"
+summary = "The bytes are not a PNG picture."
+
+[[reason]]
+name = "too-large"
+summary = "The picture is more than 512 pixels on a side or more than 160 KiB."
+
+[[class]]
+name = "Phone"
+kind = "group"
+sides = ["server"]
+summary = "The hooks of the game's own phone: what players do in it."
+description = """
+Each player's phone is `player.Phone` (`PlayerPhone`). These hooks say what a player did in it,
+after the server checked it against what it sent their game: a hook about an app of a resource
+(`PhoneApp`) is heard only by that resource. Rows, albums and photos count from 1.
+"""
+see = ["ref:class/PlayerPhone", "ref:class/PhoneApp"]
+
+[[class.hook]]
+name = "OnOpened"
+summary = "A player took their phone out."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class.hook]]
+name = "OnClosed"
+summary = "A player put their phone away."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class.hook]]
+name = "OnStateChanged"
+summary = "How a player holds their phone changed."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "state", type = "'away'|'home'|'camera'|'calling'|'call'|'closing'|'other'" },
+  { name = "before", type = "'away'|'home'|'camera'|'calling'|'call'|'closing'|'other'" },
+]
+
+[[class.hook]]
+name = "OnAppOpened"
+summary = "A player opened an app: one of this resource's, or a stock app."
+description = """
+A stock app comes as its word (`'camera'`, `'news'`...); one that is taken opens nothing, so this
+is where a resource shows its own instead. Contacts, Messages, News and the Gallery the server
+fills (`player.Phone.Contacts` and the others) come as their stock app's word too.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|string" },
+]
+
+[[class.hook]]
+name = "OnAppClosed"
+summary = "A player left an app: one of this resource's, or a stock app."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|string" },
+]
+
+[[class.hook]]
+name = "OnBack"
+summary = "A player pressed back in one of this resource's apps."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp" },
+]
+
+[[class.hook]]
+name = "OnRowSelected"
+summary = "A player chose a row of one of this resource's apps (`app:ShowRows`)."
+description = "`row` counts the screen's rows (1 to 3), or the list page's when `inList` is true."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp" },
+  { name = "row", type = "integer" },
+  { name = "inList", type = "boolean" },
+]
+
+[[class.hook]]
+name = "OnRowHighlighted"
+summary = "A player moved to a row of one of this resource's apps."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp" },
+  { name = "row", type = "integer" },
+  { name = "inList", type = "boolean" },
+]
+
+[[class.hook]]
+name = "OnAlbumOpened"
+summary = "A player opened an album of one of this resource's apps (`app:ShowGallery`)."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp" },
+  { name = "album", type = "integer" },
+]
+
+[[class.hook]]
+name = "OnPhotoSelected"
+summary = "A player chose a picture in an album of one of this resource's apps."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp" },
+  { name = "album", type = "integer" },
+  { name = "photo", type = "integer" },
+]
+
+[[class]]
+name = "PlayerPhone"
+kind = "class"
+sides = ["server"]
+summary = "One player's phone: `player.Phone`."
+description = """
+What the server puts in a player's phone: apps of resources (`PhoneApp`), pictures, the stock apps
+shown, taken or hidden, and the parts the server fills (`Contacts`, `Call`, `Messages`, `News`,
+`Gallery`, `Camera`). The game shows it and reports what the player does, as the hooks of `Phone`.
+A resource's apps and changes go when it stops. With the `phone` game system off for the player,
+the phone is the game's own and new apps get `false, 'off'`.
+
+The stock Contacts app is never shown as the game has it (it can end the game in free roam): it is
+taken unless the server's `phone_contacts` hides it, and a resource can give players a Contacts of
+its own with `player.Phone.Contacts`.
+"""
+see = ["ref:class/Phone", "ref:setting/phone_contacts", "ref:setting/phone_app_news"]
+
+[[class.property]]
+name = "Player"
+type = "Player"
+summary = "Whose phone it is."
+
+[[class.property]]
+name = "Contacts"
+type = "PhoneContacts"
+summary = "The server's Contacts on this phone."
+
+[[class.property]]
+name = "Call"
+type = "PhoneCalls"
+summary = "The server's calls on this phone."
+
+[[class.property]]
+name = "Messages"
+type = "PhoneMessages"
+summary = "The server's Messages on this phone."
+
+[[class.property]]
+name = "News"
+type = "PhoneNews"
+summary = "The server's News on this phone."
+
+[[class.property]]
+name = "Gallery"
+type = "PhoneGallery"
+summary = "The server's Gallery on this phone."
+
+[[class.property]]
+name = "Camera"
+type = "PhoneCamera"
+summary = "The phone's camera."
+
+[[class.method]]
+name = "CanAddApps"
+summary = "Whether resources can put apps in this player's phone."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "off", "unsupported"]
+
+[[class.method]]
+name = "GetState"
+summary = "How the player holds their phone, as their game last said; nil before it said."
+returns = [{ type = "string?", doc = "`'away'`, `'home'`, `'camera'`, `'calling'`, `'call'`, `'closing'` or `'other'`; nil before their game said." }]
+
+[[class.method]]
+name = "IsOpen"
+summary = "Whether the player has their phone out."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetOpenApp"
+summary = "The app the player has open: one of this resource's, or a stock app's word."
+returns = [{ type = "PhoneApp|string?", doc = "Nil when none, or another resource's." }]
+
+[[class.method]]
+name = "AddApp"
+summary = "A new app of this resource on the home screen of this player's phone."
+description = """
+It opens nothing until it is given a screen (`app:ShowRows`, `app:ShowGallery`); `Phone.OnAppOpened`
+hears it open. A phone has at most 12 apps, every resource's and the server's parts together.
+Raises when an option is not what it should be.
+"""
+params = [{ name = "options", type = "PhoneAppOptions" }]
+returns = [{ type = "PhoneApp?" }, { type = "reason?" }]
+reasons = ["gone", "off", "unsupported", "limit", "invalid"]
+
+[[class.method]]
+name = "GetApps"
+summary = "This resource's apps on this phone, in the order they were added."
+returns = [{ type = "PhoneApp[]" }]
+
+[[class.method]]
+name = "SetPicture"
+summary = "A picture of this resource for this phone, from a PNG: an app's icon or a gallery's photo by its name."
+description = """
+At most 512 pixels a side and 160 KiB; `Resource.LoadFile` gives a file's bytes. A game keeps at
+most 16 pictures a connection, so set a picture once and name it again rather than making new ones.
+Setting a name again with other bytes makes a new picture.
+"""
+params = [
+  { name = "name", type = "string", doc = "1 to 64 letters, digits, `_`, `-` and `.`." },
+  { name = "png", type = "string", doc = "The PNG file's bytes." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "off", "unsupported", "limit", "not-png", "too-large"]
+
+[[class.method]]
+name = "SetApp"
+summary = "Shows, takes or hides a stock app on this phone; nil gives it back to the server's switch."
+description = """
+The server's switches (`phone_contacts`, `phone_app_news` and the others) hide an app when off.
+`'taken'` keeps the tile, but opening it opens nothing: `Phone.OnAppOpened` hears it. Contacts
+cannot be `'shown'` (`false, 'unsupported'`).
+"""
+params = [
+  { name = "app", type = "'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'" },
+  { name = "mode", type = "'shown'|'taken'|'hidden'", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[class.method]]
+name = "GetApp"
+summary = "Whether a stock app is shown, taken or hidden on this phone."
+params = [{ name = "app", type = "'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'" }]
+returns = [{ type = "'shown'|'taken'|'hidden'?", doc = "Nil when the player is not here." }]
+
+[[class.method]]
+name = "SetAppBadge"
+summary = "The dot of something new on a stock app's tile."
+params = [
+  { name = "app", type = "'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'" },
+  { name = "on", type = "boolean" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "SetAppEnabled"
+summary = "Greys a stock app's tile out (false), or gives it back; a greyed app opens nothing."
+params = [
+  { name = "app", type = "'messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings'" },
+  { name = "on", type = "boolean" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class]]
+name = "PhoneApp"
+kind = "class"
+sides = ["server"]
+summary = "An app of this resource on one player's phone."
+description = """
+A tile on the home screen with a label, an icon and a dot, and the screen it opens: rows on the
+game's own list screen (`ShowRows`), albums of pictures (`ShowGallery`), or nothing (the resource
+answers `Phone.OnAppOpened` itself). Its words and pictures are the resource's alone.
+"""
+see = ["ref:method/PlayerPhone:AddApp", "ref:hook/Phone.OnRowSelected"]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.property]]
+name = "Player"
+type = "Player?"
+summary = "Whose phone it is on; nil once they left."
+
+[[class.method]]
+name = "SetLabel"
+summary = "Changes the word under its tile."
+params = [{ name = "label", type = "string", doc = "1 to 32 bytes." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "SetIcon"
+summary = "Changes its icon: a stock app's, or a picture of this resource; nil for the default."
+params = [{ name = "icon", type = "string", optional = true }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "SetBadge"
+summary = "The dot of something new on its tile."
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "ShowRows"
+summary = "Opens the game's own list screen with these words."
+description = """
+Two or three rows: the second opens the list page when there is one (up to 11 rows); the third is
+under the section's title. When the player has it open, the screen changes at once.
+`Phone.OnRowSelected` hears what they choose. Raises when the screen is not what it should be.
+"""
+params = [{ name = "screen", type = "PhoneRows" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "ShowGallery"
+summary = "Opens albums of this resource's pictures, on the game's own gallery screen."
+description = "1 to 3 albums of up to 19 pictures each, by the names `phone:SetPicture` gave them."
+params = [{ name = "albums", type = "PhoneAlbum[]" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "ShowNothing"
+summary = "Its tile opens nothing again."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "Remove"
+summary = "Takes it off the phone."
+returns = [{ type = "boolean", doc = "False when it was removed already." }]
+
+[[shape]]
+name = "PhoneAppOptions"
+summary = "What `phone:AddApp` takes."
+fields = [
+  { name = "label", type = "string", doc = "The word under its tile, 1 to 32 bytes." },
+  { name = "icon", type = "string", optional = true, doc = "A stock app's icon, or a picture's name." },
+  { name = "badge", type = "boolean", optional = true, doc = "The dot of something new." },
+]
+
+[[shape]]
+name = "PhoneRows"
+summary = "What `app:ShowRows` takes. Every text is at most 120 bytes."
+fields = [
+  { name = "rows", type = "string[]", doc = "Two or three rows." },
+  { name = "title", type = "string", optional = true, doc = "The app's label if left out." },
+  { name = "subtitle", type = "string", optional = true },
+  { name = "section", type = "string", optional = true, doc = "The title above the third row." },
+  { name = "list", type = "string[]", optional = true, doc = "Up to 11 rows of the list page the second row opens." },
+]
+
+[[shape]]
+name = "PhoneAlbum"
+summary = "One album of `app:ShowGallery`."
+fields = [
+  { name = "title", type = "string", doc = "At most 120 bytes." },
+  { name = "pictures", type = "string[]", optional = true, doc = "Up to 19 pictures' names." },
+]
+
+[[extend]]
+class = "Player"
+
+[[extend.property]]
+name = "Phone"
+type = "PlayerPhone"
+summary = "The player's phone: the apps, pictures and parts the server puts in it."

@@ -46,7 +46,8 @@ means change it in `server.cfg` and restart the server.
 | Command | What it does | Console |
 | --- | --- | --- |
 | [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live |
-| [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required | restart |
+| [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required, except on a development server | restart |
+| [`set development_mode on`](ref:setting/development_mode) | A development server on this PC for testing: no license key, not listed, and bots may join. See [Testing with bots](testing-with-bots.md) | restart |
 | [`add_blocked_name word`](ref:command/add_blocked_name) | A word player names may not contain, besides the built-in ones. One line per word | restart |
 
 ```cfg
@@ -95,6 +96,7 @@ with a warning. Rename the line to `endpoint_add_udp` and the warning goes.
 | --- | --- | --- |
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 2 to 128. 8 when not set. Your portal plan may allow fewer | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set | live |
+| [`set character_creator on\|off`](ref:setting/character_creator) | The built-in character screen, where a new player chooses a face, a body and clothes before their first spawn. On when not set: see [Players' characters](characters.md) | restart |
 
 ```cfg
 sv_maxclients 32
@@ -233,9 +235,22 @@ it does not recognise. Its log (`framework.log`) says what it did in `map:` line
 **Place icons.** The game's own story keeps whole kinds of places off the map until its missions
 open them: cash machines, shops, property and a few more. In ROME VI the story never gets that
 far, so each game lifts those holds once the player is in the world, and lifts them again if the
-story holds them again. A kind whose switch is off is left held: `atms off` keeps cash machines
-held, `real_estate off` keeps property held, and the shops stay held only when every shop switch
-is off. The game's log says what was held and what was lifted in `places:` lines.
+story holds them again. A kind whose switch is off is held by ROME VI itself as well, so its icons
+leave the map whatever the story does, and come back when you turn the switch on:
+
+- `atms off` holds cash machines, `real_estate off` holds property for sale.
+- The game has one map category for all its shops, so shop icons leave the map only when every
+  shop switch is off (`gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
+  `jewelry_stores`, `convenience_stores`, `liquor_stores`, `mod_shops`). One shop type off on its
+  own keeps the shop icons.
+- `activities off` (the default) holds the activities' locations and the basketball courts: their
+  icons are gone, as the activities themselves cannot start on a server yet. Turn `activities on`
+  to show them.
+- The collectibles, the stunt jumps and the photo ops follow their own switches, in
+  [Game systems](#game-systems) below.
+
+The game's log says what was held and what was lifted in `places:` lines, such as
+`places: holding atms (1C7A8485) (own): atms off`.
 
 **The places themselves are not yet active.** Their switches are read and sent to every game
 today, but no place opens yet. A kind of place opens in a later update, once everything bought
@@ -243,6 +258,73 @@ there goes through your server and every other player sees it: what a player wea
 they carry, how their car looks. Until then, apart from the icons above, every place works as it
 does in the game today, whatever its switch says. `real_estate` stays off by default even then:
 buying a home needs the server to keep who owns which house, which is a feature of its own.
+
+## Game systems
+
+Parts of the game every player has, each a switch like the places'. Defaults keep the game as
+players know it, except the story's character wheel. A resource can turn any of them (and any
+kind of place) on or off for one player alone with `player:SetGameSystem`; what it sets wins over
+your switch for that player.
+
+| Command | What off does | Default | Console |
+| --- | --- | --- | --- |
+| [`set phone on\|off`](ref:setting/phone) | The phone key is disabled: the phone cannot be taken out. One already in hand stays until the player puts it away | on | live |
+| [`set phone_camera on\|off`](ref:setting/phone_camera) | The phone's camera key is disabled | on | live |
+| [`set weapon_wheel on\|off`](ref:setting/weapon_wheel) | The key that opens the weapon wheel is disabled; the weapon in hand stays | on | live |
+| [`set character_wheel on\|off`](ref:setting/character_wheel) | The story's character switch wheel is disabled. Off by default: switching the story's characters has no meaning on a server | off | live |
+| [`set emote_wheel on\|off`](ref:setting/emote_wheel) | The key that opens the emote wheel is disabled | on | live |
+| [`set stunt_jumps on\|off`](ref:setting/stunt_jumps) | Stunt jumps do not trigger, and their icons leave the map | on | live |
+| [`set collectibles on\|off`](ref:setting/collectibles) | The collectibles' icons leave the map | on | live |
+| [`set photo_ops on\|off`](ref:setting/photo_ops) | The photo ops' icons leave the map | on | live |
+| [`set police_incidents on\|off`](ref:setting/police_incidents) | The game is told to start none of its own police incidents, investigations or police that appear on their own | on | live |
+| [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
+| [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
+| [`set money_hud on\|off`](ref:setting/money_hud) | The game's own cash and bank display. Not yet active | on | live |
+
+```cfg
+# No phone and no weapon wheel; the stunt jumps' icons gone.
+set phone off
+set weapon_wheel off
+set stunt_jumps off
+```
+
+The phone's stock apps have switches of their own; off hides an app (a resource can still show,
+take or hide one for one player with `player.Phone:SetApp`):
+
+| Command | What off does | Default | Console |
+| --- | --- | --- | --- |
+| [`set phone_contacts on\|off`](ref:setting/phone_contacts) | The stock Contacts app's tile is hidden. On, its tile opens nothing, or the contacts a resource gives the player: the stock Contacts app can end the game in free roam, so it is never shown as the game has it | on | live |
+| `set phone_app_messages on\|off`, and `phone_app_vehicles`, `phone_app_taxi`, `phone_app_camera`, `phone_app_payments`, `phone_app_fitness`, `phone_app_gallery`, `phone_app_photos`, [`phone_app_news`](ref:setting/phone_app_news), `phone_app_weather`, `phone_app_realestate`, `phone_app_video`, `phone_app_settings` | That stock app's tile is hidden | on | live |
+
+```cfg
+# No story news and no real estate on the phone.
+set phone_app_news off
+set phone_app_realestate off
+```
+
+A change on the console reaches every game within a few seconds. Each game writes what it did to
+its log (`framework.log`) in `systems:` lines, such as
+`systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`.
+
+**Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
+crime costs, if anything. `police on` gives each player's game the game's own wanted level and
+chases back. That police is not shared: other players do not see the officers chasing someone,
+and your server does not know anyone's wanted level, so a resource cannot read or change it. Use
+it for a server where that is good enough; for police that every player sees, build it in a
+resource. `police_incidents` is a separate switch: it is about the game's own police life on the
+streets, not about a player's wanted level. Each game is told on its own, so with the streets
+shared, what one game's police do is not shared with the others either way.
+
+**Not yet active.** `robberies` and `money_hud` are read and sent to every game, and a resource
+can set them for one player, but they change nothing in the game yet: the game's robberies cannot
+run on a server yet, and hiding the game's money display takes a change that is still to come.
+Your server.cfg can carry them already; it will not need to change when they become active.
+
+**Always off on a server.** Some parts of the game never run on a ROME VI server and have no
+switch: the story's missions and what starts them, the tutorials, random encounters written as
+missions, and saving the story's progress. The shops' counters, the robberies, the activities,
+buying property and refuelling are programs of the game's own that a server does not run yet;
+their switches are ready for when they can.
 
 ## Fights
 
@@ -355,6 +437,26 @@ folder when moving the server.
   balance your server has; money the game takes and moves between cash and bank still counts.
   Players' games do not report money of their own yet, so for now this setting changes nothing.
 
+## Updates
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set sv_autoupdate on\|off`](ref:setting/sv_autoupdate) | Install newer builds by itself; off, only name them in the log | off | start only |
+| [`set sv_updatechannel name`](ref:setting/sv_updatechannel) | The channel whose builds count: `release`, `beta` or `alpha` | `release` | start only |
+| [`set sv_autoupdate_restart on\|off`](ref:setting/sv_autoupdate_restart) | Restart into an installed build as soon as no player is on | off | start only |
+
+```cfg
+set sv_autoupdate on
+set sv_autoupdate_restart on
+```
+
+The server looks for a newer build of its channel at start and every six hours. With
+`sv_autoupdate off` it only says so in its log. With it on, it downloads the build, checks it
+and keeps it ready; the next start puts it in place, and with `sv_autoupdate_restart on` the
+server restarts into it by itself once nobody is playing. Your `server.cfg`,
+`permissions.cfg`, `resources` and `db` are never touched. In Docker, the image is updated
+instead. See [Updating](updating.md#automatic-updates).
+
 ## Logging
 
 | Command | What it does | Default | Console |
@@ -366,8 +468,9 @@ set verbosity debug
 ```
 
 On the console, `verbosity debug resource` raises one topic only, and `verbosity default
-resource` puts it back. The topics are `server`, `portal`, `player`, `admin`, `resource`,
-`script`, `hook`, `event`, `command`, `setting` and `money`. See [The console](console.md).
+resource` puts it back. The topics are `server`, `portal`, `update`, `player`, `admin`,
+`resource`, `script`, `hook`, `event`, `command`, `setting` and `money`. See
+[The console](console.md).
 
 ## Resources and permissions
 
@@ -439,6 +542,10 @@ set population_traffic 0.8
 set map_revealed on
 set real_estate off
 
+# Game systems
+set phone on
+set police off
+
 # Fights and entities
 set hit_rewind_ms 200
 set vehicle_abandon_seconds 600
@@ -446,6 +553,10 @@ set vehicle_abandon_seconds 600
 # Money
 set money_start_cash 500
 set money_start_bank 0
+
+# Updates
+set sv_autoupdate on
+set sv_autoupdate_restart on
 
 # Logging
 set verbosity info

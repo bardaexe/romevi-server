@@ -68,6 +68,8 @@ fn turn(
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if reset {
         functions.close();
+        // The runs that made them are gone with it.
+        crate::pages::dui::clear();
     }
     run(&mut functions)
 }
