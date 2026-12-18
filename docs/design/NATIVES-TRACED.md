@@ -119,15 +119,15 @@ start (`romevi_game::spawn::anim_field`; subtract 8 for the constructor's).
 | `+0x08` | u32 | gates the next four (none taken when 0); the request's `+0x70`; the task looks it up in the anim-dictionary map `0xAB3CE88` (the map `HAS_ANIM_DICT_LOADED`'s worker `+0x446CCC0` searches) | clip dictionary hash | high | `joaat(dictionary)` |
 | `+0x0C` | u32 | request `+0x74`, beside the dictionary | clip hash | medium-high (the game's clip references are `{dictionary, clip}`) | `joaat(name)` |
 | `+0x10` | f32 | request `+0x78` (default 0) | a phase or offset | low | 0 (the default) |
-| `+0x14` | f32 | request `+0x7C` (default 1.0) | a weight | low | 1.0 (the default) |
-| `+0x18` | f32 | request `+0x94` (default 1.0; `+0x98` defaults to 0.5) | likely the rate | low | 1.0 (the default) |
-| `+0x1C` | u32 | request `+0xC0`, only when not 0 | an option | low | 0 (default kept) |
+| `+0x14` | f32 | request `+0x7C` (default 1.0) | the playback speed (1.0 its own; at 0 the body holds the clip's first frame) | high (seen in the game) | the clip's rate (1.0 by default) |
+| `+0x18` | f32 | request `+0x94` (default 1.0; `+0x98` defaults to 0.5) | unknown; 1.0 in a block that plays | medium (seen in the game) | 1.0 |
+| `+0x1C` | f32 | request `+0xC0`, only when not 0 | unknown; 1.0 in a block that plays | medium (seen in the game) | 1.0 |
 | `+0x20` | f32 | request `+0xDC` (default 8.0) and task `+0xA94`; a task method hands it and `+0x24` to `+0xE28390` | blend in | medium | 8.0 (the default) |
 | `+0x24` | f32 | request `+0xFC` (default 8.0) and task `+0xA98` | blend out | medium | 8.0 (the default) |
-| `+0x28` | u32 | request `+0x1A0`, beside `+0x198` (dictionary) and `+0x19C` (the second clip), the order other clip records keep | an option of the second clip | low | 0 |
+| `+0x28` | u32 | request `+0x1A0`, beside `+0x198` (dictionary) and `+0x19C` (the second clip) | how long the clip plays, in ms; `0xFFFFFFFF` for no set length | high (seen in the game) | the animation's time left, or `0xFFFFFFFF` |
 | `+0x2C` | 8 bytes | request `+0x1C4` (default 0) | unknown | low | 0 (the default) |
 | `+0x34` | u32 | request `+0x1B4` (bit 0 at `+0x1B8`), task `+0x518`; with bit 0 the worker first calls `+0x4FA1860(ped + 0x9C)` and `+0x58AE6E0` on a ped | `eTaskAnimationPhysicsControlFlags` (32 flags: fits; bit 0 `TAPC_OVERRIDE_PHYSICS`) | medium | from the flags |
-| `+0x38` | u64 | request `+0x1A4`, task `+0x500`; bit 0 to task `+0x9D9` | `eAnimFlags` (bit 0 `TAF_LOOPING`) | medium-high | from the flags |
+| `+0x38` | u64 | request `+0x1A4`, task `+0x500`; bit 0 to task `+0x9D9` | `eAnimFlags`: 1 starts the clip again at its end, 2 holds its last frame, `0x400` keeps it from playing (seen in the game) | high | from the flags |
 | `+0x40` | u64 | request `+0x1AC`, task `+0x510`; with bit 0 the worker gives the task as the ped's secondary one (script task `0x98`, not `0x97`) | `eTaskAnimationAiFlags` (bit 0 `TAAF_SECONDARY`) | high | from the flags |
 | `+0x48` | u64 | request `+0x1BC`, task `+0x508`; bits 0, 15 and 16 set task `+0x798` bits 2, 1 and 0 | `eIkControlFlags` (bit 0 `AIK_DISABLE_LEG_IK`, 15 `AIK_UPPERBODY`, 16 `AIK_UPPERBODY_TAGS`) | medium | 0 |
 | `+0x50` | f32 | request `+0x11C` (default 8.0) and task `+0xAA0` | a third blend (the anim scenes' records have a mover blend-in beside blend in and out) | low | 8.0 (the default) |
@@ -284,9 +284,8 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
 - Weapons: that a copy gets the weapon and holds it (`HAS_PED_GOT_WEAPON`); that a
   `WEAPON_…` hash a FiveM resource gives is refused (the task's error), not given as something
   else; everything about the give request beyond vicehook's working layout.
-- Animations, everything about the block beyond the dictionary and the secondary bit: that the
-  clip plays with `+0x0C` as the clip; that 8.0 blends and the defaults kept for `+0x10`-`+0x18`
-  play it at its own speed; the units of the blends; that `+0x38` bit 0 loops it; whether
+- Animations, beyond what was seen in the game (the speed at `+0x14`, 1.0 at `+0x18` and
+  `+0x1C`, the length at `+0x28`, the flags at `+0x38`): the units of the blends; whether
   `+0x88` should be 1; that `GET_SCRIPT_TASK_STATUS` reads 7 once a clip has played out, and
-  works for `0x98`; and what `+0x10`, `+0x14`, `+0x1C`, `+0x28`, `+0x2C`, `+0x54` and `+0x7C`
-  are.
+  works for `0x98`; that `+0x10` is the phase a clip starts at; and what `+0x18`, `+0x1C`,
+  `+0x2C`, `+0x54` and `+0x7C` are.

@@ -38,7 +38,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
-    free_roam(image, verified, owner, session);
+    free_roam(&game, verified, owner, session);
     // SAFETY: as above.
     unsafe { crate::world::tick(image, &view, reading.as_ref()) };
     crate::world::environment(&game);

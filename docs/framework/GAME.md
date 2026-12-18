@@ -135,6 +135,14 @@ one warning says so and a script that starts later is asked to leave like the ot
 Only then does the client report `LOADED <epoch> free-roam`. The server lets no one into its world
 without it, and removes a player whose game has not reported it within 5 minutes (`ERROR story`).
 
+In free roam the local player is kept in the game's `PLAYER` relationship group
+(`frame/player_group.rs`): once a second `GET_PED_RELATIONSHIP_GROUP_HASH` reads the player's
+ped, and `SET_PED_RELATIONSHIP_GROUP_HASH` sets `PLAYER` (`0x6F0783F5`) back only when it reads
+another group. A body a script gives the player (a new model) can start in another group; then
+nobody can be hit or shot, and the enter button takes a back seat instead of the driver's. The log
+says `local player: relationship group XXXXXXXX set back to PLAYER` the first time, then each time
+the count doubles.
+
 ## Game systems, and the place categories the framework holds
 
 The server's `features` order (schema 2, protocol 20) carries each game system by its setting's
@@ -160,7 +168,8 @@ places' step):
   `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
   and blended over the frame under the pages. The names come from the server's list of players.
 - **Police** (`world/spawn/police.rs`, with the world's settings each second): `police` off holds
-  the wanted level at 0 (`SET_MAX_WANTED_LEVEL(0)`, `CLEAR_PLAYER_WANTED_LEVEL`), as before. The
+  the wanted level at 0 (`SET_MAX_WANTED_LEVEL(0)`, and `CLEAR_PLAYER_WANTED_LEVEL` with the
+  local player's ped: this game's wanted natives take the player's ped, not a player index). The
   game's own maximum is read once (`GET_MAX_WANTED_LEVEL`) before it is first forced; `police on`
   gives it back once and leaves the game's police alone: each game's own, not shared.
 

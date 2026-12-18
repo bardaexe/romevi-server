@@ -86,14 +86,12 @@ pub(super) fn wanted(game: &Game, on: bool) {
     }
 }
 
-/// No wanted level: the most is 0, and the player's own is cleared.
+/// No wanted level: the most is 0, and the player's own is cleared. This game's
+/// `CLEAR_PLAYER_WANTED_LEVEL` takes the player's ped, not a player index.
 fn force(game: &Game) {
     game.run(native!("SET_MAX_WANTED_LEVEL"), &[json!(0)]);
-    if let Some(player) = game.int(native!("PLAYER_ID"), &[]) {
-        game.run(
-            native!("CLEAR_PLAYER_WANTED_LEVEL"),
-            &[json!(format!("{:032X}", player as u32))],
-        );
+    if let Some(ped) = game.ped() {
+        game.run(native!("CLEAR_PLAYER_WANTED_LEVEL"), &[ped]);
     }
 }
 

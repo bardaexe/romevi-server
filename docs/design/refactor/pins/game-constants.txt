@@ -637,12 +637,12 @@ src/entities/spawn/peds.rs: const ACTIVATE_RAGDOLL_ON_COLLISION: u32 = 1 << 4
 src/entities/spawn/peds.rs: const DICTIONARY: usize = 0x08
 src/entities/spawn/peds.rs: const CLIP: usize = 0x0C
 src/entities/spawn/peds.rs: const PHASE: usize = 0x10
-src/entities/spawn/peds.rs: const WEIGHT: usize = 0x14
-src/entities/spawn/peds.rs: const RATE: usize = 0x18
-src/entities/spawn/peds.rs: const OPTION: usize = 0x1C
+src/entities/spawn/peds.rs: const SPEED: usize = 0x14
+src/entities/spawn/peds.rs: const UNKNOWN_ONE: usize = 0x18
+src/entities/spawn/peds.rs: const UNKNOWN_TWO: usize = 0x1C
 src/entities/spawn/peds.rs: const BLEND_IN: usize = 0x20
 src/entities/spawn/peds.rs: const BLEND_OUT: usize = 0x24
-src/entities/spawn/peds.rs: const SECOND_CLIP_OPTION: usize = 0x28
+src/entities/spawn/peds.rs: const DURATION: usize = 0x28
 src/entities/spawn/peds.rs: const EXTRA: usize = 0x2C
 src/entities/spawn/peds.rs: const PHYSICS_FLAGS: usize = 0x34
 src/entities/spawn/peds.rs: const ANIM_FLAGS: usize = 0x38
@@ -657,6 +657,8 @@ src/entities/spawn/peds.rs: const SECOND_CLIP_EXTRA: usize = 0x7C
 src/entities/spawn/peds.rs: const LAST: usize = 0x88
 src/entities/spawn/peds.rs: const SIZE: usize = 0x90
 src/entities/spawn/peds.rs: const BLEND: f32 = 8.0
+src/entities/spawn/peds.rs: const ONE: f32 = 1.0
+src/entities/spawn/peds.rs: const NO_DURATION: u32 = u32::MAX
 src/entities/spawn/vehicles.rs: 0xFFFFFFFF00000000
 src/entities/spawn/vehicles.rs: 0x10100
 src/entities/spawn/vehicles.rs: 0xBF80000000000000

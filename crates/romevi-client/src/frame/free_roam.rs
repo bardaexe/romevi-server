@@ -10,8 +10,10 @@ use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 use romevi_game::story::{self, Isolation};
 
+use crate::game::Game;
 use crate::platform::session::Session;
 
+use super::player_group::keep_player_group;
 use super::probe::probe_log;
 
 /// Free roam: where ending the game's story is, and whether it can no longer be done.
@@ -27,13 +29,21 @@ static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam {
     failed: false,
 });
 
-/// End the game's story and keep it ended; tell the session when it is.
-pub(super) fn free_roam(image: &Image, verified: Verified, owner: u32, session: &Session) {
+/// End the game's story and keep it ended, telling the session when it is; in free roam, keep
+/// the local player in the `PLAYER` group ([`super::player_group`]).
+pub(super) fn free_roam(game: &Game, verified: Verified, owner: u32, session: &Session) {
+    let roaming = end_story(game.image(), verified, owner, session);
+    keep_player_group(game, roaming, Instant::now());
+}
+
+/// End the game's story and keep it ended; tell the session when it is. Whether the game is in
+/// free roam (its story ended) after this frame's pass.
+fn end_story(image: &Image, verified: Verified, owner: u32, session: &Session) -> bool {
     let Ok(mut state) = FREE_ROAM.lock() else {
-        return;
+        return false;
     };
     if state.failed {
-        return;
+        return false;
     }
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
     match unsafe { story::tick(image, verified, owner, &mut state.isolation, Instant::now()) } {
@@ -68,6 +78,7 @@ pub(super) fn free_roam(image: &Image, verified: Verified, owner: u32, session: 
                 }
                 session.free_roam(pass.isolated);
             }
+            state.isolated
         }
         Err(error) => {
             tracing::error!("free roam is not possible: {error}");
@@ -76,6 +87,7 @@ pub(super) fn free_roam(image: &Image, verified: Verified, owner: u32, session: 
                 "This game build cannot leave the story for free roam, so it cannot play online."
                     .into(),
             );
+            false
         }
     }
 }

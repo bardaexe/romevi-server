@@ -176,7 +176,7 @@ fn advance(game: &Game, player: PlayerId, wanted: &mut Wanted) -> bool {
         }
         Step::Drop => true,
         Step::Play => {
-            play(game, ped, animation);
+            play(game, ped, animation, received.elapsed());
             true
         }
     }
@@ -189,19 +189,30 @@ fn ped_of(game: &Game, player: PlayerId) -> Option<u128> {
         .filter(|ped| game.valid(*ped))
 }
 
-/// The block `animation` plays with.
-pub(crate) fn block(animation: &Animation) -> Option<ScriptedAnim> {
+/// The milliseconds an animation of `duration` (ms, negative: its own length) has left, when it
+/// had played `elapsed` when it arrived, `since` ago; none for its own length.
+pub(crate) fn time_left(duration: i32, elapsed: u32, since: Duration) -> Option<u32> {
+    let duration = u128::try_from(duration).ok()?;
+    let played = u128::from(elapsed) + since.as_millis();
+    Some(u32::try_from(duration.saturating_sub(played)).unwrap_or(u32::MAX))
+}
+
+/// The block `animation` plays with, `since` after it arrived: its clip, phase, rate, flags and
+/// the time it has left.
+pub(crate) fn block(animation: &Animation, since: Duration) -> Option<ScriptedAnim> {
     let clip = animation.clip?;
     let flags = AnimFlags::anim_ai(u64::from(clip.flags), u64::from(animation.ai_flags));
+    let left = time_left(animation.duration, animation.elapsed, since);
     Some(
         ScriptedAnim::new(clip.dictionary, clip.clip, flags)
-            .at(clip.phase_fraction(), clip.rate_multiple()),
+            .at(clip.phase_fraction(), clip.rate_multiple())
+            .lasting(left),
     )
 }
 
-/// Play `animation` on `ped`.
-fn play(game: &Game, ped: u128, animation: &Animation) {
-    let Some(block) = block(animation) else {
+/// Play `animation` on `ped`, `since` after it arrived.
+fn play(game: &Game, ped: u128, animation: &Animation, since: Duration) {
+    let Some(block) = block(animation, since) else {
         return;
     };
     // SAFETY: the entity's two cells, then the address of the framework's own block, which
@@ -256,21 +267,48 @@ mod tests {
             duration: -1,
             elapsed: 0,
         };
-        let made = block(&animation).unwrap();
+        let made = block(&animation, Duration::ZERO).unwrap();
         let read = |at: usize| u32::from_le_bytes(made.0[at..at + 4].try_into().unwrap());
         let float = |at: usize| f32::from_bits(read(at));
         assert_eq!(read(anim_field::DICTIONARY), 0xAABB_CCDD);
         assert_eq!(read(anim_field::CLIP), 0x1122_3344);
         assert!((float(anim_field::PHASE) - 0.5).abs() < 1e-4);
-        assert_eq!(float(anim_field::RATE), 2.0);
+        assert_eq!(float(anim_field::SPEED), 2.0);
+        assert_eq!(read(anim_field::DURATION), ScriptedAnim::NO_DURATION);
         assert_eq!(read(anim_field::ANIM_FLAGS), 1);
         assert!(made.secondary());
+        // 3 s long, 1 s played when sent, 0.5 s since: 1.5 s left.
+        let timed = Animation {
+            duration: 3000,
+            elapsed: 1000,
+            ..animation
+        };
+        let made = block(&timed, Duration::from_millis(500)).unwrap();
+        assert_eq!(
+            u32::from_le_bytes(
+                made.0[anim_field::DURATION..anim_field::DURATION + 4]
+                    .try_into()
+                    .unwrap()
+            ),
+            1500
+        );
         assert!(
-            block(&Animation {
-                clip: None,
-                ..animation
-            })
+            block(
+                &Animation {
+                    clip: None,
+                    ..animation
+                },
+                Duration::ZERO
+            )
             .is_none()
         );
+    }
+
+    #[test]
+    fn an_animation_s_time_left_is_its_length_less_what_has_played() {
+        assert_eq!(time_left(-1, 0, Duration::ZERO), None);
+        assert_eq!(time_left(3000, 0, Duration::ZERO), Some(3000));
+        assert_eq!(time_left(3000, 2500, Duration::from_millis(400)), Some(100));
+        assert_eq!(time_left(3000, 2500, Duration::from_millis(600)), Some(0));
     }
 }
