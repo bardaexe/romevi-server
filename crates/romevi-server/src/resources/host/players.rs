@@ -49,6 +49,7 @@ impl Host {
             self.reports.remove(&id);
             // Before the book forgets them: what waited for their game ends as gone.
             self.looks_gone(id, true);
+            self.forget_assets(id);
             let reason = if player::left(&self.book, id) {
                 "kicked"
             } else {

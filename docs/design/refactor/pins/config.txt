@@ -311,6 +311,38 @@ Settings {
             "256",
         ),
         (
+            "assets",
+            "on",
+        ),
+        (
+            "assets_replace",
+            "on",
+        ),
+        (
+            "assets_max_file_mb",
+            "256",
+        ),
+        (
+            "assets_max_resource_mb",
+            "2048",
+        ),
+        (
+            "assets_max_total_mb",
+            "8192",
+        ),
+        (
+            "assets_max_files",
+            "4096",
+        ),
+        (
+            "assets_download_kib_player",
+            "0",
+        ),
+        (
+            "assets_download_kib_total",
+            "0",
+        ),
+        (
             "telemetry",
             "on",
         ),

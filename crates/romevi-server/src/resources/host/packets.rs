@@ -105,6 +105,7 @@ impl Host {
                 made,
                 missing,
             } => self.look_made(source, token, made, missing),
+            ToServer::AssetsState(report) => self.assets_state(source, report),
             // The server takes shots, vehicles', peds', pickups' and the streets' packets,
             // explosions, projectiles, fire and the games' word on burning and hooks before
             // the resources see them.

@@ -390,6 +390,23 @@ fn samples() -> Vec<(Order, Event)> {
             ),
         ),
         (
+            Order::Animation(Animation {
+                player: 3,
+                clip: Some(crate::clip::Clip::script(0xDEAD_BEEF, 0x1234_5678, 1)),
+                ai_flags: 0,
+                duration: -1,
+                elapsed: 250,
+            }),
+            old(
+                ANIMATION,
+                vec![json!({
+                    "player": 3, "aiFlags": 0, "duration": -1, "elapsed": 250,
+                    "clip": {"dictionary": 0xDEAD_BEEFu32, "clip": 0x1234_5678u32, "phase": 0,
+                        "rate": 100, "flags": 1, "source": "script"},
+                })],
+            ),
+        ),
+        (
             Order::Looks(Looks {
                 looks: vec![(1, MALE_BODY, vec![HEAD, EYES]), (2, 0, vec![])],
             }),
@@ -398,11 +415,22 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"looks": [[1u64, MALE_BODY, [HEAD, EYES]], [2u64, 0u64, []]]})],
             ),
         ),
+        (
+            Order::InteriorSet(InteriorSet {
+                at: [1.5, -2.0, 30.0],
+                set: 0x0BAD_CAFE,
+                on: true,
+            }),
+            old(
+                INTERIOR_SET,
+                vec![json!({"at": [1.5f32, -2.0f32, 30.0f32], "set": 0x0BAD_CAFEu32, "on": true})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 27;
+const VARIANTS: usize = 29;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -434,6 +462,8 @@ fn covered(order: &Order) -> usize {
         Order::Look(_) => 24,
         Order::LookPreview(_) => 25,
         Order::Looks(_) => 26,
+        Order::Animation(_) => 27,
+        Order::InteriorSet(_) => 28,
     }
 }
 

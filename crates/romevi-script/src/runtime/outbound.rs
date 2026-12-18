@@ -28,6 +28,25 @@ pub enum FightRule {
         center: [f32; 3],
         radius: Option<f32>,
     },
+    /// The player holds `weapon` as a weapon a resource defined (`Weapon.Define`); none: as the
+    /// game's own (or nothing defined).
+    Variant {
+        player: u64,
+        weapon: u32,
+        variant: Option<WeaponVariant>,
+    },
+}
+
+/// A weapon a resource defined, as the referee takes it for the player who holds it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct WeaponVariant {
+    pub name: String,
+    /// Points of a 100-point bar a hit takes; none: the base weapon's.
+    pub damage: Option<f32>,
+    /// The farthest a hit counts, in metres; none: the referee's own range.
+    pub range: Option<f32>,
+    /// What a hit on the head is multiplied by.
+    pub headshot: f32,
 }
 
 /// What the runtime hands the server ([`Runtime::drain`]).

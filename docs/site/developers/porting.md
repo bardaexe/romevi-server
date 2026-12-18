@@ -67,7 +67,7 @@ the server, where the resource's one program runs.
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.lua`. It takes eight keys and nothing else:
+`fxmanifest.lua` becomes `manifest.lua`. It takes eleven keys and nothing else:
 
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
@@ -79,10 +79,13 @@ the server, where the resource's one program runs.
 | `ui_page` | [`ui_page`](ref:manifest/ui_page) | |
 | `description`, `author`, `version` | [`description`](ref:manifest/description), [`author`](ref:manifest/author), [`version`](ref:manifest/version) | Text for people. |
 | `exports { ... }`, `server_exports { ... }` | none | Offer each function in the script: [`Resource.Export(name, fn)`](ref:function/Resource.Export). |
-| `fx_version`, `game`, `lua54`, `data_file`, `this_is_a_map`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
+| `stream/` folder | `stream/` folder | The game's own formats, checked and downloaded by hash: [Custom assets](custom-assets.md). A file that stands in for one of the game's own is listed in [`replace`](ref:manifest/replace). |
+| `data_file 'TYPE' 'path'` | [`data_file { file = 'path', as = 'game name' }`](ref:manifest/data_files) | Named by the game file it stands in for, not by a type. |
+| `this_is_a_map` and map files | [`maps`](ref:manifest/maps) | Placements are Lua files of `Map` entries. |
+| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
 | `@resource/file.lua` in a list | none | No other resource's files: depend on that resource and use its exports. |
 
-The eighth key, [`ui_sites`](ref:manifest/ui_sites), lists the sites on the web a page may reach.
+The key [`ui_sites`](ref:manifest/ui_sites) lists the sites on the web a page may reach.
 A page that loads a library, a font or images from the web needs each host there, or ships those
 files in `files`.
 
@@ -531,8 +534,8 @@ from there.
 - **`GetGameMode`.** A game mode is a resource.
 - **`-1` for everyone.** Loop over `Player.All()`, or use `Nui.SendAll` and `fn:RunForAll`.
 - **State bags.** A table in the server script, keyed by the object.
-- **Other manifest keys.** Only the eight above. Nothing streams game assets: no `data_file`, no
-  `stream/` folder, no maps, no loading screens.
+- **Other manifest keys.** Only the eleven above: no loading screens. Assets stream in the game's
+  own formats only; nothing converts GTA V's.
 - **CfxLua's extras.** Backtick hashes become `Hash.Of('name')`, `a += 1` becomes `a = a + 1`,
   `a?.b` becomes `a and a.b`.
 - **JavaScript and C# resources.** Scripts are Lua; JavaScript runs only in a page.

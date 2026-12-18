@@ -743,3 +743,56 @@ takes = "`on` or `off`"
 default = "off"
 example = "on"
 see = ["ref:setting/sv_autoupdate"]
+
+[[setting]]
+name = "assets"
+summary = "Whether resources may stream assets (their `stream/` folder and `data_files`) to players' games."
+description = "Off: a resource that streams any does not start, and says why. Players' games download streamed assets once, by hash, and keep them for every server that streams the same files."
+example = "on"
+see = ["ref:class/Assets", "ref:manifest/data_files", "ref:setting/assets_replace"]
+
+[[setting]]
+name = "assets_replace"
+summary = "Whether a resource may replace the game's own assets (its manifest's `replace` list)."
+description = "Off: a resource that lists `replace` does not start. Its own new assets still stream."
+example = "on"
+see = ["ref:manifest/replace", "ref:setting/assets"]
+
+[[setting]]
+name = "assets_max_file_mb"
+summary = "The largest asset file a resource may stream, in MiB."
+description = "Never above 2048, the most every player's game takes."
+example = "256"
+see = ["ref:setting/assets_max_resource_mb", "ref:setting/assets_max_total_mb"]
+
+[[setting]]
+name = "assets_max_resource_mb"
+summary = "The most one resource may stream, every file together, in MiB."
+example = "2048"
+see = ["ref:setting/assets_max_file_mb", "ref:setting/assets_max_total_mb"]
+
+[[setting]]
+name = "assets_max_total_mb"
+summary = "The most every running resource may stream together, in MiB."
+description = "A resource that would go over it does not start, and says why."
+example = "8192"
+see = ["ref:setting/assets_max_resource_mb", "ref:setting/assets_max_files"]
+
+[[setting]]
+name = "assets_max_files"
+summary = "The most asset files every running resource may stream together."
+example = "4096"
+see = ["ref:setting/assets_max_total_mb"]
+
+[[setting]]
+name = "assets_download_kib_player"
+summary = "How fast one player may download streamed assets, in KiB a second; 0 for no limit."
+description = "Pages and the game's own traffic are never held back by it."
+example = "4096"
+see = ["ref:setting/assets_download_kib_total"]
+
+[[setting]]
+name = "assets_download_kib_total"
+summary = "How fast every player together may download streamed assets, in KiB a second; 0 for no limit."
+example = "20480"
+see = ["ref:setting/assets_download_kib_player"]

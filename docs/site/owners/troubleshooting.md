@@ -232,7 +232,7 @@ resource  error: spawn did not start: manifest.lua:2: unknown key 'game'
 resource  error: spawn did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
 ```
 
-A manifest takes eight keys and no others; the message names the key and its line. A key
+A manifest takes eleven keys and no others; the message names the key and its line. A key
 that is not one of them is a typing mistake, or comes from a resource written for an older
 version of ROME VI, or not for ROME VI at all. You cannot make the server accept it: the resource
 must be updated by its author. If it is your own resource, fix the line; the developer guide's

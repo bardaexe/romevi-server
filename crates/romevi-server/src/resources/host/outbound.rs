@@ -51,6 +51,7 @@ impl Host {
         }
         self.publish_presence();
         self.publish_pages();
+        self.publish_assets();
         std::mem::take(&mut self.actions)
     }
 

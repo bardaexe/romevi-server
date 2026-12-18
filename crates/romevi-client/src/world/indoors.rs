@@ -52,6 +52,8 @@ pub(crate) fn tick(game: &Game, in_world: bool, reading: Option<&Reading>) {
     let Some(reading) = reading.filter(|_| in_world) else {
         return;
     };
+    // The entity sets resources changed, in the interiors loaded here.
+    crate::world::interiors::tick(game);
     let (sprint, shops) = flags(game.image());
     if !sprint && !shops {
         return;

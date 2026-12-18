@@ -22,21 +22,325 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 31,
-    "classes": 49,
-    "commands": 34,
-    "convars": 70,
+    "aces": 33,
+    "classes": 54,
+    "commands": 36,
+    "convars": 78,
     "globals": 2,
-    "manifest": 8,
-    "members": 433,
+    "manifest": 12,
+    "members": 483,
     "natives": 6829,
-    "page": 3,
+    "page": 4,
     "principals": 7,
-    "reasons": 17,
-    "settings": 93,
-    "shapes": 41
+    "reasons": 18,
+    "settings": 106,
+    "shapes": 44
   },
   "classes": [
+    {
+      "id": "ref:class/Assets",
+      "name": "Assets",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "What the running resources stream to players' games, and where each player's game is with it.",
+      "description": "A resource streams the game's own file formats by keeping them in its `stream/` folder (texture\ndictionaries `.ztd`, models `.zdr`, archetypes `.ztyp` and more) or listing them in `data_files`.\nPlayers' games download them by hash, check them, and give the game what this build supports.\nA streamed model is spawned by its name like a stock one: `Object.Create('garage_shelf', ...)`.\n\nThe custom assets guide on the docs site says, kind by kind, what works today.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Assets.Has",
+          "name": "Has",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a running resource streams an asset of that name.",
+          "description": "The name is the file's name without its extension (`garage_shelf` for `garage_shelf.zdr`), any\ncase; for a data file, the game name it stands in for (`as`).",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 128 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check that a streamed model is there before using it",
+              "lua": "Command.Register('shelf', function(player)\n    if not player then\n        return\n    end\n    if not Assets.Has('garage_shelf') then\n        print('No running resource streams garage_shelf')\n        return\n    end\n    Object.Create('garage_shelf', player:GetPosition())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        },
+        {
+          "id": "ref:function/Assets.Info",
+          "name": "Info",
+          "sides": [
+            "server"
+          ],
+          "summary": "What a running resource streams under that name: its resource, kind, size, hash and whether it replaces a stock asset.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 128 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ resource, kind, size, hash, replace }`, or nil when nothing of that name is streamed."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a streamed file comes from",
+              "lua": "Command.Register('assetinfo', function(player)\n    local info = Assets.Info('garage_shelf')\n    if info then\n        print(info.resource, info.kind, info.size, info.replace)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        },
+        {
+          "id": "ref:function/Assets.List",
+          "name": "List",
+          "sides": [
+            "server"
+          ],
+          "summary": "The names the running resources stream, of one kind or of all.",
+          "description": "Kinds: `texture`, `model`, `bounds`, `archetypes`, `map`, `animation`, `metadata`, `kit` and\n`data` (the files `data_files` lists, by their game name). Sorted, each name once.",
+          "params": [
+            {
+              "name": "kind",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "One kind; all when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every streamed model",
+              "lua": "Command.Register('models', function(player)\n    for _, name in ipairs(Assets.List('model')) do\n        print(name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        },
+        {
+          "id": "ref:function/Assets.GetState",
+          "name": "GetState",
+          "sides": [
+            "server"
+          ],
+          "summary": "Where a player's game is with the running resources' assets.",
+          "description": "`ready`: every asset this build can use is live in their game (also when no resource streams\nany). `downloading`: it is fetching or giving files to the game. `restart`: some apply only after\nthe player restarts the game (a stock asset that was already loaded). `refused`: their game will\nnot use the assets (`Assets.OnFailed` says why). `unknown`: their game has not said yet; it says\nagain whenever the running resources' assets change.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player where their download is",
+              "lua": "Command.Register('assets', function(player)\n    if not player then\n        return\n    end\n    print(player.Name, Assets.GetState(player))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        },
+        {
+          "id": "ref:function/Assets.IsReady",
+          "name": "IsReady",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether every asset of every running resource is live in a player's game.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Wait with a spawn until the player's game has the assets",
+              "lua": "Command.Register('garage', function(player)\n    if not player then\n        return\n    end\n    if Assets.IsReady(player) then\n        player:Spawn(Vector3(-990.0, -2700.0, 20.0))\n    else\n        print('Still downloading for', player.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        },
+        {
+          "id": "ref:function/Assets.GetProgress",
+          "name": "GetProgress",
+          "sides": [
+            "server"
+          ],
+          "summary": "How many bytes a player's game has of the running resources' assets.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "table",
+              "doc": "`{ bytes, total }`; both 0 before their game has said."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how far a player's download is",
+              "lua": "Command.Register('progress', function(player)\n    if not player then\n        return\n    end\n    local progress = Assets.GetProgress(player)\n    print(player.Name, progress.bytes, 'of', progress.total, 'bytes')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Assets.OnReady",
+          "name": "OnReady",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player's game says every asset it can use is live.",
+          "description": "Said again after the running resources' assets change and the game has caught up. A resource may\nkeep a player somewhere quiet until then: their game does not show an entity whose model it does\nnot have yet.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Greet a player once their game has every asset",
+              "lua": "Assets.OnReady(function(player)\n    print(player.Name, 'has every streamed asset')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        },
+        {
+          "id": "ref:hook/Assets.OnFailed",
+          "name": "OnFailed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player's game refused the assets or could not finish them.",
+          "description": "Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the\nformat), `hash` (a file did not match what the server listed), `disk` (their disk is full or not\nwritable), `build` (their game build is not the one the loader knows; nothing is given to it).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log why a player's game did not take the assets",
+              "lua": "Assets.OnFailed(function(player, reason)\n    print(player.Name, 'could not use the assets:', reason)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Spawn a streamed prop once the player's game has it",
+          "lua": "Assets.OnReady(function(player)\n    if Assets.Has('garage_shelf') then\n        Object.Create('garage_shelf', player:GetPosition())\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/assets.api.toml"
+    },
     {
       "id": "ref:class/Bucket",
       "name": "Bucket",
@@ -1469,6 +1773,277 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/door.api.toml"
+    },
+    {
+      "id": "ref:class/Dui",
+      "name": "Dui",
+      "kind": "class",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.",
+      "description": "A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game\nand shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs\nits own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows\nits DUI's number as `Nui.dui`. What it draws only shows; it cannot be clicked yet.\n\nA DUI belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources\ntogether; their pictures together hold at most two pictures of 1920 x 1080 pixels.\n\nEach player's game draws its own copy of the page. A surface is drawn over the game's picture\n(things in front of it do not hide it yet), up to 60 metres from the camera, and only from its\nfront.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Dui.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The DUI's number in this game: what its page sees as `Nui.dui`.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Page",
+          "name": "Page",
+          "type": "string",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The page it shows.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Width",
+          "name": "Width",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Its width in pixels.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:property/Dui.Height",
+          "name": "Height",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Its height in pixels.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Dui.Create",
+          "name": "Create",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Loads one of the resource's `dui_pages` into a new DUI; it shows once it is on a surface.",
+          "description": "The size is the page's own, in pixels: 64 to 1920 wide and 64 to 1080 high, 1280 by 720 when not\ngiven. `fps` is how often the page is drawn, 5 to 60 times a second (30 by default); a page that\ndoes not change is not drawn again. A page is opaque, black behind its content, unless\n`transparent` is true. Raises outside a run, past a limit, or for an option it does not know.\nA page that is not one of the resource's `dui_pages` shows nothing, and the game's log says why.",
+          "params": [
+            {
+              "name": "page",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One of the resource's `dui_pages`, such as `'ui/clock.html'`."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`width`, `height` (pixels), `transparent` (boolean), `fps`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Dui",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Load a page into a small transparent DUI and print its number",
+              "lua": "local makeHint = InGameFunction(function()\n    local hint = Dui.Create('ui/hint.html', { width = 512, height = 256, transparent = true })\n    print('DUI ' .. hint.Id .. ' shows ' .. hint.Page)\nend)\n\nPlayer.OnSpawned(function(player)\n    makeHint:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:function/Dui.Is",
+          "name": "Is",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Dui`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check that a value is a DUI",
+              "lua": "local check = InGameFunction(function()\n    local screen = Dui.Create('ui/screen.html')\n    print(Dui.Is(screen), Dui.Is('ui/screen.html'))\nend)\n\nPlayer.OnSpawned(function(player)\n    check:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Dui:AddQuad",
+          "name": "AddQuad",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on a flat rectangle in the world; the same name again moves that one.",
+          "description": "`position` is the rectangle's centre. `rotation` turns it as an entity is turned, in degrees:\npitch, roll and heading (x, y and z); with none it stands upright, its page facing north. `width`\nand `height` are its size in metres, more than 0 and at most 200; match them to the page's own\nproportions, or the page is stretched. A DUI is shown on at most 8 surfaces.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The surface's name, 1 to 64 bytes."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`position` (Vector3), `rotation` (Vector3, optional), `width` and `height` (metres)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a screen on a wall facing east for a minute",
+              "lua": "local showScreen = InGameFunction(function()\n    local screen = Dui.Create('ui/screen.html')\n    screen:AddQuad('wall', {\n        position = Vector3(-990.0, -2700.0, 24.0),\n        rotation = Vector3(0.0, 0.0, -90.0),\n        width = 8.0, height = 4.5,\n    })\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    showScreen:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:Send",
+          "name": "Send",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sends the DUI's page a message: its `Nui.onMessage` handler gets `data`.",
+          "description": "Sent as JSON, up to 256 KiB.",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show the game's timer on a sign, updated every second",
+              "lua": "local showClock = InGameFunction(function()\n    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })\n    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })\n    while true do\n        clock:Send({ seconds = Timer.Now() // 1000 })\n        Thread.Wait(1000)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showClock:Run(player)\nend)\n",
+              "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.seconds + ' s'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:Delete",
+          "name": "Delete",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Removes the DUI from the world and unloads its page.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a sign for ten seconds, then remove it",
+              "lua": "local flash = InGameFunction(function()\n    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })\n    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })\n    Thread.Wait(10000)\n    sign:Delete()\nend)\n\nPlayer.OnSpawned(function(player)\n    flash:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:manifest/dui_pages",
+        "ref:page/dui"
+      ],
+      "examples": [
+        {
+          "title": "Show a page on a sign near the spawn for every player who spawns",
+          "lua": "local showSign = InGameFunction(function()\n    local sign = Dui.Create('ui/sign.html', { width = 512, height = 256 })\n    sign:AddQuad('sign', { position = Vector3(-990.0, -2700.0, 22.0), width = 4.0, height = 2.0 })\n    while true do Thread.Wait(1000) end\nend)\n\nPlayer.OnSpawned(function(player)\n    showSign:Run(player)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
     },
     {
       "id": "ref:class/Entity",
@@ -3783,6 +4358,208 @@
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
     },
     {
+      "id": "ref:class/Interior",
+      "name": "Interior",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing.",
+      "description": "An entity set is a group of props an interior shows or hides as one: a shop's shelves full or\nempty, a room furnished or bare. `interior:SetEntitySet` turns one on or off for every player:\nthe server keeps it, every game in the world applies it when the interior is loaded there, and a\ngame whose player enters the world later gets it too. When the resource stops, each set it\nchanged goes back the other way.\n\nThe interior is the one at the place given, as each game finds it; a place outside every\ninterior changes nothing. New interiors cannot be added in this version of the game; a room of\nprops placed with `Map` or `Object.Create` stands in for one.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Interior.Position",
+          "name": "Position",
+          "type": "Vector3",
+          "sides": [
+            "server"
+          ],
+          "summary": "The place it was named by.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where an interior was named",
+              "lua": "local interior = Interior.At(Vector3(-990.0, -2700.0, 20.0))\nlocal position = interior.Position\nprint(position.x, position.y, position.z)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interior.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Interior.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is an `Interior`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check a value before using it as an interior",
+              "lua": "local function describe(value)\n    if Interior.Is(value) then\n        return 'the interior at ' .. tostring(value.Position)\n    end\n    return tostring(value)\nend\n\nprint(describe(Interior.At(Vector3(-990.0, -2700.0, 20.0))))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interior.api.toml"
+        },
+        {
+          "id": "ref:function/Interior.At",
+          "name": "At",
+          "sides": [
+            "server"
+          ],
+          "summary": "The interior at this place.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A place inside it, within 30000 m of the map's centre."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Interior",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Name an interior by the place a player stands",
+              "lua": "Command.Register('here', function(player)\n    local position = player and player:GetPosition()\n    if not position then return end\n    local interior = Interior.At(position)\n    return 'Interior at ' .. tostring(interior.Position)\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interior.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Interior:SetEntitySet",
+          "name": "SetEntitySet",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns an entity set on or off for every player.",
+          "description": "At most 1024 sets for all resources together; one more is refused with `'limit'`.",
+          "params": [
+            {
+              "name": "set",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The set's name in the game, or its 32-bit hash."
+            },
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Switch a set with a command (placeholder names)",
+              "lua": "local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))\n\nCommand.Register('party', function(_, args)\n    local on = args[1] == 'on'\n    local ok, why = club:SetEntitySet('your_party_lights', on)\n    if not ok then return 'Not now: ' .. why end\n    return on and 'Party on' or 'Party off'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interior.api.toml"
+        },
+        {
+          "id": "ref:method/Interior:IsEntitySetOn",
+          "name": "IsEntitySetOn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource turned this set on: false when one turned it off or none changed it.",
+          "description": "",
+          "params": [
+            {
+              "name": "set",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The set's name in the game, or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a set is on (placeholder names)",
+              "lua": "local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))\nclub:SetEntitySet('your_party_lights', true)\nprint(club:IsEntitySetOn('your_party_lights'))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interior.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Furnish an interior for everyone (placeholder names)",
+          "lua": "local shop = Interior.At(Vector3(-990.0, -2700.0, 20.0))\nshop:SetEntitySet('your_shelves_full', true)\nshop:SetEntitySet('your_shelves_empty', false)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/interior.api.toml"
+    },
+    {
       "id": "ref:class/Json",
       "name": "Json",
       "kind": "group",
@@ -4091,6 +4868,201 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/key.api.toml"
+    },
+    {
+      "id": "ref:class/Map",
+      "name": "Map",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Placements from the resource's map files: props the server puts in the world for every player.",
+      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Map.Load",
+          "name": "Load",
+          "sides": [
+            "server"
+          ],
+          "summary": "Load one of the manifest's maps again (after `Map.Unload`): the number of objects it has.",
+          "description": "A map that is loaded already is not loaded twice. Raises when a placement is not valid or the\nresource reaches its entity limit; then none of the map's objects stay.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The map file's path in the manifest (`maps/garage.lua`), or its name without `.lua` (`garage`)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put the garage back with a command",
+              "lua": "Command.Register('garage_on', function()\n    local count = Map.Load('garage')\n    return 'The garage is back: ' .. count .. ' props'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.Unload",
+          "name": "Unload",
+          "sides": [
+            "server"
+          ],
+          "summary": "Remove a map's objects; false when it was not loaded.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The map file's path or name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Clear the garage with a command",
+              "lua": "Command.Register('garage_off', function()\n    if Map.Unload('garage') then\n        return 'The garage is gone'\n    end\n    return 'The garage was not loaded'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.IsLoaded",
+          "name": "IsLoaded",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a map's objects are in the world.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The map file's path or name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a map is in the world",
+              "lua": "for _, name in ipairs(Map.List()) do\n    if Map.IsLoaded(name) then\n        print(name .. ' is loaded')\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.List",
+          "name": "List",
+          "sides": [
+            "server"
+          ],
+          "summary": "The map files the manifest lists, in its order.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the resource's maps",
+              "lua": "for _, name in ipairs(Map.List()) do\n    print('map: ' .. name)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetObjects",
+          "name": "GetObjects",
+          "sides": [
+            "server"
+          ],
+          "summary": "The objects of a loaded map that are still there; an empty list when it is not loaded.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The map file's path or name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Object[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Unfreeze every prop of the resource's maps",
+              "lua": "for _, name in ipairs(Map.List()) do\n    for _, object in ipairs(Map.GetObjects(name)) do\n        object:SetFrozen(false)\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Say how many props the resource's maps placed",
+          "lua": "for _, name in ipairs(Map.List()) do\n    print(name .. ': ' .. #Map.GetObjects(name) .. ' objects')\nend\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/map.api.toml"
     },
     {
       "id": "ref:class/Menu",
@@ -9828,6 +10800,33 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetPing",
+          "name": "GetPing",
+          "sides": [
+            "server"
+          ],
+          "summary": "The round trip to their game, in milliseconds.",
+          "description": "The server's connection keeps this estimate up to date from its own traffic, so it is never more\nthan a few seconds old. Reading it sends nothing, so a script may read it as often as it likes.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil once they left, and while their game is reconnecting."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player their ping",
+              "lua": "Command.Register('ping', function(player)\n    if not player then return end\n    print(player.Name, 'ping:', player:GetPing(), 'ms')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:IsAdmin",
           "name": "IsAdmin",
           "sides": [
@@ -10500,10 +11499,10 @@
           "params": [
             {
               "name": "weapon",
-              "type": "string|integer",
+              "type": "string|integer|Weapon",
               "optional": false,
               "variadic": false,
-              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash."
+              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values."
             }
           ],
           "returns": [
@@ -10569,8 +11568,8 @@
           "params": [],
           "returns": [
             {
-              "type": "integer?",
-              "doc": "Its 32-bit hash; nil when none was given or it was taken."
+              "type": "integer|Weapon?",
+              "doc": "The `Weapon` when it was a defined one; else its 32-bit hash; nil when none was given or it was taken."
             }
           ],
           "reasons": [],
@@ -11207,6 +12206,343 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetLook",
+          "name": "SetLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes them this person, in their game and for everyone; kept for their account once made.",
+          "description": "Their game makes a person of the look's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and the look is kept for their portal account:\nat their next join on this server it is made again before they spawn. A player without a portal\naccount keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a\nnewer look replaces one not made yet (the older one resolves with `made = false`).\nRaises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).",
+          "params": [
+            {
+              "name": "look",
+              "type": "Look",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "timeout"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make every joining player the same street person",
+              "lua": "-- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.\nlocal PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nPlayer.OnJoining(function(player)\n    if player:GetLook() then return end\n    player:SetLook(PERSON):Then(function(result)\n        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)\n    end, function(why)\n        print('no look for', player.Name, why)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetLook",
+          "name": "GetLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "The look they have: the one made last, or the one kept for their account from the moment they join.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Look?",
+              "doc": "Nil for the game's own character, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who has a look of their own",
+              "lua": "Command.Register('looks', function()\n    for _, player in ipairs(Player.All()) do\n        local look = player:GetLook()\n        if look then\n            print(player.Name, 'model', string.format('%016X', look.model), #look.pieces, 'pieces')\n        else\n            print(player.Name, 'is the game\\'s own character')\n        end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:ClearLook",
+          "name": "ClearLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Back to the game's own character; the look kept for their account is removed.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "timeout"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A command that puts a player back to the game's own character",
+              "lua": "Command.Register('plainlook', function(_, args)\n    local player = Player.Get(tonumber(args[1] or '') or 0)\n    if not player then return 'no such player' end\n    player:ClearLook():Then(function()\n        print(player.Name, 'is the game\\'s own character again')\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:PreviewLook",
+          "name": "PreviewLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows a person only they see, standing still: a character screen's preview.",
+          "description": "One a player: a new one replaces the one before (the new person is made before the old one goes).\nIt stays until replaced, removed with nil, or the resource stops. Others never see it.",
+          "params": [
+            {
+              "name": "look",
+              "type": "Look",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil removes the person shown."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": true,
+              "variadic": false,
+              "doc": "Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading."
+            },
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Degrees; 0 when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "timeout"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a player a person beside them for ten seconds",
+              "lua": "local PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nCommand.Register('preview', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    player:PreviewLook(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)\n    Thread.Wait(10000)\n    player:PreviewLook(nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetSpawnHold",
+          "name": "SetSpawnHold",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds their spawn while this resource needs it, or lets go.",
+          "description": "While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out\nonce every resource let go: a screen of its own before the player enters the world. A hold goes\nby itself when the resource stops, when the player leaves and when their game reconnects.",
+          "params": [
+            {
+              "name": "held",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hold a new player's spawn for a welcome screen of your own",
+              "lua": "-- Whatever spawns players waits until the player pressed OK in the page.\nPlayer.OnJoining(function(player)\n    player:SetSpawnHold(true)\n    Nui.Send(player, { action = 'welcome' })\n    Nui.SetFocus(player, true, true)\nend)\n\nNui.OnCallback('ok', function(player)\n    Nui.SetFocus(player, false, false)\n    player:SetSpawnHold(false)\n    return true\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:PlayAnimation",
+          "name": "PlayAnimation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Plays a clip on the player's ped, seen by every player.",
+          "description": "The dictionary and the clip are the game's names (a dictionary streamed by a resource, a `.zcd`\nfile in its `stream/` folder, is named by its file's name without `.zcd`). Their own game plays it\nand every other game shows it on their ped, a game whose player enters the world later too. One\nanimation a player: another call replaces it. It ends when `player:StopAnimation` is called, its\n`duration` passed, the resource stops, or the player dies, spawns again or leaves.\n\n`loop` sets the game's looping flag; other flags of the game's are passed as they are with\n`flags` (`eAnimFlags`) and `aiFlags` (its animation task's flags), and nothing translates another\ngame's.",
+          "params": [
+            {
+              "name": "dictionary",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 printable characters without spaces."
+            },
+            {
+              "name": "clip",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 printable characters without spaces."
+            },
+            {
+              "name": "options",
+              "type": "PlayerAnimationOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "not-spawned"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Wave with a command (placeholder names)",
+              "lua": "Command.Register('wave', function(player)\n    if not player then return end\n    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })\n    if not ok then return 'Not now: ' .. why end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/animation.api.toml"
+        },
+        {
+          "id": "ref:method/Player:StopAnimation",
+          "name": "StopAnimation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Stops the animation a resource played on the player; false when none was playing.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop an animation with a command",
+              "lua": "Command.Register('stop', function(player)\n    if player and player:StopAnimation() then\n        return 'Stopped'\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/animation.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAnimation",
+          "name": "GetAnimation",
+          "sides": [
+            "server"
+          ],
+          "summary": "The dictionary and clip the player plays now, as a resource asked; nil when none.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "The dictionary."
+            },
+            {
+              "type": "string?",
+              "doc": "The clip."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what a player plays",
+              "lua": "Command.Register('playing', function(player)\n    if not player then return end\n    local dictionary, clip = player:GetAnimation()\n    if not dictionary then return 'Nothing' end\n    return dictionary .. ' / ' .. clip\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/animation.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsPlayingAnimation",
+          "name": "IsPlayingAnimation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the player plays an animation a resource asked for: any, or this dictionary's (and this clip).",
+          "description": "",
+          "params": [
+            {
+              "name": "dictionary",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "Any dictionary when left out."
+            },
+            {
+              "name": "clip",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "Any clip when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Toggle a looping dance (placeholder names)",
+              "lua": "local DANCE = 'your@dictionary'\n\nCommand.Register('dance', function(player)\n    if not player then return end\n    if player:IsPlayingAnimation(DANCE) then\n        player:StopAnimation()\n    else\n        player:PlayAnimation(DANCE, 'your_clip', { loop = true })\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/animation.api.toml"
         },
         {
           "id": "ref:method/Player:Preload",
@@ -16181,6 +17517,418 @@
       "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     },
     {
+      "id": "ref:class/Weapon",
+      "name": "Weapon",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.",
+      "description": "Every game holds and fires the base weapon (its model, its place in the weapon wheel, its\nanimations and sounds); the server's referee takes the defined weapon's values for the player who\nwas given it with `player:GiveWeapon`:\n\n```lua\nlocal heavy = Weapon.Define('heavy_service_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    label = 'Heavy service pistol',\n    damage = 40,\n    range = 60,\n    headshot = 2.5,\n})\nplayer:GiveWeapon(heavy)\n```\n\nA hit beyond `range` is refused; a hit on the head takes `damage` times `headshot`. Values left\nout are the base weapon's (its damage as `Fight.SetWeaponDamage` or the server's table has it, the\nreferee's own range, no headshot multiplier). The definitions and who holds them go when the\nresource stops. `clip`, `fireRate` and `recoil` are refused for now: this version of the game has\nno verified way to apply them to a player's weapon.\n\nA defined weapon's own model comes with a streamed weapon model in the resource (`stream/`) once\nreplacing a stock weapon's model is proven in game.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Weapon.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "The name it was defined with.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a defined weapon's name",
+              "lua": "local weapon = Weapon.Define('practice_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n})\nprint(weapon.Name)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:property/Weapon.Base",
+          "name": "Base",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The 32-bit hash of the game's weapon it is a variant of.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the base weapon's hash",
+              "lua": "local weapon = Weapon.Define('range_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n})\nprint(string.format('0x%08X', weapon.Base))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:property/Weapon.Label",
+          "name": "Label",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its label; its name when none was given.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a defined weapon's label",
+              "lua": "local weapon = Weapon.Define('guard_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    label = 'Guard pistol',\n})\nprint(weapon.Label)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Weapon.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Weapon`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Name what a player holds",
+              "lua": "Command.Register('holding', function(player)\n    if not player then return end\n    local weapon = player:GetWeapon()\n    if Weapon.Is(weapon) then\n        return 'You hold ' .. weapon.Label\n    end\n    return 'You hold no defined weapon'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:function/Weapon.Define",
+          "name": "Define",
+          "sides": [
+            "server"
+          ],
+          "summary": "Define a weapon: the new `Weapon`.",
+          "description": "Raises when the name is taken, the definition has a key that is not one of `base`, `label`,\n`damage`, `range`, `headshot`, or a value is out of its range.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 letters, digits, `_`, `-` or `.`; unique on the server."
+            },
+            {
+              "name": "definition",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`base` (a `WEAPONSPEC_` name or 32-bit hash, required), `label` (text, at most 128 bytes), `damage` (0 to 1000 points of a 100-point bar), `range` (1 to 1500 m), `headshot` (1 to 10)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Weapon",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A short-range marksman pistol",
+              "lua": "Weapon.Define('marksman_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    label = 'Marksman pistol',\n    range = 40,\n    headshot = 4,\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:function/Weapon.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "A defined weapon by its name; nil when none has it.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The name it was defined with."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Weapon?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a defined weapon by its name",
+              "lua": "Weapon.Define('training_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', damage = 5 })\n\nCommand.Register('give', function(player, args)\n    if not player then return end\n    local weapon = Weapon.Get(args[1] or '')\n    if not weapon then return 'No such weapon' end\n    player:GiveWeapon(weapon)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:function/Weapon.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every weapon defined on the server, by name.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Weapon[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the server's defined weapons",
+              "lua": "Command.Register('armorylist', function()\n    for _, weapon in ipairs(Weapon.All()) do\n        print(weapon.Name .. ': ' .. weapon.Label)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Weapon:GetDamage",
+          "name": "GetDamage",
+          "sides": [
+            "server"
+          ],
+          "summary": "Points of a 100-point bar a hit takes; nil: the base weapon's.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say a defined weapon's damage",
+              "lua": "local weapon = Weapon.Define('light_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    damage = 15,\n})\nprint(weapon:GetDamage())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:method/Weapon:SetDamage",
+          "name": "SetDamage",
+          "sides": [
+            "server"
+          ],
+          "summary": "Change its damage, for every player who holds it.",
+          "description": "",
+          "params": [
+            {
+              "name": "damage",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "0 to 1000; nil for the base weapon's."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a defined weapon stronger with a command",
+              "lua": "local weapon = Weapon.Define('event_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })\n\nCommand.Register('event_damage', function(_, args)\n    local damage = tonumber(args[1])\n    if not damage then return 'Usage: event_damage <points>' end\n    weapon:SetDamage(damage)\n    return 'Event pistol damage: ' .. damage\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:method/Weapon:GetRange",
+          "name": "GetRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "The farthest a hit counts, in metres; nil: the referee's own range.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say a defined weapon's range",
+              "lua": "local weapon = Weapon.Define('close_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    range = 25,\n})\nprint(weapon:GetRange())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:method/Weapon:SetRange",
+          "name": "SetRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "Change its range, for every player who holds it.",
+          "description": "",
+          "params": [
+            {
+              "name": "range",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 1500 m; nil for the referee's own."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Shorten a defined weapon's range",
+              "lua": "local weapon = Weapon.Define('arena_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n})\nweapon:SetRange(30)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:method/Weapon:GetHeadshot",
+          "name": "GetHeadshot",
+          "sides": [
+            "server"
+          ],
+          "summary": "What a hit on the head is multiplied by.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say a defined weapon's headshot multiplier",
+              "lua": "local weapon = Weapon.Define('sharp_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    headshot = 3,\n})\nprint(weapon:GetHeadshot())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        },
+        {
+          "id": "ref:method/Weapon:SetHeadshot",
+          "name": "SetHeadshot",
+          "sides": [
+            "server"
+          ],
+          "summary": "Change its headshot multiplier, for every player who holds it.",
+          "description": "",
+          "params": [
+            {
+              "name": "headshot",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 10; nil for 1."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn headshots off for a defined weapon",
+              "lua": "local weapon = Weapon.Define('soft_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    headshot = 2,\n})\nweapon:SetHeadshot(nil)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Give every player a heavier service pistol",
+          "lua": "local heavy = Weapon.Define('heavy_service_pistol', {\n    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',\n    damage = 40,\n    headshot = 2.5,\n})\n\nCommand.Register('heavy', function(player)\n    if not player then return end\n    player:GiveWeapon(heavy)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/weapon.api.toml"
+    },
+    {
       "id": "ref:class/World",
       "name": "World",
       "kind": "group",
@@ -17093,6 +18841,52 @@
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
     },
     {
+      "id": "ref:shape/Look",
+      "name": "Look",
+      "summary": "A person: a model and the pieces of its own wardrobe put on it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "string|integer",
+          "optional": false,
+          "doc": "A ped model's name or its 64-bit key (`Hash.Model(name)`)."
+        },
+        {
+          "name": "pieces",
+          "type": "(string|integer)[]",
+          "optional": true,
+          "doc": "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/LookResult",
+      "name": "LookResult",
+      "summary": "What a player's game made of a look.",
+      "description": "",
+      "fields": [
+        {
+          "name": "made",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)."
+        },
+        {
+          "name": "missing",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The pieces the game refused; the person is made without them."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
       "id": "ref:shape/MenuItem",
       "name": "MenuItem",
       "summary": "One item of a menu.",
@@ -17721,6 +19515,53 @@
       "defined_in": "crates/romevi-script/src/api/phoneparts.api.toml"
     },
     {
+      "id": "ref:shape/PlayerAnimationOptions",
+      "name": "PlayerAnimationOptions",
+      "summary": "What `player:PlayAnimation` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "loop",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Repeat until stopped. False if left out."
+        },
+        {
+          "name": "duration",
+          "type": "integer",
+          "optional": true,
+          "doc": "1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out."
+        },
+        {
+          "name": "rate",
+          "type": "number",
+          "optional": true,
+          "doc": "How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out."
+        },
+        {
+          "name": "startPhase",
+          "type": "number",
+          "optional": true,
+          "doc": "Where in the clip it starts, 0 to 1. 0 if left out."
+        },
+        {
+          "name": "flags",
+          "type": "integer",
+          "optional": true,
+          "doc": "The game's own animation flags, as they are. 0 if left out."
+        },
+        {
+          "name": "aiFlags",
+          "type": "integer",
+          "optional": true,
+          "doc": "The game's animation task flags, as they are. 0 if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/animation.api.toml"
+    },
+    {
       "id": "ref:shape/PlayerDeath",
       "name": "PlayerDeath",
       "summary": "What `Player.OnDied` hands over about a death.",
@@ -18164,6 +20005,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/timeout",
+      "name": "timeout",
+      "summary": "The player's game did not answer in time.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/too-far",
       "name": "too-far",
       "summary": "It is too far away.",
@@ -18283,6 +20130,22 @@
           "page": "Nui.call('getName').then(function(name) {\n    document.body.textContent = name\n})\n"
         }
       ],
+      "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+    },
+    {
+      "id": "ref:page/dui",
+      "name": "dui",
+      "kind": "property",
+      "type": "number | null",
+      "summary": "The number of the DUI this page is drawn into (`dui.Id` in the game), or null in the resource's page over the screen.",
+      "description": "A page listed in `dui_pages` can tell which DUI it is drawn into, when one resource shows it on several.",
+      "params": [],
+      "since": null,
+      "see": [
+        "ref:class/Dui",
+        "ref:manifest/dui_pages"
+      ],
+      "examples": [],
       "defined_in": "crates/romevi-script/src/api/nui.api.toml"
     },
     {
@@ -18713,6 +20576,37 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:command/flightrecord",
+      "name": "flightrecord",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Players",
+      "summary": "Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles",
+      "description": "",
+      "usage": "flightrecord [player]",
+      "params": [
+        {
+          "name": "player",
+          "type": "player",
+          "optional": true,
+          "choices": [],
+          "doc": "The player's id (players lists them); none for everyone"
+        }
+      ],
+      "options": [],
+      "ace": "command.flightrecord",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
+    },
+    {
       "id": "ref:command/help",
       "name": "help",
       "aliases": [
@@ -18829,6 +20723,37 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
+    },
+    {
+      "id": "ref:command/look_clear",
+      "name": "look_clear",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Players",
+      "summary": "Remove the look kept for a player's account, or every kept look",
+      "description": "",
+      "usage": "look_clear <player>",
+      "params": [
+        {
+          "name": "player",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "A player's id (players lists them), or all"
+        }
+      ],
+      "options": [],
+      "ace": "command.look_clear",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/money",
@@ -19229,7 +21154,7 @@
         "resource"
       ],
       "group": "Server",
-      "summary": "The server at a glance: name, address, server key, connections, players, resources",
+      "summary": "The server at a glance: name, address, server key, connections, players, bytes by lane, resources",
       "description": "",
       "usage": "status",
       "params": [],
@@ -19523,6 +21448,188 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/assets",
+      "name": "assets",
+      "summary": "Whether resources may stream assets (their `stream/` folder and `data_files`) to players' games.",
+      "description": "Off: a resource that streams any does not start, and says why. Players' games download streamed assets once, by hash, and keep them for every server that streams the same files.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets \"on\"",
+      "see": [
+        "ref:class/Assets",
+        "ref:manifest/data_files",
+        "ref:setting/assets_replace"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/assets_download_kib_player",
+      "name": "assets_download_kib_player",
+      "summary": "How fast one player may download streamed assets, in KiB a second; 0 for no limit.",
+      "description": "Pages and the game's own traffic are never held back by it.",
+      "type": "whole",
+      "takes": "a whole number from 0 to 1048576 KiB a second",
+      "range": {
+        "min": 0.0,
+        "max": 1048576.0,
+        "unit": "KiB a second"
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets_download_kib_player \"4096\"",
+      "see": [
+        "ref:setting/assets_download_kib_total"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/assets_download_kib_total",
+      "name": "assets_download_kib_total",
+      "summary": "How fast every player together may download streamed assets, in KiB a second; 0 for no limit.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 1048576 KiB a second",
+      "range": {
+        "min": 0.0,
+        "max": 1048576.0,
+        "unit": "KiB a second"
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets_download_kib_total \"20480\"",
+      "see": [
+        "ref:setting/assets_download_kib_player"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/assets_max_file_mb",
+      "name": "assets_max_file_mb",
+      "summary": "The largest asset file a resource may stream, in MiB.",
+      "description": "Never above 2048, the most every player's game takes.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 2048 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 2048.0,
+        "unit": "MiB"
+      },
+      "default": "256",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets_max_file_mb \"256\"",
+      "see": [
+        "ref:setting/assets_max_resource_mb",
+        "ref:setting/assets_max_total_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/assets_max_files",
+      "name": "assets_max_files",
+      "summary": "The most asset files every running resource may stream together.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 1 to 16384 files",
+      "range": {
+        "min": 1.0,
+        "max": 16384.0,
+        "unit": "files"
+      },
+      "default": "4096",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets_max_files \"4096\"",
+      "see": [
+        "ref:setting/assets_max_total_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/assets_max_resource_mb",
+      "name": "assets_max_resource_mb",
+      "summary": "The most one resource may stream, every file together, in MiB.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 1 to 8192 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 8192.0,
+        "unit": "MiB"
+      },
+      "default": "2048",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets_max_resource_mb \"2048\"",
+      "see": [
+        "ref:setting/assets_max_file_mb",
+        "ref:setting/assets_max_total_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/assets_max_total_mb",
+      "name": "assets_max_total_mb",
+      "summary": "The most every running resource may stream together, in MiB.",
+      "description": "A resource that would go over it does not start, and says why.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 32768 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 32768.0,
+        "unit": "MiB"
+      },
+      "default": "8192",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets_max_total_mb \"8192\"",
+      "see": [
+        "ref:setting/assets_max_resource_mb",
+        "ref:setting/assets_max_files"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/assets_replace",
+      "name": "assets_replace",
+      "summary": "Whether a resource may replace the game's own assets (its manifest's `replace` list).",
+      "description": "Off: a resource that lists `replace` does not start. Its own new assets still stream.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set assets_replace \"on\"",
+      "see": [
+        "ref:manifest/replace",
+        "ref:setting/assets"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/atms",
       "name": "atms",
       "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Off takes their icons off the map; the rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -19646,6 +21753,27 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/character_creator",
+      "name": "character_creator",
+      "summary": "Whether the server's built-in character screen runs: a new player chooses a face, a body and clothes before their first spawn.",
+      "description": "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; looks kept for accounts are still made when their players come back (`look_clear` removes them). Read at start.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set character_creator \"off\"",
+      "see": [
+        "ref:method/Player:SetLook",
+        "ref:method/Player:SetSpawnHold",
+        "ref:command/look_clear"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/character_wheel",
       "name": "character_wheel",
       "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
@@ -19727,6 +21855,23 @@
       "convar": true,
       "status": "active",
       "example": "set convenience_stores \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/development_mode",
+      "name": "development_mode",
+      "summary": "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join.",
+      "description": "Off by default. With it on, server.cfg must not set `license_key` (the server refuses to start\nwith both) and the server listens on this PC only (`endpoint_add_udp \"127.0.0.1:46060\"`; another\naddress refuses to start). Players from the launcher still sign in with their account as on any\nserver; no launcher lease is asked for. Permissions come from permissions.cfg alone: there is no\nowner from the portal. Changing it needs a restart.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set development_mode \"on\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -19953,7 +22098,7 @@
     {
       "id": "ref:setting/license_key",
       "name": "license_key",
-      "summary": "The server's key from the portal (Servers › New server): a server does not start without one.",
+      "summary": "The server's key from the portal (Servers › New server): a server does not start without one, unless it is a development server (`development_mode`).",
       "description": "One key runs one server at a time. Changing it needs a restart.",
       "type": "text",
       "takes": "`romevi_sk_...`, up to 96 characters; empty for none yet",
@@ -20927,6 +23072,45 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_autoupdate",
+      "name": "sv_autoupdate",
+      "summary": "Whether the server installs newer builds of its channel by itself.",
+      "description": "Off (the default): the server looks for a newer build at start and every six hours, and only\nsays so in its log. On: it also downloads a newer build, checks it against the SHA-256 the\nportal lists and against the package's own list of files, and keeps it ready in the `updates`\nfolder beside the program; the next start puts it in place before anything else runs. The\nprogram and the files that ship with it are replaced, the old ones kept in `updates/previous`;\n`server.cfg`, `permissions.cfg`, `resources` and `db` are never touched. Read at start. In the\ncontainer image the server only says a new build is out: pull the new image instead.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_autoupdate \"on\"",
+      "see": [
+        "ref:setting/sv_updatechannel",
+        "ref:setting/sv_autoupdate_restart"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_autoupdate_restart",
+      "name": "sv_autoupdate_restart",
+      "summary": "Whether the server restarts into a build it installed as soon as no player is on.",
+      "description": "Off (the default): an installed build takes over at the next start. On: once a newer build is\nready and no player is on, the server stops as `quit` does (its resources stop, its license is\nreleased) and starts again on the new build. It never restarts while a player is on. Needs\n`set sv_autoupdate on`. Read at start.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_autoupdate_restart \"on\"",
+      "see": [
+        "ref:setting/sv_autoupdate"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_banner",
       "name": "sv_banner",
       "summary": "Skipped with a note: the server's page is set in the portal.",
@@ -21009,6 +23193,25 @@
       "status": "ignored",
       "example": "set sv_tags \"roleplay\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_updatechannel",
+      "name": "sv_updatechannel",
+      "summary": "The channel whose builds the server looks for and installs.",
+      "description": "Read at start. Dev builds are the ROME VI team's and cannot be followed.",
+      "type": "text",
+      "takes": "`release`, `beta` or `alpha`",
+      "range": null,
+      "default": "release",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_updatechannel \"beta\"",
+      "see": [
+        "ref:setting/sv_autoupdate"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -21196,6 +23399,70 @@
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/activities"
+    },
+    {
+      "id": "ref:convar/assets",
+      "name": "assets",
+      "summary": "Whether resources may stream assets (their `stream/` folder and `data_files`) to players' games.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/assets"
+    },
+    {
+      "id": "ref:convar/assets_download_kib_player",
+      "name": "assets_download_kib_player",
+      "summary": "How fast one player may download streamed assets, in KiB a second; 0 for no limit.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/assets_download_kib_player"
+    },
+    {
+      "id": "ref:convar/assets_download_kib_total",
+      "name": "assets_download_kib_total",
+      "summary": "How fast every player together may download streamed assets, in KiB a second; 0 for no limit.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/assets_download_kib_total"
+    },
+    {
+      "id": "ref:convar/assets_max_file_mb",
+      "name": "assets_max_file_mb",
+      "summary": "The largest asset file a resource may stream, in MiB.",
+      "type": "whole",
+      "default": "256",
+      "setting": "ref:setting/assets_max_file_mb"
+    },
+    {
+      "id": "ref:convar/assets_max_files",
+      "name": "assets_max_files",
+      "summary": "The most asset files every running resource may stream together.",
+      "type": "whole",
+      "default": "4096",
+      "setting": "ref:setting/assets_max_files"
+    },
+    {
+      "id": "ref:convar/assets_max_resource_mb",
+      "name": "assets_max_resource_mb",
+      "summary": "The most one resource may stream, every file together, in MiB.",
+      "type": "whole",
+      "default": "2048",
+      "setting": "ref:setting/assets_max_resource_mb"
+    },
+    {
+      "id": "ref:convar/assets_max_total_mb",
+      "name": "assets_max_total_mb",
+      "summary": "The most every running resource may stream together, in MiB.",
+      "type": "whole",
+      "default": "8192",
+      "setting": "ref:setting/assets_max_total_mb"
+    },
+    {
+      "id": "ref:convar/assets_replace",
+      "name": "assets_replace",
+      "summary": "Whether a resource may replace the game's own assets (its manifest's `replace` list).",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/assets_replace"
     },
     {
       "id": "ref:convar/atms",
@@ -21764,6 +24031,22 @@
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
+      "id": "ref:manifest/data_files",
+      "name": "data_files",
+      "aliases": [
+        "data_file"
+      ],
+      "status": "read",
+      "summary": "Game data files the resource streams, each with the game's own name it stands in for (`as`).",
+      "description": "Each entry is `{ file = 'data/x.zmt', as = 'name' }`: `file` is the path in the resource, `as` the\ngame's name for the file it replaces (the archive path without extension for streamed metadata,\nsuch as `zion2/handlinginfo`). Up to 64 entries; two may not stand in for the same name. Streamed\nmetadata is `.zmt`; text data (`.meta`, `.xml`) is accepted and served, and given to the game once\nthis build supports it.",
+      "takes": "list",
+      "example": "data_file { file = 'data/shelf_tuning.zmt', as = 'zion2/handlinginfo' }",
+      "see": [
+        "ref:class/Assets"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
       "id": "ref:manifest/dependencies",
       "name": "dependencies",
       "aliases": [
@@ -21792,18 +24075,65 @@
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
+      "id": "ref:manifest/dui_pages",
+      "name": "dui_pages",
+      "aliases": [
+        "dui_page"
+      ],
+      "status": "read",
+      "summary": "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen.",
+      "description": "Only the pages named here can be shown with `Dui.Create`; a resource may name up to 32. They\nneed not be listed in `files` again, and they share `files` and `ui_sites` with `ui_page`: a\nresource can have both, or only these. Each page drawn knows its number as `Nui.dui`.",
+      "takes": "list",
+      "example": "dui_page 'ui/clock.html'",
+      "see": [
+        "ref:function/Dui.Create",
+        "ref:manifest/ui_page"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
       "id": "ref:manifest/files",
       "name": "files",
       "aliases": [
         "file"
       ],
       "status": "read",
-      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind.",
-      "description": "With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
+      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
+      "description": "With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
       "takes": "list",
       "example": "files { 'data/items.json' }",
       "see": [
         "ref:function/Resource.LoadFile"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
+      "id": "ref:manifest/maps",
+      "name": "maps",
+      "aliases": [
+        "map"
+      ],
+      "status": "read",
+      "summary": "Map files: Lua files that return placements the server creates as static objects when the resource starts.",
+      "description": "A map file returns a list of placements, each `{ model = 'name', position = { x, y, z },\nheading = 90.0, frozen = true }`, and nothing else runs in it. The maps load before the resource's\nscripts run; each placement becomes an object of the resource (frozen unless it says\n`frozen = false`), counts toward its entity limit, is streamed to players by distance and goes\nwhen the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads\nthem by name.",
+      "takes": "list",
+      "example": "maps { 'maps/garage.lua' }",
+      "see": [
+        "ref:class/Map"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
+      "id": "ref:manifest/replace",
+      "name": "replace",
+      "aliases": [],
+      "status": "read",
+      "summary": "Files of the resource's `stream/` folder allowed to stand in for a stock asset of the same name.",
+      "description": "Every file in `stream/` is streamed to players by itself; `replace` only says which of them may\ntake the place of one of the game's own (a texture dictionary, a prop). A file whose name the game\nalready knows and that is not listed here is refused in the player's game, so a new prop can never\nreplace part of the game by accident. Entries are file names (`garage_sign.ztd`), not paths. A\nserver's owner can forbid replacements altogether (`assets_replace off`).",
+      "takes": "list",
+      "example": "replace { 'garage_sign.ztd' }",
+      "see": [
+        "ref:class/Assets"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
@@ -21846,7 +24176,7 @@
         "ui_site"
       ],
       "status": "read",
-      "summary": "The sites on the web the page may reach; none by default.",
+      "summary": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
       "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.",
       "takes": "list",
       "example": "ui_sites { 'https://example.com' }",
@@ -21933,6 +24263,13 @@
       "command": "ref:command/exec"
     },
     {
+      "id": "ref:ace/command.flightrecord",
+      "object": "command.flightrecord",
+      "summary": "Run the console command `flightrecord` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/flightrecord"
+    },
+    {
       "id": "ref:ace/command.help",
       "object": "command.help",
       "summary": "Run the console command `help` from a resource's `Command.Run`.",
@@ -21959,6 +24296,13 @@
       "summary": "Run the console command `list_principals` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/list_principals"
+    },
+    {
+      "id": "ref:ace/command.look_clear",
+      "object": "command.look_clear",
+      "summary": "Run the console command `look_clear` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/look_clear"
     },
     {
       "id": "ref:ace/command.money",
@@ -72470,12 +74814,13 @@
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `timeScale` less than 1.0: on a server the world keeps one clock, and slow motion in one game would slow the cars and people it runs for every other player.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": [
           {
-            "title": "Slow time down",
-            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.SET_TIME_SCALE(0.5)\nend)\n"
+            "title": "Put time back at normal speed (a server refuses slow motion, below 1.0)",
+            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.SET_TIME_SCALE(1.0)\nend)\n"
           }
         ]
       },

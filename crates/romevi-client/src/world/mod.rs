@@ -13,8 +13,10 @@ use romevi_session::entity::Report;
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
 
+pub(crate) mod animations;
 pub(crate) mod body_poses;
 pub(crate) mod indoors;
+pub(crate) mod interiors;
 pub(crate) mod look;
 pub(crate) mod objects;
 pub(crate) mod others;
@@ -56,6 +58,8 @@ pub(crate) fn orders(received: &[Order]) {
     streets::orders(received);
     crate::combat::blasts::orders(received);
     phone::orders(received);
+    animations::orders(received);
+    interiors::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -100,6 +104,8 @@ pub(crate) fn clear() {
     places::clear();
     systems::clear();
     phone::clear();
+    animations::clear();
+    interiors::clear();
     body_poses::clear();
 }
 

@@ -347,12 +347,15 @@ Player:Method('SetArmour', function(self, armour)
 end)
 
 Player:Method('GiveWeapon', function(self, weapon)
-    weapon = api.WeaponHash('player:GiveWeapon', 1, weapon)
+    -- A weapon a resource defined (weapon.lua): the game holds its base weapon.
+    local defined = api.DefinedWeapon and api.DefinedWeapon(weapon)
+    weapon = defined and defined.Base or api.WeaponHash('player:GiveWeapon', 1, weapon)
     if weapon == 0 then api.Fail('player:GiveWeapon: argument 1 (weapon) must name a weapon, not 0') end
     local id, found = now(self)
     if not found then return false, 'gone' end
     if found.dead then return false, 'dead' end
     P.setPlayerWeapon(id, weapon)
+    if api.HoldWeapon then api.HoldWeapon(id, defined) end
     return true
 end)
 
@@ -360,13 +363,17 @@ Player:Method('RemoveWeapon', function(self)
     local id, found = now(self)
     if not found then return false end
     P.setPlayerWeapon(id, nil)
+    if api.HoldWeapon then api.HoldWeapon(id, nil) end
     return true
 end)
 
 Player:Method('GetWeapon', function(self)
     local id, found = now(self)
     if not found then return nil end
-    return (kit(id))
+    local weapon = kit(id)
+    local defined = api.HeldWeapon and api.HeldWeapon(id)
+    if defined and weapon == defined.Base then return defined end
+    return weapon
 end)
 
 -- Money ------------------------------------------------------------------------------------------

@@ -1,0 +1,53 @@
+# Examples of the entries animation.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script, written as the examples brief says (section 10 of the
+# scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:method/Player:PlayAnimation"]]
+title = "Wave with a command (placeholder names)"
+lua = '''
+Command.Register('wave', function(player)
+    if not player then return end
+    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })
+    if not ok then return 'Not now: ' .. why end
+end)
+'''
+
+[["ref:method/Player:StopAnimation"]]
+title = "Stop an animation with a command"
+lua = '''
+Command.Register('stop', function(player)
+    if player and player:StopAnimation() then
+        return 'Stopped'
+    end
+end)
+'''
+
+[["ref:method/Player:GetAnimation"]]
+title = "Say what a player plays"
+lua = '''
+Command.Register('playing', function(player)
+    if not player then return end
+    local dictionary, clip = player:GetAnimation()
+    if not dictionary then return 'Nothing' end
+    return dictionary .. ' / ' .. clip
+end)
+'''
+
+[["ref:method/Player:IsPlayingAnimation"]]
+title = "Toggle a looping dance (placeholder names)"
+lua = '''
+local DANCE = 'your@dictionary'
+
+Command.Register('dance', function(player)
+    if not player then return end
+    if player:IsPlayingAnimation(DANCE) then
+        player:StopAnimation()
+    else
+        player:PlayAnimation(DANCE, 'your_clip', { loop = true })
+    end
+end)
+'''

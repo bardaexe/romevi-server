@@ -27,7 +27,7 @@ pub mod console;
 mod heard;
 mod net;
 mod resources;
-pub use resources::{Assets, builtin};
+pub use resources::{Assets, asset_tools, builtin};
 pub mod config;
 pub mod identity;
 pub mod portal;

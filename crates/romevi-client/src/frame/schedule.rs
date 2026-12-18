@@ -35,10 +35,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
     let reading = crate::game::local::read(&game);
-    crate::prompts::ride(
-        &game,
-        reading.as_ref().and_then(|reading| reading.ride.as_ref()),
-    );
+    let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
+    crate::prompts::ride(&game, ride);
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
     free_roam(image, verified, owner, session);
     // SAFETY: as above.
@@ -48,6 +46,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::systems::tick(&game, view.in_world);
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
+    // SAFETY: as above. The server's streamed assets that arrived go to the game.
+    unsafe { crate::assets::tick(image) };
     // SAFETY: as above.
     unsafe { crate::ingame::scripts::tick(image) };
     let me = view.me;

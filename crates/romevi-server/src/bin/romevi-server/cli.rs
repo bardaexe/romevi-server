@@ -61,6 +61,9 @@ pub(crate) enum Command {
         #[arg(long, default_value = "resources")]
         resources: PathBuf,
     },
+    /// Check streamed assets: a resource against the server's rules, or a folder of game files
+    #[command(subcommand)]
+    Asset(AssetCommand),
     /// List who is on a running server, without taking a seat
     Inspect {
         /// The server's address
@@ -127,6 +130,32 @@ fn parse_place(text: &str) -> Result<[f32; 3], String> {
         [x, y, z] if values.iter().all(|value| value.is_finite()) => Ok([x, y, z]),
         _ => Err("a place is three numbers: x,y,z".to_owned()),
     }
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum AssetCommand {
+    /// Run the server's rules on a resource's streamed assets without starting a server: each
+    /// file's kind and size, or why the resource would not start
+    Check {
+        /// The resource's folder
+        resource: PathBuf,
+    },
+    /// Count the header versions and sizes of the game files in a folder, by extension
+    Survey {
+        /// A folder of files extracted from your own game
+        folder: PathBuf,
+    },
+    /// Write a copy of a metadata file (.zmt) with scalar values changed at byte offsets
+    Patch {
+        /// The file to copy, extracted from your own game
+        source: PathBuf,
+        /// The new file to write
+        #[arg(long)]
+        out: PathBuf,
+        /// An edit: <offset>:<type>=<value>, types u8, u16, u32, i32, u64, f32 (0x1A4:f32=1.25)
+        #[arg(long = "set", required = true)]
+        set: Vec<String>,
+    },
 }
 
 #[derive(Args, Debug, Default)]
@@ -232,6 +261,27 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(parse(&["export-resource"]).is_err(), "a name is needed");
+        assert!(matches!(
+            parse(&["asset", "check", "resources/garage"])
+                .unwrap()
+                .command,
+            Some(Command::Asset(AssetCommand::Check { .. }))
+        ));
+        assert!(parse(&["asset", "survey", "extracted"]).is_ok());
+        assert!(
+            parse(&[
+                "asset",
+                "patch",
+                "a.zmt",
+                "--out",
+                "b.zmt",
+                "--set",
+                "0x20:f32=1"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["asset", "patch", "a.zmt", "--out", "b.zmt"]).is_err());
+        assert!(parse(&["asset"]).is_err());
         for accounts in ["server-key", "auth-key", "profiles"] {
             assert!(parse(&[accounts]).is_ok(), "{accounts}");
             assert!(

@@ -96,6 +96,12 @@ pub(crate) struct Hub {
     pub(crate) profiles: profiles::Broker,
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// The running resources' streamed assets: what `ASSETS` and `ASSET` serve.
+    pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
+    /// What each player's game last said about the assets.
+    pub(crate) asset_states: Mutex<resources::assets::States>,
+    /// Every connection's asset downloads together (`assets_download_kib_total`).
+    pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
     /// The players' newest body poses and what each game was passed of them. Its lock is taken
     /// alone: never under the world's lock or a viewer's.
     pub(crate) body_poses: Mutex<world::body_poses::board::Board>,
