@@ -51,6 +51,31 @@ pub fn unload(resource: &str) {
     });
 }
 
+/// DUI `id` was made ([`crate::pages::dui`]): the host loads its page into its memory.
+pub(crate) fn view(id: u32) {
+    if let Some(nui) = nui() {
+        nui.out(Out::View(id));
+    }
+}
+
+/// A message for DUI `id`'s page (`dui:Send`).
+pub(crate) fn view_message(id: u32, resource: String, data: serde_json::Value) {
+    if let Some(nui) = nui() {
+        nui.send(ToHost::Message {
+            resource,
+            data,
+            view: Some(id),
+        });
+    }
+}
+
+/// DUI `id` went: the host unloads its page and lets its memory go.
+pub(crate) fn view_close(id: u32) {
+    if let Some(nui) = nui() {
+        nui.send(ToHost::ViewClose { view: id });
+    }
+}
+
 /// The pages shown now (or left out), and their versions.
 pub fn pages() -> BTreeMap<String, String> {
     nui()
@@ -74,7 +99,11 @@ pub fn deliver(packet: ToClient) -> bool {
         );
     };
     match packet {
-        ToClient::NuiMessage { resource, data } => nui.send(ToHost::Message { resource, data }),
+        ToClient::NuiMessage { resource, data } => nui.send(ToHost::Message {
+            resource,
+            data,
+            view: None,
+        }),
         ToClient::NuiFocus {
             resource,
             focus,

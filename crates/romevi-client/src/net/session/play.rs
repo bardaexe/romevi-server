@@ -119,7 +119,7 @@ impl Session {
             // The next synchronisation finds out whether the connection is gone.
             Err(error) => tracing::warn!("pages (NUI): {error}"),
         }
-        turn(connection, &[], self.shown_at())
+        turn(connection, &[], &self.shown())
     }
 
     /// The connection was lost: take the seat back (or join again), and start outside the
@@ -183,7 +183,7 @@ impl Session {
                         })
                         .collect();
                     if !orders.is_empty() {
-                        turn(connection, &orders, self.shown_at())?;
+                        turn(connection, &orders, &self.shown())?;
                     }
                     crate::pages::files::deliver(others);
                 }

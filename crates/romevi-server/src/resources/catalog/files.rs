@@ -141,9 +141,44 @@ impl Source<'_> {
 }
 
 /// The page of a resource: `page` and everything `patterns` (its `files`) name.
+/// The pages a resource shows: over the screen (`ui_page`) and in the world (`dui_pages`).
+#[derive(Clone, Copy)]
+pub(super) struct Pages<'a> {
+    pub page: Option<&'a str>,
+    pub dui_pages: &'a [String],
+}
+
+impl Pages<'_> {
+    /// Add the pages to `paths`, each one of the resource's files (`listed`): a page need not
+    /// be in `files` too, naming it once is enough.
+    fn add_to(
+        &self,
+        source: &Source,
+        listed: &[String],
+        paths: &mut BTreeSet<String>,
+    ) -> Result<(), LoadError> {
+        let named = self.page.map(|page| ("ui_page", page)).into_iter().chain(
+            self.dui_pages
+                .iter()
+                .map(|page| ("dui_pages", page.as_str())),
+        );
+        for (key, page) in named {
+            if !listed.iter().any(|path| path == page) {
+                return Err(LoadError::NoPage {
+                    key,
+                    page: page.into(),
+                    folder: source.shown(),
+                });
+            }
+            paths.insert(page.to_owned());
+        }
+        Ok(())
+    }
+}
+
 pub(super) fn load_page(
     source: &Source,
-    page: &str,
+    pages: Pages<'_>,
     patterns: &[String],
     sites: &[String],
     server_files: &BTreeSet<&String>,
@@ -166,14 +201,7 @@ pub(super) fn load_page(
             paths.insert(pattern.clone());
         }
     }
-    if !listed.iter().any(|path| path == page) {
-        return Err(LoadError::NoPage {
-            page: page.into(),
-            folder: source.shown(),
-        });
-    }
-    // The page need not be in `files` too: naming it once is enough.
-    paths.insert(page.to_owned());
+    pages.add_to(source, &listed, &mut paths)?;
     // A pattern never hands players the server's scripts or the manifest.
     paths.retain(|path| !server_files.contains(path) && path != manifest::FILE);
     if paths.len() > nui::MAX_FILES {
@@ -189,7 +217,7 @@ pub(super) fn load_page(
         }
         files.insert(path, bytes);
     }
-    let mut index = nui::UiIndex::build(page, &files)
+    let mut index = nui::UiIndex::build_pages(pages.page, pages.dui_pages, &files)
         .map_err(|_| LoadError::PageList("two of its files differ only in case".into()))?;
     index.sites = sites.to_vec();
     let encoded = index

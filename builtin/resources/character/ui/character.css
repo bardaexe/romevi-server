@@ -1,0 +1,123 @@
+/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* From XEL's xel_character, ui/character.css (github.com/xel-framework/xel, commit 2d36c50f), by Xeltax; adapted for ROME VI, December 2026. */
+/* The look of XEL's inventory: square tiles, dark strips, white for what is chosen.
+   A server's own colours come with the `open` message: accent and surface. */
+:root {
+  --accent: #f29cbd;
+  --surface: #2a2b42;
+  --text: #fff;
+  --muted: #cfcbd8;
+  --bar: color-mix(in srgb, var(--surface) 96%, transparent);
+  --back: rgb(104 90 112 / .62);
+  --tile: rgb(255 255 255 / .12);
+  --ink: #2b2d52;
+  --inset: max(4rem, calc((100vw - 240vh) / 2 + 4rem));
+}
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(fonts/barlow-condensed-600.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(fonts/barlow-condensed-600-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+0300-036F, U+1E00-1EFF, U+2020, U+20A0-20C0; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(fonts/barlow-condensed-700.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(fonts/barlow-condensed-700-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+0300-036F, U+1E00-1EFF, U+2020, U+20A0-20C0; }
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { font-size: min(1.48148vh, .83333vw); background: transparent; }
+body {
+  height: 100vh; overflow: hidden; background: transparent; color: var(--text);
+  font: 600 1.25rem/1.2 "Barlow Condensed", "Bahnschrift Condensed", "Arial Narrow", sans-serif;
+  font-variant-numeric: tabular-nums; user-select: none; cursor: default;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: .1875rem solid #fff; outline-offset: .125rem; }
+.icon { width: 1.5rem; height: 1.5rem; fill: currentColor; flex: none; }
+::-webkit-scrollbar { width: .5rem; }
+::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .35); }
+
+/* Dark at both ends only: the middle belongs to the character. */
+#creator { position: fixed; inset: 0; background: linear-gradient(90deg, rgb(18 16 26 / .5), transparent 46%, transparent 74%, rgb(18 16 26 / .42)); }
+#stage { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+#stage.turning { cursor: grabbing; }
+
+#rail, #tray, #sheet { position: absolute; top: 6.5rem; }
+
+/* ---------------------------------------------------------------- categories */
+#rail { left: var(--inset); width: 5.75rem; background: var(--bar); }
+#rail button { position: relative; display: grid; justify-items: center; align-content: center; gap: .375rem; width: 100%; height: 5.25rem; color: var(--muted); font-size: 1.0625rem; font-weight: 700; text-transform: uppercase; line-height: 1; }
+#rail button .icon { width: 1.875rem; height: 1.875rem; }
+#rail button:hover { background: rgb(255 255 255 / .09); color: #fff; }
+#rail button[aria-current="true"] { background: #fff; color: var(--ink); }
+#rail button[data-changed]::after { content: ""; position: absolute; top: .625rem; right: .75rem; width: .5rem; height: .5rem; background: var(--accent); }
+
+/* ---------------------------------------------------------------- options */
+#tray { left: calc(var(--inset) + 5.75rem); bottom: 6.5rem; width: 33rem; display: flex; flex-direction: column; background: var(--back); }
+header { display: flex; align-items: center; justify-content: space-between; flex: none; min-height: 3.625rem; padding: 0 1.125rem; background: var(--bar); }
+h1, h2 { font-size: 1.875rem; font-weight: 700; text-transform: uppercase; line-height: 1; }
+header span { font-weight: 700; }
+#tabs { display: flex; flex-wrap: wrap; gap: .25rem; padding: .75rem 1.125rem 0; }
+#chips { display: flex; gap: .25rem; padding: .75rem 1.125rem 0; }
+:is(#tabs, #chips):empty { display: none; }
+.chip { padding: .4375rem .8125rem; background: rgb(255 255 255 / .12); font-weight: 700; }
+.chip:hover { background: rgb(255 255 255 / .24); }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: #fff; color: var(--ink); }
+.chip small { font-size: 1rem; opacity: .75; margin-inline-start: .25rem; }
+
+#scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: .875rem .625rem 1.125rem 1.125rem; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1 / 1.16; background: var(--tile); overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 8.5rem; }
+.tile .thumb { position: absolute; inset: 0; }
+.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.tile > .icon { position: absolute; left: 50%; top: 42%; translate: -50% -50%; width: 3.5rem; height: 3.5rem; opacity: .5; }
+.tile .name { position: relative; padding: .3125rem .25rem; background: var(--bar); font-size: 1.125rem; font-weight: 700; text-align: center; text-transform: uppercase; line-height: 1.1; }
+.tile:hover { background: rgb(255 255 255 / .24); }
+.tile[aria-pressed="true"] { box-shadow: 0 0 0 .1875rem #fff; z-index: 1; }
+.tile[aria-pressed="true"] .name { background: #fff; color: var(--ink); }
+.tile[data-waiting] .name { animation: beat .8s ease-in-out infinite alternate; }
+@keyframes beat { to { background: var(--accent); } }
+
+/* Skin: the colour is the whole tile. */
+.tones { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; }
+.tone { position: relative; aspect-ratio: 1; background: var(--c); }
+.tone:hover { box-shadow: inset 0 0 0 .125rem rgb(255 255 255 / .7); }
+.tone[aria-pressed="true"] { box-shadow: 0 0 0 .1875rem #fff; z-index: 1; }
+.tone .icon { position: absolute; right: .25rem; bottom: .25rem; width: 1.25rem; height: 1.25rem; padding: .1875rem; background: #fff; fill: var(--ink); }
+.tone:not([aria-pressed="true"]) .icon { display: none; }
+
+/* What goes with the choice above it: a colour, or a measure. */
+#extras { flex: none; background: rgb(42 43 66 / .5); }
+#extras:empty { display: none; }
+.extra { padding: .875rem 1.125rem 1.125rem; }
+.extra h3 { margin-bottom: .625rem; font-size: 1.25rem; text-transform: uppercase; }
+.extra .tones { grid-template-columns: repeat(12, 1fr); gap: .375rem; }
+.measures { display: grid; gap: 1.375rem; padding: .5rem .5rem 1rem 0; }
+.measure { display: grid; grid-template-columns: 1fr auto; row-gap: .5rem; align-items: baseline; font-weight: 700; text-transform: uppercase; }
+.measure .value { color: var(--muted); }
+.steps { grid-column: 1 / -1; display: flex; gap: .1875rem; height: 2.25rem; cursor: ew-resize; touch-action: none; }
+.steps button { flex: 1; background: rgb(255 255 255 / .16); cursor: inherit; }
+.steps button[data-on] { background: var(--accent); }
+.steps button[aria-pressed="true"] { background: #fff; }
+.steps button:hover:not([aria-pressed="true"]) { background: rgb(255 255 255 / .42); }
+.ends { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--muted); font-size: 1.125rem; text-transform: none; font-weight: 600; }
+
+/* ---------------------------------------------------------------- the character so far */
+#sheet { right: var(--inset); width: 20.5rem; background: var(--back); }
+#chosen { list-style: none; padding: .5rem 0; }
+#chosen button { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; min-height: 2.5rem; padding: 0 1.125rem; text-align: start; }
+#chosen button:hover { background: rgb(255 255 255 / .12); }
+#chosen .what { font-weight: 700; text-transform: uppercase; }
+#chosen .value { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
+#chosen .dot { width: 1.375rem; height: 1.375rem; background: var(--c); }
+#tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; padding: 0 1.125rem 1.125rem; }
+#tools button { display: grid; justify-items: center; align-content: center; gap: .375rem; height: 4.25rem; background: rgb(255 255 255 / .12); font-size: 1.125rem; font-weight: 700; line-height: 1; }
+#tools button:hover:not(:disabled) { background: rgb(255 255 255 / .26); }
+#tools button:disabled { opacity: .4; cursor: default; }
+#tools button[data-held] { background: #fff; color: var(--ink); }
+#done { width: 100%; height: 4rem; background: #fff; color: var(--ink); font-size: 1.625rem; font-weight: 700; text-transform: uppercase; }
+#done:hover { background: var(--accent); }
+#done:disabled { opacity: .55; cursor: default; }
+
+#hints { position: absolute; left: calc(var(--inset) + 38.75rem); right: calc(var(--inset) + 20.5rem); bottom: 3.25rem; display: flex; justify-content: center; gap: 2rem; font-size: 1.375rem; font-weight: 700; text-transform: uppercase; pointer-events: none; text-shadow: 0 0 .25rem var(--ink), 0 .0625rem .125rem var(--ink); }
+#hints b { margin-inline-start: .5rem; padding: .1875rem .625rem; background: #fff; border-radius: 1rem; color: #2b2d32; font-size: 1.125rem; text-shadow: none; }
+#wait { position: absolute; left: calc(var(--inset) + 38.75rem); right: calc(var(--inset) + 20.5rem); top: 7.25rem; text-align: center; font-size: 1.5rem; font-weight: 700; text-shadow: 0 0 .25rem var(--ink), 0 .0625rem .125rem var(--ink); pointer-events: none; }
+
+/* "Before": only the character. */
+#creator[data-before] :is(#rail, #tray, #hints) { opacity: .15; }
+@media (prefers-reduced-motion: reduce) { .tile[data-waiting] .name { animation: none; background: var(--accent); } }

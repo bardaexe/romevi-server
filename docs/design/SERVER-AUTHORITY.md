@@ -108,7 +108,7 @@ movement.
 | Fire | Each game spreads its own flames | Issues "fire starts here" |
 | NPCs and objects a resource creates | The nearest player's game (an object with no physics: nobody) | Registry entry and id; assigns the simulator; relays state; holds health |
 | Streets (ambient pedestrians and traffic) | Shared: one game simulates each, like any entity (phase 5) | Sets the population; registry for what is shared |
-| Police | Off | Nothing; wanted level is the resources' business |
+| Police | Off (the owner's `police` switch on: each game's own, not shared) | Nothing; wanted level is the resources' business |
 | Clock and weather | Nobody | Holds both; every game applies them |
 | Legacy client scripts' entities | The game that made them | Nothing: only that player sees them, they are never shared |
 
@@ -118,6 +118,18 @@ The game fills the parts of the motion it leaves empty today (`Action`, `Ride`, 
 draws each other player the server sends as a stand-in ped: placed by interpolation, with its
 gait, aim, weapon and seat. The server relays; the motion checks in `world/motion.rs` stay as they
 are.
+
+**Playback** (`romevi-session/src/remote/`): each other player is drawn at their own delay
+behind the server's newest view, 100 ms on a good line and up to 250 ms for a player whose
+samples come late or seldom, measured from the changed samples as they arrive (the send
+interval, the 90th percentile of lateness counted over time, and 10 ms); it grows at most
+0.15 ms a millisecond and shrinks at most 0.03. Between two samples the place follows a cubic
+Hermite curve whose end velocities are believed only when they agree with the chord. A shot
+names the moment its target was drawn at. In the game (`game/motion.rs`) a standing stand-in
+turns smoothly towards its heading every frame, and a moving one is put in place only when
+farther than 3 m plus half a second of its speed (at most 6 m). **Still players** are put into
+views at most every 250 ms while their pose only wobbles (`world/motion/idle.rs`); the first
+real change goes at once.
 
 To verify in the game before fighting is built: a stand-in must not hurt the local player by
 itself (its bullets are for show), and damage and death must be applicable by order
@@ -207,6 +219,13 @@ mean and shows them on one player, some, or all, with natives. The server keeps 
 level of its own; the one in `Standing` (`world/fights/standing.rs`), and its spreading to nearby players,
 goes.
 
+The owner's `police` switch (off by default) keeps it so. Turned on, the framework stops holding
+each game's wanted level at 0 and gives the game's own maximum back: every game then runs its own
+police, which no other game sees and the server does not know. That is the owner's choice for a
+server where unshared police is good enough; shared police stays a resource's business. The
+`police_incidents` switch is about the game's own police life on the streets (incidents,
+investigations, police that appear on their own), each game told on its own.
+
 ### 3.8 Created NPCs, objects, doors, pickups
 
 A resource creates a ped or an object on the server; it gets an id; the server assigns the
@@ -289,6 +308,39 @@ This is a new protocol version. `docs/framework/SECURITY.md`'s list "What the ga
 grows by: the full state of its player, the state of entities the server told it to simulate,
 its shots and hits, and proposals; and, to the portal instead of the server, telemetry. That
 page, `docs/framework/README.md` and `docs/HOSTING.md` are updated when each part is built.
+
+### Measuring bandwidth: the crowd test
+
+A change to what views or syncs carry (what is sent, how often, how it is packed) quotes the
+numbers of the crowd test, before and after, in its commit or pull request:
+`cargo test -p romevi-server --lib app::tests::crowd -- --nocapture`. It is deterministic: the
+server's own world and viewers on a clock the test turns, the games' own delta code, everyone
+within 120 m of everyone (every view lists every other player), 10 s measured after 1 s. It
+prints the view bytes a player is sent a second (datagram headers included), the sync bytes a
+player sends, and the view fill: players listed, bytes and datagrams per view. Crowds: everyone
+moving (a quarter running), half standing exactly still, half standing with a wobble (0.5 mm,
+0.01 degree); "held" is whether still players are held back (`world/motion/idle.rs`). The
+real-time load test (`app/tests/streets_load.rs`) measures the server's time and the streets on
+top; quote it for changes to what a sync costs the server.
+
+The numbers when still players were first held back (2026-12-17):
+
+| Players | Crowd | Held | Out B/s/player | In B/s/player | Listed/view | B/view | Datagrams/view |
+| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 8 | moving | no / yes | 3,925 / 3,925 | 1,015 | 7 | 196 / 196 | 1.00 / 1.00 |
+| 8 | half still | no / yes | 2,549 / 2,549 | 818 | 7 | 127 / 127 | 1.00 / 1.00 |
+| 8 | half wobbling | no / yes | 3,492 / 2,818 | 953 | 7 | 175 / 141 | 1.00 / 1.00 |
+| 32 | moving | no / yes | 14,347 / 14,347 | 1,014 | 31 | 717 / 717 | 1.00 / 1.00 |
+| 32 | half still | no / yes | 8,262 / 8,262 | 818 | 31 | 413 / 413 | 1.00 / 1.00 |
+| 32 | half wobbling | no / yes | 12,456 / 9,505 | 953 | 31 | 623 / 475 | 1.00 / 1.00 |
+| 64 | moving | no / yes | 28,407 / 28,407 | 1,014 | 63 | 1,420 / 1,420 | 2.00 / 2.00 |
+| 64 | half still | no / yes | 15,884 / 15,884 | 818 | 63 | 794 / 794 | 1.00 / 1.00 |
+| 64 | half wobbling | no / yes | 24,551 / 18,471 | 953 | 63 | 1,228 / 924 | 2.00 / 1.30 |
+
+A player at rest to the bit already cost two bytes a view; holding back takes a wobbling still
+player from about 15 bytes a view to about 6 on average, refreshes included (a fifth to a
+quarter less in these crowds). A moving player costs about 22 bytes a view to each viewer, so a
+view of 63 moving players outgrows one datagram.
 
 All of this lives in ROME VI's own code (the server and `romevi-client.dll`), not in
 resources: it runs every frame and must be the same on every server. Resources set rules on

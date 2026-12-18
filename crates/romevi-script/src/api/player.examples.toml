@@ -78,6 +78,15 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:method/Player:GetPing"]]
+title = "Tell a player their ping"
+lua = '''
+Command.Register('ping', function(player)
+    if not player then return end
+    print(player.Name, 'ping:', player:GetPing(), 'ms')
+end)
+'''
+
 [["ref:method/Player:GetIdentifiers"]]
 title = "Print the identifiers of every player who joins"
 lua = '''
@@ -329,6 +338,44 @@ Command.Register('burn', function(player)
 end)
 '''
 
+[["ref:method/Player:SetGameSystem"]]
+title = "No phone and no weapon wheel until the player spawns"
+lua = '''
+Player.OnJoining(function(player)
+    player:SetGameSystem('phone', false)
+    player:SetGameSystem('weapon_wheel', false)
+end)
+
+Player.OnSpawned(function(player)
+    player:SetGameSystem('phone', nil)
+    player:SetGameSystem('weapon_wheel', nil)
+end)
+'''
+
+[["ref:method/Player:IsGameSystemEnabled"]]
+title = "Tell a player whether their phone is on"
+lua = '''
+Command.Register('phone', function(player)
+    if not player then return end
+    if player:IsGameSystemEnabled('phone') then
+        print(player.Name .. ' can use the phone')
+    else
+        print(player.Name .. ' has no phone')
+    end
+end)
+'''
+
+[["ref:method/Player:GetGameSystems"]]
+title = "Print every game system that is off for a player"
+lua = '''
+Command.Register('systems', function(player)
+    if not player then return end
+    for name, enabled in pairs(player:GetGameSystems()) do
+        if not enabled then print(name .. ' is off') end
+    end
+end)
+'''
+
 [["ref:hook/Player.OnLeft"]]
 title = "Print who left and why"
 lua = '''
@@ -538,5 +585,81 @@ Player.OnMoneyChanging(function(player, change)
         print('Refused a gain of', change.new - change.old, 'for', player.Name)
         return false
     end
+end)
+'''
+
+[["ref:method/Player:SetLook"]]
+title = "Make every joining player the same street person"
+lua = '''
+-- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.
+local PERSON = { model = 0xF696E2E66386F821,
+    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }
+
+Player.OnJoining(function(player)
+    if player:GetLook() then return end
+    player:SetLook(PERSON):Then(function(result)
+        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)
+    end, function(why)
+        print('no look for', player.Name, why)
+    end)
+end)
+'''
+
+[["ref:method/Player:GetLook"]]
+title = "Say who has a look of their own"
+lua = '''
+Command.Register('looks', function()
+    for _, player in ipairs(Player.All()) do
+        local look = player:GetLook()
+        if look then
+            print(player.Name, 'model', string.format('%016X', look.model), #look.pieces, 'pieces')
+        else
+            print(player.Name, 'is the game\'s own character')
+        end
+    end
+end)
+'''
+
+[["ref:method/Player:ClearLook"]]
+title = "A command that puts a player back to the game's own character"
+lua = '''
+Command.Register('plainlook', function(_, args)
+    local player = Player.Get(tonumber(args[1] or '') or 0)
+    if not player then return 'no such player' end
+    player:ClearLook():Then(function()
+        print(player.Name, 'is the game\'s own character again')
+    end)
+end)
+'''
+
+[["ref:method/Player:PreviewLook"]]
+title = "Show a player a person beside them for ten seconds"
+lua = '''
+local PERSON = { model = 0xF696E2E66386F821,
+    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }
+
+Command.Register('preview', function(player)
+    local at = player and player:GetPosition()
+    if not at then return end
+    player:PreviewLook(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)
+    Thread.Wait(10000)
+    player:PreviewLook(nil)
+end)
+'''
+
+[["ref:method/Player:SetSpawnHold"]]
+title = "Hold a new player's spawn for a welcome screen of your own"
+lua = '''
+-- Whatever spawns players waits until the player pressed OK in the page.
+Player.OnJoining(function(player)
+    player:SetSpawnHold(true)
+    Nui.Send(player, { action = 'welcome' })
+    Nui.SetFocus(player, true, true)
+end)
+
+Nui.OnCallback('ok', function(player)
+    Nui.SetFocus(player, false, false)
+    player:SetSpawnHold(false)
+    return true
 end)
 '''

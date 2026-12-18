@@ -3,7 +3,12 @@
 
 //! One QUIC connection and its streams: the [`Link`] they share, the seats' connections
 //! ([`Links`]), and the first line of a stream that names its conversation.
-use crate::{app::Hub, identity::token::key_matches, net::control::unspelled};
+use crate::{
+    app::Hub,
+    identity::token::key_matches,
+    net::control::unspelled,
+    net::traffic::{Lane, Metered},
+};
 use romevi_link::Stream;
 use romevi_quic::Close;
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
@@ -38,6 +43,8 @@ pub(crate) struct Link {
     pub(crate) control: AtomicBool,
     /// A files stream is open on it (one at a time).
     pub(crate) files: AtomicBool,
+    /// Whether its asset files stream (`FILES <version> assets`) is open.
+    pub(crate) asset_files: AtomicBool,
 }
 
 impl Link {
@@ -47,6 +54,7 @@ impl Link {
             seat: Mutex::new(None),
             control: AtomicBool::new(false),
             files: AtomicBool::new(false),
+            asset_files: AtomicBool::new(false),
         }
     }
 
@@ -111,9 +119,16 @@ pub(crate) fn serve_connection(shared: &Arc<Hub>, quic: romevi_quic::Connection)
         let started = thread::Builder::new()
             .name("romevi-stream".into())
             .spawn(move || {
-                let served = Wire::over(Stream::from(stream))
+                // Its bytes are counted on the lane its first line names.
+                let metered = Metered::new(Stream::from(stream), Arc::clone(&slot.0.traffic));
+                let lane = metered.lane();
+                let served = Wire::over(metered)
                     .map_err(Error::from)
-                    .and_then(|wire| slot.0.serve_wire(wire, &link));
+                    .and_then(|mut wire| {
+                        let hello = wire.read()?;
+                        lane.set(Lane::of_hello(&hello));
+                        slot.0.serve_stream(wire, &hello, &link)
+                    });
                 if let Err(error) = served
                     && !ordinary_end(&error)
                 {
@@ -196,7 +211,31 @@ impl Hub {
             .copied()
     }
 
-    /// A stream: its first line, then the conversation it names.
+    /// How long a round trip to `player`'s game takes, as the QUIC connection that holds their
+    /// seat estimates it from its own acknowledgements; none when no connection holds it (they
+    /// left, their game dropped and has not resumed, or a test's in-memory streams). Reading it
+    /// sends nothing. The world's lock is let go before the links' is taken.
+    pub(crate) fn player_round_trip(&self, player: PlayerId) -> Option<std::time::Duration> {
+        let connection = self.world(|world| {
+            world
+                .seats
+                .get(&player)
+                .filter(|seat| seat.left.is_none())
+                .map(|seat| seat.connection)
+        })?;
+        let quic = self
+            .links
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .by_number
+            .get(&connection)
+            .cloned()?;
+        quic.rtt()
+    }
+
+    /// A stream: its first line, then the conversation it names (the tests' way in; a QUIC
+    /// stream reads its first line in [`serve_connection`], to count its bytes on its lane).
+    #[cfg(test)]
     pub(crate) fn serve_wire<S: Duplex>(
         &self,
         mut wire: Wire<S>,
@@ -221,6 +260,7 @@ impl Hub {
             Some("LAUNCHER") => self.serve_launcher(wire, hello),
             Some("LISTEN") => self.serve_listen(wire, hello, link),
             Some("FILES") => self.serve_files(wire, hello, link),
+            Some("ASSETFILES") => self.serve_asset_files(wire, hello),
             Some("INSPECT") => {
                 let answer = self.authenticate(hello).and_then(|()| self.state(None));
                 match answer {

@@ -14,7 +14,8 @@ server sends the page messages, and answers what the page calls.
 
 For a prompt in the world, a plain list of items, a yes-or-no question or a notice, the game's
 own UI may be all you need, with no page: see
-[Interactions, menus and notices](interactions-and-menus.md).
+[Interactions, menus and notices](interactions-and-menus.md). To draw a page on a sign or a
+screen in the world instead, see [Pages in the world](world-pages.md).
 
 ## The manifest
 
@@ -93,6 +94,7 @@ casing:
 | [`Nui.resource`](ref:page/resource) | The name of the resource whose page this is. |
 | [`Nui.call(name, data?)`](ref:page/call) | Calls the resource's callback `name` with `data`; returns a promise of the answer, already parsed. |
 | [`Nui.onMessage(fn)`](ref:page/onMessage) | `fn(data)` gets each message the resource sends, already parsed. Every handler given gets every message, in the order they were sent. |
+| [`Nui.dui`](ref:page/dui) | `null` here; in a page drawn into the world, the number of its DUI (see [Pages in the world](world-pages.md)). |
 
 ```js
 Nui.onMessage((data) => {

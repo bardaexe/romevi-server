@@ -12,12 +12,12 @@ use romevi_session::{
 use std::collections::BTreeMap;
 
 impl Host {
-    /// Whether `resource` is running with a page; says so on the console when it is not.
+    /// Whether `resource` is running with a page over the screen; says so on the console when it
+    /// is not.
     pub(super) fn has_page(&self, resource: &str, what: &str) -> bool {
-        let has = self
-            .bundles
-            .iter()
-            .any(|b| b.info.name == resource && b.ui.is_some());
+        let has = self.bundles.iter().any(|b| {
+            b.info.name == resource && b.ui.as_ref().is_some_and(|ui| ui.index.page.is_some())
+        });
         if !has {
             warn!(
                 "nui",

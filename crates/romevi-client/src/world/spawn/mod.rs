@@ -12,10 +12,12 @@
 //! The server's world settings (the order `world`, [`romevi_session::shared_world`]) are carried
 //! out here too, every frame: its clock and weather, how full the streets are (the owner's
 //! `population_crowd` and `population_traffic`, which replace the player's own density setting
-//! on a server), and no police (the server keeps no wanted level).
+//! on a server), and the wanted level as the server's `police` switch says (off by default: the
+//! server keeps no wanted level).
 
 mod environment;
 mod orders;
+mod police;
 mod tick;
 
 #[cfg(test)]

@@ -13,40 +13,65 @@ use romevi_session::entity::Report;
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
 
+pub(crate) mod animations;
 pub(crate) mod indoors;
+pub(crate) mod interiors;
+pub(crate) mod look;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
+pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod registry;
 pub(crate) mod spawn;
 pub(crate) mod streets;
+pub(crate) mod systems;
 pub(crate) mod vehicles;
 
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
-pub(crate) use spawn::{environment, tick};
+pub(crate) use spawn::environment;
+
+/// Once a frame: the server's orders for the local player ([`spawn::tick`]), then the player's
+/// look and the preview person ([`look::tick`]).
+///
+/// # Safety
+/// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
+pub(crate) unsafe fn tick(image: &romevi_game::image::Image, in_world: bool) {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { spawn::tick(image, in_world) };
+    // SAFETY: as above; `game` is dropped before this returns.
+    let game = unsafe { crate::game::Game::new(image) };
+    look::tick(&game, in_world);
+}
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
 /// fight's and the blasts' among them: `crate::combat`).
 pub(crate) fn orders(received: &[Order]) {
     spawn::orders(received);
+    look::orders(received);
+    others::look::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
     peds::orders(received);
     objects::orders(received);
     streets::orders(received);
     crate::combat::blasts::orders(received);
+    phone::orders(received);
+    animations::orders(received);
+    interiors::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
-/// pickups, street population, and what the player did with the game's UI for resources
-/// (`crate::gameui`).
+/// pickups, street population, what the player did with the game's UI for resources
+/// (`crate::gameui`), with the phone ([`phone`]), and the answers to look orders.
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
     asked.extend(objects::requests());
     asked.extend(streets::requests());
     asked.extend(crate::gameui::requests());
+    asked.extend(phone::requests());
+    asked.extend(look::requests());
     asked
 }
 
@@ -62,6 +87,9 @@ pub(crate) fn reports() -> Vec<Report> {
 /// forgotten, the fight's, the game's UI's and the blasts' among it, in this order.
 pub(crate) fn clear() {
     spawn::clear();
+    look::clear();
+    others::look::clear();
+    crate::game::dress::clear();
     crate::combat::fight::clear();
     vehicles::clear();
     peds::clear();
@@ -72,6 +100,10 @@ pub(crate) fn clear() {
     crate::platform::shared_world::clear();
     crate::platform::features::clear();
     places::clear();
+    systems::clear();
+    phone::clear();
+    animations::clear();
+    interiors::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

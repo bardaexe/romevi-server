@@ -7,6 +7,7 @@
 //! connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS authenticates
 //! every datagram and QUIC stops replays, so only the sequence is checked here.
 use crate::app::{Arrival, Hub, Requester};
+use crate::net::traffic::Lane;
 use romevi_session::{
     Error,
     datagram::{self, Answer, voice},
@@ -92,9 +93,11 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                     connection: number,
                 };
                 if voice::is_voice(&bytes) {
+                    shared.traffic.received(Lane::Voice, bytes.len());
                     shared.hand_on_voice(&member, &bytes, Instant::now());
                     continue;
                 }
+                shared.traffic.received(Lane::Players, bytes.len());
                 if shared
                     .answer_datagram(&member, &bytes, Instant::now(), &mut answer)
                     .is_err()
@@ -105,6 +108,8 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                     if connection.send_datagram(part).is_err() {
                         break;
                     }
+                    // The view's bytes are counted where it is made; here its datagram's header.
+                    shared.traffic.sent(Lane::Players, datagram::HEADER);
                 }
             }
         })?;
@@ -131,7 +136,9 @@ impl Hub {
         };
         for (quic, frame) in sends {
             // A listener whose connection cannot take it loses this frame alone.
-            let _ = quic.send_datagram(&frame);
+            if quic.send_datagram(&frame).is_ok() {
+                self.traffic.sent(Lane::Voice, frame.len());
+            }
         }
     }
 

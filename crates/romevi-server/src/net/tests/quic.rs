@@ -271,6 +271,15 @@ fn a_stopping_server_closes_every_game_with_code_6() {
 }
 
 #[test]
+fn a_seated_game_has_a_round_trip_and_a_player_who_is_not_here_has_none() {
+    let server = serve(2);
+    let game = enter(&server, "player", 0.0);
+    assert!(server.shared.player_round_trip(game.player_id).is_some());
+    let nobody = PlayerId::new(game.player_id.get() + 1000);
+    assert_eq!(server.shared.player_round_trip(nobody), None);
+}
+
+#[test]
 fn a_dropped_game_takes_its_seat_back_and_a_moved_one_keeps_it() {
     let server = serve(4);
     let mut game = enter(&server, "player", 0.0);

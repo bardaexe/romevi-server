@@ -3,6 +3,9 @@ to_host.file	{"t":"file","id":7,"size":3}
 to_host.file.2	{"t":"file","id":8,"size":null}
 to_host.unload	{"t":"unload","resource":"hud"}
 to_host.message	{"t":"message","resource":"hud","data":{"action":"open"}}
+to_host.message.2	{"t":"message","resource":"hud","data":{"clock":"12:00"},"view":2}
+to_host.view	{"t":"view","view":2,"resource":"hud","page":"ui/screen.html","width":1280,"height":720,"transparent":false,"fps":30,"frame":420}
+to_host.view_close	{"t":"view_close","view":2}
 to_host.focus	{"t":"focus","resource":"hud","focus":true,"cursor":false}
 to_host.reply	{"t":"reply","id":4,"status":200,"body":[1,2]}
 to_host.resize	{"t":"resize","width":1920,"height":1080}
@@ -15,7 +18,9 @@ to_host.quit	{"t":"quit"}
 from_host.alive	{"t":"alive","turned_ms":4200,"phase":"paint"}
 from_host.read	{"t":"read","id":7,"resource":"hud","path":"index.html"}
 from_host.hung	{"t":"hung","resource":"hud"}
+from_host.hung.2	{"t":"hung","resource":"hud","view":2}
 from_host.callback	{"t":"callback","resource":"hud","name":"close","id":9,"body":{"why":"done"}}
+from_host.callback.2	{"t":"callback","resource":"hud","name":"vote","id":10,"body":{"yes":true},"view":2}
 from_host.log	{"t":"log","text":"hud: script error"}
 phases	start spin serve messages write paint read rest
 max_line	2097152

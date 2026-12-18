@@ -14,7 +14,8 @@
 </head>
 <body>
 <script>
-// Every resource's page is a frame over the whole screen. The host calls these.
+// Every resource's page is a frame over the whole screen. The host calls these. A view of its
+// own (a page drawn into the world) is this holder with one frame, its page.
 // A frame may run scripts and keep its storage, and nothing more: no popup, no new window, no
 // leaving for another address at the top, no download.
 // What the server says to a page before the page listens is kept, and given to it, in order,
@@ -111,7 +112,12 @@ window.__nui = (function () {
         try { frame.blur(); } catch (error) {}
       }
     },
-    names: function () { return Object.keys(frames); }
+    names: function () { return Object.keys(frames); },
+    // A page drawn into the world that is not transparent: black behind it, as a screen.
+    opaque: function () {
+      document.documentElement.style.background = '#000';
+      document.body.style.background = '#000';
+    }
   };
 })();
 </script>
