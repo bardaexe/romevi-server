@@ -161,13 +161,14 @@ places' step):
 - **The character** (`body.rs`, every frame): `stamina` off reads
   `_GET_STAMINA_DEPLETION_MULTIPLIER`, sets it to 0 with `_SET_STAMINA_DEPLETION_MULTIPLIER` (the
   value it had is kept) and refills spent stamina with `_RESTORE_PED_STAMINA` (maximum from
-  `_GET_PED_MAX_STAMINA`, value from `_GET_PED_STAMINA`); `focus` off disables both special
-  ability slots (0 and 1) that `IS_SPECIAL_ABILITY_ENABLED` says are on, with
-  `_SPECIAL_ABILITY_SET_DISABLED(ped, slot, true)`. On again, the kept drain and the slots this
-  disabled are given back. Kept per ped: a new ped starts as the game made it. The underscored
+  `_GET_PED_MAX_STAMINA`, value from `_GET_PED_STAMINA`); on again, the kept drain is given
+  back. Focus has no switch: in free roam on a server both special ability slots (0 and 1) that
+  `IS_SPECIAL_ABILITY_ENABLED` says are on are disabled with
+  `_SPECIAL_ABILITY_SET_DISABLED(ped, slot, true)`, every frame (the owner's decision: no
+  player may slow a shared world; the shared clock keeps time at full speed besides). Kept per ped: a new ped starts as the game made it. The underscored
   names are proposed ones; their effect needs checking in the game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
-  cash and the bank, `stamina` off the stamina bar, `focus` off the focus bar. The HUD manager
+  cash and the bank, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at
   `+0x20`, by slot); one rule of each node is an "any of" condition (vtable `+0x61B0E60`) with an
   array of conditions and its 16-bit count at `+0x10`. Hiding writes that count as 0; showing

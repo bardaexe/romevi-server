@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The parts of the game's own HUD that follow a game system: `money_hud` off takes the cash and
-//! the bank off the HUD, `stamina` off the stamina bar, `focus` off the focus bar
-//! ([`romevi_game::hud`]). Checked every [`HUD_EVERY`]: the game may make its HUD again (after a
+//! the bank off the HUD, `stamina` off the stamina bar; the focus bar is always hidden on a
+//! server, where focus is always off ([`romevi_game::hud`]). Checked every [`HUD_EVERY`]: the game may make its HUD again (after a
 //! load), and the check reads a few pointers. An element whose switch was never off is never
 //! touched; each element's outcome is logged when it changes.
 
@@ -39,18 +39,19 @@ impl From<Applied> for Outcome {
     }
 }
 
-/// The game system each element follows, by its setting's name.
-pub(super) fn system(element: Element) -> &'static str {
+/// The game system each element follows, by its setting's name; none for the focus bar,
+/// always hidden.
+pub(super) fn system(element: Element) -> Option<&'static str> {
     match element {
-        Element::Cash | Element::Bank => "money_hud",
-        Element::Stamina => "stamina",
-        Element::Focus => "focus",
+        Element::Cash | Element::Bank => Some("money_hud"),
+        Element::Stamina => Some("stamina"),
+        Element::Focus => None,
     }
 }
 
-/// What `element` should be: hidden while its system is off.
+/// What `element` should be: hidden while its system is off, the focus bar always.
 pub(super) fn wanted(features: &Features, element: Element) -> State {
-    if features.system(system(element)) {
+    if system(element).is_some_and(|name| features.system(name)) {
         State::Shown
     } else {
         State::Hidden
@@ -66,10 +67,18 @@ pub(super) fn due(want: State, last: Option<Outcome>) -> bool {
 /// The log's line for `element`'s outcome.
 pub(super) fn line(element: Element, outcome: Outcome) -> String {
     let name = element.name();
-    let system = system(element);
+    let why = |state: &str| {
+        system(element).map_or_else(
+            || "on a server".to_owned(),
+            |system| format!("{system} {state}"),
+        )
+    };
     match outcome {
-        Outcome::Done(State::Hidden) => format!("systems: hud: {name} hidden ({system} off)"),
-        Outcome::Done(_) => format!("systems: hud: {name} given back to the game ({system} on)"),
+        Outcome::Done(State::Hidden) => format!("systems: hud: {name} hidden ({})", why("off")),
+        Outcome::Done(_) => format!(
+            "systems: hud: {name} given back to the game ({})",
+            why("on")
+        ),
         Outcome::Missing(missing) => format!("systems: hud: {name} not reached yet: {missing}"),
         Outcome::Unexpected(count) => format!(
             "systems: hud: {name} left alone: its condition count is {count}, neither the game's \

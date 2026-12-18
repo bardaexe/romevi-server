@@ -222,10 +222,6 @@ Settings {
             "on",
         ),
         (
-            "focus",
-            "on",
-        ),
-        (
             "money_start_cash",
             "0",
         ),

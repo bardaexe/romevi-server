@@ -165,21 +165,23 @@ fn a_law_change_is_logged_once_and_the_proposed_names_are_noted_first() {
 fn each_hud_element_follows_its_own_system() {
     use super::hud::{self, Outcome};
     use romevi_game::hud::{Element, Missing, State};
-    // The defaults show everything.
-    for element in Element::ALL {
+    // The defaults show everything but the focus bar, which no switch shows.
+    for element in [Element::Cash, Element::Bank, Element::Stamina] {
         assert_eq!(hud::wanted(&features(&[]), element), State::Shown);
-        assert!(
-            SYSTEMS
-                .iter()
-                .any(|(known, _)| *known == hud::system(element))
-        );
+        let system = hud::system(element).unwrap();
+        assert!(SYSTEMS.iter().any(|(known, _)| *known == system));
     }
+    assert_eq!(hud::system(Element::Focus), None);
+    assert_eq!(hud::wanted(&features(&[]), Element::Focus), State::Hidden);
+    // Focus is no game system: no switch can name it.
+    assert!(!SYSTEMS.iter().any(|(known, _)| *known == "focus"));
     let off = features(&[("money_hud", false)]);
     assert_eq!(hud::wanted(&off, Element::Cash), State::Hidden);
     assert_eq!(hud::wanted(&off, Element::Bank), State::Hidden);
     assert_eq!(hud::wanted(&off, Element::Stamina), State::Shown);
-    let off = features(&[("stamina", false), ("focus", false)]);
+    let off = features(&[("stamina", false), ("focus", true)]);
     assert_eq!(hud::wanted(&off, Element::Stamina), State::Hidden);
+    // A server that names focus anyway does not bring the bar back.
     assert_eq!(hud::wanted(&off, Element::Focus), State::Hidden);
     assert_eq!(hud::wanted(&off, Element::Cash), State::Shown);
     // Never touched and to be shown: not even read. Hidden once: checked from then on.
@@ -191,8 +193,12 @@ fn each_hud_element_follows_its_own_system() {
         "systems: hud: cash hidden (money_hud off)"
     );
     assert_eq!(
-        hud::line(Element::Focus, Outcome::Done(State::Shown)),
-        "systems: hud: focus bar given back to the game (focus on)"
+        hud::line(Element::Focus, Outcome::Done(State::Hidden)),
+        "systems: hud: focus bar hidden (on a server)"
+    );
+    assert_eq!(
+        hud::line(Element::Stamina, Outcome::Done(State::Shown)),
+        "systems: hud: stamina bar given back to the game (stamina on)"
     );
     assert!(
         hud::line(Element::Bank, Outcome::Missing(Missing::Manager))
@@ -223,7 +229,7 @@ fn what_was_changed_is_kept_per_character() {
         ped: ped.clone(),
         drain: Some(1.0),
         disabled: [true, false],
-        logged: Some((false, false)),
+        logged: Some(false),
     };
     // The same character keeps what was changed on it.
     assert_eq!(body::record_for(Some(kept.clone()), &ped), kept);
@@ -234,8 +240,8 @@ fn what_was_changed_is_kept_per_character() {
     assert_eq!(fresh.disabled, [false; body::ABILITY_SLOTS.len()]);
     assert_eq!(body::record_for(None, &ped).ped, ped);
     assert_eq!(
-        body::line(false, true),
-        "systems: stamina unlimited, its bar hidden; focus the game's own"
+        body::line(false),
+        "systems: stamina unlimited, its bar hidden; focus off on a server, its bar hidden"
     );
     assert_eq!(body::NO_DRAIN, 0.0);
 }

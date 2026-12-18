@@ -83,7 +83,6 @@ end)
 | `robberies` | The game's own robberies. Not yet active. |
 | `money_hud` | The cash and the bank leave the HUD. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
-| `focus` | Focus (the special ability) cannot be used; its bar leaves the HUD. |
 
 **Kinds of place:** `gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
 `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`,

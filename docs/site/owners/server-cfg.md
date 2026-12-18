@@ -279,7 +279,6 @@ your switch for that player.
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
 | [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
-| [`set focus on\|off`](ref:setting/focus) | Focus (the player's special ability) cannot be used, and its bar leaves the HUD | on | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
@@ -291,11 +290,15 @@ set stunt_jumps off
 A change on the console reaches every game within a few seconds. Each game writes what it did to
 its log (`framework.log`) in `systems:` lines, such as
 `systems: keys disabled: phone, character_wheel; keys left to the game: phone_camera, weapon_wheel, emote_wheel`,
-`systems: stamina unlimited, its bar hidden; focus the game's own` or
+`systems: stamina unlimited, its bar hidden; focus off on a server, its bar hidden` or
 `systems: hud: cash hidden (money_hud off)`.
 
-**The HUD.** `money_hud`, `stamina` and `focus` off take their part off the game's own HUD in
-each player's game, within a second of the change and again whenever the game makes its HUD
+**Focus is always off.** Focus, the ability that slows the world around a player, never works
+on a server: in a shared world no player may slow time for the others. There is no switch for
+it, and a resource cannot give it to a player. Its bar never shows.
+
+**The HUD.** `money_hud` and `stamina` off take their part off the game's own HUD in each
+player's game, within a second of the change and again whenever the game makes its HUD
 anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
 and says so in its log (`systems: hud: bank not reached yet: ...`).

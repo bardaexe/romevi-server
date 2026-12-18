@@ -114,8 +114,6 @@ set robberies off
 set money_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
-# Off: no focus (the player's special ability), and its bar leaves the HUD.
-set focus on
 
 # --- Money ------------------------------------------------------------------------------
 

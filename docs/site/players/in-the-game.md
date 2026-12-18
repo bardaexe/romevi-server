@@ -86,8 +86,10 @@ then does nothing. A server can also take the icons of cash machines, shops, pro
 jumps, collectibles and photo ops off your map. The story's character wheel is off on most
 servers, and the game's wanted level and police are off unless the server turns them on.
 
-A server may also give you stamina that never runs out, turn focus off, or show money its own
-way: the stamina bar, the focus bar or the cash and bank then leave your HUD.
+A server may also give you stamina that never runs out, or show money its own way: the stamina
+bar or the cash and bank then leave your HUD. Focus, which slows the world around you, is off on
+every server, since in a shared world no player may slow time for the others; its bar never
+shows.
 
 ## When a server moves you far
 
