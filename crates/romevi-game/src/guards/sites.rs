@@ -324,8 +324,8 @@ fn later_objects(base: usize) -> Vec<Site> {
     ]
 }
 
-/// What natives reach: a driver's animation, the handbrake, the steer bias, a blip, a
-/// person's model flags.
+/// What natives reach: a driver's animation, the handbrake, the steer bias, a blip; a frame's
+/// buffer flip; a person's model flags.
 fn later_natives(base: usize) -> Vec<Site> {
     use vehicle::*;
     use world::*;
@@ -363,6 +363,18 @@ fn later_natives(base: usize) -> Vec<Site> {
             nothing(&BLIP_BYTES, after(BLIP_AT, &BLIP_BYTES)),
         ),
         Site::new(
+            "frame flip",
+            base + FLIP_AT,
+            &FLIP_BYTES,
+            flip(
+                base + FLIP_CALL_AT,
+                base + FLIP_CALL_AT + FLIP_CALL.len(),
+                base + STOP_AT,
+            ),
+        )
+        .needs(base, STOP_AT, &STOP_BYTES)
+        .needs(base, FLIP_CALL_AT, &FLIP_CALL),
+        Site::new(
             "missing model info",
             base + MODEL_FLAGS_AT,
             &MODEL_FLAGS_BYTES,
@@ -397,8 +409,8 @@ mod tests {
     #[test]
     fn every_guard_has_room_for_its_jump_and_a_name_of_its_own() {
         let sites = all();
-        // 31 of FasterMP's 32: the seat walk is ROME VI's repair's.
-        assert_eq!(sites.len(), 31);
+        // 32 of FasterMP's 33: the seat walk is ROME VI's repair's.
+        assert_eq!(sites.len(), 32);
         let mut names: Vec<&str> = sites.iter().map(|site| site.name).collect();
         names.sort_unstable();
         names.dedup();
@@ -433,6 +445,6 @@ mod tests {
         let helpers = Helpers { sleep: 1, locks: 0 };
         let names: Vec<&str> = later(BASE, &helpers).iter().map(|site| site.name).collect();
         assert!(!names.contains(&"contacts given back"));
-        assert_eq!(names.len(), 10);
+        assert_eq!(names.len(), 11);
     }
 }

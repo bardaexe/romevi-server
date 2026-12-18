@@ -1980,6 +1980,32 @@ src/guards/world.rs: 0x75
 src/guards/world.rs: 0x31
 src/guards/world.rs: 0xC0
 src/guards/world.rs: 0xC3
+src/guards/world.rs: 0x9B2AF4
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x4E
+src/guards/world.rs: 0x18
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xC9
+src/guards/world.rs: 0x74
+src/guards/world.rs: 0x0A
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x01
+src/guards/world.rs: 0xBA
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0x10
+src/guards/world.rs: 0x21B9C40
+src/guards/world.rs: 0x0F
+src/guards/world.rs: 0x0B
+src/guards/world.rs: 0x74
+src/guards/world.rs: 0x49
+src/guards/world.rs: 0xB8
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x39
+src/guards/world.rs: 0x00
+src/guards/world.rs: 0x74
 src/guards/world.rs: const LINK_AT: usize = 0x81_2884
 src/guards/world.rs: const LINK_GONE: usize = 0x81_299C
 src/guards/world.rs: const MODEL_FLAGS_AT: usize = 0x62_568F
@@ -1996,6 +2022,10 @@ src/guards/world.rs: const HELD_AT: usize = 0x518_D310
 src/guards/world.rs: const LIST_AT: usize = 0x519_FF3C
 src/guards/world.rs: const LIST_EMPTY: usize = 0x51A_0168
 src/guards/world.rs: const BLIP_AT: usize = 0x548_F2D0
+src/guards/world.rs: const FLIP_AT: usize = 0x9B_2AF4
+src/guards/world.rs: const FLIP_CALL_AT: usize = FLIP_AT + FLIP_BYTES.len()
+src/guards/world.rs: const STOP_AT: usize = 0x21B_9C40
+src/guards/world.rs: const FLIP_LOAD_LEN: usize = 12
 src/hooks/decode.rs: const NONE: Entity = Entity { address: 0, kind: None, }
 src/hooks/handlers.rs: 0x28
 src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }
