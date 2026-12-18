@@ -16,13 +16,31 @@ keeps, and orders every game concerned to show it. **A game never names an amoun
 
 - The server checks the hit against where the target was **when the shooter saw it**, looking
   back at most [`hit_rewind_ms`](ref:setting/hit_rewind_ms) (200 ms by default, at most 1000). A
-  shooter on a slow connection is not punished for it, within that limit.
+  shooter on a slow connection is not punished for it, within that limit. The shooter's game
+  names the moment it drew that target at: about 100 ms back, up to 250 ms for a target whose
+  own connection is poor (see [Players](players.md)), so a server whose players often have poor
+  lines may raise `hit_rewind_ms` to 300.
 - It checks that the hit point was near the target then, that the shot's ray passed near it and
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.
 - Walls are not checked. These are sanity checks, not anti-cheat.
 
 At zero health the player is dead until a resource spawns them again.
+
+## What players see of a hit
+
+When the server lowers a player's health, the player's game shows it as a hit the game plays
+itself: the flinch, the stagger and the reaction of that weapon on that part of the body, and at
+zero health the game's own death. The other games show the same hit on that player's copy. The
+health afterwards is always exactly the server's: the game's own sums (armour, a head shot's
+multiplier) never change it, and a hit the server says the player survives never kills them in
+their game. A health a resource sets with `player:SetHealth` is set as it is, with no hit shown.
+
+Other players' copies also show what each player does, from what their own game reports: the
+weapon in hand, their shots (drawn only: a copy's shot hurts no one, and every hit is the
+server's), punches and melee swings, jumps, climbs and vaults, reloads, crouching, and falling to
+the ground. Nothing of this is sent as an amount or decided by a game: the server is still the
+referee of every hit.
 
 ## The weapon table
 
@@ -72,6 +90,35 @@ stops: the weapon's damage to the table, friendly fire on, its teams and safe zo
 
 A player's health can also be set directly with [`player:SetHealth(health)`](ref:method/Player:SetHealth)
 (see [Players](players.md#health)).
+
+## Your own weapons
+
+[`Weapon.Define`](ref:function/Weapon.Define) makes a weapon of your own from one of the game's:
+the game holds and fires the base weapon (its model, its place in the weapon wheel, its sounds),
+and the referee takes your weapon's values for the player you give it to.
+
+```lua
+local heavy = Weapon.Define('heavy_service_pistol', {
+    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+    label = 'Heavy service pistol',
+    damage = 40,     -- points of a 100-point bar; left out: the base weapon's
+    range = 60,      -- metres; a hit farther away is refused
+    headshot = 2.5,  -- a hit on the head takes damage x 2.5
+})
+
+Command.Register('heavy', function(player)
+    if player then player:GiveWeapon(heavy) end
+end)
+```
+
+- [`player:GiveWeapon`](ref:method/Player:GiveWeapon) takes the `Weapon` (or its name);
+  [`player:GetWeapon`](ref:method/Player:GetWeapon) gives it back.
+- [`weapon:SetDamage`](ref:method/Weapon:SetDamage), [`SetRange`](ref:method/Weapon:SetRange) and
+  [`SetHeadshot`](ref:method/Weapon:SetHeadshot) change it for everyone who holds it.
+- Only players' shots take a defined weapon's values; peds fire the game's weapons.
+- `clip`, `fireRate` and `recoil` are refused for now: this version of the game has no verified way
+  to apply them.
+- Definitions and who holds them go when the resource stops.
 
 ## Damage and deaths
 

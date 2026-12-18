@@ -3,12 +3,12 @@
 
 //! The values a `set <name> <value>` line may give, and how each is checked.
 //!
-//! A few names are the reader's own, kept in [`Settings`] (voice, weather, the license key, the
-//! log's level); some are old names that are skipped with a note or refused with a pointer to
+//! A few names are the reader's own, kept in [`Settings`] (voice, weather, the license key,
+//! development mode, the log's level); some are old names that are skipped with a note or refused with a pointer to
 //! the starter file (`retired`); the settings the registry lists as variables are checked
 //! against what they take; every other name is a variable that resources read. Values are never
 //! written to the log: one may be a key or a password.
-use super::{Registry, Settings, retired};
+use super::{Registry, Settings, When, retired};
 use anyhow::{Context, bail};
 
 /// The most variables (shared-world settings included) server.cfg may set.
@@ -62,13 +62,18 @@ impl Settings {
                 }
                 self.license_key = Some(value.to_owned());
             }
+            "development_mode" => {
+                self.development = switch(value).context("development_mode must be on or off")?;
+            }
             "verbosity" => {
                 let level = crate::log::Level::parse(value)
                     .context("verbosity is error, warn, info, debug or trace")?;
                 crate::log::set_level(level);
             }
             _ => match registry.setting(key) {
-                Some(setting) if setting.variable => {
+                // A variable, or a setting read at start from the variables (the built-in
+                // resources' `character_creator`): checked, then kept with the variables.
+                Some(setting) if setting.variable || setting.when == When::Start => {
                     setting.check(value)?;
                     put_variable(&mut self.convars, key, value.trim());
                 }

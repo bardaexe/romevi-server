@@ -175,3 +175,103 @@ fn the_check_line_says_what_was_read() {
          told: nothing; newest sample of its player unknown; making 1"
     );
 }
+
+#[test]
+fn a_stand_in_holds_the_phone_its_player_holds() {
+    use super::phone::{MIN_CHANGE, Step, step, wanted};
+    use romevi_session::{Action, Gait, Transform, action, phone};
+    let on_foot = |flags: u16| {
+        Transform::new([0.0; 3], 0.0)
+            .unwrap()
+            .with_action(Action {
+                velocity: [0.0; 3],
+                gait: Gait::Still,
+                flags,
+            })
+            .unwrap()
+    };
+    let home = action::phone_bits(phone::HOME);
+    assert_eq!(wanted(&on_foot(home), false), Some(phone::HOME));
+    assert_eq!(wanted(&on_foot(home), true), None, "not while seated");
+    assert_eq!(wanted(&on_foot(home | action::DEAD), false), None);
+    assert_eq!(wanted(&on_foot(0), false), None);
+    let later = Some(MIN_CHANGE);
+    assert_eq!(
+        step(None, Some(phone::HOME), later),
+        Step::Create(phone::HOME)
+    );
+    assert_eq!(
+        step(None, Some(phone::HOME), None),
+        Step::Create(phone::HOME)
+    );
+    assert_eq!(
+        step(Some(phone::HOME), Some(phone::CAMERA), later),
+        Step::Put(phone::CAMERA)
+    );
+    assert_eq!(step(Some(phone::HOME), None, later), Step::Destroy);
+    // Nothing to take out for a closing phone; nothing changes faster than the limit.
+    assert_eq!(step(None, Some(phone::CLOSING), later), Step::Nothing);
+    assert_eq!(
+        step(Some(phone::HOME), None, Some(MIN_CHANGE / 2)),
+        Step::Nothing
+    );
+    assert_eq!(
+        step(Some(phone::HOME), Some(phone::HOME), later),
+        Step::Nothing
+    );
+}
+
+#[test]
+fn other_players_looks_are_kept_by_player_and_an_empty_entry_removes_one() {
+    use super::look::read;
+    use romevi_session::Order;
+    use romevi_session::order::Looks;
+    let (body, head) = (0xF696_E2E6_6386_F821, 0xE90B_86E6);
+    let mut table = BTreeMap::new();
+    read(
+        &mut table,
+        &[Order::Looks(Looks {
+            looks: vec![(1, body, vec![head]), (2, body, vec![head, 7])],
+        })],
+    );
+    assert_eq!(table.len(), 2);
+    read(
+        &mut table,
+        &[Order::Looks(Looks {
+            looks: vec![(1, 0, vec![]), (2, body, vec![])],
+        })],
+    );
+    assert!(
+        table.is_empty(),
+        "model 0 or no pieces: the model's own look"
+    );
+}
+
+#[test]
+fn a_stand_in_is_dressed_after_its_model_and_made_again_when_its_look_goes() {
+    use super::look::{Dressing, dressing};
+    let (body, other) = (0xF696_E2E6_6386_F821, 0x1234);
+    let (ped, remade) = (5, 6);
+    let look = (body, vec![1, 2]);
+    // The stand-in still has another model: it follows the model first.
+    assert_eq!(dressing(ped, other, &None, Some(&look)), Dressing::Keep);
+    assert_eq!(
+        dressing(ped, body, &None, Some(&look)),
+        Dressing::Dress(vec![1, 2])
+    );
+    let worn = Some((ped, vec![1, 2]));
+    assert_eq!(dressing(ped, body, &worn, Some(&look)), Dressing::Keep);
+    // Made again (another ped), or its look changed: dressed again.
+    assert_eq!(
+        dressing(remade, body, &worn, Some(&look)),
+        Dressing::Dress(vec![1, 2])
+    );
+    let changed = (body, vec![3]);
+    assert_eq!(
+        dressing(ped, body, &worn, Some(&changed)),
+        Dressing::Dress(vec![3])
+    );
+    // Its player went back to the game's own character.
+    assert_eq!(dressing(ped, body, &worn, None), Dressing::Remake);
+    assert_eq!(dressing(ped, body, &None, None), Dressing::Keep);
+}

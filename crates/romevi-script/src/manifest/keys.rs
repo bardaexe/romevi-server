@@ -70,10 +70,12 @@ pub(super) fn kind(value: &mlua::Value) -> &'static str {
 
 /// One entry of a list, checked: why it cannot be used, if it cannot.
 pub(super) fn check(list: &str, value: &str) -> Result<(), String> {
-    if list == "dependencies" {
-        return check_name(value).map_err(|why| format!("in `dependencies`, {why}"));
+    match list {
+        "dependencies" => check_name(value).map_err(|why| format!("in `dependencies`, {why}")),
+        "replace" => super::streamed::check_replace(value),
+        "maps" => super::streamed::check_map(value),
+        _ => check_path(value).map_err(|why| format!("in `{list}`, {why}")),
     }
-    check_path(value).map_err(|why| format!("in `{list}`, {why}"))
 }
 
 /// A `files` entry as a page's file or pattern (`ui/**/*.png`): looser than a script's path.

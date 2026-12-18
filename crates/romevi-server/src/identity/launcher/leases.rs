@@ -84,6 +84,15 @@ impl Registry {
         })
     }
 
+    /// Whether the lease `token` is live, whoever it was opened for.
+    pub(crate) fn live(&self, token: &str) -> bool {
+        self.0.lock().is_ok_and(|leases| {
+            leases
+                .get(token)
+                .is_some_and(|lease| lease.live(Instant::now()))
+        })
+    }
+
     /// The lease's launcher shows profile prompts.
     pub(crate) fn allow_prompts(&self, token: &str) {
         if let Ok(mut leases) = self.0.lock()

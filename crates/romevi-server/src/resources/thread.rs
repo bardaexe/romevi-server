@@ -80,6 +80,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
             console_ran = true;
         }
         host.ui_maintain(Instant::now());
+        host.look_maintain(Instant::now());
         apply(&server, &mut host);
     }
 }

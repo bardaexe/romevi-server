@@ -1,0 +1,113 @@
+# Examples of the entries assets.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Assets"]]
+title = "Spawn a streamed prop once the player's game has it"
+lua = '''
+Assets.OnReady(function(player)
+    if Assets.Has('garage_shelf') then
+        Object.Create('garage_shelf', player:GetPosition())
+    end
+end)
+'''
+
+[["ref:function/Assets.Has"]]
+title = "Check that a streamed model is there before using it"
+lua = '''
+Command.Register('shelf', function(player)
+    if not player then
+        return
+    end
+    if not Assets.Has('garage_shelf') then
+        print('No running resource streams garage_shelf')
+        return
+    end
+    Object.Create('garage_shelf', player:GetPosition())
+end)
+'''
+
+[["ref:function/Assets.Info"]]
+title = "Print where a streamed file comes from"
+lua = '''
+Command.Register('assetinfo', function(player)
+    local info = Assets.Info('garage_shelf')
+    if info then
+        print(info.resource, info.kind, info.size, info.replace)
+    end
+end)
+'''
+
+[["ref:function/Assets.List"]]
+title = "Print every streamed model"
+lua = '''
+Command.Register('models', function(player)
+    for _, name in ipairs(Assets.List('model')) do
+        print(name)
+    end
+end)
+'''
+
+[["ref:function/Assets.GetState"]]
+title = "Tell a player where their download is"
+lua = '''
+Command.Register('assets', function(player)
+    if not player then
+        return
+    end
+    print(player.Name, Assets.GetState(player))
+end)
+'''
+
+[["ref:function/Assets.IsReady"]]
+title = "Wait with a spawn until the player's game has the assets"
+lua = '''
+Command.Register('garage', function(player)
+    if not player then
+        return
+    end
+    if Assets.IsReady(player) then
+        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+    else
+        print('Still downloading for', player.Name)
+    end
+end)
+'''
+
+[["ref:function/Assets.GetProgress"]]
+title = "Print how far a player's download is"
+lua = '''
+Command.Register('progress', function(player)
+    if not player then
+        return
+    end
+    local progress = Assets.GetProgress(player)
+    print(player.Name, progress.bytes, 'of', progress.total, 'bytes')
+end)
+'''
+
+[["ref:hook/Assets.OnReady"]]
+title = "Greet a player once their game has every asset"
+lua = '''
+Assets.OnReady(function(player)
+    print(player.Name, 'has every streamed asset')
+end)
+'''
+
+[["ref:hook/Assets.OnFailed"]]
+title = "Log why a player's game did not take the assets"
+lua = '''
+Assets.OnFailed(function(player, reason)
+    print(player.Name, 'could not use the assets:', reason)
+end)
+'''

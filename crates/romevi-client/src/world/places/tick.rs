@@ -56,7 +56,7 @@ pub(crate) fn received(before: Option<&Features>, now: Option<&Features>) {
     tracing::info!("{}", describe(now));
 }
 
-/// One line for the log: every switch the server sent.
+/// One line for the log: every switch the server sent, and the game systems that are off.
 pub(super) fn describe(features: &Features) -> String {
     let on_off = |on: bool| if on { "on" } else { "off" };
     let list = |on: bool| {
@@ -72,14 +72,24 @@ pub(super) fn describe(features: &Features) -> String {
             names.join(", ")
         }
     };
+    let systems_off: Vec<&str> = romevi_session::features::SYSTEMS
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| !features.system(name))
+        .collect();
     format!(
-        "the server's features: map_revealed {}, map_idle_entry {}, activities {}, world_events {}; places on: {}; places off: {}",
+        "the server's features: map_revealed {}, map_idle_entry {}, activities {}, world_events {}; places on: {}; places off: {}; systems off: {}",
         on_off(features.map_revealed),
         on_off(features.map_idle_entry),
         on_off(features.activities),
         on_off(features.world_events),
         list(true),
         list(false),
+        if systems_off.is_empty() {
+            "none".to_owned()
+        } else {
+            systems_off.join(", ")
+        },
     )
 }
 
@@ -117,7 +127,7 @@ pub(super) fn entry_line(applied: Applied) -> String {
 }
 
 /// Once a frame, from the features' tick. `free_roam`: the story is ended and the player is in
-/// the server's world.
+/// the server's world. Inside the framework's own scope: its own holds are set here.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
     let Some(features) = crate::platform::features::current() else {
         return;
@@ -132,6 +142,8 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     }
     radar_flag(game, &mut done, features.map_revealed, now);
     fog_of_war(game, &mut done, features.map_revealed);
+    drop(done);
+    super::own::tick(game, &features);
 }
 
 /// The idle entry's byte, every [`CHECK_EVERY`]: changed or put back as the server wants it,
@@ -194,5 +206,9 @@ pub(crate) fn clear() {
         holds.left = None;
         holds.unreadable = false;
         holds.stopped = false;
+        // The framework's own holds stay as the game keeps them; the next read says again
+        // which are listed.
+        holds.framework = None;
+        holds.own_stopped = false;
     }
 }

@@ -1,6 +1,6 @@
 ---
 title: The manifest
-description: The eight keys of manifest.lua, what each takes, their limits, and what happens when one is wrong.
+description: The eleven keys of manifest.lua, what each takes, their limits, and what happens when one is wrong.
 audience: developers
 order: 4
 section: Scripting
@@ -9,10 +9,10 @@ section: Scripting
 # The manifest
 
 A resource is a folder with a `manifest.lua`. The manifest says what the resource is made of:
-its scripts, its files, the resources it needs and its page. Only that name is a manifest: a
+its scripts, its files, the resources it needs, its page and the game assets it streams. Only that name is a manifest: a
 folder without `manifest.lua` is not a resource.
 
-The manifest is Lua, and it only lists. It has eight keys, and nothing else:
+The manifest is Lua, and it only lists. It has eleven keys, and nothing else:
 
 ```lua
 description 'Shops for every district'
@@ -38,10 +38,14 @@ script 'server.lua'
 | Key | Takes | What it does |
 | --- | --- | --- |
 | [`scripts`](ref:manifest/scripts) / `script` | A list of paths | The resource's Lua scripts, run on the server in this order when it starts. [`require`](ref:global/require) finds these and only these. |
-| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.lua`, `.json` and `.txt` only. With `ui_page`: the page's files, of any kind. |
+| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.lua`, `.json` and `.txt` only. With `ui_page` or `dui_pages`: the pages' files, of any kind. |
 | [`dependencies`](ref:manifest/dependencies) / `dependency` | A list of resource names | Resources that must start first, each exactly once. One that fails keeps this one from starting. |
 | [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
-| [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the page may reach. None by default. |
+| [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
+| [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the pages may reach. None by default. |
+| [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name. See [Custom assets](custom-assets.md). |
+| [`data_files`](ref:manifest/data_files) / `data_file` | A list of `{ file = ..., as = ... }` | Data files (`.meta`, `.xml`, `.zmt`) and the game file each stands in for. |
+| [`maps`](ref:manifest/maps) / `map` | A list of `.lua` paths | Map placements: objects the server places in the shared world when the resource starts. |
 | [`description`](ref:manifest/description) | Text | What the resource is, for people: the console's `resources` shows it. |
 | [`author`](ref:manifest/author) | Text | Who made it. |
 | [`version`](ref:manifest/version) | Text | Its version. |
@@ -102,7 +106,11 @@ shows through.
 name, with a port if it is not 443; `https://*.example.com` is example.com and every name under
 it. No path, no `http://`, no address in digits, nothing on the player's own network. A request
 anywhere else fails as if the site were down. A page reaches at most 32 sites. Without
-`ui_page`, `ui_sites` does nothing and the console says so.
+`ui_page` or `dui_pages`, `ui_sites` does nothing and the console says so.
+
+`dui_pages` names the HTML files of the resource an in-game function may draw into the world
+with `Dui.Create`, up to 32; like `ui_page`, they cannot be web addresses and need not be listed
+in `files` again. See [Pages in the world](world-pages.md).
 
 ## Paths and names
 
@@ -122,7 +130,7 @@ anywhere else fails as if the site were down. A page reaches at most 32 sites. W
 ## When the manifest is wrong
 
 The resource does not start, and the console names the line and what is wrong. Every key that
-is not one of the eight stops the resource:
+is not one of the eleven stops the resource:
 
 ```text
 manifest.lua:2: unknown key 'game'
