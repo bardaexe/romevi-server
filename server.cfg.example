@@ -14,6 +14,11 @@ sv_hostname "My ROME VI server"
 # one.
 set license_key ""
 
+# A development server for testing on this PC only: no license key (leave license_key out),
+# not listed, the endpoint on 127.0.0.1, and players without an account (romevi-server bot's
+# headless players) may join.
+# set development_mode on
+
 # --- Network ----------------------------------------------------------------------------
 
 # Where players connect: one UDP port carries everything (games, launchers, the server list's
@@ -35,6 +40,13 @@ set voice_radius 30
 # How far back a shot is judged against where its target was, in milliseconds (0 to 1000),
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
+
+# --- Players' characters ----------------------------------------------------------------
+
+# A new player chooses a face, a body and clothes on the character screen before their first
+# spawn, and comes back as that person. The screen is built into the server; turn it off to
+# have players start as the story character, or as your own resource makes them.
+# set character_creator off
 
 # --- World ------------------------------------------------------------------------------
 
@@ -114,6 +126,21 @@ set robberies off
 set money_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
+# The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
+set phone_contacts on
+set phone_app_messages on
+set phone_app_vehicles on
+set phone_app_taxi on
+set phone_app_camera on
+set phone_app_payments on
+set phone_app_fitness on
+set phone_app_gallery on
+set phone_app_photos on
+set phone_app_news on
+set phone_app_weather on
+set phone_app_realestate on
+set phone_app_video on
+set phone_app_settings on
 
 # --- Money ------------------------------------------------------------------------------
 
@@ -137,6 +164,22 @@ set resource_ped_limit 128
 set interaction_limit 2048
 set interaction_resource_limit 256
 
+# Streamed assets: a resource's stream/ folder (models, textures, maps, animations) and its
+# data_files. Players' games download them before they play and keep them by hash. off: a
+# resource that streams any does not start. assets_replace off: a resource may add its own
+# assets but not replace the game's.
+set assets on
+set assets_replace on
+# The largest file, the most one resource and every resource together stream (MiB), and the
+# most files of the server.
+set assets_max_file_mb 256
+set assets_max_resource_mb 2048
+set assets_max_total_mb 8192
+set assets_max_files 4096
+# How fast one player and every player together download them, in KiB a second; 0 no limit.
+set assets_download_kib_player 0
+set assets_download_kib_total 0
+
 # Resources start in the order listed. `ensure [category]` starts every resource in a
 # [category] folder.
 # ensure my-resource
@@ -147,6 +190,17 @@ set interaction_resource_limit 256
 # 90 days; your server never sees it. It needs both your yes here and the player's in their
 # launcher. "off" turns it off for your server.
 set telemetry on
+
+# --- Updates ----------------------------------------------------------------------------
+
+# The server looks for a newer build at start and every six hours. off: it only says so in the
+# log. on: it downloads and checks the build, which takes over at the next start (server.cfg,
+# resources and db are never touched). In Docker, pull the new image instead.
+set sv_autoupdate off
+# Which builds count: release, beta or alpha.
+set sv_updatechannel release
+# on: restart into a downloaded build by itself as soon as no player is on.
+set sv_autoupdate_restart off
 
 # --- Logging ----------------------------------------------------------------------------
 

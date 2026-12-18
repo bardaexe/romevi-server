@@ -398,6 +398,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `GetPlayerIdentifier` | S | removed | `player.Account` is the portal account; `player:GetIdentifiers()` the list. |
 | `GetPlayerIdentifiers` | S | `player:GetIdentifiers()` |  |
 | `GetPlayerName` | S | `player.Name` |  |
+| `GetPlayerPing` | S | `player:GetPing()` | Nil, not 0, for a player who is not here. |
 | `GetPlayerPed` | S | removed | Pass the `Player` wherever an entity is wanted: natives and ped orders take it. |
 | `GetPlayers` | S | `Player.All()` | Objects, not ids. |
 | `IsAceAllowed` | S | `Resource.IsAllowed(object)` |  |
@@ -729,6 +730,7 @@ A player connected to the server. Server scripts only.
 | Method | Returns | Meaning |
 | --- | --- | --- |
 | `player:IsConnected()` | `boolean` | Whether they are still here. |
+| `player:GetPing()` | `integer?` | The round trip to their game in milliseconds, as the connection measures it. |
 | `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
 | `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
 | `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |
@@ -747,6 +749,11 @@ A player connected to the server. Server scripts only.
 | `player:GiveWeapon(weapon)` | `boolean, reason?` | Puts this weapon in their hands: one weapon, as a ped has. **New.** |
 | `player:RemoveWeapon()` | `boolean` | Takes the weapon the server gave. **New.** |
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
+| `player:SetLook(look)` | `Promise` | Makes them a person of a model and its wardrobe's pieces, in their game and for everyone; kept for their portal account once made, and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
+| `player:GetLook()` | `Look?` | The look they have, or nil for the story character. **New.** |
+| `player:ClearLook()` | `Promise` | Back to the story character; the kept look is removed. **New.** |
+| `player:PreviewLook(look?, position?, heading?)` | `Promise` | A still person only they see (a character screen's preview); nil removes it; it goes when the resource stops. **New.** |
+| `player:SetSpawnHold(held)` | `boolean` | Holds their spawn while this resource needs it (a screen before the world); goes with the resource. **New.** |
 | `player:SetTeam(team?)` | `boolean` | Their team, for friendly fire: a name of 1 to 64 bytes, or nil for none. |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
 | `player:GetCash()`, `player:GetBank()` | `integer` | Their cash and bank balance, as the server keeps them per portal account (3.1.2). **New.** |

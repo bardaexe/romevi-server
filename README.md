@@ -1,10 +1,11 @@
-# ROME VI dedicated server (Rage Online Modding Engine VI)
+# ROME VI dedicated server (Runtime Online Modding Engine VI)
 
-Dedicated multiplayer server, using protocol **19**. There is one mode, free roam:
+Dedicated multiplayer server, using protocol **20**. There is one mode, free roam:
 players join, up to the server's player limit, and go around the map using the
 resources the server's owner adds. Each server keeps its own world, characters, balances and
 resource databases (in `db/`), apart from the players' single-player saves.
-It needs a license key from the ROME VI portal to start.
+It needs a license key from the ROME VI portal to start (a development server on the
+owner's own PC, `set development_mode on`, runs without one, for testing with bots).
 
 Who may play online is decided by ROME VI accounts together with a live launcher session. Everything
 between a game and its server goes over one encrypted QUIC connection on the
@@ -12,10 +13,12 @@ server's UDP port: requests, resources and pages on streams, movement and
 shared-world updates as datagrams. Games check the server's key, which the
 portal lists, before they send anything.
 
-Protocol 19 sends the server's orders to a game as typed packets instead of named events; it
-follows protocol 17 (QUIC) and protocol 16, which brought this scripting API. A client and a
+Protocol 20 adds the order that asks a game for its flight recorder (the console's
+`flightrecord`), the game systems a server turns off, and whether a player crouches, to
+protocol 19, which sends the server's orders to a game as typed packets instead of named events;
+they follow protocol 17 (QUIC) and protocol 16, which brought this scripting API. A client and a
 server talk only when their protocols match: players need the game client built from the same
-framework commit. A resource's Lua and its manifest do not change for protocol 19. No
+framework commit. A resource's Lua and its manifest do not change for protocol 20. No
 account, character, economy or world database needs a reset. Shared traffic and switching the
 character's model are not finished yet.
 
@@ -121,6 +124,6 @@ are welcome: see `CONTRIBUTING.md`.
 
 ## Trademarks
 
-"ROME VI" and "Rage Online Modding Engine VI" and the ROME VI logos are not licensed by any of
+"ROME VI" and "Runtime Online Modding Engine VI" and the ROME VI logos are not licensed by any of
 the licenses above. ROME VI is not affiliated with, approved or endorsed by the publisher of
 the game it works with; all game names and marks belong to their owners.

@@ -180,7 +180,7 @@ off, or its UDP port is not open to the internet. Some networks block UDP."
 
 | The player sees | Why |
 | --- | --- |
-| `the server is full` | Every slot is taken: raise `sv_maxclients` (within your plan). Also shown when one address opens too many connections at once |
+| `the server is full` | Every slot is taken: raise `sv_maxclients` (within your plan). Also shown when one address opens too many connections at once (an IPv6 address counts as its whole /64 network) |
 | `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
 | `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
 | `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 20: a protocol 19 game cannot join it, and a protocol 20 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
@@ -232,7 +232,7 @@ resource  error: spawn did not start: manifest.lua:2: unknown key 'game'
 resource  error: spawn did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
 ```
 
-A manifest takes eight keys and no others; the message names the key and its line. A key
+A manifest takes eleven keys and no others; the message names the key and its line. A key
 that is not one of them is a typing mistake, or comes from a resource written for an older
 version of ROME VI, or not for ROME VI at all. You cannot make the server accept it: the resource
 must be updated by its author. If it is your own resource, fix the line; the developer guide's

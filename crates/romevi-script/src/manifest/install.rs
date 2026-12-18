@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The functions a manifest calls (`script`, `files`, `ui_page`, ...), installed in its sandbox.
+//! The functions a manifest calls (`script`, `files`, `ui_page`, `dui_pages`, ...), installed in
+//! its sandbox.
 
 use super::*;
 use mlua::{Lua, Value};
@@ -13,7 +14,9 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     install_lists(lua, reading)?;
     install_texts(lua, reading)?;
     install_page(lua, reading)?;
+    install_dui_pages(lua, reading)?;
     install_sites(lua, reading)?;
+    super::streamed::install_data_files(lua, reading)?;
     refuse_unknown(lua, reading)
 }
 
@@ -101,6 +104,40 @@ fn install_page(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
         reading.page = Some((path, at));
         Ok(Ok(()))
     })?;
+    Ok(())
+}
+
+/// `dui_pages` and `dui_page`: the pages the resource may draw into the world.
+fn install_dui_pages(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    for name in ["dui_pages", "dui_page"] {
+        key(lua, reading, name, move |reading, _, value| {
+            let pages = match names("dui_pages", "dui_page", value)? {
+                Ok(pages) => pages,
+                Err(why) => return Ok(Err(why)),
+            };
+            for page in pages {
+                if page.contains("://") {
+                    return Ok(Err(format!(
+                        "`{name}` names `{page}`: a page on the web cannot be drawn into the \
+                         world; ship the page's files with the resource"
+                    )));
+                }
+                if let Err(why) = nui::check_path(&page) {
+                    return Ok(Err(format!("in `{name}`, {why}")));
+                }
+                if !reading.dui_pages.contains(&page) {
+                    reading.dui_pages.push(page);
+                }
+            }
+            if reading.dui_pages.len() > nui::MAX_DUI_PAGES {
+                return Ok(Err(format!(
+                    "a resource draws at most {} pages into the world",
+                    nui::MAX_DUI_PAGES
+                )));
+            }
+            Ok(Ok(()))
+        })?;
+    }
     Ok(())
 }
 

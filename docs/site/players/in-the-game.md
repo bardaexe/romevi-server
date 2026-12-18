@@ -1,6 +1,6 @@
 ---
 title: In the game
-description: Running and sprinting indoors, the keys the game shows, and the map, on every server.
+description: Running and sprinting indoors, how other players are shown, the keys the game shows, the map, and a world that never pauses, on every server.
 audience: players
 order: 5
 section: Playing
@@ -8,8 +8,7 @@ section: Playing
 
 # In the game
 
-On every ROME VI server you can run indoors, and the game's button prompts show your own keys.
- The map is the server's: see [The map](#the-map).
+On every ROME VI server you can run indoors, and the game's button prompts show your own keys. The map is the server's: see [The map](#the-map). On a server the world never pauses or slows down: see [One world, one clock](#one-world-one-clock).
 
 ## Running indoors
 
@@ -22,6 +21,24 @@ it.
 ## It cannot be turned off
 
 Running indoors is part of ROME VI on every server. Neither you nor a server can turn it off.
+
+## Other players
+
+Other players are shown as they play in their own game:
+
+- **Their weapon** is in their hand, the one they hold.
+- **Their shots** are drawn from them toward where they aim. A shot you see is only a picture: it
+  hurts no one in your game. The server decides every hit.
+- **Punches and melee swings**, **jumps**, **climbs and vaults**, **reloads** and **crouching**
+  play on them as they do them. A player crouching while walking is shown walking.
+- **When they fall** (knocked down, thrown by a car, after a long drop) they go limp until they
+  get up.
+- **Hits look like hits.** When the server takes health off a player, you see the game's own
+  flinch and reaction for that weapon and that part of the body, on them and on you. Your health
+  afterwards is exactly what the server says, and only the server decides that you die.
+
+How smooth this looks depends on the connection of the player you watch: what they do reaches you
+a moment after they do it.
 
 ## Keys the game shows
 
@@ -58,6 +75,15 @@ and mouse, ROME VI shows your key there instead, drawn as a key cap: `Space`, `E
 
 Punctuation keys show the character your keyboard layout prints on them.
 
+## Your character
+
+On many servers you play as a person of your own. The first time you join one, a character
+screen may open before you enter the world: choose a face, skin, hair, a beard or make-up, the
+body's shape, tattoos and clothes, for a male or female body, then **Done**. The mouse turns the
+person and the wheel brings them closer; **Before** shows where you started. The server keeps
+the person for your account: next time you join, you are them again, without the screen. Other
+players see you as that person.
+
 ## Prompts, menus and notices of servers
 
 A server can put the game's own prompts in the world ("Buy a coffee" with your use key), open
@@ -78,6 +104,24 @@ keep it.
 Which shops, banks, cash machines and other places are open is the server's choice too. Today
 every place is as it is in the game; places open server by server in later updates.
 
+## One world, one clock
+
+Every player on a server shares one world, and part of it runs in your game: your car, and the
+traffic and people around you that the server asked your game to look after for everyone. If your
+game paused or slowed down, all of that would stop or crawl for the other players too. So while
+you are in a server's world:
+
+- **The pause menu and the map do not pause the game.** The world keeps running behind them, as
+  in other online games: traffic drives on and other players keep moving. Find a safe spot before
+  you open them.
+- **Nothing slows time down.** The game's slow motion stays off: the quick menu (down on the
+  D-pad), the other menus that slow the game, the focus ability, slow motion when you die, and a
+  server's own scripts all keep the game at normal speed. A server's resources may speed time up,
+  but never slow it below normal.
+
+In the story, and while you join, the game pauses and slows as it always does. Neither you nor a
+server can turn this off.
+
 ## Parts of the game a server turns off
 
 A server may turn off the phone, the weapon and emote wheels and other parts of the game, for
@@ -87,9 +131,8 @@ jumps, collectibles and photo ops off your map. The story's character wheel is o
 servers, and the game's wanted level and police are off unless the server turns them on.
 
 A server may also give you stamina that never runs out, or show money its own way: the stamina
-bar or the cash and bank then leave your HUD. Focus, which slows the world around you, is off on
-every server, since in a shared world no player may slow time for the others; its bar never
-shows.
+bar or the cash and bank then leave your HUD. Focus, which slows the world around you, cannot be
+used on any server (see [One world, one clock](#one-world-one-clock)); its bar never shows.
 
 ## When a server moves you far
 

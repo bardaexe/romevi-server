@@ -36,6 +36,8 @@ anyhow = "1.0.104"
 clap = { version = "4.6.9", features = ["derive"] }
 # Typed errors across the client, game, script, server, session and voice crates.
 thiserror = "2.0.21"
+# The phone's pictures (PNG files a server sends) in the game crate.
+png = "0.18.1"
 # The voice codec.
 opus-pure = "0.2.4"
 # Diagnostics in the client, game and voice crates.

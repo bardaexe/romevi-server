@@ -91,6 +91,341 @@ src/callhook.rs: const PAGE_EXECUTE_READWRITE: u32 = 0x40
 src/callhook.rs: const GRANULE: usize = 0x1_0000
 src/callhook.rs: const EXECUTE_ANY: u32 = 0x10 | 0x20 | 0x40 | 0x80
 src/callhook.rs: const ENTRY_BYTES: usize = 14
+src/clock/mod.rs: const PAGE: usize = 4096
+src/clock/pause.rs: 0x22269B0
+src/clock/pause.rs: 0x56
+src/clock/pause.rs: 0x57
+src/clock/pause.rs: 0x53
+src/clock/pause.rs: 0x48
+src/clock/pause.rs: 0x83
+src/clock/pause.rs: 0xEC
+src/clock/pause.rs: 0x30
+src/clock/pause.rs: 0x89
+src/clock/pause.rs: 0xCB
+src/clock/pause.rs: 0x48
+src/clock/pause.rs: 0x8D
+src/clock/pause.rs: 0x0D
+src/clock/pause.rs: 0xC0
+src/clock/pause.rs: 0xF8
+src/clock/pause.rs: 0x21
+src/clock/pause.rs: 0x05
+src/clock/pause.rs: 0x7446280
+src/clock/pause.rs: 0x2356A59
+src/clock/pause.rs: 0x5EA9AC0
+src/clock/pause.rs: 0x800
+src/clock/pause.rs: 0x00FFFFFFFFFFFFFF
+src/clock/pause.rs: 0x7F
+src/clock/pause.rs: 0x10000000
+src/clock/pause.rs: 0x48
+src/clock/pause.rs: 0xBA
+src/clock/pause.rs: 0xB8
+src/clock/pause.rs: 0x01
+src/clock/pause.rs: 0x00
+src/clock/pause.rs: 0x00
+src/clock/pause.rs: 0x00
+src/clock/pause.rs: 0xF0
+src/clock/pause.rs: 0x0F
+src/clock/pause.rs: 0xC1
+src/clock/pause.rs: 0x42
+src/clock/pause.rs: 0x04
+src/clock/pause.rs: 0x83
+src/clock/pause.rs: 0xE0
+src/clock/pause.rs: 0x4C
+src/clock/pause.rs: 0x8B
+src/clock/pause.rs: 0x04
+src/clock/pause.rs: 0x24
+src/clock/pause.rs: 0x4C
+src/clock/pause.rs: 0x0F
+src/clock/pause.rs: 0xB6
+src/clock/pause.rs: 0xC9
+src/clock/pause.rs: 0x49
+src/clock/pause.rs: 0xC1
+src/clock/pause.rs: 0xE1
+src/clock/pause.rs: 0x38
+src/clock/pause.rs: 0x4D
+src/clock/pause.rs: 0x09
+src/clock/pause.rs: 0xC8
+src/clock/pause.rs: 0x49
+src/clock/pause.rs: 0xBA
+src/clock/pause.rs: 0x41
+src/clock/pause.rs: 0x80
+src/clock/pause.rs: 0x3A
+src/clock/pause.rs: 0x00
+src/clock/pause.rs: 0x74
+src/clock/pause.rs: 0x4C
+src/clock/pause.rs: 0x8B
+src/clock/pause.rs: 0x0C
+src/clock/pause.rs: 0x24
+src/clock/pause.rs: 0x49
+src/clock/pause.rs: 0xBB
+src/clock/pause.rs: 0x4D
+src/clock/pause.rs: 0x39
+src/clock/pause.rs: 0xD9
+src/clock/pause.rs: 0x74
+src/clock/pause.rs: 0x49
+src/clock/pause.rs: 0xBB
+src/clock/pause.rs: 0x4D
+src/clock/pause.rs: 0x39
+src/clock/pause.rs: 0xD9
+src/clock/pause.rs: 0x75
+src/clock/pause.rs: 0x49
+src/clock/pause.rs: 0x0F
+src/clock/pause.rs: 0xBA
+src/clock/pause.rs: 0xE8
+src/clock/pause.rs: 0x3F
+src/clock/pause.rs: 0x4C
+src/clock/pause.rs: 0x89
+src/clock/pause.rs: 0x44
+src/clock/pause.rs: 0xC2
+src/clock/pause.rs: 0x08
+src/clock/pause.rs: 0xF0
+src/clock/pause.rs: 0xFF
+src/clock/pause.rs: 0x02
+src/clock/pause.rs: 0x31
+src/clock/pause.rs: 0xC0
+src/clock/pause.rs: 0xC3
+src/clock/pause.rs: 0x4C
+src/clock/pause.rs: 0x89
+src/clock/pause.rs: 0x44
+src/clock/pause.rs: 0xC2
+src/clock/pause.rs: 0x08
+src/clock/pause.rs: 0xF0
+src/clock/pause.rs: 0xFF
+src/clock/pause.rs: 0x02
+src/clock/pause.rs: 0x56
+src/clock/pause.rs: 0x57
+src/clock/pause.rs: 0x53
+src/clock/pause.rs: 0x48
+src/clock/pause.rs: 0x83
+src/clock/pause.rs: 0xEC
+src/clock/pause.rs: 0x30
+src/clock/pause.rs: 0x89
+src/clock/pause.rs: 0xCB
+src/clock/pause.rs: 0x48
+src/clock/pause.rs: 0xB9
+src/clock/pause.rs: const TOKEN_AT: usize = 0x222_69B0
+src/clock/pause.rs: const TOKEN_LOCK: usize = 0x744_6280
+src/clock/pause.rs: const KEPT: usize = 16
+src/clock/pause.rs: const RING: usize = 0
+src/clock/pause.rs: const KEEP: usize = 0x800
+src/clock/pause.rs: const REFUSED_MARK: u64 = 1 << 63
+src/clock/pause.rs: const CALLER_BITS: u64 = 0x00FF_FFFF_FFFF_FFFF
+src/clock/pause.rs: const KIND_SHIFT: u32 = 56
+src/clock/pause.rs: const KIND_BITS: u64 = 0x7F
+src/clock/pause.rs: const PAGE: usize = 4096
+src/clock/pause.rs: const TITLE_SPAN: usize = 0x1000_0000
+src/clock/pause.rs: const RING_IMMEDIATE_AT: usize = 2
+src/clock/slow_time.rs: 0x22592D5
+src/clock/slow_time.rs: 0xC7
+src/clock/slow_time.rs: 0x05
+src/clock/slow_time.rs: 0x19
+src/clock/slow_time.rs: 0xF6
+src/clock/slow_time.rs: 0xB7
+src/clock/slow_time.rs: 0x04
+src/clock/slow_time.rs: 0xCD
+src/clock/slow_time.rs: 0xCC
+src/clock/slow_time.rs: 0xCC
+src/clock/slow_time.rs: 0x3D
+src/clock/slow_time.rs: 0x83
+src/clock/slow_time.rs: 0x3D
+src/clock/slow_time.rs: 0xCA
+src/clock/slow_time.rs: 0xE5
+src/clock/slow_time.rs: 0x91
+src/clock/slow_time.rs: 0x08
+src/clock/slow_time.rs: 0x00
+src/clock/slow_time.rs: 0x22594AC
+src/clock/slow_time.rs: 0xAB778B0
+src/clock/slow_time.rs: 0x1F68F75
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x10
+src/clock/slow_time.rs: 0x56
+src/clock/slow_time.rs: 0x04
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xF2
+src/clock/slow_time.rs: 0x5C
+src/clock/slow_time.rs: 0xCA
+src/clock/slow_time.rs: 0xC4
+src/clock/slow_time.rs: 0xE2
+src/clock/slow_time.rs: 0x79
+src/clock/slow_time.rs: 0xA9
+src/clock/slow_time.rs: 0xCA
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x0D
+src/clock/slow_time.rs: 0x6D
+src/clock/slow_time.rs: 0xF9
+src/clock/slow_time.rs: 0xE6
+src/clock/slow_time.rs: 0x04
+src/clock/slow_time.rs: 0x6DD88F8
+src/clock/slow_time.rs: 0x3E957C2
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x05
+src/clock/slow_time.rs: 0x2A
+src/clock/slow_time.rs: 0x31
+src/clock/slow_time.rs: 0xF4
+src/clock/slow_time.rs: 0x02
+src/clock/slow_time.rs: 0x83
+src/clock/slow_time.rs: 0x3D
+src/clock/slow_time.rs: 0xDF
+src/clock/slow_time.rs: 0x20
+src/clock/slow_time.rs: 0xCE
+src/clock/slow_time.rs: 0x06
+src/clock/slow_time.rs: 0x00
+src/clock/slow_time.rs: 0x6DD88F4
+src/clock/slow_time.rs: 0x0C4A8DC
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x05
+src/clock/slow_time.rs: 0x18
+src/clock/slow_time.rs: 0xE0
+src/clock/slow_time.rs: 0x18
+src/clock/slow_time.rs: 0x06
+src/clock/slow_time.rs: 0x83
+src/clock/slow_time.rs: 0x3D
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xCF
+src/clock/slow_time.rs: 0xF2
+src/clock/slow_time.rs: 0x09
+src/clock/slow_time.rs: 0x00
+src/clock/slow_time.rs: 0x6DD88FC
+src/clock/slow_time.rs: 0x0F52134
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x10
+src/clock/slow_time.rs: 0x56
+src/clock/slow_time.rs: 0x5C
+src/clock/slow_time.rs: 0x83
+src/clock/slow_time.rs: 0x3D
+src/clock/slow_time.rs: 0x70
+src/clock/slow_time.rs: 0x57
+src/clock/slow_time.rs: 0xC2
+src/clock/slow_time.rs: 0x09
+src/clock/slow_time.rs: 0x00
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x15
+src/clock/slow_time.rs: 0xA8
+src/clock/slow_time.rs: 0x67
+src/clock/slow_time.rs: 0xE8
+src/clock/slow_time.rs: 0x05
+src/clock/slow_time.rs: 0x6DD88F0
+src/clock/slow_time.rs: 0x3DCCCCCD
+src/clock/slow_time.rs: 0x3F800000
+src/clock/slow_time.rs: 0x10
+src/clock/slow_time.rs: 0x800
+src/clock/slow_time.rs: 0x9C
+src/clock/slow_time.rs: 0x51
+src/clock/slow_time.rs: 0x48
+src/clock/slow_time.rs: 0xB9
+src/clock/slow_time.rs: 0x80
+src/clock/slow_time.rs: 0xB9
+src/clock/slow_time.rs: 0x00
+src/clock/slow_time.rs: 0x74
+src/clock/slow_time.rs: 0xF0
+src/clock/slow_time.rs: 0xFF
+src/clock/slow_time.rs: 0x01
+src/clock/slow_time.rs: 0x48
+src/clock/slow_time.rs: 0xB9
+src/clock/slow_time.rs: 0xC7
+src/clock/slow_time.rs: 0x01
+src/clock/slow_time.rs: 0x59
+src/clock/slow_time.rs: 0x9D
+src/clock/slow_time.rs: 0x50
+src/clock/slow_time.rs: 0x48
+src/clock/slow_time.rs: 0xB8
+src/clock/slow_time.rs: 0x83
+src/clock/slow_time.rs: 0x38
+src/clock/slow_time.rs: 0x00
+src/clock/slow_time.rs: 0x58
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xF8
+src/clock/slow_time.rs: 0x2E
+src/clock/slow_time.rs: 0x51
+src/clock/slow_time.rs: 0x73
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x10
+src/clock/slow_time.rs: 0x51
+src/clock/slow_time.rs: 0xF0
+src/clock/slow_time.rs: 0xFF
+src/clock/slow_time.rs: 0x01
+src/clock/slow_time.rs: 0x48
+src/clock/slow_time.rs: 0xB9
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x59
+src/clock/slow_time.rs: 0x9D
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xF8
+src/clock/slow_time.rs: 0x2E
+src/clock/slow_time.rs: 0x41
+src/clock/slow_time.rs: 0x73
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x10
+src/clock/slow_time.rs: 0x41
+src/clock/slow_time.rs: 0xF0
+src/clock/slow_time.rs: 0xFF
+src/clock/slow_time.rs: 0x01
+src/clock/slow_time.rs: 0x48
+src/clock/slow_time.rs: 0xB9
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x01
+src/clock/slow_time.rs: 0x59
+src/clock/slow_time.rs: 0x9D
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xF8
+src/clock/slow_time.rs: 0x2E
+src/clock/slow_time.rs: 0x49
+src/clock/slow_time.rs: 0x73
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x10
+src/clock/slow_time.rs: 0x49
+src/clock/slow_time.rs: 0xF0
+src/clock/slow_time.rs: 0xFF
+src/clock/slow_time.rs: 0x01
+src/clock/slow_time.rs: 0x48
+src/clock/slow_time.rs: 0xB9
+src/clock/slow_time.rs: 0xC5
+src/clock/slow_time.rs: 0xFA
+src/clock/slow_time.rs: 0x11
+src/clock/slow_time.rs: 0x09
+src/clock/slow_time.rs: 0x59
+src/clock/slow_time.rs: 0x9D
+src/clock/slow_time.rs: 0x9C
+src/clock/slow_time.rs: 0x51
+src/clock/slow_time.rs: 0x48
+src/clock/slow_time.rs: 0xB9
+src/clock/slow_time.rs: const OPENS_AT: usize = 0x225_92D5
+src/clock/slow_time.rs: const OPENS_SKIP: usize = 0x225_94AC
+src/clock/slow_time.rs: const FASTEST_WINS: usize = 0xAB7_78B0
+src/clock/slow_time.rs: const EASES_AT: usize = 0x1F6_8F75
+src/clock/slow_time.rs: const SPEED: usize = 0x6DD_88F8
+src/clock/slow_time.rs: const SCRIPTS_AT: usize = 0x3E9_57C2
+src/clock/slow_time.rs: const SCRIPT_SPEED: usize = 0x6DD_88F4
+src/clock/slow_time.rs: const FOCUS_AT: usize = 0x0C4_A8DC
+src/clock/slow_time.rs: const FOCUS_SPEED: usize = 0x6DD_88FC
+src/clock/slow_time.rs: const CAMERA_AT: usize = 0x0F5_2134
+src/clock/slow_time.rs: const CAMERA_SPEED: usize = 0x6DD_88F0
+src/clock/slow_time.rs: const SLOW: u32 = 0x3DCC_CCCD
+src/clock/slow_time.rs: const FULL: u32 = 0x3F80_0000
+src/clock/slow_time.rs: const KEPT_OFF: usize = 0
+src/clock/slow_time.rs: const ONE: usize = 0x10
+src/clock/slow_time.rs: const KEEP: usize = 0x800
+src/clock/slow_time.rs: const APART: Duration = Duration::from_secs(1)
+src/clock/slow_time.rs: const HEAD_LEN: usize = HEAD_OPCODES.len() + 8
+src/clock/slow_time.rs: const PAGE_SIZE: usize = 4096
 src/entities/player.rs: 0xAB56E38
 src/entities/player.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
 src/entities/player.rs: const POSE: u64 = 48
@@ -328,6 +663,1339 @@ src/entities/spawn/vehicles.rs: 0xBF80000000000000
 src/entities/spawn/vehicles.rs: const MINUS_ONE_AT_1C: u64 = 0xFFFF_FFFF_0000_0000
 src/entities/spawn/vehicles.rs: const CREATE_FLAGS: u64 = 0x10100
 src/entities/spawn/vehicles.rs: const MINUS_ONE_FLOAT_AT_54: u64 = 0xBF80_0000_0000_0000
+src/guards/code.rs: 0xFF
+src/guards/code.rs: 0x25
+src/guards/code.rs: 0x7F
+src/guards/code.rs: 0xFF
+src/guards/code.rs: 0x15
+src/guards/code.rs: 0xEB
+src/guards/code.rs: 0x0F
+src/guards/code.rs: const JUMP_LEN: usize = 14
+src/guards/code.rs: const SHORT_REACH: usize = 0x7F
+src/guards/kernel.rs: 0x3000
+src/guards/kernel.rs: 0x8000
+src/guards/kernel.rs: 0x04
+src/guards/kernel.rs: 0x20
+src/guards/kernel.rs: const COMMIT_RESERVE: u32 = 0x3000
+src/guards/kernel.rs: const RELEASE: u32 = 0x8000
+src/guards/kernel.rs: const READWRITE: u32 = 0x04
+src/guards/kernel.rs: const EXECUTE_READ: u32 = 0x20
+src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
+src/guards/patch.rs: 0x4
+src/guards/patch.rs: 0x0008
+src/guards/patch.rs: 0x0002
+src/guards/patch.rs: 0x0800
+src/guards/patch.rs: 0x40
+src/guards/patch.rs: 0x100001
+src/guards/patch.rs: 0x4D0
+src/guards/patch.rs: 0x30
+src/guards/patch.rs: 0xF8
+src/guards/patch.rs: const READ_BACK: usize = 64
+src/guards/patch.rs: const INVALID_HANDLE: Handle = -1isize as Handle
+src/guards/patch.rs: const SNAPSHOT_THREADS: u32 = 0x4
+src/guards/patch.rs: const THREAD_GET_CONTEXT: u32 = 0x0008
+src/guards/patch.rs: const THREAD_SUSPEND_RESUME: u32 = 0x0002
+src/guards/patch.rs: const THREAD_QUERY_LIMITED_INFORMATION: u32 = 0x0800
+src/guards/patch.rs: const ERROR_INVALID_PARAMETER: u32 = 87
+src/guards/patch.rs: const STILL_ACTIVE: u32 = 259
+src/guards/patch.rs: const SUSPEND_FAILED: u32 = u32::MAX
+src/guards/patch.rs: const PAGE_EXECUTE_READWRITE: u32 = 0x40
+src/guards/patch.rs: const CONTEXT_CONTROL: u32 = 0x10_0001
+src/guards/patch.rs: const CONTEXT_SIZE: usize = 0x4D0
+src/guards/patch.rs: const CONTEXT_FLAGS_AT: usize = 0x30
+src/guards/patch.rs: const CONTEXT_RIP_AT: usize = 0xF8
+src/guards/place.rs: 0x90
+src/guards/place.rs: const NOT_EXPECTED: Refused = "the code is not as expected"
+src/guards/place.rs: const NOT_READABLE: Refused = "the code can't be read"
+src/guards/place.rs: const ANOTHER_HOOK: Refused = "another hook is in there"
+src/guards/place.rs: const NOP: u8 = 0x90
+src/guards/title.rs: 0x1EC8C2F
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x47
+src/guards/title.rs: 0x10
+src/guards/title.rs: 0x49
+src/guards/title.rs: 0xBC
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0x80
+src/guards/title.rs: 0x78
+src/guards/title.rs: 0x28
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x0F
+src/guards/title.rs: 0x88
+src/guards/title.rs: 0x1EC8C47
+src/guards/title.rs: 0x1EC8D53
+src/guards/title.rs: 0x49
+src/guards/title.rs: 0xBC
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x47
+src/guards/title.rs: 0x10
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x85
+src/guards/title.rs: 0xC0
+src/guards/title.rs: 0x74
+src/guards/title.rs: 0x06
+src/guards/title.rs: 0x80
+src/guards/title.rs: 0x78
+src/guards/title.rs: 0x28
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x78
+src/guards/title.rs: 0x0E
+src/guards/title.rs: 0x506E0A0
+src/guards/title.rs: 0x56
+src/guards/title.rs: 0x57
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xEC
+src/guards/title.rs: 0x78
+src/guards/title.rs: 0xC5
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x29
+src/guards/title.rs: 0x7C
+src/guards/title.rs: 0x24
+src/guards/title.rs: 0x60
+src/guards/title.rs: 0xC5
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x29
+src/guards/title.rs: 0x74
+src/guards/title.rs: 0x24
+src/guards/title.rs: 0x50
+src/guards/title.rs: 0x5CAE950
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x57
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x56
+src/guards/title.rs: 0x56
+src/guards/title.rs: 0x57
+src/guards/title.rs: 0x55
+src/guards/title.rs: 0x53
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x81
+src/guards/title.rs: 0xEC
+src/guards/title.rs: 0xD8
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xB9
+src/guards/title.rs: 0x80
+src/guards/title.rs: 0x11
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x00
+src/guards/title.rs: 0x75
+src/guards/title.rs: 0x03
+src/guards/title.rs: 0x31
+src/guards/title.rs: 0xC0
+src/guards/title.rs: 0xC3
+src/guards/title.rs: 0x4E3FA80
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x68
+src/guards/title.rs: 0xC5
+src/guards/title.rs: 0xFA
+src/guards/title.rs: 0x10
+src/guards/title.rs: 0x40
+src/guards/title.rs: 0x40
+src/guards/title.rs: 0xC3
+src/guards/title.rs: 0xCC
+src/guards/title.rs: 0xCC
+src/guards/title.rs: 0xCC
+src/guards/title.rs: 0xCC
+src/guards/title.rs: 0xCC
+src/guards/title.rs: 0xCC
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x85
+src/guards/title.rs: 0xC9
+src/guards/title.rs: 0x74
+src/guards/title.rs: 0x13
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x68
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x85
+src/guards/title.rs: 0xC0
+src/guards/title.rs: 0x74
+src/guards/title.rs: 0x0A
+src/guards/title.rs: 0xC5
+src/guards/title.rs: 0xFA
+src/guards/title.rs: 0x10
+src/guards/title.rs: 0x40
+src/guards/title.rs: 0x40
+src/guards/title.rs: 0xC3
+src/guards/title.rs: 0x90
+src/guards/title.rs: 0x90
+src/guards/title.rs: 0x90
+src/guards/title.rs: 0x90
+src/guards/title.rs: 0xC5
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x57
+src/guards/title.rs: 0xC0
+src/guards/title.rs: 0xC3
+src/guards/title.rs: 0x19E3406
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x81
+src/guards/title.rs: 0x28
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x89
+src/guards/title.rs: 0xCE
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x0F
+src/guards/title.rs: 0x85
+src/guards/title.rs: 0xBA
+src/guards/title.rs: 0x19E34C3
+src/guards/title.rs: 0x19E34D2
+src/guards/title.rs: 0x19E353E
+src/guards/title.rs: 0x56
+src/guards/title.rs: 0x57
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xEC
+src/guards/title.rs: 0x28
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x89
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xC4
+src/guards/title.rs: 0x28
+src/guards/title.rs: 0x5F
+src/guards/title.rs: 0x5E
+src/guards/title.rs: 0xC3
+src/guards/title.rs: 0x31
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xC0
+src/guards/title.rs: 0xFD
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x2B
+src/guards/title.rs: 0x77
+src/guards/title.rs: 0xE7
+src/guards/title.rs: 0xE8
+src/guards/title.rs: 0xCD
+src/guards/title.rs: 0x94
+src/guards/title.rs: 0x92
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x85
+src/guards/title.rs: 0xC0
+src/guards/title.rs: 0x74
+src/guards/title.rs: 0x86
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x96
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x89
+src/guards/title.rs: 0xC1
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x89
+src/guards/title.rs: 0xC7
+src/guards/title.rs: 0xE8
+src/guards/title.rs: 0xC6
+src/guards/title.rs: 0xCE
+src/guards/title.rs: 0xB0
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x75
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xBE
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x75
+src/guards/title.rs: 0x31
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xF8
+src/guards/title.rs: 0x75
+src/guards/title.rs: const AT: usize = 0x1EC_8C2F
+src/guards/title.rs: const LEN: usize = 24
+src/guards/title.rs: const FINISHED: usize = 0x1EC_8C47
+src/guards/title.rs: const NEXT: usize = 0x1EC_8D53
+src/guards/title.rs: const PART_AT: usize = 0x506_E0A0
+src/guards/title.rs: const PLACE_AT: usize = 0x5CA_E950
+src/guards/title.rs: const GET_AT: usize = 0x4E3_FA80
+src/guards/title.rs: const CLONE: usize = 0x19E_3406
+src/guards/title.rs: const NO_CLONE: usize = 0x19E_34C3
+src/guards/title.rs: const DISPATCH: usize = 0x19E_34D2
+src/guards/title.rs: const CLONE_PROLOGUE_LEN: usize = 6
+src/guards/title.rs: const CLONE_ALLOCATES: usize = 0x19E_353E
+src/guards/update.rs: 0x1537542
+src/guards/update.rs: 0xC5
+src/guards/update.rs: 0xFA
+src/guards/update.rs: 0x10
+src/guards/update.rs: 0x8F
+src/guards/update.rs: 0x6C
+src/guards/update.rs: 0xC5
+src/guards/update.rs: 0xFA
+src/guards/update.rs: 0x10
+src/guards/update.rs: 0x97
+src/guards/update.rs: 0x70
+src/guards/update.rs: 0x1537562
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x8B
+src/guards/update.rs: 0x87
+src/guards/update.rs: 0x90
+src/guards/update.rs: 0x8B
+src/guards/update.rs: 0x40
+src/guards/update.rs: 0x20
+src/guards/update.rs: 0x83
+src/guards/update.rs: 0xC0
+src/guards/update.rs: 0xFD
+src/guards/update.rs: 0x83
+src/guards/update.rs: 0xF8
+src/guards/update.rs: 0x15373FA
+src/guards/update.rs: 0x44
+src/guards/update.rs: 0x8B
+src/guards/update.rs: 0x44
+src/guards/update.rs: 0x10
+src/guards/update.rs: 0x20
+src/guards/update.rs: 0x41
+src/guards/update.rs: 0x83
+src/guards/update.rs: 0xC0
+src/guards/update.rs: 0xFD
+src/guards/update.rs: 0x41
+src/guards/update.rs: 0x83
+src/guards/update.rs: 0xF8
+src/guards/update.rs: 0x0F
+src/guards/update.rs: 0x83
+src/guards/update.rs: 0xDA
+src/guards/update.rs: 0x153744C
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x8B
+src/guards/update.rs: 0x86
+src/guards/update.rs: 0x98
+src/guards/update.rs: 0x01
+src/guards/update.rs: 0xD1
+src/guards/update.rs: 0x31
+src/guards/update.rs: 0xD2
+src/guards/update.rs: 0xC1
+src/guards/update.rs: 0xE1
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x8D
+src/guards/update.rs: 0x0C
+src/guards/update.rs: 0x89
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x83
+src/guards/update.rs: 0xBF
+src/guards/update.rs: 0x90
+src/guards/update.rs: 0x74
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x83
+src/guards/update.rs: 0xBF
+src/guards/update.rs: 0x98
+src/guards/update.rs: 0x74
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x85
+src/guards/update.rs: 0xC0
+src/guards/update.rs: 0x74
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x85
+src/guards/update.rs: 0xC0
+src/guards/update.rs: 0x74
+src/guards/update.rs: 0x73
+src/guards/update.rs: 0x48
+src/guards/update.rs: 0x85
+src/guards/update.rs: 0xC0
+src/guards/update.rs: 0x74
+src/guards/update.rs: 0x15375A8
+src/guards/update.rs: 0x15374E7
+src/guards/update.rs: const SETUP_AT: usize = 0x153_7542
+src/guards/update.rs: const RECORD_AT: usize = 0x153_7562
+src/guards/update.rs: const ARRAY_AT: usize = 0x153_73FA
+src/guards/update.rs: const ARRAY_SCAN_AT: usize = 0x153_744C
+src/guards/update.rs: const FAILURE: usize = 0x153_75A8
+src/guards/update.rs: const ARRAY_FAILURE: usize = 0x153_74E7
+src/guards/vehicle.rs: 0x2C7B4C
+src/guards/vehicle.rs: 0x2C7B38
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x14
+src/guards/vehicle.rs: 0x08
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x4C
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x30
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0x4C
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x20
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x8D
+src/guards/vehicle.rs: 0x8C
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x2C75AE
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xC8
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0x6C
+src/guards/vehicle.rs: 0xFA
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x2C7808
+src/guards/vehicle.rs: 0xC4
+src/guards/vehicle.rs: 0xC1
+src/guards/vehicle.rs: 0x78
+src/guards/vehicle.rs: 0x29
+src/guards/vehicle.rs: 0xB4
+src/guards/vehicle.rs: 0x3E
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x4D
+src/guards/vehicle.rs: 0x8D
+src/guards/vehicle.rs: 0x8C
+src/guards/vehicle.rs: 0x3E
+src/guards/vehicle.rs: 0x10
+src/guards/vehicle.rs: 0x1C
+src/guards/vehicle.rs: 0x35F43BA
+src/guards/vehicle.rs: 0x505AC22
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0xAB
+src/guards/vehicle.rs: 0x9C
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xE9
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0xC1
+src/guards/vehicle.rs: 0x61
+src/guards/vehicle.rs: 0xD4
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x75
+src/guards/vehicle.rs: 0x11
+src/guards/vehicle.rs: 0x518D3C0
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x55
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x54
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x55
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x81
+src/guards/vehicle.rs: 0xEC
+src/guards/vehicle.rs: 0x98
+src/guards/vehicle.rs: 0x51364AE
+src/guards/vehicle.rs: 0x4C
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x81
+src/guards/vehicle.rs: 0x80
+src/guards/vehicle.rs: 0x11
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x91
+src/guards/vehicle.rs: 0x68
+src/guards/vehicle.rs: 0x11
+src/guards/vehicle.rs: 0x5136380
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xEC
+src/guards/vehicle.rs: 0x60
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0x78
+src/guards/vehicle.rs: 0x29
+src/guards/vehicle.rs: 0x4C
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0x78
+src/guards/vehicle.rs: 0x29
+src/guards/vehicle.rs: 0x44
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x29
+src/guards/vehicle.rs: 0x7C
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x30
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x29
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x20
+src/guards/vehicle.rs: 0x51366C5
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x20
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x7C
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x30
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0x78
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x44
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0x78
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x4C
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xC4
+src/guards/vehicle.rs: 0x60
+src/guards/vehicle.rs: 0x5B
+src/guards/vehicle.rs: 0x5F
+src/guards/vehicle.rs: 0x5E
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5E
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5F
+src/guards/vehicle.rs: 0xC3
+src/guards/vehicle.rs: 0x3CFED30
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x55
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x54
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x55
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x81
+src/guards/vehicle.rs: 0xEC
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x3D03745
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD9
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0xA4
+src/guards/vehicle.rs: 0xD6
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x0F
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0x10
+src/guards/vehicle.rs: 0x3D012A9
+src/guards/vehicle.rs: 0x3D01280
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x55
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x54
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x55
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x81
+src/guards/vehicle.rs: 0xEC
+src/guards/vehicle.rs: 0x88
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x29
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x70
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0xB1
+src/guards/vehicle.rs: 0x9C
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xCB
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0xF2
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD6
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xF1
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0xA0
+src/guards/vehicle.rs: 0xEC
+src/guards/vehicle.rs: 0x2C
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xF1
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0x26
+src/guards/vehicle.rs: 0xE0
+src/guards/vehicle.rs: 0x14
+src/guards/vehicle.rs: 0x3889977
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD9
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0x72
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x51
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0xA8
+src/guards/vehicle.rs: 0x0F
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x45
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x0F
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x4A
+src/guards/vehicle.rs: 0x21
+src/guards/vehicle.rs: 0x8A
+src/guards/vehicle.rs: 0x46
+src/guards/vehicle.rs: 0x31
+src/guards/vehicle.rs: 0x8A
+src/guards/vehicle.rs: 0x4E
+src/guards/vehicle.rs: 0x36
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xD2
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0xDE33DB
+src/guards/vehicle.rs: 0x4A
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x0C
+src/guards/vehicle.rs: 0xF9
+src/guards/vehicle.rs: 0x80
+src/guards/vehicle.rs: 0x79
+src/guards/vehicle.rs: 0x10
+src/guards/vehicle.rs: 0x75
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD9
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xC2
+src/guards/vehicle.rs: 0xDE3426
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC9
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0x521967C
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x4E
+src/guards/vehicle.rs: 0x30
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x69
+src/guards/vehicle.rs: 0xC7
+src/guards/vehicle.rs: 0xB0
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x18
+src/guards/vehicle.rs: 0x52196AA
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC9
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0x79
+src/guards/vehicle.rs: 0x18
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x4E6EA20
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xFA
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x11
+src/guards/vehicle.rs: 0x8D
+src/guards/vehicle.rs: 0x42
+src/guards/vehicle.rs: 0xFD
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x76
+src/guards/vehicle.rs: 0x0C
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x63
+src/guards/vehicle.rs: 0xC2
+src/guards/vehicle.rs: 0x4E6EA36
+src/guards/vehicle.rs: 0x4E6EA39
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x86
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC9
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x5299B00
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xEC
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD3
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xCE
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0xBF
+src/guards/vehicle.rs: 0x5E
+src/guards/vehicle.rs: 0xD3
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0x4FCF9D0
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC9
+src/guards/vehicle.rs: 0x75
+src/guards/vehicle.rs: 0x31
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0xC3
+src/guards/vehicle.rs: 0x4EC2F60
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x56
+src/guards/vehicle.rs: 0x57
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD0
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0xC1
+src/guards/vehicle.rs: 0xE8
+src/guards/vehicle.rs: 0x20
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x75
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x52
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xD2
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x82
+src/guards/vehicle.rs: 0x94
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x8E
+src/guards/vehicle.rs: 0x4C
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x92
+src/guards/vehicle.rs: 0x98
+src/guards/vehicle.rs: 0x4D
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xD2
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x4D
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x1A
+src/guards/vehicle.rs: 0x4D
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xDB
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xBB
+src/guards/vehicle.rs: 0x68
+src/guards/vehicle.rs: 0x11
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0x30
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x0B
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0x34
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x0B
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0x38
+src/guards/vehicle.rs: 0x25
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0x7F
+src/guards/vehicle.rs: 0x58
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0x98
+src/guards/vehicle.rs: 0x11
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xBB
+src/guards/vehicle.rs: 0x80
+src/guards/vehicle.rs: 0x11
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x83
+src/guards/vehicle.rs: 0xC2
+src/guards/vehicle.rs: 0xFF
+src/guards/vehicle.rs: 0xC8
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5B
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5A
+src/guards/vehicle.rs: 0x58
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5B
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5A
+src/guards/vehicle.rs: 0x58
+src/guards/vehicle.rs: 0x31
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0xC3
+src/guards/vehicle.rs: 0x4D
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x31
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x81
+src/guards/vehicle.rs: 0x9C
+src/guards/vehicle.rs: 0x25
+src/guards/vehicle.rs: 0x3E
+src/guards/vehicle.rs: 0x3D
+src/guards/vehicle.rs: 0x58
+src/guards/vehicle.rs: 0x0F
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0x51
+src/guards/vehicle.rs: 0x52
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x50
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x51
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x52
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x53
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x81
+src/guards/vehicle.rs: 0xEC
+src/guards/vehicle.rs: 0x80
+src/guards/vehicle.rs: 0xF3
+src/guards/vehicle.rs: 0x0F
+src/guards/vehicle.rs: 0x7F
+src/guards/vehicle.rs: 0x44
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x20
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0x9C
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0xF3
+src/guards/vehicle.rs: 0x0F
+src/guards/vehicle.rs: 0x6F
+src/guards/vehicle.rs: 0x44
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x20
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x8D
+src/guards/vehicle.rs: 0xA4
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x80
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5B
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5A
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x59
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x58
+src/guards/vehicle.rs: 0x5A
+src/guards/vehicle.rs: 0x59
+src/guards/vehicle.rs: 0x58
+src/guards/vehicle.rs: 0x0F
+src/guards/vehicle.rs: 0x84
+src/guards/vehicle.rs: 0x31
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0xC3
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD9
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x75
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0xF8
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x24
+src/guards/vehicle.rs: 0x70
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x81
+src/guards/vehicle.rs: 0xC4
+src/guards/vehicle.rs: 0x88
+src/guards/vehicle.rs: 0x5B
+src/guards/vehicle.rs: 0x5D
+src/guards/vehicle.rs: 0x5F
+src/guards/vehicle.rs: 0x5E
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5C
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5D
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5E
+src/guards/vehicle.rs: 0x41
+src/guards/vehicle.rs: 0x5F
+src/guards/vehicle.rs: 0xC3
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xF0
+src/guards/vehicle.rs: 0x25
+src/guards/vehicle.rs: 0x3E
+src/guards/vehicle.rs: 0x3D
+src/guards/vehicle.rs: 0x75
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xF1
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x75
+src/guards/vehicle.rs: 0x31
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xF1
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xF1
+src/guards/vehicle.rs: 0x49
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xC5
+src/guards/vehicle.rs: 0x89
+src/guards/vehicle.rs: 0xD9
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x8B
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0xA8
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x48
+src/guards/vehicle.rs: 0x85
+src/guards/vehicle.rs: 0xC0
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0xF6
+src/guards/vehicle.rs: 0x40
+src/guards/vehicle.rs: 0x28
+src/guards/vehicle.rs: 0x74
+src/guards/vehicle.rs: 0x8A
+src/guards/vehicle.rs: 0x46
+src/guards/vehicle.rs: 0x31
+src/guards/vehicle.rs: 0x8A
+src/guards/vehicle.rs: 0x4E
+src/guards/vehicle.rs: 0x36
+src/guards/vehicle.rs: 0x35F650E
+src/guards/vehicle.rs: 0x4DA0DF0
+src/guards/vehicle.rs: 0x4FCFF50
+src/guards/vehicle.rs: 0x4E4F2E0
+src/guards/vehicle.rs: 0x3889FCE
+src/guards/vehicle.rs: 0x3D03966
+src/guards/vehicle.rs: 0x505AC46
+src/guards/vehicle.rs: 0x26E850
+src/guards/vehicle.rs: const CONTACT_AT: usize = 0x2C_7B4C
+src/guards/vehicle.rs: const CONTACT_ARGS_AT: usize = 0x2C_7B38
+src/guards/vehicle.rs: const CONTACT_ZERO_AT: usize = 0x2C_75AE
+src/guards/vehicle.rs: const CONTACT_EMPTY: usize = 0x2C_7808
+src/guards/vehicle.rs: const VEHICLE_AT: usize = 0x35F_43BA
+src/guards/vehicle.rs: const COLLISION_AT: usize = 0x505_AC22
+src/guards/vehicle.rs: const PARTS_AT: usize = 0x518_D3C0
+src/guards/vehicle.rs: const STEER_AT: usize = 0x513_64AE
+src/guards/vehicle.rs: const STEER_ENTRY_AT: usize = 0x513_6380
+src/guards/vehicle.rs: const STEER_EXIT_AT: usize = 0x513_66C5
+src/guards/vehicle.rs: const MOTION_ENTRY_AT: usize = 0x3CF_ED30
+src/guards/vehicle.rs: const MOTION_AT: usize = 0x3D0_3745
+src/guards/vehicle.rs: const BOUNDARY_AT: usize = 0x3D0_12A9
+src/guards/vehicle.rs: const BOUNDARY_PROLOGUE_AT: usize = 0x3D0_1280
+src/guards/vehicle.rs: const SECOND_VEHICLE_AT: usize = 0x388_9977
+src/guards/vehicle.rs: const PIECE_AT: usize = 0xDE_33DB
+src/guards/vehicle.rs: const PIECE_OTHER: usize = 0xDE_3426
+src/guards/vehicle.rs: const MODEL_PART_AT: usize = 0x521_967C
+src/guards/vehicle.rs: const MODEL_PART_SKIP: usize = 0x521_96AA
+src/guards/vehicle.rs: const SUBJECT_AT: usize = 0x4E6_EA20
+src/guards/vehicle.rs: const SUBJECT_NONE: usize = 0x4E6_EA36
+src/guards/vehicle.rs: const SUBJECT_OTHER: usize = 0x4E6_EA39
+src/guards/vehicle.rs: const HANDBRAKE_AT: usize = 0x529_9B00
+src/guards/vehicle.rs: const HANDBRAKE_FIRST: usize = 0x4FC_F9D0
+src/guards/vehicle.rs: const CONTROL_AT: usize = 0x4EC_2F60
+src/guards/vehicle.rs: const VEHICLE_FAILURE: usize = 0x35F_650E
+src/guards/vehicle.rs: const VEHICLE_LOOKUP: usize = 0x4DA_0DF0
+src/guards/vehicle.rs: const BOUNDARY_FIRST: usize = 0x4FC_FF50
+src/guards/vehicle.rs: const BOUNDARY_SECOND: usize = 0x4E4_F2E0
+src/guards/vehicle.rs: const SECOND_VEHICLE_FAILURE: usize = 0x388_9FCE
+src/guards/vehicle.rs: const MOTION_FAILURE: usize = 0x3D0_3966
+src/guards/vehicle.rs: const COLLISION_COMMON: usize = 0x505_AC46
+src/guards/vehicle.rs: const CONTACT_SAMPLER: usize = 0x26_E850
+src/guards/world.rs: 0x812884
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x8E
+src/guards/world.rs: 0x80
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8D
+src/guards/world.rs: 0x7C
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x20
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xFA
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x01
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0x90
+src/guards/world.rs: 0xB0
+src/guards/world.rs: 0x81299C
+src/guards/world.rs: 0x80
+src/guards/world.rs: 0xA6
+src/guards/world.rs: 0xDF
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xF1
+src/guards/world.rs: 0x66
+src/guards/world.rs: 0xBA
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0xB1
+src/guards/world.rs: 0x0C
+src/guards/world.rs: 0x31
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0xE9
+src/guards/world.rs: 0x52
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0x62568F
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xCB
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0x9C
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0xE3
+src/guards/world.rs: 0x0B
+src/guards/world.rs: 0x8D
+src/guards/world.rs: 0x04
+src/guards/world.rs: 0x6254D2
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0x0C
+src/guards/world.rs: 0x8D
+src/guards/world.rs: 0x04
+src/guards/world.rs: 0x4EF6280
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x74
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xD9
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xC9
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x810BB0
+src/guards/world.rs: 0x56
+src/guards/world.rs: 0x57
+src/guards/world.rs: 0x53
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xEC
+src/guards/world.rs: 0x30
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xCE
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0x22
+src/guards/world.rs: 0x5A
+src/guards/world.rs: 0x75
+src/guards/world.rs: 0x04
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x75
+src/guards/world.rs: 0x01
+src/guards/world.rs: 0xCC
+src/guards/world.rs: 0x4F665E0
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0xB8
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0xD0
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xC4
+src/guards/world.rs: 0x30
+src/guards/world.rs: 0x5B
+src/guards/world.rs: 0x5F
+src/guards/world.rs: 0x5E
+src/guards/world.rs: 0xC3
+src/guards/world.rs: 0x33AE923
+src/guards/world.rs: 0x0F
+src/guards/world.rs: 0xB7
+src/guards/world.rs: 0x5E
+src/guards/world.rs: 0x1E
+src/guards/world.rs: 0x66
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xDB
+src/guards/world.rs: 0x0F
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0xA3
+src/guards/world.rs: 0x80
+src/guards/world.rs: 0xBC
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0xD8
+src/guards/world.rs: 0x33AE9D3
+src/guards/world.rs: 0x66
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xDB
+src/guards/world.rs: 0x0F
+src/guards/world.rs: 0x95
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0x3E
+src/guards/world.rs: 0x00
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x31
+src/guards/world.rs: 0xDB
+src/guards/world.rs: 0x4E510E0
+src/guards/world.rs: 0x56
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xEC
+src/guards/world.rs: 0x20
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xCE
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x49
+src/guards/world.rs: 0x18
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0x40
+src/guards/world.rs: 0x4E71130
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xEC
+src/guards/world.rs: 0x38
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x28
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xC8
+src/guards/world.rs: 0xC1
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xE0
+src/guards/world.rs: 0x49
+src/guards/world.rs: 0xBA
+src/guards/world.rs: 0x4D
+src/guards/world.rs: 0x8D
+src/guards/world.rs: 0x14
+src/guards/world.rs: 0x82
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0x54
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x20
+src/guards/world.rs: 0xC7
+src/guards/world.rs: 0x44
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x30
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0xB8
+src/guards/world.rs: 0x41
+src/guards/world.rs: 0x87
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x30
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0x7C
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x30
+src/guards/world.rs: 0xF3
+src/guards/world.rs: 0x90
+src/guards/world.rs: 0x8F
+src/guards/world.rs: 0xB9
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x54
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x20
+src/guards/world.rs: 0xE9
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x28
+src/guards/world.rs: 0xE8
+src/guards/world.rs: 0x4C
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x54
+src/guards/world.rs: 0x24
+src/guards/world.rs: 0x20
+src/guards/world.rs: 0x41
+src/guards/world.rs: 0xC7
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xC4
+src/guards/world.rs: 0x38
+src/guards/world.rs: 0xC3
+src/guards/world.rs: 0x518D310
+src/guards/world.rs: 0x56
+src/guards/world.rs: 0x57
+src/guards/world.rs: 0x53
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xEC
+src/guards/world.rs: 0x20
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x81
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x31
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x87
+src/guards/world.rs: 0x81
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x519FF3C
+src/guards/world.rs: 0x44
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x78
+src/guards/world.rs: 0x4D
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xFF
+src/guards/world.rs: 0x0F
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x1F
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8B
+src/guards/world.rs: 0x68
+src/guards/world.rs: 0x51A0168
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x84
+src/guards/world.rs: 0x548F2D0
+src/guards/world.rs: 0x56
+src/guards/world.rs: 0x57
+src/guards/world.rs: 0x55
+src/guards/world.rs: 0x53
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x83
+src/guards/world.rs: 0xEC
+src/guards/world.rs: 0x28
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x8D
+src/guards/world.rs: 0x71
+src/guards/world.rs: 0x78
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x89
+src/guards/world.rs: 0xCF
+src/guards/world.rs: 0x48
+src/guards/world.rs: 0x85
+src/guards/world.rs: 0xC9
+src/guards/world.rs: 0x75
+src/guards/world.rs: 0x31
+src/guards/world.rs: 0xC0
+src/guards/world.rs: 0xC3
+src/guards/world.rs: const LINK_AT: usize = 0x81_2884
+src/guards/world.rs: const LINK_GONE: usize = 0x81_299C
+src/guards/world.rs: const MODEL_FLAGS_AT: usize = 0x62_568F
+src/guards/world.rs: const MODEL_FLAGS_NONE: usize = 0x62_54D2
+src/guards/world.rs: const MODEL_INFO: usize = 0x4EF_6280
+src/guards/world.rs: const DESTROY_AT: usize = 0x81_0BB0
+src/guards/world.rs: const REGISTERED: usize = 0x4F6_65E0
+src/guards/world.rs: const GROUND_AT: usize = 0x33A_E923
+src/guards/world.rs: const GROUND_NONE: usize = 0x33A_E9D3
+src/guards/world.rs: const CONTACTS_AT: usize = 0x4E5_10E0
+src/guards/world.rs: const CONTACTS_FIRST: usize = 0x4E7_1130
+src/guards/world.rs: const CONTACTS_LOCKS: usize = 64
+src/guards/world.rs: const HELD_AT: usize = 0x518_D310
+src/guards/world.rs: const LIST_AT: usize = 0x519_FF3C
+src/guards/world.rs: const LIST_EMPTY: usize = 0x51A_0168
+src/guards/world.rs: const BLIP_AT: usize = 0x548_F2D0
 src/hooks/decode.rs: const NONE: Entity = Entity { address: 0, kind: None, }
 src/hooks/handlers.rs: 0x28
 src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }
@@ -1046,6 +2714,401 @@ src/natives.rs: const HANDLER_BYTES: usize = 1024
 src/natives.rs: const CELL_ALIGNMENT: usize = 16
 src/natives.rs: const RESULT_CELLS: usize = 16
 src/natives.rs: const MAX_CALL_ARGS: usize = 64
+src/outfit/mod.rs: 0x526E340
+src/outfit/mod.rs: 0x1A67930
+src/outfit/mod.rs: 0x2797AE0
+src/outfit/mod.rs: 0x50A16E0
+src/outfit/mod.rs: 0x2799490
+src/outfit/mod.rs: 0x3E47940
+src/outfit/mod.rs: 0x8746B0
+src/outfit/mod.rs: 0x44E21C90
+src/outfit/mod.rs: 0x9C
+src/outfit/mod.rs: 0x20
+src/outfit/mod.rs: 0x60
+src/outfit/mod.rs: 0x160
+src/outfit/mod.rs: 0x168
+src/outfit/mod.rs: 0x50
+src/outfit/mod.rs: 0x54
+src/outfit/mod.rs: 0x2C0
+src/outfit/mod.rs: 0xFF00FFFF
+src/outfit/mod.rs: 0x000F0000
+src/outfit/mod.rs: 0xFF
+src/outfit/mod.rs: const PED_OBJECT: Code = Code { name: "a ped's object by its value", rva: 0x526_E340, bytes: "56 48 83 EC 20 E8 86 8F", }
+src/outfit/mod.rs: const DESCRIBE: Code = Code { name: "an item's description", rva: 0x1A6_7930, bytes: "56 57 55 53 48 83 EC 28", }
+src/outfit/mod.rs: const PUT_ON: Code = Code { name: "putting an item on a ped", rva: 0x279_7AE0, bytes: "56 57 48 81 EC 98 00 00", }
+src/outfit/mod.rs: const APPEARANCE: Code = Code { name: "a ped's appearance by its handle", rva: 0x50A_16E0, bytes: "89 C8 25 00 00 3E 00 3D", }
+src/outfit/mod.rs: const CONTEXT: Code = Code { name: "a model's wardrobe context", rva: 0x279_9490, bytes: "56 48 83 EC 20 31 D2 45", }
+src/outfit/mod.rs: const VALID: Code = Code { name: "an item's colour key", rva: 0x3E4_7940, bytes: "56 53 48 83 EC 28 44 89", }
+src/outfit/mod.rs: const RECORDS: Code = Code { name: "the appearance's grouped records", rva: 0x87_46B0, bytes: "41 57 41 56 56 57 53 48", }
+src/outfit/mod.rs: const BASE_VARIANT: u32 = 0x44E2_1C90
+src/outfit/mod.rs: const OBJECT_BYTES: usize = 160
+src/outfit/mod.rs: const HANDLE: u64 = 0x9C
+src/outfit/mod.rs: const MODEL_INFO: u64 = 0x20
+src/outfit/mod.rs: const MODEL_DATA: u64 = 0x60
+src/outfit/mod.rs: const MOST_CONTEXT: u32 = 1
+src/outfit/mod.rs: const DRAWN_COUNT: u64 = 0x160
+src/outfit/mod.rs: const DRAWN_BLOCKS: u64 = 0x168
+src/outfit/mod.rs: const RECORDS_PER_BLOCK: usize = 3
+src/outfit/mod.rs: const RECORD_BYTES: u64 = 40
+src/outfit/mod.rs: const RECORD_ITEM: u64 = 0x50
+src/outfit/mod.rs: const RECORD_CATEGORY: u64 = 0x54
+src/outfit/mod.rs: const DRAWN_END: u64 = 0x2C0
+src/outfit/mod.rs: const MOST_DRAWN: usize = (DRAWN_END - DRAWN_BLOCKS) as usize / 8 * RECORDS_PER_BLOCK
+src/outfit/mod.rs: const STATE_KEEP: u32 = 0xFF00_FFFF
+src/outfit/mod.rs: const STATE_APPLY: u32 = 0x000F_0000
+src/outfit/mod.rs: const KEYED_CONTEXT_SHIFT: u32 = 4
+src/outfit/mod.rs: const KEYED_MARK: u32 = 1
+src/outfit/mod.rs: const LOW_BYTE: u32 = 0xFF
+src/outfit/mod.rs: const ONE_ITEM: u64 = 1
+src/outfit/queue.rs: const NO_PED: Guid = 0
+src/outfit/queue.rs: const ENGINE_PER_PED: usize = 24
+src/outfit/queue.rs: const ENGINE_GLOBAL: usize = 256
+src/outfit/queue.rs: const MAX_LOOKS_ITEMS: usize = 64
+src/outfit/queue.rs: const MAX_PENDING_PER_PED: usize = 20
+src/outfit/queue.rs: const MAX_PENDING_GLOBAL: usize = 128
+src/outfit/queue.rs: const APPLY_COOLDOWN_TICKS: u64 = 4
+src/outfit/queue.rs: const LANDING_TICKS: u64 = 90
+src/outfit/strip.rs: 0x027AB720
+src/outfit/strip.rs: 0x41
+src/outfit/strip.rs: 0x56
+src/outfit/strip.rs: 0x56
+src/outfit/strip.rs: 0x57
+src/outfit/strip.rs: 0x55
+src/outfit/strip.rs: 0x53
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x83
+src/outfit/strip.rs: 0xec
+src/outfit/strip.rs: 0x30
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x85
+src/outfit/strip.rs: 0xc9
+src/outfit/strip.rs: 0x74
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x83
+src/outfit/strip.rs: 0x7a
+src/outfit/strip.rs: 0x08
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0x48
+src/outfit/strip.rs: 0x89
+src/outfit/strip.rs: 0xd7
+src/outfit/strip.rs: 0x74
+src/outfit/strip.rs: 0x3f
+src/outfit/strip.rs: 0x8b
+src/outfit/strip.rs: 0xa9
+src/outfit/strip.rs: 0x9c
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0x00
+src/outfit/strip.rs: 0xe9
+src/outfit/strip.rs: 0x90
+src/outfit/strip.rs: 0x1d
+src/outfit/strip.rs: const REMOVE: u64 = 0x027A_B720
+src/outfit/strip.rs: const REMOVE_CHECKED: usize = 30
+src/outfit/strip.rs: const JUMP: u8 = 0xe9
+src/outfit/strip.rs: const NOP: u8 = 0x90
+src/outfit/strip.rs: const JUMP_BYTES: usize = 5
+src/outfit/strip.rs: const DETOURED: usize = 10
+src/outfit/strip.rs: const FLAGS: u64 = 0x1d
+src/phone/code.rs: 0xDE4C1007
+src/phone/code.rs: 0xBB08193C
+src/phone/code.rs: 0xC703DB5F
+src/phone/code.rs: 0xDAAF4950
+src/phone/code.rs: 0x25584DB6
+src/phone/code.rs: 0x0C727881
+src/phone/code.rs: 0x00945AD8
+src/phone/code.rs: 0x590C3B27
+src/phone/code.rs: 0x6EAF6B7D
+src/phone/code.rs: 0x5E18DE2B
+src/phone/code.rs: 0x67158214
+src/phone/code.rs: 0xC55F9698
+src/phone/code.rs: 0x44D1130
+src/phone/code.rs: 0x44CCBC7
+src/phone/code.rs: 0x44CCEE0
+src/phone/code.rs: 0x44CE460
+src/phone/code.rs: 0x44CC9A0
+src/phone/code.rs: 0x44CC860
+src/phone/code.rs: 0x37589B0
+src/phone/code.rs: 0x7CD470
+src/phone/code.rs: 0x3DFDBB0
+src/phone/code.rs: 0x1517F10
+src/phone/code.rs: 0x44D1310
+src/phone/code.rs: 0x5E526E0
+src/phone/code.rs: 0x34BEB0
+src/phone/code.rs: 0x1D5A370
+src/phone/code.rs: 0x5C061F0
+src/phone/code.rs: 0x1D5A3E0
+src/phone/code.rs: 0x1D5A310
+src/phone/code.rs: 0x4FB0380
+src/phone/code.rs: 0x4F97130
+src/phone/code.rs: 0x1A2FED0
+src/phone/code.rs: 0x1A2FFF8
+src/phone/code.rs: 0x4037A10
+src/phone/code.rs: 0x13B8A20
+src/phone/code.rs: 0x15BE960
+src/phone/code.rs: const PEEK: Code = Code { name: "the UI event queue's peek", rva: 0x44D_1130, bytes: "56 57 48 83 EC 28 48 85 D2 74 1D", }
+src/phone/code.rs: const PEEK_CALL: Code = Code { name: "EVENTS_UI_PEEK_MESSAGE's call of the peek", rva: 0x44C_CBC7, bytes: "E8 64 45 00 00", }
+src/phone/code.rs: const REGISTER: Detour = Detour { code: Code { name: "the UI's object register", rva: 0x44C_CEE0, bytes: "56 48 83 EC 30 83 79 10 00 48 89 CE 0F 88", }, moved: 5, }
+src/phone/code.rs: const UNREGISTER: Detour = Detour { code: Code { name: "the UI's object unregister", rva: 0x44C_E460, bytes: "56 48 83 EC 30 83 79 10 00 48 89 CE 78 7F", }, moved: 5, }
+src/phone/code.rs: const FIELD: Detour = Detour { code: Code { name: "the UI's field changed", rva: 0x44C_C9A0, bytes: "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28", }, moved: 6, }
+src/phone/code.rs: const CLEARED: Detour = Detour { code: Code { name: "the UI's list cleared", rva: 0x44C_C860, bytes: "56 57 48 83 EC 28 83 79 10 00 48 89 CE 78 28", }, moved: 6, }
+src/phone/code.rs: const TEXT: Detour = Detour { code: Code { name: "the UI's text made", rva: 0x375_89B0, bytes: "56 57 53 48 83 EC 30 83 79 10 00 48 89 CE 78 44", }, moved: 7, }
+src/phone/code.rs: const NEW: Code = Code { name: "the VM's new", rva: 0x7C_D470, bytes: "56 57 53 48 83 EC 30 48 8D 5C 24 28 48 89 CE 48 89 D7", }
+src/phone/code.rs: const STORE: Code = Code { name: "the VM's array store", rva: 0x3DF_DBB0, bytes: "4C 8B 49 20 48 89 C8 45 8B 51 6C 41 F6 C2 1C 74 50", }
+src/phone/code.rs: const NOTIFY_FIELD: Code = Code { name: "the UI's field notify", rva: 0x151_7F10, bytes: "56 57 53 48 83 EC 30 48 89 CE E8", }
+src/phone/code.rs: const NOTIFY_APPENDED: Detour = Detour { code: Code { name: "the UI's appended notify", rva: 0x44D_1310, bytes: "56 57 53 48 83 EC 60 48 8D 54 24 20 48 C7 02 00 00 00 00 E8", }, moved: 7, }
+src/phone/code.rs: const NOTIFY_REMOVED: Code = Code { name: "the UI's removed notify", rva: 0x5E5_26E0, bytes: "41 56 56 57 53 48 83 EC 68 89 D6 48 8D 54 24 28 48 C7 02 00 00 00 00", }
+src/phone/code.rs: const FIND: Detour = Detour { code: crate::ui::FIND_ENTRY, moved: 16, }
+src/phone/code.rs: const CREATE_TEXTURE: Code = Code { name: "the renderer's texture create", rva: 0x34_BEB0, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 68", }
+src/phone/code.rs: const MAKE_DICTIONARY: Code = Code { name: "the picture dictionary's constructor", rva: 0x1D5_A370, bytes: "56 48 83 EC 20 48 89 CE E8", }
+src/phone/code.rs: const ADD_TEXTURE: Code = Code { name: "the picture dictionary's add", rva: 0x5C0_61F0, bytes: "56 57 53 48 83 EC 30 48 89 CF 89 54 24 24", }
+src/phone/code.rs: const REGISTER_DICTIONARY: Code = Code { name: "the picture store's register", rva: 0x1D5_A3E0, bytes: "41 57 41 56 56 57 55 53 48 83 EC 28 48 89 CF 48 8B 09", }
+src/phone/code.rs: const KEY_EXISTS: Code = Code { name: "the picture store's key test", rva: 0x1D5_A310, bytes: "44 8B 91 98 00 00 00 49 89 D0 48 89 D0 31 D2", }
+src/phone/code.rs: const RELEASE_TEXTURE: Code = Code { name: "the texture release", rva: 0x4FB_0380, bytes: "56 48 83 EC 20 66 B8 FF FF 66 F0 0F C1 41 46", }
+src/phone/code.rs: const ALLOCATE: Code = Code { name: "the aligned allocate", rva: 0x4F9_7130, bytes: "BA 10 00 00 00 E9", }
+src/phone/code.rs: const STORE_LOOKUP: Code = Code { name: "the picture store's lookup", rva: 0x1A2_FED0, bytes: "41 56 56 57 55 53 48 83 EC 60", }
+src/phone/code.rs: const STORE_LOOKUP_WRAP: Code = Code { name: "the picture store lookup's wrapper call", rva: 0x1A2_FFF8, bytes: "E8 23 6F 60 02", }
+src/phone/code.rs: const ASSET: Detour = Detour { code: Code { name: "the UI's picture asset lookup", rva: 0x403_7A10, bytes: "41 56 56 57 53 48 83 EC 58 48 89 CF 4C 89 C1", }, moved: 9, }
+src/phone/code.rs: const READY_TEST: Detour = Detour { code: Code { name: "the UI's picture ready test", rva: 0x13B_8A20, bytes: "41 57 41 56 41 55 41 54 56 57 53 48 83 EC 30 4C 8B 79 08", }, moved: 15, }
+src/phone/code.rs: const SIZE: Detour = Detour { code: Code { name: "the UI's picture size", rva: 0x15B_E960, bytes: "56 48 83 EC 20 48 C7 01 00 00 00 00 48 85 D2", }, moved: 5, }
+src/phone/events.rs: 0xC44A10D7
+src/phone/events.rs: 0x984750E7
+src/phone/events.rs: 0xDA4D50F6
+src/phone/events.rs: 0xB841988C
+src/phone/events.rs: 0xE15DE0A1
+src/phone/events.rs: 0x728E4B44
+src/phone/events.rs: 0xDE4D21CB
+src/phone/events.rs: 0xFF
+src/phone/events.rs: const CHANNEL: u32 = 0xC44A_10D7
+src/phone/events.rs: const FOCUS: u32 = 0x9847_50E7
+src/phone/events.rs: const FOCUS_LOST: u32 = 0xDA4D_50F6
+src/phone/events.rs: const ACTION: u32 = 0xB841_988C
+src/phone/events.rs: const LAUNCH: u32 = 0xE15D_E0A1
+src/phone/events.rs: const BACK: u32 = 0x728E_4B44
+src/phone/events.rs: const EXIT: u32 = 0xDE4D_21CB
+src/phone/events.rs: const RECORD_TYPE: usize = 0
+src/phone/events.rs: const RECORD_INDEX: usize = 4
+src/phone/events.rs: const RECORD_HASH: usize = 8
+src/phone/events.rs: const FOUND: u64 = 0xFF
+src/phone/events.rs: const KEPT: usize = 64
+src/phone/events.rs: const LIST_ROW: u32 = 1
+src/phone/gallery.rs: 0xC3DE74CA
+src/phone/gallery.rs: 0x38
+src/phone/gallery.rs: 0x40
+src/phone/gallery.rs: 0x442472E1
+src/phone/gallery.rs: 0x8A649AA8
+src/phone/gallery.rs: 0x18
+src/phone/gallery.rs: 0x20
+src/phone/gallery.rs: const GALLERY_CLASS: u32 = 0xC3DE_74CA
+src/phone/gallery.rs: const ALBUMS: usize = 0x38
+src/phone/gallery.rs: const PHOTOS: usize = 0x40
+src/phone/gallery.rs: const ALBUM_CLASS: u32 = 0x4424_72E1
+src/phone/gallery.rs: const PHOTO_CLASS: u32 = 0x8A64_9AA8
+src/phone/gallery.rs: const GALLERY_KEY: usize = 0x18
+src/phone/gallery.rs: const ALBUM_LABEL: usize = 0x20
+src/phone/gallery.rs: const STOCK_ALBUM: u32 = 1
+src/phone/gallery.rs: const MOST_ELEMENTS: u32 = 256
+src/phone/gallery.rs: const AT_ALBUMS: u32 = 0
+src/phone/gallery.rs: const AT_PHOTOS: u32 = 1
+src/phone/gallery.rs: const AT_PHOTO: u32 = 2
+src/phone/home.rs: 0x5AF9E133
+src/phone/home.rs: 0x910D6A0F
+src/phone/home.rs: 0x3300F2B0
+src/phone/home.rs: 0x5E564F80
+src/phone/home.rs: 0xCC808DDD
+src/phone/home.rs: 0xB779D600
+src/phone/home.rs: 0xA7853678
+src/phone/home.rs: 0x28
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x10
+src/phone/home.rs: 0x14
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0xC
+src/phone/home.rs: 0x28
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x10
+src/phone/home.rs: 0x0
+src/phone/home.rs: 0x4
+src/phone/home.rs: 0x8
+src/phone/home.rs: 0x10
+src/phone/home.rs: 0x11
+src/phone/home.rs: 0x12
+src/phone/home.rs: 0x20
+src/phone/home.rs: 0x6C
+src/phone/home.rs: 0x405C
+src/phone/home.rs: 0x40
+src/phone/home.rs: 0x44
+src/phone/home.rs: 0x48
+src/phone/home.rs: 0x90
+src/phone/home.rs: 0x200
+src/phone/home.rs: 0x9E3779B9
+src/phone/home.rs: const HOME_NAME: u32 = 0x5AF9_E133
+src/phone/home.rs: const HOME_CLASS: u32 = 0x910D_6A0F
+src/phone/home.rs: const WRAPPER_CLASS: u32 = 0x3300_F2B0
+src/phone/home.rs: const ITEM_CLASS: u32 = 0x5E56_4F80
+src/phone/home.rs: const FIELD_GRID: usize = 0x28
+src/phone/home.rs: const OBJECT_FIELDS: usize = 0x8
+src/phone/home.rs: const LIST_STORAGE: usize = 0x8
+src/phone/home.rs: const LIST_COUNT: usize = 0x10
+src/phone/home.rs: const LIST_CHANGES: usize = 0x14
+src/phone/home.rs: const ARRAY_LENGTH: usize = 0x8
+src/phone/home.rs: const ARRAY_ROOM: usize = 0xC
+src/phone/home.rs: const ARRAY_ELEMENTS: usize = 0x28
+src/phone/home.rs: const WRAPPER_ITEM: usize = 0x8
+src/phone/home.rs: const WRAPPER_WORD: usize = 0x10
+src/phone/home.rs: const ELEMENT: usize = 8
+src/phone/home.rs: const ITEM_ID: usize = 0x0
+src/phone/home.rs: const ITEM_LABEL: usize = 0x4
+src/phone/home.rs: const ITEM_ICON: usize = 0x8
+src/phone/home.rs: const ITEM_DOT: usize = 0x10
+src/phone/home.rs: const ITEM_ENABLED: usize = 0x11
+src/phone/home.rs: const ITEM_PULSE: usize = 0x12
+src/phone/home.rs: const ITEM_FIELDS: usize = 0x20
+src/phone/home.rs: const MOST_TILES: u32 = 64
+src/phone/home.rs: const CLASS_FLAGS: usize = 0x6C
+src/phone/home.rs: const NOT_PLAIN: u32 = 0x405C
+src/phone/home.rs: const FIELD_INPUTS: usize = 0x40
+src/phone/home.rs: const FIELD_FOCUS_LABEL: usize = 0x44
+src/phone/home.rs: const FIELD_SPOKEN_LABEL: usize = 0x48
+src/phone/home.rs: const FIELD_SHOW_NAME: usize = 0x90
+src/phone/home.rs: const HOME_FIELDS: usize = 0x200
+src/phone/home.rs: const ID_STEP: u32 = 0x9E37_79B9
+src/phone/home.rs: const REGISTER: usize = 0
+src/phone/home.rs: const UNREGISTER: usize = 1
+src/phone/home.rs: const FIELD: usize = 2
+src/phone/home.rs: const CLEARED: usize = 3
+src/phone/home.rs: const TEXT: usize = 4
+src/phone/home.rs: const INDEX_SHIFT: u32 = 32
+src/phone/mod.rs: 0xA4FEB6F7
+src/phone/mod.rs: 0x1A7E17BC
+src/phone/mod.rs: 0x18
+src/phone/mod.rs: const SETTINGS: u32 = 0xA4FE_B6F7
+src/phone/mod.rs: const GALLERY: u32 = 0x1A7E_17BC
+src/phone/mod.rs: const MOST_APPS: usize = 12
+src/phone/mod.rs: const MOST_STOCK: usize = 16
+src/phone/mod.rs: const MOST_ROWS: usize = 3
+src/phone/mod.rs: const MOST_LIST_ROWS: usize = 11
+src/phone/mod.rs: const MOST_ALBUMS: usize = 3
+src/phone/mod.rs: const MOST_PHOTOS: usize = 64
+src/phone/mod.rs: const MOST_PICTURES: usize = 16
+src/phone/mod.rs: const MOST_SIDE: u32 = 512
+src/phone/mod.rs: const APPS_BIT: u8 = 1 << 0
+src/phone/mod.rs: const PICTURES_BIT: u8 = 1 << 1
+src/phone/mod.rs: const CLASS_HASH: usize = 0x18
+src/phone/picture.rs: 0x0AB42E88
+src/phone/picture.rs: 0x061CF7C0
+src/phone/picture.rs: 0x87C37B91114253D5
+src/phone/picture.rs: 0x4CF5AD432745937F
+src/phone/picture.rs: 0xFF51AFD7ED558CCD
+src/phone/picture.rs: 0xC4CEB9FE1A85EC53
+src/phone/picture.rs: 0x52DCE729
+src/phone/picture.rs: 0x38495AB5
+src/phone/picture.rs: 0x1C
+src/phone/picture.rs: 0x30
+src/phone/picture.rs: 0x40
+src/phone/picture.rs: 0x3FFFFF
+src/phone/picture.rs: 0xFFFF
+src/phone/picture.rs: 0x18
+src/phone/picture.rs: 0x10
+src/phone/picture.rs: const STORE: usize = 0x0AB4_2E88
+src/phone/picture.rs: const STORE_VTABLE: usize = 0x061C_F7C0
+src/phone/picture.rs: const MURMUR_C1: u64 = 0x87C3_7B91_1142_53D5
+src/phone/picture.rs: const MURMUR_C2: u64 = 0x4CF5_AD43_2745_937F
+src/phone/picture.rs: const MURMUR_FMIX1: u64 = 0xFF51_AFD7_ED55_8CCD
+src/phone/picture.rs: const MURMUR_FMIX2: u64 = 0xC4CE_B9FE_1A85_EC53
+src/phone/picture.rs: const MURMUR_N1: u64 = 0x52DC_E729
+src/phone/picture.rs: const MURMUR_N2: u64 = 0x3849_5AB5
+src/phone/picture.rs: const MURMUR_BLOCK: usize = 16
+src/phone/picture.rs: const MURMUR_HALF: usize = 8
+src/phone/picture.rs: const RGBA: usize = 4
+src/phone/picture.rs: const FORMAT_RGBA8: u8 = 0x1C
+src/phone/picture.rs: const CREATE_USAGE: u32 = 2
+src/phone/picture.rs: const CREATE_BIND: u32 = 8
+src/phone/picture.rs: const CREATE_EXTRA: usize = 0x30
+src/phone/picture.rs: const DICTIONARY_BYTES: u64 = 0x40
+src/phone/picture.rs: const NO_SLOT: u32 = 0x3F_FFFF
+src/phone/picture.rs: const SIZE_SHIFT: u32 = 16
+src/phone/picture.rs: const HEIGHT_MASK: u32 = 0xFFFF
+src/phone/picture.rs: const CONTEXT_RENDERER: usize = 0x18
+src/phone/picture.rs: const DATA_FLAGS: usize = 0x10
+src/phone/picture.rs: const REFERENCE_KEY: usize = 8
+src/phone/screens.rs: 0x0C7108C0
+src/phone/screens.rs: 0x8C61189D
+src/phone/screens.rs: 0xBF03BCA5
+src/phone/screens.rs: 0x26806143
+src/phone/screens.rs: 0x4E692A09
+src/phone/screens.rs: 0x22D8A919
+src/phone/screens.rs: 0x82EE0DB3
+src/phone/screens.rs: 0x4503D726
+src/phone/screens.rs: 0x40
+src/phone/screens.rs: 0x90
+src/phone/screens.rs: 0x58
+src/phone/screens.rs: 0x847B8FC4
+src/phone/screens.rs: 0xE4BF15E8
+src/phone/screens.rs: 0x3300F2B0
+src/phone/screens.rs: 0x4B8D3A8D
+src/phone/screens.rs: 0x10
+src/phone/screens.rs: const HEAD_LABEL: u32 = 0x0C71_08C0
+src/phone/screens.rs: const SUB_LABEL: u32 = 0x8C61_189D
+src/phone/screens.rs: const SECTION_LABEL: u32 = 0x4E69_2A09
+src/phone/screens.rs: const PLUGIN_ROW: u32 = 0x22D8_A919
+src/phone/screens.rs: const GALLERY_HEAD: u32 = 0x82EE_0DB3
+src/phone/screens.rs: const SECTION_INDEX: u32 = 2
+src/phone/screens.rs: const PLUGIN_INDEX: u32 = 3
+src/phone/screens.rs: const ROWS_BACK: usize = 8
+src/phone/screens.rs: const PLUGIN_BOOLS: usize = 2
+src/phone/screens.rs: const SETTINGS_CLASS: u32 = 0x4503_D726
+src/phone/screens.rs: const SETTINGS_HEAD: usize = 0x40
+src/phone/screens.rs: const SETTINGS_LIST: usize = 0x90
+src/phone/screens.rs: const SETTINGS_PLUGIN_LABEL: usize = 0x58
+src/phone/screens.rs: const PAGE_LIST_CLASS: u32 = 0x847B_8FC4
+src/phone/screens.rs: const PAGE_STORAGE_CLASS: u32 = 0xE4BF_15E8
+src/phone/screens.rs: const PAGE_WRAPPER_CLASS: u32 = 0x3300_F2B0
+src/phone/screens.rs: const PAGE_ITEM_CLASS: u32 = 0x4B8D_3A8D
+src/phone/screens.rs: const PAGE_ITEM_LABEL: usize = 0x10
+src/phone/screens.rs: const MOST_PAGE: u32 = 64
+src/phone/screens.rs: const BANKS: usize = 2
+src/phone/text.rs: 0xFFFFFFFF00000000
+src/phone/text.rs: 0x53584D01
+src/phone/text.rs: 0xFFFFFFFEA5B67FD4
+src/phone/text.rs: 0x48
+src/phone/text.rs: 0x8B
+src/phone/text.rs: 0x41
+src/phone/text.rs: 0x08
+src/phone/text.rs: 0x48
+src/phone/text.rs: 0x85
+src/phone/text.rs: 0xC0
+src/phone/text.rs: 0x74
+src/phone/text.rs: 0x07
+src/phone/text.rs: 0x49
+src/phone/text.rs: 0x89
+src/phone/text.rs: 0x40
+src/phone/text.rs: 0x18
+src/phone/text.rs: 0xB0
+src/phone/text.rs: 0x01
+src/phone/text.rs: 0xC3
+src/phone/text.rs: 0x31
+src/phone/text.rs: 0xC0
+src/phone/text.rs: 0xC3
+src/phone/text.rs: 0x31
+src/phone/text.rs: 0xC0
+src/phone/text.rs: 0xC3
+src/phone/text.rs: const ANY_TABLE: u64 = 0xFFFF_FFFF_0000_0000
+src/phone/text.rs: const MOST_BYTES: usize = 255
+src/phone/text.rs: const MOST_LABELS: usize = 128
+src/phone/text.rs: const MOST_KEPT: usize = 256 * 1024
+src/phone/text.rs: const KEEP_EVERY: Duration = Duration::from_secs(1)
+src/phone/text.rs: const ENTRY_WORDS: usize = 8
+src/phone/text.rs: const GETTER_SLOT: usize = 8
+src/phone/text.rs: const ENTRY_BYTES: usize = 16
+src/phone/text.rs: const LEA_AT: u64 = 7
+src/phone/text.rs: const LEA_DISPLACEMENT: u64 = 3
+src/phone/text.rs: const LEA_LENGTH: u64 = 7
+src/phone/text.rs: const OURS_FIRST: u32 = 0x5358_4D01
+src/phone/text.rs: const OURS_MOST: usize = 256
+src/phone/text.rs: const OURS_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
+src/phone/text.rs: const VTABLE_SLOTS: usize = 6
+src/phone/text.rs: const WORDS_SLOT: usize = 1
 src/probe.rs: 0x4460FB0
 src/probe.rs: 0x4461180
 src/probe.rs: 0x56
@@ -1169,6 +3232,83 @@ src/script/story.rs: const PLAYER_ACTIVE: usize = 78
 src/script/story.rs: const PLAYER_HELD: usize = 79
 src/script/story.rs: const SCREEN_TAKEN: usize = 90
 src/script/story.rs: const PLAYER_POSITION: usize = 91
+src/stream/code.rs: 0x07BC7FC0
+src/stream/code.rs: 0x0631CDD0
+src/stream/code.rs: 0x0764B240
+src/stream/code.rs: 0x07C21AC8
+src/stream/code.rs: 0x4A
+src/stream/code.rs: 0x2A8
+src/stream/code.rs: 0x2B0
+src/stream/code.rs: 0x2B8
+src/stream/code.rs: 0x2C0
+src/stream/code.rs: 0x308
+src/stream/code.rs: 0x13DEF20
+src/stream/code.rs: 0x9ED480
+src/stream/code.rs: 0x1FBF160
+src/stream/code.rs: 0x2A89930
+src/stream/code.rs: 0xF63B0
+src/stream/code.rs: 0x55AEC90
+src/stream/code.rs: 0x4D9EDB0
+src/stream/code.rs: 0x4E51F40
+src/stream/code.rs: 0x5561790
+src/stream/code.rs: 0x55AEC40
+src/stream/code.rs: 0x258E220
+src/stream/code.rs: 0x4DA24A0
+src/stream/code.rs: 0x1A24810
+src/stream/code.rs: const RAW_STREAMER: u64 = 0x07BC_7FC0
+src/stream/code.rs: const RAW_VTABLE: u64 = 0x0631_CDD0
+src/stream/code.rs: const STREAMING_MANAGER: u64 = 0x0764_B240
+src/stream/code.rs: const MAP_TYPES_STORE: u64 = 0x07C2_1AC8
+src/stream/code.rs: const MAP_TYPES_TYPE: u32 = 0x4A
+src/stream/code.rs: const SLOT_ENTRY: u64 = 0x2A8
+src/stream/code.rs: const SLOT_HASH32: u64 = 0x2B0
+src/stream/code.rs: const SLOT_HASH64: u64 = 0x2B8
+src/stream/code.rs: const SLOT_TYPE: u64 = 0x2C0
+src/stream/code.rs: const SLOT_RESOURCE: u64 = 0x308
+src/stream/code.rs: const ENTRY: Code = Code { name: "the raw streamer's entry index", rva: 0x13D_EF20, bytes: "45 31 C0 41 B9 FF 00 00 00 E9 02 00 00 00", }
+src/stream/code.rs: const HASH32: Code = Code { name: "the raw streamer's 32-bit name", rva: 0x9E_D480, bytes: "56 48 81 EC 30 01 00 00 48 8D 74 24 30 41 B9 00 01 00 00 C7 44 24 20 00", }
+src/stream/code.rs: const HASH64: Code = Code { name: "the raw streamer's 64-bit name", rva: 0x1FB_F160, bytes: "56 48 81 EC 30 01 00 00 48 8D 74 24 30 41 B9 00 01 00 00 C7 44 24 20 00", }
+src/stream/code.rs: const FILE_TYPE: Code = Code { name: "the raw streamer's file type", rva: 0x2A8_9930, bytes: "56 48 81 EC 30 01 00 00 B8 0A 06 00 00 41 89 D0 C4 E2 78 F7 C2 41 81 E0", }
+src/stream/code.rs: const IS_RESOURCE: Code = Code { name: "the raw streamer's resource flag", rva: 0xF_63B0, bytes: "B8 0A 06 00 00 C4 E2 78 F7 C2 81 E2 FF 03 00 00 48 8B 84 C1 A8 25 00 00", }
+src/stream/code.rs: const MODULE: Code = Code { name: "the streaming module of a file type", rva: 0x55A_EC90, bytes: "81 F9 FF 00 00 00 74 0F 48 63 C1 48 8D 15 ?? ?? ?? ?? 48 8B 04 C2 C3 31 C0 C3", }
+src/stream/code.rs: const MAKE_INDEX: Code = Code { name: "a streaming index from a module slot", rva: 0x4D9_EDB0, bytes: "41 81 E0 FF FF 3F 00 41 81 F8 FF FF 3F 00 74 0E 41 01 C8 48 89 D1 44 89 C2 E9", }
+src/stream/code.rs: const IS_LOADED: Code = Code { name: "whether a streaming index is loaded", rva: 0x4E5_1F40, bytes: "56 48 83 EC 20 89 CE E8 ?? ?? ?? ?? 81 E6 FF FF FF 0F 81 FE FF FF FF 0F 74 45", }
+src/stream/code.rs: const SET_HANDLE: Code = Code { name: "pointing a streaming index at a file", rva: 0x556_1790, bytes: "56 57 48 83 EC 28 48 89 CF 8B 09 89 D6 E8 ?? ?? ?? ?? 84 C0 75 25 B8 FF FF FF 0F", }
+src/stream/code.rs: const SET_RESOURCE: Code = Code { name: "a streaming index's resource flag", rva: 0x55A_EC40, bytes: "81 E1 FF FF FF 0F B8 FF FF FF FF 81 F9 FF FF FF 0F 0F 45 C1 B9 01 00 00 00", }
+src/stream/code.rs: const REGISTER: Code = Code { name: "registering a streaming file", rva: 0x258_E220, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 49 89 CE 48 8B 0D ?? ?? ?? ?? 89 D6", }
+src/stream/code.rs: const MODULE_SLOT: Code = Code { name: "a store's slot record", rva: 0x4DA_24A0, bytes: "89 D0 25 FF FF 3F 00 3D FF FF 3F 00 74 26 48 8B 51 60 41 89 C0 41 C1 E8 03", }
+src/stream/code.rs: const REQUEST_MAP_TYPES: Code = Code { name: "the permanent archetype request", rva: 0x1A2_4810, bytes: "41 56 56 57 53 48 83 EC 28 49 89 CE 48 89 D3 4C 89 C6 48 8D 0D ?? ?? ?? ?? 4C 89 CF 4C 89 F2 49 89 D8 E8", }
+src/stream/live.rs: 0xFFFF
+src/stream/live.rs: 0xFF
+src/stream/live.rs: 0x3FFFFF
+src/stream/live.rs: 0xFFFFFFFF
+src/stream/live.rs: 0x0FFFFFFF
+src/stream/live.rs: 0x08
+src/stream/live.rs: 0x0C
+src/stream/live.rs: 0x10
+src/stream/live.rs: 0xC8
+src/stream/live.rs: 0x3F
+src/stream/live.rs: 0xC
+src/stream/live.rs: 0x1000
+src/stream/live.rs: 0x5F40966
+src/stream/live.rs: const NO_ENTRY: u16 = 0xFFFF
+src/stream/live.rs: const NO_TYPE: u32 = 0xFF
+src/stream/live.rs: const NO_SLOT: u32 = 0x3F_FFFF
+src/stream/live.rs: const NO_INDEX: u32 = 0xFFFF_FFFF
+src/stream/live.rs: const INDEX_MASK: u32 = 0x0FFF_FFFF
+src/stream/live.rs: const MODULE_BASE_INDEX: u64 = 0x08
+src/stream/live.rs: const MODULE_POOL: u64 = 0x0C
+src/stream/live.rs: const MODULE_FIND: u64 = 0x10
+src/stream/live.rs: const MODULE_USES_HASH64: u64 = 0xC8
+src/stream/live.rs: const KEY_HASH32: u32 = 3
+src/stream/live.rs: const KEY_HASH64: u32 = 4
+src/stream/live.rs: const POOL_MASK: u32 = 0x3F
+src/stream/live.rs: const POOL_SHIFT: u32 = 22
+src/stream/live.rs: const SLOT_PERMANENT_BYTE: usize = 0xC
+src/stream/live.rs: const SLOT_PERMANENT_BIT: u8 = 1
+src/stream/live.rs: const REQUEST_FLAGS: u16 = 2
+src/stream/live.rs: const REQUEST_TAKEN: u8 = 1
+src/stream/live.rs: const TEXT: std::ops::Range<u64> = 0x1000..0x5F4_0966
 src/ui/code.rs: 0x3C
 src/ui/code.rs: b"PE\0\0"
 src/ui/interaction.rs: 0x86466347

@@ -57,9 +57,11 @@ pub struct Config {
 pub struct Limits {
     /// Connections open at once, handshakes included. Past it a new one is refused.
     pub max_connections: usize,
-    /// Connections open at once from one IP address.
+    /// Connections open at once from one IP address (an IPv6 address counts as its /64
+    /// network).
     pub connections_per_ip: usize,
-    /// Handshakes one IP address may start within [`Limits::handshake_window`].
+    /// Handshakes one IP address (an IPv6 /64 network) may start within
+    /// [`Limits::handshake_window`].
     pub handshakes_per_ip: usize,
     /// The window of [`Limits::handshakes_per_ip`].
     pub handshake_window: Duration,

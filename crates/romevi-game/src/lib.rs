@@ -9,15 +9,20 @@
 //! game.
 
 pub mod callhook;
+pub mod clock;
 pub mod entities;
+pub mod guards;
 pub mod hooks;
 pub mod hud;
 pub mod image;
 pub mod map;
 pub mod natives;
+pub mod outfit;
+pub mod phone;
 pub mod probe;
 pub mod prompts;
 pub mod script;
+pub mod stream;
 pub mod ui;
 
 pub use entities::{player, pools, spawn};

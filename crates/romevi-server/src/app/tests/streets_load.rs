@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use romevi_link::headless::{Circle, TICK};
 use romevi_link::{Connection, Listener};
 use romevi_session::entity::{Kind, PackedBody, Report, status};
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS, ToServer};
@@ -18,7 +19,6 @@ use romevi_session::{DRIVER, PlayerId, Transform};
 
 use crate::world::entities;
 
-const TICK: Duration = Duration::from_millis(50);
 /// Threads driving the games.
 const DRIVERS: usize = 4;
 
@@ -45,8 +45,8 @@ struct Game {
     stream: Listener,
     id: PlayerId,
     sequence: u32,
-    home: [f32; 2],
-    angle: f32,
+    /// The loop its player walks, a step a sync (the bots' walking loop).
+    walk: Circle,
     simulated: Vec<Report>,
     reference: u32,
     shown: usize,
@@ -66,16 +66,11 @@ impl Random {
 
 impl Game {
     fn at(&self) -> [f32; 3] {
-        [
-            self.home[0] + 10.0 * self.angle.cos(),
-            self.home[1] + 10.0 * self.angle.sin(),
-            0.0,
-        ]
+        self.walk.at(TICK * self.sequence).position
     }
 
     fn sync(&mut self) {
         self.sequence += 1;
-        self.angle += 0.0075;
         // What it simulates moves on; the reports go round, MAX_REPORTS a sync.
         for report in &mut self.simulated {
             if let Ok(mut body) = report.body.unpack() {
@@ -246,8 +241,7 @@ fn run(players: usize, layout: Layout, mix: Mix, warm: Duration, measure: Durati
                 connection,
                 stream,
                 sequence: 0,
-                home,
-                angle: i as f32,
+                walk: Circle::through([home[0], home[1], 0.0]),
                 simulated: Vec::new(),
                 reference: 0,
                 shown: 0,

@@ -30,14 +30,13 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     if crate::net::reconnect::overdue(Instant::now()) {
         crate::platform::fatal::offline(crate::net::reconnect::LOST);
     }
+    crate::frame::clock::tick(image, &view);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
     let reading = crate::game::local::read(&game);
-    crate::prompts::ride(
-        &game,
-        reading.as_ref().and_then(|reading| reading.ride.as_ref()),
-    );
+    let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
+    crate::prompts::ride(&game, ride);
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
     free_roam(image, verified, owner, session);
     // SAFETY: as above.
@@ -47,6 +46,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::systems::tick(&game, view.in_world);
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
+    // SAFETY: as above. The server's streamed assets that arrived go to the game.
+    unsafe { crate::assets::tick(image) };
     // SAFETY: as above.
     unsafe { crate::ingame::scripts::tick(image) };
     let me = view.me;
@@ -69,7 +70,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::objects::tick(&game, me, view.in_world, entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = settings::guests() && view.in_world;
-    let age = |player| session.sample_age(player);
     crate::world::others::tick(
         &game,
         shown,
@@ -77,13 +77,16 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         &crate::world::others::Seen {
             population: population.as_ref(),
             me: reading.as_ref().map(|reading| reading.position),
-            age: &age,
+            age: &|player| session.sample_age(player),
             now: Instant::now(),
         },
     );
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
-    // Resources' interactions, menus and notices.
+    // Resources' interactions, menus and notices, then their apps in the game's own phone.
     crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());
+    crate::world::phone::tick(&game, me.is_some(), reading.as_ref());
+    // The camera the pages in the world are drawn from.
+    crate::pages::dui::tick(&game);
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
     unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };

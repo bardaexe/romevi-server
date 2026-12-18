@@ -1,0 +1,57 @@
+[[class]]
+name = "Map"
+kind = "group"
+sides = ["server"]
+summary = "Placements from the resource's map files: props the server puts in the world for every player."
+description = """
+A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and
+nothing else runs in it (no API, no globals):
+
+```lua
+-- maps/garage.lua
+return {
+    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },
+    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },
+}
+```
+
+Each placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or
+`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's
+game simulates it and it stays exactly there). Every placement becomes an `Object` of this
+resource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists
+load before the resource's scripts run; their objects go when the resource stops, or with
+`Map.Unload`. A map file has at most 1024 placements.
+"""
+
+[[class.function]]
+name = "Load"
+summary = "Load one of the manifest's maps again (after `Map.Unload`): the number of objects it has."
+description = """
+A map that is loaded already is not loaded twice. Raises when a placement is not valid or the
+resource reaches its entity limit; then none of the map's objects stay.
+"""
+params = [{ name = "name", type = "string", doc = "The map file's path in the manifest (`maps/garage.lua`), or its name without `.lua` (`garage`)." }]
+returns = [{ type = "integer" }]
+
+[[class.function]]
+name = "Unload"
+summary = "Remove a map's objects; false when it was not loaded."
+params = [{ name = "name", type = "string", doc = "The map file's path or name." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "IsLoaded"
+summary = "Whether a map's objects are in the world."
+params = [{ name = "name", type = "string", doc = "The map file's path or name." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "List"
+summary = "The map files the manifest lists, in its order."
+returns = [{ type = "string[]" }]
+
+[[class.function]]
+name = "GetObjects"
+summary = "The objects of a loaded map that are still there; an empty list when it is not loaded."
+params = [{ name = "name", type = "string", doc = "The map file's path or name." }]
+returns = [{ type = "Object[]" }]
