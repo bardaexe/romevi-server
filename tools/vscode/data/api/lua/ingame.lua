@@ -10,7 +10,7 @@
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
----| 'invalid' # The amount is not one: negative, or not a whole number.
+---| 'invalid' # The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
 ---| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
@@ -24,7 +24,7 @@
 ---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
----| 'unsupported' # The player's game cannot show this part of the game's own interface.
+---| 'unsupported' # The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).
 
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
