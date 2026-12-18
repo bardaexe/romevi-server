@@ -75,6 +75,9 @@ pub(crate) enum Refusal {
     Duplicate = 12,
     /// The player and the entity, or the two entities, are in different routing buckets.
     Bucket = 13,
+    /// A car of the streets that moves with nobody at the wheel: the game's traffic before it
+    /// got a driver, never shared.
+    Driverless = 14,
 }
 
 /// Why an entity left the world.
@@ -165,6 +168,8 @@ pub(crate) struct Entity {
     pub(super) cell: (i32, i32),
     /// How one of the streets' own looks, as its game proposed it (`crate::world::streets`).
     pub appearance: romevi_session::packet::Appearance,
+    /// The games that lost it lately, and when (`Registry::lost`).
+    pub(super) lost: Vec<(PlayerId, Instant)>,
 }
 
 impl Entity {
@@ -240,6 +245,17 @@ impl Entity {
     /// Whether it is the streets' own: a pedestrian or a car of the shared population.
     pub(crate) fn ambient(&self) -> bool {
         matches!(self.origin, Origin::Street(_))
+    }
+
+    /// What it counts against among the streets' limits: a car's lane follows its parked flag.
+    pub(crate) fn lane(&self) -> Option<super::limits::Lane> {
+        super::limits::Lane::of(self.kind, self.body.flags)
+    }
+
+    /// Whether `player`'s game lost it within [`LOST_BLOCK`](super::lost::LOST_BLOCK) (`Registry::lost`): it is not
+    /// handed back to that game until then.
+    pub(crate) fn lost_by(&self, player: PlayerId) -> bool {
+        self.lost.iter().any(|(by, _)| *by == player)
     }
 
     /// The whole entity, as a view carries it.

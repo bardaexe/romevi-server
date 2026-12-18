@@ -59,11 +59,14 @@ set population_crowd 1
 set population_traffic 1
 
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
-# most one player's game simulates. Set both cell values to 0 to stop sharing the streets.
+# most one player's game simulates; parked cars count apart from the cars that drive. Set
+# street_cell_peds and street_cell_vehicles to 0 to stop sharing the streets.
 set street_cell_peds 12
 set street_cell_vehicles 8
+set street_cell_parked 16
 set street_player_peds 48
 set street_player_vehicles 32
+set street_player_parked 64
 
 # How long a dead ped or a street wreck stays, and how long a vehicle nobody uses (no player
 # within 300 m) stays, in seconds. 0 keeps them for ever.

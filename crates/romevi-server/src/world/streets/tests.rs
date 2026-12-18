@@ -17,8 +17,10 @@ use crate::world::entities::{Lifetimes, Removal};
 const LIMITS: Limits = Limits {
     cell_peds: 4,
     cell_vehicles: 2,
+    cell_parked: 2,
     player_peds: 6,
     player_vehicles: 3,
+    player_parked: 3,
     closed: false,
 };
 
@@ -425,18 +427,31 @@ fn a_parked_car_is_taken_empty_and_stays_parked() {
     assert_eq!(flags(parked), status::PARKED);
     assert_eq!(flags(moving), 0);
     assert!(registry.get(parked).unwrap().seats.is_empty());
-    // Parked cars count against the cell's cars like any other: the cell holds 2.
+    // Parked cars count against the cell's parked cars, apart from the traffic: the cell holds
+    // 2 of each.
+    let parked_car = |reference, x| Ambient {
+        flags: status::PARKED,
+        ..car(reference, x, 20.0)
+    };
     let answers = settle(
         &mut registry,
         one,
         Some([10.0, 10.0, 0.0]),
-        &[Ambient {
-            flags: status::PARKED,
-            ..car(3, 60.0, 20.0)
-        }],
+        &[
+            parked_car(3, 60.0),
+            parked_car(4, 80.0),
+            car(5, 100.0, 20.0),
+        ],
         LIMITS,
     );
-    assert_eq!(answers, [Answer::Refused(3, Refusal::Limit)]);
+    let [
+        Answer::Accepted(3, _),
+        Answer::Refused(4, Refusal::Limit),
+        Answer::Accepted(5, _),
+    ] = answers[..]
+    else {
+        panic!("{answers:?}");
+    };
 }
 
 #[test]
@@ -617,8 +632,10 @@ fn a_crowd_s_streets_are_spread_over_its_games_and_stay_put() {
     let limits = Limits {
         cell_peds: 32,
         cell_vehicles: 8,
+        cell_parked: 8,
         player_peds: 8,
         player_vehicles: 8,
+        player_parked: 8,
         closed: false,
     };
     let lifetimes = Lifetimes {

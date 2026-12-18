@@ -57,6 +57,7 @@ packet.to_server.seat	{"t":"vehicle.seat","entity":1048577,"seat":0}
 packet.to_server.leave	{"t":"vehicle.leave","entity":1048577}
 packet.to_server.task_ended	{"t":"ped.task","entity":1048578,"number":3}
 packet.to_server.take	{"t":"pickup.take","entity":1048579}
+packet.to_server.lost	{"t":"entity.lost","entity":1048582}
 packet.to_server.street	{"t":"street.propose","entities":[{"reference":1,"kind":1,"model":43981,"position":[1.0,2.0,3.0],"rotation":[0.0,0.0,45.0],"velocity":[0.0,2.5,0.0],"engine":1000.0,"body":1000.0,"flags":16,"appearance":{"dirt":4.5}},{"reference":2,"kind":2,"model":48879,"position":[1.5,2.0,3.0],"rotation":[0.0,0.0,0.0],"velocity":[0.0,0.0,0.0],"engine":200.0,"body":0.0,"flags":0,"seat":[1,-1],"appearance":{"outfit":3}}]}
 packet.to_server.appearance	{"t":"street.appearance","entities":[1048580,1048581]}
 packet.to_server.explosion	{"t":"blast.explosion","seen":1200,"kind":4,"at":[10.0,-20.5,31.0],"scale":2.0,"own":true,"weapon":2625071102,"projectile":3,"vehicle":1048577}

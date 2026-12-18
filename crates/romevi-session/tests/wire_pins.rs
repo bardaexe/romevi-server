@@ -91,6 +91,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
         ToServer::Appearance { .. } => "appearance",
+        ToServer::Lost { .. } => "lost",
         ToServer::Explosion(_) => "explosion",
         ToServer::Projectile(_) => "projectile",
         ToServer::Fire(_) => "fire",
@@ -332,6 +333,7 @@ fn to_server() -> Vec<ToServer> {
             number: 3,
         },
         ToServer::Take { entity: 1_048_579 },
+        ToServer::Lost { entity: 1_048_582 },
         ToServer::Street {
             entities: vec![
                 Ambient {

@@ -125,6 +125,7 @@ impl Registry {
                 dead_since: None,
                 cell,
                 appearance: Default::default(),
+                lost: Vec::new(),
             },
         );
         Ok(id)

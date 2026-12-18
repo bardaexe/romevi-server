@@ -255,6 +255,10 @@ impl Hub {
                 self.decide(|world| world.task_ended(member, entity, number))
             }
             ToServer::Take { entity } => self.take_pickup(member, entity),
+            ToServer::Lost { entity } => {
+                let now = self.moment().now;
+                self.decide(|world| world.lost_entity(member, entity, now))
+            }
             ToServer::Street { entities } => self.propose_street(member, &entities),
             ToServer::Appearance { entities } => {
                 self.decide(|world| world.street_appearance(member, &entities))

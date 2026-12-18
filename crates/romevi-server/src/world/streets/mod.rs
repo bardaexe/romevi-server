@@ -28,14 +28,19 @@
 //!   the world and within [`REACH`] of it ([`Refusal::TooFar`]); the cell is the game's
 //!   ([`Refusal::NotYours`]); its state is one ([`Refusal::State`]); no entity of its kind is
 //!   within [`DUPLICATE`] metres ([`Refusal::Duplicate`]); and the cell, the game and the
-//!   server are under their limits ([`Refusal::Limit`]): `street_cell_peds` and
-//!   `street_cell_vehicles` a cell (12 and 8, scaled by `population_crowd` and
-//!   `population_traffic`), `street_player_peds` and `street_player_vehicles` what one game
-//!   simulates of them (48 and 32), and [`MAX_STREETS`] in all (half the world's entities, so
-//!   resources keep room). A ped proposed in a vehicle of the same proposal sits in it, in any
-//!   seat; it counts with the car, not against the pedestrians' limits (only the server's), and
-//!   is refused as its car was when the car is. Parked and empty cars are proposed like any
-//!   other; a parked one carries `status::PARKED`.
+//!   server are under their limits ([`Refusal::Limit`]): `street_cell_peds`,
+//!   `street_cell_vehicles` and `street_cell_parked` a cell (12, 8 and 16, scaled by
+//!   `population_crowd` and `population_traffic`), `street_player_peds`,
+//!   `street_player_vehicles` and `street_player_parked` what one game simulates of them (48, 32
+//!   and 64), and [`MAX_STREETS`] in all (half the world's entities, so resources keep room).
+//!   Pedestrians, cars that drive and parked cars each count against their own limits
+//!   ([`Lane`](crate::world::entities::limits::Lane)): a car park does not crowd the traffic out of a cell. A ped proposed in a
+//!   vehicle of the same proposal sits in it, in any seat; it counts with the car, not against
+//!   the pedestrians' limits (only the server's), and is refused as its car was when the car is.
+//!   Parked and empty cars are proposed like any other; a parked one carries `status::PARKED`.
+//!   A car faster than [`DRIVERLESS_SPEED`] with nobody of the proposal at its wheel is refused
+//!   ([`Refusal::Driverless`]): it is the game's traffic before it got a driver, and the games
+//!   never share it.
 //! - **Cleanup.** The streets' own leave the world once no player in it has been within
 //!   [`relevant`](crate::world::entities::cells::relevant) for [`GRACE`](crate::world::entities::cells::GRACE), and a dead pedestrian or a wreck after
 //!   `ped_dead_remove_seconds`, as any dead ped. Resources hear of them when a player deals
@@ -52,6 +57,8 @@
 //! follows it) and how a game's proposals are settled against the
 //! registry (`settle`); the `World` methods that read the world and answer the games are
 //! `world::rules::streets`, and the resources are asked in `app/questions.rs`.
+#[cfg(test)]
+mod driverless_tests;
 mod settle;
 #[cfg(test)]
 mod tests;
@@ -75,6 +82,13 @@ pub(crate) const DEFAULT_CELL_PEDS: u16 = 12;
 pub(crate) const DEFAULT_CELL_VEHICLES: u16 = 8;
 pub(crate) const DEFAULT_PLAYER_PEDS: u16 = 48;
 pub(crate) const DEFAULT_PLAYER_VEHICLES: u16 = 32;
+/// The parked cars a cell, and one game, may have when the owner sets none: a car park's worth,
+/// apart from the traffic.
+pub(crate) const DEFAULT_CELL_PARKED: u16 = 16;
+pub(crate) const DEFAULT_PLAYER_PARKED: u16 = 64;
+/// A car proposed faster than this (metres a second) with nobody at its wheel is the game's
+/// traffic before it got a driver; a parked car nudged in a crash moves slower.
+pub(crate) const DRIVERLESS_SPEED: f32 = 2.0;
 /// The most the owner may set for one cell, and for one player.
 const MAX_CELL_LIMIT: u64 = 64;
 const MAX_PLAYER_LIMIT: u64 = 256;
@@ -94,6 +108,12 @@ pub(crate) const SETTINGS: &[Setting] = &[
         module_path!(),
     ),
     Setting::live(
+        "street_cell_parked",
+        Takes::Whole(0, MAX_CELL_LIMIT, ""),
+        Value::Whole(DEFAULT_CELL_PARKED as u64),
+        module_path!(),
+    ),
+    Setting::live(
         "street_player_peds",
         Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
         Value::Whole(DEFAULT_PLAYER_PEDS as u64),
@@ -103,6 +123,12 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "street_player_vehicles",
         Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
         Value::Whole(DEFAULT_PLAYER_VEHICLES as u64),
+        module_path!(),
+    ),
+    Setting::live(
+        "street_player_parked",
+        Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
+        Value::Whole(DEFAULT_PLAYER_PARKED as u64),
         module_path!(),
     ),
 ];

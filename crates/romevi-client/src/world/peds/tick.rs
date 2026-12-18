@@ -84,6 +84,7 @@ fn drop_copies(game: &Game, peds: &mut Peds) {
         }
     }
     peds.reports.clear();
+    peds.lost.clear();
     peds.applied_relations = None;
     peds.reset = false;
 }
@@ -114,6 +115,7 @@ fn drop_gone(game: &Game, peds: &mut Peds, entities: &[entity::Shared]) {
         .filter(|e| e.kind == entity::Kind::Ped)
         .map(|e| e.id)
         .collect();
+    peds.lost.retain(|id, _| listed.contains(id));
     let gone: Vec<EntityId> = peds
         .copies
         .keys()
@@ -141,6 +143,14 @@ fn show(
     round: &mut Round,
 ) {
     let copy = copy_of(&mut peds.copies, shared);
+    let simulating = me.is_some() && shared.simulator == me;
+    let shown = (shared.id, shared.generation, simulating);
+    // Gone from the game: made again next frame, and the server told when this game simulated
+    // it.
+    if making::lost(game, &copy.body, shown, &mut peds.lost, &mut peds.outgoing) {
+        peds.copies.remove(&shared.id);
+        return;
+    }
     making::step(
         game,
         &mut copy.body,
@@ -158,7 +168,7 @@ fn show(
         detail,
         guid,
         ped: handle(guid),
-        simulating: me.is_some() && shared.simulator == me,
+        simulating,
         dead: shared.body.flags & ped::DEAD != 0,
     };
     hand_over(game, copy, &this);

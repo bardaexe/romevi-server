@@ -25,7 +25,7 @@
     "aces": 33,
     "classes": 54,
     "commands": 36,
-    "convars": 76,
+    "convars": 78,
     "globals": 2,
     "manifest": 12,
     "members": 483,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 18,
-    "settings": 104,
+    "settings": 106,
     "shapes": 44
   },
   "classes": [
@@ -22933,6 +22933,27 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/street_cell_parked",
+      "name": "street_cell_parked",
+      "summary": "Shared streets: the parked cars a 128 m cell holds, apart from the traffic, scaled by `population_traffic`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 64",
+      "range": {
+        "min": 0.0,
+        "max": 64.0,
+        "unit": null
+      },
+      "default": "16",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set street_cell_parked \"16\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/street_cell_peds",
       "name": "street_cell_peds",
       "summary": "Shared streets: the pedestrians a 128 m cell holds, scaled by `population_crowd`. With `street_cell_vehicles` also 0 the streets are not shared.",
@@ -22956,7 +22977,7 @@
     {
       "id": "ref:setting/street_cell_vehicles",
       "name": "street_cell_vehicles",
-      "summary": "Shared streets: the cars a 128 m cell holds, scaled by `population_traffic`.",
+      "summary": "Shared streets: the cars that drive a 128 m cell holds, scaled by `population_traffic`. Parked cars have their own limit, `street_cell_parked`.",
       "description": "",
       "type": "whole",
       "takes": "a whole number from 0 to 64",
@@ -22971,6 +22992,27 @@
       "convar": true,
       "status": "active",
       "example": "set street_cell_vehicles \"8\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/street_player_parked",
+      "name": "street_player_parked",
+      "summary": "Shared streets: how many parked cars one player's game simulates at most.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 256",
+      "range": {
+        "min": 0.0,
+        "max": 256.0,
+        "unit": null
+      },
+      "default": "64",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set street_player_parked \"64\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -22998,7 +23040,7 @@
     {
       "id": "ref:setting/street_player_vehicles",
       "name": "street_player_vehicles",
-      "summary": "Shared streets: how many cars one player's game simulates at most.",
+      "summary": "Shared streets: how many cars that drive one player's game simulates at most.",
       "description": "",
       "type": "whole",
       "takes": "a whole number from 0 to 256",
@@ -23883,6 +23925,14 @@
       "setting": "ref:setting/safehouses"
     },
     {
+      "id": "ref:convar/street_cell_parked",
+      "name": "street_cell_parked",
+      "summary": "Shared streets: the parked cars a 128 m cell holds, apart from the traffic, scaled by `population_traffic`.",
+      "type": "whole",
+      "default": "16",
+      "setting": "ref:setting/street_cell_parked"
+    },
+    {
       "id": "ref:convar/street_cell_peds",
       "name": "street_cell_peds",
       "summary": "Shared streets: the pedestrians a 128 m cell holds, scaled by `population_crowd`. With `street_cell_vehicles` also 0 the streets are not shared.",
@@ -23893,10 +23943,18 @@
     {
       "id": "ref:convar/street_cell_vehicles",
       "name": "street_cell_vehicles",
-      "summary": "Shared streets: the cars a 128 m cell holds, scaled by `population_traffic`.",
+      "summary": "Shared streets: the cars that drive a 128 m cell holds, scaled by `population_traffic`. Parked cars have their own limit, `street_cell_parked`.",
       "type": "whole",
       "default": "8",
       "setting": "ref:setting/street_cell_vehicles"
+    },
+    {
+      "id": "ref:convar/street_player_parked",
+      "name": "street_player_parked",
+      "summary": "Shared streets: how many parked cars one player's game simulates at most.",
+      "type": "whole",
+      "default": "64",
+      "setting": "ref:setting/street_player_parked"
     },
     {
       "id": "ref:convar/street_player_peds",
@@ -23909,7 +23967,7 @@
     {
       "id": "ref:convar/street_player_vehicles",
       "name": "street_player_vehicles",
-      "summary": "Shared streets: how many cars one player's game simulates at most.",
+      "summary": "Shared streets: how many cars that drive one player's game simulates at most.",
       "type": "whole",
       "default": "32",
       "setting": "ref:setting/street_player_vehicles"

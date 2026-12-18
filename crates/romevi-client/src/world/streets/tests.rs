@@ -9,7 +9,7 @@ use romevi_session::entity::{EntityId, Kind};
 use romevi_session::packet::Appearance;
 use serde_json::json;
 
-use super::deletions::{Next, deletes, second_try};
+use super::deletions::{Next, deletes, second_try, waits_for_copy};
 use super::orders::{Order, forget_bucket};
 use romevi_session::order::{APPEARANCES as APPEARANCE, STREET_ANSWER as ANSWER, STREETS};
 
@@ -71,6 +71,8 @@ fn only_the_game_s_ambient_population_is_dealt_with_and_what_went_is_forgotten()
         kind: Kind::Ped,
         model: 1,
         since: now,
+        parked: false,
+        car: None,
     };
     streets.proposed.insert(1, proposed(3));
     streets.proposed.insert(2, proposed(9));
@@ -93,10 +95,17 @@ fn a_refusal_deletes_only_what_the_shared_streets_stand_for() {
     for code in [4, 5, 11, 12] {
         assert!(deletes(code), "{code}");
     }
-    // Not in the world, too far, a seat, busy, a state: it stays this game's own.
-    for code in [6, 7, 8, 9, 10] {
+    // Not in the world, too far, a seat, busy, a state, a car that drives itself: it stays this
+    // game's own.
+    for code in [6, 7, 8, 9, 10, 14] {
         assert!(!deletes(code), "{code}");
     }
+    // The limits, another game's cell and a double wait for a copy to stand for it; nothing
+    // stands for what a resource refused.
+    for code in [5, 11, 12] {
+        assert!(waits_for_copy(code), "{code}");
+    }
+    assert!(!waits_for_copy(4));
 }
 
 #[test]

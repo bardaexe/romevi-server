@@ -154,6 +154,8 @@ pub mod state;
 /// launcher fetches the same before the game starts on a stream of its own, `ASSETFILES
 /// <version> <lease>` (its lease from `LAUNCHER`), answered `ASSETFILES`. A game reports its
 /// assets' state with the packet `assets.state`.
+/// Also 20: a game says when a shared entity it simulates is gone from it (`entity.lost`,
+/// [`packet::ToServer::Lost`]), and the server hands it to another game.
 /// Only a game and a server that are both 20 talk.
 pub const VERSION: &str = "20";
 pub mod datagram;

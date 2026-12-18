@@ -55,12 +55,20 @@ Settings {
             "8",
         ),
         (
+            "street_cell_parked",
+            "16",
+        ),
+        (
             "street_player_peds",
             "48",
         ),
         (
             "street_player_vehicles",
             "32",
+        ),
+        (
+            "street_player_parked",
+            "64",
         ),
         (
             "ped_dead_remove_seconds",

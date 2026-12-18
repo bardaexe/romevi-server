@@ -177,6 +177,7 @@ fn packets_round_trip_in_both_directions() {
             number: 3,
         },
         ToServer::Take { entity: 1 << 20 },
+        ToServer::Lost { entity: 1 << 20 },
         ToServer::Street {
             entities: vec![
                 Ambient {

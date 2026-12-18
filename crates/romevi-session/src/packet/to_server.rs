@@ -110,6 +110,12 @@ pub enum ToServer {
     /// in the order `appearances`.
     #[serde(rename = "street.appearance")]
     Appearance { entities: Vec<u32> },
+    /// Shared entity `entity`, which this game simulates, is gone from this game: the game
+    /// removed its copy, or could not make it. The server hands it to another game that shows
+    /// it, and not back to this one for a while; one of the streets' own that no other game can
+    /// take leaves the world.
+    #[serde(rename = "entity.lost")]
+    Lost { entity: u32 },
     /// An explosion that went off in this game, not by the server's order ([`blast`]).
     #[serde(rename = "blast.explosion")]
     Explosion(blast::Explosion),

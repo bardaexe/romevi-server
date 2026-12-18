@@ -21,7 +21,12 @@
 //!   nobody sits in, with its engine off and at rest, is proposed parked (`status::PARKED`).
 //!   What is within [`look::REACH`] in this game's own cells is proposed (`street.propose`, nearest
 //!   first, a car and its people in the same one); what is in a cell another game populates is
-//!   deleted, since the other game's copy stands for it there.
+//!   deleted once a copy of the same lane (a pedestrian, a car that drives, a parked car) is made
+//!   in that cell here, or after [`cover::COPY_WAIT`]: the other game's copies stand for it there,
+//!   and the street does not empty while they come.
+//! - **Cars that drive themselves.** A car nobody sits in that moves is the game's traffic before
+//!   it got a driver: never proposed (the server refuses it as driverless), and deleted when it
+//!   stays so near the player ([`ghosts`]).
 //! - **Deleting.** A deletion is checked at the next census a second on: one still there is made
 //!   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after
 //!   that is left alone, and counted in the log. Nothing within [`tick::MAKING_REACH`] of a stand-in
@@ -29,10 +34,13 @@
 //!   framework's), and a deletion that is the framework's own by its check is dropped.
 //! - **Answers.** The order `streetAnswer`: an accepted one becomes the copy of the shared entity
 //!   once the views list it (`vehicles::adopt`, `peds::adopt`), and from then on it is like any
-//!   copy. One refused as a double, as not this game's, over the limits or by a resource
-//!   (`SetStreetModelAllowed`, `romevi:streetEntity`) is deleted; one refused for another
-//!   reason stays this game's own, and is not proposed again for a while. One the census no
-//!   longer finds is forgotten.
+//!   copy. One refused by a resource (`SetStreetModelAllowed`, `romevi:streetEntity`) is deleted;
+//!   one refused as a double, as not this game's or over the limits is deleted once a copy stands
+//!   for it, as above (its people with a car); one refused for another reason stays this game's
+//!   own, and is not proposed again for a while. One the census no longer finds is forgotten.
+//! - **Lost copies.** A copy this game simulates that the game removed, or could not make, is
+//!   made again, and the server is told (`entity.lost`, `crate::game::making::lost`): another
+//!   game takes it over.
 //! - **An empty routing bucket** (`registry::streets_empty`): the game spawns nothing
 //!   (`crate::world::spawn`), and every census sweeps away what its own population had made, by
 //!   the same rules: only what is proven the game's ambient population, never what the server,
@@ -60,12 +68,16 @@
 
 mod answers;
 mod appearance;
+mod cover;
 mod deletions;
+mod ghosts;
 mod look;
 mod orders;
 mod state;
 mod tick;
 
+#[cfg(test)]
+mod cover_tests;
 #[cfg(test)]
 mod tests;
 

@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use romevi_session::entity::{self, EntityId, Kind};
+use romevi_session::entity::{self, EntityId, Kind, status};
 use romevi_session::{DRIVER, PlayerId};
 use serde_json::json;
 
@@ -17,7 +17,8 @@ use crate::game::{Game, entity as handle};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
 use crate::world::registry;
 
-use super::deletions::{delete, deletes};
+use super::cover::{Clearing, Lane, hold};
+use super::deletions::{delete, deletes, waits_for_copy};
 use super::state::{Proposed, Streets, guid};
 use super::tick::LISTED_WITHIN;
 
@@ -52,6 +53,7 @@ pub(super) fn answered(
             streets.accepted.push((*id, Proposed { since: now, ..own }));
         }
     }
+    let mut taken: Vec<(u32, Proposed, u32)> = Vec::new();
     for (reference, code) in refused {
         telemetry::record(Record::Decision {
             decision: decision::STREET_REFUSED,
@@ -60,22 +62,64 @@ pub(super) fn answered(
             value: 1.0,
             code: *code,
         });
-        let Some(own) = streets.proposed.remove(reference) else {
-            continue;
-        };
-        // A double, another game's cell, the street full, or a resource's refusal: the shared
-        // ones stand for it, or the server's owner does not want it. Otherwise it stays this
-        // game's own.
-        if deletes(*code) {
-            delete(game, streets, own.handle, own.guid, now);
-        } else {
-            streets.own.insert(own.handle, now);
+        if let Some(own) = streets.proposed.remove(reference) {
+            taken.push((*reference, own, *code));
         }
+    }
+    // Cars before the people in them, who go with their car.
+    taken.sort_by_key(|(_, own, _)| own.car.is_some());
+    let mut cars = BTreeMap::new();
+    for (reference, own, code) in taken {
+        refused_one(game, streets, &mut cars, (reference, own, code), now);
     }
     // Proposals never answered are let be.
     streets
         .proposed
         .retain(|_, own| now.saturating_duration_since(own.since) < LISTED_WITHIN * UNANSWERED_FOR);
+}
+
+/// One refused: a resource's refusal goes at once (the server's owner does not want it); a
+/// double, another game's cell or the street full waits for the shared ones to stand for it
+/// (`super::cover`), someone in a car with their car; any other stays this game's own. `cars`
+/// are the cars of the answer that wait, by reference, with their pool handles.
+fn refused_one(
+    game: &Game,
+    streets: &mut Streets,
+    cars: &mut BTreeMap<u32, u32>,
+    refusal: (u32, Proposed, u32),
+    now: Instant,
+) {
+    let (reference, own, code) = refusal;
+    if !deletes(code) {
+        streets.own.insert(own.handle, now);
+    } else if !waits_for_copy(code) {
+        delete(game, streets, own.handle, own.guid, now);
+    } else if let Some(car) = own.car {
+        // With its car, when the car waits too; otherwise it stays (out of a car it would leave
+        // a car that drives itself).
+        let held = cars
+            .get(&car)
+            .and_then(|handle| streets.clearing.get_mut(handle));
+        match held {
+            Some(clearing) => clearing.riders.push((own.handle, own.guid)),
+            None => {
+                streets.own.insert(own.handle, now);
+            }
+        }
+    } else {
+        let lane = Lane::of(own.kind, if own.parked { status::PARKED } else { 0 });
+        let clearing = Clearing {
+            guid: own.guid,
+            lane,
+            since: now,
+            riders: Vec::new(),
+            refused: true,
+        };
+        hold(streets, own.handle, clearing);
+        if own.kind == Kind::Vehicle {
+            cars.insert(reference, own.handle);
+        }
+    }
 }
 
 /// The street drivers this game simulates drive about: told once a generation.

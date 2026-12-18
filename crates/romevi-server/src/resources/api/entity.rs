@@ -65,7 +65,8 @@ pub(super) fn word(refusal: Refusal) -> &'static str {
         Refusal::TooFar => "too-far",
         Refusal::Seat => "seat",
         Refusal::Busy => "busy",
-        Refusal::State => "state",
+        // Only a game's street proposal is refused as driverless; a resource never is.
+        Refusal::State | Refusal::Driverless => "state",
         Refusal::NotYours => "not-yours",
         Refusal::Bucket => "bucket",
     }

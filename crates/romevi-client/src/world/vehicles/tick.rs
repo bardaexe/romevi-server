@@ -115,6 +115,7 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     }
     vehicles.riders.clear();
     vehicles.reports.clear();
+    vehicles.lost.clear();
     (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
     vehicles.reset = false;
     vehicles.released.clear();
@@ -123,6 +124,7 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
 /// Copies of the vehicles that left this game's view go.
 fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) {
     let listed: BTreeSet<EntityId> = vehicles_of(entities).map(|entity| entity.id).collect();
+    vehicles.lost.retain(|id, _| listed.contains(id));
     let gone: Vec<EntityId> = vehicles
         .copies
         .keys()
@@ -157,19 +159,24 @@ fn show(
     reports: &mut Vec<Report>,
     riders: &mut BTreeMap<PlayerId, (u128, i8)>,
 ) {
-    let copy = vehicles.copies.entry(shared.id).or_insert_with(|| Copy {
-        model: shared.model,
-        body: making::Body::Loading {
-            model: shared.model,
-            frames: 0,
-        },
-        place: shared.body.position,
-        adopted: false,
-        simulating: None,
-        generation: 0,
-        wrecked: false,
-    });
+    let copy = vehicles
+        .copies
+        .entry(shared.id)
+        .or_insert_with(|| new_copy(shared));
     copy.place = shared.body.position;
+    let simulating = me.is_some() && shared.simulator == me;
+    let shown = (shared.id, shared.generation, simulating);
+    // Gone from the game: made again, and the server told when this game simulated it.
+    if making::lost(
+        game,
+        &copy.body,
+        shown,
+        &mut vehicles.lost,
+        &mut vehicles.outgoing,
+    ) {
+        *copy = new_copy(shared);
+        return;
+    }
     if matches!(copy.body, making::Body::Resting(0)) {
         copy.body = making::Body::Loading {
             model: copy.model,
@@ -189,9 +196,24 @@ fn show(
         return;
     };
     let vehicle = handle(guid);
-    let simulating = me.is_some() && shared.simulator == me;
     simulate_or_follow(game, copy, &vehicle, shared, simulating, reports);
     seat_riders(game, &vehicles.riders, me, shared, guid, &vehicle, riders);
+}
+
+/// A new copy of `shared`, its model loading.
+fn new_copy(shared: &entity::Shared) -> Copy {
+    Copy {
+        model: shared.model,
+        body: making::Body::Loading {
+            model: shared.model,
+            frames: 0,
+        },
+        place: shared.body.position,
+        adopted: false,
+        simulating: None,
+        generation: 0,
+        wrecked: false,
+    }
 }
 
 /// A copy this game simulates is its own to drive and damage: a new generation is taken up

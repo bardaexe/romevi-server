@@ -12,6 +12,10 @@
 //!   driver leaves, their game keeps it until they are farther than [`HANDOVER_DISTANCE`] or
 //!   gone; then the nearest player within [`SIMULATE_RADIUS`] takes it, or nobody and it rests
 //!   where it is. A player whose game is silent for [`SILENT`] loses what it simulated.
+//! - **Lost.** A game whose copy of an entity it simulates is gone (the game removed it, or
+//!   could not make it) says so (`entity.lost`): the entity, with what is simulated with it,
+//!   goes to another game near it, never back to one that lost it within [`LOST_BLOCK`](lost::LOST_BLOCK); one of
+//!   the streets' own that no other game can take leaves the world.
 //! - **Peds** are simulated by a nearby game: their simulator keeps them while within
 //!   [`PED_KEEP`], then the nearest player within [`SIMULATE_RADIUS`] takes them. A ped in a
 //!   vehicle is simulated with it: by the vehicle's player driver, or, when a ped drives, the
@@ -88,6 +92,7 @@ pub(crate) mod cells;
 mod entity;
 mod grid;
 pub(crate) mod limits;
+mod lost;
 mod registry;
 mod seats;
 mod simulate;
@@ -138,5 +143,7 @@ pub(crate) const SPREAD_MARGIN: usize = 4;
 /// The most of the streets' own handed over in one round only to spread them.
 pub(crate) const SPREAD_PER_ROUND: usize = 16;
 
+#[cfg(test)]
+mod lost_tests;
 #[cfg(test)]
 mod tests;

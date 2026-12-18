@@ -1,0 +1,45 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! A shared entity its simulating game lost (`entity.lost`): handed to another game that shows
+//! it (`crate::world::entities`' `Registry::lost` holds the rule).
+
+use std::time::Instant;
+
+use romevi_session::Error;
+use romevi_session::entity::EntityId;
+
+use crate::world::World;
+use crate::world::decisions::Decisions;
+use crate::world::roster::Requester;
+use crate::world::rules::told;
+
+impl<L> World<L> {
+    /// `entity.lost` from `member`'s game: shared entity `entity`, which that game simulates, is
+    /// gone from it. Nobody simulates it until the next hand-over round gives it to another
+    /// game near it, never back to this one for `LOST_BLOCK` (30 s); one of the streets' own no
+    /// other game can take leaves the world. From a game that does not simulate it, nothing
+    /// changes. Resources hear of the hand-over of an entity that is not the streets' own.
+    pub(crate) fn lost_entity(
+        &mut self,
+        member: &Requester,
+        entity: u32,
+        now: Instant,
+    ) -> Result<Decisions, Error> {
+        let id = EntityId::new(u64::from(entity)).ok_or(Error::BadFrame)?;
+        let held = self
+            .seats
+            .get(&member.id)
+            .is_some_and(|seat| seat.connection == member.connection);
+        if !held {
+            return Err(Error::Key);
+        }
+        let ambient = self.entities.get(id).is_some_and(|e| e.ambient());
+        let happenings = self.entities.lost(member.id, id, now).unwrap_or_default();
+        let mut decisions = Decisions::default();
+        if !ambient {
+            told(happenings, &mut decisions);
+        }
+        Ok(decisions)
+    }
+}

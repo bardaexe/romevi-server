@@ -134,10 +134,18 @@ const REFUSED_OTHER_CELL: u32 = 11;
 const REFUSED_DOUBLE: u32 = 12;
 
 /// Whether a refusal's code means this game's own goes: a resource's refusal (4), the limits
-/// (5), another game's cell (11), a double (12).
+/// (5), another game's cell (11), a double (12). A car refused as driverless (14) stays: it is
+/// not shared, and goes only if it keeps driving itself near the player (`super::ghosts`).
 pub(super) fn deletes(code: u32) -> bool {
     matches!(
         code,
         REFUSED_BY_RESOURCE | REFUSED_LIMITS | REFUSED_OTHER_CELL | REFUSED_DOUBLE
     )
+}
+
+/// Whether a refusal's code means the shared streets have one there already, so this game's own
+/// goes once a copy stands for it (`super::cover`): the limits (5), another game's cell (11), a
+/// double (12). A resource's refusal (4) goes at once: nothing will stand for it.
+pub(super) fn waits_for_copy(code: u32) -> bool {
+    matches!(code, REFUSED_LIMITS | REFUSED_OTHER_CELL | REFUSED_DOUBLE)
 }
