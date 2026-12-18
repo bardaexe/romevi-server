@@ -338,7 +338,11 @@ mod tests {
 
     #[test]
     fn every_world_setting_has_a_default() {
-        for (name, _) in super::world_settings() {
+        // A text setting (the radio station's address and name) is unset until the owner names it.
+        for (name, takes) in super::world_settings() {
+            if matches!(takes, super::Takes::Text) {
+                continue;
+            }
             assert!(super::world_setting_default(name).is_some(), "{name}");
         }
     }
