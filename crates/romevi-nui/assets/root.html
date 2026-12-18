@@ -22,7 +22,9 @@
 // once it does: the bridge in the page says so ('ready') once the page's own code listens for
 // messages and the page has loaded and been drawn. A page that never listens is told nothing.
 window.__nui = (function () {
-  var frames = {}, top = 1, heard = {};
+  // The frame that has the keys, by name: a page that loads after it was given them is a new
+  // window, and is given them again once it is in.
+  var frames = {}, top = 1, heard = {}, focused = null;
   // At most this many messages wait for a page; past it the oldest go.
   var WAITING = 256;
   function deliver(name) {
@@ -58,6 +60,9 @@ window.__nui = (function () {
         // The page loaded again (it reloaded itself): what comes waits for it to listen again.
         if (state.loaded) state.ready = false;
         state.loaded = true;
+        if (focused === name && frames[name] === frame) {
+          try { frame.contentWindow.focus(); } catch (error) {}
+        }
       });
       frame.src = url;
       document.body.appendChild(frame);
@@ -85,6 +90,7 @@ window.__nui = (function () {
       if (!frame) return;
       delete frames[name];
       delete heard[name];
+      if (focused === name) focused = null;
       try { frame.contentWindow.postMessage({ __nui: 'stop' }, '*'); } catch (error) {}
       setTimeout(function () {
         frame.src = 'about:blank';
@@ -106,9 +112,11 @@ window.__nui = (function () {
       if (!frame) return;
       frame.style.pointerEvents = focus && cursor ? 'auto' : 'none';
       if (focus) {
+        focused = name;
         frame.style.zIndex = String(++top);
         try { frame.contentWindow.focus(); } catch (error) {}
       } else {
+        if (focused === name) focused = null;
         try { frame.blur(); } catch (error) {}
       }
     },
