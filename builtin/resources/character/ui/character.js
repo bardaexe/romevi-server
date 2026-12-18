@@ -10,10 +10,13 @@
 // From the page:  ready   change {look, part}   turn {by}   zoom {by}   focus {on}   before {on}
 //                 body {id}   done {look}
 //
-// catalogue: [{id, label, icon, focus, parts: [{id, label, kind, none, options}]}]
+// catalogue: [{id, label, icon, focus, short, random, parts: [{id, label, kind, none, options, ids, made, colors, palette}]}]
 //   kind 'tiles': options {id, label, thumb, tag}    'tones': {id, color}    'steps': {id}, in order
 //   A part of kind 'tones' after a 'tiles' one is its colour. A part may have {sheet: {src, cols, rows}}: one
 //   picture with all its thumbnails, and then each option {at}: which one is its own, from 0.
+//   More options may come short, after `options`: `ids` eight hex digits each; `made` one letter each, the
+//   body the style was made for (o this one, x the other: tags 'own' and 'other'); `colors` one digit each,
+//   1 for palette[0] and so on (a space: none).
 // look: {part id: option id}; a part left out wears nothing.
 'use strict';
 
@@ -23,7 +26,10 @@
     all: 'All', none: 'None', undo: 'Undo', random: 'Random', before: 'Before', done: 'Done', random_this: 'Random {what}',
     turn: 'Turn', zoom: 'Zoom', drag: 'Drag', wheel: 'Wheel', shaping: 'Shaping the face', coloring: 'Putting the colour on', choose: 'Choose', step: '{n} of {max}',
     less: 'Less', more: 'More', tag_young: 'Young', tag_adult: 'Adult', tag_old: 'Older', title: 'New character',
+    tag_own: 'This body', tag_other: 'Other body',
   };
+  const MADE = { o: 'own', x: 'other' };
+  const ID_DIGITS = 8;
   let s = STRINGS, catalogue = [], look = {}, first = {}, past = [], waiting = null;
   let cat = null, tab = null, tag = null, open = false;
 
@@ -60,7 +66,7 @@
   const colourOf = (c, i) => c.parts[i].kind === 'tones' && i > 0 && c.parts[i - 1].kind === 'tiles';
   const colour = (c, part) => { const i = c.parts.indexOf(part) + 1; return c.parts[i] && colourOf(c, i) ? c.parts[i] : null; };
   const option = (part) => part.options.find((o) => o.id === look[part.id]) ?? null;
-  const label = (part, o) => o.label || `${part.options.indexOf(o) + 1}`;
+  const label = (part, o) => o.label || `${(o.n ?? part.options.indexOf(o)) + 1}`;
 
   // ---------------------------------------------------------------- changes
 
@@ -85,7 +91,8 @@
     const changes = {};
     for (const c of cats) for (const p of c.parts) {
       if (!p.options.length || p.random === false) continue;
-      changes[p.id] = p.none && Math.random() < 0.6 ? null : p.options[Math.floor(Math.random() * p.options.length)].id;
+      const pool = p.options.some((o) => o.tag !== 'other') ? p.options.filter((o) => o.tag !== 'other') : p.options; // styles of this body
+      changes[p.id] = p.none && Math.random() < 0.6 ? null : pool[Math.floor(Math.random() * pool.length)].id;
     }
     set(changes, null);
   }
@@ -226,9 +233,25 @@
 
   // ---------------------------------------------------------------- messages
 
+  // A part's short options, as options.
+  function unpacked(p) {
+    const ids = typeof p.ids === 'string' ? p.ids : '', made = typeof p.made === 'string' ? p.made : '';
+    const colors = typeof p.colors === 'string' ? p.colors : '', palette = Array.isArray(p.palette) ? p.palette : [];
+    const out = [];
+    for (let i = 0; i + ID_DIGITS <= ids.length; i += ID_DIGITS) {
+      const at = i / ID_DIGITS, o = { id: ids.slice(i, i + ID_DIGITS) };
+      if (MADE[made[at]]) o.tag = MADE[made[at]];
+      const color = palette[Number(colors[at]) - 1];
+      if (color) o.color = color;
+      out.push(o);
+    }
+    return out;
+  }
+  const numbered = (options) => options.map((o, n) => ({ ...o, n }));
+
   function start(m) {
     s = { ...STRINGS, ...(m.strings && typeof m.strings === 'object' ? m.strings : {}) };
-    catalogue = list(m.catalogue).map((c) => ({ ...c, parts: list(c.parts).map((p) => ({ ...p, options: list(p.options) })).filter((p) => p.options.length) })).filter((c) => c.parts.length);
+    catalogue = list(m.catalogue).map((c) => ({ ...c, parts: list(c.parts).map((p) => ({ ...p, options: numbered([...list(p.options), ...unpacked(p)]) })).filter((p) => p.options.length) })).filter((c) => c.parts.length);
     look = { ...(m.look ?? {}) }; first = { ...look }; past = []; waiting = null; cat = null;
     for (const name of ['accent', 'surface']) if (HEX.test(m.theme?.[name])) document.documentElement.style.setProperty(`--${name}`, m.theme[name]);
     if (!catalogue.length) return;

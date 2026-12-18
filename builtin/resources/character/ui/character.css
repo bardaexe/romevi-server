@@ -86,7 +86,7 @@ header span { font-weight: 700; }
 #extras:empty { display: none; }
 .extra { padding: .875rem 1.125rem 1.125rem; }
 .extra h3 { margin-bottom: .625rem; font-size: 1.25rem; text-transform: uppercase; }
-.extra .tones { grid-template-columns: repeat(12, 1fr); gap: .375rem; }
+.extra .tones { grid-template-columns: repeat(12, 1fr); gap: .375rem; max-height: 9.5rem; overflow-y: auto; }
 .measures { display: grid; gap: 1.375rem; padding: .5rem .5rem 1rem 0; }
 .measure { display: grid; grid-template-columns: 1fr auto; row-gap: .5rem; align-items: baseline; font-weight: 700; text-transform: uppercase; }
 .measure .value { color: var(--muted); }

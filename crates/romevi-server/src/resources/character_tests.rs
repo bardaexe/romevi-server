@@ -17,13 +17,20 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 static CLOCK: AtomicU64 = AtomicU64::new(0);
 /// One server tick, in milliseconds.
 const TICK_MS: u64 = 20;
-/// Ticks enough for the screen's scripts to build both catalogues (one part a tick).
-const SETTLE_TICKS: u64 = 100;
+/// Ticks enough for the screen's scripts to build both catalogues (a part, or 400 options, a
+/// tick: about 120 ticks with every style).
+const SETTLE_TICKS: u64 = 300;
 
 /// The male body, and the first male face's head and the piece always worn under the clothes.
 const MALE: u64 = 0xF696_E2E6_6386_F821;
 const FIRST_HEAD: u32 = 0xE90B_86E6;
 const UNDER: u32 = 0xC3DD_28E1;
+/// A hairstyle of the female body's own list, and a tattoo and a piercing of the city's people.
+const FEMALE_HAIR: u32 = 0x5334_2544;
+const STREET_TATTOO: u32 = 0xB18C_FC9A;
+const STREET_PIERCING: u32 = 0xC92F_F404;
+/// The most a page message may be (`Nui.Send`).
+const MOST_MESSAGE: usize = 256 * 1024;
 
 fn source() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../builtin/resources/character")
@@ -196,8 +203,24 @@ fn a_new_player_is_held_and_shown_the_screen_once_their_page_loaded() {
         .collect();
     assert_eq!(
         tabs,
-        ["face", "skin", "hair", "beard", "body", "tattoos", "outfit"],
-        "no make-up for the male body"
+        [
+            "face", "skin", "hair", "beard", "makeup", "body", "tattoos", "details", "outfit"
+        ],
+        "every style on the male body too: make-up and the details"
+    );
+    let size = serde_json::to_string(&open).unwrap().len();
+    assert!(
+        size < MOST_MESSAGE,
+        "the open message fits a page message: {size} bytes"
+    );
+    let hair = &open["catalogue"][2]["parts"][0];
+    assert_eq!(hair["id"], "hair");
+    let short = hair["ids"].as_str().expect("the rest of the styles, short");
+    assert_eq!(short.len() % 8, 0);
+    assert_eq!(hair["made"].as_str().unwrap().len(), short.len() / 8);
+    assert!(
+        short.contains(&format!("{FEMALE_HAIR:08x}")),
+        "the other body's hair"
     );
     assert!(packets.iter().any(|packet| matches!(
         packet,
@@ -258,6 +281,43 @@ fn done_with_rubbish_makes_a_whole_dressed_person_and_lets_the_spawn_go() {
 }
 
 #[test]
+fn done_with_the_other_body_s_and_the_city_s_styles_keeps_them() {
+    let fixture = Fixture::new();
+    let mut host = fixture.host();
+    host.players(vec![player(1)]);
+    host.in_world(1, true);
+    call(&mut host, "ready", 1, json!({}));
+    heard(&mut host);
+    call(
+        &mut host,
+        "done",
+        2,
+        json!({ "look": {
+            "hair": format!("{FEMALE_HAIR:08x}"),
+            "tattoomore": format!("{STREET_TATTOO:08x}"),
+            "piercings": format!("{STREET_PIERCING:08x}"),
+            "tattooneck": format!("{STREET_PIERCING:08x}"),
+        } }),
+    );
+    heard(&mut host);
+    let look = orders(&mut host, "look").pop().expect("the player is made");
+    assert_eq!(look["model"], json!(MALE));
+    let pieces: Vec<u32> = serde_json::from_value(look["pieces"].clone()).unwrap();
+    assert_eq!(Look::new(MALE, pieces.clone()).check(), Ok(()));
+    for kept in [FEMALE_HAIR, STREET_TATTOO, STREET_PIERCING] {
+        assert!(pieces.contains(&kept), "{kept:08x} kept");
+    }
+    assert_eq!(
+        pieces
+            .iter()
+            .filter(|&&piece| piece == STREET_PIERCING)
+            .count(),
+        1,
+        "a piercing is no neck tattoo"
+    );
+}
+
+#[test]
 fn a_player_with_a_look_is_not_held() {
     let fixture = Fixture::new();
     fixture
@@ -295,7 +355,12 @@ fn a_player_with_a_look_is_not_held() {
 fn the_looks_and_the_sheets_hold_together() {
     let lua = romevi_script::mlua::Lua::new();
     let folder = source();
-    for file in ["looks.lua", "sheets.lua", "pieces.lua"] {
+    for file in [
+        "looks.lua",
+        "every_style/styles.lua",
+        "sheets.lua",
+        "pieces.lua",
+    ] {
         let text = std::fs::read_to_string(folder.join(file)).unwrap();
         lua.load(&text).set_name(file).exec().unwrap();
     }
@@ -334,7 +399,35 @@ fn the_looks_and_the_sheets_hold_together() {
             -- The first look is whole, and every list it makes is a look the engine takes.
             local first = Pieces.list(sex, Pieces.first(sex))
             assert(#first > 10 and #first <= 64, sex .. ' first look')
+            -- A look with something in every part is still one.
+            local full = Pieces.first(sex)
+            for _, part in ipairs(Pieces.order) do
+                local options = Pieces.options(sex, part, true)
+                if #options > 0 then full[part] = options[#options].hash end
+            end
+            local all = Pieces.list(sex, Pieces.checked(sex, full))
+            assert(#all <= 64, sex .. ' a full look has ' .. #all .. ' pieces')
         end
+        -- Every style: hashes, none twice in a part, none of the screen's own, a family for
+        -- each hair colour.
+        local own = {}
+        for _, one in pairs(Looks) do
+            for _, list in pairs(one.parts) do
+                for _, option in ipairs(list) do own[Pieces.hash(option)] = true end
+            end
+        end
+        for part, list in pairs(EveryStyle.parts) do
+            assert(Pieces.styled(part), part .. ' is a part that takes every style')
+            local seen = {}
+            for i, h in ipairs(list) do
+                hash(h, 'every ' .. part .. ' ' .. i)
+                assert(not seen[h], 'every ' .. part .. ' ' .. i .. ' twice')
+                assert(not own[h], 'every ' .. part .. ' ' .. i .. ' is the screen\'s own')
+                seen[h] = true
+            end
+        end
+        assert(#EveryStyle.haircolorFamilies == #EveryStyle.parts.haircolor, 'a family each')
+        assert(EveryStyle.haircolorFamilies:match('^[1-7 ]*$'), 'families')
         "#,
     )
     .set_name("checks")

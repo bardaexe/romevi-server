@@ -49,6 +49,7 @@ const CHARACTER_FILES: &[File] = embedded![
     "LGPL-3.0.txt",
     "LICENSE.md",
     "config.lua",
+    "every_style/styles.lua",
     "looks.lua",
     "manifest.lua",
     "pieces.lua",

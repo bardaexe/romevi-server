@@ -95,40 +95,81 @@ local Stage = InGameFunction(function(spot, far, nearest, farthest, zoomOut, zoo
     end
 end)
 
+-- The colour of each hair colour family of EveryStyle.haircolorFamilies (1 blonde, 2 brown,
+-- 3 black, 4 platinum, 5 bleach blonde, 6 red and fantasy, 7 other), for its swatch: a colour of
+-- the family, not the style's own.
+local FAMILY_COLOURS = { '#b08d57', '#5a3d2b', '#1f1a19', '#d9d4c7', '#e3cf98', '#9a3b2c', '#6e6863' }
+-- How the page's short options tell the body a style was made for.
+local MADE_CODE = { own = 'o', other = 'x' }
+local UNKNOWN_CODE = '-'
+
 -- The tabs of the screen for body `sex`, in the page's words, without what Config.Drop drops.
--- Too long for one go of a script: it waits a tick after each part.
+-- The body's own options come as {id, at, tag, color}; the rest of a part (the other body's and
+-- the game's other styles) as short options: `ids`, eight hex digits each, `made`, one letter
+-- each (o made for this body, x for the other, - not known), and for colours `colors`, one digit
+-- each into `palette` (' ' none). The page makes them options again. Too long for one go of a
+-- script: it waits a tick after each part and every Pieces.PAUSE_EVERY options.
+local function pause()
+    Thread.Wait(0)
+end
+
 local function catalogue(sex, said)
     local tabs, sheets = {}, Sheets[sex] or {}
+    local every = Pieces.everyStyle()
     for _, tab in ipairs(Pieces.tabs) do
         local parts = {}
-        if not tab.only or tab.only == sex then
-            for _, part in ipairs(tab.parts) do
-                local list = part == 'face' and Looks[sex].faces or Looks[sex].parts[part]
-                local options = {}
-                for i, option in ipairs(list or {}) do
-                    local hash = part == 'face' and option.head or Pieces.hash(option)
-                    if not Config.Drop[hash] then
-                        table.insert(options, {
-                            id = Pieces.text(hash),
-                            at = sheets[part] and i - 1 or nil,
-                            tag = part == 'face' and option.age or nil,
-                            color = part ~= 'face' and type(option) == 'table' and option.colour or nil,
-                        })
+        for _, part in ipairs(tab.parts) do
+            local options, ids, codes, colours = {}, {}, {}, {}
+            if part == 'face' then
+                for i, face in ipairs(Looks[sex].faces) do
+                    if not Config.Drop[face.head] then
+                        table.insert(options, { id = Pieces.text(face.head), at = sheets.face and i - 1 or nil, tag = face.age })
                     end
                 end
-                if #options > 0 then
-                    table.insert(parts, {
-                        id = part, label = said[part], kind = Pieces.kind[part] or 'tiles',
-                        none = Pieces.optional(part), options = options, sheet = sheets[part],
-                    })
+            else
+                Pieces.learn(sex, part, pause)
+                for i, option in ipairs(Pieces.options(sex, part, every, pause)) do
+                    if i % Pieces.PAUSE_EVERY == 0 then
+                        pause()
+                    end
+                    if Config.Drop[option.hash] then
+                        -- dropped by the server's owner
+                    elseif option.own then
+                        table.insert(options, {
+                            id = Pieces.text(option.hash),
+                            at = sheets[part] and option.own - 1 or nil,
+                            tag = every and Pieces.styled(part) and 'own' or nil,
+                            color = option.colour,
+                        })
+                    else
+                        table.insert(ids, Pieces.text(option.hash))
+                        table.insert(codes, MADE_CODE[option.made] or UNKNOWN_CODE)
+                        table.insert(colours, option.family or ' ')
+                    end
                 end
-                Thread.Wait(0)
             end
+            if #options + #ids > 0 then
+                local kind = Pieces.kind[part] or 'tiles'
+                local random = nil
+                if Pieces.chosenOnly[part] then
+                    random = false
+                end
+                table.insert(parts, {
+                    id = part, label = said[part], kind = kind,
+                    none = Pieces.optional(part), options = options, sheet = sheets[part],
+                    ids = #ids > 0 and table.concat(ids) or nil,
+                    made = #ids > 0 and table.concat(codes) or nil,
+                    colors = kind == 'tones' and #ids > 0 and table.concat(colours) or nil,
+                    palette = kind == 'tones' and #ids > 0 and FAMILY_COLOURS or nil,
+                    random = random,
+                })
+            end
+            Thread.Wait(0)
         end
         if #parts > 0 then
             table.insert(tabs, {
                 id = tab.id, label = said[tab.id], icon = tab.icon, focus = tab.focus,
-                short = tab.short, parts = parts,
+                short = tab.short, random = tab.random, parts = parts,
             })
         end
     end
@@ -189,12 +230,12 @@ local function partsOf(look)
             break
         end
     end
-    for part, list in pairs(Looks[sex].parts) do
-        for _, option in ipairs(list) do
-            if has[Pieces.hash(option)] then
-                parts[part] = Pieces.hash(option)
-                break
-            end
+    -- Each piece into its part; of two pieces of one part, the later one (as the game puts
+    -- them on).
+    for _, hash in ipairs(look.pieces) do
+        local part = Pieces.partOf(sex, hash)
+        if part then
+            parts[part] = hash
         end
     end
     return sex, Pieces.checked(sex, parts, Config.Drop)

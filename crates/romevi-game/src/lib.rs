@@ -11,6 +11,7 @@
 pub mod callhook;
 pub mod clock;
 pub mod entities;
+pub mod every_style;
 pub mod guards;
 pub mod hooks;
 pub mod hud;

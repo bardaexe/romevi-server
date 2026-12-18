@@ -15,7 +15,7 @@ use serde_json::json;
 use super::orders::{Shown, answer, take_preview};
 use super::own::place;
 use crate::game::making::{Body, step};
-use crate::game::{Game, dress, entity, native};
+use crate::game::{Game, entity, every_style, native};
 
 /// The least time between two preview persons' makings.
 pub(crate) const MIN_BETWEEN_MAKINGS: Duration = Duration::from_secs(1);
@@ -68,7 +68,7 @@ static PREVIEWS: Mutex<Previews> = Mutex::new(Previews {
 
 fn remove(game: &Game, person: Option<Person>) {
     if let Some(ped) = person.and_then(|person| person.body.live()) {
-        dress::forget(ped);
+        every_style::forget(ped);
         game.delete(ped);
     }
 }
@@ -194,7 +194,7 @@ fn make(game: &Game, previews: &mut Previews) {
     if !person.dressing {
         person.dressing = true;
         still(game, ped);
-        dress::dress(
+        every_style::dress(
             ped,
             person.shown.look.model,
             &person.shown.look.pieces,
@@ -202,9 +202,9 @@ fn make(game: &Game, previews: &mut Previews) {
         );
         return;
     }
-    let Some(dressed) = dress::take(ped) else {
-        if !dress::busy(ped) {
-            dress::dress(
+    let Some(dressed) = every_style::take(ped) else {
+        if !every_style::busy(ped) {
+            every_style::dress(
                 ped,
                 person.shown.look.model,
                 &person.shown.look.pieces,
