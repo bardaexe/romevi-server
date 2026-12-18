@@ -1,0 +1,100 @@
+---
+title: Blips and markers
+description: Marks on the players' map with the Blip class, and markers drawn in the world with the Marker class, with hooks when players come inside them and go out.
+audience: developers
+order: 25
+section: The shared world
+---
+
+# Blips and markers
+
+A **blip** is a mark on the players' map and radar: at a place, over an area, or following a
+player or an entity. A **marker** is one of the game's own markers drawn in the world, such as a
+cylinder on the ground, that can tell when a player comes inside it and goes out. Both are kept by
+the server, which gives each game the ones its player should see.
+
+[`Blip`](ref:class/Blip) and [`Marker`](ref:class/Marker) are built on the server and in the game
+client, and **not tried in the game yet**.
+
+## Who sees them
+
+A blip or a marker is seen by everyone, unless it is given `visibleTo` (a player or a list of
+players) or `bucket` (one [routing bucket](routing-buckets.md)): then only those players, or only
+the players in that bucket, see it. Both can be changed later with `SetVisibleTo` and `SetBucket`;
+`false` gives it to everyone or every bucket again.
+
+Each belongs to the resource that made it: another resource's are not in `Get` or `All`, and it
+goes from every game when its resource stops. A server has at most 1,024 blips and 1,024 markers,
+and a resource 256 of each.
+
+## Blips
+
+[`Blip.Create(target, options)`](ref:function/Blip.Create) puts a blip on a place (a `Vector3`)
+or on a player, a vehicle, a ped or an object it then follows. A blip that follows something moves
+with it in each game, is seen only in its target's bucket, and goes when its target leaves or is
+deleted.
+
+| Option | What it does |
+| --- | --- |
+| `sprite` | One of the game's blip icons, by its `blip_` name or hash, instead of the plain mark. |
+| `scale` | How big it is drawn: 0.1 to 10. |
+| `radius` | An area of this many metres around its place. |
+| `flashing` | It goes off and on. |
+| `visibleTo`, `bucket` | Who sees it (above). |
+
+The game's blips have one colour each: there is no colour of one's own.
+
+```lua
+local bank = Blip.Create(Vector3(150.0, -1040.0, 29.0), { sprite = 'blip_ambient_atm' })
+
+Command.Register('meet', function(player)
+    -- A flashing mark on the caller, seen by everyone for a minute.
+    local mark = Blip.Create(player, { flashing = true })
+    Timer.After(60000, function() mark:Delete() end)
+end)
+```
+
+## Markers
+
+[`Marker.Create(position, options)`](ref:function/Marker.Create) draws a marker with its base at
+`position`. A game draws the 16 nearest within 75 m of its player.
+
+| Option | What it does |
+| --- | --- |
+| `shape` | `cylinder`, `chevron` (an arrow) or `pink_cylinder`. |
+| `radius`, `height` | Its size in metres: 0.25 to 100 each. |
+| `rotation` | Degrees about x, y and z. |
+| `colour` | `red`, `green`, `blue`, `yellow` or `white`: the game's own colours. |
+| `alpha` | How opaque: 0 to 1. |
+| `trigger` | `false`: only drawn, nobody is ever inside. |
+| `visibleTo`, `bucket` | Who sees it (above). |
+
+### Coming inside and going out
+
+The server judges who is inside, from each player's position as it has it, about ten times a
+second: within `radius` of its middle, and from half a metre under its base to its `height`. A
+player stays inside until 0.3 m past its edge, so standing on the edge does not flicker. Only a
+player who sees it, spawned and alive, can be inside.
+
+[`Marker.OnEntered`](ref:hook/Marker.OnEntered) runs when a player comes inside one of the
+resource's markers, and [`Marker.OnLeft`](ref:hook/Marker.OnLeft) when they go out: they walked
+out, died, left the server, or the marker was moved, hidden from them or deleted.
+[`marker:GetPlayers()`](ref:method/Marker:GetPlayers) gives who is inside now.
+
+```lua
+local shop = Marker.Create(Vector3(25.0, -1347.0, 28.5), { colour = 'green', radius = 1.5 })
+
+Marker.OnEntered(function(marker, player)
+    if marker == shop then
+        player:Notify('Press E to buy')
+    end
+end)
+
+Marker.OnLeft(function(marker, player)
+    if marker == shop then
+        player:Notify('Come back soon')
+    end
+end)
+```
+
+When a resource stops, its markers go and nobody hears they left them.

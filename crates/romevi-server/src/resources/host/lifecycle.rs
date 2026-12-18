@@ -57,6 +57,8 @@ impl Host {
         player::install(&mut runtime, Arc::clone(&book), world.clone());
         let ui = crate::resources::gameui::Ui::default();
         crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
+        let marks = crate::resources::marks::Shared::default();
+        crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
         let phones = crate::resources::api::phone::Phones::default();
         crate::resources::api::phone::install(&mut runtime, Arc::clone(&phones), world.clone());
         let mut host = Self {
@@ -86,6 +88,8 @@ impl Host {
             book,
             ui,
             ui_maintained: None,
+            marks,
+            marks_maintained: None,
             phones,
             connections: BTreeMap::new(),
             answers: BTreeMap::new(),
@@ -363,6 +367,10 @@ impl Host {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)
+            .registry
+            .stopped(name);
+        // What it sends goes with the next turn's outgoing.
+        crate::resources::marks::lock(&self.marks)
             .registry
             .stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {

@@ -153,6 +153,23 @@ impl Hub {
         self.world(|world| world.set_object_flag(id, role, flag, on))
     }
 
+    /// Give vehicle `id` a look (`None`: take its look away); every game is told.
+    pub(crate) fn set_vehicle_look(
+        &self,
+        id: EntityId,
+        look: Option<romevi_session::VehicleLook>,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| match look {
+            Some(look) => world.set_vehicle_look(id, look),
+            None => world.clear_vehicle_look(id),
+        })
+    }
+
+    /// Vehicle `id`'s look, none when it has none.
+    pub(crate) fn vehicle_look(&self, id: EntityId) -> Option<romevi_session::VehicleLook> {
+        self.world(|world| world.vehicle_looks.get(id).cloned())
+    }
+
     /// Wreck vehicle `id` by the server's word.
     pub(crate) fn wreck_vehicle(&self, id: EntityId) -> Result<(), Refusal> {
         self.decide(|world| world.wreck_vehicle(id))

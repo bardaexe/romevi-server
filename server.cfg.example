@@ -133,6 +133,8 @@ set robberies off
 set money_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
+# Other players' names over their heads: the four nearest within 50 m.
+set name_plates on
 # The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
 set phone_contacts on
 set phone_app_messages on

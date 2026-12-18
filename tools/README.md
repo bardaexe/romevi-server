@@ -19,6 +19,11 @@ ROME VI docs MCP server, which answers from the same reference as the docs site'
 The VS Code extension for resources: completion and checking of the API and the natives from
 the reference (`docs/api`), the manifest's keys, and snippets. See `vscode/README.md`.
 
+## clothing-names
+
+Reads the game's clothing item names and their hashes out of a memory dump of the game taken
+on your own machine; see `clothing-names/README.md`.
+
 ## framework-re
 
 Scripts used to study the previous, source-less client DLL; see `docs/framework/README.md`.

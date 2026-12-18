@@ -25,16 +25,22 @@
 //! - **Lost.** A copy gone from the game (the game removed it) is made again; when this game
 //!   simulates it, or could not make it, the server is told once a generation (`entity.lost`) and
 //!   hands it to another game (as for the peds' copies).
+//! - **Looks.** A resource's look for a vehicle (`vehicleLooks`) is fitted on its copy when the
+//!   car stands still and empty (`looks`).
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
 mod body;
 mod copies;
 mod flight;
+pub(crate) mod looks;
+mod looks_game;
 mod orders;
 mod seat;
 mod tick;
 
+#[cfg(test)]
+mod looks_tests;
 #[cfg(test)]
 mod tests;
 
@@ -42,3 +48,8 @@ pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, telemetry_entity};
 pub(crate) use orders::{clear, moved, orders, reports, requests};
 pub(crate) use tick::tick;
+
+/// The looks resources gave shared vehicles: their orders, kept for the frame, and fitted.
+pub(crate) mod look {
+    pub(crate) use super::looks_game::{clear, orders, tick};
+}

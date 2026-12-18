@@ -18,6 +18,7 @@ mod frames;
 mod gameui;
 mod lifecycle;
 mod looks;
+mod marks;
 mod outbound;
 mod packets;
 mod pages;
@@ -80,6 +81,9 @@ pub(super) struct Host {
     pub(super) book: crate::resources::api::player::Players,
     pub(super) ui: super::gameui::Ui,
     ui_maintained: Option<Instant>,
+    /// The blips and markers (`resources::marks`).
+    pub(super) marks: super::marks::Shared,
+    marks_maintained: Option<Instant>,
     /// The game's own phone for the resources.
     pub(super) phones: super::api::phone::Phones,
     /// Per player: the connection that holds their seat, as last seen.

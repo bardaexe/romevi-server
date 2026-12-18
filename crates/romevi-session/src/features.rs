@@ -40,6 +40,7 @@ pub const SYSTEMS: [(&str, bool); 13] = [
     ("robberies", false),
     ("money_hud", true),
     ("stamina", true),
+    ("name_plates", true),
 ];
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]

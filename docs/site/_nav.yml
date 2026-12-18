@@ -67,6 +67,7 @@
         - developers/explosions-and-fire.md
         - developers/streets.md
         - developers/routing-buckets.md
+        - developers/blips-and-markers.md
     - title: Moving over
       pages:
         - developers/porting.md

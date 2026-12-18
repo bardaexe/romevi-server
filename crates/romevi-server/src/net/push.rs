@@ -88,6 +88,10 @@ impl Hub {
         if let Some(groups) = self.world(|world| world.relations.order()) {
             write_orders(wire, [groups])?;
         }
+        // One write each: every order fits a packet, all of them may not.
+        for looks in self.world(|world| world.vehicle_looks.everyone()) {
+            write_orders(wire, [looks])?;
+        }
         let mut world = WorldSent::default();
         loop {
             self.push_world(wire, id, &mut world)?;

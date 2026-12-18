@@ -6,6 +6,7 @@
 //! primitives its class file builds on.
 
 pub(super) mod assets;
+pub(super) mod blip;
 pub(super) mod bucket;
 pub(super) mod database;
 pub(super) mod dialog;
@@ -14,6 +15,7 @@ pub(super) mod entity;
 pub(super) mod interaction;
 #[cfg(test)]
 mod map;
+pub(super) mod marker;
 pub(super) mod menu;
 pub(super) mod notice;
 pub(super) mod object;

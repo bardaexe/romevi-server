@@ -32,6 +32,15 @@
 ---@field flags? integer The game's animation flags, passed as they are.
 ---@field aiFlags? integer The game's flags for the animation task, passed as they are.
 
+---What `Blip.Create` takes about a blip.
+---@class BlipOptions
+---@field sprite? string|integer One of the game's blip icons: a `blip_` texture's name or its hash. The plain blip if left out.
+---@field scale? number How big it is drawn: 0.1 to 10. 1 if left out.
+---@field radius? number An area of this many metres around its place: 1 to 10000. A point if left out.
+---@field flashing? boolean It goes off and on. False if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
+
 ---One `--option` of a command.
 ---@class CommandFlag
 ---@field name string 1 to 32 letters, digits, `_` or `-`.
@@ -128,6 +137,18 @@
 ---@class LookResult
 ---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
 ---@field missing integer[] The pieces the game refused; the person is made without them.
+
+---What `Marker.Create` takes about a marker.
+---@class MarkerOptions
+---@field shape? string `cylinder`, `chevron` (an arrow) or `pink_cylinder`. `cylinder` if left out.
+---@field radius? number How wide, in metres from its middle: 0.25 to 100. 1 if left out.
+---@field height? number How tall, in metres: 0.25 to 100. 1 if left out.
+---@field rotation? Vector3|table Degrees about x, y and z. Upright if left out.
+---@field colour? string `red`, `green`, `blue`, `yellow` or `white`. `yellow` if left out.
+---@field alpha? number How opaque: 0 to 1. 1 if left out.
+---@field trigger? boolean False: only drawn, nobody is ever inside. True if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 
 ---One item of a menu.
 ---@class MenuItem
@@ -302,6 +323,11 @@
 ---@field position Vector3 Where it is.
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
+
+---What `vehicle:SetLook` takes and `vehicle:GetLook` gives.
+---@class VehicleLook
+---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
+---@field parts? (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal

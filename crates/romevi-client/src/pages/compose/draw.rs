@@ -47,16 +47,14 @@ pub unsafe fn present(present: *const Present) -> bool {
     }
     // SAFETY: the caller's contract.
     let present = unsafe { &*present };
-    if unusable(present) {
-        return false;
-    }
-    let Some(hand_over) = present.keep else {
+    let (Some(hand_over), false) = (present.keep, unusable(present)) else {
         return false;
     };
     let picture = crate::pages::host::picture();
     let notice = crate::pages::notice::notice(std::time::Instant::now());
+    let plates = crate::platform::plates::current();
     let duis = crate::pages::dui::drawn(present.width, present.height);
-    if picture.is_none() && notice.is_none() && duis.is_empty() {
+    if picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty() {
         return false;
     }
     // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
@@ -84,6 +82,8 @@ pub unsafe fn present(present: *const Present) -> bool {
     // The pages in the world first: the pages over the screen stay on top of them.
     // SAFETY: as below.
     let mut drawn = unsafe { compose.draw_quads(device, list, target, present, &duis, &keep) };
+    // SAFETY: as below; over the pages in the world, under the pages over the screen.
+    drawn |= unsafe { compose.draw_plates(device, list, target, present, &plates, &keep) };
     if let Some(picture) = picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
@@ -271,7 +271,7 @@ impl Compose {
     /// # Safety
     /// As [`Compose::draw`]; `rect` lies within the frame.
     #[allow(clippy::too_many_arguments)]
-    unsafe fn blit(
+    pub(super) unsafe fn blit(
         &mut self,
         device: &ID3D12Device,
         list: &ID3D12GraphicsCommandList,

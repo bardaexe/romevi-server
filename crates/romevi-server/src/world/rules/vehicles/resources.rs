@@ -5,8 +5,8 @@
 //! the server's word.
 use std::time::Instant;
 
-use romevi_session::PlayerId;
 use romevi_session::entity::{EntityId, Kind, status};
+use romevi_session::{PlayerId, VehicleLook};
 use serde_json::json;
 
 use crate::world::World;
@@ -178,5 +178,34 @@ impl<L> World<L> {
                 .extend(event(DESTROYED, json!({"vehicle": id.get()})).map(|event| (0, event)));
         }
         Ok(decisions)
+    }
+
+    /// `vehicle:SetLook`: vehicle `id` looks like `look` (checked); every game is told.
+    pub(crate) fn set_vehicle_look(
+        &mut self,
+        id: EntityId,
+        look: VehicleLook,
+    ) -> Result<Decisions, Refusal> {
+        self.vehicle(id)?;
+        look.check().map_err(|_| Refusal::State)?;
+        let mut decisions = Decisions::default();
+        decisions.everyone.extend(self.vehicle_looks.set(id, look));
+        Ok(decisions)
+    }
+
+    /// `vehicle:ClearLook`: vehicle `id` has no look of a resource's; every game is told.
+    pub(crate) fn clear_vehicle_look(&mut self, id: EntityId) -> Result<Decisions, Refusal> {
+        self.vehicle(id)?;
+        let mut decisions = Decisions::default();
+        decisions.everyone.extend(self.vehicle_looks.clear(id));
+        Ok(decisions)
+    }
+
+    /// Shared vehicle `id`, or why not.
+    fn vehicle(&self, id: EntityId) -> Result<(), Refusal> {
+        match self.entities.get(id) {
+            Some(entity) if entity.kind == Kind::Vehicle => Ok(()),
+            _ => Err(Refusal::Unknown),
+        }
     }
 }

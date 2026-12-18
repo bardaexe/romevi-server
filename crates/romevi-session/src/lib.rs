@@ -172,6 +172,8 @@ pub use files::Files;
 pub mod look;
 pub mod native_args;
 pub use look::Look;
+pub mod vehicle_look;
+pub use vehicle_look::VehicleLook;
 pub mod nui;
 pub mod order;
 pub use order::Order;

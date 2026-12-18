@@ -70,6 +70,8 @@ src/
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
+    marks/            resources' blips and markers: who sees which, who is inside a marker
+                      (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
@@ -148,6 +150,7 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
+                plates (the name plates the frame works out and the present draws)
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
@@ -156,7 +159,8 @@ src/
                 game/natives/)
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
-                vehicles/, peds/, objects/, streets/, places/, indoors
+                vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
+                places/, indoors, marks/ (blips and markers), plates (name plates)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt
@@ -231,6 +235,28 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   checked by their bytes (`supported`); a build without them makes people undressed and logs
   `look: this game build does not have ...`. `game/dress.rs` (GPL) drives a job per ped:
   strip, put on, read back (`IS_META_PED_USING_COMPONENT`), and reports what is missing.
+
+- **Never bare.** A look whose every piece the game refused (`own::bare`) is not made: the
+  player stays as they are rather than being moved into a body with nothing on.
+
+## Vehicle looks, blips and markers (protocol 20)
+
+- **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
+  `check` the one rule). The server keeps them in `World::vehicle_looks`
+  (`world/vehicles/looks.rs`), sent to everyone as `vehicleLooks` when one changes and in full
+  when a push stream opens, and forgotten with the vehicle (in `World::sync`). The game
+  (`world/vehicles/looks.rs`, `looks_game.rs`) fits a look on its copy once the car stands still
+  and empty: the preset (`VI_SET_VEHICLE_LOOK_PRESET`), then each part the game has a slot for
+  (`_GET_VEHICLE_MOD_ITEM_SLOT`; a paint only if `_GET_PURCHASABLE_PAINT_RGB` knows it) through
+  `VI_APPLY_VEHICLE_LOOK_RECIPE`, the siren put back, and reads back what took
+  (`_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE`), up to five passes.
+- **Blips and markers.** The registry is `world/marks/` (pure: who sees which, who is inside a
+  marker with a hysteresis edge, which hooks fire); the resources host holds it
+  (`resources/marks.rs`), refreshes players from the hub, sends `blipPut`, `blipMove`,
+  `blipDrop`, `markerPut`, `markerDrop`, `marksClear` through the push stream and fires
+  `Marker.OnEntered`/`OnLeft`. The game (`world/marks/`) keeps blips (`blips.rs`, at most 16
+  made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
+  `_CREATE_MARKER` from an object built in `game.rs`).
 
 ## Sizes
 

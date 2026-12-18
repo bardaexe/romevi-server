@@ -683,6 +683,11 @@ description = "On gives each player's character the game's own stamina again, as
 example = "off"
 
 [[setting]]
+name = "name_plates"
+summary = "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn."
+example = "off"
+
+[[setting]]
 name = "money_start_cash"
 summary = "The cash, in whole dollars, of a portal account your server sees for the first time."
 description = "Given once, when the account's player first joins (or a resource first asks for their money); a change later does not touch accounts the server already keeps. The money stays in `db/world.sqlite`."
