@@ -32,6 +32,15 @@
 ---@field flags? integer The game's animation flags, passed as they are.
 ---@field aiFlags? integer The game's flags for the animation task, passed as they are.
 
+---What `Blip.Create` takes about a blip.
+---@class BlipOptions
+---@field sprite? string|integer One of the game's blip icons: a `blip_` texture's name or its hash. The plain blip if left out.
+---@field scale? number How big it is drawn: 0.1 to 10. 1 if left out.
+---@field radius? number An area of this many metres around its place: 1 to 10000. A point if left out.
+---@field flashing? boolean It goes off and on. False if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
+
 ---One `--option` of a command.
 ---@class CommandFlag
 ---@field name string 1 to 32 letters, digits, `_` or `-`.
@@ -128,6 +137,18 @@
 ---@class LookResult
 ---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
 ---@field missing integer[] The pieces the game refused; the person is made without them.
+
+---What `Marker.Create` takes about a marker.
+---@class MarkerOptions
+---@field shape? string `cylinder`, `chevron` (an arrow) or `pink_cylinder`. `cylinder` if left out.
+---@field radius? number How wide, in metres from its middle: 0.25 to 100. 1 if left out.
+---@field height? number How tall, in metres: 0.25 to 100. 1 if left out.
+---@field rotation? Vector3|table Degrees about x, y and z. Upright if left out.
+---@field colour? string `red`, `green`, `blue`, `yellow` or `white`. `yellow` if left out.
+---@field alpha? number How opaque: 0 to 1. 1 if left out.
+---@field trigger? boolean False: only drawn, nobody is ever inside. True if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 
 ---One item of a menu.
 ---@class MenuItem
@@ -257,6 +278,15 @@
 ---@field title string Who it is with, 1 to 120 bytes.
 ---@field unread? integer Messages not read yet.
 
+---What `player:PlayAnimation` takes.
+---@class PlayerAnimationOptions
+---@field loop? boolean Repeat until stopped. False if left out.
+---@field duration? integer 1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out.
+---@field rate? number How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out.
+---@field startPhase? number Where in the clip it starts, 0 to 1. 0 if left out.
+---@field flags? integer The game's own animation flags, as they are. 0 if left out.
+---@field aiFlags? integer The game's animation task flags, as they are. 0 if left out.
+
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
 ---@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
@@ -294,6 +324,11 @@
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
+---What `vehicle:SetLook` takes and `vehicle:GetLook` gives.
+---@class VehicleLook
+---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
+---@field parts? (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once.
+
 ---A car a player's game proposes to share.
 ---@class VehicleProposal
 ---@field model integer Its 64-bit model key.
@@ -326,6 +361,495 @@
 ---@field weapon integer The weapon's 32-bit hash.
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
+
+---What the running resources stream to players' games, and where each player's game is with it.
+---
+---A resource streams the game's own file formats by keeping them in its `stream/` folder (texture
+---dictionaries `.ztd`, models `.zdr`, archetypes `.ztyp` and more) or listing them in `data_files`.
+---Players' games download them by hash, check them, and give the game what this build supports.
+---A streamed model is spawned by its name like a stock one: `Object.Create('garage_shelf', ...)`.
+---
+---The custom assets guide on the docs site says, kind by kind, what works today.
+---
+---**Spawn a streamed prop once the player's game has it**
+---```lua
+---Assets.OnReady(function(player)
+---    if Assets.Has('garage_shelf') then
+---        Object.Create('garage_shelf', player:GetPosition())
+---    end
+---end)
+---```
+---@class Assets
+Assets = {}
+
+---Whether a running resource streams an asset of that name.
+---
+---The name is the file's name without its extension (`garage_shelf` for `garage_shelf.zdr`), any
+---case; for a data file, the game name it stands in for (`as`).
+---
+---**Check that a streamed model is there before using it**
+---```lua
+---Command.Register('shelf', function(player)
+---    if not player then
+---        return
+---    end
+---    if not Assets.Has('garage_shelf') then
+---        print('No running resource streams garage_shelf')
+---        return
+---    end
+---    Object.Create('garage_shelf', player:GetPosition())
+---end)
+---```
+---@param name string 1 to 128 bytes.
+---@return boolean
+function Assets.Has(name) end
+
+---What a running resource streams under that name: its resource, kind, size, hash and whether it replaces a stock asset.
+---
+---**Print where a streamed file comes from**
+---```lua
+---Command.Register('assetinfo', function(player)
+---    local info = Assets.Info('garage_shelf')
+---    if info then
+---        print(info.resource, info.kind, info.size, info.replace)
+---    end
+---end)
+---```
+---@param name string 1 to 128 bytes.
+---@return table? # `{ resource, kind, size, hash, replace }`, or nil when nothing of that name is streamed.
+function Assets.Info(name) end
+
+---The names the running resources stream, of one kind or of all.
+---
+---Kinds: `texture`, `model`, `bounds`, `archetypes`, `map`, `animation`, `metadata`, `kit` and
+---`data` (the files `data_files` lists, by their game name). Sorted, each name once.
+---
+---**Print every streamed model**
+---```lua
+---Command.Register('models', function(player)
+---    for _, name in ipairs(Assets.List('model')) do
+---        print(name)
+---    end
+---end)
+---```
+---@param kind? string One kind; all when left out.
+---@return string[]
+function Assets.List(kind) end
+
+---Where a player's game is with the running resources' assets.
+---
+---`ready`: every asset this build can use is live in their game (also when no resource streams
+---any). `downloading`: it is fetching or giving files to the game. `restart`: some apply only after
+---the player restarts the game (a stock asset that was already loaded). `refused`: their game will
+---not use the assets (`Assets.OnFailed` says why). `unknown`: their game has not said yet; it says
+---again whenever the running resources' assets change.
+---
+---**Tell a player where their download is**
+---```lua
+---Command.Register('assets', function(player)
+---    if not player then
+---        return
+---    end
+---    print(player.Name, Assets.GetState(player))
+---end)
+---```
+---@param player Player|integer
+---@return string
+function Assets.GetState(player) end
+
+---Whether every asset of every running resource is live in a player's game.
+---
+---**Wait with a spawn until the player's game has the assets**
+---```lua
+---Command.Register('garage', function(player)
+---    if not player then
+---        return
+---    end
+---    if Assets.IsReady(player) then
+---        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+---    else
+---        print('Still downloading for', player.Name)
+---    end
+---end)
+---```
+---@param player Player|integer
+---@return boolean
+function Assets.IsReady(player) end
+
+---How many bytes a player's game has of the running resources' assets.
+---
+---**Print how far a player's download is**
+---```lua
+---Command.Register('progress', function(player)
+---    if not player then
+---        return
+---    end
+---    local progress = Assets.GetProgress(player)
+---    print(player.Name, progress.bytes, 'of', progress.total, 'bytes')
+---end)
+---```
+---@param player Player|integer
+---@return table # `{ bytes, total }`; both 0 before their game has said.
+function Assets.GetProgress(player) end
+
+---A player's game says every asset it can use is live.
+---
+---Said again after the running resources' assets change and the game has caught up. A resource may
+---keep a player somewhere quiet until then: their game does not show an entity whose model it does
+---not have yet.
+---
+---**Greet a player once their game has every asset**
+---```lua
+---Assets.OnReady(function(player)
+---    print(player.Name, 'has every streamed asset')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Assets.OnReady(fn) end
+
+---A player's game refused the assets or could not finish them.
+---
+---Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the
+---format), `hash` (a file did not match what the server listed), `disk` (their disk is full or not
+---writable), `build` (their game build is not the one the loader knows; nothing is given to it).
+---
+---**Log why a player's game did not take the assets**
+---```lua
+---Assets.OnFailed(function(player, reason)
+---    print(player.Name, 'could not use the assets:', reason)
+---end)
+---```
+---@param fn fun(player: Player, reason: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Assets.OnFailed(fn) end
+
+---A mark on the players' map and radar: at a place, over an area, or following a player or an entity.
+---
+---The server keeps every blip and gives each game the ones its player should see: everyone, or
+---the players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an
+---entity is seen only in its target's bucket; it moves with its target in each game, and a game
+---far from the target is told where it is about once a second. It goes when what it follows
+---leaves or is deleted.
+---
+---The plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons
+---instead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and
+---on. The game's blips take one colour each: there is no colour of one's own. Nothing about a blip
+---travels from a game to the server.
+---
+---A blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It
+---goes when its resource stops. A server has at most 1,024 blips and a resource 256.
+---
+---**Mark a garage on every player's map**
+---```lua
+---Command.Register('blip-class/-blip', function()
+---    local garage = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.2 })
+---    print('The garage is blip', garage.Id)
+---end)
+---```
+---
+---See: ref:shape/BlipOptions, ref:class/Marker
+---@class Blip
+---@field Id integer The server's id for it.
+local Blip_methods = {}
+
+---Whether the server still has it.
+---
+---A blip goes with what it follows, when it is deleted, and when its resource stops.
+---
+---**Check that a blip on a vehicle is still there**
+---```lua
+---local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---local blip = Blip.Create(van)
+---van:Delete()
+---Thread.Wait(500)
+---print('Still there:', blip:Exists())
+---```
+---@return boolean
+function Blip_methods:Exists() end
+
+---What it is on: its place (a `Vector3`), or the player or entity it follows.
+---
+---**Print what a blip is on**
+---```lua
+---Command.Register('blip-get-target', function()
+---    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---    print(blip:GetTarget())
+---end)
+---```
+---@return Vector3|Vehicle|Ped|Object|Player
+function Blip_methods:GetTarget() end
+
+---Puts it at a place, or makes it follow a player or an entity.
+---
+---Raises when what it should follow is gone.
+---
+---**Make a blip follow the player who asks**
+---```lua
+---local taxi = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---
+---Command.Register('follow', function(player)
+---    taxi:SetTarget(player)
+---end)
+---```
+---@param target Vector3|Vector4|Vehicle|Ped|Object|Player|table
+---@return boolean # False when it is gone.
+function Blip_methods:SetTarget(target) end
+
+---Where it is now: for one that follows, where its target is.
+---
+---**Print where a following blip is now**
+---```lua
+---Command.Register('where', function(player)
+---    local blip = Blip.Create(player)
+---    print(blip:GetPosition())
+---    blip:Delete()
+---end)
+---```
+---@return Vector3? # Nil when it is gone.
+function Blip_methods:GetPosition() end
+
+---Moves it to a place; one that followed something stops following.
+---
+---**Move a meeting point**
+---```lua
+---Command.Register('blip-set-position', function()
+---    local meeting = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---    meeting:SetPosition(Vector3(-970.0, -2690.0, 20.0))
+---end)
+---```
+---@param position Vector3|Vector4|table
+---@return boolean # False when it is gone.
+function Blip_methods:SetPosition(position) end
+
+---The hash of its icon.
+---
+---**Print a blip's icon**
+---```lua
+---Command.Register('blip-get-sprite', function()
+---    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })
+---    print(bank:GetSprite() == Hash.Of('blip_ambient_atm'))
+---end)
+---```
+---@return integer? # Nil for the plain blip, or when it is gone.
+function Blip_methods:GetSprite() end
+
+---Draws one of the game's blip icons instead, or the plain blip again.
+---
+---**Change a blip to the plain blip**
+---```lua
+---Command.Register('blip-set-sprite', function()
+---    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })
+---    bank:SetSprite(nil)
+---end)
+---```
+---@param sprite? string|integer A `blip_` texture's name or its hash. Nil: the plain blip.
+---@return boolean # False when it is gone.
+function Blip_methods:SetSprite(sprite) end
+
+---How big it is drawn.
+---
+---**Print how big a blip is**
+---```lua
+---Command.Register('blip-get-scale', function()
+---    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.5 })
+---    print(blip:GetScale())
+---end)
+---```
+---@return number? # Nil when it is gone.
+function Blip_methods:GetScale() end
+
+---Changes how big it is drawn.
+---
+---**Make a blip grow every second**
+---```lua
+---local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---for scale = 1, 3 do
+---    blip:SetScale(scale)
+---    Thread.Wait(1000)
+---end
+---```
+---@param scale number 0.1 to 10; 1 is the game's own size.
+---@return boolean # False when it is gone.
+function Blip_methods:SetScale(scale) end
+
+---An area's radius, in metres.
+---
+---**Print the size of a zone**
+---```lua
+---Command.Register('blip-get-radius', function()
+---    local zone = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { radius = 150.0 })
+---    print(zone:GetRadius(), 'metres')
+---end)
+---```
+---@return number? # Nil for a blip that is not an area, or one that is gone.
+function Blip_methods:GetRadius() end
+
+---Changes an area's radius.
+---
+---Raises for a blip made without a radius: only an area has one.
+---
+---**Shrink a zone every ten seconds**
+---```lua
+---local zone = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { radius = 500.0 })
+---for radius = 400, 100, -100 do
+---    Thread.Wait(10000)
+---    zone:SetRadius(radius)
+---end
+---```
+---@param radius number 1 to 10000 metres.
+---@return boolean # False when it is gone.
+function Blip_methods:SetRadius(radius) end
+
+---Whether it goes off and on.
+---
+---**Print whether a blip flashes**
+---```lua
+---Command.Register('blip-is-flashing', function()
+---    local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { flashing = true })
+---    print(alarm:IsFlashing())
+---end)
+---```
+---@return boolean
+function Blip_methods:IsFlashing() end
+
+---Makes it go off and on, or stay.
+---
+---**Flash a blip for five seconds**
+---```lua
+---local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---alarm:SetFlashing(true)
+---Thread.Wait(5000)
+---alarm:SetFlashing(false)
+---```
+---@param flashing boolean
+---@return boolean # False when it is gone.
+function Blip_methods:SetFlashing(flashing) end
+
+---The players who see it, when only some do.
+---
+---**Print who sees a blip**
+---```lua
+---local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { visibleTo = Player.All() })
+---for _, player in ipairs(blip:GetVisibleTo() or {}) do
+---    print(player.Name)
+---end
+---```
+---@return Player[]? # Nil when everyone may see it.
+function Blip_methods:GetVisibleTo() end
+
+---Shows it only to these players, or to everyone again.
+---
+---**Show a hideout only to the player who found it**
+---```lua
+---local hideout = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { visibleTo = {} })
+---
+---Command.Register('found', function(player)
+---    hideout:SetVisibleTo(player)
+---end)
+---```
+---@param players? Player|Player[] Nil: everyone.
+---@return boolean # False when it is gone.
+function Blip_methods:SetVisibleTo(players) end
+
+---The routing bucket it is shown in, when only one.
+---
+---**Print the bucket a blip is shown in**
+---```lua
+---Command.Register('blip-get-bucket', function()
+---    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { bucket = 3 })
+---    print(blip:GetBucket())
+---end)
+---```
+---@return integer? # Nil when it is shown in every bucket.
+function Blip_methods:GetBucket() end
+
+---Shows it only to players in one routing bucket, or in every bucket again.
+---
+---A blip that follows a player or an entity is shown only in their bucket in any case.
+---
+---**Show a blip only in bucket 5**
+---```lua
+---Command.Register('blip-set-bucket', function()
+---    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---    blip:SetBucket(5)
+---end)
+---```
+---@param bucket? Bucket|integer Nil: every bucket.
+---@return boolean # False when it is gone.
+function Blip_methods:SetBucket(bucket) end
+
+---Takes it away from every game.
+---
+---**Take a blip away after a minute**
+---```lua
+---local drop = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { flashing = true })
+---Thread.Wait(60000)
+---drop:Delete()
+---```
+---@return boolean # False when it was gone already.
+function Blip_methods:Delete() end
+
+---A mark on the players' map and radar: at a place, over an area, or following a player or an entity.
+---@class romevi.class.Blip
+Blip = {}
+
+---Whether a value is a `Blip`.
+---
+---**Check whether a value is a blip**
+---```lua
+---Command.Register('blip-is', function()
+---    local shop = Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---    print(Blip.Is(shop), Blip.Is('shop'))
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Blip.Is(value) end
+
+---A new blip at a place, or following a player or an entity.
+---
+---Raises when the server or the resource is at its blip limit, when what it should follow is gone,
+---or when an option is not what it should be.
+---
+---**Follow every player who spawns with a blip only the admins see**
+---```lua
+---Player.OnSpawned(function(player)
+---    local admins = {}
+---    for _, other in ipairs(Player.All()) do
+---        if other:IsAdmin() then admins[#admins + 1] = other end
+---    end
+---    Blip.Create(player, { flashing = true, visibleTo = admins })
+---end)
+---```
+---@param target Vector3|Vector4|Vehicle|Ped|Object|Player|table A place, or what it follows.
+---@param options? BlipOptions
+---@return Blip
+function Blip.Create(target, options) end
+
+---This resource's blip with this id.
+---
+---**Find a blip by its id from a command**
+---```lua
+---Command.Register('blip', function(player, args)
+---    local blip = Blip.Get(args[1])
+---    print(blip and tostring(blip:GetPosition()) or 'No blip with that id')
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param id integer
+---@return Blip? # Nil when there is none, or it is gone.
+function Blip.Get(id) end
+
+---Every blip of this resource, by id.
+---
+---**Count this resource's blips**
+---```lua
+---Blip.Create(Vector3(-990.0, -2700.0, 20.0))
+---Blip.Create(Vector3(-970.0, -2690.0, 20.0))
+---print(#Blip.All(), 'blips')
+---```
+---@return Blip[]
+function Blip.All() end
 
 ---A routing bucket: a separate copy of the world.
 ---
@@ -2058,6 +2582,97 @@ function Interaction.All() end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Interaction.OnUsed(fn) end
 
+---One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing.
+---
+---An entity set is a group of props an interior shows or hides as one: a shop's shelves full or
+---empty, a room furnished or bare. `interior:SetEntitySet` turns one on or off for every player:
+---the server keeps it, every game in the world applies it when the interior is loaded there, and a
+---game whose player enters the world later gets it too. When the resource stops, each set it
+---changed goes back the other way.
+---
+---The interior is the one at the place given, as each game finds it; a place outside every
+---interior changes nothing. New interiors cannot be added in this version of the game; a room of
+---props placed with `Map` or `Object.Create` stands in for one.
+---
+---**Furnish an interior for everyone (placeholder names)**
+---```lua
+---local shop = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---shop:SetEntitySet('your_shelves_full', true)
+---shop:SetEntitySet('your_shelves_empty', false)
+---```
+---@class Interior
+---@field Position Vector3 The place it was named by.
+local Interior_methods = {}
+
+---Turns an entity set on or off for every player.
+---
+---At most 1024 sets for all resources together; one more is refused with `'limit'`.
+---
+---**Switch a set with a command (placeholder names)**
+---```lua
+---local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---
+---Command.Register('party', function(_, args)
+---    local on = args[1] == 'on'
+---    local ok, why = club:SetEntitySet('your_party_lights', on)
+---    if not ok then return 'Not now: ' .. why end
+---    return on and 'Party on' or 'Party off'
+---end, { restricted = true })
+---```
+---@param set string|integer The set's name in the game, or its 32-bit hash.
+---@param on boolean
+---@return boolean
+---@return reason?
+function Interior_methods:SetEntitySet(set, on) end
+
+---Whether a resource turned this set on: false when one turned it off or none changed it.
+---
+---**Say whether a set is on (placeholder names)**
+---```lua
+---local club = Interior.At(Vector3(-990.0, -2700.0, 20.0))
+---club:SetEntitySet('your_party_lights', true)
+---print(club:IsEntitySetOn('your_party_lights'))
+---```
+---@param set string|integer The set's name in the game, or its 32-bit hash.
+---@return boolean
+function Interior_methods:IsEntitySetOn(set) end
+
+---One of the game's own interiors, named by a place inside it: its entity sets, the variants of its furnishing.
+---@class romevi.class.Interior
+Interior = {}
+
+---Whether a value is an `Interior`.
+---
+---**Check a value before using it as an interior**
+---```lua
+---local function describe(value)
+---    if Interior.Is(value) then
+---        return 'the interior at ' .. tostring(value.Position)
+---    end
+---    return tostring(value)
+---end
+---
+---print(describe(Interior.At(Vector3(-990.0, -2700.0, 20.0))))
+---```
+---@param value any Anything.
+---@return boolean
+function Interior.Is(value) end
+
+---The interior at this place.
+---
+---**Name an interior by the place a player stands**
+---```lua
+---Command.Register('here', function(player)
+---    local position = player and player:GetPosition()
+---    if not position then return end
+---    local interior = Interior.At(position)
+---    return 'Interior at ' .. tostring(interior.Position)
+---end, { restricted = true })
+---```
+---@param position Vector3|Vector4|table A place inside it, within 30000 m of the map's centre.
+---@return Interior
+function Interior.At(position) end
+
 ---Values as JSON text, and back.
 ---
 ---**Turn a table into JSON text and back**
@@ -2151,6 +2766,496 @@ function Key.OnPressed(key, fn) end
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Key.OnReleased(key, fn) end
+
+---Placements from the resource's map files: props the server puts in the world for every player.
+---
+---A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and
+---nothing else runs in it (no API, no globals):
+---
+---```lua
+----- maps/garage.lua
+---return {
+---    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },
+---    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },
+---}
+---```
+---
+---Each placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or
+---`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's
+---game simulates it and it stays exactly there). Every placement becomes an `Object` of this
+---resource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists
+---load before the resource's scripts run; their objects go when the resource stops, or with
+---`Map.Unload`. A map file has at most 1024 placements.
+---
+---**Say how many props the resource's maps placed**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    print(name .. ': ' .. #Map.GetObjects(name) .. ' objects')
+---end
+---```
+---@class Map
+Map = {}
+
+---Load one of the manifest's maps again (after `Map.Unload`): the number of objects it has.
+---
+---A map that is loaded already is not loaded twice. Raises when a placement is not valid or the
+---resource reaches its entity limit; then none of the map's objects stay.
+---
+---**Put the garage back with a command**
+---```lua
+---Command.Register('garage_on', function()
+---    local count = Map.Load('garage')
+---    return 'The garage is back: ' .. count .. ' props'
+---end, { restricted = true })
+---```
+---@param name string The map file's path in the manifest (`maps/garage.lua`), or its name without `.lua` (`garage`).
+---@return integer
+function Map.Load(name) end
+
+---Remove a map's objects; false when it was not loaded.
+---
+---**Clear the garage with a command**
+---```lua
+---Command.Register('garage_off', function()
+---    if Map.Unload('garage') then
+---        return 'The garage is gone'
+---    end
+---    return 'The garage was not loaded'
+---end, { restricted = true })
+---```
+---@param name string The map file's path or name.
+---@return boolean
+function Map.Unload(name) end
+
+---Whether a map's objects are in the world.
+---
+---**Check whether a map is in the world**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    if Map.IsLoaded(name) then
+---        print(name .. ' is loaded')
+---    end
+---end
+---```
+---@param name string The map file's path or name.
+---@return boolean
+function Map.IsLoaded(name) end
+
+---The map files the manifest lists, in its order.
+---
+---**List the resource's maps**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    print('map: ' .. name)
+---end
+---```
+---@return string[]
+function Map.List() end
+
+---The objects of a loaded map that are still there; an empty list when it is not loaded.
+---
+---**Unfreeze every prop of the resource's maps**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    for _, object in ipairs(Map.GetObjects(name)) do
+---        object:SetFrozen(false)
+---    end
+---end
+---```
+---@param name string The map file's path or name.
+---@return Object[]
+function Map.GetObjects(name) end
+
+---One of the game's own markers drawn in the world at a place, that can tell when players come inside it and go out.
+---
+---The server keeps every marker and gives each game the ones its player should see: everyone, or
+---the players in `visibleTo`, in every routing bucket or one. A game draws the 16 nearest within
+---75 m of its player.
+---
+---The server, not the game, judges who is inside, from each player's position as the server has
+---it, about ten times a second: within `radius` across, and from half a metre under its base to
+---its `height`. A player inside stays inside until 0.3 m past its edge, so standing on the edge
+---does not flicker. Only a player who sees it, spawned and alive, is inside. `Marker.OnEntered`
+---and `Marker.OnLeft` run on the resource that made it; a marker made with `trigger = false` is
+---only drawn.
+---
+---The game draws its markers in its own colours: `red`, `green`, `blue`, `yellow` or `white`.
+---
+---A marker belongs to the resource that made it: another resource's are not in `Get` or `All`,
+---and its hooks hear only its own. It goes when its resource stops, and nobody hears they left it
+---then. A server has at most 1,024 markers and a resource 256.
+---
+---**Greet players who step on a marker**
+---```lua
+---local door = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 1.0, height = 1.5 })
+---
+---Marker.OnEntered(function(marker, player)
+---    if marker == door then player:Notify('Welcome in.') end
+---end)
+---```
+---
+---See: ref:shape/MarkerOptions, ref:hook/Marker.OnEntered, ref:class/Blip
+---@class Marker
+---@field Id integer The server's id for it.
+local Marker_methods = {}
+
+---Whether the server still has it.
+---
+---**Check that a marker is still there**
+---```lua
+---local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---spot:Delete()
+---print(spot:Exists())
+---```
+---@return boolean
+function Marker_methods:Exists() end
+
+---Its base.
+---
+---**Print where a marker is**
+---```lua
+---Command.Register('marker-get-position', function()
+---    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---    print(spot:GetPosition())
+---end)
+---```
+---@return Vector3? # Nil when it is gone.
+function Marker_methods:GetPosition() end
+
+---Moves it; who is inside is judged again.
+---
+---**Move a checkpoint once someone reaches it**
+---```lua
+---local points = { Vector3(-990.0, -2700.0, 19.5), Vector3(-970.0, -2690.0, 19.5) }
+---local next = 1
+---local checkpoint = Marker.Create(points[next], { radius = 3.0 })
+---
+---Marker.OnEntered(function(marker, player)
+---    if marker ~= checkpoint then return end
+---    next = next % #points + 1
+---    checkpoint:SetPosition(points[next])
+---end)
+---```
+---@param position Vector3|Vector4|table
+---@return boolean # False when it is gone.
+function Marker_methods:SetPosition(position) end
+
+---Its shape: `cylinder`, `chevron` or `pink_cylinder`.
+---
+---**Print a marker's shape**
+---```lua
+---Command.Register('marker-get-shape', function()
+---    local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })
+---    print(arrow:GetShape())
+---end)
+---```
+---@return string? # Nil when it is gone.
+function Marker_methods:GetShape() end
+
+---How wide it is, in metres from its middle.
+---
+---**Print how wide a marker is**
+---```lua
+---Command.Register('marker-get-radius', function()
+---    local ring = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.5 })
+---    print(ring:GetRadius())
+---end)
+---```
+---@return number? # Nil when it is gone.
+function Marker_methods:GetRadius() end
+
+---Changes how wide it is.
+---
+---**Widen a marker for a group**
+---```lua
+---Command.Register('marker-set-radius', function()
+---    local meeting = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---    meeting:SetRadius(5.0)
+---end)
+---```
+---@param radius number 0.25 to 100 metres.
+---@return boolean # False when it is gone.
+function Marker_methods:SetRadius(radius) end
+
+---How tall it is, in metres.
+---
+---**Print how tall a marker is**
+---```lua
+---Command.Register('marker-get-height', function()
+---    local pillar = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { height = 10.0 })
+---    print(pillar:GetHeight())
+---end)
+---```
+---@return number? # Nil when it is gone.
+function Marker_methods:GetHeight() end
+
+---Changes how tall it is.
+---
+---**Make a marker a tall pillar**
+---```lua
+---Command.Register('marker-set-height', function()
+---    local beacon = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---    beacon:SetHeight(50.0)
+---end)
+---```
+---@param height number 0.25 to 100 metres.
+---@return boolean # False when it is gone.
+function Marker_methods:SetHeight(height) end
+
+---How it is turned about x, y and z, in degrees.
+---
+---**Print how a marker is turned**
+---```lua
+---Command.Register('marker-get-rotation', function()
+---    local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron', rotation = Vector3(0.0, 0.0, 90.0) })
+---    print(arrow:GetRotation())
+---end)
+---```
+---@return Vector3? # Nil when it is gone.
+function Marker_methods:GetRotation() end
+
+---Turns it.
+---
+---Who is inside is judged on its upright shape whatever its rotation.
+---
+---**Spin an arrow slowly**
+---```lua
+---local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })
+---for degrees = 0, 360, 15 do
+---    arrow:SetRotation(Vector3(0.0, 0.0, degrees))
+---    Thread.Wait(250)
+---end
+---```
+---@param rotation Vector3|table Degrees about x, y and z.
+---@return boolean # False when it is gone.
+function Marker_methods:SetRotation(rotation) end
+
+---Its colour: `red`, `green`, `blue`, `yellow` or `white`.
+---
+---**Print a marker's colour**
+---```lua
+---Command.Register('marker-get-colour', function()
+---    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'blue' })
+---    print(spot:GetColour())
+---end)
+---```
+---@return string? # Nil when it is gone.
+function Marker_methods:GetColour() end
+
+---Changes its colour.
+---
+---**Turn a marker green while someone stands in it**
+---```lua
+---local pad = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'red' })
+---
+---Marker.OnEntered(function(marker)
+---    if marker == pad then pad:SetColour('green') end
+---end)
+---
+---Marker.OnLeft(function(marker)
+---    if marker == pad and #pad:GetPlayers() == 0 then pad:SetColour('red') end
+---end)
+---```
+---@param colour string `red`, `green`, `blue`, `yellow` or `white`.
+---@return boolean # False when it is gone.
+function Marker_methods:SetColour(colour) end
+
+---How opaque it is: 0 to 1.
+---
+---**Print how opaque a marker is**
+---```lua
+---Command.Register('marker-get-alpha', function()
+---    local ghost = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { alpha = 0.3 })
+---    print(ghost:GetAlpha())
+---end)
+---```
+---@return number? # Nil when it is gone.
+function Marker_methods:GetAlpha() end
+
+---Changes how opaque it is.
+---
+---**Fade a marker out**
+---```lua
+---local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---for step = 10, 0, -1 do
+---    spot:SetAlpha(step / 10)
+---    Thread.Wait(100)
+---end
+---```
+---@param alpha number 0 (unseen) to 1.
+---@return boolean # False when it is gone.
+function Marker_methods:SetAlpha(alpha) end
+
+---The players who see it, when only some do.
+---
+---**Print who sees a marker**
+---```lua
+---local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { visibleTo = Player.All() })
+---for _, player in ipairs(spot:GetVisibleTo() or {}) do
+---    print(player.Name)
+---end
+---```
+---@return Player[]? # Nil when everyone may see it.
+function Marker_methods:GetVisibleTo() end
+
+---Shows it only to these players, or to everyone again.
+---
+---A player who cannot see it is not inside it.
+---
+---**Show a job's marker only to the player who took the job**
+---```lua
+---local job = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { visibleTo = {} })
+---
+---Command.Register('job', function(player)
+---    job:SetVisibleTo(player)
+---end)
+---```
+---@param players? Player|Player[] Nil: everyone.
+---@return boolean # False when it is gone.
+function Marker_methods:SetVisibleTo(players) end
+
+---The routing bucket it is shown in, when only one.
+---
+---**Print the bucket a marker is shown in**
+---```lua
+---Command.Register('marker-get-bucket', function()
+---    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
+---    print(spot:GetBucket())
+---end)
+---```
+---@return integer? # Nil when it is shown in every bucket.
+function Marker_methods:GetBucket() end
+
+---Shows it only to players in one routing bucket, or in every bucket again.
+---
+---**Show a marker in every bucket again**
+---```lua
+---Command.Register('marker-set-bucket', function()
+---    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })
+---    spot:SetBucket(nil)
+---end)
+---```
+---@param bucket? Bucket|integer Nil: every bucket.
+---@return boolean # False when it is gone.
+function Marker_methods:SetBucket(bucket) end
+
+---The players inside it now.
+---
+---**Start a race when two players stand on the start**
+---```lua
+---local start = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 4.0 })
+---
+---Marker.OnEntered(function(marker)
+---    if marker == start and #start:GetPlayers() >= 2 then
+---        print('The race starts')
+---    end
+---end)
+---```
+---@return Player[]
+function Marker_methods:GetPlayers() end
+
+---Takes it away from every game; the players inside it leave it (`Marker.OnLeft`).
+---
+---**Take a marker away after its first visitor**
+---```lua
+---local prize = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---
+---Marker.OnEntered(function(marker, player)
+---    if marker == prize then
+---        player:Notify('You found it.')
+---        prize:Delete()
+---    end
+---end)
+---```
+---@return boolean # False when it was gone already.
+function Marker_methods:Delete() end
+
+---One of the game's own markers drawn in the world at a place, that can tell when players come inside it and go out.
+---@class romevi.class.Marker
+Marker = {}
+
+---Whether a value is a `Marker`.
+---
+---**Check whether a value is a marker**
+---```lua
+---Command.Register('marker-is', function()
+---    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---    print(Marker.Is(spot), Marker.Is(spot.Id))
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Marker.Is(value) end
+
+---A new marker at a place.
+---
+---Raises when the server or the resource is at its marker limit, or an option is not what it should be.
+---
+---**Put a red chevron over a drop-off that only draws**
+---```lua
+---local dropoff = Marker.Create(Vector3(-985.0, -2700.0, 22.0), {
+---    shape = 'chevron', colour = 'red', radius = 0.6, height = 0.6,
+---    rotation = { x = 180.0, y = 0.0, z = 0.0 }, trigger = false,
+---})
+---print('Made marker', dropoff.Id)
+---```
+---@param position Vector3|Vector4|table Its base.
+---@param options? MarkerOptions
+---@return Marker
+function Marker.Create(position, options) end
+
+---This resource's marker with this id.
+---
+---**Find a marker by its id from a command**
+---```lua
+---Command.Register('marker', function(player, args)
+---    local marker = Marker.Get(args[1])
+---    print(marker and marker:GetShape() or 'No marker with that id')
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param id integer
+---@return Marker? # Nil when there is none, or it is gone.
+function Marker.Get(id) end
+
+---Every marker of this resource, by id.
+---
+---**Hide every marker of this resource from everyone**
+---```lua
+---Marker.Create(Vector3(-990.0, -2700.0, 19.5))
+---for _, marker in ipairs(Marker.All()) do
+---    marker:SetVisibleTo({})
+---end
+---```
+---@return Marker[]
+function Marker.All() end
+
+---A player came inside one of this resource's markers.
+---
+---**Print who comes inside a marker**
+---```lua
+---Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.0 })
+---
+---Marker.OnEntered(function(marker, player)
+---    print(player.Name, 'came inside marker', marker.Id)
+---end)
+---```
+---@param fn fun(marker: Marker, player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Marker.OnEntered(fn) end
+
+---A player went out of one of this resource's markers: they walked out, died, left the server, or the marker was moved, hidden from them or deleted.
+---
+---**Print who goes out of a marker**
+---```lua
+---Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.0 })
+---
+---Marker.OnLeft(function(marker, player)
+---    print(player.Name, 'went out of marker', marker.Id)
+---end)
+---```
+---@param fn fun(marker: Marker, player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Marker.OnLeft(fn) end
 
 ---A list of items shown in the game's own list menu, opened for one player at a time.
 ---
@@ -4770,7 +5875,7 @@ function Player_methods:SetArmour(armour) end
 ---    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
 ---end)
 ---```
----@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param weapon string|integer|Weapon A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values.
 ---@return boolean
 ---@return reason?
 function Player_methods:GiveWeapon(weapon) end
@@ -4798,7 +5903,7 @@ function Player_methods:RemoveWeapon() end
 ---    print(player.Name, 'holds hash', player:GetWeapon())
 ---end)
 ---```
----@return integer? # Its 32-bit hash; nil when none was given or it was taken.
+---@return integer|Weapon? # The `Weapon` when it was a defined one; else its 32-bit hash; nil when none was given or it was taken.
 function Player_methods:GetWeapon() end
 
 ---Their team, for friendly fire (`Fight.SetFriendlyFire`).
@@ -4845,7 +5950,7 @@ function Player_methods:SetOnFire(owner) end
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 ---`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
----`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
+---`police`, `robberies`, `money_hud`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
 ---set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
 ---to the owner's setting. Their game is told at once.
 ---
@@ -5180,6 +6285,81 @@ function Player_methods:PreviewLook(look, position, heading) end
 ---@param held boolean
 ---@return boolean # False once they left.
 function Player_methods:SetSpawnHold(held) end
+
+---Plays a clip on the player's ped, seen by every player.
+---
+---The dictionary and the clip are the game's names (a dictionary streamed by a resource, a `.zcd`
+---file in its `stream/` folder, is named by its file's name without `.zcd`). Their own game plays it
+---and every other game shows it on their ped, a game whose player enters the world later too. One
+---animation a player: another call replaces it. It ends when `player:StopAnimation` is called, its
+---`duration` passed, the resource stops, or the player dies, spawns again or leaves.
+---
+---`loop` sets the game's looping flag; other flags of the game's are passed as they are with
+---`flags` (`eAnimFlags`) and `aiFlags` (its animation task's flags), and nothing translates another
+---game's.
+---
+---**Wave with a command (placeholder names)**
+---```lua
+---Command.Register('wave', function(player)
+---    if not player then return end
+---    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })
+---    if not ok then return 'Not now: ' .. why end
+---end)
+---```
+---@param dictionary string 1 to 64 printable characters without spaces.
+---@param clip string 1 to 64 printable characters without spaces.
+---@param options? PlayerAnimationOptions
+---@return boolean
+---@return reason?
+function Player_methods:PlayAnimation(dictionary, clip, options) end
+
+---Stops the animation a resource played on the player; false when none was playing.
+---
+---**Stop an animation with a command**
+---```lua
+---Command.Register('stop', function(player)
+---    if player and player:StopAnimation() then
+---        return 'Stopped'
+---    end
+---end)
+---```
+---@return boolean
+function Player_methods:StopAnimation() end
+
+---The dictionary and clip the player plays now, as a resource asked; nil when none.
+---
+---**Say what a player plays**
+---```lua
+---Command.Register('playing', function(player)
+---    if not player then return end
+---    local dictionary, clip = player:GetAnimation()
+---    if not dictionary then return 'Nothing' end
+---    return dictionary .. ' / ' .. clip
+---end)
+---```
+---@return string? # The dictionary.
+---@return string? # The clip.
+function Player_methods:GetAnimation() end
+
+---Whether the player plays an animation a resource asked for: any, or this dictionary's (and this clip).
+---
+---**Toggle a looping dance (placeholder names)**
+---```lua
+---local DANCE = 'your@dictionary'
+---
+---Command.Register('dance', function(player)
+---    if not player then return end
+---    if player:IsPlayingAnimation(DANCE) then
+---        player:StopAnimation()
+---    else
+---        player:PlayAnimation(DANCE, 'your_clip', { loop = true })
+---    end
+---end)
+---```
+---@param dictionary? string Any dictionary when left out.
+---@param clip? string Any clip when left out.
+---@return boolean
+function Player_methods:IsPlayingAnimation(dictionary, clip) end
 
 ---Loads in the player's game what is about to be used.
 ---
@@ -7088,6 +8268,61 @@ function Vehicle_methods:Destroy() end
 ---@return boolean
 function Vehicle_methods:IsDestroyed() end
 
+---Gives it a look: a version of its model and the parts fitted on it, in every game.
+---
+---A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a
+---police or a taxi version, for example); it goes on first. The parts are the game's own vehicle
+---parts, by name or hash: paint, liveries, wheels, body parts. Each game fits the look on its copy
+---of the vehicle when the car stands still with nobody in it, and fits only the parts the game
+---knows for that model: a part of another model, or one the game does not have, is left out. A
+---part already on stays on; parts are never taken off. Every game that sees the vehicle later is
+---given the look too. The look goes with the vehicle.
+---
+---**Give the car a player sits in the version and parts named after /dress**
+---```lua
+---Command.Register('dress', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return print('Not in a vehicle') end
+---    local parts = {}
+---    for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end
+---    print(vehicle:SetLook({ preset = tonumber(args[1]) or args[1], parts = parts }))
+---end)
+---```
+---@param look VehicleLook
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetLook(look) end
+
+---The look a resource gave it.
+---
+---**Print the parts a resource gave a vehicle**
+---```lua
+---Command.Register('look', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    local look = vehicle and vehicle:GetLook()
+---    if not look then return print('No look') end
+---    print('Version', look.preset, 'with', #look.parts, 'parts')
+---end)
+---```
+---@return VehicleLook? # Nil when it has none. Names come back as their hashes.
+function Vehicle_methods:GetLook() end
+
+---Takes its look away: games keep what they fitted, and a new copy of it is the model's own.
+---
+---**Take a vehicle's look away**
+---```lua
+---Command.Register('plain', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if vehicle then print(vehicle:ClearLook()) end
+---end)
+---```
+---@return boolean
+---@return reason?
+function Vehicle_methods:ClearLook() end
+
 ---Who sits in a seat.
 ---
 ---**Print who drives a new vehicle**
@@ -7251,6 +8486,204 @@ function Vehicle.OnPedLeft(fn) end
 ---@param fn fun(vehicle: Vehicle) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnDestroyed(fn) end
+
+---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
+---
+---Every game holds and fires the base weapon (its model, its place in the weapon wheel, its
+---animations and sounds); the server's referee takes the defined weapon's values for the player who
+---was given it with `player:GiveWeapon`:
+---
+---```lua
+---local heavy = Weapon.Define('heavy_service_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    label = 'Heavy service pistol',
+---    damage = 40,
+---    range = 60,
+---    headshot = 2.5,
+---})
+---player:GiveWeapon(heavy)
+---```
+---
+---A hit beyond `range` is refused; a hit on the head takes `damage` times `headshot`. Values left
+---out are the base weapon's (its damage as `Fight.SetWeaponDamage` or the server's table has it, the
+---referee's own range, no headshot multiplier). The definitions and who holds them go when the
+---resource stops. `clip`, `fireRate` and `recoil` are refused for now: this version of the game has
+---no verified way to apply them to a player's weapon.
+---
+---A defined weapon's own model comes with a streamed weapon model in the resource (`stream/`) once
+---replacing a stock weapon's model is proven in game.
+---
+---**Give every player a heavier service pistol**
+---```lua
+---local heavy = Weapon.Define('heavy_service_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    damage = 40,
+---    headshot = 2.5,
+---})
+---
+---Command.Register('heavy', function(player)
+---    if not player then return end
+---    player:GiveWeapon(heavy)
+---end)
+---```
+---@class Weapon
+---@field Name string The name it was defined with.
+---@field Base integer The 32-bit hash of the game's weapon it is a variant of.
+---@field Label string Its label; its name when none was given.
+local Weapon_methods = {}
+
+---Points of a 100-point bar a hit takes; nil: the base weapon's.
+---
+---**Say a defined weapon's damage**
+---```lua
+---local weapon = Weapon.Define('light_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    damage = 15,
+---})
+---print(weapon:GetDamage())
+---```
+---@return number?
+function Weapon_methods:GetDamage() end
+
+---Change its damage, for every player who holds it.
+---
+---**Make a defined weapon stronger with a command**
+---```lua
+---local weapon = Weapon.Define('event_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT' })
+---
+---Command.Register('event_damage', function(_, args)
+---    local damage = tonumber(args[1])
+---    if not damage then return 'Usage: event_damage <points>' end
+---    weapon:SetDamage(damage)
+---    return 'Event pistol damage: ' .. damage
+---end, { restricted = true })
+---```
+---@param damage? number 0 to 1000; nil for the base weapon's.
+---@return boolean
+function Weapon_methods:SetDamage(damage) end
+
+---The farthest a hit counts, in metres; nil: the referee's own range.
+---
+---**Say a defined weapon's range**
+---```lua
+---local weapon = Weapon.Define('close_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    range = 25,
+---})
+---print(weapon:GetRange())
+---```
+---@return number?
+function Weapon_methods:GetRange() end
+
+---Change its range, for every player who holds it.
+---
+---**Shorten a defined weapon's range**
+---```lua
+---local weapon = Weapon.Define('arena_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---})
+---weapon:SetRange(30)
+---```
+---@param range? number 1 to 1500 m; nil for the referee's own.
+---@return boolean
+function Weapon_methods:SetRange(range) end
+
+---What a hit on the head is multiplied by.
+---
+---**Say a defined weapon's headshot multiplier**
+---```lua
+---local weapon = Weapon.Define('sharp_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    headshot = 3,
+---})
+---print(weapon:GetHeadshot())
+---```
+---@return number
+function Weapon_methods:GetHeadshot() end
+
+---Change its headshot multiplier, for every player who holds it.
+---
+---**Turn headshots off for a defined weapon**
+---```lua
+---local weapon = Weapon.Define('soft_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    headshot = 2,
+---})
+---weapon:SetHeadshot(nil)
+---```
+---@param headshot? number 1 to 10; nil for 1.
+---@return boolean
+function Weapon_methods:SetHeadshot(headshot) end
+
+---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
+---@class romevi.class.Weapon
+Weapon = {}
+
+---Whether a value is a `Weapon`.
+---
+---**Name what a player holds**
+---```lua
+---Command.Register('holding', function(player)
+---    if not player then return end
+---    local weapon = player:GetWeapon()
+---    if Weapon.Is(weapon) then
+---        return 'You hold ' .. weapon.Label
+---    end
+---    return 'You hold no defined weapon'
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Weapon.Is(value) end
+
+---Define a weapon: the new `Weapon`.
+---
+---Raises when the name is taken, the definition has a key that is not one of `base`, `label`,
+---`damage`, `range`, `headshot`, or a value is out of its range.
+---
+---**A short-range marksman pistol**
+---```lua
+---Weapon.Define('marksman_pistol', {
+---    base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT',
+---    label = 'Marksman pistol',
+---    range = 40,
+---    headshot = 4,
+---})
+---```
+---@param name string 1 to 64 letters, digits, `_`, `-` or `.`; unique on the server.
+---@param definition table `base` (a `WEAPONSPEC_` name or 32-bit hash, required), `label` (text, at most 128 bytes), `damage` (0 to 1000 points of a 100-point bar), `range` (1 to 1500 m), `headshot` (1 to 10).
+---@return Weapon
+function Weapon.Define(name, definition) end
+
+---A defined weapon by its name; nil when none has it.
+---
+---**Give a defined weapon by its name**
+---```lua
+---Weapon.Define('training_pistol', { base = 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', damage = 5 })
+---
+---Command.Register('give', function(player, args)
+---    if not player then return end
+---    local weapon = Weapon.Get(args[1] or '')
+---    if not weapon then return 'No such weapon' end
+---    player:GiveWeapon(weapon)
+---end)
+---```
+---@param name string The name it was defined with.
+---@return Weapon?
+function Weapon.Get(name) end
+
+---Every weapon defined on the server, by name.
+---
+---**List the server's defined weapons**
+---```lua
+---Command.Register('armorylist', function()
+---    for _, weapon in ipairs(Weapon.All()) do
+---        print(weapon.Name .. ': ' .. weapon.Label)
+---    end
+---end)
+---```
+---@return Weapon[]
+function Weapon.All() end
 
 ---Explosions, projectiles and fire.
 ---
