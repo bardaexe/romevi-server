@@ -13,7 +13,7 @@ exempt = [
 [[exception]]
 path = "crates/romevi-client/src/frame/schedule.rs"
 what = "fn tick"
-size = 81
+size = 82
 reason = "the per-frame order, in one place and pinned (docs/design/refactor/pins/frame.txt)"
 
 [[exception]]

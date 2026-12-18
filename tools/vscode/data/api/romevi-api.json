@@ -22,21 +22,527 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 33,
-    "classes": 54,
-    "commands": 36,
-    "convars": 78,
+    "aces": 34,
+    "classes": 57,
+    "commands": 37,
+    "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 485,
+    "members": 561,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 18,
-    "settings": 106,
-    "shapes": 44
+    "settings": 115,
+    "shapes": 52
   },
   "classes": [
+    {
+      "id": "ref:class/Area",
+      "name": "Area",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's own place in the world (a sphere, a box, or a polygon between a floor and a ceiling) that tells it who comes in and goes out.",
+      "description": "The server checks every area against where it last accepted each player, each time the players\nmove, and the resource that made the area hears `Area.OnEntered` and `Area.OnLeft`. A player who\nhas no place in the world yet is in no area. A player who leaves the server is taken out of every\narea without `Area.OnLeft` (`Player.OnLeft` tells it). Players already inside when an area is made\nare heard entering at the next check. Areas count every routing bucket alike: check\n`player:GetBucket()` in the hook where buckets matter.\n\nAn area belongs to the resource that made it: another resource's are not in `Get` or `All`, and\nits hooks hear only its own. It goes when `area:Delete()` is called or its resource stops. A\nresource has at most 1,024. Nothing of it reaches the players' games.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Area.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its id, among this resource's areas.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print an area's id",
+              "lua": "local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)\nlocal id = zone.Id\nprint('Made area', id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Area.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is an `Area`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is an area",
+              "lua": "local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)\nprint(Area.Is(zone))   -- true\nprint(Area.Is('zone')) -- false\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:function/Area.CreateSphere",
+          "name": "CreateSphere",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new round area: everything within `radius` metres of `center`.",
+          "description": "",
+          "params": [
+            {
+              "name": "center",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its middle."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "Metres, above 0, at most 10,000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Area",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A round safe zone around a hospital door",
+              "lua": "local hospital = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 25.0)\n\nArea.OnEntered(function(area, player)\n    if area == hospital then\n        player:SetHealth(200)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:function/Area.CreateBox",
+          "name": "CreateBox",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new box-shaped area, turned by a heading.",
+          "description": "`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 10,000\nmetres. With a heading the box turns about the vertical as an entity does: its `y` side points\nalong the heading (0 north, 90 west).",
+          "params": [
+            {
+              "name": "center",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its middle."
+            },
+            {
+              "name": "size",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its sides, in metres."
+            },
+            {
+              "name": "options",
+              "type": "AreaBoxOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "Its heading."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Area",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A long box along a taxiway, turned to its heading",
+              "lua": "local center = Vector3(-1000.0, -2710.0, 14.0)\nlocal taxiway = Area.CreateBox(center, Vector3(20.0, 80.0, 30.0), { heading = 60.0 })\nprint('Taxiway area', taxiway.Id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:function/Area.CreatePolygon",
+          "name": "CreatePolygon",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new area by its corners on the map, between a floor and a ceiling.",
+          "description": "The corners go round its edge in order, either way round; the edge may turn inwards (an L, a\nU), but should not cross itself. Without a floor or a ceiling it reaches all the way down or\nup.",
+          "params": [
+            {
+              "name": "corners",
+              "type": "(Vector2|Vector3|table)[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "3 to 64 corners; only `x` and `y` count."
+            },
+            {
+              "name": "options",
+              "type": "AreaPolygonOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "Its floor and ceiling."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Area",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A plot of land by its corners, from the ground up to 40 metres",
+              "lua": "local plot = Area.CreatePolygon({\n    Vector2(-1000.0, -2700.0),\n    Vector2(-960.0, -2700.0),\n    Vector2(-960.0, -2660.0),\n    Vector2(-1000.0, -2640.0),\n}, { floor = 10.0, ceiling = 50.0 })\n\nArea.OnLeft(function(area, player)\n    if area == plot then\n        print(player.Name, 'left the plot')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:function/Area.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's area with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Area?",
+              "doc": "Nil when there is none, or it was deleted."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find an area again by its id",
+              "lua": "local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)\nlocal id = zone.Id\nprint(Area.Get(id) == zone)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:function/Area.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every area of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Area[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count this resource's areas",
+              "lua": "Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)\nArea.CreateSphere(Vector3(-975.0, -2700.0, 20.0), 5.0)\nprint(#Area.All(), 'areas')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Area:GetShape",
+          "name": "GetShape",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its shape, as it was made.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "AreaShape",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print what kind of shape an area is and where",
+              "lua": "local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)\nlocal shape = zone:GetShape()\nprint(shape.kind, shape.center, shape.radius)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:method/Area:Contains",
+          "name": "Contains",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a place is inside it, its edge included.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The place."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once it was deleted."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a place is inside a zone",
+              "lua": "local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 15.0)\nprint(zone:Contains(Vector3(-985.0, -2700.0, 20.0))) -- true: 5 m from the center\nprint(zone:Contains(Vector3(-970.0, -2700.0, 20.0))) -- false: 20 m away\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:method/Area:GetPlayers",
+          "name": "GetPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players in it at the last check, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": "Empty once it was deleted."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List who is in a zone every ten seconds",
+              "lua": "local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 30.0)\n\nTimer.Every(10000, function()\n    for _, player in ipairs(zone:GetPlayers()) do\n        print(player.Name, 'is in the zone')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:method/Area:HasPlayer",
+          "name": "HasPlayer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a player was in it at the last check.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Refuse a command outside the shop",
+              "lua": "local shop = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 10.0)\n\nCommand.Register('buy', function(player)\n    if not player then return end\n    if not shop:HasPlayer(player) then\n        print(player.Name, 'is not in the shop')\n        return\n    end\n    print(player.Name, 'bought something')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:method/Area:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes the area away; nobody in it hears `Area.OnLeft`.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was deleted already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Remove an event's zone when it ends",
+              "lua": "local race = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 50.0)\n\nTimer.After(600000, function()\n    race:Delete()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Area.OnEntered",
+          "name": "OnEntered",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "area",
+              "type": "Area",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player came into one of this resource's areas.",
+          "description": "Heard once each time they come in, after the server accepted a place of theirs inside it.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell everyone who reaches the finish line",
+              "lua": "local finish = Area.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(20.0, 4.0, 10.0))\n\nArea.OnEntered(function(area, player)\n    if area == finish then\n        print(player.Name, 'finished')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        },
+        {
+          "id": "ref:hook/Area.OnLeft",
+          "name": "OnLeft",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "area",
+              "type": "Area",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player went out of one of this resource's areas.",
+          "description": "Not heard when they leave the server, nor when the area is deleted.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Notice who walks out of a shop",
+              "lua": "local shop = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 10.0)\n\nArea.OnLeft(function(area, player)\n    if area == shop then\n        print(player.Name, 'left the shop')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/area.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:hook/Area.OnEntered",
+        "ref:hook/Area.OnLeft"
+      ],
+      "examples": [
+        {
+          "title": "Greet players who walk into the airport's car park",
+          "lua": "local carPark = Area.CreateBox(Vector3(-1000.0, -2700.0, 20.0), Vector3(40.0, 60.0, 10.0))\n\nArea.OnEntered(function(area, player)\n    if area == carPark then\n        print(player.Name, 'drove into the car park')\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/area.api.toml"
+    },
     {
       "id": "ref:class/Assets",
       "name": "Assets",
@@ -342,6 +848,742 @@
       "defined_in": "crates/romevi-script/src/api/assets.api.toml"
     },
     {
+      "id": "ref:class/Blip",
+      "name": "Blip",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A mark on the players' map and radar: at a place, over an area, or following a player or an entity.",
+      "description": "The server keeps every blip and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an\nentity is seen only in its target's bucket; it moves with its target in each game, and a game\nfar from the target is told where it is about once a second. It goes when what it follows\nleaves or is deleted.\n\nThe plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons\ninstead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and\non. The game's blips take one colour each: there is no colour of one's own. Nothing about a blip\ntravels from a game to the server.\n\nA blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It\ngoes when its resource stops. A server has at most 1,024 blips and a resource 256.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Blip.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Blip.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Blip`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is a blip",
+              "lua": "Command.Register('blip-is', function()\n    local shop = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\n    print(Blip.Is(shop), Blip.Is('shop'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:function/Blip.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new blip at a place, or following a player or an entity.",
+          "description": "Raises when the server or the resource is at its blip limit, when what it should follow is gone,\nor when an option is not what it should be.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Vector3|Vector4|Vehicle|Ped|Object|Player|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A place, or what it follows."
+            },
+            {
+              "name": "options",
+              "type": "BlipOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Blip",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Follow every player who spawns with a blip only the admins see",
+              "lua": "Player.OnSpawned(function(player)\n    local admins = {}\n    for _, other in ipairs(Player.All()) do\n        if other:IsAdmin() then admins[#admins + 1] = other end\n    end\n    Blip.Create(player, { flashing = true, visibleTo = admins })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:function/Blip.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's blip with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Blip?",
+              "doc": "Nil when there is none, or it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find a blip by its id from a command",
+              "lua": "Command.Register('blip', function(player, args)\n    local blip = Blip.Get(args[1])\n    print(blip and tostring(blip:GetPosition()) or 'No blip with that id')\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:function/Blip.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every blip of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Blip[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count this resource's blips",
+              "lua": "Blip.Create(Vector3(-990.0, -2700.0, 20.0))\nBlip.Create(Vector3(-970.0, -2690.0, 20.0))\nprint(#Blip.All(), 'blips')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Blip:Exists",
+          "name": "Exists",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server still has it.",
+          "description": "A blip goes with what it follows, when it is deleted, and when its resource stops.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check that a blip on a vehicle is still there",
+              "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)\nlocal blip = Blip.Create(van)\nvan:Delete()\nThread.Wait(500)\nprint('Still there:', blip:Exists())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetTarget",
+          "name": "GetTarget",
+          "sides": [
+            "server"
+          ],
+          "summary": "What it is on: its place (a `Vector3`), or the player or entity it follows.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3|Vehicle|Ped|Object|Player",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print what a blip is on",
+              "lua": "Command.Register('blip-get-target', function()\n    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\n    print(blip:GetTarget())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetTarget",
+          "name": "SetTarget",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts it at a place, or makes it follow a player or an entity.",
+          "description": "Raises when what it should follow is gone.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Vector3|Vector4|Vehicle|Ped|Object|Player|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a blip follow the player who asks",
+              "lua": "local taxi = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\n\nCommand.Register('follow', function(player)\n    taxi:SetTarget(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetPosition",
+          "name": "GetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Where it is now: for one that follows, where its target is.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a following blip is now",
+              "lua": "Command.Register('where', function(player)\n    local blip = Blip.Create(player)\n    print(blip:GetPosition())\n    blip:Delete()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetPosition",
+          "name": "SetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves it to a place; one that followed something stops following.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Move a meeting point",
+              "lua": "Command.Register('blip-set-position', function()\n    local meeting = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\n    meeting:SetPosition(Vector3(-970.0, -2690.0, 20.0))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetSprite",
+          "name": "GetSprite",
+          "sides": [
+            "server"
+          ],
+          "summary": "The hash of its icon.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil for the plain blip, or when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a blip's icon",
+              "lua": "Command.Register('blip-get-sprite', function()\n    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })\n    print(bank:GetSprite() == Hash.Of('blip_ambient_atm'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetSprite",
+          "name": "SetSprite",
+          "sides": [
+            "server"
+          ],
+          "summary": "Draws one of the game's blip icons instead, or the plain blip again.",
+          "description": "",
+          "params": [
+            {
+              "name": "sprite",
+              "type": "string|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "A `blip_` texture's name or its hash. Nil: the plain blip."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Change a blip to the plain blip",
+              "lua": "Command.Register('blip-set-sprite', function()\n    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm' })\n    bank:SetSprite(nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetScale",
+          "name": "GetScale",
+          "sides": [
+            "server"
+          ],
+          "summary": "How big it is drawn.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how big a blip is",
+              "lua": "Command.Register('blip-get-scale', function()\n    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.5 })\n    print(blip:GetScale())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetScale",
+          "name": "SetScale",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how big it is drawn.",
+          "description": "",
+          "params": [
+            {
+              "name": "scale",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.1 to 10; 1 is the game's own size."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a blip grow every second",
+              "lua": "local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\nfor scale = 1, 3 do\n    blip:SetScale(scale)\n    Thread.Wait(1000)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetRadius",
+          "name": "GetRadius",
+          "sides": [
+            "server"
+          ],
+          "summary": "An area's radius, in metres.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil for a blip that is not an area, or one that is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the size of a zone",
+              "lua": "Command.Register('blip-get-radius', function()\n    local zone = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { radius = 150.0 })\n    print(zone:GetRadius(), 'metres')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetRadius",
+          "name": "SetRadius",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes an area's radius.",
+          "description": "Raises for a blip made without a radius: only an area has one.",
+          "params": [
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 10000 metres."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Shrink a zone every ten seconds",
+              "lua": "local zone = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { radius = 500.0 })\nfor radius = 400, 100, -100 do\n    Thread.Wait(10000)\n    zone:SetRadius(radius)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:IsFlashing",
+          "name": "IsFlashing",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it goes off and on.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a blip flashes",
+              "lua": "Command.Register('blip-is-flashing', function()\n    local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { flashing = true })\n    print(alarm:IsFlashing())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetFlashing",
+          "name": "SetFlashing",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes it go off and on, or stay.",
+          "description": "",
+          "params": [
+            {
+              "name": "flashing",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Flash a blip for five seconds",
+              "lua": "local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\nalarm:SetFlashing(true)\nThread.Wait(5000)\nalarm:SetFlashing(false)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetVisibleTo",
+          "name": "GetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players who see it, when only some do.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]?",
+              "doc": "Nil when everyone may see it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who sees a blip",
+              "lua": "local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { visibleTo = Player.All() })\nfor _, player in ipairs(blip:GetVisibleTo() or {}) do\n    print(player.Name)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetVisibleTo",
+          "name": "SetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it only to these players, or to everyone again.",
+          "description": "",
+          "params": [
+            {
+              "name": "players",
+              "type": "Player|Player[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: everyone."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a hideout only to the player who found it",
+              "lua": "local hideout = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { visibleTo = {} })\n\nCommand.Register('found', function(player)\n    hideout:SetVisibleTo(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetBucket",
+          "name": "GetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "The routing bucket it is shown in, when only one.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil when it is shown in every bucket."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the bucket a blip is shown in",
+              "lua": "Command.Register('blip-get-bucket', function()\n    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { bucket = 3 })\n    print(blip:GetBucket())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetBucket",
+          "name": "SetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it only to players in one routing bucket, or in every bucket again.",
+          "description": "A blip that follows a player or an entity is shown only in their bucket in any case.",
+          "params": [
+            {
+              "name": "bucket",
+              "type": "Bucket|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: every bucket."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a blip only in bucket 5",
+              "lua": "Command.Register('blip-set-bucket', function()\n    local blip = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\n    blip:SetBucket(5)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes it away from every game.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was gone already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a blip away after a minute",
+              "lua": "local drop = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { flashing = true })\nThread.Wait(60000)\ndrop:Delete()\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:shape/BlipOptions",
+        "ref:class/Marker"
+      ],
+      "examples": [
+        {
+          "title": "Mark a garage on every player's map",
+          "lua": "Command.Register('blip-class/-blip', function()\n    local garage = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { scale = 1.2 })\n    print('The garage is blip', garage.Id)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+    },
+    {
       "id": "ref:class/Bucket",
       "name": "Bucket",
       "kind": "class",
@@ -632,8 +1874,8 @@
           "sides": [
             "server"
           ],
-          "summary": "Sets its weather.",
-          "description": "Its players' games change to it at once. Not bucket 0, which has the server's weather.",
+          "summary": "Sets its weather, at once or over a while.",
+          "description": "The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to\nit at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and\nmore, until only it is left. A player who joins the bucket during the change sees it from where it\nis. Another change while one is under way starts from the weather that shows most. A change to or\nfrom the game's own weather (`GetWeather` nil) is always at once. Not bucket 0, which has the\nserver's weather.",
           "params": [
             {
               "name": "weather",
@@ -641,6 +1883,13 @@
               "optional": false,
               "variadic": false,
               "doc": "The weather's name (`'CLEAR'`, `'RAIN'`) or its hash."
+            },
+            {
+              "name": "seconds",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "How long the change takes, 0 to 600. The server's `weather_change_seconds` if left out (0, at once, unless the owner set it)."
             }
           ],
           "returns": [
@@ -655,8 +1904,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Set clear weather in bucket 5",
-              "lua": "Command.Register('clear', function()\n    Bucket.Get(5):SetWeather('CLEAR')\nend)\n"
+              "title": "Clear weather at once, or rain over a minute, in bucket 5",
+              "lua": "Command.Register('clear', function()\n    Bucket.Get(5):SetWeather('CLEAR')\nend)\n\nCommand.Register('rain', function()\n    Bucket.Get(5):SetWeather('RAIN', 60)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
@@ -5065,6 +6314,870 @@
       "defined_in": "crates/romevi-script/src/api/map.api.toml"
     },
     {
+      "id": "ref:class/Marker",
+      "name": "Marker",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "One of the game's own markers drawn in the world at a place, that can tell when players come inside it and go out.",
+      "description": "The server keeps every marker and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A game draws the 16 nearest within\n75 m of its player.\n\nThe server, not the game, judges who is inside, from each player's position as the server has\nit, about ten times a second: within `radius` across, and from half a metre under its base to\nits `height`. A player inside stays inside until 0.3 m past its edge, so standing on the edge\ndoes not flicker. Only a player who sees it, spawned and alive, is inside. `Marker.OnEntered`\nand `Marker.OnLeft` run on the resource that made it; a marker made with `trigger = false` is\nonly drawn.\n\nThe game draws its markers in its own colours: `red`, `green`, `blue`, `yellow` or `white`.\n\nA marker belongs to the resource that made it: another resource's are not in `Get` or `All`,\nand its hooks hear only its own. It goes when its resource stops, and nobody hears they left it\nthen. A server has at most 1,024 markers and a resource 256.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Marker.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Marker.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Marker`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is a marker",
+              "lua": "Command.Register('marker-is', function()\n    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))\n    print(Marker.Is(spot), Marker.Is(spot.Id))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:function/Marker.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new marker at a place.",
+          "description": "Raises when the server or the resource is at its marker limit, or an option is not what it should be.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its base."
+            },
+            {
+              "name": "options",
+              "type": "MarkerOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Marker",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a red chevron over a drop-off that only draws",
+              "lua": "local dropoff = Marker.Create(Vector3(-985.0, -2700.0, 22.0), {\n    shape = 'chevron', colour = 'red', radius = 0.6, height = 0.6,\n    rotation = { x = 180.0, y = 0.0, z = 0.0 }, trigger = false,\n})\nprint('Made marker', dropoff.Id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:function/Marker.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's marker with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Marker?",
+              "doc": "Nil when there is none, or it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find a marker by its id from a command",
+              "lua": "Command.Register('marker', function(player, args)\n    local marker = Marker.Get(args[1])\n    print(marker and marker:GetShape() or 'No marker with that id')\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:function/Marker.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every marker of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Marker[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide every marker of this resource from everyone",
+              "lua": "Marker.Create(Vector3(-990.0, -2700.0, 19.5))\nfor _, marker in ipairs(Marker.All()) do\n    marker:SetVisibleTo({})\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Marker:Exists",
+          "name": "Exists",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server still has it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check that a marker is still there",
+              "lua": "local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))\nspot:Delete()\nprint(spot:Exists())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetPosition",
+          "name": "GetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its base.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a marker is",
+              "lua": "Command.Register('marker-get-position', function()\n    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))\n    print(spot:GetPosition())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetPosition",
+          "name": "SetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves it; who is inside is judged again.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Move a checkpoint once someone reaches it",
+              "lua": "local points = { Vector3(-990.0, -2700.0, 19.5), Vector3(-970.0, -2690.0, 19.5) }\nlocal next = 1\nlocal checkpoint = Marker.Create(points[next], { radius = 3.0 })\n\nMarker.OnEntered(function(marker, player)\n    if marker ~= checkpoint then return end\n    next = next % #points + 1\n    checkpoint:SetPosition(points[next])\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetShape",
+          "name": "GetShape",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its shape: `cylinder`, `chevron` or `pink_cylinder`.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a marker's shape",
+              "lua": "Command.Register('marker-get-shape', function()\n    local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })\n    print(arrow:GetShape())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetRadius",
+          "name": "GetRadius",
+          "sides": [
+            "server"
+          ],
+          "summary": "How wide it is, in metres from its middle.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how wide a marker is",
+              "lua": "Command.Register('marker-get-radius', function()\n    local ring = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.5 })\n    print(ring:GetRadius())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetRadius",
+          "name": "SetRadius",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how wide it is.",
+          "description": "",
+          "params": [
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.25 to 100 metres."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Widen a marker for a group",
+              "lua": "Command.Register('marker-set-radius', function()\n    local meeting = Marker.Create(Vector3(-990.0, -2700.0, 19.5))\n    meeting:SetRadius(5.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetHeight",
+          "name": "GetHeight",
+          "sides": [
+            "server"
+          ],
+          "summary": "How tall it is, in metres.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how tall a marker is",
+              "lua": "Command.Register('marker-get-height', function()\n    local pillar = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { height = 10.0 })\n    print(pillar:GetHeight())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetHeight",
+          "name": "SetHeight",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how tall it is.",
+          "description": "",
+          "params": [
+            {
+              "name": "height",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.25 to 100 metres."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a marker a tall pillar",
+              "lua": "Command.Register('marker-set-height', function()\n    local beacon = Marker.Create(Vector3(-990.0, -2700.0, 19.5))\n    beacon:SetHeight(50.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetRotation",
+          "name": "GetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "How it is turned about x, y and z, in degrees.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how a marker is turned",
+              "lua": "Command.Register('marker-get-rotation', function()\n    local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron', rotation = Vector3(0.0, 0.0, 90.0) })\n    print(arrow:GetRotation())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetRotation",
+          "name": "SetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns it.",
+          "description": "Who is inside is judged on its upright shape whatever its rotation.",
+          "params": [
+            {
+              "name": "rotation",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees about x, y and z."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Spin an arrow slowly",
+              "lua": "local arrow = Marker.Create(Vector3(-990.0, -2700.0, 21.0), { shape = 'chevron' })\nfor degrees = 0, 360, 15 do\n    arrow:SetRotation(Vector3(0.0, 0.0, degrees))\n    Thread.Wait(250)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetColour",
+          "name": "GetColour",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its colour: `red`, `green`, `blue`, `yellow` or `white`.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a marker's colour",
+              "lua": "Command.Register('marker-get-colour', function()\n    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'blue' })\n    print(spot:GetColour())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetColour",
+          "name": "SetColour",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes its colour.",
+          "description": "",
+          "params": [
+            {
+              "name": "colour",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "`red`, `green`, `blue`, `yellow` or `white`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a marker green while someone stands in it",
+              "lua": "local pad = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { colour = 'red' })\n\nMarker.OnEntered(function(marker)\n    if marker == pad then pad:SetColour('green') end\nend)\n\nMarker.OnLeft(function(marker)\n    if marker == pad and #pad:GetPlayers() == 0 then pad:SetColour('red') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetAlpha",
+          "name": "GetAlpha",
+          "sides": [
+            "server"
+          ],
+          "summary": "How opaque it is: 0 to 1.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how opaque a marker is",
+              "lua": "Command.Register('marker-get-alpha', function()\n    local ghost = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { alpha = 0.3 })\n    print(ghost:GetAlpha())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetAlpha",
+          "name": "SetAlpha",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how opaque it is.",
+          "description": "",
+          "params": [
+            {
+              "name": "alpha",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 (unseen) to 1."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Fade a marker out",
+              "lua": "local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5))\nfor step = 10, 0, -1 do\n    spot:SetAlpha(step / 10)\n    Thread.Wait(100)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetVisibleTo",
+          "name": "GetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players who see it, when only some do.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]?",
+              "doc": "Nil when everyone may see it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who sees a marker",
+              "lua": "local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { visibleTo = Player.All() })\nfor _, player in ipairs(spot:GetVisibleTo() or {}) do\n    print(player.Name)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetVisibleTo",
+          "name": "SetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it only to these players, or to everyone again.",
+          "description": "A player who cannot see it is not inside it.",
+          "params": [
+            {
+              "name": "players",
+              "type": "Player|Player[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: everyone."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a job's marker only to the player who took the job",
+              "lua": "local job = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { visibleTo = {} })\n\nCommand.Register('job', function(player)\n    job:SetVisibleTo(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetBucket",
+          "name": "GetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "The routing bucket it is shown in, when only one.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil when it is shown in every bucket."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the bucket a marker is shown in",
+              "lua": "Command.Register('marker-get-bucket', function()\n    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })\n    print(spot:GetBucket())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:SetBucket",
+          "name": "SetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it only to players in one routing bucket, or in every bucket again.",
+          "description": "",
+          "params": [
+            {
+              "name": "bucket",
+              "type": "Bucket|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: every bucket."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a marker in every bucket again",
+              "lua": "Command.Register('marker-set-bucket', function()\n    local spot = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { bucket = 2 })\n    spot:SetBucket(nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:GetPlayers",
+          "name": "GetPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players inside it now.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Start a race when two players stand on the start",
+              "lua": "local start = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 4.0 })\n\nMarker.OnEntered(function(marker)\n    if marker == start and #start:GetPlayers() >= 2 then\n        print('The race starts')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:method/Marker:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes it away from every game; the players inside it leave it (`Marker.OnLeft`).",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was gone already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a marker away after its first visitor",
+              "lua": "local prize = Marker.Create(Vector3(-990.0, -2700.0, 19.5))\n\nMarker.OnEntered(function(marker, player)\n    if marker == prize then\n        player:Notify('You found it.')\n        prize:Delete()\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Marker.OnEntered",
+          "name": "OnEntered",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "marker",
+              "type": "Marker",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player came inside one of this resource's markers.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who comes inside a marker",
+              "lua": "Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.0 })\n\nMarker.OnEntered(function(marker, player)\n    print(player.Name, 'came inside marker', marker.Id)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        },
+        {
+          "id": "ref:hook/Marker.OnLeft",
+          "name": "OnLeft",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "marker",
+              "type": "Marker",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player went out of one of this resource's markers: they walked out, died, left the server, or the marker was moved, hidden from them or deleted.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who goes out of a marker",
+              "lua": "Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 2.0 })\n\nMarker.OnLeft(function(marker, player)\n    print(player.Name, 'went out of marker', marker.Id)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:shape/MarkerOptions",
+        "ref:hook/Marker.OnEntered",
+        "ref:class/Blip"
+      ],
+      "examples": [
+        {
+          "title": "Greet players who step on a marker",
+          "lua": "local door = Marker.Create(Vector3(-990.0, -2700.0, 19.5), { radius = 1.0, height = 1.5 })\n\nMarker.OnEntered(function(marker, player)\n    if marker == door then player:Notify('Welcome in.') end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/marker.api.toml"
+    },
+    {
       "id": "ref:class/Menu",
       "name": "Menu",
       "kind": "class",
@@ -5896,6 +8009,52 @@
               "title": "Give a player's page the keyboard and mouse, and take it back",
               "lua": "Command.Register('menu', function(player)\n    if not player then return end\n    Nui.SetFocus(player, true, true)\nend)\n\nNui.OnCallback('close', function(player)\n    Nui.SetFocus(player, false)\nend)\n",
               "page": "Nui.onMessage(function(data) {})\ndocument.addEventListener('keydown', function(event) {\n    if (event.key === 'Escape') Nui.call('close')\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        },
+        {
+          "id": "ref:function/Nui.SetCallbackLimit",
+          "name": "SetCallbackLimit",
+          "sides": [
+            "server"
+          ],
+          "summary": "Limits how often each player's page may call one of this resource's callbacks.",
+          "description": "From now on each player's page calls `name` at most `count` times in any `milliseconds`. One call\nmore is dropped before any `Nui.OnCallback` handler hears it, and the page's promise rejects\n(\"too many calls\"). Each player counts on their own. Leave `count` out to lift the limit.\n\nWithout a limit of its own a callback has only the server's: 60 page calls a second from one\nplayer, all resources together.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The callback's name, as `Nui.OnCallback` takes it."
+            },
+            {
+              "name": "count",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 10,000 calls; nil lifts the limit."
+            },
+            {
+              "name": "milliseconds",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The window, 1 to 3,600,000; needed with `count`."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Nui.OnCallback"
+          ],
+          "examples": [
+            {
+              "title": "Let each player's shop page buy at most 3 times a second",
+              "lua": "Nui.SetCallbackLimit('buy', 3, 1000)\n\nNui.OnCallback('buy', function(player, data)\n    print(player.Name, 'buys', data.item)\n    return { ok = true }\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/nui.api.toml"
@@ -11088,7 +13247,7 @@
             "server"
           ],
           "summary": "Moves them: their game is ordered to.",
-          "description": "",
+          "description": "A place within 150 metres is reached at once. A farther one is reached in stages, so the player\nnever lands where their game has not loaded the ground yet: they rise above where they are, cross\nto above the place while their game loads it, go down onto it and are let go once the ground\nunder them is loaded. The trip takes a few seconds (at most about 20, then they are set down\nall the same); a player who drives takes the car and everyone in it along. Give the position on\nthe ground (or a floor): that is where they land.",
           "params": [
             {
               "name": "position",
@@ -11696,7 +13855,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, `money_hud` off, the place types\nwhose places are not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
           "params": [
             {
               "name": "name",
@@ -12390,6 +14549,204 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetData",
+          "name": "SetData",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps a value on the player, by key, for every resource to read.",
+          "description": "Every resource of the server reads it with `player:GetData`, and `Player.OnDataChanged` tells\neach of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as\nJSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,\nand an API object, a function or a table that holds itself raises. Nil clears the key, as\n`player:ClearData(key)` does.\n\nWith `{ persist = true }` the entry is saved for their portal account in the server's world file\n(`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest\n`SetData` of a key decides: setting it again without `persist` keeps it for this visit only and\nforgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;\nsend a page what it needs with `Nui.Send`.\n\nA player has at most 256 keys. It raises when the server's database fails.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            },
+            {
+              "name": "value",
+              "type": "string|number|boolean|table|nil",
+              "optional": false,
+              "variadic": false,
+              "doc": "Up to 64 KiB as JSON; nil clears the key."
+            },
+            {
+              "name": "options",
+              "type": "PlayerDataOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "Whether to save it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "no-account",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:GetData",
+            "ref:hook/Player.OnDataChanged"
+          ],
+          "examples": [
+            {
+              "title": "Keep a player's job, saved for their next visit",
+              "lua": "Command.Register('job', function(player, args)\n    if not player then return end\n    local ok, reason = player:SetData('job', args[1], { persist = true })\n    print(ok and ('Job set to ' .. args[1]) or ('Not set: ' .. reason))\nend, { params = { { name = 'job', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetData",
+          "name": "GetData",
+          "sides": [
+            "server"
+          ],
+          "summary": "The value kept on the player under a key; nil when there is none.",
+          "description": "Whichever resource set it. A table comes back as a new table with the same contents; a vector set comes back as a table with `x`, `y` and `z`. Nil once they left.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Greet a player by the job saved for them",
+              "lua": "Player.OnJoining(function(player)\n    local job = player:GetData('job')\n    print(player.Name, 'joined as', job or 'a civilian')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAllData",
+          "name": "GetAllData",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every value kept on the player, by key.",
+          "description": "A new table each call; empty once they left.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, any>",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List every value kept on a player",
+              "lua": "Command.Register('mydata', function(player)\n    if not player then return end\n    for key, value in pairs(player:GetAllData()) do\n        print(key, Json.Encode(value))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:ClearData",
+          "name": "ClearData",
+          "sides": [
+            "server"
+          ],
+          "summary": "Clears one key of the player's data, or every key.",
+          "description": "What was saved for their account is forgotten too. `Player.OnDataChanged` follows for each key\nthat was there, with `value` nil. It raises when the server's database fails.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "The key; every key when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Forget a player's saved job",
+              "lua": "Command.Register('quitjob', function(player)\n    if not player then return end\n    player:ClearData('job')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsDataPersisted",
+          "name": "IsDataPersisted",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the value under a key is saved for their account, and comes back when they join again.",
+          "description": "",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there is no such key."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a player's job comes back on their next visit",
+              "lua": "Player.OnSpawned(function(player)\n    if player:GetData('job') and not player:IsDataPersisted('job') then\n        print(player.Name, 'has a job for this visit only')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:PlayAnimation",
           "name": "PlayAnimation",
           "sides": [
@@ -12951,6 +15308,44 @@
             {
               "title": "Respawn a player a few seconds after they die",
               "lua": "Player.OnDied(function(player, death)\n    Timer.After(5000, function()\n        player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnDataChanged",
+          "name": "OnDataChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "change",
+              "type": "DataChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A key of a player's shared data changed.",
+          "description": "Heard by every resource, shortly after the `player:SetData` or `player:ClearData` that changed\nit, never in the middle of that call. Setting a key to the value and persistence it had already is\nno change. What a player's saved entries bring back when they join is not heard.",
+          "since": null,
+          "see": [
+            "ref:method/Player:SetData"
+          ],
+          "examples": [
+            {
+              "title": "Tell a player's page when their job changes",
+              "lua": "Player.OnDataChanged(function(player, change)\n    if change.key == 'job' then\n        Nui.Send(player, { job = change.value })\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -14965,6 +17360,48 @@
           "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
         },
         {
+          "id": "ref:method/Task:SetReportLimit",
+          "name": "SetReportLimit",
+          "sides": [
+            "server"
+          ],
+          "summary": "Limits how often the run's `Server.Report` reaches the server.",
+          "description": "From now on the run's reports reach `task:OnReport` at most `count` times in any `milliseconds`;\none more is dropped before any handler hears it. Leave `count` out to lift the limit. Without a\nlimit of its own a run has only the server's: 30 reports a second from one player's game, all\nruns together.",
+          "params": [
+            {
+              "name": "count",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 10,000 reports; nil lifts the limit."
+            },
+            {
+              "name": "milliseconds",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The window, 1 to 3,600,000; needed with `count`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Task",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hear a player's speedometer at most twice a second",
+              "lua": "local Speed = InGameFunction(function()\n    while true do\n        Server.Report(Native.Entity.GET_ENTITY_SPEED(Native.Player.PLAYER_PED_ID()))\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    Speed:Run(player):SetReportLimit(2, 1000):OnReport(function(speed)\n        print(player.Name, 'goes', speed, 'm/s')\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
           "id": "ref:method/Task:Send",
           "name": "Send",
           "sides": [
@@ -15085,6 +17522,48 @@
             {
               "title": "Print each report of a function running for everyone",
               "lua": "local ticker = InGameFunction(function()\n    while true do\n        Server.Report(Timer.Now())\n        Thread.Wait(5000)\n    end\nend)\n\nticker:RunForAll():OnReport(function(player, time)\n    print(player.Name, 'reports', time)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/TaskGroup:SetReportLimit",
+          "name": "SetReportLimit",
+          "sides": [
+            "server"
+          ],
+          "summary": "Limits how often each player's run reports to the server.",
+          "description": "From now on each player's run of the group reaches `group:OnReport` at most `count` times in any\n`milliseconds`; one more is dropped before any handler hears it. Each player counts on their own.\nLeave `count` out to lift the limit.",
+          "params": [
+            {
+              "name": "count",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 10,000 reports; nil lifts the limit."
+            },
+            {
+              "name": "milliseconds",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The window, 1 to 3,600,000; needed with `count`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "TaskGroup",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hear each player's position at most once a second",
+              "lua": "local Where = InGameFunction(function()\n    while true do\n        Server.Report(Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true))\n        Thread.Wait(250)\n    end\nend)\n\nWhere:RunForAll():SetReportLimit(1, 1000):OnReport(function(player, position)\n    print(player.Name, 'is at', position)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
@@ -17293,6 +19772,107 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:SetLook",
+          "name": "SetLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives it a look: a version of its model and the parts fitted on it, in every game.",
+          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits the look on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\npart already on stays on; parts are never taken off. Every game that sees the vehicle later is\ngiven the look too. The look goes with the vehicle.",
+          "params": [
+            {
+              "name": "look",
+              "type": "VehicleLook",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give the car a player sits in the version and parts named after /dress",
+              "lua": "Command.Register('dress', function(player, args)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return print('Not in a vehicle') end\n    local parts = {}\n    for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end\n    print(vehicle:SetLook({ preset = tonumber(args[1]) or args[1], parts = parts }))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetLook",
+          "name": "GetLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "The look a resource gave it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "VehicleLook?",
+              "doc": "Nil when it has none. Names come back as their hashes."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the parts a resource gave a vehicle",
+              "lua": "Command.Register('look', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    local look = vehicle and vehicle:GetLook()\n    if not look then return print('No look') end\n    print('Version', look.preset, 'with', #look.parts, 'parts')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:ClearLook",
+          "name": "ClearLook",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes its look away: games keep what they fitted, and a new copy of it is the model's own.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a vehicle's look away",
+              "lua": "Command.Register('plain', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if vehicle then print(vehicle:ClearLook()) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetOccupant",
           "name": "GetOccupant",
           "sides": [
@@ -18494,6 +21074,152 @@
       "defined_in": "crates/romevi-script/src/api/ped.api.toml"
     },
     {
+      "id": "ref:shape/AreaBoxOptions",
+      "name": "AreaBoxOptions",
+      "summary": "What `Area.CreateBox` takes about a box.",
+      "description": "",
+      "fields": [
+        {
+          "name": "heading",
+          "type": "number",
+          "optional": true,
+          "doc": "Degrees, -360 to 360, as an entity's heading. 0 when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/area.api.toml"
+    },
+    {
+      "id": "ref:shape/AreaPolygonOptions",
+      "name": "AreaPolygonOptions",
+      "summary": "What `Area.CreatePolygon` takes about a polygon.",
+      "description": "",
+      "fields": [
+        {
+          "name": "floor",
+          "type": "number",
+          "optional": true,
+          "doc": "The lowest height in it, in metres; no floor when left out."
+        },
+        {
+          "name": "ceiling",
+          "type": "number",
+          "optional": true,
+          "doc": "The highest height in it, in metres, not below the floor; no ceiling when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/area.api.toml"
+    },
+    {
+      "id": "ref:shape/AreaShape",
+      "name": "AreaShape",
+      "summary": "What `area:GetShape` gives: the kind, and the numbers of that kind.",
+      "description": "",
+      "fields": [
+        {
+          "name": "kind",
+          "type": "'sphere'|'box'|'polygon'",
+          "optional": false,
+          "doc": "Which shape."
+        },
+        {
+          "name": "center",
+          "type": "Vector3?",
+          "optional": false,
+          "doc": "A sphere's or a box's middle."
+        },
+        {
+          "name": "radius",
+          "type": "number?",
+          "optional": false,
+          "doc": "A sphere's radius."
+        },
+        {
+          "name": "size",
+          "type": "Vector3?",
+          "optional": false,
+          "doc": "A box's sides."
+        },
+        {
+          "name": "heading",
+          "type": "number?",
+          "optional": false,
+          "doc": "A box's heading."
+        },
+        {
+          "name": "corners",
+          "type": "Vector2[]?",
+          "optional": false,
+          "doc": "A polygon's corners."
+        },
+        {
+          "name": "floor",
+          "type": "number?",
+          "optional": false,
+          "doc": "A polygon's floor; `-math.huge` when it has none."
+        },
+        {
+          "name": "ceiling",
+          "type": "number?",
+          "optional": false,
+          "doc": "A polygon's ceiling; `math.huge` when it has none."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/area.api.toml"
+    },
+    {
+      "id": "ref:shape/BlipOptions",
+      "name": "BlipOptions",
+      "summary": "What `Blip.Create` takes about a blip.",
+      "description": "",
+      "fields": [
+        {
+          "name": "sprite",
+          "type": "string|integer",
+          "optional": true,
+          "doc": "One of the game's blip icons: a `blip_` texture's name or its hash. The plain blip if left out."
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "optional": true,
+          "doc": "How big it is drawn: 0.1 to 10. 1 if left out."
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "optional": true,
+          "doc": "An area of this many metres around its place: 1 to 10000. A point if left out."
+        },
+        {
+          "name": "flashing",
+          "type": "boolean",
+          "optional": true,
+          "doc": "It goes off and on. False if left out."
+        },
+        {
+          "name": "visibleTo",
+          "type": "Player|Player[]",
+          "optional": true,
+          "doc": "Only these players see it. Everyone if left out."
+        },
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "Only players in this routing bucket see it. Every bucket if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+    },
+    {
       "id": "ref:shape/CommandFlag",
       "name": "CommandFlag",
       "summary": "One `--option` of a command.",
@@ -18597,6 +21323,47 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/DataChange",
+      "name": "DataChange",
+      "summary": "What `Player.OnDataChanged` hands over about one key.",
+      "description": "",
+      "fields": [
+        {
+          "name": "key",
+          "type": "string",
+          "optional": false,
+          "doc": "The key."
+        },
+        {
+          "name": "value",
+          "type": "any",
+          "optional": false,
+          "doc": "The value now; nil when it was cleared."
+        },
+        {
+          "name": "old",
+          "type": "any",
+          "optional": false,
+          "doc": "The value before; nil when there was none."
+        },
+        {
+          "name": "persisted",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether the value now is saved for their account."
+        },
+        {
+          "name": "resource",
+          "type": "string",
+          "optional": false,
+          "doc": "The resource that changed it."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
     },
     {
       "id": "ref:shape/DatabaseStatement",
@@ -18953,6 +21720,71 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/MarkerOptions",
+      "name": "MarkerOptions",
+      "summary": "What `Marker.Create` takes about a marker.",
+      "description": "",
+      "fields": [
+        {
+          "name": "shape",
+          "type": "string",
+          "optional": true,
+          "doc": "`cylinder`, `chevron` (an arrow) or `pink_cylinder`. `cylinder` if left out."
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "optional": true,
+          "doc": "How wide, in metres from its middle: 0.25 to 100. 1 if left out."
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "optional": true,
+          "doc": "How tall, in metres: 0.25 to 100. 1 if left out."
+        },
+        {
+          "name": "rotation",
+          "type": "Vector3|table",
+          "optional": true,
+          "doc": "Degrees about x, y and z. Upright if left out."
+        },
+        {
+          "name": "colour",
+          "type": "string",
+          "optional": true,
+          "doc": "`red`, `green`, `blue`, `yellow` or `white`. `yellow` if left out."
+        },
+        {
+          "name": "alpha",
+          "type": "number",
+          "optional": true,
+          "doc": "How opaque: 0 to 1. 1 if left out."
+        },
+        {
+          "name": "trigger",
+          "type": "boolean",
+          "optional": true,
+          "doc": "False: only drawn, nobody is ever inside. True if left out."
+        },
+        {
+          "name": "visibleTo",
+          "type": "Player|Player[]",
+          "optional": true,
+          "doc": "Only these players see it. Everyone if left out."
+        },
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "Only players in this routing bucket see it. Every bucket if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/marker.api.toml"
     },
     {
       "id": "ref:shape/MenuItem",
@@ -19630,6 +22462,23 @@
       "defined_in": "crates/romevi-script/src/api/animation.api.toml"
     },
     {
+      "id": "ref:shape/PlayerDataOptions",
+      "name": "PlayerDataOptions",
+      "summary": "What `player:SetData` takes about an entry.",
+      "description": "",
+      "fields": [
+        {
+          "name": "persist",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Save it for their portal account, to come back when they join again. False when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
       "id": "ref:shape/PlayerDeath",
       "name": "PlayerDeath",
       "summary": "What `Player.OnDied` hands over about a death.",
@@ -19815,6 +22664,29 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleLook",
+      "name": "VehicleLook",
+      "summary": "What `vehicle:SetLook` takes and `vehicle:GetLook` gives.",
+      "description": "",
+      "fields": [
+        {
+          "name": "preset",
+          "type": "string|integer",
+          "optional": true,
+          "doc": "One of the game's versions of the model, by name or hash. The vehicle's own version if left out."
+        },
+        {
+          "name": "parts",
+          "type": "(string|integer)[]",
+          "optional": true,
+          "doc": "Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     },
     {
       "id": "ref:shape/VehicleProposal",
@@ -20027,7 +22899,7 @@
     {
       "id": "ref:reason/no-account",
       "name": "no-account",
-      "summary": "The player joined without a portal account, so the server keeps no money for them.",
+      "summary": "The player joined without a portal account, so the server keeps no money and saves no data for them.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -20932,6 +23804,29 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/server.rs"
+    },
+    {
+      "id": "ref:command/reach",
+      "name": "reach",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Server",
+      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not)",
+      "description": "",
+      "usage": "reach",
+      "params": [],
+      "options": [],
+      "ace": "command.reach",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/reach.rs"
     },
     {
       "id": "ref:command/refresh",
@@ -22287,8 +25182,8 @@
     {
       "id": "ref:setting/money_hud",
       "name": "money_hud",
-      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
-      "description": "",
+      "summary": "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources.",
+      "description": "The cash and bank on the pause map's own pages are not changed. Each game hides them itself, so a player who joins sees the switch at once.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
@@ -22348,6 +25243,23 @@
         "ref:command/money",
         "ref:method/Player:GetCash"
       ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/name_plates",
+      "name": "name_plates",
+      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set name_plates \"off\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -23061,6 +25973,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/stamina",
+      "name": "stamina",
+      "summary": "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD.",
+      "description": "On gives each player's character the game's own stamina again, as it was before the switch went off.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set stamina \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/story_host_profiles",
       "name": "story_host_profiles",
       "summary": "No longer a setting: the game's story never runs on a server.",
@@ -23328,6 +26257,25 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_stun",
+      "name": "sv_stun",
+      "summary": "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port.",
+      "description": "Up to four `host:port` names, separated by spaces. When it is not set, two public STUN\nservers are asked (Cloudflare's and Google's). Every 20 seconds the server asks the first two,\none after the other, which also keeps its router's way open. When both see the same port, the\nrouter keeps one port for every address: the server tells the portal, which lists it even when\nthe portal cannot get in itself, and players joining from the list have the server send to them\nfirst so the router lets them in (hole punching). With one name, its answer is taken as it is.\nRead at start.",
+      "type": "text",
+      "takes": "up to four `host:port` names, separated by spaces",
+      "range": null,
+      "default": "stun.cloudflare.com:3478 stun.l.google.com:19302",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_stun \"stun.cloudflare.com:3478 stun.l.google.com:19302\"",
+      "see": [
+        "ref:setting/sv_upnp"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_tags",
       "name": "sv_tags",
       "summary": "Skipped with a note: the server's page is set in the portal.",
@@ -23360,6 +26308,25 @@
       "example": "set sv_updatechannel \"beta\"",
       "see": [
         "ref:setting/sv_autoupdate"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_upnp",
+      "name": "sv_upnp",
+      "summary": "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops.",
+      "description": "Off unless you turn it on: a server never opens its router by itself. When another PC has the\nport, the next few are tried, and the server list shows the one the router gave. A router with\nUPnP turned off, or none, is said so in the log; forward the port by hand then. Without either,\nplayers can still get in through most home routers (hole punching), see `sv_stun`. Read at start.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_upnp \"on\"",
+      "see": [
+        "ref:setting/sv_stun"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -23469,6 +26436,29 @@
       "status": "active",
       "example": "set weapon_wheel \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/weather_change_seconds",
+      "name": "weather_change_seconds",
+      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 600 seconds",
+      "range": {
+        "min": 0.0,
+        "max": 600.0,
+        "unit": "seconds"
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set weather_change_seconds \"30\"",
+      "see": [
+        "ref:method/Bucket:SetWeather"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -23816,7 +26806,7 @@
     {
       "id": "ref:convar/money_hud",
       "name": "money_hud",
-      "summary": "The game's own cash and bank display in every player's game. Not yet active: turning it off takes effect in a later update.",
+      "summary": "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/money_hud"
@@ -23836,6 +26826,14 @@
       "type": "whole",
       "default": "0",
       "setting": "ref:setting/money_start_cash"
+    },
+    {
+      "id": "ref:convar/name_plates",
+      "name": "name_plates",
+      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/name_plates"
     },
     {
       "id": "ref:convar/pawn_shops",
@@ -24102,6 +27100,14 @@
       "setting": "ref:setting/safehouses"
     },
     {
+      "id": "ref:convar/stamina",
+      "name": "stamina",
+      "summary": "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/stamina"
+    },
+    {
       "id": "ref:convar/street_cell_parked",
       "name": "street_cell_parked",
       "summary": "Shared streets: the parked cars a 128 m cell holds, apart from the traffic, scaled by `population_traffic`.",
@@ -24188,6 +27194,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/weapon_wheel"
+    },
+    {
+      "id": "ref:convar/weather_change_seconds",
+      "name": "weather_change_seconds",
+      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/weather_change_seconds"
     },
     {
       "id": "ref:convar/world_events",
@@ -24505,6 +27519,13 @@
       "summary": "Run the console command `quit` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/quit"
+    },
+    {
+      "id": "ref:ace/command.reach",
+      "object": "command.reach",
+      "summary": "Run the console command `reach` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/reach"
     },
     {
       "id": "ref:ace/command.refresh",
