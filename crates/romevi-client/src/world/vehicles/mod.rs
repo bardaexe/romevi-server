@@ -53,9 +53,9 @@ mod track;
 mod turn;
 
 #[cfg(test)]
-mod looks_tests;
-#[cfg(test)]
 mod flight_tests;
+#[cfg(test)]
+mod looks_tests;
 #[cfg(test)]
 mod push_tests;
 #[cfg(test)]
