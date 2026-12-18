@@ -55,7 +55,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // Free roam refuses the game's later script starts, hooks or not.
     match romevi_game::hooks::starts::install(image) {
         0 => tracing::info!(
-            "free roam: the game's script starts are watched (only the story script starts once free roam begins)"
+            "free roam: the game's script starts are watched (only the story script and Photo Mode start once free roam begins)"
         ),
         code => tracing::warn!(
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
