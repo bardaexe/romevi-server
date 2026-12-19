@@ -357,6 +357,52 @@ Command.Register('held', function(player)
 end)
 '''
 
+[["ref:method/Player:SetCollidesWith"]]
+title = "Let two racers pass through each other until the race ends"
+lua = '''
+Command.Register('race', function(player, args)
+    local rival = Player.Get(args[1])
+    if not rival then return end
+    player:SetCollidesWith(rival, false)
+    Timer.After(60000, function()
+        player:SetCollidesWith(rival, true)
+    end)
+end, { params = { { name = 'rival', type = 'integer' } } })
+'''
+
+[["ref:method/Player:HasCollisionWith"]]
+title = "Tell a player whether they collide with another"
+lua = '''
+Command.Register('solid', function(player, args)
+    local other = Player.Get(args[1])
+    if other then
+        print(player.Name, 'collides with', other.Name, player:HasCollisionWith(other))
+    end
+end, { params = { { name = 'player', type = 'integer' } } })
+'''
+
+[["ref:method/Player:SetCollidesWithPlayers"]]
+title = "A safe zone where players pass through each other"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)
+
+Area.OnEntered(function(area, player)
+    if area == zone then player:SetCollidesWithPlayers(false) end
+end)
+
+Area.OnLeft(function(area, player)
+    if area == zone then player:SetCollidesWithPlayers(true) end
+end)
+'''
+
+[["ref:method/Player:HasCollisionWithPlayers"]]
+title = "Print whether a player passes through others"
+lua = '''
+Command.Register('ghost', function(player)
+    print(player.Name, player:HasCollisionWithPlayers() and 'collides' or 'passes through players')
+end)
+'''
+
 [["ref:method/Player:SetTeam"]]
 title = "Put every player who spawns in the red team"
 lua = '''

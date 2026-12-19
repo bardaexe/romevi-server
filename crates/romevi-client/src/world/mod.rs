@@ -35,8 +35,9 @@ pub(crate) mod vehicles;
 pub(crate) use spawn::environment;
 
 /// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
-/// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`])
-/// and the looks they gave shared vehicles (`vehicles::look::tick`).
+/// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
+/// the other players the player passes through (`others::pass_through::tick`) and the looks
+/// resources gave shared vehicles (`vehicles::look::tick`).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -52,6 +53,7 @@ pub(crate) unsafe fn tick(
     let game = unsafe { crate::game::Game::new(image) };
     look::tick(&game, in_world);
     marks::tick(&game, view.me, in_world, reading.map(|r| r.position));
+    others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
     vehicles::look::tick(&game, in_world);
 }
 
@@ -61,6 +63,7 @@ pub(crate) fn orders(received: &[Order]) {
     spawn::orders(received);
     look::orders(received);
     others::look::orders(received);
+    others::pass_through::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
     vehicles::look::orders(received);
@@ -103,6 +106,7 @@ pub(crate) fn clear() {
     spawn::clear();
     look::clear();
     others::look::clear();
+    others::pass_through::clear();
     crate::game::every_style::clear();
     crate::combat::fight::clear();
     vehicles::clear();

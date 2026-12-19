@@ -32,6 +32,8 @@ world = ["log", "config", "world"]
 "world/money" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/looks" = ["log", "config"]
 "world/marks" = ["log", "config"]
+# Which players pass through each other (`player:SetCollidesWith`), and what each game is told.
+"world/collisions" = ["log", "config"]
 "world/buckets" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/features" = ["log", "config", "world/decisions"]
 # The phones: what each player's phone shows, and the checks of its reports.
