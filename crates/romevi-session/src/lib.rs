@@ -175,8 +175,11 @@ pub mod state;
 /// `VOICE` lane (lane 2), handed on by the server with who spoke it and how far it carries or that
 /// it came on a channel; the `VOICEJOIN` stream is gone. The order `features` says whether the
 /// server hands voice on (`voice`).
-/// Only a game and a server that are both 20 talk.
-pub const VERSION: &str = "20";
+/// 21: weapon attachments ([`weapon_attachments`]): the order `weaponAttachments` tells every
+/// game the attachments a resource put on a player's weapon, and each game puts them on that
+/// player's weapon object.
+/// Only a game and a server that are both 21 talk.
+pub const VERSION: &str = "21";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -189,6 +192,7 @@ pub mod vehicle_look;
 pub use vehicle_look::VehicleLook;
 pub mod nui;
 pub mod order;
+pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;
 pub mod phone;

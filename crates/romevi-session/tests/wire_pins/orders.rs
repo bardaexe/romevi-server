@@ -229,6 +229,12 @@ pub(crate) fn orders() -> Vec<Order> {
             name: "Night Drive".into(),
             url: "https://radio.example.com/live.ogg".into(),
         }),
+        Order::WeaponAttachments(order::WeaponAttachments {
+            players: vec![
+                (3, 0x5DD5_E66D, vec![0x0000_0101, 0x0000_0202]),
+                (4, 0x5DD5_E66D, vec![]),
+            ],
+        }),
     ]
 }
 

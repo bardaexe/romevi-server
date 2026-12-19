@@ -80,9 +80,11 @@ pub const ANIMATION: &str = "animation";
 pub const INTERIOR_SET: &str = "interiorSet";
 /// [`Order::Station`]'s name.
 pub const STATION: &str = "station";
+/// [`Order::WeaponAttachments`]'s name.
+pub const WEAPON_ATTACHMENTS: &str = "weaponAttachments";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 37] = [
+pub const NAMES: [&str; 38] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -120,6 +122,7 @@ pub const NAMES: [&str; 37] = [
     ANIMATION,
     INTERIOR_SET,
     STATION,
+    WEAPON_ATTACHMENTS,
 ];
 
 impl Order {
@@ -163,6 +166,7 @@ impl Order {
             Self::Animation(_) => ANIMATION,
             Self::InteriorSet(_) => INTERIOR_SET,
             Self::Station(_) => STATION,
+            Self::WeaponAttachments(_) => WEAPON_ATTACHMENTS,
         }
     }
 }

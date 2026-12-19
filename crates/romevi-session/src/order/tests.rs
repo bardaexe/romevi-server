@@ -518,11 +518,26 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"name": "Night Drive", "url": "https://radio.example.com/live.ogg"})],
             ),
         ),
+        // New in protocol 21: no event carried it before; the sample's event is its fields.
+        (
+            Order::WeaponAttachments(WeaponAttachments {
+                players: vec![
+                    (3, 0x5DD5_E66D, vec![HEAD, 0x0BAD_CAFE]),
+                    (4, 0x5DD5_E66D, vec![]),
+                ],
+            }),
+            old(
+                WEAPON_ATTACHMENTS,
+                vec![
+                    json!({"players": [[3u64, 0x5DD5_E66Du32, [HEAD, 0x0BAD_CAFEu32]], [4u64, 0x5DD5_E66Du32, []]]}),
+                ],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 37;
+const VARIANTS: usize = 38;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -564,6 +579,7 @@ fn covered(order: &Order) -> usize {
         Order::Animation(_) => 34,
         Order::InteriorSet(_) => 35,
         Order::Station(_) => 36,
+        Order::WeaponAttachments(_) => 37,
     }
 }
 
