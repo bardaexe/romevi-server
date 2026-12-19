@@ -105,6 +105,17 @@ pub mod physics_flags {
     pub const ACTIVATE_RAGDOLL_ON_COLLISION: u32 = 1 << 4;
 }
 
+/// Bits of an animation's IK flags (`eIkControlFlags`, bit numbers from the game's reflection
+/// data). The task's constructor (`+0x4A4E870`) copies bits 0, 15 and 16 of the block's
+/// [`anim_field::IK_FLAGS`] into its IK settings. The game's own script that plays a standing
+/// fidget on a ped as a secondary task passes [`UPPERBODY`](ik_flags::UPPERBODY); whether that
+/// alone keeps a clip to the upper body is not yet seen in the game.
+pub mod ik_flags {
+    pub const DISABLE_LEG_IK: u64 = 1 << 0;
+    pub const UPPERBODY: u64 = 1 << 15;
+    pub const UPPERBODY_TAGS: u64 = 1 << 16;
+}
+
 /// The four flag sets an animation takes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AnimFlags {
@@ -135,6 +146,17 @@ impl AnimFlags {
             physics: 0,
         }
     }
+
+    /// An animation with the three sets a script gives: `eAnimFlags` ([`anim_flags`]),
+    /// `eTaskAnimationAiFlags` ([`ai_flags`]) and `eIkControlFlags` ([`ik_flags`]), each as it is.
+    pub const fn scripted(flags: u64, ai: u64, ik: u64) -> Self {
+        Self {
+            anim: flags,
+            ai,
+            ik,
+            physics: 0,
+        }
+    }
 }
 
 /// Where each field of [`ScriptedAnim`] is, from its start. The native reads the fields from
@@ -153,7 +175,13 @@ pub mod anim_field {
     /// Two floats that are 1.0 in a block seen playing in the game; what they do is unknown.
     pub const UNKNOWN_ONE: usize = 0x18;
     pub const UNKNOWN_TWO: usize = 0x1C;
-    /// Blend in and out (engine default 8 each).
+    /// Blend in and out (f32): how long the clip takes to come in and to go, in seconds. The
+    /// clip request's own default is 8.0 for each. Read in the game's code: the task hands the
+    /// blend in, unchanged, to the same clip-network parameter that the engine's own callers
+    /// give 0.0 (no blend) or, when their data has none, 0.25; the game's reflected records with
+    /// the same four flag sets name these fields blend in and out *times*, and the game's scripts
+    /// pass 0.125 to 1.0 here. So they are durations, not speeds; the unit (seconds) is not yet
+    /// seen in the game.
     pub const BLEND_IN: usize = 0x20;
     pub const BLEND_OUT: usize = 0x24;
     /// How long the clip plays, in milliseconds (u32); [`super::ScriptedAnim::NO_DURATION`] for
@@ -171,7 +199,9 @@ pub mod anim_field {
     pub const AI_FLAGS: usize = 0x40;
     /// `eIkControlFlags` (64 bits); bits 0, 15 and 16 go to the task's IK settings.
     pub const IK_FLAGS: usize = 0x48;
-    /// A third blend (engine default 8).
+    /// A third blend (f32; the request's own default 8.0). What it times is not known (the anim
+    /// scenes' records have a mover blend-in beside blend in and out); the game's scripts pass
+    /// -1.0 ([`super::ScriptedAnim::THIRD_BLEND_UNSET`]) here.
     pub const BLEND_THIRD: usize = 0x50;
     /// A dword taken only when not 0.
     pub const OPTION_2: usize = 0x54;
@@ -196,8 +226,12 @@ pub struct ScriptedAnim(pub [u8; Self::SIZE]);
 
 impl ScriptedAnim {
     pub const SIZE: usize = 0x90;
-    /// The engine's blend default.
+    /// The clip request's own default for each blend ([`anim_field::BLEND_IN`]), kept by a block
+    /// that is not given [`ScriptedAnim::blending`].
     pub const BLEND: f32 = 8.0;
+    /// What the game's scripts put in [`anim_field::BLEND_THIRD`] (10 of their 33 calls of the
+    /// native): -1.0, a value no time takes.
+    pub const THIRD_BLEND_UNSET: f32 = -1.0;
     /// The clip's own speed, and what [`anim_field::UNKNOWN_ONE`] and
     /// [`anim_field::UNKNOWN_TWO`] hold.
     pub const ONE: f32 = 1.0;
@@ -230,6 +264,19 @@ impl ScriptedAnim {
     pub fn at(mut self, phase: f32, rate: f32) -> Self {
         self.put(anim_field::PHASE, &phase.clamp(0.0, 1.0).to_le_bytes());
         self.put(anim_field::SPEED, &rate.to_le_bytes());
+        self
+    }
+
+    /// Blend the clip in over `blend_in` and out over `blend_out` (seconds,
+    /// [`anim_field::BLEND_IN`]), as the game's scripts do: their third blend is
+    /// [`ScriptedAnim::THIRD_BLEND_UNSET`].
+    pub fn blending(mut self, blend_in: f32, blend_out: f32) -> Self {
+        self.put(anim_field::BLEND_IN, &blend_in.max(0.0).to_le_bytes());
+        self.put(anim_field::BLEND_OUT, &blend_out.max(0.0).to_le_bytes());
+        self.put(
+            anim_field::BLEND_THIRD,
+            &Self::THIRD_BLEND_UNSET.to_le_bytes(),
+        );
         self
     }
 

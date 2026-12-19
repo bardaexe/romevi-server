@@ -175,8 +175,13 @@ pub mod state;
 /// `VOICE` lane (lane 2), handed on by the server with who spoke it and how far it carries or that
 /// it came on a channel; the `VOICEJOIN` stream is gone. The order `features` says whether the
 /// server hands voice on (`voice`).
-/// Only a game and a server that are both 20 talk.
-pub const VERSION: &str = "20";
+/// Protocol 21: a script's animation carries the game's IK flags and how long it blends in and
+/// out, in milliseconds: the order `animation` (`ikFlags`, `blendInMs`, `blendOutMs`) and a
+/// shared ped's animation task (after its AI flags: the IK flags as 4 bytes, the blends as 2
+/// each). Its dictionary and clip names may be up to 128 characters
+/// ([`entity::MAX_ANIMATION_TEXT`]).
+/// Only a game and a server that are both 21 talk.
+pub const VERSION: &str = "21";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

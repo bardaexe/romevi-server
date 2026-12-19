@@ -280,3 +280,46 @@ fn romevi_session_cells(name: &str) -> (u64, u64, usize) {
         cells,
     )
 }
+
+#[test]
+fn a_script_s_ik_flags_and_blends_go_where_the_task_reads_them() {
+    // The IK set, as it is, at +0x48; the upper-body bits are the game's bit numbers.
+    assert_eq!(
+        (ik_flags::UPPERBODY, ik_flags::UPPERBODY_TAGS),
+        (0x8000, 0x1_0000)
+    );
+    let flags = AnimFlags::scripted(
+        anim_flags::LOOPING,
+        ai_flags::SECONDARY,
+        ik_flags::UPPERBODY,
+    );
+    assert_eq!(
+        flags,
+        AnimFlags {
+            ik: ik_flags::UPPERBODY,
+            ..AnimFlags::anim_ai(anim_flags::LOOPING, ai_flags::SECONDARY)
+        }
+    );
+    let block = ScriptedAnim::new(1, 2, flags).blending(0.25, 0.5);
+    let dword = |at: usize| u32::from_le_bytes(block.0[at..at + 4].try_into().unwrap());
+    let float = |at: usize| f32::from_bits(dword(at));
+    assert_eq!(
+        u64::from_le_bytes(
+            block.0[anim_field::IK_FLAGS..anim_field::IK_FLAGS + 8]
+                .try_into()
+                .unwrap()
+        ),
+        ik_flags::UPPERBODY
+    );
+    // Blend in and out as given, the third as the game's scripts give it.
+    assert_eq!(float(anim_field::BLEND_IN), 0.25);
+    assert_eq!(float(anim_field::BLEND_OUT), 0.5);
+    assert_eq!(float(anim_field::BLEND_THIRD), -1.0);
+    // No time is shorter than none.
+    let instant = ScriptedAnim::new(1, 2, flags).blending(-1.0, 0.0);
+    let read = |at: usize| f32::from_le_bytes(instant.0[at..at + 4].try_into().unwrap());
+    assert_eq!(
+        (read(anim_field::BLEND_IN), read(anim_field::BLEND_OUT)),
+        (0.0, 0.0)
+    );
+}

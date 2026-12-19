@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use romevi_game::spawn::{AnimFlags, ScriptedAnim};
 use romevi_session::PlayerId;
+use romevi_session::clip::blend_seconds;
 use romevi_session::order::{Animation, Order};
 use serde_json::json;
 
@@ -197,15 +198,23 @@ pub(crate) fn time_left(duration: i32, elapsed: u32, since: Duration) -> Option<
     Some(u32::try_from(duration.saturating_sub(played)).unwrap_or(u32::MAX))
 }
 
-/// The block `animation` plays with, `since` after it arrived: its clip, phase, rate, flags and
-/// the time it has left.
+/// The block `animation` plays with, `since` after it arrived: its clip, phase, rate, flags,
+/// blends and the time it has left.
 pub(crate) fn block(animation: &Animation, since: Duration) -> Option<ScriptedAnim> {
     let clip = animation.clip?;
-    let flags = AnimFlags::anim_ai(u64::from(clip.flags), u64::from(animation.ai_flags));
+    let flags = AnimFlags::scripted(
+        u64::from(clip.flags),
+        u64::from(animation.ai_flags),
+        u64::from(animation.ik_flags),
+    );
     let left = time_left(animation.duration, animation.elapsed, since);
     Some(
         ScriptedAnim::new(clip.dictionary, clip.clip, flags)
             .at(clip.phase_fraction(), clip.rate_multiple())
+            .blending(
+                blend_seconds(animation.blend_in_ms),
+                blend_seconds(animation.blend_out_ms),
+            )
             .lasting(left),
     )
 }
@@ -264,6 +273,9 @@ mod tests {
             player: 2,
             clip: Some(clip),
             ai_flags: 1,
+            ik_flags: 0x8000,
+            blend_in_ms: 250,
+            blend_out_ms: 500,
             duration: -1,
             elapsed: 0,
         };
@@ -276,6 +288,9 @@ mod tests {
         assert_eq!(float(anim_field::SPEED), 2.0);
         assert_eq!(read(anim_field::DURATION), ScriptedAnim::NO_DURATION);
         assert_eq!(read(anim_field::ANIM_FLAGS), 1);
+        assert_eq!(read(anim_field::IK_FLAGS), 0x8000);
+        assert_eq!(float(anim_field::BLEND_IN), 0.25);
+        assert_eq!(float(anim_field::BLEND_OUT), 0.5);
         assert!(made.secondary());
         // 3 s long, 1 s played when sent, 0.5 s since: 1.5 s left.
         let timed = Animation {

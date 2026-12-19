@@ -282,9 +282,11 @@ fn peds_keep_health_weapons_groups_seats_and_orders() {
         assert(guard:PlayAnimation('amb@world', 'idle', { duration = 2000, flags = 1, aiFlags = 1 }))
         assert(guard:GetTask() == 'animation')
         fails("Did you mean 'flags'?", guard.PlayAnimation, guard, 'amb@world', 'idle', { flag = 1 })
-        fails('1 to 64 bytes', guard.PlayAnimation, guard, '', 'idle')
+        fails('1 to 128 bytes', guard.PlayAnimation, guard, '', 'idle')
+        assert(guard:PlayAnimation(string.rep('d', 120), string.rep('c', 108)))
+        fails('1 to 128 bytes', guard.PlayAnimation, guard, string.rep('d', 129), 'idle')
         assert(guard:ClearTask() and guard:GetTask() == 'stand')
-        assert(select(2, guard:GetTask()) == 9)
+        assert(select(2, guard:GetTask()) == 10)
 
         -- Seats.
         assert(guard:GetVehicle() == nil and guard:GetSeat() == nil)

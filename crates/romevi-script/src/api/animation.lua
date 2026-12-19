@@ -11,8 +11,9 @@ local type, pairs, ipairs, mathtype = type, pairs, ipairs, math.type
 
 local Player = api.Extend('Player')
 
--- The longest dictionary or clip name (the session's MAX_ANIMATION_TEXT).
-local MAX_NAME = 64
+-- The longest dictionary or clip name (the session's MAX_ANIMATION_TEXT): the game's longest
+-- dictionary name is 120 characters, its longest clip name 108.
+local MAX_NAME = 128
 -- The longest an animation may be given to play, in milliseconds: an hour.
 local MAX_DURATION = 3600000
 -- The fastest rate, either way: ten times the clip's own speed.
@@ -20,7 +21,15 @@ local MAX_RATE = 10
 -- The game's animation flag that loops a clip (`eAnimFlags` bit 0, which sets the task's
 -- looping flag).
 local LOOPING = 1
-local OPTIONS = { 'loop', 'duration', 'rate', 'startPhase', 'flags', 'aiFlags' }
+-- How long a clip blends in and out when the script does not say, in milliseconds: what the
+-- game's own scripts give most often (the session's DEFAULT_BLEND_MS).
+local DEFAULT_BLEND = 125
+-- The longest blend in or out, in milliseconds (the session's MAX_BLEND_MS).
+local MAX_BLEND = 10000
+local OPTIONS = {
+    'loop', 'duration', 'rate', 'startPhase', 'flags', 'aiFlags', 'ikFlags', 'blendInDuration',
+    'blendOutDuration',
+}
 local LAST_FLAGS = 0xFFFFFFFF
 
 local function server(where)
@@ -40,6 +49,14 @@ local function flags(where, value, what)
     if value == nil then return 0 end
     if mathtype(value) ~= 'integer' or value < 0 or value > LAST_FLAGS then
         api.Fail('%s: options.%s is a whole number from 0 to %d', where, what, LAST_FLAGS)
+    end
+    return value
+end
+
+local function blend(where, value, what)
+    if value == nil then return DEFAULT_BLEND end
+    if mathtype(value) ~= 'integer' or value < 0 or value > MAX_BLEND then
+        api.Fail('%s: options.%s is 0 to %d milliseconds', where, what, MAX_BLEND)
     end
     return value
 end
@@ -76,6 +93,9 @@ local function options(where, given)
     return {
         flags = animFlags,
         aiFlags = flags(where, given.aiFlags, 'aiFlags'),
+        ikFlags = flags(where, given.ikFlags, 'ikFlags'),
+        blendInDuration = blend(where, given.blendInDuration, 'blendInDuration'),
+        blendOutDuration = blend(where, given.blendOutDuration, 'blendOutDuration'),
         duration = duration,
         rate = rate,
         phase = number(where, given.startPhase, 'startPhase', 0, 1, 0.0),

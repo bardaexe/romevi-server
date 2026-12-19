@@ -10,7 +10,7 @@
 //! duration passed, its resource stopped, or its player died, spawned again or left.
 use super::{Book, Players, book, player_id};
 use romevi_script::mlua;
-use romevi_session::clip::{Clip, phase_units, rate_units};
+use romevi_session::clip::{Clip, DEFAULT_BLEND_MS, phase_units, rate_units};
 use romevi_session::order::{Animation, Order};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -22,6 +22,10 @@ pub(super) struct Playing {
     pub clip: String,
     pub body: Clip,
     pub ai_flags: u32,
+    pub ik_flags: u32,
+    /// How long it blends in and out, in milliseconds.
+    pub blend_in_ms: u16,
+    pub blend_out_ms: u16,
     /// Milliseconds; -1 for as long as the clip lasts (or until stopped, when it loops).
     pub duration: i32,
     pub since: Instant,
@@ -43,6 +47,9 @@ impl Playing {
             player,
             clip: Some(self.body),
             ai_flags: self.ai_flags,
+            ik_flags: self.ik_flags,
+            blend_in_ms: self.blend_in_ms,
+            blend_out_ms: self.blend_out_ms,
             duration: self.duration,
             elapsed: u32::try_from(elapsed).unwrap_or(u32::MAX),
         })
@@ -55,6 +62,9 @@ fn stop_order(player: u64) -> Order {
         player,
         clip: None,
         ai_flags: 0,
+        ik_flags: 0,
+        blend_in_ms: DEFAULT_BLEND_MS,
+        blend_out_ms: DEFAULT_BLEND_MS,
         duration: 0,
         elapsed: 0,
     })
@@ -128,14 +138,56 @@ impl Book {
     }
 }
 
-/// What a script gave `setPlayerAnimation` as its options.
-fn chosen(options: &mlua::Table) -> mlua::Result<(u32, u32, i32, f32, f32)> {
-    let flags: u32 = options.get("flags")?;
-    let ai_flags: u32 = options.get("aiFlags")?;
-    let duration: i32 = options.get("duration")?;
-    let rate: f32 = options.get("rate")?;
-    let phase: f32 = options.get("phase")?;
-    Ok((flags, ai_flags, duration, rate, phase))
+/// What a script gave `setPlayerAnimation` as its options (checked by `api/animation.lua`).
+struct Chosen {
+    flags: u32,
+    ai_flags: u32,
+    ik_flags: u32,
+    duration: i32,
+    rate: f32,
+    phase: f32,
+    blend_in_ms: u16,
+    blend_out_ms: u16,
+}
+
+impl Chosen {
+    fn read(options: &mlua::Table) -> mlua::Result<Self> {
+        Ok(Self {
+            flags: options.get("flags")?,
+            ai_flags: options.get("aiFlags")?,
+            ik_flags: options.get("ikFlags")?,
+            duration: options.get("duration")?,
+            rate: options.get("rate")?,
+            phase: options.get("phase")?,
+            blend_in_ms: options.get("blendInDuration")?,
+            blend_out_ms: options.get("blendOutDuration")?,
+        })
+    }
+
+    /// The animation of `dictionary` and `clip` these options play, asked by `resource` now.
+    fn playing(self, dictionary: String, clip: String, resource: String) -> Playing {
+        let body = Clip {
+            phase: phase_units(self.phase),
+            rate: rate_units(self.rate),
+            ..Clip::script(
+                romevi_natives::joaat(&dictionary),
+                romevi_natives::joaat(&clip),
+                self.flags,
+            )
+        };
+        Playing {
+            dictionary,
+            clip,
+            body,
+            ai_flags: self.ai_flags,
+            ik_flags: self.ik_flags,
+            blend_in_ms: self.blend_in_ms,
+            blend_out_ms: self.blend_out_ms,
+            duration: self.duration,
+            since: Instant::now(),
+            resource,
+        }
+    }
 }
 
 /// The primitives of `api/animation.lua`, for resource `name`.
@@ -150,25 +202,7 @@ pub(super) fn primitives(
         "setPlayerAnimation",
         lua.create_function(
             move |_, (player, dictionary, clip, options): (i64, String, String, mlua::Table)| {
-                let (flags, ai_flags, duration, rate, phase) = chosen(&options)?;
-                let body = Clip {
-                    phase: phase_units(phase),
-                    rate: rate_units(rate),
-                    ..Clip::script(
-                        romevi_natives::joaat(&dictionary),
-                        romevi_natives::joaat(&clip),
-                        flags,
-                    )
-                };
-                let playing = Playing {
-                    dictionary,
-                    clip,
-                    body,
-                    ai_flags,
-                    duration,
-                    since: Instant::now(),
-                    resource: owner.clone(),
-                };
+                let playing = Chosen::read(&options)?.playing(dictionary, clip, owner.clone());
                 book(&book_of).play(player_id(player), playing);
                 Ok(())
             },

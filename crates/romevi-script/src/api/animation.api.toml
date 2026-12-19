@@ -12,12 +12,13 @@ animation a player: another call replaces it. It ends when `player:StopAnimation
 `duration` passed, the resource stops, or the player dies, spawns again or leaves.
 
 `loop` sets the game's looping flag; other flags of the game's are passed as they are with
-`flags` (`eAnimFlags`) and `aiFlags` (its animation task's flags), and nothing translates another
-game's.
+`flags` (`eAnimFlags`), `aiFlags` (its animation task's flags) and `ikFlags` (its IK flags), and
+nothing translates another game's. `blendInDuration` and `blendOutDuration` say how long the clip
+takes to come in and to go.
 """
 params = [
-  { name = "dictionary", type = "string", doc = "1 to 64 printable characters without spaces." },
-  { name = "clip", type = "string", doc = "1 to 64 printable characters without spaces." },
+  { name = "dictionary", type = "string", doc = "1 to 128 printable characters without spaces." },
+  { name = "clip", type = "string", doc = "1 to 128 printable characters without spaces." },
   { name = "options", type = "PlayerAnimationOptions", optional = true },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -51,5 +52,8 @@ fields = [
   { name = "rate", type = "number", optional = true, doc = "How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out." },
   { name = "startPhase", type = "number", optional = true, doc = "Where in the clip it starts, 0 to 1. 0 if left out." },
   { name = "flags", type = "integer", optional = true, doc = "The game's own animation flags, as they are. 0 if left out." },
-  { name = "aiFlags", type = "integer", optional = true, doc = "The game's animation task flags, as they are. 0 if left out." },
+  { name = "aiFlags", type = "integer", optional = true, doc = "The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out." },
+  { name = "ikFlags", type = "integer", optional = true, doc = "The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out." },
+  { name = "blendInDuration", type = "integer", optional = true, doc = "How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most." },
+  { name = "blendOutDuration", type = "integer", optional = true, doc = "How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out." },
 ]

@@ -181,7 +181,25 @@ end)
 
 Ped:Method('LeaveVehicle', function(self) return order(self, 'ped:LeaveVehicle', 'leaveVehicle') end)
 
-local ANIMATION_OPTIONS = { 'duration', 'flags', 'aiFlags' }
+local ANIMATION_OPTIONS = {
+    'duration', 'flags', 'aiFlags', 'ikFlags', 'blendInDuration', 'blendOutDuration',
+}
+-- The longest dictionary or clip name (the session's MAX_ANIMATION_TEXT): the game's longest
+-- dictionary name is 120 characters, its longest clip name 108.
+local MAX_ANIMATION_NAME = 128
+-- How long a clip blends in and out when the script does not say, and at most, in
+-- milliseconds (the session's DEFAULT_BLEND_MS and MAX_BLEND_MS).
+local DEFAULT_BLEND = 125
+local MAX_BLEND = 10000
+
+local function animationBlend(where, value, what)
+    value = api.Arg(where, 3, value, 'integer?', 'options.' .. what)
+    if value == nil then return DEFAULT_BLEND end
+    if value < 0 or value > MAX_BLEND then
+        api.Fail('%s: options.%s is 0 to %d milliseconds', where, what, MAX_BLEND)
+    end
+    return value
+end
 
 Ped:Method('PlayAnimation', function(self, dictionary, name, options)
     local where = 'ped:PlayAnimation'
@@ -196,10 +214,16 @@ Ped:Method('PlayAnimation', function(self, dictionary, name, options)
     local duration = api.Arg(where, 3, options.duration, 'integer?', 'options.duration') or -1
     local flags = api.Arg(where, 3, options.flags, 'integer?', 'options.flags') or 0
     local aiFlags = api.Arg(where, 3, options.aiFlags, 'integer?', 'options.aiFlags') or 0
-    if dictionary == '' or name == '' or #dictionary > 64 or #name > 64 then
-        api.Fail('%s: the dictionary and the clip are names of 1 to 64 bytes', where)
+    local ikFlags = api.Arg(where, 3, options.ikFlags, 'integer?', 'options.ikFlags') or 0
+    local blendIn = animationBlend(where, options.blendInDuration, 'blendInDuration')
+    local blendOut = animationBlend(where, options.blendOutDuration, 'blendOutDuration')
+    if dictionary == '' or name == '' or #dictionary > MAX_ANIMATION_NAME
+        or #name > MAX_ANIMATION_NAME then
+        api.Fail('%s: the dictionary and the clip are names of 1 to %d bytes', where,
+            MAX_ANIMATION_NAME)
     end
-    return order(self, where, 'animation', dictionary, name, duration, flags, aiFlags)
+    return order(self, where, 'animation', dictionary, name, duration, flags, aiFlags, ikFlags,
+        blendIn, blendOut)
 end)
 
 Ped:Method('Attack', function(self, target)

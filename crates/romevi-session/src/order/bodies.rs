@@ -107,6 +107,14 @@ pub struct Animation {
     pub clip: Option<crate::clip::Clip>,
     /// The game's animation task flags (`eTaskAnimationAiFlags`), as they were given.
     pub ai_flags: u32,
+    /// The game's IK flags for the clip (`eIkControlFlags`), as they were given; 0 none.
+    #[serde(default)]
+    pub ik_flags: u32,
+    /// How long the clip takes to blend in and out, in milliseconds.
+    #[serde(default = "crate::clip::default_blend_ms")]
+    pub blend_in_ms: u16,
+    #[serde(default = "crate::clip::default_blend_ms")]
+    pub blend_out_ms: u16,
     /// How long it plays, in milliseconds; -1 for the clip's own length (or until stopped, when
     /// it loops).
     pub duration: i32,

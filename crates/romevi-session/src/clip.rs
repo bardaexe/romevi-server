@@ -19,6 +19,26 @@ pub const RATE_UNIT: f32 = 100.0;
 /// The fastest a clip plays, either way, in [`Clip::rate`]'s units: ten times its own speed.
 pub const MAX_RATE: i16 = 1000;
 
+/// How long a script's clip takes to blend in and out when the script does not say, in
+/// milliseconds: 0.125 s, what the game's own scripts give most often (blend in 5 and blend out 6
+/// of the 10 calls of the animation native whose blends were read).
+pub const DEFAULT_BLEND_MS: u16 = 125;
+/// The longest blend in or out a script may give, in milliseconds: the longest the game's own
+/// scripts give is one second, so ten covers every use.
+pub const MAX_BLEND_MS: u16 = 10_000;
+/// Milliseconds in a second: the game's blends are seconds.
+const MS_PER_SECOND: f32 = 1000.0;
+
+/// [`DEFAULT_BLEND_MS`], for a field an order may leave out.
+pub fn default_blend_ms() -> u16 {
+    DEFAULT_BLEND_MS
+}
+
+/// A blend of `ms` milliseconds (at most [`MAX_BLEND_MS`]) in seconds, as the game takes it.
+pub fn blend_seconds(ms: u16) -> f32 {
+    f32::from(ms.min(MAX_BLEND_MS)) / MS_PER_SECOND
+}
+
 /// Where a clip came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -155,6 +175,14 @@ mod tests {
         // No length: nothing to work it out from.
         assert_eq!(phase_after(0.0, 500, 1.0, 0, true), None);
         assert_eq!(phase_after(f32::NAN, 500, 1.0, 2000, true), None);
+    }
+
+    #[test]
+    fn a_blend_goes_to_the_game_in_seconds_and_no_longer_than_the_limit() {
+        assert_eq!(blend_seconds(DEFAULT_BLEND_MS), 0.125);
+        assert_eq!(blend_seconds(0), 0.0);
+        assert_eq!(blend_seconds(250), 0.25);
+        assert_eq!(blend_seconds(u16::MAX), 10.0);
     }
 
     #[test]
