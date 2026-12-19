@@ -182,6 +182,8 @@ pub(crate) fn orders() -> Vec<Order> {
                 player: None,
                 entity: Some(1_048_576),
                 flashing: false,
+                label: Some("Safe zone: South side".to_owned()),
+                colour: Some(0x30A7_7F66),
             }],
         }),
         Order::BlipMove(order::BlipMove {
@@ -228,6 +230,10 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Station(order::Station {
             name: "Night Drive".into(),
             url: "https://radio.example.com/live.ogg".into(),
+        }),
+        Order::PassThrough(order::PassThrough {
+            everyone: false,
+            players: vec![2, 5],
         }),
     ]
 }

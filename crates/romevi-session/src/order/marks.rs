@@ -1,9 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the blip and marker orders carry (protocol 20): the blips and markers resources made
-//! that a game's player sees. A `put` makes or replaces; the game changes only what differs.
-//! Nothing about them travels from a game to the server.
+//! What the blip and marker orders carry (protocol 20; a blip's label and colour 21): the blips
+//! and markers resources made that a game's player sees. A `put` makes or replaces; the game
+//! changes only what differs. Nothing about them travels from a game to the server.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +13,8 @@ pub const MAX_MARKS: usize = 64;
 pub const MAX_MOVES: usize = 128;
 /// The most ids one `drop` carries.
 pub const MAX_IDS: usize = 256;
+/// The most bytes of a blip's label.
+pub const MAX_LABEL: usize = 64;
 
 /// A marker's shape on the wire: the game's tall cylinder.
 pub const CYLINDER: u8 = 1;
@@ -45,6 +47,12 @@ pub struct Blip {
     /// It goes off and on.
     #[serde(default)]
     pub flashing: bool,
+    /// Its name on the map, at most [`MAX_LABEL`] bytes; none: the name the game gives it.
+    #[serde(default)]
+    pub label: Option<String>,
+    /// One of the game's named colours (the hash of its `color_*` name); none: its own.
+    #[serde(default)]
+    pub colour: Option<u32>,
 }
 
 /// Make or replace these blips of `resource`.

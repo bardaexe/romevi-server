@@ -433,6 +433,8 @@ fn samples() -> Vec<(Order, Event)> {
                     player: Some(3),
                     entity: None,
                     flashing: true,
+                    label: Some("Cash machine".into()),
+                    colour: Some(RED),
                 }],
             }),
             old(
@@ -440,7 +442,7 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"resource": "shops", "blips": [{
                     "id": 12u32, "position": [x, y, z], "sprite": ATM_ICON, "scale": 1.5f32,
                     "radius": Option::<f32>::None, "player": 3u64, "entity": Option::<u32>::None,
-                    "flashing": true,
+                    "flashing": true, "label": "Cash machine", "colour": RED,
                 }]})],
             ),
         ),
@@ -518,11 +520,22 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"name": "Night Drive", "url": "https://radio.example.com/live.ogg"})],
             ),
         ),
+        // New in protocol 21.
+        (
+            Order::PassThrough(PassThrough {
+                everyone: false,
+                players: vec![2, 5],
+            }),
+            old(
+                PASS_THROUGH,
+                vec![json!({"everyone": false, "players": [2u64, 5u64]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 37;
+const VARIANTS: usize = 38;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -564,6 +577,7 @@ fn covered(order: &Order) -> usize {
         Order::Animation(_) => 34,
         Order::InteriorSet(_) => 35,
         Order::Station(_) => 36,
+        Order::PassThrough(_) => 37,
     }
 }
 

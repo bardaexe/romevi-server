@@ -175,8 +175,11 @@ pub mod state;
 /// `VOICE` lane (lane 2), handed on by the server with who spoke it and how far it carries or that
 /// it came on a channel; the `VOICEJOIN` stream is gone. The order `features` says whether the
 /// server hands voice on (`voice`).
-/// Only a game and a server that are both 20 talk.
-pub const VERSION: &str = "20";
+/// Protocol 21 adds a blip's label and colour ([`order::marks::Blip`]'s `label`, `colour`), and
+/// the order `passThrough` ([`order::PassThrough`]): which other players a game's player passes
+/// through, as resources set it.
+/// Only a game and a server that are both 21 talk.
+pub const VERSION: &str = "21";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
