@@ -19,8 +19,8 @@ use crate::game::{Game, native};
 use super::appearance::appearance;
 use super::cover::{Clearing, Lane, hold};
 use super::deletions::delete;
-use super::ghosts::{GHOST_NEAR, GHOSTS_PER_LOOK, kept, moving};
-use super::holding::around;
+use super::ghosts::{GHOST_NEAR, moving};
+use super::leaving::{Leaving, Need, leave};
 use super::state::{Proposed, Streets, cell_of, distance, guid, handle_value};
 use super::tick::{Census, near_making};
 
@@ -62,6 +62,7 @@ impl Look<'_> {
             && !self.streets.deleting.contains_key(&found.handle)
             && !self.streets.stuck.contains(&found.handle)
             && !self.streets.clearing.contains_key(&found.handle)
+            && !self.streets.leaving.contains_key(&found.handle)
             && !self
                 .streets
                 .proposed
@@ -163,41 +164,17 @@ impl Look<'_> {
         let mut proposals = Vec::new();
         self.discover_vehicles(&mut proposals);
         self.discover_peds(&mut proposals);
-        self.delete_ghosts();
+        self.queue_ghosts();
         proposals
     }
 
-    /// Cars that drive themselves deleted: at most [`GHOSTS_PER_LOOK`], each only when nothing
-    /// holds on to it now (`super::holding`); one kept is logged and starts again, the rest stay
-    /// due for the next look.
-    fn delete_ghosts(&mut self) {
-        let mut deleted = 0;
+    /// Cars that drive themselves queued to go, each only if nothing holds on to it then
+    /// (`super::leaving`); they are watched again from nought.
+    fn queue_ghosts(&mut self) {
         for (handle, value) in self.streets.ghosts.ghosts(self.now) {
-            if deleted >= GHOSTS_PER_LOOK {
-                return;
-            }
             self.streets.ghosts.calm(handle);
-            let Some(found) = self.census.vehicles.by_handle(handle) else {
-                continue;
-            };
-            let around = around(
-                self.game,
-                self.census,
-                (found, value),
-                self.reading.position,
-            );
-            if let Some(why) = kept(&around) {
-                tracing::info!(
-                    "streets: a car of the game's traffic moved with nobody in it near the player; kept: {}",
-                    why.reason()
-                );
-                continue;
-            }
-            tracing::info!(
-                "streets: a car of the game's traffic moved with nobody in it near the player; deleted"
-            );
-            delete(self.game, self.streets, handle, value, self.now);
-            deleted += 1;
+            let leaving = Leaving::new(value, Kind::Vehicle, Need::MayStay, self.now);
+            leave(self.streets, handle, leaving);
         }
     }
 
@@ -401,8 +378,8 @@ impl Look<'_> {
     }
 
     /// A routing bucket without population: what the game's own population made goes, and
-    /// only that. A car goes with its people, and not at all when someone in it is not the
-    /// population's.
+    /// only that. A car is queued to go with its people (`super::leaving`), and does not go at
+    /// all when someone in it is not the population's.
     pub(super) fn sweep(&mut self) {
         for car in self.nearest(self.census.vehicles) {
             let Some(value) = self.value(&car, pools::VEHICLE) else {
@@ -413,16 +390,11 @@ impl Look<'_> {
                 self.keep(car.handle);
                 continue;
             };
-            for occupant in &occupants {
-                delete(
-                    self.game,
-                    self.streets,
-                    occupant.found.handle,
-                    occupant.guid,
-                    self.now,
-                );
-            }
-            delete(self.game, self.streets, car.handle, value, self.now);
+            let leaving = Leaving {
+                riders: occupants.iter().map(|o| (o.found.handle, o.guid)).collect(),
+                ..Leaving::new(value, Kind::Vehicle, Need::MustGo, self.now)
+            };
+            leave(self.streets, car.handle, leaving);
         }
         for ped in self.nearest(self.census.peds) {
             if self.streets.deleting.contains_key(&ped.handle) {

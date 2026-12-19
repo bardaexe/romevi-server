@@ -5,14 +5,9 @@
 //! moving traffic is often empty, and gets its drivers as it comes nearer: such a car is never
 //! proposed (the server would refuse it as driverless). One that is still empty and moving
 //! within [`GHOST_NEAR`] of the player for [`GHOST_FOR`] never got its driver, and shows as a car
-//! driving itself: it is deleted in this game.
-//!
-//! Deleting a car is not free of risk: the game keeps each car's seat reservations, which people
-//! about to get in post to a getting-in job a frame later, and it crashed reading them
-//! (`title+0x1b392d5`, 25 to 35 ms after) when such a car was deleted while something still held
-//! on to it. So a due car goes only when [`kept`] finds nothing holding on to it at that moment
-//! (what is around it is read just before, `super::holding`), and at most [`GHOSTS_PER_LOOK`] a
-//! look; one kept starts again from nought.
+//! driving itself: it is queued to go (`super::leaving`), and goes only when [`kept`] finds
+//! nothing holding on to it (what is around it is read just before, `super::holding`); one kept
+//! is let be and watched again from nought.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -30,10 +25,6 @@ pub(super) const GHOST_FOR: Duration = Duration::from_secs(6);
 /// Looks this far apart (a pause, a census that was not trusted) start every car again: one look
 /// after a gap says nothing of the time between.
 pub(super) const GHOST_GAP: Duration = Duration::from_secs(2);
-
-/// Cars that drive themselves deleted in one look at most: a burst of deletions in one frame came
-/// just before every crash.
-pub(super) const GHOSTS_PER_LOOK: usize = 1;
 
 /// Nobody, the player included, may be this near (metres over the ground) a car that is deleted.
 pub(super) const KEEP_CLEAR: f32 = 8.0;
@@ -150,15 +141,15 @@ impl Watch {
         sighting.last = now;
     }
 
-    /// Car `handle` was looked at and is not empty and moving near the player, or it was deleted
-    /// or kept: it starts again.
+    /// Car `handle` was looked at and is not empty and moving near the player, or it was queued
+    /// to go: it starts again.
     pub(super) fn calm(&mut self, handle: u32) {
         self.seen.remove(&handle);
     }
 
     /// The cars empty and moving near the player for [`GHOST_FOR`] in a row at `now`, by handle
     /// and value, the longest first; those not seen for [`GHOST_GAP`] are forgotten. A car given
-    /// stays due until [`Watch::calm`] says it went or was kept.
+    /// stays due until [`Watch::calm`] says it was queued to go.
     pub(super) fn ghosts(&mut self, now: Instant) -> Vec<(u32, u128)> {
         self.seen
             .retain(|_, sighting| now.saturating_duration_since(sighting.last) <= GHOST_GAP);
