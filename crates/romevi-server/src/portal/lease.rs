@@ -38,7 +38,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
 pub struct Lease {
     pub lease: Duration,
     pub heartbeat: Duration,
-    /// The most players the owner's plan allows.
+    /// The most slots the portal's lease allows.
     pub max_players: usize,
     /// The portal account that owns the license: always an admin on this server. Older
     /// portals do not say.

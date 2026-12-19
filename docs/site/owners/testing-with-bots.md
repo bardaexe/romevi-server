@@ -40,8 +40,8 @@ development mode: no license, not listed on the portal, on this PC only; players
 
 What changes in development mode:
 
-- **No license, no portal lease.** The server is not listed on the portal and takes no slot of
-  your plan. Its slots are `sv_maxclients` (or the default).
+- **No license, no portal lease.** The server is not listed on the portal. Its slots are
+  `sv_maxclients` (or the default).
 - **This PC only.** It listens on `127.0.0.1`; any other `endpoint_add_udp` address refuses to
   start, and so does a `server.cfg` with both `development_mode` and `license_key`.
 - **Players without an account may join** (that is what a bot is). You join from the launcher as

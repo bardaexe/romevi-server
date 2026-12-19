@@ -25731,7 +25731,7 @@
         "resource"
       ],
       "group": "Settings",
-      "summary": "Player slots; the license's plan may allow fewer.",
+      "summary": "Player slots.",
       "description": "",
       "usage": "sv_maxclients [slots]",
       "params": [
@@ -25740,7 +25740,7 @@
           "type": "integer",
           "optional": true,
           "choices": [],
-          "doc": "2 to 128; the license's plan may allow fewer"
+          "doc": "2 to 128; the portal's lease may lower it"
         }
       ],
       "options": [],

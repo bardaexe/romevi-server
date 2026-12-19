@@ -150,7 +150,7 @@ fn commands_change_a_running_server() {
     assert_eq!(
         shared.capacity.load(Ordering::Acquire),
         12,
-        "over the license's plan"
+        "over the slots the portal's lease allows"
     );
     execute(&shared, "sv_hostname My  test server");
     assert_eq!(shared.name(), "My test server");

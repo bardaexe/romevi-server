@@ -56,7 +56,7 @@ impl crate::Server {
         Ok(())
     }
 
-    /// The most slots the license's plan allows; `sv_maxclients` stays within it.
+    /// The most slots the portal's lease allows; `sv_maxclients` stays within it.
     pub fn set_slot_limit(&self, limit: usize) {
         self.shared.slot_limit.store(limit, Ordering::Release);
     }

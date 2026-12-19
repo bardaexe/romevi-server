@@ -144,7 +144,7 @@ fn forward_and_lease(
     if let Some(router) = &router {
         report.port = router.port();
     }
-    match lease_within_plan(license, report) {
+    match lease_within_portal_slots(license, report) {
         Ok((lease, report)) => Ok((router, lease, report)),
         Err(error) => {
             router.iter().for_each(RouterPort::close);
@@ -154,8 +154,8 @@ fn forward_and_lease(
 }
 
 /// The license lease, opened for `report`; the slots `report` asks for are lowered to what the
-/// license's plan allows, which must be a server's 2 at least.
-fn lease_within_plan(
+/// portal's lease allows, which must be a server's 2 at least.
+fn lease_within_portal_slots(
     license: &portal::Portal,
     mut report: portal::Report,
 ) -> Result<(portal::Lease, portal::Report)> {
@@ -163,13 +163,13 @@ fn lease_within_plan(
     if lease.max_players < report.max_players {
         if lease.max_players < 2 {
             bail!(
-                "the license's plan allows {} players; a server needs 2",
+                "the portal allows {} players; a server needs 2",
                 lease.max_players
             );
         }
         warn!(
             "portal",
-            "the license's plan allows {} player slots; server.cfg asked for {}",
+            "the portal allows {} player slots; server.cfg asked for {}",
             lease.max_players,
             report.max_players
         );

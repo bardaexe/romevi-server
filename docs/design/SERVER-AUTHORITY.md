@@ -482,7 +482,7 @@ through seats, deaths and wrecks (`GetEntityPopulationType` is 5 for them). A pl
 street car's wheel pulls the driver out and owns the car as one brought in. **Scaling**: the
 registry indexes who simulates what (a view no longer walks every entity for it); the cells
 reuse the registry's grid; `sv_maxclients` goes up to `PLAYER_CEILING` (128) with
-`MAX_PLAYERS` (8) the default, the license's plan still the limit; every server setting is a
+`MAX_PLAYERS` (8) the default, lowered only to what the portal's lease allows; every server setting is a
 server.cfg command checked at start and on the console (each declared by its owner, listed in
 `world::SETTINGS`). Measured
 (`app/tests/streets_load.rs`, headless games over loopback TCP, release build):

@@ -205,8 +205,11 @@ to set its name in the list, description, tags, country, extra details (such as 
 invite), logo and banner. `sv_hostname` only names the server for you: on the console, and on your server's page in the
 portal, where only you see it.
 
-The number of player slots is capped by your portal plan. If `sv_maxclients` asks for more
-than the plan allows, the plan wins.
+### What the portal allows
+
+Everything on the portal is free and the same for everyone: there are no plans to buy. An
+account can have **10 servers**, each with its own license key. Player slots are yours to set
+with `sv_maxclients`; the portal does not lower them.
 
 ## 7. Stop the server
 

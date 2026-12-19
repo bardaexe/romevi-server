@@ -48,7 +48,7 @@ pub(super) const TABLE: Table = Table {
                 "slots",
                 ParamKind::Integer,
                 true,
-                "2 to 128; the license's plan may allow fewer",
+                "2 to 128; the portal's lease may lower it",
             )],
             when: When::Live,
             runs: Runs::Here,
@@ -121,9 +121,7 @@ pub(super) fn slots(shared: &Hub, value: Option<&str>) {
             info!("setting", "player slots are {n} now");
             done(&format!("{n} slots; players already on stay"));
         }
-        _ => fail(&format!(
-            "slots are {MIN_SLOTS} to {limit} (what the license's plan allows)"
-        )),
+        _ => fail(&format!("slots are {MIN_SLOTS} to {limit}")),
     }
 }
 

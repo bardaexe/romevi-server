@@ -210,7 +210,7 @@ sv_hostname [name...]
 # help sv_maxclients
 sv_maxclients [slots]
   Player slots, or change them
-  slots         2 to 128; the license's plan may allow fewer
+  slots         2 to 128; the portal's lease may lower it
 
 # help set
 set [variable] [value...]

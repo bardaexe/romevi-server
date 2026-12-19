@@ -346,9 +346,9 @@ exact; those marked (docs) are quoted in the owner's docs.
    `romevi_session::MODE`, `version` = `romevi_session::VERSION`, `port` = the listen port,
    `max_players` = capacity, `key` = the server key's fingerprint as text. `portal::open_lease
    (&license, &report)`, context `opening the license lease`.
-8. **The plan's slot cap.** If `lease.max_players < capacity`: if `lease.max_players < 2`, error
-   `the license's plan allows <n> players; a server needs 2`; otherwise warn on topic `portal`
-   `the license's plan allows <n> player slots; server.cfg asked for <capacity>` and lower
+8. **The lease's slot cap.** If `lease.max_players < capacity`: if `lease.max_players < 2`, error
+   `the portal allows <n> players; a server needs 2`; otherwise warn on topic `portal`
+   `the portal allows <n> player slots; server.cfg asked for <capacity>` and lower
    `capacity` to `lease.max_players`. The report used from here on carries the final capacity.
 9. **Assets.** `portal::load_assets(&license)`, context `loading portal assets`.
 10. **Bind.** `Server::bind_accounts_as(ServerOptions { listen, capacity, key: String::new() },

@@ -47,8 +47,7 @@ Only one process at a time can open an account database. To run several servers,
 own folder (its own `server.cfg`, `resources` and `db`) and its own endpoint. Each signs
 players in through the portal, and a player's profile id is the same on all of them.
 
-`sv_maxclients` sets the player limit (2 to 128 in this build, 8 when not set; the
-license's plan may allow fewer). What more players cost is measured under
+`sv_maxclients` sets the player limit (2 to 128 in this build, 8 when not set). What more players cost is measured under
 [Shared streets](#shared-streets); every setting is listed under [Settings](#settings).
 
 ## What the server does and what resources do
@@ -805,7 +804,7 @@ same key waits up to 90 seconds for the lease to end; a server whose lease is ta
 over stops.
 While licensed and listed, the server appears in the launcher's server list at
 the address it connects from, on the `endpoint_add_udp` port, once the portal has reached it
-there with its server key (below). Player slots are capped by the owner's plan.
+there with its server key (below). Player slots are the server's `sv_maxclients`.
 
 **The server key.** At its first start the server makes an Ed25519 key and keeps it in
 `db/profiles.redb`; its fingerprint (64 hex) is the server key. The server reports it to the
@@ -844,7 +843,7 @@ no other files. The console takes the same commands while the server runs, where
 | Command | What it sets | Console |
 | --- | --- | --- |
 | `sv_hostname "name"` | The server's name, up to 64 characters | yes |
-| `sv_maxclients n` | Player slots, 2 to 128 (8 when not set); the license's plan may allow fewer | yes |
+| `sv_maxclients n` | Player slots, 2 to 128 (8 when not set) | yes |
 | `endpoint_add_udp "ip:port"` | Where the server listens, on UDP (127.0.0.1:46060 when not set); `endpoint_add_tcp` is its old name | restart |
 | `ensure name`, `start name` | Resources to start, in order | yes |
 | `exec file.cfg` | Another file in server.cfg's folder, line by line | yes |

@@ -213,7 +213,7 @@ set assets_download_kib_player 8192
 - A resource whose files would go over a limit does not start, and the console says which
   limit. A resource that streams the same game name as a running one, with other content, does
   not start either: rename one file.
-- Resources from the portal (below) cannot stream assets: they are kept in memory only.
+- Resources from the portal (below, for developers) cannot stream assets: they are kept in memory only.
 - The server keeps the files' hashes in `db/asset-hashes.json`, so a restart does not read every
   file again. Deleting it costs one read of each file at the next start.
 
@@ -259,8 +259,12 @@ lists the common ones.
 
 ## Resources from the portal
 
-On the portal you can upload resources as **assets** and assign them to your server (Assets,
-then the asset's page). When the server starts, it downloads each assigned asset, checks it
+Hosted assets are for ROME VI developers for now: only an account with the developer role sees
+them on the portal, and a server loads only the assets of a developer's account. Everyone else
+runs their resources from the `resources` folder, as above.
+
+On the portal a developer can upload resources as **assets** and assign them to their server
+(Assets, then the asset's page). When the server starts, it downloads each assigned asset, checks it
 against its SHA-256, and keeps it in memory only. An asset is a resource like any other, with
 its own `manifest.lua`. Start one by its asset name:
 
