@@ -725,6 +725,18 @@ summary = "Other players' names over their heads in every player's game: the fou
 example = "off"
 
 [[setting]]
+name = "rentals"
+summary = "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them."
+description = "The game's story holds the rentals and free roam never releases them, so on (the default) each game releases them as it releases the other places. Off, each game holds them itself as well. Whether a held rental only loses its icon or also cannot be used needs checking in the game."
+example = "off"
+
+[[setting]]
+name = "trunk_loot"
+summary = "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy."
+description = "Each game empties every car it has, a few at a time, and keeps doing so as new cars appear. A trunk still opens and its prompt still shows. Emptying a car is for good: turned on again, the cars already emptied stay empty, and cars the game makes afterwards are stocked as usual."
+example = "off"
+
+[[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
 description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."

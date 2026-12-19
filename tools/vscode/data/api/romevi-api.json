@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 58,
     "commands": 37,
-    "convars": 85,
+    "convars": 87,
     "globals": 2,
     "manifest": 12,
     "members": 586,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 18,
-    "settings": 115,
+    "settings": 117,
     "shapes": 52
   },
   "classes": [
@@ -13901,7 +13901,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
           "params": [
             {
               "name": "name",
@@ -26782,6 +26782,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/rentals",
+      "name": "rentals",
+      "summary": "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them.",
+      "description": "The game's story holds the rentals and free roam never releases them, so on (the default) each game releases them as it releases the other places. Off, each game holds them itself as well. Whether a held rental only loses its icon or also cannot be used needs checking in the game.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set rentals \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/require_launcher",
       "name": "require_launcher",
       "summary": "No longer a setting: the server stops at start if server.cfg has it.",
@@ -27338,6 +27355,23 @@
       "convar": true,
       "status": "active",
       "example": "set telemetry \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/trunk_loot",
+      "name": "trunk_loot",
+      "summary": "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy.",
+      "description": "Each game empties every car it has, a few at a time, and keeps doing so as new cars appear. A trunk still opens and its prompt still shows. Emptying a car is for good: turned on again, the cars already emptied stay empty, and cars the game makes afterwards are stocked as usual.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set trunk_loot \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -28029,6 +28063,14 @@
       "setting": "ref:setting/real_estate"
     },
     {
+      "id": "ref:convar/rentals",
+      "name": "rentals",
+      "summary": "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/rentals"
+    },
+    {
       "id": "ref:convar/resource_entity_limit",
       "name": "resource_entity_limit",
       "summary": "How many vehicles, peds and objects one resource may have at once.",
@@ -28155,6 +28197,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/telemetry"
+    },
+    {
+      "id": "ref:convar/trunk_loot",
+      "name": "trunk_loot",
+      "summary": "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/trunk_loot"
     },
     {
       "id": "ref:convar/vehicle_abandon_seconds",
