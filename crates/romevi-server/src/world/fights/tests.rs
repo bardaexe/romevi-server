@@ -330,7 +330,7 @@ fn hits_are_judged_where_the_target_was_when_the_shooter_saw_it() {
 }
 
 #[test]
-fn resources_set_damage_teams_and_safe_zones() {
+fn resources_set_damage_and_teams() {
     use romevi_script::FightRule;
     let near = standing_at(&[(0, [0.0; 3])]);
     let far = standing_at(&[(0, [5.0, 0.0, 0.0])]);
@@ -378,38 +378,11 @@ fn resources_set_damage_teams_and_safe_zones() {
         },
     );
     assert_eq!(judge(&hit, 0, 200, &shooter, &target, &rules), Ok(25.0));
-    // No one is hurt in a safe zone, nor from one.
-    rules.change(
-        "test",
-        FightRule::SafeZone {
-            name: "spawn".into(),
-            center: [5.0, 1.0, 100.0],
-            radius: Some(2.0),
-        },
-    );
-    assert_eq!(
-        judge(&hit, 0, 200, &shooter, &target, &rules),
-        Err(Refusal::SafeZone)
-    );
-    rules.change(
-        "test",
-        FightRule::SafeZone {
-            name: "spawn".into(),
-            center: [0.0; 3],
-            radius: None,
-        },
-    );
-    assert_eq!(judge(&hit, 0, 200, &shooter, &target, &rules), Ok(25.0));
 }
 
 #[test]
 fn a_resource_s_fight_rules_go_when_it_stops() {
     use romevi_script::FightRule;
-    let zone = |name: &str, radius| FightRule::SafeZone {
-        name: name.into(),
-        center: [0.0; 3],
-        radius,
-    };
     let mut rules = Rules::default();
     rules.change(
         "arena",
@@ -426,10 +399,6 @@ fn a_resource_s_fight_rules_go_when_it_stops() {
             team: Some("blue".into()),
         },
     );
-    rules.change("arena", zone("spawn", Some(10.0)));
-    rules.change("arena", zone("gone", Some(10.0)));
-    rules.change("arena", zone("gone", None));
-    rules.change("lobby", zone("lobby", Some(10.0)));
     // The other resource's team for player 1 is now its own.
     rules.change(
         "lobby",
@@ -445,7 +414,6 @@ fn a_resource_s_fight_rules_go_when_it_stops() {
         rules.teams.get(&PlayerId::new(1)).map(String::as_str),
         Some("red")
     );
-    assert_eq!(rules.zones.keys().collect::<Vec<_>>(), ["lobby"]);
     rules.stopped("lobby");
     assert_eq!(rules, Rules::default());
 }

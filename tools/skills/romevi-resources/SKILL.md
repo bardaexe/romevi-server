@@ -100,7 +100,7 @@ If the MCP is not connected, ask the user to add it
 - `Door` (class): a door of the map the server keeps locked or unlocked for everyone. `Door.Add(name, model, position)`, `Door.Get(name)`, `Door.All()`; `door.Name`; `IsLocked`, `SetLocked`, `Remove`.
 - `Entity` (class): what vehicles, peds, objects and pickups have in common. `Entity.Get(id)`, `Entity.All()`; `.Id`, `.Kind`, `.Model`; `Exists`, `Delete`, `GetPosition`, `SetPosition`, `GetHeading`, `SetHeading`, `GetVelocity`, `SetVelocity`, `GetSpeed`, `GetBucket`, `SetBucket`, `GetCreator`, `GetSimulator`, `IsFromStreets`, `SetLifetime`; hooks `Entity.OnCreated`, `Entity.OnRemoved`, `Entity.OnSimulatorChanged`.
 - `Event` (group): a resource's own events, between resources on the server. `Event.On(name, fn)`, `Event.Emit(name, ...)`.
-- `Fight` (group): the rules of fights. `SetWeaponDamage`, `SetFriendlyFire`, `AddSafeZone`, `RemoveSafeZone`.
+- `Fight` (group): the rules of fights. `SetWeaponDamage`, `SetFriendlyFire`.
 - `Handler` (class, no global): what registering a hook, an event handler or a page callback returns. `handler:Remove()`.
 - `Hash` (group, also in a game): the game's numbers for names. `Hash.Of(name)`, `Hash.Model(name)`.
 - `Http` (group): requests from the server to the web, each a promise of one response table. `Http.Get`, `Http.Post`, `Http.Request`.

@@ -47,7 +47,7 @@ show a copy.
 
 The server keeps a ped's health. A player's hit on a ped, and a ped's hit on a player or another
 ped, are judged as hits between players are (see [Fights and damage](fights.md)): the weapon
-table's points, scaled to the ped's maximum. Safe zones and friendly fire apply. The ped's own
+table's points, scaled to the ped's maximum. Friendly fire applies. The ped's own
 game decides how it fights (aim, cover, when to shoot); the server decides what its hits do.
 
 | Method | Returns | Meaning |

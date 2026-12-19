@@ -39,21 +39,3 @@ Player.OnSpawned(function(player)
     player:SetTeam('blue')
 end)
 '''
-
-[["ref:function/Fight.AddSafeZone"]]
-title = "Make a safe zone where nobody is hurt"
-lua = '''
-Resource.OnStarted(function(name)
-    Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
-    print('Safe zone added')
-end)
-'''
-
-[["ref:function/Fight.RemoveSafeZone"]]
-title = "Remove the safe zone with a command"
-lua = '''
-Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
-Command.Register('unsafe', function()
-    print('Removed:', Fight.RemoveSafeZone('spawn'))
-end)
-'''

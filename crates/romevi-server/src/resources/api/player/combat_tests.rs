@@ -107,15 +107,11 @@ fn fight_rules_and_teams_reach_the_referee() {
             assert(Fight.SetWeaponDamage('WEAPONSPEC_TEST', 40))
             assert(Fight.SetWeaponDamage(0x63701876))
             assert(Fight.SetFriendlyFire(false))
-            assert(Fight.AddSafeZone('spawn', Vector3(1, 2, 3), 25))
-            assert(Fight.RemoveSafeZone('spawn') and not Fight.RemoveSafeZone('spawn'))
             local two = Player.Get(2)
             assert(two:SetTeam('blue') and two:GetTeam() == 'blue')
             assert(Player.Get(3):GetTeam() == nil)
             for _, call in ipairs({
                 function() Fight.SetWeaponDamage(1, 5000) end,
-                function() Fight.AddSafeZone('bad', Vector3(0, 0, 0), -1) end,
-                function() Fight.AddSafeZone('', Vector3(0, 0, 0), 1) end,
                 function() Fight.SetFriendlyFire('no') end,
                 function() two:SetTeam(('x'):rep(65)) end,
             }) do
@@ -152,22 +148,6 @@ fn fight_rules_and_teams_reach_the_referee() {
                 damage: None
             },
             FightRule::FriendlyFire { enabled: false },
-            FightRule::SafeZone {
-                name: "spawn".into(),
-                center: [1.0, 2.0, 3.0],
-                radius: Some(25.0)
-            },
-            // Removing a zone this resource did not add (or no longer has) is still sent.
-            FightRule::SafeZone {
-                name: "spawn".into(),
-                center: [0.0; 3],
-                radius: None
-            },
-            FightRule::SafeZone {
-                name: "spawn".into(),
-                center: [0.0; 3],
-                radius: None
-            },
             FightRule::Team {
                 player: 2,
                 team: Some("blue".into())

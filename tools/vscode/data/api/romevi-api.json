@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 583,
+    "members": 581,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -143,7 +143,7 @@
           "see": [],
           "examples": [
             {
-              "title": "A round safe zone around a hospital door",
+              "title": "A round area around a hospital door that heals",
               "lua": "local hospital = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 25.0)\n\nArea.OnEntered(function(area, player)\n    if area == hospital then\n        player:SetHealth(200)\n    end\nend)\n"
             }
           ],
@@ -4264,90 +4264,6 @@
             {
               "title": "Forbid players of the same team to hurt each other",
               "lua": "Fight.SetFriendlyFire(false)\nPlayer.OnSpawned(function(player)\n    player:SetTeam('blue')\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
-        },
-        {
-          "id": "ref:function/Fight.AddSafeZone",
-          "name": "AddSafeZone",
-          "sides": [
-            "server"
-          ],
-          "summary": "A place where nobody is hurt.",
-          "description": "A circle on the ground around the position, at any height. The same name again moves it.",
-          "params": [
-            {
-              "name": "name",
-              "type": "string",
-              "optional": false,
-              "variadic": false,
-              "doc": "1 to 64 bytes."
-            },
-            {
-              "name": "position",
-              "type": "Vector3|Vector4|table",
-              "optional": false,
-              "variadic": false,
-              "doc": "Its centre, on the map."
-            },
-            {
-              "name": "radius",
-              "type": "number",
-              "optional": false,
-              "variadic": false,
-              "doc": "In metres, up to 10000."
-            }
-          ],
-          "returns": [
-            {
-              "type": "boolean",
-              "doc": ""
-            }
-          ],
-          "reasons": [],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Make a safe zone where nobody is hurt",
-              "lua": "Resource.OnStarted(function(name)\n    Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)\n    print('Safe zone added')\nend)\n"
-            }
-          ],
-          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
-        },
-        {
-          "id": "ref:function/Fight.RemoveSafeZone",
-          "name": "RemoveSafeZone",
-          "sides": [
-            "server"
-          ],
-          "summary": "Removes a safe zone this resource added.",
-          "description": "",
-          "params": [
-            {
-              "name": "name",
-              "type": "string",
-              "optional": false,
-              "variadic": false,
-              "doc": ""
-            }
-          ],
-          "returns": [
-            {
-              "type": "boolean",
-              "doc": "False when this resource had no zone of this name."
-            }
-          ],
-          "reasons": [],
-          "waits": false,
-          "since": null,
-          "see": [],
-          "examples": [
-            {
-              "title": "Remove the safe zone with a command",
-              "lua": "Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)\nCommand.Register('unsafe', function()\n    print('Removed:', Fight.RemoveSafeZone('spawn'))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/fight.api.toml"

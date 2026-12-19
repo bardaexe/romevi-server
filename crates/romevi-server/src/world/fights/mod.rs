@@ -17,7 +17,7 @@
 //!   leaves near the shooter, a blow lands within reach, and a game does not shoot faster than
 //!   any weapon can (`ERROR rate` past [`MAX_SHOTS_PER_SECOND`]).
 //! - **Damage** comes from the server's weapon table ([`weapons`]), then the resources' rules
-//!   ([`Rules`]: weapon damage, friendly fire between teams, safe zones). The server lowers the
+//!   ([`Rules`]: weapon damage, friendly fire between teams, defined weapons). The server lowers the
 //!   health it keeps and orders every game concerned to show it; at zero the player is dead.
 //! - **Coming back** is `player:Spawn` only ([`Standing::respawn`]).
 //!

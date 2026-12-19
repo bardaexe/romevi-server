@@ -69,15 +69,12 @@ yet.
 | --- | --- |
 | [`Fight.SetWeaponDamage(weapon, damage?)`](ref:function/Fight.SetWeaponDamage) | A weapon's damage per hit, 0 to 1000 points of a 100-point bar. nil goes back to the table above. |
 | [`Fight.SetFriendlyFire(enabled)`](ref:function/Fight.SetFriendlyFire) | Whether players of the same team hurt each other. On until a resource turns it off. |
-| [`Fight.AddSafeZone(name, position, radius)`](ref:function/Fight.AddSafeZone) | A circle on the ground around the position, at any height, where no one is hurt by a player and no one hurts one. A name of 1 to 64 bytes; a radius up to 10000 m. The same name again moves it. |
-| [`Fight.RemoveSafeZone(name)`](ref:function/Fight.RemoveSafeZone) | Removes a safe zone this resource added; `false` when it had none of that name. |
 
 A player's team is set on the player: [`player:SetTeam(team)`](ref:method/Player:SetTeam), a name,
 or nil for none ([`player:GetTeam()`](ref:method/Player:GetTeam) reads it).
 
 ```lua
 Fight.SetFriendlyFire(false)
-Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 15.0)
 Fight.SetWeaponDamage('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 40)
 
 Player.OnJoining(function(player)
@@ -86,7 +83,7 @@ end)
 ```
 
 A rule belongs to the resource that set it last, and goes back to the default when that resource
-stops: the weapon's damage to the table, friendly fire on, its teams and safe zones removed.
+stops: the weapon's damage to the table, friendly fire on, its teams removed.
 
 A player's health can also be set directly with [`player:SetHealth(health)`](ref:method/Player:SetHealth)
 (see [Players](players.md#health)).
@@ -282,5 +279,5 @@ The engine hooks and the server's hit judgement are built, and **not tried in th
 ## A complete example
 
 The `arena` example resource that comes with the server is a team deathmatch on these rules: two
-teams, a safe zone at each spawn, friendly fire off, a stronger revolver, and respawns five
+teams, a spawn where nothing explodes or burns, friendly fire off, a stronger revolver, and respawns five
 seconds after a death.

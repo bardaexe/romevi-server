@@ -22,20 +22,3 @@ summary = "Whether players of the same team (`player:SetTeam`) can hurt each oth
 description = "On until a resource turns it off."
 params = [{ name = "enabled", type = "boolean" }]
 returns = [{ type = "boolean" }]
-
-[[class.function]]
-name = "AddSafeZone"
-summary = "A place where nobody is hurt."
-description = "A circle on the ground around the position, at any height. The same name again moves it."
-params = [
-  { name = "name", type = "string", doc = "1 to 64 bytes." },
-  { name = "position", type = "Vector3|Vector4|table", doc = "Its centre, on the map." },
-  { name = "radius", type = "number", doc = "In metres, up to 10000." },
-]
-returns = [{ type = "boolean" }]
-
-[[class.function]]
-name = "RemoveSafeZone"
-summary = "Removes a safe zone this resource added."
-params = [{ name = "name", type = "string" }]
-returns = [{ type = "boolean", doc = "False when this resource had no zone of this name." }]

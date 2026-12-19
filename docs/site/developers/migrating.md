@@ -8,7 +8,8 @@ section: Moving over
 
 # Moving to protocol 20
 
-This build of ROME VI speaks protocol 20. **Your Lua and your manifests do not change.**
+This build of ROME VI speaks protocol 20. **Your manifests do not change, and your Lua changes
+only if it uses safe zones** (see [Safe zones are gone](#safe-zones-are-gone)).
 
 ## What protocol 20 adds
 
@@ -65,9 +66,18 @@ that tools read.
 both. [`server.cfg`](../owners/server-cfg.md) files load as before, and lines that are gone keep
 their notes.
 
-## Your Lua and manifests do not change
+## Safe zones are gone
 
-Classes, groups, methods, hooks and what their handlers get are as they were. So are the
+`Fight.AddSafeZone` and `Fight.RemoveSafeZone` were removed: the server no longer keeps areas
+where nobody is hurt. A resource that still calls them stops with an error at that line
+(`attempt to call a nil value`). Take the calls out. To keep players from being hurt in a place,
+refuse the hit in a damage handler; to stop explosions, projectiles and fire there, use
+[`World.AddNoBlastZone`](ref:function/World.AddNoBlastZone), which stays.
+
+## Your Lua and manifests do not change otherwise
+
+Apart from safe zones, classes, groups, methods, hooks and what their handlers get are as they
+were. So are the
 manifest's keys, pages, in-game functions and natives. A resource written for the build before
 this one starts on this one as it is.
 

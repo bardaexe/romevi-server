@@ -511,7 +511,7 @@ function Area.Is(value) end
 
 ---A new round area: everything within `radius` metres of `center`.
 ---
----**A round safe zone around a hospital door**
+---**A round area around a hospital door that heals**
 ---```lua
 ---local hospital = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 25.0)
 ---
@@ -2228,36 +2228,6 @@ function Fight.SetWeaponDamage(weapon, damage) end
 ---@param enabled boolean
 ---@return boolean
 function Fight.SetFriendlyFire(enabled) end
-
----A place where nobody is hurt.
----
----A circle on the ground around the position, at any height. The same name again moves it.
----
----**Make a safe zone where nobody is hurt**
----```lua
----Resource.OnStarted(function(name)
----    Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
----    print('Safe zone added')
----end)
----```
----@param name string 1 to 64 bytes.
----@param position Vector3|Vector4|table Its centre, on the map.
----@param radius number In metres, up to 10000.
----@return boolean
-function Fight.AddSafeZone(name, position, radius) end
-
----Removes a safe zone this resource added.
----
----**Remove the safe zone with a command**
----```lua
----Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
----Command.Register('unsafe', function()
----    print('Removed:', Fight.RemoveSafeZone('spawn'))
----end)
----```
----@param name string
----@return boolean # False when this resource had no zone of this name.
-function Fight.RemoveSafeZone(name) end
 
 ---What registering a hook or an event handler returns.
 ---

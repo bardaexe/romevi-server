@@ -28,8 +28,8 @@
 //! - **Shared vehicles.** A claim may name one; only the game that simulates it may, and an
 //!   explosion of one wrecks it (`romevi:vehicleDestroyed`). Its health is its game's.
 //! - **Rules** ([`Rules`]): explosion types, projectile weapons and fire allowed or not, each
-//!   type's damage and radius, and zones where none of them is taken. Phase 1's safe zones
-//!   protect the players in them from all of it, and friendly fire off spares teammates.
+//!   type's damage and radius, and zones where none of them is taken. Friendly fire off spares
+//!   teammates.
 //!
 //! Everything here is within one routing bucket (`world::buckets`): a claim's, its claimer's; a
 //! resource's explosion or fire, its owner's (bucket 0 without one). Only the games of that

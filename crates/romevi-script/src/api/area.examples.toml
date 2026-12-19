@@ -33,7 +33,7 @@ print(Area.Is('zone')) -- false
 '''
 
 [["ref:function/Area.CreateSphere"]]
-title = "A round safe zone around a hospital door"
+title = "A round area around a hospital door that heals"
 lua = '''
 local hospital = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 25.0)
 

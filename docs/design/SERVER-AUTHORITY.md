@@ -146,8 +146,8 @@ this build).
    For this the server keeps a short history of positions, and numbers its updates so a
    report can say which one the game was showing.
 3. The server takes the damage from its **weapon table** (a default for every weapon), then
-   applies the resources' rules: **weapon damage, friendly fire and safe zones** can be set by
-   resources. The game never names an amount.
+   applies the resources' rules: **weapon damage and friendly fire** can be set by resources
+   (safe zones were part of phase 1 and were later removed). The game never names an amount.
 4. The server lowers the health it holds and orders the victim's game to apply it. At zero it
    declares the death, orders it, and tells resources who killed whom with what.
 5. Coming back is `SpawnPlayer` only, which already needs the game's one-time token.

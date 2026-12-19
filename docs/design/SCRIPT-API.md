@@ -388,7 +388,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 
 | Today | Where | New home | Note |
 | --- | --- | --- | --- |
-| `AddSafeZone` | S | `Fight.AddSafeZone(name, position, radius)` |  |
+| `AddSafeZone` | S | Removed (no safe zones) |  |
 | `DespawnPlayer` | S | `player:Despawn()` |  |
 | `DropPlayer` | S | `player:Kick(reason)` |  |
 | `ExecuteCommand` | S | `Command.Run(line)`, `player:RunCommand(line)` | As the resource, or as a player. |
@@ -407,7 +407,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `IsPlayerDead` | S | `player:IsDead()` | `false` before the game reported. |
 | `IsPrincipalAceAllowed` | S | `Permission.IsAllowed(principal, object)` |  |
 | `RegisterCommand` | S | `Command.Register(name, handler, options?)` | `restricted` moves into `options`; the handler gets a `Player` or nil. |
-| `RemoveSafeZone` | S | `Fight.RemoveSafeZone(name)` |  |
+| `RemoveSafeZone` | S | Removed (no safe zones) |  |
 | `SetEntityCoords` | S | `entity:SetPosition(position)`, `player:SetPosition(position)` |  |
 | `SetFriendlyFire` | S | `Fight.SetFriendlyFire(enabled)` |  |
 | `SetPlayerTeam` | S | `player:SetTeam(team?)` |  |
@@ -1081,8 +1081,6 @@ The rules of fights: the server decides what every hit does.
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
-| `Fight.AddSafeZone(name, position, radius)` | `boolean` | A sphere where nobody is hurt. Name of 1 to 64 bytes, radius up to 10000 m. The same name again moves it. |
-| `Fight.RemoveSafeZone(name)` | `boolean` | Removes it; false when there was none. |
 
 ### 3.11 `World`
 
@@ -2236,7 +2234,7 @@ state, team and kit:
   way to take one weapon, as for peds.
 - `player:SetHealth` answers `'not-spawned'` before the game confirmed a spawn, `'dead'` for a
   dead player and `'gone'` when the server's world does not know the player.
-- `Fight.RemoveSafeZone` and `World.RemoveNoBlastZone` return whether this resource added that
+- `World.RemoveNoBlastZone` returns whether this resource added that
   zone with the new call; the removal is sent either way, so a zone added with the old global
   goes too.
 - `Server.GetSetting` gives the shared world's settings as the server uses them (`server.cfg`,
@@ -2705,7 +2703,7 @@ reference.
 | `vehicles.md` | Rewritten | `Vehicle` and the `Entity` methods: creating, seats, locking, lifetime, the hooks. |
 | `peds-and-objects.md` | Rewritten | `Ped`, its orders and groups; `Object`, `Pickup`, `Door`. |
 | `streets.md` | Rewritten | `Streets`, proposals, lockdown per bucket. |
-| `fights.md` | Rewritten | `Fight`: damage, teams, safe zones; `Player.OnDamaged`, `Player.OnDied`. |
+| `fights.md` | Rewritten | `Fight`: damage, teams; `Player.OnDamaged`, `Player.OnDied`. |
 | `explosions-and-fire.md` | Rewritten | `World`: explosions, projectiles, fire, no-blast zones. |
 | `routing-buckets.md` | Rewritten | `Bucket`: separate worlds, their weather and time, closing. |
 | `security.md` | Rewritten | What the sandbox allows, why the server decides, what never to trust from a page or a report. |

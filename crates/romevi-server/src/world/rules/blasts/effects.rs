@@ -134,14 +134,13 @@ impl<L: Sight> World<L> {
             .collect()
     }
 
-    /// Whether the resources' fight rules keep `victim`, at `place`, from `attacker`'s blast: a
-    /// safe zone, or a teammate without friendly fire.
-    fn blast_spared(&self, place: [f32; 3], victim: PlayerId, attacker: Option<PlayerId>) -> bool {
+    /// Whether the resources' fight rules keep `victim` from `attacker`'s blast: a teammate
+    /// without friendly fire.
+    fn blast_spared(&self, victim: PlayerId, attacker: Option<PlayerId>) -> bool {
         let rules = &self.fight_rules;
-        rules.safe(place)
-            || attacker.is_some_and(|attacker| {
-                attacker != victim && !rules.friendly_fire && rules.teammates(attacker, victim)
-            })
+        attacker.is_some_and(|attacker| {
+            attacker != victim && !rules.friendly_fire && rules.teammates(attacker, victim)
+        })
     }
 
     /// Take `points` (of a 100-point bar) from `victim` for an explosion or fire, under the
@@ -155,10 +154,10 @@ impl<L: Sight> World<L> {
         cause: Cause,
         (now, requires_spawn): (Instant, bool),
     ) {
-        let Some(place) = self.blast_place(victim, requires_spawn) else {
+        if self.blast_place(victim, requires_spawn).is_none() {
             return;
-        };
-        if self.blast_spared(place, victim, attacker) {
+        }
+        if self.blast_spared(victim, attacker) {
             return;
         }
         let Some(seat) = self.seats.get_mut(&victim) else {

@@ -16,11 +16,11 @@ fn a_resource_s_rules_carry_its_name_and_a_stopping_one_s_are_not_taken() {
         "arena",
         "script 'server.lua'",
         "
-        Fight.AddSafeZone('spawn', Vector3(1.0, 2.0, 3.0), 25.0)
+        Fight.SetFriendlyFire(false)
         World.SetFireAllowed(false)
         Resource.OnStopping(function(name)
             if name == Resource.Name then
-                Fight.AddSafeZone('late', Vector3(1.0, 2.0, 3.0), 25.0)
+                Fight.SetFriendlyFire(false)
                 World.SetFireAllowed(false)
                 World.CreateExplosion(Vector3(1.0, 2.0, 3.0), 2, { scale = 1.0 })
             end
@@ -70,9 +70,6 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
             Fight.SetWeaponDamage(0x63701876, nil)
             Fight.SetFriendlyFire(false)
             Player.Get(1):SetTeam('blue')
-            Fight.AddSafeZone('spawn', Vector3(1.0, 2.0, 3.0), 25.0)
-            Fight.RemoveSafeZone('old')
-            assert(not pcall(Fight.AddSafeZone, 'bad', Vector3(0, 0, 0), -1))
             assert(not pcall(Fight.SetWeaponDamage, 1, 5000))
         end)
         Player.OnDamaged(function(player, hit)
@@ -109,16 +106,6 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
             FightRule::Team {
                 player: 1,
                 team: Some("blue".into())
-            },
-            FightRule::SafeZone {
-                name: "spawn".into(),
-                center: [1.0, 2.0, 3.0],
-                radius: Some(25.0)
-            },
-            FightRule::SafeZone {
-                name: "old".into(),
-                center: [0.0; 3],
-                radius: None
             },
         ]
     );
@@ -380,13 +367,6 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
         .collect();
     use romevi_script::FightRule;
     assert!(rules.contains(&&FightRule::FriendlyFire { enabled: false }));
-    assert_eq!(
-        rules
-            .iter()
-            .filter(|rule| matches!(rule, FightRule::SafeZone { .. }))
-            .count(),
-        2
-    );
     // One on each team.
     let teams: Vec<_> = rules
         .iter()
