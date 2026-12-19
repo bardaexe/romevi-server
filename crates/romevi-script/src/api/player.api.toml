@@ -87,6 +87,15 @@ than a few seconds old. Reading it sends nothing, so a script may read it as oft
 returns = [{ type = "integer?", doc = "Nil once they left, and while their game is reconnecting." }]
 
 [[class.method]]
+name = "GetTimeOnline"
+summary = "How long they have been on the server, in whole seconds."
+description = """
+Counted from when their game joined. A game that takes its seat back after a dropped connection
+keeps its time. Reading it sends nothing.
+"""
+returns = [{ type = "integer?", doc = "Nil once they left, and while their game is reconnecting." }]
+
+[[class.method]]
 name = "IsAdmin"
 summary = "Whether they are in `group.admin`."
 returns = [{ type = "boolean" }]
@@ -139,6 +148,24 @@ returns = [{ type = "boolean" }]
 name = "GetPosition"
 summary = "Where they are."
 returns = [{ type = "Vector3?", doc = "Nil before their game reported, and once they left." }]
+
+[[class.method]]
+name = "GetHeading"
+summary = "Which way they face, in degrees."
+description = "As their game last reported it and the server accepted it: at least 0 and less than 360."
+returns = [{ type = "number?", doc = "Nil before their game reported, and once they left." }]
+
+[[class.method]]
+name = "GetVelocity"
+summary = "How they move, in metres per second."
+description = "Their vehicle's velocity while they ride one. As their game last reported it and the server accepted it."
+returns = [{ type = "Vector3?", doc = "Nil before their game reported, and once they left." }]
+
+[[class.method]]
+name = "GetSpeed"
+summary = "How fast they move, in metres per second."
+description = "The length of `player:GetVelocity()`: their vehicle's speed while they ride one."
+returns = [{ type = "number?", doc = "Nil before their game reported, and once they left." }]
 
 [[class.method]]
 name = "SetPosition"

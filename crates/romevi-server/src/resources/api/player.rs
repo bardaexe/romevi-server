@@ -55,6 +55,7 @@ mod interiors_tests;
 #[cfg(test)]
 mod look_tests;
 mod money;
+mod motion;
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
 mod combat_tests;
@@ -266,6 +267,7 @@ fn primitives(
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
+    motion::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;

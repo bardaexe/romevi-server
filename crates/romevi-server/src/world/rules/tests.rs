@@ -364,6 +364,71 @@ fn seats_a_seat_left_is_kept_for_the_grace_and_then_freed() {
 }
 
 #[test]
+fn seats_a_player_s_heading_and_velocity_come_from_their_last_pose() {
+    use romevi_session::{Action, DRIVER, Ride};
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let one = PlayerId::new(1);
+    let walking = Action {
+        velocity: [1.0, 2.0, 0.0],
+        ..Action::default()
+    };
+    let mut posed = |heading: f32, ride: Option<Ride>| {
+        let pose = Transform::new([0.0; 3], heading).unwrap();
+        let pose = pose.with_action(walking).unwrap().with_ride(ride).unwrap();
+        world.players.get_mut(&one).unwrap().motion = Some(Motion {
+            sequence: 2,
+            transform: Some(pose),
+        });
+        world.heading_and_velocity(one).unwrap()
+    };
+    let (west, on_foot) = posed(-FRAC_PI_2, None);
+    assert!((west - 270.0).abs() < 1e-3, "{west}");
+    assert_eq!(on_foot, [1.0, 2.0, 0.0]);
+    let ride = Ride {
+        model: MODEL,
+        seat: DRIVER,
+        position: [0.0; 3],
+        rotation: [0.0; 3],
+        velocity: [0.0, 9.0, 0.0],
+    };
+    let (south, riding) = posed(PI, Some(ride));
+    assert!((south - 180.0).abs() < 1e-3, "{south}");
+    assert_eq!(riding, [0.0, 9.0, 0.0], "a rider moves as their vehicle");
+    assert_eq!(
+        posed(-1e-9, None).0,
+        0.0,
+        "a hair below 0 is 0, not a whole turn"
+    );
+    world.players.get_mut(&one).unwrap().motion = None;
+    assert_eq!(world.heading_and_velocity(one), None);
+    assert_eq!(world.heading_and_velocity(PlayerId::new(2)), None);
+}
+
+#[test]
+fn seats_time_online_counts_from_the_join_and_survives_taking_the_seat_back() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let one = PlayerId::new(1);
+    let later = now + Duration::from_secs(90);
+    assert_eq!(world.time_online(one, later), Some(Duration::from_secs(90)));
+    world.seats.get_mut(&one).unwrap().restart((), 7, later);
+    let after = later + Duration::from_secs(10);
+    assert_eq!(
+        world.time_online(one, after),
+        Some(Duration::from_secs(100))
+    );
+    world.seats.get_mut(&one).unwrap().left = Some(after);
+    assert_eq!(
+        world.time_online(one, after),
+        None,
+        "no connection holds it"
+    );
+    assert_eq!(world.time_online(PlayerId::new(2), after), None);
+}
+
+#[test]
 fn sync_of_an_old_world_keeps_nothing_and_a_stranger_s_is_refused() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);

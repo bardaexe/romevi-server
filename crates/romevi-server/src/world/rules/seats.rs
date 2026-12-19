@@ -5,7 +5,10 @@
 use crate::world::World;
 use crate::world::roster::{GRACE, Handover};
 use romevi_session::{FREE_ROAM_WITHIN, Motion, PlayerId};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// A full turn, in degrees: headings given to resources are at least 0 and less than this.
+const FULL_TURN: f32 = 360.0;
 
 impl<L> World<L> {
     /// A fresh connection number. Numbers wrap but skip 0, which means "no connection".
@@ -18,6 +21,24 @@ impl<L> World<L> {
     /// The player's last accepted transform.
     pub(crate) fn pose(&self, id: PlayerId) -> Option<romevi_session::Transform> {
         self.players.get(&id)?.motion?.transform
+    }
+
+    /// Which way player `id` faces, in degrees ([`compass`]), and their velocity in metres a
+    /// second (their vehicle's while they ride one), by their last accepted pose. None before
+    /// they have one.
+    pub(crate) fn heading_and_velocity(&self, id: PlayerId) -> Option<(f32, [f32; 3])> {
+        let pose = self.pose(id)?;
+        let velocity = pose
+            .ride()
+            .map_or(pose.action().velocity, |ride| ride.velocity);
+        Some((compass(pose.heading()), velocity))
+    }
+
+    /// How long player `id`'s game has held its seat at `now`, since it joined: a seat taken
+    /// back after a dropped connection keeps its time. None when no connection holds it.
+    pub(crate) fn time_online(&self, id: PlayerId, now: Instant) -> Option<Duration> {
+        let seat = self.seats.get(&id).filter(|seat| seat.left.is_none())?;
+        Some(now.saturating_duration_since(seat.joined))
     }
 
     /// A resource took `id` out of the world until their game confirms a spawn again: their
@@ -145,6 +166,14 @@ impl<L> World<L> {
             .get(&id)
             .map_or_else(|| format!("player {}", id.get()), |p| p.name.clone())
     }
+}
+
+/// A pose's heading (radians, within a turn either way) in degrees, at least 0 and less than
+/// [`FULL_TURN`].
+fn compass(radians: f32) -> f32 {
+    let degrees = radians.to_degrees().rem_euclid(FULL_TURN);
+    // A heading a hair below 0 rounds up to a whole turn.
+    if degrees >= FULL_TURN { 0.0 } else { degrees }
 }
 
 #[cfg(test)]

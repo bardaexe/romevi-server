@@ -143,6 +143,14 @@ Player:Method('GetPing', function(self)
     return P.playerPing(id)
 end)
 
+-- Whole seconds since their game joined (P.playerTimeOnline, which the server adds); a game that
+-- took its seat back after a dropped connection keeps its time.
+Player:Method('GetTimeOnline', function(self)
+    local id, found = now(self)
+    if not found or not P.playerTimeOnline then return nil end
+    return P.playerTimeOnline(id)
+end)
+
 Player:Method('IsAdmin', function(self)
     local _, found = now(self)
     return found ~= nil and found.admin == true
@@ -226,6 +234,31 @@ Player:Method('SetPosition', function(self, position)
     if not found then return false, 'gone' end
     if not spawned(id) then return false, 'not-spawned' end
     return out('player:SetPosition', P.teleportPlayer(id, position.x, position.y, position.z))
+end)
+
+-- Which way they face and how they move, by the pose the server last accepted from their game
+-- (P.playerMotion, which the server adds: heading in degrees, then velocity x, y, z in metres a
+-- second, their vehicle's while they ride one). Nil before they have a pose.
+local function motion(self)
+    local id, found = now(self)
+    if not found or not P.playerMotion then return nil end
+    return P.playerMotion(id)
+end
+
+Player:Method('GetHeading', function(self)
+    return (motion(self))
+end)
+
+Player:Method('GetVelocity', function(self)
+    local heading, x, y, z = motion(self)
+    if heading == nil then return nil end
+    return api.Vector(3, x, y, z)
+end)
+
+Player:Method('GetSpeed', function(self)
+    local heading, x, y, z = motion(self)
+    if heading == nil then return nil end
+    return math.sqrt(x * x + y * y + z * z)
 end)
 
 -- Routing buckets: the bucket files give api.Bucket(n) (a number's Bucket), api.AsBucket(where,
