@@ -904,7 +904,7 @@ function Nui.OnCallback(name, fn) end
 ---@field Name string This resource's name.
 Resource = {}
 
----The server's settings and its tick; in an in-game function, the way to and from the server.
+---The server's settings, codes nobody can guess and its tick; in an in-game function, the way to and from the server.
 ---
 ---In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
 ---carry values between the run in the player's game and its `Task` on the server.

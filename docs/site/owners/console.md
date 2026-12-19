@@ -78,7 +78,15 @@ Each takes a resource's name or a `[category]`. See [Resources](resources.md).
 | [`stop <resource>`](ref:command/stop) | Stop a resource, or every resource in a `[category]` |
 | [`restart <resource>`](ref:command/restart) | Stop a resource (or a `[category]`) and start it again from its files |
 | [`refresh`](ref:command/refresh) | Restart every resource from its files |
-| [`resources`](ref:command/resources) (`res`) | Every resource, running or not, and why one failed |
+| [`resources`](ref:command/resources) (`res`) | Every resource, running or not, why one failed, and each running one's script time |
+
+### Which resource costs what
+
+`resources` shows beside each running resource how long its scripts ran per second of real time
+over the last two seconds or more, as `scripts 1.2 ms/s`: its events, timers, threads and
+commands together. The server runs every resource's scripts on one thread, so these figures add
+up to how busy that thread is. A resource at hundreds of ms/s slows every other one down. A
+resource shows no figure in its first two seconds.
 
 Resources add their own commands with [`Command.Register`](ref:function/Command.Register).
 They show in `help` with the arguments and `--options` their resource describes, and

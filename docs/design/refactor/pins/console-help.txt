@@ -29,7 +29,7 @@ Permissions
   test_ace <principal> <object>       Whether a principal is allowed an object, and why
 
 Resources
-  resources                           Every resource, running or not
+  resources                           Every resource, running or not, with its script time
   start <resource>                    Start a resource, or every resource in a [category], from its files
   stop <resource>                     Stop a resource, or every resource in a [category]
   restart <resource>                  Stop a resource (or a [category]) and start it again from its files
@@ -172,7 +172,7 @@ test_ace <principal> <object>
 
 # help resources
 resources
-  Every resource, running or not
+  Every resource, running or not, with its script time
 
 # help start
 start <resource>

@@ -176,6 +176,14 @@ impl Runtime {
     pub fn names(&self) -> Vec<String> {
         self.resources.keys().cloned().collect()
     }
+
+    /// How long each running resource's scripts have run since it started, by name.
+    pub fn script_time(&self) -> BTreeMap<String, std::time::Duration> {
+        self.resources
+            .iter()
+            .map(|(name, resource)| (name.clone(), resource.vm.busy()))
+            .collect()
+    }
 }
 
 /// The resource's `require`, and the table of the scripts that ran: by path, what each returned

@@ -1,7 +1,7 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Server (3.13): its settings, and its tick.
+-- Server (3.13): its settings, codes nobody can guess, and its tick.
 local api, P = ...
 local type, tonumber, mathtype, tointeger = type, tonumber, math.type, math.tointeger
 
@@ -33,6 +33,18 @@ Server:Function('GetSetting', function(name, default)
         return default
     end
     return value
+end)
+
+-- The bytes of a token when none are asked for, and the most at once.
+local TOKEN_BYTES, MAX_TOKEN_BYTES = 16, 64
+
+Server:Function('RandomToken', function(bytes)
+    if bytes == nil then bytes = TOKEN_BYTES end
+    if mathtype(bytes) ~= 'integer' or bytes < 1 or bytes > MAX_TOKEN_BYTES then
+        api.Fail('Server.RandomToken: argument 1 (bytes) must be a whole number from 1 to %d', MAX_TOKEN_BYTES)
+    end
+    if not P.randomToken then api.Fail('Server.RandomToken: this host has no random source') end
+    return P.randomToken(bytes)
 end)
 
 Server:Hook('OnTick', { single = true })
