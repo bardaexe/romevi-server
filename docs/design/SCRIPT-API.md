@@ -23,6 +23,9 @@ Decided by the owner, and not open here:
    the one reference, or checked against it.
 7. Every example is very basic and stands alone.
 8. HTTP, promises, routing buckets and player profiles are in the new style, and documented.
+9. No method only runs a native in one player's game (2026-12-19): a script calls that native
+   itself through `player.Native`. A method is there because the server stores, decides, syncs
+   or re-applies something.
 
 ```lua
 Player.OnSpawned(function(player)

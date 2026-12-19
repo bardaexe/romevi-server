@@ -44,7 +44,10 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
 4. **The script API is ROME VI's own**: classes, groups and hooks (`docs/design/SCRIPT-API.md`),
    no compatibility layer for other platforms. Shipped text (code, comments, messages, docs)
    names no other multiplayer platform; only the porting guide (`docs/PORTING.md`,
-   `docs/site/developers/porting.md`) and the porting skill in `tools/skills/` do.
+   `docs/site/developers/porting.md`) and the porting skill in `tools/skills/` do. The API has no
+   method that only runs a native in one player's game: scripts call that native themselves
+   (`player.Native`); a method earns its place when the server stores, decides, syncs or
+   re-applies something.
 5. **Every server setting is a `server.cfg` command.** Reuse an existing name before adding one
    (`sv_maxclients`, `sv_hostname`, `set voice_radius`).
 6. **Don't touch the workflows, the release scripts or the license files** unless the owner asked
