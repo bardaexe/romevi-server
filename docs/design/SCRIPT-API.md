@@ -907,9 +907,10 @@ it.
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
-| `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty. **New.** |
+| `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty; a part a new list leaves out comes off. A name's `vehiclemod_` / `vehiclepreset_` prefix is dropped. **New.** |
 | `vehicle:GetParts()` | `{ preset, parts }?` | The parts a resource gave it. |
-| `vehicle:ClearParts()` | `boolean` | Forgets the parts; what was fitted stays. |
+| `vehicle:ClearParts()` | `boolean` | Forgets the parts; every game takes off the parts it fitted (the version stays). |
+| `Vehicle.GetUpgrades(model)` | `VehicleUpgrades` | A model's performance parts by slot (engine, transmission, induction by family, intakes by family, brakes), lowest level first, from the server's own table. **New.** |
 
 | Hook | Handler | When |
 | --- | --- | --- |

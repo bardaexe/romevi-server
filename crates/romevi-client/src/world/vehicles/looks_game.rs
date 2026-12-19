@@ -125,6 +125,13 @@ impl Garage for GameGarage<'_, '_> {
         );
     }
 
+    fn remove(&mut self, car: u128, part: u32) {
+        self.game.run(
+            native!("VI_REMOVE_VEHICLE_LOOK_RECIPE"),
+            &[self.car(car), json!(part)],
+        );
+    }
+
     fn siren(&mut self, car: u128) -> bool {
         self.game
             .bool(native!("IS_VEHICLE_SIREN_ON"), &[self.car(car)])

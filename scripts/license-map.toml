@@ -74,11 +74,12 @@ match = [
     "builtin/resources/character/**",
 ]
 
-# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions.
+# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades table, game data like the natives table's, takes the same license.
 [[paths]]
 license = "CC-BY-4.0"
 match = [
     "crates/romevi-natives/data/natives.tsv",
+    "crates/romevi-script/data/vehicle-upgrades.tsv",
     "docs/natives/**",
     "docs/api/lua/natives.lua",
     "tools/vscode/data/api/lua/natives.lua",

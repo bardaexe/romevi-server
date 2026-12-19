@@ -73,6 +73,14 @@ impl Garage for Fake {
             self.slots.insert(slot, part);
         }
     }
+    fn remove(&mut self, _car: u128, part: u32) {
+        self.calls.push(format!("remove {part:x}"));
+        if let Some(slot) = catalog(part)
+            && self.slots.get(&slot) == Some(&part)
+        {
+            self.slots.remove(&slot);
+        }
+    }
     fn siren(&mut self, _car: u128) -> bool {
         self.siren
     }
@@ -169,4 +177,51 @@ fn a_look_waits_longer_after_a_while_and_a_few_go_on_a_frame() {
     looks.frame(&mut garage, copy, start);
     looks.frame(&mut garage, copy, start);
     assert_eq!(garage.calls().len(), 2);
+}
+
+#[test]
+fn a_part_a_new_list_drops_comes_off_once_and_only_if_this_game_fitted_it() {
+    let (mut looks, mut garage, now) = (Looks::default(), Fake::default(), Instant::now());
+    // The spoiler was on before: not this game's.
+    garage.slots.insert(REAR_SLOT, SPOILER);
+    looks.told(vehicle(1), 0, vec![BUMPER, SPOILER]);
+    looks.frame(&mut garage, copy, now);
+    assert_eq!(garage.calls(), ["fit 100"]);
+    // Both dropped: only the bumper this game fitted comes off, before the new part goes on.
+    looks.told(vehicle(1), 0, vec![RED_PAINT]);
+    garage.occupied = true;
+    looks.frame(&mut garage, copy, now + WAIT_EARLY);
+    assert!(
+        garage.calls().is_empty(),
+        "it waits for the car to stand empty"
+    );
+    garage.occupied = false;
+    looks.frame(&mut garage, copy, now + WAIT_EARLY * 2);
+    assert_eq!(garage.calls(), ["remove 100", "fit 300"]);
+    assert_eq!(garage.slots.get(&REAR_SLOT), Some(&SPOILER));
+    looks.frame(&mut garage, copy, now + WAIT_EARLY * 3);
+    assert!(garage.calls().is_empty(), "removed once");
+}
+
+#[test]
+fn no_look_takes_off_what_this_game_fitted_and_is_then_forgotten() {
+    let (mut looks, mut garage, now) = (Looks::default(), Fake::default(), Instant::now());
+    looks.told(vehicle(1), POLICE, vec![BUMPER]);
+    looks.frame(&mut garage, copy, now);
+    assert_eq!(garage.calls(), ["preset 77", "fit 100"]);
+    looks.told(vehicle(1), 0, vec![]);
+    looks.frame(&mut garage, copy, now + WAIT_EARLY);
+    assert_eq!(garage.calls(), ["remove 100"]);
+    // Forgotten: a part put back by someone else stays.
+    garage.slots.insert(BODY_SLOT, BUMPER);
+    looks.frame(&mut garage, copy, now + WAIT_EARLY * 2);
+    assert!(garage.calls().is_empty());
+    // A new copy has nothing of this game's to take off.
+    looks.told(vehicle(2), 0, vec![BUMPER]);
+    looks.frame(&mut garage, copy, now + WAIT_EARLY * 3);
+    garage.calls();
+    looks.told(vehicle(2), 0, vec![SPOILER]);
+    let other = |_: EntityId| Some(9u128);
+    looks.frame(&mut garage, other, now + WAIT_EARLY * 4);
+    assert_eq!(garage.calls(), ["fit 200"]);
 }

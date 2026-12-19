@@ -365,6 +365,16 @@
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
+---A model's induction upgrades in `VehicleUpgrades`: two families.
+---@class VehicleInduction
+---@field turbo? string[] Turbo levels.
+---@field supercharger? string[] Supercharger levels.
+
+---A model's intake upgrades in `VehicleUpgrades`: two families.
+---@class VehicleIntakes
+---@field intakes? string[] Intake levels.
+---@field airfilter? string[] Air filter levels.
+
 ---What `vehicle:SetParts` takes and `vehicle:GetParts` gives.
 ---@class VehicleParts
 ---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
@@ -375,6 +385,14 @@
 ---@field model integer Its 64-bit model key.
 ---@field position Vector3 Where it is.
 ---@field heading number Its heading, in degrees.
+
+---What `Vehicle.GetUpgrades` gives: part names by slot, lowest level first.
+---@class VehicleUpgrades
+---@field engine? string[] Engine levels.
+---@field transmission? string[] Transmission levels.
+---@field induction? VehicleInduction Turbo and supercharger levels.
+---@field intakes? VehicleIntakes Intake and air filter levels.
+---@field brakes? string[] Brake levels.
 
 ---What `World.OnExplosion` hands over.
 ---@class WorldExplosion

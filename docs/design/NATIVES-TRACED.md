@@ -50,6 +50,10 @@ handler reads it:
 | `_GET_PED_CURRENT_HELD_WEAPON` (`GET_SELECTED_PED_WEAPON`) `0xA8FED2547BDA3A0F` | `+0x4A85C40` | `+0x213C790` | ped | `Hash (Ped)` |
 | `_GIVE_WEAPON_COLLECTION_TO_PED` `0x338DA2FB7665FB50` | `+0x4A87EA0` | `+0x213C2C0` → `+0x19B0140` → `+0x4DD290`; synchronous | ped; 2 dwords | `void (Ped, Hash32 collection, Hash32 reason)`: a loadouts collection, not one weapon |
 | `_REMOVE_WEAPON_FROM_PED_BY_GUID` `0x6E7EEB7AAE3C48EA` | `+0x4A8D3D0` | `+0x4AA4F90` | ped; 2 qword (pointer); 3 dword | `int (Ped, InventoryGuid*, Hash32 reason)` |
+| **Vehicle parts** | | | | |
+| `VI_APPLY_VEHICLE_LOOK_RECIPE` `0xF8D9720AB9633C40` | `+0x4A7E390` | `+0x4ABE000` → `+0x3D1E490`, which looks the key up in the parts table and fits it | vehicle 0-1; 2 dword (part key) | `void (Vehicle, Hash32 recipeHash)` |
+| `VI_REMOVE_VEHICLE_LOOK_RECIPE` `0xBAF45734DD937C4E` | `+0x4A8CF40` | `+0x4AA5360`, the same lookup, the part taken off | as apply | `void (Vehicle, Hash32 recipeHash)`; the game's scripts take a slot's part off before fitting another |
+| `_GET_VEHICLE_MOD_ITEM_SLOT` `0xAC7E989CA0303B7A` | | `+0x3817BC0`, the part's slot in the parts table | 0 dword (part key) | `Hash32 (Hash32 part)`; -1 for an unknown part |
 | **Animations** | | | | |
 | `PLAY_ENTITY_SCRIPTED_ANIM` `0xB818030E885E113A` | `+0x44C15B0` | `+0x44F2930`: ped, object or vehicle; task ctor `+0x4A4E870(task, args+8)`; given as script task `0x97` (`0x98` secondary) | entity 0-1; 2 pointer to a struct | `void (Entity, Any* args)` |
 | `REQUEST_ANIM_DICT` `0xCDE06B4B579D5D52` | `+0x4469DE0` | hash-map lookup `+0x446BE10` / `+0x446CCC0` | 0 dword | `void (Hash animDict)` |
@@ -316,6 +320,9 @@ Traced for the blip names and colours, the screen fades and passing through othe
   the local player's weapon and on a stand-in's; whether it stays through a holster, a weapon
   switch and a respawn; what two parts of one slot do; whether a `weapondeco_` tint and a
   `weaponkit_` key apply through the same native.
+- Vehicle parts: that `VI_REMOVE_VEHICLE_LOOK_RECIPE` takes a fitted part off and the car stays
+  whole; that the highest-numbered performance part is the strongest; turbo against
+  supercharger on one car; whether parts go on a car someone sits in.
 - Doors:
   - `_SET_DOOR_LOCK_STATE`'s values (0 unlocked, 1 locked are assumed).
   - That `_GET_DOOR_FROM_ENTITY` gives the same handle `_GET_DOOR_FROM_HASH` does for a door

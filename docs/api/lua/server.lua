@@ -365,6 +365,16 @@
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
+---A model's induction upgrades in `VehicleUpgrades`: two families.
+---@class VehicleInduction
+---@field turbo? string[] Turbo levels.
+---@field supercharger? string[] Supercharger levels.
+
+---A model's intake upgrades in `VehicleUpgrades`: two families.
+---@class VehicleIntakes
+---@field intakes? string[] Intake levels.
+---@field airfilter? string[] Air filter levels.
+
 ---What `vehicle:SetParts` takes and `vehicle:GetParts` gives.
 ---@class VehicleParts
 ---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
@@ -375,6 +385,14 @@
 ---@field model integer Its 64-bit model key.
 ---@field position Vector3 Where it is.
 ---@field heading number Its heading, in degrees.
+
+---What `Vehicle.GetUpgrades` gives: part names by slot, lowest level first.
+---@class VehicleUpgrades
+---@field engine? string[] Engine levels.
+---@field transmission? string[] Transmission levels.
+---@field induction? VehicleInduction Turbo and supercharger levels.
+---@field intakes? VehicleIntakes Intake and air filter levels.
+---@field brakes? string[] Brake levels.
 
 ---What `World.OnExplosion` hands over.
 ---@class WorldExplosion
@@ -9070,8 +9088,12 @@ function Vehicle_methods:IsDestroyed() end
 ---parts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy
 ---of the vehicle when the car stands still with nobody in it, and fits only the parts the game
 ---knows for that model: a part of another model, or one the game does not have, is left out. A
----part already on stays on; parts are never taken off. Every game that sees the vehicle later is
----given them too. They go with the vehicle.
+---new call replaces the list: a part the game fitted for the old list and the new one leaves out is
+---taken off (with the same wait), then the new ones go on. Parts the car came with stay. Every game
+---that sees the vehicle later is given them too. They go with the vehicle.
+---
+---A name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it
+---is dropped, as the part's key is the hash of the name without it.
 ---
 ---**Give the car a player sits in the version and parts named after /dress**
 ---```lua
@@ -9104,7 +9126,7 @@ function Vehicle_methods:SetParts(parts) end
 ---@return VehicleParts? # Nil when it has none. Names come back as their hashes.
 function Vehicle_methods:GetParts() end
 
----Takes its parts away: games keep what they fitted, and a new copy of it is the model's own.
+---Takes its parts away: every game takes off the parts it fitted; the version stays until the car is made again.
 ---
 ---**Take a vehicle's parts away**
 ---```lua
@@ -9197,6 +9219,31 @@ function Vehicle.Get(id) end
 ---```
 ---@return Vehicle[]
 function Vehicle.All() end
+
+---The performance parts a model takes, by slot, lowest level first.
+---
+---From the server's own table of the game's vehicles (the game catalog's vehicle pages list the
+---same). The slots are `engine`, `transmission`, `induction`, `intakes` and `brakes`; `induction`
+---holds two families, `turbo` and `supercharger`, and `intakes` two, `intakes` and `airfilter`, each
+---a list. The last part of a list is the highest level. A model the game makes in several versions
+---may list a level more than once. Give the parts to `vehicle:SetParts`: the scripts decide which
+---levels a vehicle gets and what they cost.
+---
+---**Give the car a player sits in its highest turbo**
+---```lua
+---Command.Register('turbo', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return print('Not in a vehicle') end
+---    local induction = Vehicle.GetUpgrades(vehicle.Model).induction
+---    local turbo = induction and induction.turbo
+---    if not turbo then return print('No turbo for this car') end
+---    print(vehicle:SetParts({ parts = { turbo[#turbo] } }))
+---end)
+---```
+---@param model string|integer A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`).
+---@return VehicleUpgrades # An empty table for a model with none.
+function Vehicle.GetUpgrades(model) end
 
 ---A player's game wants to share a car it drove off in from the streets.
 ---

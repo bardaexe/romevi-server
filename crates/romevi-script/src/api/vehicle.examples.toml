@@ -54,6 +54,20 @@ Command.Register('cars', function()
 end)
 '''
 
+[["ref:function/Vehicle.GetUpgrades"]]
+title = "Give the car a player sits in its highest turbo"
+lua = '''
+Command.Register('turbo', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return print('Not in a vehicle') end
+    local induction = Vehicle.GetUpgrades(vehicle.Model).induction
+    local turbo = induction and induction.turbo
+    if not turbo then return print('No turbo for this car') end
+    print(vehicle:SetParts({ parts = { turbo[#turbo] } }))
+end)
+'''
+
 [["ref:method/Vehicle:GetEngineHealth"]]
 title = "Print the engine health of a new vehicle"
 lua = '''
