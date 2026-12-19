@@ -275,6 +275,33 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
    `AddDoorToSystem(doorHash, model, x, y, z)`, keeping the resource's own hash apart from the
    model; views carry the hash in the object's detail beside the model and place the client
    searches with. `CreateDoor` is gone, and HOSTING.md documents the door system's functions.
+3. **Blip colours, if the override does not take a `color_*` hash.** The fallback is one
+   modifier per colour, added with `BLIP_ADD_MODIFIER` and taken off with
+   `BLIP_REMOVE_MODIFIER`: red `0x725EA80A`, blue `0x30B73F71`, green `0xA2329CFC`, white
+   `0x5C3CD939`, yellow `0xB844AAAF` (`BLIP_MODIFIER_TEMP_OBJECTIVE`). Only the framework's
+   colour step (`world/marks/game.rs`) would change; the API, the wire and the server stay.
+4. **Weapon attachments not used yet.** `_GET_MODIFIER_KEYS_OF_OBJECT(object, &array)` and
+   `_GET_MODIFIER_KEYS_OF_WEAPON(inventoryId, guid, &array)` fill a script array (not callable
+   safely from the framework); `_CAN_WEAPON_GUID_ACCEPT_COMPONENT` and
+   `_GET_MODIFICATIONS_OF_WEAPON_ITEM` are named only. A weapon spec's `UsableModGroups` (nine
+   unnamed group hashes) were not resolved, so which tints and finishes fit which weapon is
+   unknown; what a part changes (its attribute entries) was not decoded. The give request's
+   preset key (`+0x14`) is 0 or an unnamed hash in the game's scripts: giving a weapon already
+   fitted through it is not understood. A server-side fit check could ship the 1,789 fit rows as
+   the upgrades table ships.
+5. **Vehicle parts not used yet.** `cmn_statmod_drive_4wd`, `nitrous_boost_basic` and
+   `kers_boost_basic` are parts no vehicle's spec lists (whether the game fits them is
+   unknown); `cmn_windows_statmod_bulletproof_01` is on 22 specs. A part's `features` point at
+   stat records that were not located, so no level's numbers are known. 3,887 presets (318
+   named `vehiclepreset_*`) could become a catalog kind. `_GET_MOD_KIT_ITEMS`,
+   `_GET_MOD_SLOTS_FOR_VEHICLE`, `_GET_MOD_ITEMS_ON_VEHICLE`, `_GET_MOD_ITEMS_FOR_SLOT` and
+   `SET_VEHICLE_MOD_KIT` were not disassembled.
+6. **Animations.** The flag sets are 64 bits in the game and 32 in the API and on the wire (one
+   game script uses anim bit 33; no listed clip needs it). A game that joins late starts a clip
+   at its start phase, because it does not know the clip's length; the lengths are readable from
+   the dictionaries' clip records if that is ever needed. Item clips (heal, pills, injection,
+   eating) are played by the game's item interaction system, not by its scripts; clips whose
+   names start with `i_` are a second set of the same lengths whose meaning is not known.
 
 ## Blips, fades and passing through
 

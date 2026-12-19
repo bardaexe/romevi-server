@@ -28,13 +28,13 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 595,
+    "members": 598,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 18,
+    "reasons": 19,
     "settings": 115,
-    "shapes": 52
+    "shapes": 55
   },
   "classes": [
     {
@@ -13824,7 +13824,7 @@
             "server"
           ],
           "summary": "Puts this weapon in their hands: one weapon, as a ped has.",
-          "description": "The server keeps it and their game is ordered to give it and put it in hand, at once and again\nafter each spawn their game confirms. Another call replaces it.",
+          "description": "The server keeps it and their game is ordered to give it and put it in hand, at once and again\nafter each spawn their game confirms. Another call replaces it, and its attachments with it.\n\n`options.attachments` puts the game's weapon attachments on it: parts (`weaponmod_`), decorations\n(`weapondeco_`: tints, finishes, skins) and kits (`weaponkit_`), names or 32-bit hashes as the\ndocs' catalog lists them. The server keeps them with the weapon and every game puts them on: the\nplayer's own and their stand-in in every other game, again after each spawn and whenever a game\nfinds one missing. The server does not check that an attachment fits the weapon; the game skips\none that does not (and the player's game logs it). Raises when the list has more than 40, a 0 or\none twice.",
           "params": [
             {
               "name": "weapon",
@@ -13832,6 +13832,13 @@
               "optional": false,
               "variadic": false,
               "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`attachments`: a list of up to 40 attachment names or hashes; none when left out."
             }
           ],
           "returns": [
@@ -13853,8 +13860,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Give every player who spawns a pistol",
-              "lua": "Player.OnSpawned(function(player)\n    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')\nend)\n"
+              "title": "Give every player who spawns a pistol with a suppressor",
+              "lua": "Player.OnSpawned(function(player)\n    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', {\n        attachments = { 'weaponmod_pistol_service_muzzle_suppressor_01' },\n    })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -13866,7 +13873,7 @@
             "server"
           ],
           "summary": "Takes the weapon the server gave.",
-          "description": "The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory.",
+          "description": "The server no longer gives it at a spawn, and its attachments go with it: every game takes them off. In this version of the game, a weapon already given stays in their inventory.",
           "params": [],
           "returns": [
             {
@@ -13882,6 +13889,75 @@
             {
               "title": "Take the weapon the server gave the player",
               "lua": "Command.Register('disarm', function(player)\n    if not player then return end\n    player:RemoveWeapon()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetWeaponAttachments",
+          "name": "SetWeaponAttachments",
+          "sides": [
+            "server"
+          ],
+          "summary": "Replaces the attachments on the weapon the server gave.",
+          "description": "The server keeps the new list with the weapon and every game puts it on (the player's own and\ntheir stand-in elsewhere); what the old list had and the new one has not, each game takes off. An\nempty list takes them all off. Raises when the list has more than 40, a 0 or one twice.",
+          "params": [
+            {
+              "name": "attachments",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Up to 40 attachment names (`weaponmod_`, `weapondeco_`, `weaponkit_`) or 32-bit hashes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unarmed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take every attachment off the player's weapon",
+              "lua": "Command.Register('strip', function(player)\n    if not player then return end\n    local ok, why = player:SetWeaponAttachments({})\n    if not ok then print('not stripped:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetWeaponAttachments",
+          "name": "GetWeaponAttachments",
+          "sides": [
+            "server"
+          ],
+          "summary": "The attachments on the weapon the server gave.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": "Their 32-bit hashes, in the order given; empty when none (or no weapon)."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how many attachments the player's weapon has",
+              "lua": "Command.Register('fitted', function(player)\n    if not player then return end\n    print(player.Name, 'has', #player:GetWeaponAttachments(), 'attachments')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -19712,6 +19788,41 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:function/Vehicle.GetUpgrades",
+          "name": "GetUpgrades",
+          "sides": [
+            "server"
+          ],
+          "summary": "The performance parts a model takes, by slot, lowest level first.",
+          "description": "From the server's own table of the game's vehicles (the game catalog's vehicle pages list the\nsame). The slots are `engine`, `transmission`, `induction`, `intakes` and `brakes`; `induction`\nholds two families, `turbo` and `supercharger`, and `intakes` two, `intakes` and `airfilter`, each\na list. The last part of a list is the highest level. A model the game makes in several versions\nmay list a level more than once. Give the parts to `vehicle:SetParts`: the scripts decide which\nlevels a vehicle gets and what they cost.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "VehicleUpgrades",
+              "doc": "An empty table for a model with none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give the car a player sits in its highest turbo",
+              "lua": "Command.Register('turbo', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return print('Not in a vehicle') end\n    local induction = Vehicle.GetUpgrades(vehicle.Model).induction\n    local turbo = induction and induction.turbo\n    if not turbo then return print('No turbo for this car') end\n    print(vehicle:SetParts({ parts = { turbo[#turbo] } }))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         }
       ],
       "methods": [
@@ -20122,7 +20233,7 @@
             "server"
           ],
           "summary": "Gives it parts: a version of its model and the parts fitted on it, in every game.",
-          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\npart already on stays on; parts are never taken off. Every game that sees the vehicle later is\ngiven them too. They go with the vehicle.",
+          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\nnew call replaces the list: a part the game fitted for the old list and the new one leaves out is\ntaken off (with the same wait), then the new ones go on. Parts the car came with stay. Every game\nthat sees the vehicle later is given them too. They go with the vehicle.\n\nA name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it\nis dropped, as the part's key is the hash of the name without it.",
           "params": [
             {
               "name": "parts",
@@ -20189,7 +20300,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Takes its parts away: games keep what they fitted, and a new copy of it is the model's own.",
+          "summary": "Takes its parts away: every game takes off the parts it fitted; the version stays until the car is made again.",
           "description": "",
           "params": [],
           "returns": [
@@ -23989,6 +24100,52 @@
       "defined_in": "crates/romevi-script/src/api/streets.api.toml"
     },
     {
+      "id": "ref:shape/VehicleInduction",
+      "name": "VehicleInduction",
+      "summary": "A model's induction upgrades in `VehicleUpgrades`: two families.",
+      "description": "",
+      "fields": [
+        {
+          "name": "turbo",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Turbo levels."
+        },
+        {
+          "name": "supercharger",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Supercharger levels."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleIntakes",
+      "name": "VehicleIntakes",
+      "summary": "A model's intake upgrades in `VehicleUpgrades`: two families.",
+      "description": "",
+      "fields": [
+        {
+          "name": "intakes",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Intake levels."
+        },
+        {
+          "name": "airfilter",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Air filter levels."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
       "id": "ref:shape/VehicleParts",
       "name": "VehicleParts",
       "summary": "What `vehicle:SetParts` takes and `vehicle:GetParts` gives.",
@@ -24034,6 +24191,47 @@
           "type": "number",
           "optional": false,
           "doc": "Its heading, in degrees."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleUpgrades",
+      "name": "VehicleUpgrades",
+      "summary": "What `Vehicle.GetUpgrades` gives: part names by slot, lowest level first.",
+      "description": "",
+      "fields": [
+        {
+          "name": "engine",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Engine levels."
+        },
+        {
+          "name": "transmission",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Transmission levels."
+        },
+        {
+          "name": "induction",
+          "type": "VehicleInduction",
+          "optional": true,
+          "doc": "Turbo and supercharger levels."
+        },
+        {
+          "name": "intakes",
+          "type": "VehicleIntakes",
+          "optional": true,
+          "doc": "Intake and air filter levels."
+        },
+        {
+          "name": "brakes",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Brake levels."
         }
       ],
       "since": null,
@@ -24284,6 +24482,12 @@
       "name": "too-large",
       "summary": "The picture is more than 512 pixels on a side or more than 160 KiB.",
       "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+    },
+    {
+      "id": "ref:reason/unarmed",
+      "name": "unarmed",
+      "summary": "The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
       "id": "ref:reason/unsupported",

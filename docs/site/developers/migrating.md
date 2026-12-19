@@ -15,12 +15,17 @@ only if it uses safe zones, a player's look or a vehicle's look** (see
 
 ## What protocol 21 adds
 
-Blips' own names and colours, and players passing through each other. Nothing you have changes.
+Animation options, blips' own names and colours, players passing through each other, weapon
+attachments and vehicle upgrades. Nothing you have stops working; a clip without blend options
+now blends over 125 milliseconds, as the game's own scripts do.
 
 | Where | What is new | What you do |
 | --- | --- | --- |
+| [`Player`](ref:class/Player), [`Ped`](ref:class/Ped) | [`PlayAnimation`](ref:method/Player:PlayAnimation) and [`ped:PlayAnimation`](ref:method/Ped:PlayAnimation) take `ikFlags`, `blendInDuration` and `blendOutDuration`; dictionary and clip names may be up to 128 characters | Nothing, unless a clip should blend in or out faster or slower than 125 ms ([Emotes and item animations](emotes-and-item-animations.md)) |
 | [`Blip`](ref:class/Blip) | The options `label` and `colour`; [`SetLabel`](ref:method/Blip:SetLabel), [`GetLabel`](ref:method/Blip:GetLabel), [`SetColour`](ref:method/Blip:SetColour), [`GetColour`](ref:method/Blip:GetColour) | Nothing, unless you want named or coloured blips |
 | [`Player`](ref:class/Player) | [`SetCollidesWith`](ref:method/Player:SetCollidesWith), [`HasCollisionWith`](ref:method/Player:HasCollisionWith), [`SetCollidesWithPlayers`](ref:method/Player:SetCollidesWithPlayers), [`HasCollisionWithPlayers`](ref:method/Player:HasCollisionWithPlayers) | Nothing; see [Passing through other players](players.md#passing-through-other-players) |
+| [`Player`](ref:class/Player) | [`GiveWeapon`](ref:method/Player:GiveWeapon)'s option `attachments`; [`SetWeaponAttachments`](ref:method/Player:SetWeaponAttachments), [`GetWeaponAttachments`](ref:method/Player:GetWeaponAttachments) | Nothing, unless you want parts on the weapons you give |
+| [`Vehicle`](ref:class/Vehicle) | [`Vehicle.GetUpgrades`](ref:function/Vehicle.GetUpgrades); [`SetParts`](ref:method/Vehicle:SetParts) takes names with or without the `vehiclemod_` and `vehiclepreset_` prefixes, and takes off the parts a new list leaves out | Nothing; a part your new list leaves out now comes off ([Vehicles](vehicles.md)) |
 | In-game functions | A screen fade a resource left asked for is taken back when the resource stops | Revoke your own fades all the same ([Fading the screen](natives.md#fading-the-screen)) |
 | Protocol | 20 | 21. Players need a game build of protocol 21 |
 

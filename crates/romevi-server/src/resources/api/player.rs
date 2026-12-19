@@ -43,12 +43,12 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
 mod animation;
 #[cfg(test)]
 mod animation_tests;
-mod collision;
-#[cfg(test)]
-mod collision_tests;
 mod attachments;
 #[cfg(test)]
 mod attachments_tests;
+mod collision;
+#[cfg(test)]
+mod collision_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
