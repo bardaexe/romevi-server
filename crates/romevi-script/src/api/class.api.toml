@@ -60,3 +60,7 @@ summary = "The player joined without a portal account, so the server keeps no mo
 [[reason]]
 name = "timeout"
 summary = "The player's game did not answer in time."
+
+[[reason]]
+name = "unarmed"
+summary = "The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on."

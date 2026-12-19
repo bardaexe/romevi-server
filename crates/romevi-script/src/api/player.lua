@@ -380,15 +380,39 @@ Player:Method('SetArmour', function(self, armour)
     return true
 end)
 
-Player:Method('GiveWeapon', function(self, weapon)
+-- A list of weapon attachments (names or 32-bit hashes) as hashes; the server checks the count,
+-- zeros and repeats, and its answer is raised.
+local function attachmentHashes(where, index, list)
+    api.Arg(where, index, list, 'table', 'attachments')
+    local hashes = {}
+    for i, value in ipairs(list) do
+        if type(value) == 'string' and value ~= '' then
+            hashes[i] = P.hashOf(value)
+        elseif mathtype(value) == 'integer' then
+            hashes[i] = value & 0xFFFFFFFF
+        else
+            api.Fail('%s: argument %d (attachments) item %d must be a name or a hash', where, index, i)
+        end
+    end
+    return hashes
+end
+
+Player:Method('GiveWeapon', function(self, weapon, options)
     -- A weapon a resource defined (weapon.lua): the game holds its base weapon.
     local defined = api.DefinedWeapon and api.DefinedWeapon(weapon)
     weapon = defined and defined.Base or api.WeaponHash('player:GiveWeapon', 1, weapon)
     if weapon == 0 then api.Fail('player:GiveWeapon: argument 1 (weapon) must name a weapon, not 0') end
+    api.Arg('player:GiveWeapon', 2, options, 'table?', 'options')
+    for key in pairs(options or {}) do
+        if key ~= 'attachments' then api.Unknown('A weapon option', key, { 'attachments' }) end
+    end
+    local attachments = options and options.attachments
+        and attachmentHashes('player:GiveWeapon', 2, options.attachments) or {}
     local id, found = now(self)
     if not found then return false, 'gone' end
     if found.dead then return false, 'dead' end
-    P.setPlayerWeapon(id, weapon)
+    local problem = P.setPlayerWeapon(id, weapon, attachments)
+    if problem then api.Fail('player:GiveWeapon: argument 2 (options.attachments): %s', problem) end
     if api.HoldWeapon then api.HoldWeapon(id, defined) end
     return true
 end)
@@ -396,9 +420,25 @@ end)
 Player:Method('RemoveWeapon', function(self)
     local id, found = now(self)
     if not found then return false end
-    P.setPlayerWeapon(id, nil)
+    P.setPlayerWeapon(id, nil, {})
     if api.HoldWeapon then api.HoldWeapon(id, nil) end
     return true
+end)
+
+Player:Method('SetWeaponAttachments', function(self, attachments)
+    local hashes = attachmentHashes('player:SetWeaponAttachments', 1, attachments)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    local problem = P.setPlayerAttachments(id, hashes)
+    if problem == 'unarmed' then return false, 'unarmed' end
+    if problem then api.Fail('player:SetWeaponAttachments: argument 1 (attachments): %s', problem) end
+    return true
+end)
+
+Player:Method('GetWeaponAttachments', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAttachments then return {} end
+    return P.playerAttachments(id)
 end)
 
 Player:Method('GetWeapon', function(self)

@@ -35,7 +35,7 @@ pub(super) struct Changed {
 
 impl Book {
     /// Every game in the world is told.
-    fn tell_all(&mut self, order: &Order) {
+    pub(super) fn tell_all(&mut self, order: &Order) {
         let games: Vec<u64> = self.spawned.iter().copied().collect();
         for game in games {
             self.order(game, order.clone());

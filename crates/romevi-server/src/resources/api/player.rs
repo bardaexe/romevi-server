@@ -43,6 +43,9 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
 mod animation;
 #[cfg(test)]
 mod animation_tests;
+mod attachments;
+#[cfg(test)]
+mod attachments_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
@@ -79,10 +82,12 @@ const MAX_KEPT_ORDERS: usize = 1024;
 /// The most armour a resource sets.
 const MAX_ARMOUR: i64 = 100;
 
-/// A player's weapon and armour, as resources gave them.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// A player's weapon, its attachments and armour, as resources gave them.
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Kit {
     weapon: Option<u32>,
+    /// The attachments on the weapon (`attachments.rs`); empty without a weapon.
+    attachments: Vec<u32>,
     armour: i64,
 }
 
@@ -126,7 +131,7 @@ impl Book {
 
     /// The orders that give player `id`'s game what it should have.
     fn kit_orders(&mut self, id: u64) {
-        let kit = self.kits.get(&id).copied().unwrap_or_default();
+        let kit = self.kits.get(&id).cloned().unwrap_or_default();
         if let Some(weapon) = kit.weapon {
             self.order(id, Order::GiveWeapon(GiveWeapon { weapon }));
         }
@@ -144,6 +149,7 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     book.stop_animation(id);
     book.spawned.remove(&id);
     book.teams.remove(&id);
+    book.attachments_left(id);
     book.kits.remove(&id);
     book.orders.retain(|(player, _)| *player != id);
     book.data.left(id);
@@ -182,6 +188,7 @@ pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     book.stop_animation(id);
     book.spawned.insert(id);
     book.kit_orders(id);
+    book.show_attachments(id);
     book.show_animations(id);
     book.show_interiors(id);
 }
@@ -263,6 +270,7 @@ fn primitives(
     let primitives = romevi_script::primitives(lua)?;
     team_primitives(name, lua, &primitives, players)?;
     kit_primitives(lua, &primitives, players)?;
+    attachments::primitives(lua, &primitives, players)?;
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
     let world = world.cloned();
@@ -338,7 +346,8 @@ fn team_primitives(
     Ok(())
 }
 
-/// The weapon and armour the server gives a player.
+/// The armour the server gives a player, and what it gave (the weapon's primitives are
+/// `attachments.rs`).
 fn kit_primitives(
     lua: &mlua::Lua,
     primitives: &mlua::Table,
@@ -351,24 +360,9 @@ fn kit_primitives(
             let kit = book(&book_of)
                 .kits
                 .get(&player_id(player))
-                .copied()
+                .map(|kit| (kit.weapon, kit.armour))
                 .unwrap_or_default();
-            Ok((kit.weapon, kit.armour))
-        })?,
-    )?;
-    let book_of = Arc::clone(players);
-    primitives.set(
-        "setPlayerWeapon",
-        lua.create_function(move |_, (player, weapon): (i64, Option<i64>)| {
-            let (player, weapon) = (player_id(player), weapon.map(|key| key as u32));
-            let mut book = book(&book_of);
-            book.kits.entry(player).or_default().weapon = weapon;
-            // Taken: the server no longer gives it. This build of the game has no way to
-            // take one weapon from a ped, so the game keeps what it was given.
-            if let Some(weapon) = weapon {
-                book.order(player, Order::GiveWeapon(GiveWeapon { weapon }));
-            }
-            Ok(())
+            Ok(kit)
         })?,
     )?;
     let book_of = Arc::clone(players);
