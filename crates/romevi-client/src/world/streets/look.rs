@@ -19,7 +19,8 @@ use crate::game::{Game, native};
 use super::appearance::appearance;
 use super::cover::{Clearing, Lane, hold};
 use super::deletions::delete;
-use super::ghosts::{GHOST_NEAR, moving};
+use super::ghosts::{GHOST_NEAR, GHOSTS_PER_LOOK, kept, moving};
+use super::holding::around;
 use super::state::{Proposed, Streets, cell_of, distance, guid, handle_value};
 use super::tick::{Census, near_making};
 
@@ -162,17 +163,42 @@ impl Look<'_> {
         let mut proposals = Vec::new();
         self.discover_vehicles(&mut proposals);
         self.discover_peds(&mut proposals);
-        let ghosts = self.streets.ghosts.ghosts(self.now);
-        if !ghosts.is_empty() {
-            tracing::info!(
-                "streets: {} car(s) of the game's traffic moved with nobody in them near the player; deleted",
-                ghosts.len()
-            );
-        }
-        for (handle, guid) in ghosts {
-            delete(self.game, self.streets, handle, guid, self.now);
-        }
+        self.delete_ghosts();
         proposals
+    }
+
+    /// Cars that drive themselves deleted: at most [`GHOSTS_PER_LOOK`], each only when nothing
+    /// holds on to it now (`super::holding`); one kept is logged and starts again, the rest stay
+    /// due for the next look.
+    fn delete_ghosts(&mut self) {
+        let mut deleted = 0;
+        for (handle, value) in self.streets.ghosts.ghosts(self.now) {
+            if deleted >= GHOSTS_PER_LOOK {
+                return;
+            }
+            self.streets.ghosts.calm(handle);
+            let Some(found) = self.census.vehicles.by_handle(handle) else {
+                continue;
+            };
+            let around = around(
+                self.game,
+                self.census,
+                (found, value),
+                self.reading.position,
+            );
+            if let Some(why) = kept(&around) {
+                tracing::info!(
+                    "streets: a car of the game's traffic moved with nobody in it near the player; kept: {}",
+                    why.reason()
+                );
+                continue;
+            }
+            tracing::info!(
+                "streets: a car of the game's traffic moved with nobody in it near the player; deleted"
+            );
+            delete(self.game, self.streets, handle, value, self.now);
+            deleted += 1;
+        }
     }
 
     /// Whether car `found` (value `value`), with nobody in it, moves: never proposed nor held,

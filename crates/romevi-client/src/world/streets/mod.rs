@@ -26,7 +26,8 @@
 //!   and the street does not empty while they come.
 //! - **Cars that drive themselves.** A car nobody sits in that moves is the game's traffic before
 //!   it got a driver: never proposed (the server refuses it as driverless), and deleted when it
-//!   stays so near the player ([`ghosts`]).
+//!   stays so near the player ([`ghosts`]): one a look, and only a plain car nothing hangs on or
+//!   hangs on, with nobody close and nobody near getting into a vehicle ([`holding`]).
 //! - **Deleting.** A deletion is checked at the next census a second on: one still there is made
 //!   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after
 //!   that is left alone, and counted in the log. Nothing within [`tick::MAKING_REACH`] of a stand-in
@@ -71,6 +72,7 @@ mod appearance;
 mod cover;
 mod deletions;
 mod ghosts;
+mod holding;
 mod look;
 mod orders;
 mod state;
