@@ -75,10 +75,28 @@ refuse the damage in [`Player.OnDamaged`](ref:hook/Player.OnDamaged) (see
 [below](#damage-is-asked-first)); to stop explosions, projectiles and fire there, use
 [`World.AddNoBlastZone`](ref:function/World.AddNoBlastZone), which stays.
 
+## Methods that only ran a native are gone
+
+The script API has no method that does nothing but run one of the game's natives in one
+player's game: the server keeps nothing of what such a method does, so a resource calls the
+native itself, through [`player.Native`](natives.md). A resource that still calls a removed
+method stops with an error at that line (`attempt to call a nil value`). Call the native
+instead:
+
+| Removed | Call this native instead |
+| --- | --- |
+| `player:SetWaypoint(position)` | `player.Native.Task._SET_NEW_WAYPOINT_AT_COORD(position.x, position.y, position.z, 0)` ([`_SET_NEW_WAYPOINT_AT_COORD`](ref:native/_SET_NEW_WAYPOINT_AT_COORD)) |
+| `player:ClearWaypoint()` | `player.Native.Hud.SET_WAYPOINT_OFF()` ([`SET_WAYPOINT_OFF`](ref:native/SET_WAYPOINT_OFF)) |
+
+The method checked that the position was three numbers on the map before it sent anything; the
+native takes what it is given, so check a position that comes from a player before you pass it.
+[The player's waypoint](blips-and-markers.md#the-players-waypoint) has a whole example.
+
 ## Your Lua and manifests do not change otherwise
 
-Apart from safe zones and [damage asked first](#damage-is-asked-first), classes, groups, methods, hooks and what their handlers get are as they
-were. So are the
+Apart from safe zones, [damage asked first](#damage-is-asked-first) and the
+[methods that only ran a native](#methods-that-only-ran-a-native-are-gone), classes, groups,
+methods, hooks and what their handlers get are as they were. So are the
 manifest's keys, pages, in-game functions and natives. A resource written for the build before
 this one starts on this one as it is.
 
