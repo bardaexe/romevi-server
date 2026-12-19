@@ -665,6 +665,16 @@ src/entities/spawn/vehicles.rs: 0xBF80000000000000
 src/entities/spawn/vehicles.rs: const MINUS_ONE_AT_1C: u64 = 0xFFFF_FFFF_0000_0000
 src/entities/spawn/vehicles.rs: const CREATE_FLAGS: u64 = 0x10100
 src/entities/spawn/vehicles.rs: const MINUS_ONE_FLOAT_AT_54: u64 = 0xBF80_0000_0000_0000
+src/entities/weapons/attachments.rs: 0x08
+src/entities/weapons/attachments.rs: 0x10
+src/entities/weapons/attachments.rs: 0x28
+src/entities/weapons/attachments.rs: 0x28
+src/entities/weapons/attachments.rs: const ARRAY_COUNT: usize = 0x08
+src/entities/weapons/attachments.rs: const ARRAY_ITEM_SIZE: usize = 0x10
+src/entities/weapons/attachments.rs: const ARRAY_ITEMS: usize = 0x28
+src/entities/weapons/attachments.rs: const ITEM_SIZE: usize = 4
+src/entities/weapons/attachments.rs: const MAX_ITEMS: usize = 0x28
+src/entities/weapons/attachments.rs: const LIST_BYTES: usize = ARRAY_ITEMS + MAX_ITEMS * ITEM_SIZE
 src/every_style/fit.rs: 0x1A49A1C5BB7DA0A2
 src/every_style/fit.rs: 0xF1F972A2338A2A96
 src/every_style/fit.rs: 0x9B29D574E588E437

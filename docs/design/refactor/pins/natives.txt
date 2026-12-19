@@ -60,6 +60,10 @@ src/prompts/mod.rs::ride: IS_THIS_MODEL_A_BOAT IS_THIS_MODEL_A_HELI IS_THIS_MODE
 src/world/animations.rs::tick: CLEAR_PED_TASKS/3
 src/world/animations.rs::advance: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1
 src/world/animations.rs::play: PLAY_ENTITY_SCRIPTED_ANIM
+src/world/attachments/game.rs::held: GET_CURRENT_PED_WEAPON/4 GET_CURRENT_PED_WEAPON_ENTITY_INDEX/2
+src/world/attachments/game.rs::is_on: _IS_WEAPON_MOD_ON_WEAPON_OBJECT/2
+src/world/attachments/game.rs::add: _ADD_WEAPON_OBJECT_COMPONENTS
+src/world/attachments/game.rs::remove: _REMOVE_WEAPON_OBJECT_COMPONENT/2
 src/world/body_poses/show.rs::dying: IS_PED_DEAD_OR_DYING/2 IS_PED_RAGDOLL
 src/world/body_poses/show.rs::play: REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLAY_ENTITY_SCRIPTED_ANIM
 src/world/body_poses/show.rs::stop_clip: STOP_ANIM_TASK/5
