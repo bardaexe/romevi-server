@@ -345,14 +345,23 @@ end
 [`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts) gives a vehicle parts every game shows: a
 `preset` (one of the game's own versions of its model, such as a police or a taxi version, which
 brings its own kit) and `parts` (the game's own vehicle parts, by name or hash: paint, liveries,
-wheels, body parts). [`vehicle:GetParts()`](ref:method/Vehicle:GetParts) gives them back, and
-[`vehicle:ClearParts()`](ref:method/Vehicle:ClearParts) forgets them.
+wheels, body parts, engines). [`vehicle:GetParts()`](ref:method/Vehicle:GetParts) gives them back,
+and [`vehicle:ClearParts()`](ref:method/Vehicle:ClearParts) takes them away.
+
+The [vehicle parts](/catalog/vehicle_parts) list of the game catalog has every part a vehicle of
+the game carries, by slot; a vehicle's page in the catalog lists its own parts and its upgrades.
 
 - Each game fits them on its copy of the car once it stands still with nobody in it, so a
   car being driven changes when it stops. The preset goes on first, then the parts.
 - Only parts the game knows for that model are fitted: a part of another model, or one the game
-  does not have, is left out. Parts already on stay on: nothing is ever taken off, and
-  `ClearParts` does not undo what was fitted.
+  does not have, is left out.
+- **A new call replaces the list.** A part the game fitted for the old list that the new one
+  leaves out is taken off, in the same wait, before the new parts go on. Parts the car came with
+  stay. `ClearParts` takes off every part the games fitted; the preset stays on a car until it
+  is made again (no native undoes one).
+- A part's name may carry the shop prefix the game's shop items have, `vehiclemod_` or
+  `vehiclepreset_`: it is dropped, as the part's key is the hash of its name without it. So
+  `'vehiclemod_cmn_statmod_engine4'` and `'cmn_statmod_engine4'` are the same part.
 - A player who comes near the car later is given its parts too. They go with the car.
 - At most 256 parts, each once.
 
@@ -368,8 +377,46 @@ Command.Register('dress', function(player, args)
 end)
 ```
 
-Parts are built on the server and in the game client, and **not tried in the game yet**; the
-names a preset or a part goes by depend on the game.
+### Upgrades and a full kit
+
+[`Vehicle.GetUpgrades(model)`](ref:function/Vehicle.GetUpgrades) gives the performance parts a
+model takes, from the server's own table of the game's vehicles: `engine`, `transmission` and
+`brakes` are lists, `induction` holds two lists (`turbo` and `supercharger`) and `intakes` two
+(`intakes` and `airfilter`). Each list goes from the lowest level to the highest; a model with
+none gives an empty table. The levels are the game's own names (`cmn_statmod_engine1` to `4`);
+what each changes in the car's handling is not measured yet.
+
+The framework has no "full kit" of its own: a script picks the parts, so a server can sell levels
+one at a time or give them all. This one gives the car a player sits in the highest level of each,
+with the turbo, and keeps the parts it had:
+
+```lua
+local function best(parts, list)
+    if list and #list > 0 then parts[#parts + 1] = list[#list] end
+end
+
+Command.Register('fullkit', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return print('Not in a vehicle') end
+    local upgrades = Vehicle.GetUpgrades(vehicle.Model)
+    local now = vehicle:GetParts() or {}
+    local parts = now.parts or {}
+    best(parts, upgrades.engine)
+    best(parts, upgrades.transmission)
+    best(parts, upgrades.induction and upgrades.induction.turbo)
+    best(parts, upgrades.intakes and upgrades.intakes.intakes)
+    best(parts, upgrades.brakes)
+    print(vehicle:SetParts({ preset = now.preset, parts = parts }))
+end)
+```
+
+Calling it twice gives the same parts: a part named twice is fitted once. To take one level back
+down, give the list again with the lower part in place of the higher one; the game takes the
+higher one off.
+
+Parts, their removal and the upgrades are built on the server and in the game client, unit-tested,
+and **not tried in the game yet**; the names a preset or a part goes by depend on the game.
 
 ## Natives on shared vehicles
 

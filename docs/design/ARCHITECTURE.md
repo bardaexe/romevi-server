@@ -253,7 +253,13 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   and empty: the preset (`VI_SET_VEHICLE_LOOK_PRESET`), then each part the game has a slot for
   (`_GET_VEHICLE_MOD_ITEM_SLOT`; a paint only if `_GET_PURCHASABLE_PAINT_RGB` knows it) through
   `VI_APPLY_VEHICLE_LOOK_RECIPE`, the siren put back, and reads back what took
-  (`_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE`), up to five passes.
+  (`_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE`), up to five passes. It remembers which parts it
+  fitted on that copy: a new look (or none) takes the ones it leaves out off first
+  (`VI_REMOVE_VEHICLE_LOOK_RECIPE`), in the same wait; parts it did not fit are not touched.
+- **Vehicle upgrades.** `Vehicle.GetUpgrades(model)` reads `romevi-script`'s
+  `data/vehicle-upgrades.tsv` (model, slot, family, level, part; built by the docs' catalog
+  script from the game catalog, read once with `include_str!`) through `classes/vehicle.rs`
+  (`vehicleUpgrades`). No wire change.
 - **Blips and markers.** The registry is `world/marks/` (pure: who sees which, who is inside a
   marker with a hysteresis edge, which hooks fire); the resources host holds it
   (`resources/marks.rs`), refreshes players from the hub, sends `blipPut`, `blipMove`,
