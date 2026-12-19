@@ -30,6 +30,7 @@
 
 use std::time::Duration;
 
+mod colours;
 mod kinds;
 mod registry;
 mod seeing;
@@ -38,6 +39,7 @@ mod upkeep;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use colours::{colour, colour_word};
 pub(crate) use kinds::{
     Audience, Blip, BlipChange, Fired, Marker, MarkerChange, NewBlip, NewMarker, Problem, Seen,
     Shape, Target, View, place, range,
