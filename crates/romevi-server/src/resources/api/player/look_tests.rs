@@ -45,16 +45,16 @@ fn set_look_orders_the_game_and_settles_on_its_answer() {
         r#"
         Command.Register('become', function()
             local one = Player.Get(1)
-            local ok, why = pcall(one.SetLook, one, {{ model = 0, pieces = {{}} }})
+            local ok, why = pcall(one.SetSkin, one, {{ model = 0, pieces = {{}} }})
             assert(not ok and why:find('model'), why)
-            ok, why = pcall(one.SetLook, one, {{ model = 5, pieces = {{ 7, 7 }} }})
+            ok, why = pcall(one.SetSkin, one, {{ model = 5, pieces = {{ 7, 7 }} }})
             assert(not ok and why:find('twice'), why)
-            ok, why = pcall(one.SetLook, one, {{ model = 5, colour = 3 }})
+            ok, why = pcall(one.SetSkin, one, {{ model = 5, colour = 3 }})
             assert(not ok, 'an unknown field')
-            one:SetLook({LOOK}):Then(function(result)
-                seen('made', result.made, result.missing[1], one:GetLook().model == 0xF696E2E66386F821)
+            one:SetSkin({LOOK}):Then(function(result)
+                seen('made', result.made, result.missing[1], one:GetSkin().model == 0xF696E2E66386F821)
             end)
-            seen('asked', one:GetLook() == nil)
+            seen('asked', one:GetSkin() == nil)
         end)
         "#
     ));
@@ -93,7 +93,7 @@ fn a_look_order_ends_as_gone_or_timeout() {
         r#"
         Command.Register('become', function()
             for _, id in ipairs({{ 1, 2 }}) do
-                Player.Get(id):SetLook({LOOK}):Then(nil, function(why) seen('ended', id, why) end)
+                Player.Get(id):SetSkin({LOOK}):Then(nil, function(why) seen('ended', id, why) end)
             end
         end)
         "#
@@ -168,7 +168,7 @@ fn a_preview_is_ordered_and_goes_when_its_resource_stops() {
     let fixture = Fixture::new(&format!(
         r#"
         Command.Register('show', function()
-            Player.Get(1):PreviewLook({LOOK}, Vector3(5, 6, 7), 90):Then(function(result)
+            Player.Get(1):PreviewSkin({LOOK}, Vector3(5, 6, 7), 90):Then(function(result)
                 seen('shown', result.made)
             end)
         end)
@@ -221,7 +221,7 @@ fn a_returning_player_is_made_their_kept_look_before_the_spawn() {
     let fixture = Fixture::new(
         r#"
         Player.OnJoining(function(player)
-            local look = player:GetLook()
+            local look = player:GetSkin()
             seen('joining', look and #look.pieces)
             player:Spawn(Vector3(1, 2, 10))
         end)
@@ -269,8 +269,8 @@ fn a_kept_look_the_game_never_makes_holds_the_spawn_only_for_a_while() {
 fn a_look_is_kept_for_the_account_only_once_made() {
     let fixture = Fixture::new(&format!(
         r#"
-        Command.Register('become', function() Player.Get(1):SetLook({LOOK}) end)
-        Command.Register('plain', function() Player.Get(1):ClearLook() end)
+        Command.Register('become', function() Player.Get(1):SetSkin({LOOK}) end)
+        Command.Register('plain', function() Player.Get(1):ClearSkin() end)
         "#
     ));
     let server = server();

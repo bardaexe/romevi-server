@@ -45,7 +45,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
 | `flightrecord [player]` | Ask a player's game (or every game) to write its flight recorder: see [Testing with bots](testing-with-bots.md#the-flight-recorder) |
 | [`money <player> [cash\|bank set\|add\|remove <amount>]`](ref:command/money) | A player's cash and bank, or change one (see below) |
-| [`look_clear <player>\|all`](ref:command/look_clear) | Remove the look kept for a player's account, or every one: [Players' characters](characters.md#removing-kept-looks) |
+| [`skin_clear <player>\|all`](ref:command/skin_clear) | Remove the skin this server keeps for a player's account, or every one: [Players' characters](characters.md#removing-kept-skins) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `sv_hostname [name]`, `sv_maxclients [slots]` | Show or change these settings live, by their server.cfg names (`set voice_radius [metres]` for voice) |

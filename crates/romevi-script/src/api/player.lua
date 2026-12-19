@@ -685,8 +685,8 @@ Player:Method('GetGameSystems', function(self)
     return P.gameSystems(id)
 end)
 
--- Looks ------------------------------------------------------------------------------------------
--- Who the player is drawn as: a look is { model = a model's name or 64-bit key, pieces = { the
+-- Skins ------------------------------------------------------------------------------------------
+-- Who the player is drawn as: a skin is { model = a model's name or 64-bit key, pieces = { the
 -- 32-bit hashes (or names) of pieces of that model's own wardrobe } }. The server orders the
 -- player's game (P.setPlayerLook, P.clearPlayerLook, P.previewPlayerLook give the order's token)
 -- and the game's answer settles the promise through the internal hook `romevi:lookMade`.
@@ -725,19 +725,19 @@ local function gone()
 end
 
 local function looks(where)
-    if not P.setPlayerLook then api.Fail('%s: this server keeps no looks', where) end
+    if not P.setPlayerLook then api.Fail('%s: this server keeps no skins', where) end
 end
 
--- A look argument: its model's key and its pieces' hashes.
+-- A skin argument: its model's key and its pieces' hashes.
 local function lookOf(where, index, look)
-    api.Arg(where, index, look, 'table', 'look')
+    api.Arg(where, index, look, 'table', 'skin')
     for key in pairs(look) do
-        if key ~= 'model' and key ~= 'pieces' then api.Unknown('A look', key, { 'model', 'pieces' }) end
+        if key ~= 'model' and key ~= 'pieces' then api.Unknown('A skin', key, { 'model', 'pieces' }) end
     end
     local model = api.Model(where, index, look.model)
     local pieces = look.pieces or {}
     if type(pieces) ~= 'table' or api.ClassOf(pieces) then
-        api.Fail('%s: argument %d (look) needs pieces, a list of hashes', where, index)
+        api.Fail('%s: argument %d (skin) needs pieces, a list of hashes', where, index)
     end
     local list = {}
     for i, piece in ipairs(pieces) do
@@ -746,14 +746,14 @@ local function lookOf(where, index, look)
         elseif mathtype(piece) == 'integer' then
             list[i] = piece & 0xFFFFFFFF
         else
-            api.Fail('%s: piece %d of the look must be a name or a 32-bit hash', where, i)
+            api.Fail('%s: piece %d of the skin must be a name or a 32-bit hash', where, i)
         end
     end
     return model, list
 end
 
-Player:Method('SetLook', function(self, look)
-    local where = 'player:SetLook'
+Player:Method('SetSkin', function(self, look)
+    local where = 'player:SetSkin'
     looks(where)
     local model, pieces = lookOf(where, 1, look)
     local id, found = now(self)
@@ -763,7 +763,7 @@ Player:Method('SetLook', function(self, look)
     return lookPromise(where, token)
 end)
 
-Player:Method('GetLook', function(self)
+Player:Method('GetSkin', function(self)
     local id, found = now(self)
     if not found or not P.playerLook then return nil end
     local model, pieces = P.playerLook(id)
@@ -771,16 +771,16 @@ Player:Method('GetLook', function(self)
     return { model = model, pieces = pieces }
 end)
 
-Player:Method('ClearLook', function(self)
-    local where = 'player:ClearLook'
+Player:Method('ClearSkin', function(self)
+    local where = 'player:ClearSkin'
     looks(where)
     local id, found = now(self)
     if not found then return gone() end
     return lookPromise(where, P.clearPlayerLook(id))
 end)
 
-Player:Method('PreviewLook', function(self, look, position, heading)
-    local where = 'player:PreviewLook'
+Player:Method('PreviewSkin', function(self, look, position, heading)
+    local where = 'player:PreviewSkin'
     looks(where)
     local model, pieces = 0, {}
     if look ~= nil then model, pieces = lookOf(where, 1, look) end

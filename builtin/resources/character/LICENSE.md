@@ -16,7 +16,7 @@ It is XEL's character creator, `resources/xel_character/` of XEL
 December 2026:
 
 - the scripts are Lua 5.4 on ROME VI's script API: the server makes the people
-  (`Player:SetLook`, `Player:PreviewLook`) and holds a new player's spawn while they choose
+  (`Player:SetSkin`, `Player:PreviewSkin`) and holds a new player's spawn while they choose
   (`Player:SetSpawnHold`); the game shows the person and the camera (`server.lua`);
 - `looks.lua`, `pieces.lua` and `sheets.lua` hold XEL's data with hashes as integers and named
   fields instead of positions; the pieces are listed in a fixed order;

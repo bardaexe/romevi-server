@@ -87,7 +87,7 @@
 ---@field key string The key.
 ---@field value any The value now; nil when it was cleared.
 ---@field old any The value before; nil when there was none.
----@field persisted boolean Whether the value now is saved for their account.
+---@field persisted boolean Whether this server now keeps the value saved for their account.
 ---@field resource string The resource that changed it.
 
 ---One statement of `Database.Transaction`.
@@ -155,16 +155,6 @@
 ---@field offset? Vector3|table From an entity or a player: where on them it is, in metres along the world's axes.
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
-
----A person: a model and the pieces of its own wardrobe put on it.
----@class Look
----@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
----@field pieces? (string|integer)[] Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0.
-
----What a player's game made of a look.
----@class LookResult
----@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
----@field missing integer[] The pieces the game refused; the person is made without them.
 
 ---What `Marker.Create` takes about a marker.
 ---@class MarkerOptions
@@ -317,7 +307,7 @@
 
 ---What `player:SetData` takes about an entry.
 ---@class PlayerDataOptions
----@field persist? boolean Save it for their portal account, to come back when they join again. False when left out.
+---@field persist? boolean Save it on this server under their portal account, to come back when they join it again. False when left out.
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
@@ -347,6 +337,16 @@
 ---@class Profile
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
+
+---A person: a model and the pieces of its own wardrobe put on it.
+---@class Skin
+---@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
+---@field pieces? (string|integer)[] Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0.
+
+---What a player's game made of a skin.
+---@class SkinResult
+---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first).
+---@field missing integer[] The pieces the game refused; the person is made without them.
 
 ---What `Streets.OnProposed` hands over about one proposal.
 ---@class StreetProposal
@@ -5817,7 +5817,7 @@ function Pickup.OnRespawned(fn) end
 ---@class Player
 ---@field Id integer The server's id for this player.
 ---@field Name string Their name.
----@field Account string? Their portal account (`account:3f2a-77`): the same on every server and across name changes.
+---@field Account string? Their portal account (`account:3f2a-77`): the same id on every server and across name changes; what a server keeps under it is that server's own.
 ---@field Native romevi.native.Player The natives, run in this player's game: `player.Native.<Domain>.<NAME>(...)`.
 ---@field Phone PlayerPhone The player's phone: the apps, pictures and parts the server puts in it.
 local Player_methods = {}
@@ -6379,7 +6379,7 @@ function Player_methods:GetGameSystems() end
 
 ---The cash they carry, as the server keeps it.
 ---
----The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.
+---This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.
 ---
 ---**Print how much cash a player carries when they spawn**
 ---```lua
@@ -6447,7 +6447,7 @@ function Player_methods:RemoveCash(amount) end
 
 ---Their bank balance, as the server keeps it.
 ---
----The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.
+---This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.
 ---
 ---**Print a player's bank balance when they type a command**
 ---```lua
@@ -6540,15 +6540,17 @@ function Player_methods:Deposit(amount) end
 ---@return reason?
 function Player_methods:Withdraw(amount) end
 
----Makes them this person, in their game and for everyone; kept for their account once made.
+---Makes them this person, in their game and for everyone; this server keeps it for their account once made.
 ---
----Their game makes a person of the look's model where they stand, dressed in its pieces, and they
+---Their game makes a person of the skin's model where they stand, dressed in its pieces, and they
 ---play as that person. The promise resolves once their game made it, with what it refused. Once
----made, every other player sees them as that person, and the look is kept for their portal account:
----at their next join on this server it is made again before they spawn. A player without a portal
----account keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a
----newer look replaces one not made yet (the older one resolves with `made = false`).
----Raises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).
+---made, every other player sees them as that person, and this server keeps the skin in its own
+---database under their account: at their next join on this server it is made again before they
+---spawn. Skins belong to the server: another server never sees this one's, and the portal keeps
+---none. A player without a portal account keeps it for this visit only. Two changes are at least
+---8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves
+---with `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0
+---or twice).
 ---
 ---**Make every joining player the same street person**
 ---```lua
@@ -6557,50 +6559,50 @@ function Player_methods:Withdraw(amount) end
 ---    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }
 ---
 ---Player.OnJoining(function(player)
----    if player:GetLook() then return end
----    player:SetLook(PERSON):Then(function(result)
+---    if player:GetSkin() then return end
+---    player:SetSkin(PERSON):Then(function(result)
 ---        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)
 ---    end, function(why)
----        print('no look for', player.Name, why)
+---        print('no skin for', player.Name, why)
 ---    end)
 ---end)
 ---```
----@param look Look
----@return Promise # Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds.
-function Player_methods:SetLook(look) end
+---@param skin Skin
+---@return Promise # Resolves with a `SkinResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds.
+function Player_methods:SetSkin(skin) end
 
----The look they have: the one made last, or the one kept for their account from the moment they join.
+---The skin they have: the one made last, or the one this server keeps for their account from the moment they join.
 ---
----**Say who has a look of their own**
+---**Say who has a skin of their own**
 ---```lua
----Command.Register('looks', function()
+---Command.Register('skins', function()
 ---    for _, player in ipairs(Player.All()) do
----        local look = player:GetLook()
----        if look then
----            print(player.Name, 'model', string.format('%016X', look.model), #look.pieces, 'pieces')
+---        local skin = player:GetSkin()
+---        if skin then
+---            print(player.Name, 'model', string.format('%016X', skin.model), #skin.pieces, 'pieces')
 ---        else
 ---            print(player.Name, 'is the game\'s own character')
 ---        end
 ---    end
 ---end)
 ---```
----@return Look? # Nil for the game's own character, and once they left.
-function Player_methods:GetLook() end
+---@return Skin? # Nil for the game's own character, and once they left.
+function Player_methods:GetSkin() end
 
----Back to the game's own character; the look kept for their account is removed.
+---Back to the game's own character; the skin this server keeps for their account is removed.
 ---
 ---**A command that puts a player back to the game's own character**
 ---```lua
----Command.Register('plainlook', function(_, args)
+---Command.Register('plainskin', function(_, args)
 ---    local player = Player.Get(tonumber(args[1] or '') or 0)
 ---    if not player then return 'no such player' end
----    player:ClearLook():Then(function()
+---    player:ClearSkin():Then(function()
 ---        print(player.Name, 'is the game\'s own character again')
 ---    end)
 ---end)
 ---```
----@return Promise # Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does.
-function Player_methods:ClearLook() end
+---@return Promise # Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does.
+function Player_methods:ClearSkin() end
 
 ---Shows a person only they see, standing still: a character screen's preview.
 ---
@@ -6615,16 +6617,16 @@ function Player_methods:ClearLook() end
 ---Command.Register('preview', function(player)
 ---    local at = player and player:GetPosition()
 ---    if not at then return end
----    player:PreviewLook(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)
+---    player:PreviewSkin(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)
 ---    Thread.Wait(10000)
----    player:PreviewLook(nil)
+---    player:PreviewSkin(nil)
 ---end)
 ---```
----@param look? Look Nil removes the person shown.
+---@param skin? Skin Nil removes the person shown.
 ---@param position? Vector3|Vector4|table Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading.
 ---@param heading? number Degrees; 0 when left out.
----@return Promise # Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does.
-function Player_methods:PreviewLook(look, position, heading) end
+---@return Promise # Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does.
+function Player_methods:PreviewSkin(skin, position, heading) end
 
 ---Holds their spawn while this resource needs it, or lets go.
 ---
@@ -6659,7 +6661,7 @@ function Player_methods:SetSpawnHold(held) end
 ---and an API object, a function or a table that holds itself raises. Nil clears the key, as
 ---`player:ClearData(key)` does.
 ---
----With `{ persist = true }` the entry is saved for their portal account in the server's world file
+---With `{ persist = true }` the entry is saved by this server, under their portal account, in its world file
 ---(`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest
 ---`SetData` of a key decides: setting it again without `persist` keeps it for this visit only and
 ---forgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;
@@ -6996,7 +6998,7 @@ function Player.All() end
 ---@return integer
 function Player.Count() end
 
----The cash and bank of a portal account, connected or not.
+---The cash and bank this server keeps for a portal account, connected or not.
 ---
 ---For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same.
 ---
@@ -7015,7 +7017,7 @@ function Player.Count() end
 ---@return MoneyBalances? # Nil when the server never saw this account.
 function Player.GetMoney(account) end
 
----Sets the cash and bank of a portal account, connected or not.
+---Sets the cash and bank this server keeps for a portal account, connected or not.
 ---
 ---Both at once, in one change. An account the server never saw is kept from now on with these balances. When its player is here, `Player.OnMoneyChanged` follows for each balance that changed, with cause `script`.
 ---

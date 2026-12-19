@@ -60,7 +60,7 @@ summary = "Their name."
 [[class.property]]
 name = "Account"
 type = "string?"
-summary = "Their portal account (`account:3f2a-77`): the same on every server and across name changes."
+summary = "Their portal account (`account:3f2a-77`): the same id on every server and across name changes; what a server keeps under it is that server's own."
 description = """
 Save a player's data under it. Nil only for a player who joined without signing in, which a
 server that requires the portal does not allow.
@@ -342,7 +342,7 @@ returns = [{ type = "table<string, boolean>?", doc = "On or off by setting name;
 [[class.method]]
 name = "GetCash"
 summary = "The cash they carry, as the server keeps it."
-description = "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left."
+description = "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left."
 returns = [{ type = "integer", doc = "0 to 2,147,483,647." }]
 
 [[class.method]]
@@ -372,7 +372,7 @@ reasons = ["invalid", "not-enough", "gone", "no-account"]
 [[class.method]]
 name = "GetBank"
 summary = "Their bank balance, as the server keeps it."
-description = "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left."
+description = "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left."
 returns = [{ type = "integer", doc = "0 to 2,147,483,647." }]
 
 [[class.method]]
@@ -417,14 +417,14 @@ reasons = ["invalid", "not-enough", "limit", "gone", "no-account"]
 
 [[class.function]]
 name = "GetMoney"
-summary = "The cash and bank of a portal account, connected or not."
+summary = "The cash and bank this server keeps for a portal account, connected or not."
 description = "For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same."
 params = [{ name = "account", type = "string", doc = "As `player.Account` gives it (`account:3f2a-77`), with or without `account:`." }]
 returns = [{ type = "MoneyBalances?", doc = "Nil when the server never saw this account." }]
 
 [[class.function]]
 name = "SetMoney"
-summary = "Sets the cash and bank of a portal account, connected or not."
+summary = "Sets the cash and bank this server keeps for a portal account, connected or not."
 description = "Both at once, in one change. An account the server never saw is kept from now on with these balances. When its player is here, `Player.OnMoneyChanged` follows for each balance that changed, with cause `script`."
 params = [
   { name = "account", type = "string", doc = "As `player.Account` gives it, with or without `account:`." },
@@ -435,46 +435,48 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["invalid", "limit"]
 
 [[class.method]]
-name = "SetLook"
-summary = "Makes them this person, in their game and for everyone; kept for their account once made."
+name = "SetSkin"
+summary = "Makes them this person, in their game and for everyone; this server keeps it for their account once made."
 description = """
-Their game makes a person of the look's model where they stand, dressed in its pieces, and they
+Their game makes a person of the skin's model where they stand, dressed in its pieces, and they
 play as that person. The promise resolves once their game made it, with what it refused. Once
-made, every other player sees them as that person, and the look is kept for their portal account:
-at their next join on this server it is made again before they spawn. A player without a portal
-account keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a
-newer look replaces one not made yet (the older one resolves with `made = false`).
-Raises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).
+made, every other player sees them as that person, and this server keeps the skin in its own
+database under their account: at their next join on this server it is made again before they
+spawn. Skins belong to the server: another server never sees this one's, and the portal keeps
+none. A player without a portal account keeps it for this visit only. Two changes are at least
+8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves
+with `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0
+or twice).
 """
-params = [{ name = "look", type = "Look" }]
-returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds." }]
+params = [{ name = "skin", type = "Skin" }]
+returns = [{ type = "Promise", doc = "Resolves with a `SkinResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds." }]
 reasons = ["gone", "timeout"]
 
 [[class.method]]
-name = "GetLook"
-summary = "The look they have: the one made last, or the one kept for their account from the moment they join."
-returns = [{ type = "Look?", doc = "Nil for the game's own character, and once they left." }]
+name = "GetSkin"
+summary = "The skin they have: the one made last, or the one this server keeps for their account from the moment they join."
+returns = [{ type = "Skin?", doc = "Nil for the game's own character, and once they left." }]
 
 [[class.method]]
-name = "ClearLook"
-summary = "Back to the game's own character; the look kept for their account is removed."
+name = "ClearSkin"
+summary = "Back to the game's own character; the skin this server keeps for their account is removed."
 params = []
-returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+returns = [{ type = "Promise", doc = "Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does." }]
 reasons = ["gone", "timeout"]
 
 [[class.method]]
-name = "PreviewLook"
+name = "PreviewSkin"
 summary = "Shows a person only they see, standing still: a character screen's preview."
 description = """
 One a player: a new one replaces the one before (the new person is made before the old one goes).
 It stays until replaced, removed with nil, or the resource stops. Others never see it.
 """
 params = [
-  { name = "look", type = "Look", optional = true, doc = "Nil removes the person shown." },
+  { name = "skin", type = "Skin", optional = true, doc = "Nil removes the person shown." },
   { name = "position", type = "Vector3|Vector4|table", optional = true, doc = "Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading." },
   { name = "heading", type = "number", optional = true, doc = "Degrees; 0 when left out." },
 ]
-returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+returns = [{ type = "Promise", doc = "Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does." }]
 reasons = ["gone", "timeout"]
 
 [[class.method]]
@@ -568,7 +570,7 @@ JSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with
 and an API object, a function or a table that holds itself raises. Nil clears the key, as
 `player:ClearData(key)` does.
 
-With `{ persist = true }` the entry is saved for their portal account in the server's world file
+With `{ persist = true }` the entry is saved by this server, under their portal account, in its world file
 (`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest
 `SetData` of a key decides: setting it again without `persist` keeps it for this visit only and
 forgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;
@@ -673,7 +675,7 @@ fields = [
 name = "PlayerDataOptions"
 summary = "What `player:SetData` takes about an entry."
 fields = [
-  { name = "persist", type = "boolean", optional = true, doc = "Save it for their portal account, to come back when they join again. False when left out." },
+  { name = "persist", type = "boolean", optional = true, doc = "Save it on this server under their portal account, to come back when they join it again. False when left out." },
 ]
 
 [[shape]]
@@ -683,7 +685,7 @@ fields = [
   { name = "key", type = "string", doc = "The key." },
   { name = "value", type = "any", doc = "The value now; nil when it was cleared." },
   { name = "old", type = "any", doc = "The value before; nil when there was none." },
-  { name = "persisted", type = "boolean", doc = "Whether the value now is saved for their account." },
+  { name = "persisted", type = "boolean", doc = "Whether this server now keeps the value saved for their account." },
   { name = "resource", type = "string", doc = "The resource that changed it." },
 ]
 
@@ -696,7 +698,7 @@ fields = [
 ]
 
 [[shape]]
-name = "Look"
+name = "Skin"
 summary = "A person: a model and the pieces of its own wardrobe put on it."
 fields = [
   { name = "model", type = "string|integer", doc = "A ped model's name or its 64-bit key (`Hash.Model(name)`)." },
@@ -704,9 +706,9 @@ fields = [
 ]
 
 [[shape]]
-name = "LookResult"
-summary = "What a player's game made of a look."
+name = "SkinResult"
+summary = "What a player's game made of a skin."
 fields = [
-  { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)." },
+  { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first)." },
   { name = "missing", type = "integer[]", doc = "The pieces the game refused; the person is made without them." },
 ]

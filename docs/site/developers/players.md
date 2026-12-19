@@ -46,7 +46,7 @@ end)
 | --- | --- | --- |
 | [`player.Id`](ref:property/Player.Id) | `integer` | The server's id for this player. Small, and never given to anyone else while the server runs. |
 | [`player.Name`](ref:property/Player.Name) | `string` | Their name. |
-| [`player.Account`](ref:property/Player.Account) | `string?` | Their portal account (`account:3f2a-77`): the same on every server and across name changes. |
+| [`player.Account`](ref:property/Player.Account) | `string?` | Their portal account (`account:3f2a-77`): the same id on every server and across name changes. What a server keeps under it (money, skins, saved data) is that server's own. |
 | [`player.Native`](ref:property/Player.Native) | natives | The game's natives, run in this player's game: see [Natives](natives.md). |
 
 Properties are read once, when the object is made, and cannot be assigned.
@@ -463,7 +463,7 @@ players instead.
 ## What a character looks like
 
 A player is the game's story character until a resource makes them a person of their own with
-[`player:SetLook`](ref:method/Player:SetLook): a model and the pieces of its wardrobe, made in
+[`player:SetSkin`](ref:method/Player:SetSkin): a model and the pieces of its wardrobe, made in
 their game and seen so by everyone, and kept for their portal account. The server's built-in
 character screen does that for new players. See [Characters](characters.md).
 

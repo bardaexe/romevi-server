@@ -1,17 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The console's `look_clear`: the look kept for a player's account, or every kept look, goes.
+//! The console's `skin_clear`: the skin kept for a player's account, or every kept skin, goes.
 //! A player keeps what they look like until they join again.
 use super::Store;
 use crate::app::Hub;
 use crate::world::money::account_key;
 
-const USAGE: &str = "use look_clear <player id> or look_clear all";
+const USAGE: &str = "use skin_clear <player id> or skin_clear all";
 /// The word that clears every kept look.
 const ALL: &str = "all";
 
-/// `look_clear <player id | all>`, as the console typed it (without the name): what was done,
+/// `skin_clear <player id | all>`, as the console typed it (without the name): what was done,
 /// or why not.
 pub(crate) fn command(shared: &Hub, args: &[&str]) -> Result<String, String> {
     let [target] = args else {

@@ -1,6 +1,6 @@
 ---
 title: Money
-description: Cash and bank, kept by the server for every portal account. Reading and changing them, moving money between them, accounts that are not online, and the two money hooks.
+description: Cash and bank, kept by each server for every portal account. Reading and changing them, moving money between them, accounts that are not online, and the two money hooks.
 audience: developers
 order: 17
 section: The shared world

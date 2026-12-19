@@ -115,7 +115,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             Ok(text) => done(&text),
             Err(why) => fail(&why),
         },
-        "look_clear" => match crate::app::looks::command(shared, args) {
+        "skin_clear" => match crate::app::looks::command(shared, args) {
             Ok(text) => done(&text),
             Err(why) => fail(&why),
         },

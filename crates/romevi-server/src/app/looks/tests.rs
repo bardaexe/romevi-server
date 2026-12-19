@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The looks store and the console's `look_clear`, against real databases.
+//! The looks store and the console's `skin_clear`, against real databases.
 use super::{Store, command};
 use romevi_session::Look;
 use rusqlite::{Connection, params};
@@ -149,9 +149,9 @@ fn the_console_clears_a_player_s_kept_look_or_every_one() {
     let look = Look::new(BODY, vec![HEAD]);
     shared.looks().save("acc1", &look).unwrap();
     shared.looks().save("acc2", &look).unwrap();
-    assert!(run("").unwrap_err().contains("look_clear"));
-    assert!(run("x").unwrap_err().contains("look_clear"));
-    assert!(run("1 2").unwrap_err().contains("look_clear"));
+    assert!(run("").unwrap_err().contains("skin_clear"));
+    assert!(run("x").unwrap_err().contains("skin_clear"));
+    assert!(run("1 2").unwrap_err().contains("skin_clear"));
     assert!(run("999").unwrap_err().contains("no player 999"));
     assert!(
         run(&id.to_string())

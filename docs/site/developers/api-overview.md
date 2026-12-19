@@ -328,7 +328,7 @@ end)
 | What runs in a player's game: an in-game function, [`player:Preload`](ref:method/Player:Preload), [`player:DisableControls`](ref:method/Player:DisableControls). | Returns a [`Task`](ref:class/Task): a promise that can also be sent messages and cancelled. |
 | A native in a player's game. | `player.Native...` sends and returns nothing; `player.Native.Await...` waits for the result. |
 | An order to a player's game or a ped: [`player:Spawn`](ref:method/Player:Spawn), [`ped:GoTo`](ref:method/Ped:GoTo). | Returns at once; a hook tells when it happened ([`Player.OnSpawned`](ref:hook/Player.OnSpawned), [`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded)). |
-| A person a player's game makes: [`player:SetLook`](ref:method/Player:SetLook), [`player:PreviewLook`](ref:method/Player:PreviewLook). | Returns a [`Promise`](ref:class/Promise) of what their game made. |
+| A person a player's game makes: [`player:SetSkin`](ref:method/Player:SetSkin), [`player:PreviewSkin`](ref:method/Player:PreviewSkin). | Returns a [`Promise`](ref:class/Promise) of what their game made. |
 
 ```lua
 Command.Register('fetch', function()

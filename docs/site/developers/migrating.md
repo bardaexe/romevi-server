@@ -9,7 +9,8 @@ section: Moving over
 # Moving to protocol 20
 
 This build of ROME VI speaks protocol 20. **Your manifests do not change, and your Lua changes
-only if it uses safe zones** (see [Safe zones are gone](#safe-zones-are-gone)).
+only if it uses safe zones or a player's look** (see [Safe zones are gone](#safe-zones-are-gone)
+and [Looks are now skins](#looks-are-now-skins)).
 
 ## What protocol 20 adds
 
@@ -31,10 +32,10 @@ and adds the [`Voice`](voice.md) group: as many named ranges as you like, and ch
 
 | Where | What is new | What you do |
 | --- | --- | --- |
-| [`Player`](ref:class/Player) | [`SetLook`](ref:method/Player:SetLook), [`GetLook`](ref:method/Player:GetLook), [`ClearLook`](ref:method/Player:ClearLook), [`PreviewLook`](ref:method/Player:PreviewLook), [`SetSpawnHold`](ref:method/Player:SetSpawnHold) | Nothing, unless you make looks |
-| Spawning | A new player's spawn waits while the built-in character screen is shown; a returning player's, while their look is made (up to 20 seconds) | Nothing: `player:Spawn` goes out when they are ready |
+| [`Player`](ref:class/Player) | [`SetSkin`](ref:method/Player:SetSkin), [`GetSkin`](ref:method/Player:GetSkin), [`ClearSkin`](ref:method/Player:ClearSkin), [`PreviewSkin`](ref:method/Player:PreviewSkin), [`SetSpawnHold`](ref:method/Player:SetSpawnHold) | Nothing, unless you make looks |
+| Spawning | A new player's spawn waits while the built-in character screen is shown; a returning player's, while their skin is made (up to 20 seconds) | Nothing: `player:Spawn` goes out when they are ready |
 | Resources | The server starts its own resource, `character`, first, unless `set character_creator off` | A resource of yours named `character` runs in its place: rename it, or keep it on purpose |
-| Console | [`look_clear`](ref:command/look_clear) | Nothing |
+| Console | [`skin_clear`](ref:command/skin_clear) | Nothing |
 | Reasons | [`'timeout'`](ref:reason/timeout): a player's game did not answer in time | Handle it where you handle `'gone'` |
 | [`Voice`](voice.md) | Ranges, channels, talking, radio and listening | Nothing, unless you use voice |
 | Console | [`set voice_radius <m>`](ref:setting/voice_radius) is also the range of every player a resource gave none | Nothing |
@@ -42,7 +43,7 @@ and adds the [`Voice`](voice.md) group: as many named ranges as you like, and ch
 
 A game mode that spawns players at `Player.OnJoining` needs no change: its spawn waits. A
 resource that changes players' models with natives in an in-game function fights the look the
-server keeps: use `player:SetLook` instead.
+server keeps: use `player:SetSkin` instead.
 
 ## What protocol 19 changed
 
@@ -91,6 +92,27 @@ instead:
 The method checked that the position was three numbers on the map before it sent anything; the
 native takes what it is given, so check a position that comes from a player before you pass it.
 [The player's waypoint](blips-and-markers.md#the-players-waypoint) has a whole example.
+
+## Looks are now skins
+
+A player's person is called a **skin** now: the four methods of [`Player`](ref:class/Player)
+and the two shapes they take and give are renamed. They work as before. A resource that still
+calls an old name stops with an error at that line (`attempt to call a nil value`). Rename the
+calls:
+
+| Old | New |
+| --- | --- |
+| `player:SetLook(look)` | [`player:SetSkin(skin)`](ref:method/Player:SetSkin) |
+| `player:GetLook()` | [`player:GetSkin()`](ref:method/Player:GetSkin) |
+| `player:ClearLook()` | [`player:ClearSkin()`](ref:method/Player:ClearSkin) |
+| `player:PreviewLook(look, position, heading)` | [`player:PreviewSkin(skin, position, heading)`](ref:method/Player:PreviewSkin) |
+| Shape `Look` | [`Skin`](ref:shape/Skin) |
+| Shape `LookResult` | [`SkinResult`](ref:shape/SkinResult) |
+| Console `look_clear` | [`skin_clear`](ref:command/skin_clear) |
+
+A vehicle's look ([`vehicle:SetLook`](ref:method/Vehicle:SetLook)) keeps its name. The skins a
+server kept stay as they were: each server keeps its players' skins in its own database, never
+on the portal, so a player can have a different skin on every server.
 
 ## Your Lua and manifests do not change otherwise
 

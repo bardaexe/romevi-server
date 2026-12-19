@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The look primitives of `Player` (`player:SetLook`, `GetLook`, `ClearLook`, `PreviewLook`,
+//! The look primitives of `Player` (`player:SetSkin`, `GetSkin`, `ClearSkin`, `PreviewSkin`,
 //! `SetSpawnHold`): the rules are `crate::world::looks`, kept in the [`Book`] so a script's call
 //! counts at once (a spawn the same handler orders after a hold waits). Each order to a game has
 //! a token; the game's answer settles the script's promise through the internal hook

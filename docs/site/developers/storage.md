@@ -43,7 +43,8 @@ end)
 
 Keep a player's data under [`player.Account`](ref:property/Player.Account), their portal account
 (`account:3f2a-77`): the same on every visit, on every server, and across name changes. Their
-name and their server id are not.
+name and their server id are not. The values themselves stay on this server: `Storage` is each
+server's own, so another server never sees them.
 
 ```lua
 Player.OnJoining(function(player)
