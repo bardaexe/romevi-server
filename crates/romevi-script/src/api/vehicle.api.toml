@@ -39,6 +39,22 @@ name = "All"
 summary = "Every shared vehicle, by id."
 returns = [{ type = "Vehicle[]" }]
 
+[[class.function]]
+name = "GetUpgrades"
+summary = "The performance parts a model takes, by slot, lowest level first."
+description = """
+From the server's own table of the game's vehicles (the game catalog's vehicle pages list the
+same). The slots are `engine`, `transmission`, `induction`, `intakes` and `brakes`; `induction`
+holds two families, `turbo` and `supercharger`, and `intakes` two, `intakes` and `airfilter`, each
+a list. The last part of a list is the highest level. A model the game makes in several versions
+may list a level more than once. Give the parts to `vehicle:SetParts`: the scripts decide which
+levels a vehicle gets and what they cost.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`)." },
+]
+returns = [{ type = "VehicleUpgrades", doc = "An empty table for a model with none." }]
+
 [[class.method]]
 name = "GetEngineHealth"
 summary = "Its engine's health: the game's -4000 to 1000."
@@ -129,8 +145,12 @@ police or a taxi version, for example); it goes on first. The parts are the game
 parts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy
 of the vehicle when the car stands still with nobody in it, and fits only the parts the game
 knows for that model: a part of another model, or one the game does not have, is left out. A
-part already on stays on; parts are never taken off. Every game that sees the vehicle later is
-given them too. They go with the vehicle.
+new call replaces the list: a part the game fitted for the old list and the new one leaves out is
+taken off (with the same wait), then the new ones go on. Parts the car came with stay. Every game
+that sees the vehicle later is given them too. They go with the vehicle.
+
+A name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it
+is dropped, as the part's key is the hash of the name without it.
 """
 params = [{ name = "parts", type = "VehicleParts" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -143,7 +163,7 @@ returns = [{ type = "VehicleParts?", doc = "Nil when it has none. Names come bac
 
 [[class.method]]
 name = "ClearParts"
-summary = "Takes its parts away: games keep what they fitted, and a new copy of it is the model's own."
+summary = "Takes its parts away: every game takes off the parts it fitted; the version stays until the car is made again."
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
@@ -234,4 +254,31 @@ summary = "What `vehicle:SetParts` takes and `vehicle:GetParts` gives."
 fields = [
   { name = "preset", type = "string|integer", optional = true, doc = "One of the game's versions of the model, by name or hash. The vehicle's own version if left out." },
   { name = "parts", type = "(string|integer)[]", optional = true, doc = "Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once." },
+]
+
+[[shape]]
+name = "VehicleUpgrades"
+summary = "What `Vehicle.GetUpgrades` gives: part names by slot, lowest level first."
+fields = [
+  { name = "engine", type = "string[]", optional = true, doc = "Engine levels." },
+  { name = "transmission", type = "string[]", optional = true, doc = "Transmission levels." },
+  { name = "induction", type = "VehicleInduction", optional = true, doc = "Turbo and supercharger levels." },
+  { name = "intakes", type = "VehicleIntakes", optional = true, doc = "Intake and air filter levels." },
+  { name = "brakes", type = "string[]", optional = true, doc = "Brake levels." },
+]
+
+[[shape]]
+name = "VehicleInduction"
+summary = "A model's induction upgrades in `VehicleUpgrades`: two families."
+fields = [
+  { name = "turbo", type = "string[]", optional = true, doc = "Turbo levels." },
+  { name = "supercharger", type = "string[]", optional = true, doc = "Supercharger levels." },
+]
+
+[[shape]]
+name = "VehicleIntakes"
+summary = "A model's intake upgrades in `VehicleUpgrades`: two families."
+fields = [
+  { name = "intakes", type = "string[]", optional = true, doc = "Intake levels." },
+  { name = "airfilter", type = "string[]", optional = true, doc = "Air filter levels." },
 ]

@@ -108,6 +108,49 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     assert!(server.shared.vehicles().is_empty());
 }
 
+/// Parts by name with or without the shop prefix are the same part, and a model's upgrades come
+/// from the shipped table.
+#[test]
+fn parts_drop_the_shop_prefix_and_upgrades_come_by_model() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "tuner",
+        "script 'server.lua'",
+        r#"
+        local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
+        assert(car:SetParts({ preset = 'vehiclepreset_some_version', parts = { 'vehiclemod_some_part', 'some_part', 'VEHICLEMOD_other_part' } }))
+        local got = car:GetParts()
+        assert(got.preset == Hash.Of('some_version'))
+        assert(#got.parts == 2 and got.parts[1] == Hash.Of('some_part') and got.parts[2] == Hash.Of('other_part'))
+        -- A name that is only the prefix is hashed as it is.
+        assert(car:SetParts({ parts = { 'vehiclemod_' } }))
+        assert(car:GetParts().parts[1] == Hash.Of('vehiclemod_'))
+        -- A model with none: an empty table. One in the table: each slot lowest level first.
+        assert(next(Vehicle.GetUpgrades('no_such_model')) == nil)
+        local upgrades = Vehicle.GetUpgrades('akane')
+        assert(upgrades.engine[1] == 'street_statmod_engine1' and upgrades.engine[#upgrades.engine] == 'street_statmod_engine4')
+        assert(type(upgrades.induction.turbo) == 'table')
+        assert(Vehicle.GetUpgrades(Hash.Model('akane')).engine[1] == 'street_statmod_engine1')
+        assert(not pcall(Vehicle.GetUpgrades, ''))
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["tuner".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
 /// The vehicles example (`examples/resources/[examples]/valet`) starts as it is: the cars it
 /// parked come back, and it refuses what its rules refuse.
 #[test]

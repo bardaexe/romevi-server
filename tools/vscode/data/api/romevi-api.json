@@ -28,13 +28,13 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 587,
+    "members": 588,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 18,
     "settings": 115,
-    "shapes": 52
+    "shapes": 55
   },
   "classes": [
     {
@@ -19449,6 +19449,41 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:function/Vehicle.GetUpgrades",
+          "name": "GetUpgrades",
+          "sides": [
+            "server"
+          ],
+          "summary": "The performance parts a model takes, by slot, lowest level first.",
+          "description": "From the server's own table of the game's vehicles (the game catalog's vehicle pages list the\nsame). The slots are `engine`, `transmission`, `induction`, `intakes` and `brakes`; `induction`\nholds two families, `turbo` and `supercharger`, and `intakes` two, `intakes` and `airfilter`, each\na list. The last part of a list is the highest level. A model the game makes in several versions\nmay list a level more than once. Give the parts to `vehicle:SetParts`: the scripts decide which\nlevels a vehicle gets and what they cost.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "VehicleUpgrades",
+              "doc": "An empty table for a model with none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give the car a player sits in its highest turbo",
+              "lua": "Command.Register('turbo', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return print('Not in a vehicle') end\n    local induction = Vehicle.GetUpgrades(vehicle.Model).induction\n    local turbo = induction and induction.turbo\n    if not turbo then return print('No turbo for this car') end\n    print(vehicle:SetParts({ parts = { turbo[#turbo] } }))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         }
       ],
       "methods": [
@@ -19859,7 +19894,7 @@
             "server"
           ],
           "summary": "Gives it parts: a version of its model and the parts fitted on it, in every game.",
-          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\npart already on stays on; parts are never taken off. Every game that sees the vehicle later is\ngiven them too. They go with the vehicle.",
+          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\nnew call replaces the list: a part the game fitted for the old list and the new one leaves out is\ntaken off (with the same wait), then the new ones go on. Parts the car came with stay. Every game\nthat sees the vehicle later is given them too. They go with the vehicle.\n\nA name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it\nis dropped, as the part's key is the hash of the name without it.",
           "params": [
             {
               "name": "parts",
@@ -19926,7 +19961,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Takes its parts away: games keep what they fitted, and a new copy of it is the model's own.",
+          "summary": "Takes its parts away: every game takes off the parts it fitted; the version stays until the car is made again.",
           "description": "",
           "params": [],
           "returns": [
@@ -23678,6 +23713,52 @@
       "defined_in": "crates/romevi-script/src/api/streets.api.toml"
     },
     {
+      "id": "ref:shape/VehicleInduction",
+      "name": "VehicleInduction",
+      "summary": "A model's induction upgrades in `VehicleUpgrades`: two families.",
+      "description": "",
+      "fields": [
+        {
+          "name": "turbo",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Turbo levels."
+        },
+        {
+          "name": "supercharger",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Supercharger levels."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleIntakes",
+      "name": "VehicleIntakes",
+      "summary": "A model's intake upgrades in `VehicleUpgrades`: two families.",
+      "description": "",
+      "fields": [
+        {
+          "name": "intakes",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Intake levels."
+        },
+        {
+          "name": "airfilter",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Air filter levels."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
       "id": "ref:shape/VehicleParts",
       "name": "VehicleParts",
       "summary": "What `vehicle:SetParts` takes and `vehicle:GetParts` gives.",
@@ -23723,6 +23804,47 @@
           "type": "number",
           "optional": false,
           "doc": "Its heading, in degrees."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleUpgrades",
+      "name": "VehicleUpgrades",
+      "summary": "What `Vehicle.GetUpgrades` gives: part names by slot, lowest level first.",
+      "description": "",
+      "fields": [
+        {
+          "name": "engine",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Engine levels."
+        },
+        {
+          "name": "transmission",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Transmission levels."
+        },
+        {
+          "name": "induction",
+          "type": "VehicleInduction",
+          "optional": true,
+          "doc": "Turbo and supercharger levels."
+        },
+        {
+          "name": "intakes",
+          "type": "VehicleIntakes",
+          "optional": true,
+          "doc": "Intake and air filter levels."
+        },
+        {
+          "name": "brakes",
+          "type": "string[]",
+          "optional": true,
+          "doc": "Brake levels."
         }
       ],
       "since": null,

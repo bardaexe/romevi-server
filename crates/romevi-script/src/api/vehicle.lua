@@ -31,6 +31,10 @@ end)
 
 Vehicle:Function('All', function() return api.EntityList({ vehicle = true }) end)
 
+Vehicle:Function('GetUpgrades', function(model)
+    return P.vehicleUpgrades(api.Model('Vehicle.GetUpgrades', 1, model))
+end)
+
 local function reader(name, primitive, default)
     Vehicle:Method(name, function(self)
         local found = api.State(self)
@@ -121,11 +125,21 @@ reader('IsDestroyed', 'destroyed', false)
 -- Parts ------------------------------------------------------------------------------------
 
 local MAX_PARTS = 256
+-- The game's shop item of a part or a version carries one of these before the key's own name.
+local SHOP_PREFIXES = { 'vehiclemod_', 'vehiclepreset_' }
 
--- A version or a part: the game's name for it, or its 32-bit hash.
+-- A version or a part: the game's name for it (with or without its shop prefix), or its 32-bit
+-- hash.
 local function lookHash(where, index, value, name)
     if type(value) == 'string' then
         if value == '' then api.Fail('%s: argument %d (%s) must not be empty', where, index, name) end
+        local lower = value:lower()
+        for _, prefix in ipairs(SHOP_PREFIXES) do
+            if lower:sub(1, #prefix) == prefix and #lower > #prefix then
+                value = value:sub(#prefix + 1)
+                break
+            end
+        end
         return P.hashOf(value)
     end
     value = api.Arg(where, index, value, 'integer', name)

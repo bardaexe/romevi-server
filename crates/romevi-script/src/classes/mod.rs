@@ -23,6 +23,7 @@ mod server;
 mod tests;
 mod threads;
 mod timers;
+pub(crate) mod vehicle;
 pub(crate) mod world;
 
 // The API's Lua files (`API_FILES`), listed by `build.rs`.

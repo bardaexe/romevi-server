@@ -169,6 +169,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     part(lua, "area.rs", || {
         crate::classes::area::primitives(resource, &primitives)
     })?;
+    part(lua, "vehicle.rs", || {
+        crate::classes::vehicle::primitives(resource, &primitives)
+    })?;
     part(lua, "exports.rs", || {
         crate::exports::primitives(
             &primitives,
