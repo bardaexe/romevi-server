@@ -63,6 +63,7 @@ fn every_example_resource_starts_without_an_error() {
             "armory",
             "coffee-shop",
             "compound",
+            "emotes",
             "garage-props",
             "hud-demo",
             "nui-demo",
