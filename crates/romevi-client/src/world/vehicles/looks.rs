@@ -10,14 +10,18 @@
 //! - The version goes first: it brings its own kit, which decides which parts fit.
 //! - Each part is vetted against the game's own catalog before it goes on: its slot must be one
 //!   the catalog has, and a part in a paint slot must be one of the catalog's paints. A part
-//!   already on is left. Parts are never taken off.
+//!   already on is left.
+//! - A new list replaces the old: the parts this game fitted for the old one and the new one
+//!   leaves out are taken off first, in the same wait for the car to stand empty (no look at all
+//!   takes off every part this game fitted). Parts the car came with, or that another game's
+//!   order did not fit here, are not touched. The version stays: no native undoes one.
 //! - The game says nothing when it fits a part: what is on is read back after. A pass that left
 //!   parts off is tried again, at most [`MAX_PASSES`] times; then the copy keeps what it has and
 //!   the log says how many did not fit, once.
 //! - At most [`APPLIES_PER_FRAME`] passes a frame, over every vehicle.
 //! - Fitting a part turns the siren off: one that was on is turned on again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::EntityId;
@@ -50,6 +54,8 @@ pub(crate) trait Garage {
     /// The part in `slot` of the copy; none for none.
     fn in_slot(&mut self, car: u128, slot: u32) -> Option<u32>;
     fn fit(&mut self, car: u128, part: u32);
+    /// Take `part` off the copy.
+    fn remove(&mut self, car: u128, part: u32);
     fn siren(&mut self, car: u128) -> bool;
     fn set_siren(&mut self, car: u128, on: bool);
 }
@@ -61,6 +67,9 @@ struct Fitting {
     parts: Vec<u32>,
     /// The copy it is fitted on; a new copy starts over.
     car: Option<u128>,
+    /// Parts this game fitted on `car` that are on it, and parts of an older list to take off.
+    fitted: BTreeSet<u32>,
+    dropped: Vec<u32>,
     preset_done: bool,
     passes: u32,
     done: bool,
@@ -75,6 +84,8 @@ impl Fitting {
             preset,
             parts,
             car: None,
+            fitted: BTreeSet::new(),
+            dropped: Vec::new(),
             preset_done: false,
             passes: 0,
             done: false,
@@ -99,18 +110,30 @@ pub(crate) struct Looks {
 
 impl Looks {
     /// Vehicle `id` looks like this now; preset 0 and no parts: it has no look any more (its
-    /// copy keeps what it has).
+    /// copy keeps its version, and the parts this game fitted come off).
     pub(crate) fn told(&mut self, id: EntityId, preset: u32, parts: Vec<u32>) {
-        if preset == 0 && parts.is_empty() {
-            self.looks.remove(&id);
-            return;
-        }
         let same = self
             .looks
             .get(&id)
             .is_some_and(|fitting| fitting.preset == preset && fitting.parts == parts);
-        if !same {
-            self.looks.insert(id, Fitting::new(preset, parts));
+        if same {
+            return;
+        }
+        let old = self.looks.remove(&id);
+        let mut fitting = Fitting::new(preset, parts);
+        // What this game fitted for the old list on the same copy, and the new one leaves out.
+        if let Some(old) = old {
+            fitting.car = old.car;
+            fitting.dropped = old.dropped;
+            fitting.dropped.extend(old.fitted.iter().copied());
+            fitting.dropped.retain(|part| !fitting.parts.contains(part));
+            fitting.dropped.sort_unstable();
+            fitting.dropped.dedup();
+            fitting.fitted = old.fitted;
+            fitting.fitted.retain(|part| fitting.parts.contains(part));
+        }
+        if fitting.preset != 0 || !fitting.parts.is_empty() || !fitting.dropped.is_empty() {
+            self.looks.insert(id, fitting);
         }
     }
 
@@ -156,17 +179,26 @@ impl Looks {
             fitting.waiting_since = None;
             pass(garage, car, *id, fitting, now);
         }
+        // A look taken away whose parts are off is forgotten.
+        self.looks.retain(|_, fitting| {
+            !(fitting.done && fitting.preset == 0 && fitting.parts.is_empty())
+        });
     }
 }
 
 /// One pass at `fitting` on `car`, which stands still and empty.
 fn pass(garage: &mut impl Garage, car: u128, id: EntityId, fitting: &mut Fitting, now: Instant) {
     let siren = garage.siren(car);
+    for part in std::mem::take(&mut fitting.dropped) {
+        garage.remove(car, part);
+    }
     if !fitting.preset_done && fitting.preset != 0 {
         garage.set_preset(car, fitting.preset);
     }
     fitting.preset_done = true;
     let mut vetted = Vec::new();
+    // The parts this pass fitted: those that are on after it are this game's.
+    let mut tried = Vec::new();
     for part in &fitting.parts {
         let Some(slot) = garage.slot_of(*part) else {
             continue;
@@ -176,16 +208,21 @@ fn pass(garage: &mut impl Garage, car: u128, id: EntityId, fitting: &mut Fitting
         }
         if garage.in_slot(car, slot) != Some(*part) {
             garage.fit(car, *part);
+            tried.push(*part);
         }
         vetted.push((*part, slot));
     }
     if siren && !garage.siren(car) {
         garage.set_siren(car, true);
     }
-    let missing = vetted
-        .iter()
-        .filter(|(part, slot)| garage.in_slot(car, *slot) != Some(*part))
-        .count();
+    let mut missing = 0;
+    for (part, slot) in &vetted {
+        if garage.in_slot(car, *slot) != Some(*part) {
+            missing += 1;
+        } else if tried.contains(part) {
+            fitting.fitted.insert(*part);
+        }
+    }
     fitting.passes += 1;
     if missing == 0 {
         fitting.done = true;

@@ -182,6 +182,7 @@ src/world/vehicles/looks_game.rs::slot_of: _GET_VEHICLE_MOD_ITEM_SLOT/1
 src/world/vehicles/looks_game.rs::is_paint: _GET_PURCHASABLE_PAINT_RGB/4
 src/world/vehicles/looks_game.rs::in_slot: _GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE/2
 src/world/vehicles/looks_game.rs::fit: VI_APPLY_VEHICLE_LOOK_RECIPE/2
+src/world/vehicles/looks_game.rs::remove: VI_REMOVE_VEHICLE_LOOK_RECIPE/2
 src/world/vehicles/looks_game.rs::siren: IS_VEHICLE_SIREN_ON/1
 src/world/vehicles/looks_game.rs::set_siren: SET_VEHICLE_SIREN/2
 src/world/vehicles/radio.rs::playing: _GET_ENTITY_RADIO_IS_ON/2 _GET_ENTITY_RADIO_STATION
