@@ -169,3 +169,6 @@ Patch notes:
 - Stop only processes you started. Never run a server with a real license key. Never read or
   print secrets (license keys, account files, tokens, `.env` files).
 - No time estimates in plans or reports.
+- **Plans, research notes and work logs are temporary.** When the work one describes is finished
+  and merged, delete it in the same work; move what still holds into the lasting docs first.
+  Never leave a finished plan behind, and never keep one "for history": git has it.
