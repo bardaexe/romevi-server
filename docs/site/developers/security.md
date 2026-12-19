@@ -192,6 +192,17 @@ Command.Register('note', function(player, args)
 end)
 ```
 
+**Codes nobody may guess come from `Server.RandomToken`.** `math.random` follows a sequence that
+can be worked out from a few of its numbers, so a one-time code, an invite or link code, or the
+`state` of a sign-in with another site made with it can be guessed.
+[`Server.RandomToken(bytes)`](ref:function/Server.RandomToken) asks the operating system's secure
+source instead, and gives the bytes (16 by default, up to 64) as lower-case hex text. It is a
+server function only: a player's game can't keep a secret.
+
+```lua
+local code = Server.RandomToken(4) -- such as '9f03b2c1'
+```
+
 **Handles do not cross back.** What a native returns for an entity is that game's own handle: it
 means nothing on the server or in another game. A handle in an in-game function's result or
 report is an error. Send ids and values, and find the object on the server with

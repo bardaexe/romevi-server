@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 586,
+    "members": 587,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -16944,7 +16944,7 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "The server's settings and its tick; in an in-game function, the way to and from the server.",
+      "summary": "The server's settings, codes nobody can guess and its tick; in an in-game function, the way to and from the server.",
       "description": "In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they\ncarry values between the run in the player's game and its `Task` on the server.",
       "call": null,
       "operators": [],
@@ -16988,6 +16988,41 @@
             {
               "title": "Read the number of player slots as a number",
               "lua": "Command.Register('slots', function()\n    local slots = Server.GetSetting('sv_maxclients', 0)\n    print('Slots:', slots)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/server.api.toml"
+        },
+        {
+          "id": "ref:function/Server.RandomToken",
+          "name": "RandomToken",
+          "sides": [
+            "server"
+          ],
+          "summary": "A code nobody can guess: random bytes from the system's secure source, as hex text.",
+          "description": "Use it, not `math.random`, for anything a player must not guess: a one-time code, an invite or\nlink code, the `state` of a sign-in with another site. `math.random` follows a sequence that can\nbe worked out from a few of its numbers; this asks the operating system each time.\n\nThe text is lower-case hex, two characters a byte: 32 characters for the 16 bytes given by\ndefault. Only on the server: a player's game can't keep a secret. A count that is not a whole\nnumber from 1 to 64, or a system that gives no random numbers, raises.",
+          "params": [
+            {
+              "name": "bytes",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 64; 16 when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a player a one-time invite code nobody can guess",
+              "lua": "Command.Register('invite', function(player)\n    if not player then return end\n    local code = Server.RandomToken(4)\n    Storage.Set('invite:' .. code, player.Name)\n    print(player.Name, 'made the invite code', code)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/server.api.toml"

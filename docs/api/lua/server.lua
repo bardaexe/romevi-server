@@ -7732,7 +7732,7 @@ function Resource.OnStarted(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Resource.OnStopping(fn) end
 
----The server's settings and its tick; in an in-game function, the way to and from the server.
+---The server's settings, codes nobody can guess and its tick; in an in-game function, the way to and from the server.
 ---
 ---In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
 ---carry values between the run in the player's game and its `Task` on the server.
@@ -7768,6 +7768,29 @@ Server = {}
 ---@param default? string|number|boolean
 ---@return string|number|boolean|nil
 function Server.GetSetting(name, default) end
+
+---A code nobody can guess: random bytes from the system's secure source, as hex text.
+---
+---Use it, not `math.random`, for anything a player must not guess: a one-time code, an invite or
+---link code, the `state` of a sign-in with another site. `math.random` follows a sequence that can
+---be worked out from a few of its numbers; this asks the operating system each time.
+---
+---The text is lower-case hex, two characters a byte: 32 characters for the 16 bytes given by
+---default. Only on the server: a player's game can't keep a secret. A count that is not a whole
+---number from 1 to 64, or a system that gives no random numbers, raises.
+---
+---**Give a player a one-time invite code nobody can guess**
+---```lua
+---Command.Register('invite', function(player)
+---    if not player then return end
+---    local code = Server.RandomToken(4)
+---    Storage.Set('invite:' .. code, player.Name)
+---    print(player.Name, 'made the invite code', code)
+---end)
+---```
+---@param bytes? integer 1 to 64; 16 when left out.
+---@return string
+function Server.RandomToken(bytes) end
 
 ---Every server tick.
 ---
