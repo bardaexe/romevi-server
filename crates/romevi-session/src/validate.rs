@@ -7,7 +7,7 @@ use crate::Error;
 use std::str::FromStr;
 
 /// The longest player name.
-const MAX_NAME: usize = 20;
+pub(crate) const MAX_NAME: usize = 20;
 /// The longest sign-in ticket.
 const MAX_TICKET: usize = 128;
 /// The shortest guest key.

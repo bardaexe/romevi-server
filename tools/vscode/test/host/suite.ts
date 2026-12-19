@@ -62,7 +62,7 @@ const tests: [string, () => Promise<void>][] = [
     const reopened = vscode.workspace.textDocuments.find((d) => d.uri.toString() === doc.uri.toString())!;
     const found = await until('cfg diagnostics', () => (diagnostics(reopened).length >= 2 ? diagnostics(reopened) : undefined));
     const messages = found.map((d) => d.message).join('\n');
-    assert.match(messages, /sv_maxclients must be 2 to 128/);
+    assert.match(messages, /sv_maxclients must be 1 to 2048/);
     assert.match(messages, /no resource called `nope`/);
     assert.doesNotMatch(messages, /\[examples\]/);
     const hover = await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', reopened.uri, new vscode.Position(1, 3));

@@ -352,7 +352,8 @@ mod tests {
     fn a_config_line_is_checked_as_the_server_would_read_it() {
         let level = crate::log::level();
         assert!(super::check_config_line("sv_maxclients 8").is_ok());
-        assert!(super::check_config_line("sv_maxclients 1000").is_err());
+        assert!(super::check_config_line("sv_maxclients 1").is_ok());
+        assert!(super::check_config_line("sv_maxclients 2049").is_err());
         // Whether or not it is taken, the log keeps its level.
         let _ = super::check_config_line("set verbosity debug");
         assert_eq!(crate::log::level(), level);

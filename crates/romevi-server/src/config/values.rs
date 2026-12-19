@@ -25,8 +25,8 @@ pub(crate) const LICENSE_PREFIX: &str = "romevi_sk_";
 pub(crate) const VOICE_RADIUS: std::ops::RangeInclusive<f32> = 1.0..=100.0;
 /// The longest server name, in characters.
 pub(crate) const MAX_HOSTNAME: usize = 64;
-/// The fewest player slots a server has.
-pub(crate) const MIN_SLOTS: usize = 2;
+/// The fewest player slots a server has: one, a server for a single player.
+pub(crate) const MIN_SLOTS: usize = romevi_session::PLAYER_FLOOR;
 /// The longest player name, in characters: a blocked word is no longer.
 pub(crate) const MAX_PLAYER_NAME: usize = 20;
 /// The longest `[category]` folder name, in bytes, its brackets included.

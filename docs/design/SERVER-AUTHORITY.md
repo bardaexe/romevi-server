@@ -481,8 +481,8 @@ them to their cell's populator first, they leave 5 s after nobody is within 250 
 through seats, deaths and wrecks (`GetEntityPopulationType` is 5 for them). A player who takes a
 street car's wheel pulls the driver out and owns the car as one brought in. **Scaling**: the
 registry indexes who simulates what (a view no longer walks every entity for it); the cells
-reuse the registry's grid; `sv_maxclients` goes up to `PLAYER_CEILING` (128) with
-`MAX_PLAYERS` (8) the default, lowered only to what the portal's lease allows; every server setting is a
+reuse the registry's grid; `sv_maxclients` goes from `PLAYER_FLOOR` (1) up to `PLAYER_CEILING` (2048 since protocol 22;
+128 when this was measured) with `MAX_PLAYERS` (8) the default, lowered only to what the portal's lease allows; every server setting is a
 server.cfg command checked at start and on the console (each declared by its owner, listed in
 `world::SETTINGS`). Measured
 (`app/tests/streets_load.rs`, headless games over loopback TCP, release build):

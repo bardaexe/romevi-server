@@ -76,6 +76,12 @@ impl<S: Duplex> Wire<S> {
 
     /// The next frame, which must arrive whole within `FRAME_TIMEOUT`: an answer.
     pub fn read(&mut self) -> Result<String, Error> {
+        self.read_within(FRAME_LIMIT)
+    }
+
+    /// [`Wire::read`] of a frame that may be up to `limit` bytes: only the roster
+    /// ([`ROSTER_LIMIT`](crate::ROSTER_LIMIT)) is longer than [`FRAME_LIMIT`].
+    pub fn read_within(&mut self, limit: usize) -> Result<String, Error> {
         let deadline = Instant::now() + FRAME_TIMEOUT;
         let mut frame = Vec::new();
         loop {
@@ -96,7 +102,7 @@ impl<S: Duplex> Wire<S> {
             frame.extend_from_slice(&available[..taken]);
             self.0.consume(taken + usize::from(end.is_some()));
             // Refused as soon as it shows, without waiting for the rest.
-            if frame.len() > FRAME_LIMIT || !frame.is_ascii() {
+            if frame.len() > limit || !frame.is_ascii() {
                 return Err(Error::BadFrame);
             }
             if end.is_some() {
@@ -108,7 +114,13 @@ impl<S: Duplex> Wire<S> {
     /// Write one frame and its newline. One that is too long, not ASCII or holds a newline is
     /// refused, and nothing is written.
     pub fn write(&mut self, frame: &str) -> Result<(), Error> {
-        if frame.len() > FRAME_LIMIT || !frame.is_ascii() || frame.contains('\n') {
+        self.write_within(frame, FRAME_LIMIT)
+    }
+
+    /// [`Wire::write`] of a frame that may be up to `limit` bytes: the roster
+    /// ([`ROSTER_LIMIT`](crate::ROSTER_LIMIT)).
+    pub fn write_within(&mut self, frame: &str, limit: usize) -> Result<(), Error> {
+        if frame.len() > limit || !frame.is_ascii() || frame.contains('\n') {
             return Err(Error::BadFrame);
         }
         let mut line = Vec::with_capacity(frame.len() + 1);

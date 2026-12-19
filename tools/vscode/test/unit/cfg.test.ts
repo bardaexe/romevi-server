@@ -72,7 +72,7 @@ test('unknown commands, console-only commands and ignored ones', () => {
 
 test('values out of range, of the wrong kind, and arguments missing', () => {
   const text = [
-    'sv_maxclients 200',
+    'sv_maxclients 2049',
     'set population_crowd 2',
     'set hit_rewind_ms 1.5',
     'set telemetry maybe',
@@ -90,7 +90,7 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
   ].join('\n');
   const findings = check(text);
   assert.deepEqual(findings.map((f) => f.message), [
-    'sv_maxclients must be 2 to 128',
+    'sv_maxclients must be 1 to 2048',
     'population_crowd must be 0 to 1.5',
     'hit_rewind_ms must be a whole number, 0 to 1000 milliseconds',
     'telemetry must be on or off',

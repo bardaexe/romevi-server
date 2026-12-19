@@ -32,6 +32,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod capacity;
 mod expiry;
 mod lobby;
 mod quic;

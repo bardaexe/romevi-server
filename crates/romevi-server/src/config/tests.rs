@@ -613,13 +613,19 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         );
         assert!(error.contains(&format!("{key} must be")), "{error}");
     }
-    for bad in ["sv_maxclients 1", "sv_maxclients 129"] {
+    for bad in ["sv_maxclients 0", "sv_maxclients 2049"] {
         std::fs::write(root.join("server.cfg"), bad).unwrap();
         let error = format!(
             "{:#}",
             Settings::load(&root.join("server.cfg"), &REGISTRY).unwrap_err()
         );
-        assert!(error.contains("sv_maxclients must be 2 to 128"), "{error}");
+        assert!(error.contains("sv_maxclients must be 1 to 2048"), "{error}");
+    }
+    // A server for one player, and the most a server seats.
+    for (line, slots) in [("sv_maxclients 1", 1), ("sv_maxclients 2048", 2048)] {
+        std::fs::write(root.join("server.cfg"), line).unwrap();
+        let settings = Settings::load(&root.join("server.cfg"), &REGISTRY).unwrap();
+        assert_eq!(settings.capacity, Some(slots), "{line}");
     }
     std::fs::remove_dir_all(&root).unwrap();
 }

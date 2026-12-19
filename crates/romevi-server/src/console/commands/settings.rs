@@ -48,7 +48,7 @@ pub(super) const TABLE: Table = Table {
                 "slots",
                 ParamKind::Integer,
                 true,
-                "2 to 128; the portal's lease may lower it",
+                "1 to 2048; the portal's lease may lower it",
             )],
             when: When::Live,
             runs: Runs::Here,

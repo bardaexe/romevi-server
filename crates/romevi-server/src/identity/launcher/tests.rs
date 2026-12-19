@@ -399,14 +399,23 @@ fn an_expired_lease_cannot_be_renewed() {
 }
 
 #[test]
-fn at_most_128_leases_live_at_once() {
+fn at_most_a_lease_a_player_lives_at_once() {
     let registry = Registry::default();
-    let tokens: Vec<String> = (0..128).map(|n| registry.issue(Some(n)).unwrap()).collect();
-    assert!(matches!(registry.issue(Some(999)), Err(Error::Launcher)));
+    let most = romevi_session::PLAYER_CEILING as u64;
+    let tokens: Vec<String> = (0..most)
+        .map(|n| registry.issue(Some(n)).unwrap())
+        .collect();
+    assert!(matches!(
+        registry.issue(Some(most + 1)),
+        Err(Error::Launcher)
+    ));
     // An expired one no longer counts.
     set_expiry(&registry, &tokens[0], a_second_ago());
-    assert!(registry.issue(Some(999)).is_ok());
-    assert!(matches!(registry.issue(Some(1000)), Err(Error::Launcher)));
+    assert!(registry.issue(Some(most + 1)).is_ok());
+    assert!(matches!(
+        registry.issue(Some(most + 2)),
+        Err(Error::Launcher)
+    ));
 }
 
 #[test]

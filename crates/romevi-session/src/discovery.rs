@@ -7,7 +7,7 @@
 //! It is public metadata only: never a key, a ticket or the roster. The server's own key is not
 //! in it either, because a key a server states about itself proves nothing; the portal is what
 //! vouches for servers' keys.
-use crate::{Error, FRAME_LIMIT, MODE, PLAYER_CEILING};
+use crate::{Error, FRAME_LIMIT, MODE, PLAYER_CEILING, PLAYER_FLOOR};
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -74,7 +74,8 @@ impl Info {
             && !self.name.chars().any(char::is_control);
         let protocol = (1..=MAX_PROTOCOL_DIGITS).contains(&self.protocol.len())
             && self.protocol.bytes().all(|b| b.is_ascii_digit());
-        let seats = (2..=PLAYER_CEILING).contains(&self.capacity) && self.players <= self.capacity;
+        let seats = (PLAYER_FLOOR..=PLAYER_CEILING).contains(&self.capacity)
+            && self.players <= self.capacity;
         let key = !self.sign_in
             || self.public_key.as_deref().is_some_and(|key| {
                 key.len() == PUBLIC_KEY_TEXT_LEN && key.bytes().all(|b| b.is_ascii_hexdigit())
@@ -209,12 +210,12 @@ mod tests {
                 ..listed()
             },
             Info {
-                capacity: 1,
+                capacity: 0,
                 players: 0,
                 ..listed()
             },
             Info {
-                capacity: 129,
+                capacity: PLAYER_CEILING + 1,
                 ..listed()
             },
             Info {
@@ -235,7 +236,16 @@ mod tests {
         assert!(
             Info {
                 name: "n".repeat(64),
-                capacity: 128,
+                capacity: PLAYER_CEILING,
+                ..listed()
+            }
+            .valid()
+        );
+        // A server for one player.
+        assert!(
+            Info {
+                capacity: 1,
+                players: 1,
                 ..listed()
             }
             .valid()

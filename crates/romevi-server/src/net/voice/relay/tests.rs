@@ -218,11 +218,15 @@ fn the_roster_is_bounded() {
     }
     assert!(relay.route(1, 1, &roster, now).is_ok());
     assert!(relay.route(4, 1, &roster, now).is_ok());
-    // Only the first 64 players are followed.
-    let crowd: Vec<Presence> = (1..=65).map(|id| at(id, 0.0)).collect();
-    assert_eq!(heard_by(&mut relay, 64, 1, &crowd).len(), 63);
+    // Every player a server can seat is followed, and no more.
+    let ceiling = romevi_session::PLAYER_CEILING as u64;
+    let crowd: Vec<Presence> = (1..=ceiling + 1).map(|id| at(id, 0.0)).collect();
+    assert_eq!(
+        heard_by(&mut relay, ceiling, 1, &crowd).len(),
+        romevi_session::PLAYER_CEILING - 1
+    );
     assert!(matches!(
-        relay.route(65, 1, &crowd, now),
+        relay.route(ceiling + 1, 1, &crowd, now),
         Err(VoiceError::Position)
     ));
 }

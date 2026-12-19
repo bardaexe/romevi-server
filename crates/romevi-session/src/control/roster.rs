@@ -4,7 +4,8 @@
 //! The roster as `STATE` carries it.
 
 use crate::{
-    Error, MODE, PLAYER_CEILING, PLAYER_ROLE, Player, PlayerId, parse_field, validate_name,
+    Error, MODE, PLAYER_CEILING, PLAYER_FLOOR, PLAYER_ROLE, Player, PlayerId, parse_field,
+    validate_name,
 };
 
 /// The roster as `STATE` carries it.
@@ -55,7 +56,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
             motion: None,
         });
     }
-    if !(2..=PLAYER_CEILING).contains(&capacity) || players.len() > capacity {
+    if !(PLAYER_FLOOR..=PLAYER_CEILING).contains(&capacity) || players.len() > capacity {
         return Err(Error::BadFrame);
     }
     Ok(Snapshot {
@@ -113,9 +114,12 @@ mod tests {
         assert_eq!(ids, [5, 3]);
         assert!(snapshot.players.iter().all(|p| p.motion.is_none()));
         assert!(roster(2, "").unwrap().players.is_empty());
+        // A server for one player.
+        assert_eq!(roster(1, "1:guest:a").unwrap().capacity, 1);
         for (capacity, players) in [
-            (1, ""),
-            (129, ""),
+            (0, ""),
+            (PLAYER_CEILING + 1, ""),
+            (1, "1:guest:a 2:guest:b"),
             (2, "1:guest:a 2:guest:b 3:guest:c"),
             (4, "1:guest:a 1:guest:b"),
             (4, "1:guest:a:x"),
@@ -127,9 +131,14 @@ mod tests {
                 "{capacity} {players}"
             );
         }
-        let many: Vec<String> = (1..=129).map(|id| format!("{id}:guest:p{id}")).collect();
-        assert!(matches!(roster(128, &many.join(" ")), Err(Error::BadFrame)));
-        assert!(roster(128, &many[..128].join(" ")).is_ok());
+        let many: Vec<String> = (1..=PLAYER_CEILING + 1)
+            .map(|id| format!("{id}:guest:p{id}"))
+            .collect();
+        assert!(matches!(
+            roster(PLAYER_CEILING, &many.join(" ")),
+            Err(Error::BadFrame)
+        ));
+        assert!(roster(PLAYER_CEILING, &many[..PLAYER_CEILING].join(" ")).is_ok());
         assert!(matches!(roster(4, "1:guest:bad!name"), Err(Error::Name)));
         assert!(matches!(parse_snapshot("ERROR banned"), Err(Error::Banned)));
         assert!(matches!(parse_snapshot(""), Err(Error::BadFrame)));
@@ -137,5 +146,24 @@ mod tests {
             parse_snapshot("STATE free-roam 1 2"),
             Err(Error::BadFrame)
         ));
+    }
+
+    /// A full roster at its longest (the largest ids and names) fits [`crate::ROSTER_LIMIT`].
+    #[test]
+    fn the_longest_roster_fits_its_limit() {
+        let name = "n".repeat(20);
+        let players: Vec<String> = (0..PLAYER_CEILING as u64)
+            .map(|index| format!("{}:guest:{name}", u64::MAX - index))
+            .collect();
+        let frame = format!(
+            "STATE free-roam {max} {max} {PLAYER_CEILING} {}",
+            players.join(" "),
+            max = u64::MAX
+        );
+        assert!(frame.len() <= crate::ROSTER_LIMIT, "{}", frame.len());
+        assert_eq!(
+            parse_snapshot(&frame).unwrap().players.len(),
+            PLAYER_CEILING
+        );
     }
 }

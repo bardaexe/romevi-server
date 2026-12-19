@@ -700,7 +700,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-api`: `romevi_script::surface::{ClassRecord, Global, in_game, in_game_records, baseline_server, baseline_game}`, `romevi_script::manifest::KEYS` | `romevi_script::reference` (`MANIFEST_KEYS` and the probes re-exported; `EVENTS` gone in protocol 19) |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
-| `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |
+| `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_FLOOR`, `PLAYER_CEILING`, `ROSTER_LIMIT`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |
 | `romevi-session/src/lib.rs` (`validate_name`, `validate_ticket`, `validate_key`, `key_word`, `check_lease`, `check_token`, `parse_field`) | `romevi-session/src/validate.rs` |
 | `romevi-session/src/lib.rs` (`Connection`, `connect`, `control`, `parse_joined`, joining and resuming) | `romevi-session/src/control/join.rs` |
 | `romevi-session/src/lib.rs` (`ask`, `acknowledged`, the streams, `PUSH`, `LOADED`) | `romevi-session/src/control/requests.rs` |

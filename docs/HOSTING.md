@@ -47,7 +47,7 @@ Only one process at a time can open an account database. To run several servers,
 own folder (its own `server.cfg`, `resources` and `db`) and its own endpoint. Each signs
 players in through the portal, and a player's profile id is the same on all of them.
 
-`sv_maxclients` sets the player limit (2 to 128 in this build, 8 when not set). What more players cost is measured under
+`sv_maxclients` sets the player limit (1 to 2048, 8 when not set). What more players cost is measured under
 [Shared streets](#shared-streets); every setting is listed under [Settings](#settings).
 
 ## What the server does and what resources do
@@ -583,7 +583,9 @@ Limits seen: the streets' 2048 entities fill at 16 separate groups of players (m
 get fewer); a crowd's streets are as full as one game's population, since one game populates the
 cells around it. One sync at a time holds the world's lock, so its share of the time ("lock
 held") is the ceiling: at 128 players it is held 8 to 14 % of the time. A view is made after
-the lock is let go, so the rest of a sync runs side by side on the CPU's cores.
+the lock is let go, so the rest of a sync runs side by side on the CPU's cores. Servers above
+128 players (`sv_maxclients` goes up to 2048) have not been measured: going by these figures,
+the lock would be busy all of the time somewhere between about 900 and 1600 players.
 
 The console's `status` shows what syncs cost on your server, and how much of it is under the
 world's lock.
@@ -843,7 +845,7 @@ no other files. The console takes the same commands while the server runs, where
 | Command | What it sets | Console |
 | --- | --- | --- |
 | `sv_hostname "name"` | The server's name, up to 64 characters | yes |
-| `sv_maxclients n` | Player slots, 2 to 128 (8 when not set) | yes |
+| `sv_maxclients n` | Player slots, 1 to 2048 (8 when not set) | yes |
 | `endpoint_add_udp "ip:port"` | Where the server listens, on UDP (127.0.0.1:46060 when not set); `endpoint_add_tcp` is its old name | restart |
 | `ensure name`, `start name` | Resources to start, in order | yes |
 | `exec file.cfg` | Another file in server.cfg's folder, line by line | yes |

@@ -150,5 +150,6 @@ starts.
 
 - A speaker sends at most 30 frames of speech a second (a frame is 40 ms of sound); more are
   dropped.
-- The server follows the first 64 players with a place in the world for voice.
+- The server follows every player with a place in the world for voice (up to 2048, the most a
+  server seats).
 - A player with no place in the world yet (not spawned) neither speaks nor hears.

@@ -9,7 +9,7 @@ use crate::{
     world,
 };
 use romevi_quic::{Close, Endpoint, Fingerprint, Identity};
-use romevi_session::{MAX_PLAYERS, PLAYER_CEILING, validate_key};
+use romevi_session::{MAX_PLAYERS, PLAYER_CEILING, PLAYER_FLOOR, validate_key};
 #[cfg(test)]
 use std::thread;
 use std::{
@@ -26,7 +26,7 @@ use std::{
 pub struct ServerOptions {
     /// The UDP address the QUIC endpoint binds.
     pub listen: SocketAddr,
-    /// Player slots, 2 to [`PLAYER_CEILING`].
+    /// Player slots, [`PLAYER_FLOOR`] to [`PLAYER_CEILING`].
     pub capacity: usize,
     /// The join key of a server without player accounts: empty (an open server, loopback only)
     /// or 16 to 64 characters. An account server has none (it is cleared).
@@ -61,9 +61,9 @@ impl Server {
         account_only: bool,
         identity: &Identity,
     ) -> io::Result<Self> {
-        if !(2..=PLAYER_CEILING).contains(&options.capacity) {
+        if !(PLAYER_FLOOR..=PLAYER_CEILING).contains(&options.capacity) {
             return Err(invalid(&format!(
-                "capacity must be 2 to {PLAYER_CEILING} players, not {}",
+                "capacity must be {PLAYER_FLOOR} to {PLAYER_CEILING} players, not {}",
                 options.capacity
             )));
         }
@@ -79,7 +79,7 @@ impl Server {
                 "a server without accounts that others can reach needs a key of 16 to 64 characters",
             ));
         }
-        let endpoint = Endpoint::server(options.listen, identity, romevi_quic::Config::server())?;
+        let endpoint = Endpoint::server(options.listen, identity, quic_config())?;
         Ok(Self::on(
             options,
             account_only,
@@ -92,8 +92,7 @@ impl Server {
     #[cfg(test)]
     pub(crate) fn bind_on(options: ServerOptions, link: romevi_quic::MemoryLink) -> Self {
         let identity = fresh_identity().expect("a server key");
-        let endpoint =
-            Endpoint::server_on(link, &identity, romevi_quic::Config::server()).expect("endpoint");
+        let endpoint = Endpoint::server_on(link, &identity, quic_config()).expect("endpoint");
         Self::on(options, false, endpoint, identity.fingerprint())
     }
 
@@ -237,6 +236,20 @@ impl Server {
         let shared = Arc::clone(&self.shared);
         thread::spawn(move || accept(&shared));
     }
+}
+
+/// Connections open at once beyond two for each player (its game's and its launcher's): games
+/// joining, launchers asking for leases, listings and lookups.
+const SPARE_CONNECTIONS: usize = 64;
+
+/// The transport as a server uses it: room for every player the protocol carries
+/// ([`PLAYER_CEILING`]), each with a game and a launcher connected, and [`SPARE_CONNECTIONS`].
+/// The slots `sv_maxclients` sets can be raised while the server runs, so the room is the most
+/// slots there may be, not the slots of now.
+fn quic_config() -> romevi_quic::Config {
+    let mut config = romevi_quic::Config::server();
+    config.limits.max_connections = 2 * PLAYER_CEILING + SPARE_CONNECTIONS;
+    config
 }
 
 /// An `InvalidInput` error: options or setup the server cannot start with.

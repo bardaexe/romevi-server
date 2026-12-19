@@ -186,8 +186,11 @@ pub mod state;
 /// It also adds weapon attachments ([`weapon_attachments`]): the order `weaponAttachments` tells every
 /// game the attachments a resource put on a player's weapon, and each game puts them on that
 /// player's weapon object.
-/// Only a game and a server that are both 21 talk.
-pub const VERSION: &str = "21";
+/// Protocol 22: a server seats [`PLAYER_FLOOR`] (1) to [`PLAYER_CEILING`] (2048) players, in
+/// its roster and its listing, and the roster (`STATE`) may be longer than [`FRAME_LIMIT`], up
+/// to [`ROSTER_LIMIT`].
+/// Only a game and a server that are both 22 talk.
+pub const VERSION: &str = "22";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -224,7 +227,8 @@ pub use error::Error;
 pub use ids::{Player, PlayerId};
 pub use limits::{
     CONNECT_TIMEOUT, DEFAULT_ADDRESS, FRAME_LIMIT, FRAME_TIMEOUT, FREE_ROAM, FREE_ROAM_WITHIN,
-    MAX_DATA, MAX_LOOK_PIECES, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_ROLE, RECONNECT_WINDOW,
+    MAX_DATA, MAX_LOOK_PIECES, MAX_PLAYERS, MODE, PLAYER_CEILING, PLAYER_FLOOR, PLAYER_ROLE,
+    RECONNECT_WINDOW, ROSTER_LIMIT,
 };
 pub use validate::{
     check_lease, check_token, key_word, parse_field, validate_key, validate_name, validate_ticket,

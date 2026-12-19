@@ -5,7 +5,8 @@
 //! request is allowed is the server's to check (`romevi-server`).
 use crate::{Stream, error::transport};
 use romevi_session::{
-    CONNECT_TIMEOUT, Error, Snapshot, VERSION, Wire, key_word, parse_snapshot, validate_key,
+    CONNECT_TIMEOUT, Error, ROSTER_LIMIT, Snapshot, VERSION, Wire, key_word, parse_snapshot,
+    validate_key,
 };
 use std::{net::SocketAddr, time::Instant};
 
@@ -23,5 +24,5 @@ pub fn inspect(
         .map_err(transport)?;
     let mut wire = Wire::over(Stream::from(stream))?;
     wire.write(&format!("INSPECT {VERSION} {}", key_word(key)))?;
-    parse_snapshot(&wire.read()?)
+    parse_snapshot(&wire.read_within(ROSTER_LIMIT)?)
 }

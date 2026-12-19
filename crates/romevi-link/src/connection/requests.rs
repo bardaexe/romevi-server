@@ -10,7 +10,7 @@ use crate::{
     quic,
 };
 use romevi_session::{
-    CONNECT_TIMEOUT, Error, FREE_ROAM, Files, Snapshot, Wire, packet, parse_snapshot,
+    CONNECT_TIMEOUT, Error, FREE_ROAM, Files, ROSTER_LIMIT, Snapshot, Wire, packet, parse_snapshot,
 };
 use std::time::Instant;
 
@@ -118,6 +118,7 @@ impl Connection {
 impl Connection {
     /// The roster as the server has it now (`POLL`, answered `STATE`).
     pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
-        parse_snapshot(&ask(&mut self.wire, "POLL")?)
+        self.wire.write("POLL")?;
+        parse_snapshot(&self.wire.read_within(ROSTER_LIMIT)?)
     }
 }

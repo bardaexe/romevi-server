@@ -4,7 +4,7 @@
 //! A [`romevi_session::Wire`] over the in-memory pipe.
 
 use crate::memory;
-use romevi_session::{Error, FRAME_LIMIT, FRAME_TIMEOUT, Wire};
+use romevi_session::{Error, FRAME_LIMIT, FRAME_TIMEOUT, ROSTER_LIMIT, Wire};
 use std::{
     io::{self, Write},
     time::{Duration, Instant},
@@ -52,6 +52,26 @@ fn a_frame_too_long_or_not_ascii_is_refused() {
     ));
     assert!(matches!(wire.write("two\nlines"), Err(Error::BadFrame)));
     assert!(matches!(wire.write("ünicode"), Err(Error::BadFrame)));
+}
+
+/// The roster may be longer than a frame: it is written and read within its own limit, and a
+/// frame past that limit is refused.
+#[test]
+fn a_roster_is_read_within_its_own_limit() {
+    let (ours, theirs) = memory::pipe();
+    let long = "a".repeat(ROSTER_LIMIT);
+    let sent = long.clone();
+    let side = std::thread::spawn(move || {
+        let mut wire = Wire::over(theirs).unwrap();
+        wire.write_within(&sent, ROSTER_LIMIT).unwrap();
+        assert!(matches!(
+            wire.write_within(&"a".repeat(ROSTER_LIMIT + 1), ROSTER_LIMIT),
+            Err(Error::BadFrame)
+        ));
+    });
+    let mut wire = Wire::over(ours).unwrap();
+    assert_eq!(wire.read_within(ROSTER_LIMIT).unwrap(), long);
+    side.join().unwrap();
 }
 
 #[test]

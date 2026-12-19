@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'romevi-host-'));
   const server = path.join(work, 'server');
   fs.cpSync(path.join(repo, 'examples', 'resources'), path.join(server, 'resources'), { recursive: true });
-  fs.writeFileSync(path.join(server, 'server.cfg'), 'sv_hostname "Test"\nsv_maxclients 300\nensure [examples]\nensure nope\n');
+  fs.writeFileSync(path.join(server, 'server.cfg'), 'sv_hostname "Test"\nsv_maxclients 3000\nensure [examples]\nensure nope\n');
   fs.writeFileSync(path.join(server, 'extra.cfg'), 'set population_crowd 3\n');
   fs.mkdirSync(path.join(server, 'resources', 'broken'));
   fs.writeFileSync(path.join(server, 'resources', 'broken', 'manifest.lua'), "scripts { 'missing.lua' }\nclient_script 'c.lua'\n");

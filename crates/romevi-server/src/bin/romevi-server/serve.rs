@@ -154,17 +154,18 @@ fn forward_and_lease(
 }
 
 /// The license lease, opened for `report`; the slots `report` asks for are lowered to what the
-/// portal's lease allows, which must be a server's 2 at least.
+/// portal's lease allows, which must be a server's one at least.
 fn lease_within_portal_slots(
     license: &portal::Portal,
     mut report: portal::Report,
 ) -> Result<(portal::Lease, portal::Report)> {
     let lease = portal::open_lease(license, &report).context("opening the license lease")?;
     if lease.max_players < report.max_players {
-        if lease.max_players < 2 {
+        if lease.max_players < romevi_session::PLAYER_FLOOR {
             bail!(
-                "the portal allows {} players; a server needs 2",
-                lease.max_players
+                "the portal allows {} players; a server needs {}",
+                lease.max_players,
+                romevi_session::PLAYER_FLOOR
             );
         }
         warn!(

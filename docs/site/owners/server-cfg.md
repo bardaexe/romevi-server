@@ -144,7 +144,7 @@ Your server learns a player's address only when that player joins it.
 
 | Command | What it does | Console |
 | --- | --- | --- |
-| [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 2 to 128. 8 when not set | live |
+| [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | live |
 | [`set character_creator on\|off`](ref:setting/character_creator) | The built-in character screen, where a new player chooses a face, a body and clothes before their first spawn. On when not set: see [Players' characters](characters.md) | restart |
 
@@ -233,6 +233,11 @@ work is spread over the CPU's cores):
 What one player receives levels off near 22 KB/s however many are near. The console's
 `status` shows what synchronisation costs on your own server, and how much of it holds the
 world's lock (one sync at a time holds it: at 128 players it was held 8 to 14 % of the time).
+
+Servers above 128 players have not been measured yet. Every player's sync still takes that one
+lock, so going by the figures at 128, the lock would be busy all of the time somewhere between
+about 900 and 1600 players: `sv_maxclients` accepts up to 2048, but watch `status` as a server
+grows past a few hundred.
 
 ## Map and places
 

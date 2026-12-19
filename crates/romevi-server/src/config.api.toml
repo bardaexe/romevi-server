@@ -116,7 +116,7 @@ example = "add_blocked_name admin"
 [[directive]]
 name = "sv_maxclients"
 summary = "Player slots."
-args = [{ name = "slots", type = "integer", doc = "2 to 128." }]
+args = [{ name = "slots", type = "integer", doc = "1 to 2048." }]
 example = "sv_maxclients 32"
 
 [[directive]]

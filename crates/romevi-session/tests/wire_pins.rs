@@ -758,6 +758,16 @@ fn pin_datagrams(pins: &mut Pins, sync: &[u8]) {
 fn pin_control(pins: &mut Pins) {
     pins.text("protocol.version", VERSION);
     pins.text("limit.frame", FRAME_LIMIT.to_string());
+    pins.text("limit.roster", romevi_session::ROSTER_LIMIT.to_string());
+    pins.text(
+        "limit.players",
+        format!(
+            "floor {} ceiling {} default {}",
+            romevi_session::PLAYER_FLOOR,
+            romevi_session::PLAYER_CEILING,
+            romevi_session::MAX_PLAYERS
+        ),
+    );
     pins.text("limit.data", MAX_DATA.to_string());
     pins.text("limit.packet", packet::MAX_PACKET.to_string());
     pins.text(

@@ -54,7 +54,11 @@ impl Hub {
                 continue;
             }
             let answer = self.request(member, &frame);
-            wire.write(&answer.unwrap_or_else(|error| refusal(&error)))?;
+            // An answer may be the roster (`POLL`), the one frame longer than `FRAME_LIMIT`.
+            wire.write_within(
+                &answer.unwrap_or_else(|error| refusal(&error)),
+                romevi_session::ROSTER_LIMIT,
+            )?;
         }
     }
 

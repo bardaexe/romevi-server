@@ -66,7 +66,7 @@ romevi-server bot --walk
 | --- | --- |
 | `--server <ip:port>` | The development server, on this PC. Default `127.0.0.1:46060` |
 | `--name <name>` | The bot's name, up to 20 letters, digits, `-` and `_`. Default `bot`. With `--count` above 1, each gets a number after it: `bot1`, `bot2`, ... |
-| `--count <n>` | How many bots join, 1 to 128. Default 1 |
+| `--count <n>` | How many bots join, 1 to 2048. Default 1 |
 | `--seconds <n>` | How long they stay. Without it, until you press Ctrl+C |
 | `--at <x,y,z>` | Where a bot is until the server spawns it, in metres. Default `0,0,0`. On a server whose resources spawn every player, the spawn decides |
 | `--walk` | Walk a loop of 10 m at walking pace, starting where the bot was put |

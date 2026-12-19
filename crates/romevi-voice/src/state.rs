@@ -32,9 +32,9 @@ pub const DEFAULT_PERCENT: u16 = 100;
 const FULL_LEVEL: u8 = 100;
 /// The most speakers remembered as heard lately; one more pushes out the one heard longest ago.
 const MAX_HEARD: usize = 64;
-/// The most other players this game keeps a muting or a volume for; past it a new one is
-/// refused.
-pub const MAX_LOCAL_HEARING: usize = 1024;
+/// The most other players this game keeps a muting or a volume for (every other player a server
+/// can seat); past it a new one is refused.
+pub const MAX_LOCAL_HEARING: usize = romevi_session::PLAYER_CEILING;
 
 /// How this game hears one other player, as its resources' scripts set it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,17 +1,29 @@
 ---
-title: Moving to protocol 21
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20 and 21, and what stays the same.
+title: Moving to protocol 22
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21 and 22, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 21
+# Moving to protocol 22
 
-This build of ROME VI speaks protocol 21. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 22. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 22 adds
+
+Bigger and smaller servers. [`sv_maxclients`](ref:command/sv_maxclients) takes 1 to 2048 player
+slots (it took 2 to 128): a server for one player, or one for thousands. Nothing you have stops
+working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| `server.cfg` | [`sv_maxclients`](ref:command/sv_maxclients) is 1 to 2048 | Nothing, unless you want more slots or a single one |
+| Resources | [`Player.All`](ref:function/Player.All) and every loop over the players may see up to 2048 of them | Keep work done for every player each frame small |
+| Protocol | 21 | 22. Players need a game build of protocol 22 |
 
 ## What protocol 21 adds
 

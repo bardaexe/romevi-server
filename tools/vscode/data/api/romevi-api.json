@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "21",
+  "protocol": "22",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25740,7 +25740,7 @@
           "type": "integer",
           "optional": true,
           "choices": [],
-          "doc": "2 to 128; the portal's lease may lower it"
+          "doc": "1 to 2048; the portal's lease may lower it"
         }
       ],
       "options": [],

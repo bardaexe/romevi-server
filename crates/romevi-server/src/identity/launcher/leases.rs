@@ -12,8 +12,8 @@ use super::seal::{hex, random};
 
 /// How long a lease holds after it opened or was last renewed (the launcher pings every 2 s).
 pub(crate) const LIFE: Duration = Duration::from_secs(8);
-/// The most leases live at once.
-pub(crate) const MAX_LEASES: usize = 128;
+/// The most leases live at once: one for every player the protocol carries.
+pub(crate) const MAX_LEASES: usize = romevi_session::PLAYER_CEILING;
 /// What every lease token starts with (`JOIN` tells a lease from a ticket by it).
 pub(crate) const TOKEN_FORM: &str = "l1.";
 /// The random bytes of a lease token.

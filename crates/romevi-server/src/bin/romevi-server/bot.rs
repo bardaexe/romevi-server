@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 use crate::cli::BotOptions;
 use crate::tone::Tone;
 
-/// The most bots one command starts.
-const MAX_BOTS: usize = 128;
+/// The most bots one command starts: as many players as a server can seat.
+const MAX_BOTS: usize = romevi_session::PLAYER_CEILING;
 /// The largest path file read, in bytes.
 const MAX_PATH_FILE: u64 = 16 * 1024 * 1024;
 

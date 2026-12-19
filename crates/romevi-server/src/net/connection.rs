@@ -264,7 +264,7 @@ impl Hub {
             Some("INSPECT") => {
                 let answer = self.authenticate(hello).and_then(|()| self.state(None));
                 match answer {
-                    Ok(roster) => wire.write(&roster),
+                    Ok(roster) => wire.write_within(&roster, romevi_session::ROSTER_LIMIT),
                     Err(error) => wire.write(&refusal(&error)),
                 }
             }

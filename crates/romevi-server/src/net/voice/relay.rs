@@ -18,8 +18,8 @@ use romevi_voice::{VoiceError, packet::is_newer};
 
 use crate::world::voice::Talk;
 
-/// Players the relay follows at once.
-const MAX_TRACKED: usize = 64;
+/// Players the relay follows at once: every player a server can seat.
+const MAX_TRACKED: usize = romevi_session::PLAYER_CEILING;
 /// How far from the origin a position may be, in metres, on any axis.
 const MAX_COORDINATE: f32 = 100_000.0;
 /// Frames a speaker may send in any one second (a frame is 40 ms: 25 a second).
