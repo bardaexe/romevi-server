@@ -51,16 +51,21 @@ struct SpecIn {
 #[serde(rename_all = "camelCase")]
 struct StateOut {
     position: [f32; 3],
+    // Each optional field is left out when there is none, so the class reads nil and not a null
+    // value (which `GetVisibleTo` could not even walk).
+    #[serde(skip_serializing_if = "Option::is_none")]
     sprite: Option<u32>,
     scale: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
     radius: Option<f32>,
     flashing: bool,
-    // Left out when there is none, so the class reads nil and not a null value.
     #[serde(skip_serializing_if = "Option::is_none")]
     label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     colour: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     visible_to: Option<Vec<u64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     bucket: Option<u32>,
 }
 

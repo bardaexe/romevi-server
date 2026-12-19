@@ -203,3 +203,35 @@ fn a_blip_s_label_and_colour_are_kept_changed_and_checked() {
     assert_eq!(failed.len(), 3, "{wrong:?}");
     host.stop_all();
 }
+
+#[test]
+fn a_blip_s_unset_sprite_radius_audience_and_bucket_read_nil() {
+    let fixture = Fixture::new();
+    let (mut host, _packets) = map(
+        &fixture,
+        "local bank = Blip.Create(Vector3(5.0, 6.0, 7.0), { bucket = 2 }) \
+         seen('made', bank:GetSprite() == nil, bank:GetRadius() == nil, \
+             bank:GetVisibleTo() == nil, bank:GetBucket()) \
+         Command.Register('open', function() \
+             bank:SetVisibleTo({ Player.Get(1) }) \
+             seen('opened', #bank:GetVisibleTo(), bank:SetVisibleTo(nil), \
+                 bank:GetVisibleTo() == nil, bank:SetBucket(nil), bank:GetBucket() == nil) \
+         end)",
+    );
+    assert_eq!(
+        seen_named(&mut host),
+        [(
+            "made".to_owned(),
+            vec![json!(true), json!(true), json!(true), json!(2)]
+        )]
+    );
+    run(&mut host, "open");
+    assert_eq!(
+        seen_named(&mut host),
+        [(
+            "opened".to_owned(),
+            vec![json!(1), json!(true), json!(true), json!(true), json!(true)]
+        )]
+    );
+    host.stop_all();
+}
