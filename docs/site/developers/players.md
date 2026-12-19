@@ -202,9 +202,11 @@ ordered to the player's game at once, and again after every spawn the game confi
 | --- | --- |
 | [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | Sets their armour, 0 to 100, rounded to a whole number. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
 | [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as resources set it: 0 until one does. |
-| [`player:GiveWeapon(weapon)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash, or a weapon of your own ([`Weapon.Define`](ref:function/Weapon.Define), see [Fights](fights.md#your-own-weapons)). Another call replaces it. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
+| [`player:GiveWeapon(weapon, options?)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash, or a weapon of your own ([`Weapon.Define`](ref:function/Weapon.Define), see [Fights](fights.md#your-own-weapons)). `options.attachments` is a list of attachments to put on it (see below). Another call replaces both. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
 | [`player:GetWeapon()`](ref:method/Player:GetWeapon) | The 32-bit hash of the weapon the server gave (the `Weapon` when it is one of your own), or nil. |
-| [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon) | Makes the server forget the weapon it gave. |
+| [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon) | Makes the server forget the weapon it gave, and its attachments. |
+| [`player:SetWeaponAttachments(attachments)`](ref:method/Player:SetWeaponAttachments) | Replaces the attachments on the weapon the server gave; `{}` takes them all off. `true`, or `false` and [`'unarmed'`](ref:reason/unarmed) when the server gave no weapon, or [`'gone'`](ref:reason/gone). |
+| [`player:GetWeaponAttachments()`](ref:method/Player:GetWeaponAttachments) | The 32-bit hashes of the attachments on it, in the order given; `{}` when none. |
 
 - **A death takes the armour**: it is 0 afterwards until a resource sets it again.
 - The weapon stays through deaths and spawns, until `player:RemoveWeapon()` or the player leaves.
@@ -213,12 +215,45 @@ ordered to the player's game at once, and again after every spawn the game confi
 
 ```lua
 Player.OnJoining(function(player)
-    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', {
+        attachments = { 'weaponmod_pistol_service_muzzle_suppressor_01' },
+    })
 end)
 
 Player.OnSpawned(function(player)
     -- A death takes the armour, so give it at every spawn.
     player:SetArmour(100)
+end)
+```
+
+### Weapon attachments
+
+Attachments are what the game puts on a weapon: **parts** (`weaponmod_` names: sights, muzzles,
+magazines, stocks), **decorations** (`weapondeco_`: tints, finishes, patterns) and **kits**
+(`weaponkit_`, a set of them). The [weapon attachments](/catalog/weapon_attachments) list of the
+game catalog has every one, with the weapon specs that take it; a weapon spec's page lists the
+attachments it takes, by slot.
+
+- Give them by name or by 32-bit hash, at most 40, each once. A list that breaks these rules
+  raises an error and changes nothing.
+- The server keeps them with the weapon and tells every game: each puts them on that player's
+  weapon in hand, their own game and everyone else's (their stand-in), and puts one back when
+  the game dropped it (a weapon drawn again, a respawn) within half a second.
+- An attachment the weapon does not take (a part of another weapon) is skipped: each game tries
+  it five times and gives it up. What the game does with two parts of one slot is not checked in
+  the game yet: give one a slot.
+- Only the server's weapon has them: a weapon the player picked up has none, and the list is
+  forgotten with the weapon (`RemoveWeapon`, a new `GiveWeapon`, the player leaving).
+- Not yet checked in the game: whether a decoration's tint and a kit's parts show the same way as
+  a part.
+
+```lua
+Command.Register('scope', function(player)
+    if not player then return end
+    local attachments = player:GetWeaponAttachments()
+    attachments[#attachments + 1] = 'weaponmod_pistol_service_sight_mdot_01'
+    local ok, why = player:SetWeaponAttachments(attachments)
+    if not ok then print('no scope:', why) end
 end)
 ```
 

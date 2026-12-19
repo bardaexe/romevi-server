@@ -243,7 +243,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
 - **Never bare.** A look whose every piece the game refused (`own::bare`) is not made: the
   player stays as they are rather than being moved into a body with nothing on.
 
-## Vehicle looks, blips and markers (protocol 20)
+## Vehicle looks, blips and markers (protocol 20), weapon attachments (protocol 21)
 
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`
@@ -254,6 +254,17 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   (`_GET_VEHICLE_MOD_ITEM_SLOT`; a paint only if `_GET_PURCHASABLE_PAINT_RGB` knows it) through
   `VI_APPLY_VEHICLE_LOOK_RECIPE`, the siren put back, and reads back what took
   (`_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE`), up to five passes.
+- **Weapon attachments (protocol 21).** `romevi_session::weapon_attachments` (`check`: at most
+  40, none 0, none twice). The resources host keeps them with the player's kit
+  (`resources/api/player/attachments.rs`) and tells every game in the world `weaponAttachments`
+  (player, weapon, list) when they change, a player's own again after each spawn, everyone's to a
+  game that spawns, and an empty list when the player leaves. The game
+  (`world/attachments/`: `orders.rs`, `keep.rs` pure behind the `Armoury` trait, `game.rs`)
+  looks every half second at the weapon in each listed player's hand (their own ped or stand-in):
+  when it is the listed weapon, the missing keys go on in one `_ADD_WEAPON_OBJECT_COMPONENTS`
+  (a list laid out by `romevi-game`'s `entities/weapons/attachments.rs`), keys a newer list drops
+  come off (`_REMOVE_WEAPON_OBJECT_COMPONENT`), and a key still missing after five adds is given
+  up for that weapon object.
 - **Blips and markers.** The registry is `world/marks/` (pure: who sees which, who is inside a
   marker with a hysteresis edge, which hooks fire); the resources host holds it
   (`resources/marks.rs`), refreshes players from the hub, sends `blipPut`, `blipMove`,

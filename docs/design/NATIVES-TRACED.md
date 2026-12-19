@@ -40,6 +40,11 @@ handler reads it:
 | Native | Handler | Worker and what it reaches | Cells read | Signature now |
 |---|---|---|---|---|
 | **Weapons** | | | | |
+| `GET_CURRENT_PED_WEAPON_ENTITY_INDEX` `0x650F4A03C4C6F56C` | `+0x4A82850` | the weapon object at an attach point of the ped | ped 0-1; 2 dword (attach point; the game's scripts pass 0) | `Entity (Ped, int attachPoint)` |
+| `_ADD_WEAPON_OBJECT_COMPONENTS` `0x7EB4D8252084C7E1` | `+0x4A7E7C0` | `+0x4ABDAB0`: entity `+0x133BBD0`, its weapon component (`+0x4F39FD0` on entity `+0x9C`); one request of at most 0x28 keys to add (each looked up in the attachment table, an unknown one skipped), handed to the weapon `+0x3B16CB0` | object 0-1; 2 a pointer to an array: count `u32` at `+0x08`, item size `u32` at `+0x10`, items from `+0x28` | `BOOL (Object, Any list)`; 1 when the object is a weapon and the list is not empty (not that a part went on) |
+| `_REMOVE_WEAPON_OBJECT_COMPONENT` `0x097C22FBD51D88D4` | `+0x4A8D440` | `+0x4AA4F10`, the same lookups and request, one key to take off | object 0-1; 2 dword (attachment key) | `BOOL (Object, int key)`; 1 when the object is a weapon |
+| `_REMOVE_WEAPON_OBJECT_COMPONENTS` `0x6F96CA1470CDD36D` | `+0x4A8D4A0` | `+0x4AA4E60`, as add, keys to take off | as add | `BOOL (Object, Any list)` |
+| `_IS_WEAPON_MOD_ON_WEAPON_OBJECT` `0x0BBE7D0D80981DB3` | `+0x4A8B2B0` | `+0x4AA68C0`, the weapon component's fitted keys | object 0-1; 2 dword (attachment key) | `BOOL (Object, int key)`; 1 when the key is on it |
 | `VI_GIVE_ITEM_TO_PED_ASYNC` `0xF6B90B9A3B4F8493` | `+0x4A87F20` | `+0x192CE10`; request check `+0x192DA80`; item lookup `+0x81790` (weapons only, by key); token `+0x192D3C0` | ped 0-1; a 48-byte request in cells 2-7, copied; 8 qword (cancel token); 9 dword (task-type token) | `Any (Ped, Any×6, Any taskContext, int closedTaskType)`, returns a script task |
 | `SET_CURRENT_PED_WEAPON` `0xAB6883F352096D4D` | `+0x4A8ECA0` | `+0x4AA2E50` → `+0x1AEEA70(ped, weapon)`, which finds a weapon the ped owns and does nothing without one | ped; 6 dwords | `void (Ped, Hash32 weapon, BOOL equipNow, int attachPoint, BOOL, BOOL, int)`; selects only |
 | `_GET_PED_CURRENT_HELD_WEAPON` (`GET_SELECTED_PED_WEAPON`) `0xA8FED2547BDA3A0F` | `+0x4A85C40` | `+0x213C790` | ped | `Hash (Ped)` |
@@ -269,6 +274,11 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
 
 ## What the game must confirm
 
+- Weapon attachments (`world/attachments/`): that a part put on with
+  `_ADD_WEAPON_OBJECT_COMPONENTS` shows and reads back with `_IS_WEAPON_MOD_ON_WEAPON_OBJECT`, on
+  the local player's weapon and on a stand-in's; whether it stays through a holster, a weapon
+  switch and a respawn; what two parts of one slot do; whether a `weapondeco_` tint and a
+  `weaponkit_` key apply through the same native.
 - Doors:
   - `_SET_DOOR_LOCK_STATE`'s values (0 unlocked, 1 locked are assumed).
   - That `_GET_DOOR_FROM_ENTITY` gives the same handle `_GET_DOOR_FROM_HASH` does for a door
