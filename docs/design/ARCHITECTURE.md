@@ -224,7 +224,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   game (`looks`, one entry), and a game whose push stream opens gets every look. A look made is
   saved for the account (`app/looks/store.rs`, `db/world.sqlite`); at a returning player's
   free roam the host orders it (`Asked::Join`) and their spawn waits for the answer or
-  `JOIN_WAIT`. `look_clear` (console) acts on the store only.
+  `JOIN_WAIT`. `skin_clear` (console) acts on the store only.
 - **Client, own player.** `world/look/`: `orders.rs` reads `look` and `lookPreview` into an
   inbox; `own.rs` makes the ped hidden (`game::making`), dresses it (`game/dress.rs`, the
   paced queue of `romevi_game::outfit`), then moves the player into it (`CHANGE_PLAYER_PED`),

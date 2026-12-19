@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Looks, the hub's side (`world::looks` holds the rules): the looks kept for portal accounts in
-//! the server's database (`store`), and the console's `look_clear` (`command`).
+//! the server's database (`store`), and the console's `skin_clear` (`command`).
 mod command;
 mod store;
 #[cfg(test)]

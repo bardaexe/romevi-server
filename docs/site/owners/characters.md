@@ -1,6 +1,6 @@
 ---
 title: Players' characters
-description: The built-in character screen, where a new player chooses a face, a body and clothes; turning it off, changing it, and removing players' kept looks.
+description: The built-in character screen, where a new player chooses a face, a body and clothes; turning it off, changing it, and removing players' kept skins.
 audience: owners
 order: 5
 section: Configuration
@@ -13,8 +13,10 @@ server has a **character screen** built in: before their first spawn, a new play
 face, skin, hair, a beard or make-up, the body's shape, tattoos and clothes, for a male or a
 female body. Done puts them into the world as that person, and everyone sees them so.
 
-The server keeps each player's look for their portal account, in `db/world.sqlite`. When they
-come back they are that person again, made before they spawn: no screen the second time.
+The server keeps each player's skin in its own database, `db/world.sqlite`, under their portal
+account. Skins belong to the server: another server never sees them, and the portal keeps none.
+When they come back they are that person again, made before they spawn: no screen the second
+time.
 
 ## Every style, on both bodies
 
@@ -55,29 +57,29 @@ set character_creator off
 | --- | --- | --- |
 | [`set character_creator on\|off`](ref:setting/character_creator) | The built-in character screen. On when not set | restart |
 
-With the screen off, the looks the server kept are still put on players when they come back:
-remove them with `look_clear` (below).
+With the screen off, the skins the server kept are still put on players when they come back:
+remove them with `skin_clear` (below).
 
 ## Opening the screen for a player
 
 An admin opens the screen for anyone on the server with `/character <id>` in the game's chat or
-`character <id>` on the console; the player can then change their look, or close the screen by
+`character <id>` on the console; the player can then change their skin, or close the screen by
 holding Escape. A new player cannot close it: Done is the way out.
 
-## Removing kept looks
+## Removing kept skins
 
 | Console | What it does |
 | --- | --- |
-| [`look_clear <player id>`](ref:command/look_clear) | Removes the look kept for the account of a player on the server now (`players` lists their ids). |
-| `look_clear all` | Removes every kept look, also those of players who are not on. |
+| [`skin_clear <player id>`](ref:command/skin_clear) | Removes the skin kept for the account of a player on the server now (`players` lists their ids). |
+| `skin_clear all` | Removes every kept skin, also those of players who are not on. |
 
 The players affected are the story character at their next join, and see the screen again if
-it is on. Someone on the server now keeps their look until they leave.
+it is on. Someone on the server now keeps their skin until they leave.
 
 ## Changing the screen
 
 The screen is a resource like any other, carried inside the server program. To change its
-words, the looks it offers or its page, write it out into your resources folder:
+words, the skins it offers or its page, write it out into your resources folder:
 
 ```text
 romevi-server export-resource character

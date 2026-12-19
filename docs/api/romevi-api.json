@@ -24642,37 +24642,6 @@
       "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
     },
     {
-      "id": "ref:command/look_clear",
-      "name": "look_clear",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Players",
-      "summary": "Remove the look kept for a player's account, or every kept look",
-      "description": "",
-      "usage": "look_clear <player>",
-      "params": [
-        {
-          "name": "player",
-          "type": "string",
-          "optional": false,
-          "choices": [],
-          "doc": "A player's id (players lists them), or all"
-        }
-      ],
-      "options": [],
-      "ace": "command.look_clear",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
-    },
-    {
       "id": "ref:command/money",
       "name": "money",
       "aliases": [],
@@ -25052,6 +25021,37 @@
       "example": "sets tags \"roleplay\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:command/skin_clear",
+      "name": "skin_clear",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Players",
+      "summary": "Remove the skin this server keeps for a player's account, or every kept skin",
+      "description": "",
+      "usage": "skin_clear <player>",
+      "params": [
+        {
+          "name": "player",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "A player's id (players lists them), or all"
+        }
+      ],
+      "options": [],
+      "ace": "command.skin_clear",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
       "id": "ref:command/start",
@@ -25696,7 +25696,7 @@
       "id": "ref:setting/character_creator",
       "name": "character_creator",
       "summary": "Whether the server's built-in character screen runs: a new player chooses a face, a body and clothes before their first spawn.",
-      "description": "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; looks kept for accounts are still made when their players come back (`look_clear` removes them). Read at start.",
+      "description": "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; skins kept for accounts are still made when their players come back (`skin_clear` removes them). Read at start.",
       "type": "text",
       "takes": "text",
       "range": null,
@@ -25709,7 +25709,7 @@
       "see": [
         "ref:method/Player:SetSkin",
         "ref:method/Player:SetSpawnHold",
-        "ref:command/look_clear"
+        "ref:command/skin_clear"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -28470,13 +28470,6 @@
       "command": "ref:command/list_principals"
     },
     {
-      "id": "ref:ace/command.look_clear",
-      "object": "command.look_clear",
-      "summary": "Run the console command `look_clear` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/look_clear"
-    },
-    {
       "id": "ref:ace/command.money",
       "object": "command.money",
       "summary": "Run the console command `money` from a resource's `Command.Run`, or as a player.",
@@ -28545,6 +28538,13 @@
       "summary": "Run the console command `set` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/set"
+    },
+    {
+      "id": "ref:ace/command.skin_clear",
+      "object": "command.skin_clear",
+      "summary": "Run the console command `skin_clear` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/skin_clear"
     },
     {
       "id": "ref:ace/command.start",

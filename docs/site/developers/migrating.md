@@ -35,7 +35,7 @@ and adds the [`Voice`](voice.md) group: as many named ranges as you like, and ch
 | [`Player`](ref:class/Player) | [`SetSkin`](ref:method/Player:SetSkin), [`GetSkin`](ref:method/Player:GetSkin), [`ClearSkin`](ref:method/Player:ClearSkin), [`PreviewSkin`](ref:method/Player:PreviewSkin), [`SetSpawnHold`](ref:method/Player:SetSpawnHold) | Nothing, unless you make looks |
 | Spawning | A new player's spawn waits while the built-in character screen is shown; a returning player's, while their skin is made (up to 20 seconds) | Nothing: `player:Spawn` goes out when they are ready |
 | Resources | The server starts its own resource, `character`, first, unless `set character_creator off` | A resource of yours named `character` runs in its place: rename it, or keep it on purpose |
-| Console | [`look_clear`](ref:command/look_clear) | Nothing |
+| Console | [`skin_clear`](ref:command/skin_clear) | Nothing |
 | Reasons | [`'timeout'`](ref:reason/timeout): a player's game did not answer in time | Handle it where you handle `'gone'` |
 | [`Voice`](voice.md) | Ranges, channels, talking, radio and listening | Nothing, unless you use voice |
 | Console | [`set voice_radius <m>`](ref:setting/voice_radius) is also the range of every player a resource gave none | Nothing |
@@ -108,6 +108,7 @@ calls:
 | `player:PreviewLook(look, position, heading)` | [`player:PreviewSkin(skin, position, heading)`](ref:method/Player:PreviewSkin) |
 | Shape `Look` | [`Skin`](ref:shape/Skin) |
 | Shape `LookResult` | [`SkinResult`](ref:shape/SkinResult) |
+| Console `look_clear` | [`skin_clear`](ref:command/skin_clear) |
 
 A vehicle's look ([`vehicle:SetLook`](ref:method/Vehicle:SetLook)) keeps its name. The skins a
 server kept stay as they were: each server keeps its players' skins in its own database, never

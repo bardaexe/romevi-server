@@ -70,7 +70,7 @@ What to know:
 - A skin raises an error at once when it is no skin: no model, more than 64 pieces, a piece 0
   or the same piece twice.
 - A player without a portal account keeps their skin for this visit only.
-- The console's [`look_clear`](ref:command/look_clear) removes kept skins, for one player on
+- The console's [`skin_clear`](ref:command/skin_clear) removes kept skins, for one player on
   the server or all. The players affected are the story character at their next join.
 
 ## Every style on every body
