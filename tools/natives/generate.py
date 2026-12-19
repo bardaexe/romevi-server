@@ -88,10 +88,40 @@ CORRECTIONS = {
     0x33E80177B03DA5B6: {
         "parameters": [("ped", "Ped"), ("request", "Hash64"), ("requestPart", "int"), ("b3", "BOOL")]
     },
+    # Blips, screen fades and passing through (docs/design/NATIVES-TRACED.md, "Blips, fades and
+    # passing through"); the confidence `traced` is applied by hand after a regeneration.
+    # _BLIP_OVERRIDE_COLOUR (`@44BC410` -> `@44F8A80` -> `@29E9CB0`): cell 0 the blip, cell 1 a
+    # BOOL, cell 2 a dword written beside a set byte at the blip's override record `+0xA0`.
+    0xB8122E322D15FD34: {"parameters": [("blip", "Blip"), ("override", "BOOL"), ("colour", "Hash")]},
+    # _BLIP_SET_TEXT_BY_HASH (`@44BC690` -> `@20F47F0`): the blip and a text label's hash.
+    0xDDBB343E2839E45E: {"parameters": [("blip", "Blip"), ("label", "Hash")]},
+    # _BLIP_SET_TEXT (`@44BC6E0` -> `@44F85E0`): the blip and a whole cell, a script text object.
+    0x6D506409F43F5177: {"parameters": [("blip", "Blip"), ("text", "Any")]},
+    # _INITIATE_SCREEN_FADE_OUT (`@3CD38F0` -> `@3CE15F0`): dwords 0-4, a BOOL, dwords 6-7; the
+    # first is the request's owner key, the second its duration in milliseconds.
+    0xF9D89F596FC8A650: {
+        "parameters": [
+            ("owner", "Hash"),
+            ("duration", "int"),
+            ("i2", "int"),
+            ("i3", "int"),
+            ("i4", "int"),
+            ("b5", "BOOL"),
+            ("i6", "int"),
+            ("kind", "int"),
+        ]
+    },
+    # _REVOKE_SCREEN_FADE_OUT (`@3CD6350` -> `@3CDEE60`): the owner, the duration, the kind.
+    0x4CEEDCC24AA10604: {"parameters": [("owner", "Hash"), ("duration", "int"), ("kind", "int")]},
+    # _REMOVE_ALL_NO_COLLISION_ENTITIES (`@3C10990` -> `@3C2A170` -> `@3BE3B50`): the entity
+    # whose no-collision list is emptied.
+    0xFB9CDD3093F62E7C: {"parameters": [("entity", "Entity")]},
     # Not corrected, as this table has no way to: _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
     # (`@3E84630` -> `@3EB3960` -> `@2772770`) does not dress the ped. It only reads the ped and
     # completes the collection for it (base outfits filled in, conflicts resolved); the proposed
-    # name is misleading.
+    # name is misleading. Nor are _SET_ENTITY_GHOSTED (`@3C13AC0` -> `@5DAA970`), which sets or
+    # clears one unknown flag bit of the entity and is no ghost switch, and
+    # _SET_ENTITY_GHOSTED_FOR_TEAM (`@4C16C20`), an empty handler that does nothing.
 }
 
 
