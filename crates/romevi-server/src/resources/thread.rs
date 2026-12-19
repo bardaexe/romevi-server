@@ -40,6 +40,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
             return;
         };
         if console_ran || published.is_none_or(|at| at.elapsed() >= PUBLISH_EVERY) {
+            host.measure_script_time(Instant::now());
             publish(&server, &host);
             published = Some(Instant::now());
             console_ran = false;

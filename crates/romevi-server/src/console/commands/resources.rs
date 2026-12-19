@@ -9,6 +9,9 @@ use crate::{
 };
 use romevi_script::ParamKind;
 
+/// Microseconds in a millisecond: the script time is kept in microseconds and shown in ms.
+const MICROS_PER_MILLI: f64 = 1000.0;
+
 /// Where `help` lists these.
 const GROUP: &str = "Resources";
 
@@ -20,7 +23,7 @@ pub(super) const TABLE: Table = Table {
             name: "resources",
             aliases: &["res"],
             group: GROUP,
-            help: "Every resource, running or not",
+            help: "Every resource, running or not, with its script time",
             params: &[],
             when: When::Console,
             runs: Runs::Here,
@@ -113,8 +116,12 @@ pub(super) fn resources(shared: &Hub) {
         } else {
             String::new()
         };
+        let busy = r
+            .script_time
+            .map(|micros| paint(DIM, &format!("  {}", script_time_text(micros))))
+            .unwrap_or_default();
         match r.state {
-            State::Running => say(&format!("  {} {}{from}", paint(GREEN, "●"), r.name)),
+            State::Running => say(&format!("  {} {}{from}{busy}", paint(GREEN, "●"), r.name)),
             State::Stopped => say(&format!(
                 "  {} {}{from}",
                 paint(DIM, "○"),
@@ -127,5 +134,25 @@ pub(super) fn resources(shared: &Hub) {
                 paint(RED, &why)
             )),
         }
+    }
+}
+
+/// A resource's script time per second for the list: `scripts 1.2 ms/s`.
+fn script_time_text(micros_per_second: u64) -> String {
+    // Precision is lost only past 2^53 µs a second, far beyond any real figure.
+    #[allow(clippy::cast_precision_loss)]
+    let millis = micros_per_second as f64 / MICROS_PER_MILLI;
+    format!("scripts {millis:.1} ms/s")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn script_time_reads_in_milliseconds_a_second() {
+        assert_eq!(script_time_text(1_234), "scripts 1.2 ms/s");
+        assert_eq!(script_time_text(0), "scripts 0.0 ms/s");
+        assert_eq!(script_time_text(250_000), "scripts 250.0 ms/s");
     }
 }

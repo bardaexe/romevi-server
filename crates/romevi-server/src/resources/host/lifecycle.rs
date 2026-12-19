@@ -93,6 +93,7 @@ impl Host {
             phones,
             connections: BTreeMap::new(),
             answers: BTreeMap::new(),
+            script_time: Default::default(),
             #[cfg(test)]
             printed: Vec::new(),
         };
@@ -152,6 +153,11 @@ impl Host {
 
     /// The resources the console knows: running, failed, and the rest it could start; and the
     /// categories (`[core]`) in the resources folder.
+    /// Reads each running resource's script time so far (`resources::script_time`).
+    pub fn measure_script_time(&mut self, now: std::time::Instant) {
+        self.script_time.update(now, self.runtime.script_time());
+    }
+
     pub fn states(&self) -> (Vec<crate::resources::listing::ResourceState>, Vec<String>) {
         use crate::resources::listing::{ResourceState, State};
         let running = self.runtime.names();
@@ -188,6 +194,10 @@ impl Host {
                     .map(|parent| parent.to_string_lossy().replace('\\', "/"));
                 ResourceState {
                     from_portal: self.assets.contains_key(&name),
+                    script_time: self
+                        .script_time
+                        .rate(&name)
+                        .filter(|_| state == State::Running),
                     name,
                     state,
                     category,
