@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LGPL-3.0-or-later
 -- From XEL's xel_character, server.luau and client.luau (github.com/xel-framework/xel, commit
 -- 2d36c50f), by Xeltax; adapted for ROME VI, December 2026: rewritten on ROME VI's classes. The
--- server makes people (Player:SetLook, Player:PreviewLook); the game only shows them.
+-- server makes people (Player:SetSkin, Player:PreviewSkin); the game only shows them.
 --
 -- A player who joins without a look is held before their spawn (Player:SetSpawnHold) and shown
 -- the screen. Each choice shows a person in front of their camera; Done makes them that person,
@@ -198,7 +198,7 @@ local function show(player, state)
     local look = standing(state)
     Nui.Send(player, { action = 'look', waiting = 'face' })
     local look_of = { model = Pieces.model(state.sex), pieces = Pieces.list(state.sex, look) }
-    player:PreviewLook(look_of, state.at, state.heading):Then(function()
+    player:PreviewSkin(look_of, state.at, state.heading):Then(function()
         state.showing = false
         if state.again and choosing[player.Id] == state then
             show(player, state)
@@ -270,7 +270,7 @@ local function open(player, fresh)
         waiting[player.Id] = fresh
         return
     end
-    local sex, look = partsOf(player:GetLook())
+    local sex, look = partsOf(player:GetSkin())
     sex = sex or 'm'
     look = look or Pieces.first(sex)
     local state = { sex = sex, look = look, first = look, fresh = fresh, lastDone = nil }
@@ -298,7 +298,7 @@ local function close(player, made)
     if state.stage then
         state.stage:Send({ action = 'end', restore = not made })
     end
-    player:PreviewLook(nil)
+    player:PreviewSkin(nil)
     Nui.Send(player, { action = 'close' })
     Nui.SetFocus(player, false)
     player:SetSpawnHold(false)
@@ -306,7 +306,7 @@ end
 
 -- A player without a look who is still joining: held, and shown the screen.
 local function begin(player)
-    if not Config.OnJoin or player:GetLook() then
+    if not Config.OnJoin or player:GetSkin() then
         return
     end
     player:SetSpawnHold(true)
@@ -394,7 +394,7 @@ hear('done', function(player, state, data)
     state.lastDone = now
     local kept = Pieces.checked(state.sex, data.look, Config.Drop)
     local look = { model = Pieces.model(state.sex), pieces = Pieces.list(state.sex, kept) }
-    player:SetLook(look):Then(function(result)
+    player:SetSkin(look):Then(function(result)
         if choosing[player.Id] ~= state then
             return
         end

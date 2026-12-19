@@ -435,46 +435,48 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["invalid", "limit"]
 
 [[class.method]]
-name = "SetLook"
-summary = "Makes them this person, in their game and for everyone; kept for their account once made."
+name = "SetSkin"
+summary = "Makes them this person, in their game and for everyone; this server keeps it for their account once made."
 description = """
-Their game makes a person of the look's model where they stand, dressed in its pieces, and they
+Their game makes a person of the skin's model where they stand, dressed in its pieces, and they
 play as that person. The promise resolves once their game made it, with what it refused. Once
-made, every other player sees them as that person, and the look is kept for their portal account:
-at their next join on this server it is made again before they spawn. A player without a portal
-account keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a
-newer look replaces one not made yet (the older one resolves with `made = false`).
-Raises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).
+made, every other player sees them as that person, and this server keeps the skin in its own
+database under their account: at their next join on this server it is made again before they
+spawn. Skins belong to the server: another server never sees this one's, and the portal keeps
+none. A player without a portal account keeps it for this visit only. Two changes are at least
+8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves
+with `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0
+or twice).
 """
-params = [{ name = "look", type = "Look" }]
-returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds." }]
+params = [{ name = "skin", type = "Skin" }]
+returns = [{ type = "Promise", doc = "Resolves with a `SkinResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds." }]
 reasons = ["gone", "timeout"]
 
 [[class.method]]
-name = "GetLook"
-summary = "The look they have: the one made last, or the one kept for their account from the moment they join."
-returns = [{ type = "Look?", doc = "Nil for the game's own character, and once they left." }]
+name = "GetSkin"
+summary = "The skin they have: the one made last, or the one this server keeps for their account from the moment they join."
+returns = [{ type = "Skin?", doc = "Nil for the game's own character, and once they left." }]
 
 [[class.method]]
-name = "ClearLook"
-summary = "Back to the game's own character; the look kept for their account is removed."
+name = "ClearSkin"
+summary = "Back to the game's own character; the skin this server keeps for their account is removed."
 params = []
-returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+returns = [{ type = "Promise", doc = "Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does." }]
 reasons = ["gone", "timeout"]
 
 [[class.method]]
-name = "PreviewLook"
+name = "PreviewSkin"
 summary = "Shows a person only they see, standing still: a character screen's preview."
 description = """
 One a player: a new one replaces the one before (the new person is made before the old one goes).
 It stays until replaced, removed with nil, or the resource stops. Others never see it.
 """
 params = [
-  { name = "look", type = "Look", optional = true, doc = "Nil removes the person shown." },
+  { name = "skin", type = "Skin", optional = true, doc = "Nil removes the person shown." },
   { name = "position", type = "Vector3|Vector4|table", optional = true, doc = "Where it stands; where the player stands when left out. A `Vector4`'s `w` is the heading." },
   { name = "heading", type = "number", optional = true, doc = "Degrees; 0 when left out." },
 ]
-returns = [{ type = "Promise", doc = "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does." }]
+returns = [{ type = "Promise", doc = "Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does." }]
 reasons = ["gone", "timeout"]
 
 [[class.method]]
@@ -696,7 +698,7 @@ fields = [
 ]
 
 [[shape]]
-name = "Look"
+name = "Skin"
 summary = "A person: a model and the pieces of its own wardrobe put on it."
 fields = [
   { name = "model", type = "string|integer", doc = "A ped model's name or its 64-bit key (`Hash.Model(name)`)." },
@@ -704,9 +706,9 @@ fields = [
 ]
 
 [[shape]]
-name = "LookResult"
-summary = "What a player's game made of a look."
+name = "SkinResult"
+summary = "What a player's game made of a skin."
 fields = [
-  { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)." },
+  { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first)." },
   { name = "missing", type = "integer[]", doc = "The pieces the game refused; the person is made without them." },
 ]

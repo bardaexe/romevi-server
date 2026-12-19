@@ -762,7 +762,7 @@ name = "character_creator"
 summary = "Whether the server's built-in character screen runs: a new player chooses a face, a body and clothes before their first spawn."
 description = "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; looks kept for accounts are still made when their players come back (`look_clear` removes them). Read at start."
 example = "off"
-see = ["ref:method/Player:SetLook", "ref:method/Player:SetSpawnHold", "ref:command/look_clear"]
+see = ["ref:method/Player:SetSkin", "ref:method/Player:SetSpawnHold", "ref:command/look_clear"]
 
 [[setting]]
 name = "interaction_limit"

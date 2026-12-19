@@ -219,7 +219,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   and the previews by resource. `answers.rs` ends orders (answer, deadline, a game gone);
   `holds.rs` is the hold. No clock: `now` is an argument.
 - **Server, carried out.** The resources host owns a `Looks` (`resources/host/looks.rs`):
-  `player:SetLook`/`ClearLook`/`PreviewLook` order the player's own game (`look`,
+  `player:SetSkin`/`ClearSkin`/`PreviewSkin` order the player's own game (`look`,
   `lookPreview`) and settle the script's promise on `look.made`; a made look is told to every
   game (`looks`, one entry), and a game whose push stream opens gets every look. A look made is
   saved for the account (`app/looks/store.rs`, `db/world.sqlite`); at a returning player's

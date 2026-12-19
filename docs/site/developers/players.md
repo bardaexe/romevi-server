@@ -463,7 +463,7 @@ players instead.
 ## What a character looks like
 
 A player is the game's story character until a resource makes them a person of their own with
-[`player:SetLook`](ref:method/Player:SetLook): a model and the pieces of its wardrobe, made in
+[`player:SetSkin`](ref:method/Player:SetSkin): a model and the pieces of its wardrobe, made in
 their game and seen so by everyone, and kept for their portal account. The server's built-in
 character screen does that for new players. See [Characters](characters.md).
 

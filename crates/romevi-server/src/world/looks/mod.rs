@@ -3,7 +3,7 @@
 
 //! Looks: who each player is drawn as ([`romevi_session::Look`]), and the spawn hold.
 //!
-//! - **A player's look** is the one their game made last (`player:SetLook`), or the one kept for
+//! - **A player's look** is the one their game made last (`player:SetSkin`), or the one kept for
 //!   their portal account from the moment they join. None: the game's own character.
 //! - **Orders and answers.** Each look order to a player's own game (`look`, `lookPreview`) has
 //!   a token; the game answers it (`look.made`) and only an answer from that player's game, for
@@ -39,11 +39,11 @@ pub(crate) const ANSWER_WITHIN: Duration = Duration::from_secs(60);
 /// What a look order asked of a player's game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Asked {
-    /// Become this look (`player:SetLook`).
+    /// Become this look (`player:SetSkin`).
     Become(Look),
-    /// Back to the game's own character (`player:ClearLook`).
+    /// Back to the game's own character (`player:ClearSkin`).
     Clear,
-    /// A person only the player sees, or none (`player:PreviewLook`).
+    /// A person only the player sees, or none (`player:PreviewSkin`).
     Preview,
     /// Make the look kept for their account, before the spawn (the server's own).
     Join,

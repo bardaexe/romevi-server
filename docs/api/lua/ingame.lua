@@ -156,16 +156,6 @@
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
 
----A person: a model and the pieces of its own wardrobe put on it.
----@class Look
----@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
----@field pieces? (string|integer)[] Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0.
-
----What a player's game made of a look.
----@class LookResult
----@field made boolean Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first).
----@field missing integer[] The pieces the game refused; the person is made without them.
-
 ---What `Marker.Create` takes about a marker.
 ---@class MarkerOptions
 ---@field shape? string `cylinder`, `chevron` (an arrow) or `pink_cylinder`. `cylinder` if left out.
@@ -347,6 +337,16 @@
 ---@class Profile
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
+
+---A person: a model and the pieces of its own wardrobe put on it.
+---@class Skin
+---@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
+---@field pieces? (string|integer)[] Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0.
+
+---What a player's game made of a skin.
+---@class SkinResult
+---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first).
+---@field missing integer[] The pieces the game refused; the person is made without them.
 
 ---What `Streets.OnProposed` hands over about one proposal.
 ---@class StreetProposal

@@ -14413,17 +14413,17 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
-          "id": "ref:method/Player:SetLook",
-          "name": "SetLook",
+          "id": "ref:method/Player:SetSkin",
+          "name": "SetSkin",
           "sides": [
             "server"
           ],
-          "summary": "Makes them this person, in their game and for everyone; kept for their account once made.",
-          "description": "Their game makes a person of the look's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and the look is kept for their portal account:\nat their next join on this server it is made again before they spawn. A player without a portal\naccount keeps it for this visit only. Two changes are at least 8 seconds apart in their game; a\nnewer look replaces one not made yet (the older one resolves with `made = false`).\nRaises when the look is no look (no model, more than 64 pieces, a piece 0 or twice).",
+          "summary": "Makes them this person, in their game and for everyone; this server keeps it for their account once made.",
+          "description": "Their game makes a person of the skin's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and this server keeps the skin in its own\ndatabase under their account: at their next join on this server it is made again before they\nspawn. Skins belong to the server: another server never sees this one's, and the portal keeps\nnone. A player without a portal account keeps it for this visit only. Two changes are at least\n8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves\nwith `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0\nor twice).",
           "params": [
             {
-              "name": "look",
-              "type": "Look",
+              "name": "skin",
+              "type": "Skin",
               "optional": false,
               "variadic": false,
               "doc": ""
@@ -14432,7 +14432,7 @@
           "returns": [
             {
               "type": "Promise",
-              "doc": "Resolves with a `LookResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds."
+              "doc": "Resolves with a `SkinResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds."
             }
           ],
           "reasons": [
@@ -14445,23 +14445,23 @@
           "examples": [
             {
               "title": "Make every joining player the same street person",
-              "lua": "-- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.\nlocal PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nPlayer.OnJoining(function(player)\n    if player:GetLook() then return end\n    player:SetLook(PERSON):Then(function(result)\n        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)\n    end, function(why)\n        print('no look for', player.Name, why)\n    end)\nend)\n"
+              "lua": "-- A street people's male body, and a head with its eyes, teeth, eye caps and body skin.\nlocal PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nPlayer.OnJoining(function(player)\n    if player:GetSkin() then return end\n    player:SetSkin(PERSON):Then(function(result)\n        print(player.Name, 'made:', result.made, 'pieces refused:', #result.missing)\n    end, function(why)\n        print('no skin for', player.Name, why)\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
-          "id": "ref:method/Player:GetLook",
-          "name": "GetLook",
+          "id": "ref:method/Player:GetSkin",
+          "name": "GetSkin",
           "sides": [
             "server"
           ],
-          "summary": "The look they have: the one made last, or the one kept for their account from the moment they join.",
+          "summary": "The skin they have: the one made last, or the one this server keeps for their account from the moment they join.",
           "description": "",
           "params": [],
           "returns": [
             {
-              "type": "Look?",
+              "type": "Skin?",
               "doc": "Nil for the game's own character, and once they left."
             }
           ],
@@ -14471,25 +14471,25 @@
           "see": [],
           "examples": [
             {
-              "title": "Say who has a look of their own",
-              "lua": "Command.Register('looks', function()\n    for _, player in ipairs(Player.All()) do\n        local look = player:GetLook()\n        if look then\n            print(player.Name, 'model', string.format('%016X', look.model), #look.pieces, 'pieces')\n        else\n            print(player.Name, 'is the game\\'s own character')\n        end\n    end\nend)\n"
+              "title": "Say who has a skin of their own",
+              "lua": "Command.Register('skins', function()\n    for _, player in ipairs(Player.All()) do\n        local skin = player:GetSkin()\n        if skin then\n            print(player.Name, 'model', string.format('%016X', skin.model), #skin.pieces, 'pieces')\n        else\n            print(player.Name, 'is the game\\'s own character')\n        end\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
-          "id": "ref:method/Player:ClearLook",
-          "name": "ClearLook",
+          "id": "ref:method/Player:ClearSkin",
+          "name": "ClearSkin",
           "sides": [
             "server"
           ],
-          "summary": "Back to the game's own character; the look kept for their account is removed.",
+          "summary": "Back to the game's own character; the skin this server keeps for their account is removed.",
           "description": "",
           "params": [],
           "returns": [
             {
               "type": "Promise",
-              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
+              "doc": "Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does."
             }
           ],
           "reasons": [
@@ -14502,14 +14502,14 @@
           "examples": [
             {
               "title": "A command that puts a player back to the game's own character",
-              "lua": "Command.Register('plainlook', function(_, args)\n    local player = Player.Get(tonumber(args[1] or '') or 0)\n    if not player then return 'no such player' end\n    player:ClearLook():Then(function()\n        print(player.Name, 'is the game\\'s own character again')\n    end)\nend)\n"
+              "lua": "Command.Register('plainskin', function(_, args)\n    local player = Player.Get(tonumber(args[1] or '') or 0)\n    if not player then return 'no such player' end\n    player:ClearSkin():Then(function()\n        print(player.Name, 'is the game\\'s own character again')\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
-          "id": "ref:method/Player:PreviewLook",
-          "name": "PreviewLook",
+          "id": "ref:method/Player:PreviewSkin",
+          "name": "PreviewSkin",
           "sides": [
             "server"
           ],
@@ -14517,8 +14517,8 @@
           "description": "One a player: a new one replaces the one before (the new person is made before the old one goes).\nIt stays until replaced, removed with nil, or the resource stops. Others never see it.",
           "params": [
             {
-              "name": "look",
-              "type": "Look",
+              "name": "skin",
+              "type": "Skin",
               "optional": true,
               "variadic": false,
               "doc": "Nil removes the person shown."
@@ -14541,7 +14541,7 @@
           "returns": [
             {
               "type": "Promise",
-              "doc": "Resolves with a `LookResult`; rejects with `'gone'` or `'timeout'` as `SetLook` does."
+              "doc": "Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does."
             }
           ],
           "reasons": [
@@ -14554,7 +14554,7 @@
           "examples": [
             {
               "title": "Show a player a person beside them for ten seconds",
-              "lua": "local PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nCommand.Register('preview', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    player:PreviewLook(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)\n    Thread.Wait(10000)\n    player:PreviewLook(nil)\nend)\n"
+              "lua": "local PERSON = { model = 0xF696E2E66386F821,\n    pieces = { 0xE90B86E6, 0x9656D27C, 0x9BB292B4, 0xBF43D9DD, 0x50D6B36C, 0xC9161533 } }\n\nCommand.Register('preview', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    player:PreviewSkin(PERSON, at + Vector3(1.5, 0.0, 0.0), 270.0)\n    Thread.Wait(10000)\n    player:PreviewSkin(nil)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -22653,52 +22653,6 @@
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
     },
     {
-      "id": "ref:shape/Look",
-      "name": "Look",
-      "summary": "A person: a model and the pieces of its own wardrobe put on it.",
-      "description": "",
-      "fields": [
-        {
-          "name": "model",
-          "type": "string|integer",
-          "optional": false,
-          "doc": "A ped model's name or its 64-bit key (`Hash.Model(name)`)."
-        },
-        {
-          "name": "pieces",
-          "type": "(string|integer)[]",
-          "optional": true,
-          "doc": "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0."
-        }
-      ],
-      "since": null,
-      "see": [],
-      "defined_in": "crates/romevi-script/src/api/player.api.toml"
-    },
-    {
-      "id": "ref:shape/LookResult",
-      "name": "LookResult",
-      "summary": "What a player's game made of a look.",
-      "description": "",
-      "fields": [
-        {
-          "name": "made",
-          "type": "boolean",
-          "optional": false,
-          "doc": "Whether the person stands made (false: the game could not make the model, or a newer look replaced this one first)."
-        },
-        {
-          "name": "missing",
-          "type": "integer[]",
-          "optional": false,
-          "doc": "The pieces the game refused; the person is made without them."
-        }
-      ],
-      "since": null,
-      "see": [],
-      "defined_in": "crates/romevi-script/src/api/player.api.toml"
-    },
-    {
       "id": "ref:shape/MarkerOptions",
       "name": "MarkerOptions",
       "summary": "What `Marker.Create` takes about a marker.",
@@ -23600,6 +23554,52 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/profile.api.toml"
+    },
+    {
+      "id": "ref:shape/Skin",
+      "name": "Skin",
+      "summary": "A person: a model and the pieces of its own wardrobe put on it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "string|integer",
+          "optional": false,
+          "doc": "A ped model's name or its 64-bit key (`Hash.Model(name)`)."
+        },
+        {
+          "name": "pieces",
+          "type": "(string|integer)[]",
+          "optional": true,
+          "doc": "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/SkinResult",
+      "name": "SkinResult",
+      "summary": "What a player's game made of a skin.",
+      "description": "",
+      "fields": [
+        {
+          "name": "made",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first)."
+        },
+        {
+          "name": "missing",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The pieces the game refused; the person is made without them."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
     },
     {
       "id": "ref:shape/StreetProposal",
@@ -25707,7 +25707,7 @@
       "status": "active",
       "example": "set character_creator \"off\"",
       "see": [
-        "ref:method/Player:SetLook",
+        "ref:method/Player:SetSkin",
         "ref:method/Player:SetSpawnHold",
         "ref:command/look_clear"
       ],
