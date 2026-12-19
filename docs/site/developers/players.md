@@ -148,6 +148,9 @@ end)
 | --- | --- |
 | [`player:GetPosition()`](ref:method/Player:GetPosition) | Where they are, a [`Vector3`](ref:class/Vector3); nil before their game reported, and once they left. |
 | [`player:SetPosition(position)`](ref:method/Player:SetPosition) | Moves them: their game is ordered to. `true`, or `false` and [`'not-spawned'`](ref:reason/not-spawned) or [`'gone'`](ref:reason/gone). |
+| [`player:GetHeading()`](ref:method/Player:GetHeading) | Which way they face, in degrees (at least 0, less than 360); nil before their game reported, and once they left. |
+| [`player:GetVelocity()`](ref:method/Player:GetVelocity) | How they move, a [`Vector3`](ref:class/Vector3) in metres per second: their vehicle's while they ride one. Nil as for the heading. |
+| [`player:GetSpeed()`](ref:method/Player:GetSpeed) | How fast they move, in metres per second: the length of their velocity. Nil as for the heading. |
 
 ```lua
 Command.Register('bring', function(admin, args)
@@ -160,7 +163,9 @@ end, { restricted = true, params = { { name = 'target', type = 'player' } } })
 ```
 
 A player only moves far when the server allows it: the server checks each player's movement
-against their last place and refuses impossible jumps that it did not order.
+against their last place and refuses impossible jumps that it did not order. The heading and the
+velocity come from the same place the position does: what their game last reported and the server
+accepted. Reading them sends nothing.
 
 ## Health
 
@@ -343,6 +348,21 @@ reconnecting.
 Command.Register('ping', function(player)
     if not player then return end
     print(player.Name, 'ping:', player:GetPing(), 'ms')
+end)
+```
+
+## Time online
+
+[`player:GetTimeOnline()`](ref:method/Player:GetTimeOnline) is how long they have been on the
+server, in whole seconds, counted from when their game joined. A game that takes its seat back
+after a dropped connection keeps its time. It is nil once they left and while their game is
+reconnecting.
+
+```lua
+Command.Register('playtime', function(player)
+    if not player then return end
+    local seconds = player:GetTimeOnline() or 0
+    print(player.Name, 'has played for', seconds // 60, 'minutes')
 end)
 ```
 

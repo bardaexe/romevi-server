@@ -56,6 +56,8 @@ pub(crate) struct Seat<L> {
     pub(crate) loaded: Option<u64>,
     /// Since when the server waits for the game to reach free roam.
     pub(crate) waiting: Instant,
+    /// When the game took the seat (`JOIN`); kept when it takes the seat back (`RESUME`).
+    pub(crate) joined: Instant,
     /// What judges the motion the game reports.
     pub(crate) motion: MotionCheck,
     /// What the others are shown of the player while they stand still.
@@ -84,6 +86,7 @@ impl<L> Seat<L> {
             left: None,
             loaded: None,
             waiting: now,
+            joined: now,
             motion: MotionCheck::default(),
             idle: IdlePose::default(),
             model: 0,
@@ -96,11 +99,12 @@ impl<L> Seat<L> {
     }
 
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
-    /// with the player (profile, account, health, model). The connection that held it until now
+    /// with the player (profile, account, health, model, when they joined). The connection that held it until now
     /// (0 for none) comes back.
     pub(crate) fn restart(&mut self, link: L, connection: u64, now: Instant) -> u64 {
         let mut fresh = Seat::new(link, connection, now);
         fresh.profile = self.profile;
+        fresh.joined = self.joined;
         fresh.model = self.model;
         fresh.account = self.account.take();
         fresh.standing = std::mem::take(&mut self.standing);

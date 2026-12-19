@@ -5865,6 +5865,22 @@ function Player_methods:GetIdentifiers() end
 ---@return integer? # Nil once they left, and while their game is reconnecting.
 function Player_methods:GetPing() end
 
+---How long they have been on the server, in whole seconds.
+---
+---Counted from when their game joined. A game that takes its seat back after a dropped connection
+---keeps its time. Reading it sends nothing.
+---
+---**Tell a player how long they have played**
+---```lua
+---Command.Register('playtime', function(player)
+---    if not player then return end
+---    local seconds = player:GetTimeOnline() or 0
+---    print(player.Name, 'has played for', seconds // 60, 'minutes')
+---end)
+---```
+---@return integer? # Nil once they left, and while their game is reconnecting.
+function Player_methods:GetTimeOnline() end
+
 ---Whether they are in `group.admin`.
 ---
 ---**Welcome admins in the console when they join**
@@ -5982,6 +5998,56 @@ function Player_methods:IsSpawned() end
 ---```
 ---@return Vector3? # Nil before their game reported, and once they left.
 function Player_methods:GetPosition() end
+
+---Which way they face, in degrees.
+---
+---As their game last reported it and the server accepted it: at least 0 and less than 360.
+---
+---**Print which way the player who runs a command faces**
+---```lua
+---Command.Register('facing', function(player)
+---    if not player then return end
+---    local heading = player:GetHeading()
+---    if heading then print(player.Name, 'faces', math.floor(heading), 'degrees') end
+---end)
+---```
+---@return number? # Nil before their game reported, and once they left.
+function Player_methods:GetHeading() end
+
+---How they move, in metres per second.
+---
+---Their vehicle's velocity while they ride one. As their game last reported it and the server accepted it.
+---
+---**Print how fast a player climbs or falls**
+---```lua
+---Command.Register('climb', function(player)
+---    if not player then return end
+---    local velocity = player:GetVelocity()
+---    if velocity then print(player.Name, 'climbs at', velocity.z, 'm/s') end
+---end)
+---```
+---@return Vector3? # Nil before their game reported, and once they left.
+function Player_methods:GetVelocity() end
+
+---How fast they move, in metres per second.
+---
+---The length of `player:GetVelocity()`: their vehicle's speed while they ride one.
+---
+---**Say who moves faster than a limit**
+---```lua
+---local LIMIT = 60 -- metres per second
+---
+---Command.Register('speeders', function()
+---    for _, player in ipairs(Player.All()) do
+---        local speed = player:GetSpeed()
+---        if speed and speed > LIMIT then
+---            print(player.Name, 'moves at', math.floor(speed), 'm/s, heading', math.floor(player:GetHeading()))
+---        end
+---    end
+---end)
+---```
+---@return number? # Nil before their game reported, and once they left.
+function Player_methods:GetSpeed() end
 
 ---Moves them: their game is ordered to.
 ---
