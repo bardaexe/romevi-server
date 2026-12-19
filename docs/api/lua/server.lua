@@ -356,8 +356,8 @@
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
----What `vehicle:SetLook` takes and `vehicle:GetLook` gives.
----@class VehicleLook
+---What `vehicle:SetParts` takes and `vehicle:GetParts` gives.
+---@class VehicleParts
 ---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
 ---@field parts? (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once.
 
@@ -8869,15 +8869,15 @@ function Vehicle_methods:Destroy() end
 ---@return boolean
 function Vehicle_methods:IsDestroyed() end
 
----Gives it a look: a version of its model and the parts fitted on it, in every game.
+---Gives it parts: a version of its model and the parts fitted on it, in every game.
 ---
 ---A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a
 ---police or a taxi version, for example); it goes on first. The parts are the game's own vehicle
----parts, by name or hash: paint, liveries, wheels, body parts. Each game fits the look on its copy
+---parts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy
 ---of the vehicle when the car stands still with nobody in it, and fits only the parts the game
 ---knows for that model: a part of another model, or one the game does not have, is left out. A
 ---part already on stays on; parts are never taken off. Every game that sees the vehicle later is
----given the look too. The look goes with the vehicle.
+---given them too. They go with the vehicle.
 ---
 ---**Give the car a player sits in the version and parts named after /dress**
 ---```lua
@@ -8887,42 +8887,42 @@ function Vehicle_methods:IsDestroyed() end
 ---    if not vehicle then return print('Not in a vehicle') end
 ---    local parts = {}
 ---    for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end
----    print(vehicle:SetLook({ preset = tonumber(args[1]) or args[1], parts = parts }))
+---    print(vehicle:SetParts({ preset = tonumber(args[1]) or args[1], parts = parts }))
 ---end)
 ---```
----@param look VehicleLook
+---@param parts VehicleParts
 ---@return boolean
 ---@return reason?
-function Vehicle_methods:SetLook(look) end
+function Vehicle_methods:SetParts(parts) end
 
----The look a resource gave it.
+---The parts a resource gave it.
 ---
 ---**Print the parts a resource gave a vehicle**
 ---```lua
----Command.Register('look', function(player)
+---Command.Register('parts', function(player)
 ---    if not player then return end
 ---    local vehicle = player:GetVehicle()
----    local look = vehicle and vehicle:GetLook()
----    if not look then return print('No look') end
----    print('Version', look.preset, 'with', #look.parts, 'parts')
+---    local given = vehicle and vehicle:GetParts()
+---    if not given then return print('No parts given') end
+---    print('Version', given.preset, 'with', #given.parts, 'parts')
 ---end)
 ---```
----@return VehicleLook? # Nil when it has none. Names come back as their hashes.
-function Vehicle_methods:GetLook() end
+---@return VehicleParts? # Nil when it has none. Names come back as their hashes.
+function Vehicle_methods:GetParts() end
 
----Takes its look away: games keep what they fitted, and a new copy of it is the model's own.
+---Takes its parts away: games keep what they fitted, and a new copy of it is the model's own.
 ---
----**Take a vehicle's look away**
+---**Take a vehicle's parts away**
 ---```lua
 ---Command.Register('plain', function(player)
 ---    if not player then return end
 ---    local vehicle = player:GetVehicle()
----    if vehicle then print(vehicle:ClearLook()) end
+---    if vehicle then print(vehicle:ClearParts()) end
 ---end)
 ---```
 ---@return boolean
 ---@return reason?
-function Vehicle_methods:ClearLook() end
+function Vehicle_methods:ClearParts() end
 
 ---Who sits in a seat.
 ---

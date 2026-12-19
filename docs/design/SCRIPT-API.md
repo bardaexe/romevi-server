@@ -901,9 +901,9 @@ it.
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
-| `vehicle:SetLook({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty. **New.** |
-| `vehicle:GetLook()` | `{ preset, parts }?` | The look a resource gave it. |
-| `vehicle:ClearLook()` | `boolean` | Forgets the look; what was fitted stays. |
+| `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty. **New.** |
+| `vehicle:GetParts()` | `{ preset, parts }?` | The parts a resource gave it. |
+| `vehicle:ClearParts()` | `boolean` | Forgets the parts; what was fitted stays. |
 
 | Hook | Handler | When |
 | --- | --- | --- |

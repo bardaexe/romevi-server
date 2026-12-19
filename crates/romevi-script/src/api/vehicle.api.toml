@@ -121,29 +121,29 @@ summary = "Whether it is a wreck."
 returns = [{ type = "boolean" }]
 
 [[class.method]]
-name = "SetLook"
-summary = "Gives it a look: a version of its model and the parts fitted on it, in every game."
+name = "SetParts"
+summary = "Gives it parts: a version of its model and the parts fitted on it, in every game."
 description = """
 A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a
 police or a taxi version, for example); it goes on first. The parts are the game's own vehicle
-parts, by name or hash: paint, liveries, wheels, body parts. Each game fits the look on its copy
+parts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy
 of the vehicle when the car stands still with nobody in it, and fits only the parts the game
 knows for that model: a part of another model, or one the game does not have, is left out. A
 part already on stays on; parts are never taken off. Every game that sees the vehicle later is
-given the look too. The look goes with the vehicle.
+given them too. They go with the vehicle.
 """
-params = [{ name = "look", type = "VehicleLook" }]
+params = [{ name = "parts", type = "VehicleParts" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
-name = "GetLook"
-summary = "The look a resource gave it."
-returns = [{ type = "VehicleLook?", doc = "Nil when it has none. Names come back as their hashes." }]
+name = "GetParts"
+summary = "The parts a resource gave it."
+returns = [{ type = "VehicleParts?", doc = "Nil when it has none. Names come back as their hashes." }]
 
 [[class.method]]
-name = "ClearLook"
-summary = "Takes its look away: games keep what they fitted, and a new copy of it is the model's own."
+name = "ClearParts"
+summary = "Takes its parts away: games keep what they fitted, and a new copy of it is the model's own."
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
@@ -229,8 +229,8 @@ fields = [
 ]
 
 [[shape]]
-name = "VehicleLook"
-summary = "What `vehicle:SetLook` takes and `vehicle:GetLook` gives."
+name = "VehicleParts"
+summary = "What `vehicle:SetParts` takes and `vehicle:GetParts` gives."
 fields = [
   { name = "preset", type = "string|integer", optional = true, doc = "One of the game's versions of the model, by name or hash. The vehicle's own version if left out." },
   { name = "parts", type = "(string|integer)[]", optional = true, doc = "Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once." },

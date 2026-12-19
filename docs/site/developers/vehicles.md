@@ -340,20 +340,20 @@ if parkedAt then
 end
 ```
 
-## Looks
+## Parts
 
-[`vehicle:SetLook(look)`](ref:method/Vehicle:SetLook) gives a vehicle a look every game shows: a
+[`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts) gives a vehicle parts every game shows: a
 `preset` (one of the game's own versions of its model, such as a police or a taxi version, which
 brings its own kit) and `parts` (the game's own vehicle parts, by name or hash: paint, liveries,
-wheels, body parts). [`vehicle:GetLook()`](ref:method/Vehicle:GetLook) gives it back, and
-[`vehicle:ClearLook()`](ref:method/Vehicle:ClearLook) forgets it.
+wheels, body parts). [`vehicle:GetParts()`](ref:method/Vehicle:GetParts) gives them back, and
+[`vehicle:ClearParts()`](ref:method/Vehicle:ClearParts) forgets them.
 
-- Each game fits the look on its copy of the car once it stands still with nobody in it, so a
+- Each game fits them on its copy of the car once it stands still with nobody in it, so a
   car being driven changes when it stops. The preset goes on first, then the parts.
 - Only parts the game knows for that model are fitted: a part of another model, or one the game
   does not have, is left out. Parts already on stay on: nothing is ever taken off, and
-  `ClearLook` does not undo what was fitted.
-- A player who comes near the car later is given its look too. The look goes with the car.
+  `ClearParts` does not undo what was fitted.
+- A player who comes near the car later is given its parts too. They go with the car.
 - At most 256 parts, each once.
 
 ```lua
@@ -364,11 +364,11 @@ Command.Register('dress', function(player, args)
     if not vehicle then return print('Not in a vehicle') end
     local parts = {}
     for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end
-    print(vehicle:SetLook({ preset = tonumber(args[1]) or args[1], parts = parts }))
+    print(vehicle:SetParts({ preset = tonumber(args[1]) or args[1], parts = parts }))
 end)
 ```
 
-Looks are built on the server and in the game client, and **not tried in the game yet**; the
+Parts are built on the server and in the game client, and **not tried in the game yet**; the
 names a preset or a part goes by depend on the game.
 
 ## Natives on shared vehicles

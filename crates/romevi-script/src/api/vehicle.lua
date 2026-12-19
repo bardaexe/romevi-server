@@ -118,7 +118,7 @@ end)
 
 reader('IsDestroyed', 'destroyed', false)
 
--- Looks ------------------------------------------------------------------------------------
+-- Parts ------------------------------------------------------------------------------------
 
 local MAX_PARTS = 256
 
@@ -133,11 +133,11 @@ local function lookHash(where, index, value, name)
     return value & 0xFFFFFFFF
 end
 
-Vehicle:Method('SetLook', function(self, look)
-    local where = 'vehicle:SetLook'
-    api.Arg(where, 1, look, 'table', 'look')
+Vehicle:Method('SetParts', function(self, look)
+    local where = 'vehicle:SetParts'
+    api.Arg(where, 1, look, 'table', 'parts')
     for key in pairs(look) do
-        if key ~= 'preset' and key ~= 'parts' then api.Unknown('A vehicle look option', key, { 'preset', 'parts' }) end
+        if key ~= 'preset' and key ~= 'parts' then api.Unknown('A vehicle parts option', key, { 'preset', 'parts' }) end
     end
     local preset = look.preset ~= nil and lookHash(where, 1, look.preset, 'preset') or 0
     local parts, seen = {}, {}
@@ -147,26 +147,26 @@ Vehicle:Method('SetLook', function(self, look)
             seen[hash] = true
             parts[#parts + 1] = hash
         end
-        if i > MAX_PARTS then api.Fail('%s: a look has at most %d parts', where, MAX_PARTS) end
+        if i > MAX_PARTS then api.Fail('%s: at most %d parts', where, MAX_PARTS) end
     end
     if preset == 0 and #parts == 0 then
-        api.Fail('%s: a look needs a preset or a part (ClearLook takes a look away)', where)
+        api.Fail('%s: give a preset or a part (ClearParts takes them away)', where)
     end
     local found = api.State(self)
     if not found then return false, 'gone' end
     return api.Answer(where, E(where).setLook(found.id, preset, parts))
 end)
 
-Vehicle:Method('GetLook', function(self)
+Vehicle:Method('GetParts', function(self)
     local found = api.State(self)
     if not found then return nil end
-    local preset, parts = E('vehicle:GetLook').look(found.id)
+    local preset, parts = E('vehicle:GetParts').look(found.id)
     if preset == nil then return nil end
     return { preset = preset, parts = parts }
 end)
 
-Vehicle:Method('ClearLook', function(self)
-    local where = 'vehicle:ClearLook'
+Vehicle:Method('ClearParts', function(self)
+    local where = 'vehicle:ClearParts'
     local found = api.State(self)
     if not found then return false, 'gone' end
     return api.Answer(where, E(where).setLook(found.id, 0, {}))

@@ -180,7 +180,7 @@ impl<L> World<L> {
         Ok(decisions)
     }
 
-    /// `vehicle:SetLook`: vehicle `id` looks like `look` (checked); every game is told.
+    /// `vehicle:SetParts`: vehicle `id` looks like `look` (checked); every game is told.
     pub(crate) fn set_vehicle_look(
         &mut self,
         id: EntityId,
@@ -193,7 +193,7 @@ impl<L> World<L> {
         Ok(decisions)
     }
 
-    /// `vehicle:ClearLook`: vehicle `id` has no look of a resource's; every game is told.
+    /// `vehicle:ClearParts`: vehicle `id` has no look of a resource's; every game is told.
     pub(crate) fn clear_vehicle_look(&mut self, id: EntityId) -> Result<Decisions, Refusal> {
         self.vehicle(id)?;
         let mut decisions = Decisions::default();

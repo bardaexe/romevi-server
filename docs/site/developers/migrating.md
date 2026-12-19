@@ -9,8 +9,9 @@ section: Moving over
 # Moving to protocol 20
 
 This build of ROME VI speaks protocol 20. **Your manifests do not change, and your Lua changes
-only if it uses safe zones or a player's look** (see [Safe zones are gone](#safe-zones-are-gone)
-and [Looks are now skins](#looks-are-now-skins)).
+only if it uses safe zones, a player's look or a vehicle's look** (see
+[Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
+[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
 ## What protocol 20 adds
 
@@ -110,9 +111,21 @@ calls:
 | Shape `LookResult` | [`SkinResult`](ref:shape/SkinResult) |
 | Console `look_clear` | [`skin_clear`](ref:command/skin_clear) |
 
-A vehicle's look ([`vehicle:SetLook`](ref:method/Vehicle:SetLook)) keeps its name. The skins a
-server kept stay as they were: each server keeps its players' skins in its own database, never
-on the portal, so a player can have a different skin on every server.
+The skins a server kept stay as they were: each server keeps its players' skins in its own
+database, never on the portal, so a player can have a different skin on every server.
+
+## A vehicle's look is now its parts
+
+The three methods of [`Vehicle`](ref:class/Vehicle) that give a vehicle a version of its model and
+the game's parts are renamed, with the shape they take and give. They work as before. Rename the
+calls:
+
+| Old | New |
+| --- | --- |
+| `vehicle:SetLook(look)` | [`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts) |
+| `vehicle:GetLook()` | [`vehicle:GetParts()`](ref:method/Vehicle:GetParts) |
+| `vehicle:ClearLook()` | [`vehicle:ClearParts()`](ref:method/Vehicle:ClearParts) |
+| Shape `VehicleLook` | [`VehicleParts`](ref:shape/VehicleParts) |
 
 ## Your Lua and manifests do not change otherwise
 

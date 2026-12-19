@@ -178,7 +178,7 @@ Command.Register('wrecked', function(player)
 end)
 '''
 
-[["ref:method/Vehicle:SetLook"]]
+[["ref:method/Vehicle:SetParts"]]
 title = "Give the car a player sits in the version and parts named after /dress"
 lua = '''
 Command.Register('dress', function(player, args)
@@ -187,29 +187,29 @@ Command.Register('dress', function(player, args)
     if not vehicle then return print('Not in a vehicle') end
     local parts = {}
     for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end
-    print(vehicle:SetLook({ preset = tonumber(args[1]) or args[1], parts = parts }))
+    print(vehicle:SetParts({ preset = tonumber(args[1]) or args[1], parts = parts }))
 end)
 '''
 
-[["ref:method/Vehicle:GetLook"]]
+[["ref:method/Vehicle:GetParts"]]
 title = "Print the parts a resource gave a vehicle"
 lua = '''
-Command.Register('look', function(player)
+Command.Register('parts', function(player)
     if not player then return end
     local vehicle = player:GetVehicle()
-    local look = vehicle and vehicle:GetLook()
-    if not look then return print('No look') end
-    print('Version', look.preset, 'with', #look.parts, 'parts')
+    local given = vehicle and vehicle:GetParts()
+    if not given then return print('No parts given') end
+    print('Version', given.preset, 'with', #given.parts, 'parts')
 end)
 '''
 
-[["ref:method/Vehicle:ClearLook"]]
-title = "Take a vehicle's look away"
+[["ref:method/Vehicle:ClearParts"]]
+title = "Take a vehicle's parts away"
 lua = '''
 Command.Register('plain', function(player)
     if not player then return end
     local vehicle = player:GetVehicle()
-    if vehicle then print(vehicle:ClearLook()) end
+    if vehicle then print(vehicle:ClearParts()) end
 end)
 '''
 

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The looks resources gave shared vehicles (`vehicle:SetLook`): kept while the vehicle lives,
+//! The looks resources gave shared vehicles (`vehicle:SetParts`): kept while the vehicle lives,
 //! told to every game when one changes or goes ([`Order::VehicleLooks`]), and all of them to a
 //! game whose push stream opens. Each game fits a look on its own copy of the vehicle.
 

@@ -19853,17 +19853,17 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
-          "id": "ref:method/Vehicle:SetLook",
-          "name": "SetLook",
+          "id": "ref:method/Vehicle:SetParts",
+          "name": "SetParts",
           "sides": [
             "server"
           ],
-          "summary": "Gives it a look: a version of its model and the parts fitted on it, in every game.",
-          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits the look on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\npart already on stays on; parts are never taken off. Every game that sees the vehicle later is\ngiven the look too. The look goes with the vehicle.",
+          "summary": "Gives it parts: a version of its model and the parts fitted on it, in every game.",
+          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\npart already on stays on; parts are never taken off. Every game that sees the vehicle later is\ngiven them too. They go with the vehicle.",
           "params": [
             {
-              "name": "look",
-              "type": "VehicleLook",
+              "name": "parts",
+              "type": "VehicleParts",
               "optional": false,
               "variadic": false,
               "doc": ""
@@ -19888,23 +19888,23 @@
           "examples": [
             {
               "title": "Give the car a player sits in the version and parts named after /dress",
-              "lua": "Command.Register('dress', function(player, args)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return print('Not in a vehicle') end\n    local parts = {}\n    for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end\n    print(vehicle:SetLook({ preset = tonumber(args[1]) or args[1], parts = parts }))\nend)\n"
+              "lua": "Command.Register('dress', function(player, args)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return print('Not in a vehicle') end\n    local parts = {}\n    for i = 2, #args do parts[#parts + 1] = tonumber(args[i]) or args[i] end\n    print(vehicle:SetParts({ preset = tonumber(args[1]) or args[1], parts = parts }))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
-          "id": "ref:method/Vehicle:GetLook",
-          "name": "GetLook",
+          "id": "ref:method/Vehicle:GetParts",
+          "name": "GetParts",
           "sides": [
             "server"
           ],
-          "summary": "The look a resource gave it.",
+          "summary": "The parts a resource gave it.",
           "description": "",
           "params": [],
           "returns": [
             {
-              "type": "VehicleLook?",
+              "type": "VehicleParts?",
               "doc": "Nil when it has none. Names come back as their hashes."
             }
           ],
@@ -19915,18 +19915,18 @@
           "examples": [
             {
               "title": "Print the parts a resource gave a vehicle",
-              "lua": "Command.Register('look', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    local look = vehicle and vehicle:GetLook()\n    if not look then return print('No look') end\n    print('Version', look.preset, 'with', #look.parts, 'parts')\nend)\n"
+              "lua": "Command.Register('parts', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    local given = vehicle and vehicle:GetParts()\n    if not given then return print('No parts given') end\n    print('Version', given.preset, 'with', #given.parts, 'parts')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
-          "id": "ref:method/Vehicle:ClearLook",
-          "name": "ClearLook",
+          "id": "ref:method/Vehicle:ClearParts",
+          "name": "ClearParts",
           "sides": [
             "server"
           ],
-          "summary": "Takes its look away: games keep what they fitted, and a new copy of it is the model's own.",
+          "summary": "Takes its parts away: games keep what they fitted, and a new copy of it is the model's own.",
           "description": "",
           "params": [],
           "returns": [
@@ -19947,8 +19947,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Take a vehicle's look away",
-              "lua": "Command.Register('plain', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if vehicle then print(vehicle:ClearLook()) end\nend)\n"
+              "title": "Take a vehicle's parts away",
+              "lua": "Command.Register('plain', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if vehicle then print(vehicle:ClearParts()) end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -23678,9 +23678,9 @@
       "defined_in": "crates/romevi-script/src/api/streets.api.toml"
     },
     {
-      "id": "ref:shape/VehicleLook",
-      "name": "VehicleLook",
-      "summary": "What `vehicle:SetLook` takes and `vehicle:GetLook` gives.",
+      "id": "ref:shape/VehicleParts",
+      "name": "VehicleParts",
+      "summary": "What `vehicle:SetParts` takes and `vehicle:GetParts` gives.",
       "description": "",
       "fields": [
         {

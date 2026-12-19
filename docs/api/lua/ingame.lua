@@ -356,8 +356,8 @@
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
----What `vehicle:SetLook` takes and `vehicle:GetLook` gives.
----@class VehicleLook
+---What `vehicle:SetParts` takes and `vehicle:GetParts` gives.
+---@class VehicleParts
 ---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
 ---@field parts? (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once.
 
