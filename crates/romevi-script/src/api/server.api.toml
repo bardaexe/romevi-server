@@ -2,7 +2,7 @@
 name = "Server"
 kind = "group"
 sides = ["server", "ingame"]
-summary = "The server's settings and its tick; in an in-game function, the way to and from the server."
+summary = "The server's settings, codes nobody can guess and its tick; in an in-game function, the way to and from the server."
 description = """
 In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
 carry values between the run in the player's game and its `Task` on the server.
@@ -27,6 +27,22 @@ params = [
   { name = "default", type = "string|number|boolean", optional = true },
 ]
 returns = [{ type = "string|number|boolean|nil" }]
+
+[[class.function]]
+name = "RandomToken"
+side = "server"
+summary = "A code nobody can guess: random bytes from the system's secure source, as hex text."
+description = """
+Use it, not `math.random`, for anything a player must not guess: a one-time code, an invite or
+link code, the `state` of a sign-in with another site. `math.random` follows a sequence that can
+be worked out from a few of its numbers; this asks the operating system each time.
+
+The text is lower-case hex, two characters a byte: 32 characters for the 16 bytes given by
+default. Only on the server: a player's game can't keep a secret. A count that is not a whole
+number from 1 to 64, or a system that gives no random numbers, raises.
+"""
+params = [{ name = "bytes", type = "integer", optional = true, doc = "1 to 64; 16 when left out." }]
+returns = [{ type = "string" }]
 
 [[class.hook]]
 name = "OnTick"

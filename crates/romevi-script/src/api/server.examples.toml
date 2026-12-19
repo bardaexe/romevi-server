@@ -29,6 +29,17 @@ Command.Register('slots', function()
 end)
 '''
 
+[["ref:function/Server.RandomToken"]]
+title = "Give a player a one-time invite code nobody can guess"
+lua = '''
+Command.Register('invite', function(player)
+    if not player then return end
+    local code = Server.RandomToken(4)
+    Storage.Set('invite:' .. code, player.Name)
+    print(player.Name, 'made the invite code', code)
+end)
+'''
+
 [["ref:function/Server.Report@ingame"]]
 title = "Report the game's time from the player's game"
 lua = '''

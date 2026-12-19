@@ -1121,6 +1121,7 @@ The game's own traffic and pedestrians, which each player's game proposes to sha
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `Server.GetSetting(name, default?)` | `string\|number\|boolean\|nil` | A `set` variable of `server.cfg`, or one of the shared world's settings. The result has the default's type: a number default gives a number, a boolean a boolean, a string or none a string. The default when it is not set or does not read as that type. |
+| `Server.RandomToken(bytes?)` | `string` | **New.** `bytes` (1 to 64, 16 by default) from the operating system's secure random source, as lower-case hex. For codes nobody may guess; `math.random` can be worked out. Server only. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
