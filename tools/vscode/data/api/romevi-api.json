@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 583,
+    "members": 587,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -12924,6 +12924,33 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetTimeOnline",
+          "name": "GetTimeOnline",
+          "sides": [
+            "server"
+          ],
+          "summary": "How long they have been on the server, in whole seconds.",
+          "description": "Counted from when their game joined. A game that takes its seat back after a dropped connection\nkeeps its time. Reading it sends nothing.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil once they left, and while their game is reconnecting."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player how long they have played",
+              "lua": "Command.Register('playtime', function(player)\n    if not player then return end\n    local seconds = player:GetTimeOnline() or 0\n    print(player.Name, 'has played for', seconds // 60, 'minutes')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:IsAdmin",
           "name": "IsAdmin",
           "sides": [
@@ -13174,6 +13201,87 @@
             {
               "title": "Print where the player who runs a command is",
               "lua": "Command.Register('where', function(player)\n    if not player then return end\n    local position = player:GetPosition()\n    if position then print(position.x, position.y, position.z) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetHeading",
+          "name": "GetHeading",
+          "sides": [
+            "server"
+          ],
+          "summary": "Which way they face, in degrees.",
+          "description": "As their game last reported it and the server accepted it: at least 0 and less than 360.",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil before their game reported, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print which way the player who runs a command faces",
+              "lua": "Command.Register('facing', function(player)\n    if not player then return end\n    local heading = player:GetHeading()\n    if heading then print(player.Name, 'faces', math.floor(heading), 'degrees') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetVelocity",
+          "name": "GetVelocity",
+          "sides": [
+            "server"
+          ],
+          "summary": "How they move, in metres per second.",
+          "description": "Their vehicle's velocity while they ride one. As their game last reported it and the server accepted it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil before their game reported, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how fast a player climbs or falls",
+              "lua": "Command.Register('climb', function(player)\n    if not player then return end\n    local velocity = player:GetVelocity()\n    if velocity then print(player.Name, 'climbs at', velocity.z, 'm/s') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetSpeed",
+          "name": "GetSpeed",
+          "sides": [
+            "server"
+          ],
+          "summary": "How fast they move, in metres per second.",
+          "description": "The length of `player:GetVelocity()`: their vehicle's speed while they ride one.",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil before their game reported, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who moves faster than a limit",
+              "lua": "local LIMIT = 60 -- metres per second\n\nCommand.Register('speeders', function()\n    for _, player in ipairs(Player.All()) do\n        local speed = player:GetSpeed()\n        if speed and speed > LIMIT then\n            print(player.Name, 'moves at', math.floor(speed), 'm/s, heading', math.floor(player:GetHeading()))\n        end\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

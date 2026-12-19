@@ -23,6 +23,9 @@ Decided by the owner, and not open here:
    the one reference, or checked against it.
 7. Every example is very basic and stands alone.
 8. HTTP, promises, routing buckets and player profiles are in the new style, and documented.
+9. No method only runs a native in one player's game (2026-12-19): a script calls that native
+   itself through `player.Native`. A method is there because the server stores, decides, syncs
+   or re-applies something.
 
 ```lua
 Player.OnSpawned(function(player)
@@ -451,12 +454,12 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `DoesEntityExist` | S | `entity:Exists()` | By id: `Entity.Get(id) ~= nil`. A player: `player:IsConnected()`. |
 | `GetAllVehicles` | S | `Vehicle.All()` |  |
 | `GetEntityCreator` | S | `entity:GetCreator()` |  |
-| `GetEntityHeading` | S | `entity:GetHeading()` |  |
+| `GetEntityHeading` | S | `entity:GetHeading()`, `player:GetHeading()` |  |
 | `GetEntityModel` | S | `entity.Model` |  |
 | `GetEntityPopulationType` | S | `entity:IsFromStreets()` | A boolean, not 5 and 7. |
-| `GetEntitySpeed` | S | `entity:GetSpeed()` |  |
+| `GetEntitySpeed` | S | `entity:GetSpeed()`, `player:GetSpeed()` |  |
 | `GetEntityType` | S | `entity.Kind` | `'vehicle'`, `'ped'`, `'object'` or `'pickup'`. |
-| `GetEntityVelocity` | S | `entity:GetVelocity()` |  |
+| `GetEntityVelocity` | S | `entity:GetVelocity()`, `player:GetVelocity()` |  |
 | `GetIsVehicleEngineRunning` | S | `vehicle:IsEngineOn()` |  |
 | `GetPedInVehicleSeat` | S | `vehicle:GetOccupant(seat)` | A `Player`, a `Ped` or nil. |
 | `GetPedVehicleSeat` | S | `player:GetSeat()`, `ped:GetSeat()` |  |
@@ -732,6 +735,7 @@ A player connected to the server. Server scripts only.
 | --- | --- | --- |
 | `player:IsConnected()` | `boolean` | Whether they are still here. |
 | `player:GetPing()` | `integer?` | The round trip to their game in milliseconds, as the connection measures it. |
+| `player:GetTimeOnline()` | `integer?` | Whole seconds since their game joined; a seat taken back keeps its time. **New.** |
 | `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
 | `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
 | `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |
@@ -741,6 +745,9 @@ A player connected to the server. Server scripts only.
 | `player:Despawn()` | `boolean` | Takes them out of the world; they stay connected, hidden. |
 | `player:IsSpawned()` | `boolean` | Whether they are in the world. **New.** |
 | `player:GetPosition()` | `Vector3?` | Where they are; nil before their game reported. |
+| `player:GetHeading()` | `number?` | Which way they face, in degrees (0 to under 360); nil before their game reported. |
+| `player:GetVelocity()` | `Vector3?` | How they move, in metres per second: their vehicle's while they ride one. |
+| `player:GetSpeed()` | `number?` | How fast they move, in metres per second. |
 | `player:SetPosition(position)` | `boolean, reason?` | Moves them: their game is ordered to. `not-spawned`. |
 | `player:GetHealth()` | `number?` | Their health. |
 | `player:SetHealth(health)` | `boolean, reason?` | Sets it, at most their maximum. 0 kills them (nobody's kill). `dead`, `not-spawned`. |

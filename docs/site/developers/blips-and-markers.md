@@ -1,6 +1,6 @@
 ---
 title: Blips and markers
-description: Marks on the players' map with the Blip class, and markers drawn in the world with the Marker class, with hooks when players come inside them and go out.
+description: Marks on the players' map with the Blip class, the player's own GPS waypoint, and markers drawn in the world with the Marker class, with hooks when players come inside them and go out.
 audience: developers
 order: 25
 section: The shared world
@@ -53,6 +53,42 @@ Command.Register('meet', function(player)
     Timer.After(60000, function() mark:Delete() end)
 end)
 ```
+
+## The player's waypoint
+
+A player's **waypoint** is the one mark on the map that their game draws its GPS route to, the
+one a click on the pause map sets. It is the player's own, not the server's: the server keeps
+nothing of it, the player can move or clear it themselves, and another resource setting it moves
+it too. So there is no method for it: a resource sets it with the game's own natives, run in
+that player's game through [`player.Native`](natives.md).
+
+- [`_SET_NEW_WAYPOINT_AT_COORD(x, y, z, flags)`](ref:native/_SET_NEW_WAYPOINT_AT_COORD) (domain
+  `Task`) puts it at a place, in place of the one they had. Pass `0` as `flags`, the value the
+  game's own scripts pass.
+- [`SET_WAYPOINT_OFF()`](ref:native/SET_WAYPOINT_OFF) (domain `Hud`) takes it away with its
+  route.
+
+```lua
+local GARAGE = Vector3(-1000.0, -2710.0, 20.0)
+local ARRIVED_METRES = 10.0
+-- The last argument of _SET_NEW_WAYPOINT_AT_COORD: 0, as the game's own scripts pass it.
+local WAYPOINT_FLAGS = 0
+
+Command.Register('garage', function(player)
+    if not player then return end
+    player.Native.Task._SET_NEW_WAYPOINT_AT_COORD(GARAGE.x, GARAGE.y, GARAGE.z, WAYPOINT_FLAGS)
+end)
+
+Command.Register('arrived', function(player)
+    if not player then return end
+    if player:GetPosition():Distance(GARAGE) <= ARRIVED_METRES then
+        player.Native.Hud.SET_WAYPOINT_OFF()
+    end
+end)
+```
+
+The first native's name is one ROME VI proposes (it starts with `_`), and neither is **tried in
+the game yet**.
 
 ## Markers
 

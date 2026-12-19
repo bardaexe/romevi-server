@@ -3,7 +3,8 @@
 
 //! `player:GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle`, as resources use them: a
 //! real game on loopback (QUIC) is in the server's world, and a resource seats it in shared
-//! vehicles and takes it out again.
+//! vehicles and takes it out again. Also what the world tells of such a game's motion and time
+//! online (`GetHeading`, `GetVelocity`, `GetSpeed`, `GetTimeOnline`).
 use crate::resources::api::{player, storage};
 use romevi_link::Connection;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
@@ -216,6 +217,28 @@ fn a_resource_seats_a_player_and_takes_them_out() {
 }
 
 #[test]
+fn a_seated_game_has_a_time_online_and_no_motion_before_its_first_pose() {
+    let mut world = World::new();
+    let game = world.join("ana");
+    let id = game.player_id.get();
+    world.start(
+        r#"
+        Command.Register('motion', function(_, args)
+            local player = Player.Get(tonumber(args[1]))
+            local online = player:GetTimeOnline()
+            assert(math.type(online) == 'integer' and online >= 0, tostring(online))
+            assert(player:GetHeading() == nil and player:GetVelocity() == nil and player:GetSpeed() == nil)
+            -- Listed, but holding no seat in the server's world.
+            assert(Player.Get(99):GetTimeOnline() == nil and Player.Get(99):GetHeading() == nil)
+            print('motion')
+        end)
+        "#,
+    );
+    world.runtime.set_players(&[listed(id), listed(99)]);
+    assert_eq!(world.run(&format!("motion {id}")), ["motion"]);
+}
+
+#[test]
 fn without_the_server_s_world_a_player_sits_in_nothing() {
     let root = std::env::temp_dir().join(format!(
         "romevi-player-seats-bare-{}-{}",
@@ -231,6 +254,7 @@ fn without_the_server_s_world_a_player_sits_in_nothing() {
         Command.Register('try', function()
             local player = Player.Get(1)
             assert(player:GetVehicle() == nil and player:GetSeat() == nil)
+            assert(player:GetTimeOnline() == nil and player:GetHeading() == nil and player:GetSpeed() == nil)
             local ok, why = pcall(player.PutInVehicle, player, 1048577)
             assert(not ok and tostring(why):find('this server has no shared vehicles', 1, true), tostring(why))
             ok, why = pcall(player.LeaveVehicle, player)

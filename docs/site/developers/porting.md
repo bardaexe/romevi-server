@@ -193,6 +193,7 @@ has every argument and result.
 | `IsPrincipalAceAllowed(principal, object)` | [`Permission.IsAllowed(principal, object)`](ref:function/Permission.IsAllowed) | |
 | spawnmanager's `spawnPlayer` | [`player:Spawn(position, heading?)`](ref:method/Player:Spawn) | Heading in degrees. [`Player.OnSpawned`](ref:hook/Player.OnSpawned) follows when their game has done it. |
 | `GetEntityCoords(GetPlayerPed(id))` | [`player:GetPosition()`](ref:method/Player:GetPosition) | |
+| `GetEntityHeading(GetPlayerPed(id))`, `GetEntityVelocity(...)`, `GetEntitySpeed(...)` | [`player:GetHeading()`](ref:method/Player:GetHeading), [`player:GetVelocity()`](ref:method/Player:GetVelocity), [`player:GetSpeed()`](ref:method/Player:GetSpeed) | Degrees; metres per second, their vehicle's while they ride one. |
 | `SetEntityCoords(GetPlayerPed(id), x, y, z)` | [`player:SetPosition(position)`](ref:method/Player:SetPosition) | |
 | `GetEntityHealth`, `SetEntityHealth` on a player's ped | [`player:GetHealth()`](ref:method/Player:GetHealth), [`player:SetHealth(health)`](ref:method/Player:SetHealth) | |
 | `GetPedArmour`, `SetPedArmour` on a player's ped | [`player:GetArmour()`](ref:method/Player:GetArmour), [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | The server keeps it; 0 to 100. |

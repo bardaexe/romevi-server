@@ -188,6 +188,7 @@ has every argument and result.
 | `IsPrincipalAceAllowed(principal, object)` | `Permission.IsAllowed(principal, object)` | |
 | spawnmanager's `spawnPlayer` | `player:Spawn(position, heading?)` | Heading in degrees. `Player.OnSpawned` follows when their game has done it. |
 | `GetEntityCoords(GetPlayerPed(id))` | `player:GetPosition()` | |
+| `GetEntityHeading(GetPlayerPed(id))`, `GetEntityVelocity(...)`, `GetEntitySpeed(...)` | `player:GetHeading()`, `player:GetVelocity()`, `player:GetSpeed()` | Degrees; metres per second, their vehicle's while they ride one. |
 | `SetEntityCoords(GetPlayerPed(id), x, y, z)` | `player:SetPosition(position)` | |
 | `GetEntityHealth`, `SetEntityHealth` on a player's ped | `player:GetHealth()`, `player:SetHealth(health)` | |
 | `GetPedArmour`, `SetPedArmour` on a player's ped | `player:GetArmour()`, `player:SetArmour(armour)` | The server keeps it; 0 to 100. |
