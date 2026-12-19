@@ -55,7 +55,10 @@ struct StateOut {
     scale: f32,
     radius: Option<f32>,
     flashing: bool,
+    // Left out when there is none, so the class reads nil and not a null value.
+    #[serde(skip_serializing_if = "Option::is_none")]
     label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     colour: Option<&'static str>,
     visible_to: Option<Vec<u64>>,
     bucket: Option<u32>,
