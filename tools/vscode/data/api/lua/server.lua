@@ -326,12 +326,12 @@
 ---@field bone integer The killing blow's bone tag; 0 when unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
----What `Player.OnDamaged` hands over about one hit.
+---What `Player.OnDamaged` hands over about one hit, before it is taken.
 ---@class PlayerHit
 ---@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started).
 ---@field weapon integer The weapon's 32-bit hash; 0 for none.
 ---@field damage number The health taken, in the game's units.
----@field health number Their health after it.
+---@field health number Their health after it, if it stands.
 ---@field bone integer The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
@@ -511,7 +511,7 @@ function Area.Is(value) end
 
 ---A new round area: everything within `radius` metres of `center`.
 ---
----**A round safe zone around a hospital door**
+---**A round area around a hospital door that heals**
 ---```lua
 ---local hospital = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 25.0)
 ---
@@ -2184,6 +2184,26 @@ function Event.On(name, fn) end
 ---@param ... any What the handlers get.
 function Event.Emit(name, ...) end
 
+---Cancels the hook or the event whose handler calls it.
+---
+---Called in a handler, before it first waits. In a hook that asks (`Player.OnDamaged`,
+---`Vehicle.OnEntering`...) it refuses, as returning `false` does: one refusal is enough, and the
+---other handlers still run. In a handler of a resource's own event (`Event.On`), the event goes to no
+---handler after this one, in this resource or the ones started after it. Anywhere else, in a hook
+---that does not ask, or after the handler waited, it is an error.
+---
+---**Stop players from hurting each other at the spawn**
+---```lua
+---local spawn = Vector3(-990.0, -2700.0, 20.0)
+---
+---Player.OnDamaged(function(player, hit)
+---    if Player.Is(hit.attacker) and player:GetPosition():Distance(spawn) < 30.0 then
+---        Event.Cancel()
+---    end
+---end)
+---```
+function Event.Cancel() end
+
 ---The rules of fights: the server decides what every hit does.
 ---
 ---Every shot a player's game reports is judged by the server, which lowers the target's health and
@@ -2228,36 +2248,6 @@ function Fight.SetWeaponDamage(weapon, damage) end
 ---@param enabled boolean
 ---@return boolean
 function Fight.SetFriendlyFire(enabled) end
-
----A place where nobody is hurt.
----
----A circle on the ground around the position, at any height. The same name again moves it.
----
----**Make a safe zone where nobody is hurt**
----```lua
----Resource.OnStarted(function(name)
----    Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
----    print('Safe zone added')
----end)
----```
----@param name string 1 to 64 bytes.
----@param position Vector3|Vector4|table Its centre, on the map.
----@param radius number In metres, up to 10000.
----@return boolean
-function Fight.AddSafeZone(name, position, radius) end
-
----Removes a safe zone this resource added.
----
----**Remove the safe zone with a command**
----```lua
----Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
----Command.Register('unsafe', function()
----    print('Removed:', Fight.RemoveSafeZone('spawn'))
----end)
----```
----@param name string
----@return boolean # False when this resource had no zone of this name.
-function Fight.RemoveSafeZone(name) end
 
 ---What registering a hook or an event handler returns.
 ---
@@ -7018,7 +7008,12 @@ function Player.OnLeft(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnSpawned(fn) end
 
----The server lowered a player's health.
+---A player is about to be hurt.
+---
+---Asked before the server lowers their health, for every hit, explosion and fire. Return `false`,
+---or call `Event.Cancel()`, to refuse it: their health stays, and no game shows the damage. One
+---refusal is enough; every handler still runs. A handler that waits before it answers has allowed.
+---`hit.health` is what their health will be if the hit stands.
 ---
 ---**Print each hit a player takes**
 ---```lua
@@ -7026,7 +7021,7 @@ function Player.OnSpawned(fn) end
 ---    print(player.Name, 'took', hit.damage, 'and has', hit.health, 'left')
 ---end)
 ---```
----@param fn fun(player: Player, hit: PlayerHit) The handler.
+---@param fn fun(player: Player, hit: PlayerHit): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnDamaged(fn) end
 

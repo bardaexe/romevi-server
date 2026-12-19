@@ -29,27 +29,17 @@ fn players_are_hurt_killed_and_lose_their_armour_with_their_life() {
     host.players(vec![player(1), player(2), player(3)]);
     turn(&mut host);
     run(&mut host, "armour");
-    host.lifecycle(
-        &Event::new(
-            "romevi:playerDamaged",
-            vec![
-                json!({"attacker": 3, "weapon": 7, "damage": 50.0, "health": 150.0,
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
+        2,
+        json!({"attacker": 3, "weapon": 7, "damage": 50.0, "health": 150.0,
                 "bone": 31086, "part": "head"}),
-            ],
-        )
-        .unwrap(),
-        2,
     );
-    host.lifecycle(
-        &Event::new(
-            "romevi:playerDamaged",
-            vec![
-                json!({"attacker": null, "weapon": 0, "damage": 10.0, "health": 140.0,
-                "bone": 0, "part": null, "cause": "fire"}),
-            ],
-        )
-        .unwrap(),
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
         2,
+        json!({"attacker": null, "weapon": 0, "damage": 10.0, "health": 140.0,
+                "bone": 0, "part": null, "cause": "fire"}),
     );
     host.lifecycle(
         &Event::new(
@@ -107,15 +97,11 @@ fn fight_rules_and_teams_reach_the_referee() {
             assert(Fight.SetWeaponDamage('WEAPONSPEC_TEST', 40))
             assert(Fight.SetWeaponDamage(0x63701876))
             assert(Fight.SetFriendlyFire(false))
-            assert(Fight.AddSafeZone('spawn', Vector3(1, 2, 3), 25))
-            assert(Fight.RemoveSafeZone('spawn') and not Fight.RemoveSafeZone('spawn'))
             local two = Player.Get(2)
             assert(two:SetTeam('blue') and two:GetTeam() == 'blue')
             assert(Player.Get(3):GetTeam() == nil)
             for _, call in ipairs({
                 function() Fight.SetWeaponDamage(1, 5000) end,
-                function() Fight.AddSafeZone('bad', Vector3(0, 0, 0), -1) end,
-                function() Fight.AddSafeZone('', Vector3(0, 0, 0), 1) end,
                 function() Fight.SetFriendlyFire('no') end,
                 function() two:SetTeam(('x'):rep(65)) end,
             }) do
@@ -152,22 +138,6 @@ fn fight_rules_and_teams_reach_the_referee() {
                 damage: None
             },
             FightRule::FriendlyFire { enabled: false },
-            FightRule::SafeZone {
-                name: "spawn".into(),
-                center: [1.0, 2.0, 3.0],
-                radius: Some(25.0)
-            },
-            // Removing a zone this resource did not add (or no longer has) is still sent.
-            FightRule::SafeZone {
-                name: "spawn".into(),
-                center: [0.0; 3],
-                radius: None
-            },
-            FightRule::SafeZone {
-                name: "spawn".into(),
-                center: [0.0; 3],
-                radius: None
-            },
             FightRule::Team {
                 player: 2,
                 team: Some("blue".into())
@@ -459,4 +429,36 @@ fn a_player_s_health_is_the_server_s_word() {
             }
         )
     )));
+}
+
+#[test]
+fn a_damage_handler_refuses_a_hit_by_returning_false_or_cancelling() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnDamaged(function(player, hit)
+            if hit.cause == 'fire' then Event.Cancel() end
+        end)
+        Player.OnDamaged(function(player, hit)
+            return hit.weapon ~= 7
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    let asked = |host: &mut Host, hit: Value| {
+        crate::resources::api::player::damage_asked(&mut host.runtime, 2, hit)
+    };
+    let shot = |weapon: u32| json!({"attacker": 1, "weapon": weapon, "damage": 10.0, "health": 190.0, "bone": 0});
+    assert!(asked(&mut host, shot(3)), "allowed");
+    assert!(!asked(&mut host, shot(7)), "refused by returning false");
+    assert!(
+        !asked(
+            &mut host,
+            json!({"attacker": null, "weapon": 0, "damage": 10.0, "health": 190.0, "bone": 0,
+                "cause": "fire"})
+        ),
+        "refused by Event.Cancel"
+    );
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }

@@ -95,3 +95,97 @@ fn one_object_per_thing_until_it_is_forgotten() {
             "#,
     );
 }
+
+/// Make hook `id` of resource `name` one that asks.
+fn asking(runtime: &Runtime, name: &str, id: &str) {
+    let lua = &runtime.resources[name].vm.lua;
+    let hooks: Table = lua.named_registry_value(HOOKS).unwrap();
+    let spec: Table = hooks.get(id).unwrap();
+    spec.set("asks", true).unwrap();
+}
+
+/// Global `name` of resource `resource`, as a number (0 when unset).
+fn counted(runtime: &Runtime, resource: &str, name: &str) -> i64 {
+    let globals = runtime.resources[resource].vm.lua.globals();
+    globals
+        .get::<Option<i64>>(name)
+        .unwrap()
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_cancel_refuses_a_hook_that_asks_and_every_handler_still_runs() {
+    let mut runtime = runtime(&[("one", "")]);
+    with_api(
+        &runtime,
+        "one",
+        r#"
+            local api = ...
+            api.Listen('Test.OnAsk', function(no) heard = (heard or 0) + 1 if no then Event.Cancel() end end)
+            api.Listen('Test.OnAsk', function() heard = (heard or 0) + 1 end)
+            api.Listen('Test.OnAsk', function() Thread.Wait(10) late = pcall(Event.Cancel) and 1 or 2 end)
+            "#,
+    );
+    asking(&runtime, "one", "Test.OnAsk");
+    assert!(!runtime.fire("Test.OnAsk", &[serde_json::json!(true)]));
+    assert_eq!(counted(&runtime, "one", "heard"), 2, "every handler ran");
+    assert!(runtime.fire("Test.OnAsk", &[serde_json::json!(false)]));
+    runtime.tick(
+        std::time::Duration::from_millis(50),
+        std::time::Duration::from_millis(50),
+    );
+    assert_eq!(
+        counted(&runtime, "one", "late"),
+        2,
+        "a handler that waited cannot cancel any more"
+    );
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}
+
+#[test]
+fn a_cancelled_event_reaches_no_handler_after_the_one_that_cancelled() {
+    let mut runtime = runtime(&[("first", ""), ("second", "")]);
+    with_api(
+        &runtime,
+        "first",
+        r#"
+            Event.On('shop:buy', function() before = 1 end)
+            Event.On('shop:buy', function(stop) if stop then Event.Cancel() end end)
+            Event.On('shop:buy', function() after = (after or 0) + 1 end)
+            "#,
+    );
+    with_api(
+        &runtime,
+        "second",
+        "Event.On('shop:buy', function() other = (other or 0) + 1 end)",
+    );
+    assert!(!runtime.fire("event shop:buy", &[serde_json::json!(true)]));
+    assert_eq!(counted(&runtime, "first", "before"), 1);
+    assert_eq!(counted(&runtime, "first", "after"), 0);
+    assert_eq!(counted(&runtime, "second", "other"), 0);
+    assert!(runtime.fire("event shop:buy", &[serde_json::json!(false)]));
+    assert_eq!(counted(&runtime, "first", "after"), 1);
+    assert_eq!(counted(&runtime, "second", "other"), 1);
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}
+
+#[test]
+fn a_cancel_outside_a_handler_or_in_a_hook_that_does_not_ask_is_an_error() {
+    let mut runtime = runtime(&[("one", "")]);
+    with_api(
+        &runtime,
+        "one",
+        r#"
+            local api = ...
+            local ok, why = pcall(Event.Cancel)
+            assert(not ok and why:find('in a handler of a hook or an event'), why)
+            api.Listen('Test.OnTold', function() Event.Cancel() end)
+            "#,
+    );
+    assert!(
+        runtime.fire("Test.OnTold", &[]),
+        "a hook that does not ask is allowed"
+    );
+    assert_eq!(runtime.errors.len(), 1, "{:?}", runtime.errors);
+    assert!(runtime.errors[0].contains("this hook cannot be cancelled"));
+}

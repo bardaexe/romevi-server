@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the resources are asked before the world settles it: a vehicle, a seat or a pickup a
-//! game asked for, and the streets' population a game proposed. Each goes to the script host's queue; a full queue refuses it, and a server
+//! game asked for, the streets' population a game proposed, and damage to players. Each goes to the script host's queue; a full queue refuses it, and a server
 //! without resources settles it at once.
 use std::collections::BTreeSet;
 
@@ -10,7 +10,7 @@ use romevi_session::Error;
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
 
 use crate::app::{Hub, Requester};
-use crate::world::decisions::Decisions;
+use crate::world::decisions::{Decisions, Harm};
 use crate::world::entities::Refusal;
 use crate::world::rules::streets::street_answer;
 use crate::world::streets::{Answer, Asked};
@@ -51,6 +51,40 @@ impl Hub {
     pub(crate) fn settle(&self, pending: Pending, refused: bool) {
         let moment = self.moment();
         let decisions = self.world(|world| world.settle(pending, refused, moment));
+        self.dispatch(decisions);
+    }
+
+    /// Damage to players the referee took: put to the resources (`Player.OnDamaged`, which may
+    /// refuse each), then dealt. Without resources, or with their queue full, it is dealt at once:
+    /// a busy server never makes players unhurt.
+    pub(crate) fn put_harms(&self, harms: Vec<Harm>) {
+        if harms.is_empty() {
+            return;
+        }
+        match self.resources.get() {
+            Some(service) => {
+                if let Err(harms) = service.harms(harms) {
+                    warn!(
+                        "server",
+                        "the resources' queue is full; damage was dealt without asking them"
+                    );
+                    self.settle_harms(harms);
+                }
+            }
+            None => self.settle_harms(harms),
+        }
+    }
+
+    /// Deal the damage the resources allowed.
+    pub(crate) fn settle_harms(&self, allowed: Vec<Harm>) {
+        let now = self.moment().now;
+        let decisions = self.world(|world| {
+            let mut decisions = Decisions::default();
+            for harm in &allowed {
+                decisions.extend(world.harm(harm, now));
+            }
+            decisions
+        });
         self.dispatch(decisions);
     }
 

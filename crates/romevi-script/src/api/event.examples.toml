@@ -43,3 +43,15 @@ Player.OnSpawned(function(player)
     Event.Emit('shop:welcome', player.Name)
 end)
 '''
+
+[["ref:function/Event.Cancel"]]
+title = "Stop players from hurting each other at the spawn"
+lua = '''
+local spawn = Vector3(-990.0, -2700.0, 20.0)
+
+Player.OnDamaged(function(player, hit)
+    if Player.Is(hit.attacker) and player:GetPosition():Distance(spawn) < 30.0 then
+        Event.Cancel()
+    end
+end)
+'''

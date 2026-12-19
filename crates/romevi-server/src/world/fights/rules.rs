@@ -1,21 +1,13 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What resources set for fights: weapon damage, teams and friendly fire, safe zones.
+//! What resources set for fights: weapon damage, teams and friendly fire, defined weapons.
 use super::weapons;
 use romevi_session::PlayerId;
 use std::collections::BTreeMap;
 
 /// The most damage a resource may give a weapon.
 const MAX_WEAPON_DAMAGE: f32 = 1000.0;
-
-/// A safe zone: no one inside it is hurt by a player, and no one inside it hurts a player.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Zone {
-    pub center: [f32; 3],
-    /// Metres, measured on the ground (height does not count).
-    pub radius: f32,
-}
 
 /// Who set each of a set of rules (by `K`, what the rule is about): a resource's rules go when
 /// it stops. A rule set back to the default has no owner; a rule another resource changes is
@@ -65,7 +57,6 @@ pub(crate) enum Owned {
     Damage(u32),
     FriendlyFire,
     Team(PlayerId),
-    Zone(String),
     Variant(PlayerId),
 }
 
@@ -77,7 +68,6 @@ pub(crate) struct Rules {
     /// Whether players on the same team hurt each other.
     pub friendly_fire: bool,
     pub teams: BTreeMap<PlayerId, String>,
-    pub zones: BTreeMap<String, Zone>,
     /// The weapon each player holds as one a resource defined (`Weapon.Define`), and its values.
     pub variants: BTreeMap<PlayerId, (u32, romevi_script::WeaponVariant)>,
     /// The resource that set each.
@@ -90,7 +80,6 @@ impl Default for Rules {
             damage: BTreeMap::new(),
             friendly_fire: true,
             teams: BTreeMap::new(),
-            zones: BTreeMap::new(),
             variants: BTreeMap::new(),
             owners: Owners::default(),
         }
@@ -130,24 +119,6 @@ impl Rules {
                     }
                 }
             }
-            FightRule::SafeZone {
-                name,
-                center,
-                radius,
-            } => match radius {
-                Some(radius)
-                    if radius.is_finite()
-                        && radius > 0.0
-                        && center.iter().all(|c| c.is_finite()) =>
-                {
-                    self.owners.mark(Owned::Zone(name.clone()), owner, true);
-                    self.zones.insert(name, Zone { center, radius });
-                }
-                _ => {
-                    self.owners.mark(Owned::Zone(name.clone()), owner, false);
-                    self.zones.remove(&name);
-                }
-            },
             FightRule::Variant {
                 player,
                 weapon,
@@ -206,9 +177,6 @@ impl Rules {
                 Owned::Team(player) => {
                     self.teams.remove(&player);
                 }
-                Owned::Zone(name) => {
-                    self.zones.remove(&name);
-                }
                 Owned::Variant(player) => {
                     self.variants.remove(&player);
                 }
@@ -222,12 +190,6 @@ impl Rules {
             .get(&weapon)
             .copied()
             .unwrap_or_else(|| weapons::class(weapon).damage())
-    }
-
-    pub(crate) fn safe(&self, at: [f32; 3]) -> bool {
-        self.zones
-            .values()
-            .any(|zone| (at[0] - zone.center[0]).hypot(at[1] - zone.center[1]) <= zone.radius)
     }
 
     pub(crate) fn teammates(&self, a: PlayerId, b: PlayerId) -> bool {

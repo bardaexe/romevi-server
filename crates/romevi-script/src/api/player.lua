@@ -801,7 +801,7 @@ Player:Hook('OnSpawned', { from = function(id)
     if player then return player end
 end })
 
-Player:Hook('OnDamaged', { from = function(id, hit)
+Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
     local player = api.Player(id)
     if not player or type(hit) ~= 'table' then return end
     return player, {

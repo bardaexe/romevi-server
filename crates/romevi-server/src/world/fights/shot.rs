@@ -30,8 +30,7 @@ pub(crate) enum Refusal {
     Ray = 6,
     /// A blow from out of reach.
     Reach = 7,
-    /// The shooter or the target is in a safe zone.
-    SafeZone = 8,
+    // 8 was a safe zone, since removed; the number stays unused so the others keep theirs.
     /// Teammates, with friendly fire off.
     FriendlyFire = 9,
     /// A resource made the target invincible (a shared ped, `SetEntityInvincible`).
@@ -151,9 +150,6 @@ pub(crate) fn judge(
         if along < -RAY_SLACK || along > MAX_RANGE || off > RAY_SLACK {
             return Err(Refusal::Ray);
         }
-    }
-    if rules.safe(from) || rules.safe(then) || rules.safe(now_at) {
-        return Err(Refusal::SafeZone);
     }
     if !rules.friendly_fire && rules.teammates(PlayerId::new(shooter.id), PlayerId::new(target.id))
     {

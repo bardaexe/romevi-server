@@ -5,6 +5,7 @@
 -- delivered at the next tick, to every resource that hears them, in the order they started.
 local api, P = ...
 local select = select
+local running = coroutine.running
 
 local Event = api.Group('Event')
 
@@ -28,4 +29,18 @@ Event:Function('Emit', function(event, ...)
     if not P.emit(event, ...) then
         api.Fail('Event.Emit: at most 256 events wait for the next tick; emit fewer at once')
     end
+end)
+
+-- Cancel the hook or event whose handler is running, before it first waits: a hook that asks
+-- is refused (as returning false does), and a resource's own event goes to no handler after
+-- this one. `P.handling` names the handler while it runs up to its first wait (classes/event.rs).
+Event:Function('Cancel', function()
+    local handling = P.handling
+    if not handling or handling.thread ~= running() then
+        api.Fail('Event.Cancel: call it in a handler of a hook or an event, before it first waits')
+    end
+    if not handling.cancellable then
+        api.Fail('Event.Cancel: this hook cannot be cancelled; only hooks that ask and events can')
+    end
+    handling.cancelled = true
 end)

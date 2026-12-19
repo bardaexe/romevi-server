@@ -183,8 +183,6 @@ already on are spawned again by the loop at the top level.
 
 ## Ideas to take it further
 
-- **Safe spawns:** a [`Fight.AddSafeZone`](ref:function/Fight.AddSafeZone) of a few metres around
-  each point, so nobody is hurt as they arrive (see [Fights and damage](fights.md)).
 - **Teams:** [`player:SetTeam`](ref:method/Player:SetTeam) on joining and
   `Fight.SetFriendlyFire(false)`; count kills per team.
 - **A board on screen:** a page that shows the scores, sent with `Nui.Send` (see

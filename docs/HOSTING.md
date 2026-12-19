@@ -140,15 +140,13 @@ What resources set, from a server script:
 | `Fight.SetWeaponDamage(weapon, damage)` | A weapon's damage in points of 100 (0 to 1000); `nil` goes back to the table. `weapon` is its `WEAPONSPEC_` name or its 32-bit hash |
 | `Fight.SetFriendlyFire(enabled)` | Whether players on the same team hurt each other (on by default) |
 | `player:SetTeam(team)`, `player:GetTeam()` | A player's team (a name); `nil` for none |
-| `Fight.AddSafeZone(name, position, radius)` | A circle on the ground (any height) where no one is hurt by a player and no one hurts one; the same name again moves it |
-| `Fight.RemoveSafeZone(name)` | Removes it |
 | `player:GetHealth()` | The health the server keeps, in the game's units |
 | `player:SetHealth(health)` | Sets it (the game's units, at most the player's maximum), at once and past the regeneration limit; ordered to the games as damage is. At 0 the player dies (nobody's kill, `Player.OnDied` follows). A dead player is refused with `false, 'dead'` (`player:Spawn` brings them back) |
 | `player:SetArmour(armour)`, `player:GetArmour()` | Their armour, 0 to 100. The server keeps it and their game applies it, again after each spawn; a death takes it (0 until set again) |
 | `player:GiveWeapon(weapon)`, `player:RemoveWeapon()`, `player:GetWeapon()` | The one weapon the server gives them, again after each spawn |
 
 A rule belongs to the resource that set it last, and goes back to the default when that resource
-stops (a weapon's damage to the table, friendly fire on, its teams and zones removed); rules its
+stops (a weapon's damage to the table, friendly fire on, its teams removed); rules its
 `Resource.OnStopping` handler sets are not taken.
 
 And what they hear:
@@ -158,7 +156,7 @@ And what they hear:
 | `Player.OnDamaged(fn)` | `(player, hit)`: `hit.attacker`, `hit.weapon`, `hit.damage`, `hit.health`, `hit.bone`, `hit.part`, `hit.cause` |
 | `Player.OnDied(fn)` | `(player, death)`: `death.killer`, `death.weapon`, `death.bone`, `death.part`; `killer` is `nil` when the player's own world killed them (a fall, drowning), or else the last player (or ped) who hit them in the 10 seconds before |
 
-`examples/resources/[examples]/arena` is a team deathmatch on these: two teams, a safe zone at
+`examples/resources/[examples]/arena` is a team deathmatch on these: two teams, no blasts at
 each spawn, friendly fire off, one weapon made stronger, and respawns a few seconds after a death.
 
 The checks are sanity, not anti-cheat: the hit point must be near the target then, the shot's
@@ -307,8 +305,8 @@ they start and stop burning, which covers fire that spread in their game and the
 saw: they burn, blamed on nobody, while it lasts (a burn of the server's own still runs its
 6 s). A player whose game runs without hooks takes no burn damage from the server: their game
 burns them itself. The player whose grenade, rocket or fire it was is blamed for the damage;
-nobody is for a car or gas pump going off by itself. Safe zones protect the players in them
-from all of it, and with friendly fire off teammates spare each other (a player's own grenade
+nobody is for a car or gas pump going off by itself. With friendly fire off teammates spare
+each other (a player's own grenade
 still hurts them). The damage goes out as the same orders and hooks as a hit, with `hit.cause`
 `'explosion'` or `'fire'`.
 
@@ -379,8 +377,8 @@ The server keeps a ped's health (its simulating game's reports can only lower it
 hit on a ped, and a ped's hit on a player or another shared ped (claimed by the game that
 simulates the ped), are judged as hits between players are (see
 [Fights between players](#fights-between-players)), against where the ped was: the weapon
-table's points of a 100-point bar, scaled to the ped's maximum health. Safe zones, friendly fire
-and the shot rate apply; an invincible ped refuses every hit (code 10). Its death, by a hit, in
+table's points of a 100-point bar, scaled to the ped's maximum health. Friendly fire and the shot
+rate apply; an invincible ped refuses every hit (code 10). Its death, by a hit, in
 its own game (a fall, a fight between peds) or by `ped:SetHealth(0)`, is told to resources
 (`Ped.OnDied`). A dead ped lies there for `ped_dead_remove_seconds` (60 by default, `0` for
 ever), then leaves the world (`Entity.OnRemoved` with reason `'dead'`); a resource keeps one

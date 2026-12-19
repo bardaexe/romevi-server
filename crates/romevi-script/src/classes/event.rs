@@ -12,7 +12,7 @@ use crate::{
 use mlua::{Function, Lua, MultiValue, Table, Thread, ThreadStatus, Value};
 
 /// Run the handlers of hook `id` in one resource with `args`. Whether one refused (a hook that
-/// asks), and the errors to log.
+/// asks) or cancelled (`Event.Cancel`), and the errors to log.
 pub(crate) fn fire_hook(
     resource: &Resource,
     owner: &str,
@@ -27,6 +27,24 @@ pub(crate) fn fire_hook(
             (false, errors)
         }
     }
+}
+
+/// The prefix of a resource's own event's hook id (`'event bank:paid'`, `api/event.lua`).
+pub(crate) const EVENT_PREFIX: &str = "event ";
+
+/// What `P.handling` names while a handler runs up to its first wait: its thread, whether
+/// `Event.Cancel` may cancel it, and whether it did (`api/event.lua`).
+const HANDLING: &str = "handling";
+
+/// How a hook's handlers are run: its flags, and whether `Event.Cancel` works in them (a hook
+/// that asks, and a resource's own event).
+#[derive(Clone, Copy)]
+struct Kind {
+    asks: bool,
+    single: bool,
+    nowait: bool,
+    cancellable: bool,
+    event: bool,
 }
 
 pub(super) fn fire_in(
@@ -45,7 +63,15 @@ pub(super) fn fire_in(
         spec.get::<Option<bool>>(name)
             .map(Option::unwrap_or_default)
     };
-    let (asks, single, nowait) = (flag("asks")?, flag("single")?, flag("nowait")?);
+    let event = id.starts_with(EVENT_PREFIX);
+    let asks = flag("asks")?;
+    let kind = Kind {
+        asks,
+        single: flag("single")?,
+        nowait: flag("nowait")?,
+        cancellable: asks || event,
+        event,
+    };
     let args = match spec.get::<Option<Function>>("from")? {
         Some(from) => {
             let converted: MultiValue = from.call(args)?;
@@ -63,57 +89,106 @@ pub(super) fn fire_in(
     let primitives = primitives(lua)?;
     let mut refused = false;
     for entry in entries {
-        if entry.get::<Option<bool>>("removed")?.unwrap_or_default() {
+        if skipped(&entry, kind)? {
             continue;
         }
-        if single
-            && let Some(thread) = entry.get::<Option<Thread>>("thread")?
-            && thread.status() == ThreadStatus::Resumable
-        {
-            continue;
-        }
-        let (thread, result) = run_entry(resource, &primitives, &entry, args.clone(), nowait)?;
-        match result {
-            Err(error) => errors.push(crate::failure::with_traceback(owner, id, &error)),
-            Ok(values) if thread.status() == ThreadStatus::Resumable => waited(
-                resource,
-                (owner, id),
-                &entry,
-                thread,
-                &values,
-                (asks, single, nowait),
-                errors,
-            )?,
-            Ok(values) => {
-                if asks && matches!(values.front(), Some(Value::Boolean(false))) {
-                    refused = true;
-                }
-            }
+        let ran = run_entry(resource, &primitives, &entry, args.clone(), kind)?;
+        refused |= answer(resource, (owner, id), &entry, ran, kind, errors)?;
+        // A resource's own event that a handler cancelled goes to no handler after it.
+        if refused && kind.event {
+            break;
         }
     }
     Ok(refused)
 }
 
-/// Runs one handler on its own thread; a hook that may not wait runs it as if stopping.
+/// Whether `entry` is not run: taken off, or a single hook's handler still waiting.
+fn skipped(entry: &Table, kind: Kind) -> mlua::Result<bool> {
+    if entry.get::<Option<bool>>("removed")?.unwrap_or_default() {
+        return Ok(true);
+    }
+    Ok(kind.single
+        && entry
+            .get::<Option<Thread>>("thread")?
+            .is_some_and(|thread| thread.status() == ThreadStatus::Resumable))
+}
+
+/// One handler's run: its thread, what it returned or raised, and whether it cancelled.
+struct Ran {
+    thread: Thread,
+    result: mlua::Result<MultiValue>,
+    cancelled: bool,
+}
+
+/// What one handler's run answers: whether it refused (cancelled, or a hook that asks given
+/// `false`), with a handler that waited kept waiting and an error recorded.
+fn answer(
+    resource: &Resource,
+    (owner, id): (&str, &str),
+    entry: &Table,
+    ran: Ran,
+    kind: Kind,
+    errors: &mut Vec<String>,
+) -> mlua::Result<bool> {
+    let Ran {
+        thread,
+        result,
+        cancelled,
+    } = ran;
+    match result {
+        Err(error) => errors.push(crate::failure::with_traceback(owner, id, &error)),
+        Ok(values) if thread.status() == ThreadStatus::Resumable => waited(
+            resource,
+            (owner, id),
+            entry,
+            thread,
+            &values,
+            (kind.asks && !cancelled, kind.single, kind.nowait),
+            errors,
+        )?,
+        Ok(values) => {
+            if kind.asks && matches!(values.front(), Some(Value::Boolean(false))) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(cancelled)
+}
+
+/// Runs one handler on its own thread; a hook that may not wait runs it as if stopping. While
+/// it runs up to its first wait, `P.handling` names it, so `Event.Cancel` can cancel it.
 fn run_entry(
     resource: &Resource,
     primitives: &Table,
     entry: &Table,
     args: MultiValue,
-    nowait: bool,
-) -> mlua::Result<(Thread, mlua::Result<MultiValue>)> {
+    kind: Kind,
+) -> mlua::Result<Ran> {
     let lua = &resource.vm.lua;
     let thread = lua.create_thread(entry.get::<Function>("fn")?)?;
-    if nowait {
+    if kind.nowait {
         primitives.set("stopping", true)?;
     } else {
         waitable(lua, &thread)?;
     }
+    let handling = lua.create_table()?;
+    handling.set("thread", thread.clone())?;
+    handling.set("cancellable", kind.cancellable)?;
+    let outer: Value = primitives.get(HANDLING)?;
+    primitives.set(HANDLING, handling.clone())?;
     let result = resource.vm.resume(&thread, args);
-    if nowait {
+    primitives.set(HANDLING, outer)?;
+    if kind.nowait {
         primitives.set("stopping", false)?;
     }
-    Ok((thread, result))
+    let cancelled = handling
+        .get::<Option<bool>>("cancelled")?
+        .unwrap_or_default();
+    Ok(Ran {
+        thread,
+        result,
+        cancelled,
+    })
 }
 
 /// A handler that waited: kept waiting (and, for a single hook, kept as its entry's thread);
@@ -164,7 +239,8 @@ impl Runtime {
     /// `'Nui.OnCallback <key>'`) with these arguments: in every resource that listens, in the
     /// order they started, the hook's `from` turns them into the handlers' arguments, and each
     /// handler runs as a thread. Whether it is allowed: false when a handler of a hook that asks
-    /// returned false.
+    /// returned false or called `Event.Cancel`. A resource's own event that a handler cancelled
+    /// goes to no handler after it.
     pub fn fire(&mut self, id: &str, args: &[serde_json::Value]) -> bool {
         self.fire_with(id, |_, lua| {
             args.iter()
@@ -196,6 +272,10 @@ impl Runtime {
                     let (no, mut failed) = fire_hook(resource, &name, id, values);
                     refused |= no;
                     errors.append(&mut failed);
+                    // A cancelled event reaches no resource after this one.
+                    if no && id.starts_with(EVENT_PREFIX) {
+                        break;
+                    }
                 }
                 Err(error) => errors.push(crate::failure::with_traceback(&name, id, &error)),
             }

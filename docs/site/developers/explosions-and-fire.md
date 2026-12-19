@@ -51,10 +51,10 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
   second.
 - The player whose grenade, rocket or fire it was is blamed. Nobody is blamed for a car or a gas
   pump going off by itself.
-- Safe zones ([`Fight.AddSafeZone`](ref:function/Fight.AddSafeZone)) protect the players in them.
-  With friendly fire off, teammates spare each other, but a player's own grenade still hurts them.
-- The damage arrives as [`Player.OnDamaged`](ref:hook/Player.OnDamaged) with `cause`
-  `'explosion'` or `'fire'`. It names no bone: `bone` is `0` and `part` is nil.
+- With friendly fire off, teammates spare each other, but a player's own grenade still hurts them.
+- The damage is put to [`Player.OnDamaged`](ref:hook/Player.OnDamaged) with `cause`
+  `'explosion'` or `'fire'`, before it is dealt: a handler may refuse it. It names no bone:
+  `bone` is `0` and `part` is nil.
 
 ## Your rules
 

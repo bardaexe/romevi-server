@@ -16,15 +16,6 @@ local function send(where, rule)
     return true
 end
 
--- A zone's name: 1 to 64 bytes.
-local function zone(where, name)
-    api.Arg(where, 1, name, 'string', 'name')
-    if #name < 1 or #name > 64 then
-        api.Fail('%s: argument 1 (name) is 1 to 64 bytes, not %d', where, #name)
-    end
-    return name
-end
-
 -- A sphere's centre and radius (radius up to 10000 m).
 function api.Sphere(where, position, radius)
     if api.Is(position, 'Vector4') then position = position:ToVector3() end
@@ -56,23 +47,4 @@ end)
 Fight:Function('SetFriendlyFire', function(enabled)
     api.Arg('Fight.SetFriendlyFire', 1, enabled, 'boolean', 'enabled')
     return send('Fight.SetFriendlyFire', { rule = 'friendly_fire', enabled = enabled })
-end)
-
--- The safe zones this resource added, by name: RemoveSafeZone says whether there was one.
-local zones = {}
-
-Fight:Function('AddSafeZone', function(name, position, radius)
-    name = zone('Fight.AddSafeZone', name)
-    local center, r = api.Sphere('Fight.AddSafeZone', position, radius)
-    send('Fight.AddSafeZone', { rule = 'safe_zone', name = name, center = center, radius = r })
-    zones[name] = true
-    return true
-end)
-
-Fight:Function('RemoveSafeZone', function(name)
-    name = zone('Fight.RemoveSafeZone', name)
-    local had = zones[name] == true
-    zones[name] = nil
-    send('Fight.RemoveSafeZone', { rule = 'safe_zone', name = name, center = { 0, 0, 0 } })
-    return had
 end)

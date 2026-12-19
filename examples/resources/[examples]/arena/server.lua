@@ -1,8 +1,8 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Where each team comes back (the fourth number is the heading, in degrees), and the safe zone
--- around it: no one in it hurts or is hurt, and nothing explodes, is launched or burns there.
+-- Where each team comes back (the fourth number is the heading, in degrees), and the zone
+-- around it where nothing explodes, is launched or burns.
 local SPAWNS = {
     red = Vector4(-1020.0, -2730.0, 20.0, 0.0),
     blue = Vector4(-960.0, -2650.0, 20.0, 180.0),
@@ -21,7 +21,6 @@ local teams = {}  -- player -> 'red' or 'blue'
 local score = { red = 0, blue = 0 }
 
 for team, spawn in pairs(SPAWNS) do
-    Fight.AddSafeZone('arena:' .. team, spawn:ToVector3(), SAFE_RADIUS)
     World.AddNoBlastZone('arena:' .. team, spawn:ToVector3(), SAFE_RADIUS)
 end
 -- Grenades hurt less here (80 points at the centre, nothing beyond 6 m), and no tear gas.

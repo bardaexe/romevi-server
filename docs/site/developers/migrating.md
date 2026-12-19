@@ -8,7 +8,8 @@ section: Moving over
 
 # Moving to protocol 20
 
-This build of ROME VI speaks protocol 20. **Your Lua and your manifests do not change.**
+This build of ROME VI speaks protocol 20. **Your manifests do not change, and your Lua changes
+only if it uses safe zones** (see [Safe zones are gone](#safe-zones-are-gone)).
 
 ## What protocol 20 adds
 
@@ -65,9 +66,19 @@ that tools read.
 both. [`server.cfg`](../owners/server-cfg.md) files load as before, and lines that are gone keep
 their notes.
 
-## Your Lua and manifests do not change
+## Safe zones are gone
 
-Classes, groups, methods, hooks and what their handlers get are as they were. So are the
+`Fight.AddSafeZone` and `Fight.RemoveSafeZone` were removed: the server no longer keeps areas
+where nobody is hurt. A resource that still calls them stops with an error at that line
+(`attempt to call a nil value`). Take the calls out. To keep players from being hurt in a place,
+refuse the damage in [`Player.OnDamaged`](ref:hook/Player.OnDamaged) (see
+[below](#damage-is-asked-first)); to stop explosions, projectiles and fire there, use
+[`World.AddNoBlastZone`](ref:function/World.AddNoBlastZone), which stays.
+
+## Your Lua and manifests do not change otherwise
+
+Apart from safe zones and [damage asked first](#damage-is-asked-first), classes, groups, methods, hooks and what their handlers get are as they
+were. So are the
 manifest's keys, pages, in-game functions and natives. A resource written for the build before
 this one starts on this one as it is.
 
@@ -93,6 +104,21 @@ A resource needs the new command's permission to run it, given by the server's o
 add_ace resource.my-admin command.sv_hostname allow
 add_ace resource.my-admin command.set allow
 ```
+
+## Damage is asked first
+
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged) now runs before the server lowers the player's
+health, and it asks: a handler that returns `false` or calls
+[`Event.Cancel()`](ref:function/Event.Cancel) refuses the hit, explosion or fire. A handler
+that returns nothing allows, so a resource that only listened works as before, with two
+differences:
+
+- `hit.health` is the health the player will have if the hit stands; inside the handler,
+  [`player:GetHealth()`](ref:method/Player:GetHealth) still reads the health before it.
+- A handler that returns `false` (by accident, the result of a comparison) now refuses the hit.
+
+[`Event.Cancel()`](ref:function/Event.Cancel) is new: it refuses a hook that asks, and stops a
+resource's own event from reaching the handlers after the one that called it.
 
 ## For tools that read the reference
 

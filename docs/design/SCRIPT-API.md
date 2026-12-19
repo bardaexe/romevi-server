@@ -161,13 +161,14 @@ end)
 - Handlers run in the order they were registered, the resources in the order they started. Each
   runs until it ends or first waits, then the next one starts. An error in one is logged with the
   resource, the hook and the traceback, and the others still run.
-- **Hooks that ask.** Five hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
-  `Pickup.OnPickingUp`, `Streets.OnProposed` and `Player.OnMoneyChanging`. A handler that returns `false` refuses; any other
-  result allows. One refusal is enough, and every handler still runs. The answer is what the
+- **Hooks that ask.** Six hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging` and `Player.OnDamaged`. A
+  handler that returns `false`, or calls `Event.Cancel()`, refuses; any other result allows. One refusal is enough, and every handler still runs. The answer is what the
   handler returns before it first waits: a handler that waits first has allowed (the debug log
   says so).
 - Hooks are the server's own. A resource's own happenings are custom events (`Event.On`,
-  `Event.Emit`), which follow the same rules except that they cannot ask.
+  `Event.Emit`), which follow the same rules except that they cannot ask: `Event.Cancel()` in an
+  event's handler stops the event from reaching the handlers after it.
 
 ### 1.8 When something is wrong
 
@@ -388,7 +389,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 
 | Today | Where | New home | Note |
 | --- | --- | --- | --- |
-| `AddSafeZone` | S | `Fight.AddSafeZone(name, position, radius)` |  |
+| `AddSafeZone` | S | Removed (no safe zones) |  |
 | `DespawnPlayer` | S | `player:Despawn()` |  |
 | `DropPlayer` | S | `player:Kick(reason)` |  |
 | `ExecuteCommand` | S | `Command.Run(line)`, `player:RunCommand(line)` | As the resource, or as a player. |
@@ -407,7 +408,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `IsPlayerDead` | S | `player:IsDead()` | `false` before the game reported. |
 | `IsPrincipalAceAllowed` | S | `Permission.IsAllowed(principal, object)` |  |
 | `RegisterCommand` | S | `Command.Register(name, handler, options?)` | `restricted` moves into `options`; the handler gets a `Player` or nil. |
-| `RemoveSafeZone` | S | `Fight.RemoveSafeZone(name)` |  |
+| `RemoveSafeZone` | S | Removed (no safe zones) |  |
 | `SetEntityCoords` | S | `entity:SetPosition(position)`, `player:SetPosition(position)` |  |
 | `SetFriendlyFire` | S | `Fight.SetFriendlyFire(enabled)` |  |
 | `SetPlayerTeam` | S | `player:SetTeam(team?)` |  |
@@ -601,7 +602,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:pickingUp` | resources | `Pickup.OnPickingUp(fn(pickup, player))` | Asks. |
 | `romevi:pickupCollected` | resources | `Pickup.OnCollected(fn(pickup, player))` |  |
 | `romevi:pickupRespawned` | resources | `Pickup.OnRespawned(fn(pickup))` |  |
-| `romevi:playerDamaged` | resources | `Player.OnDamaged(fn(player, hit))` | `hit = { attacker, weapon, damage, health, bone, part, cause }`; `attacker` is a `Player`, a `Ped` or nil. |
+| `romevi:playerDamaged` | resources | `Player.OnDamaged(fn(player, hit))`, asked before the damage is dealt | `hit = { attacker, weapon, damage, health, bone, part, cause }`; `attacker` is a `Player`, a `Ped` or nil. |
 | `romevi:playerDied` | resources | `Player.OnDied(fn(player, death))` | `death = { killer, weapon, bone, part }`; `killer` is a `Player` or nil. |
 | `romevi:playerSpawned` | resources | `Player.OnSpawned(fn(player))` | The token is not handed over. |
 | `romevi:projectile` | resources | `World.OnProjectile(fn(player, projectile))` | `projectile = { id, weapon, position, velocity }`. |
@@ -1081,8 +1082,6 @@ The rules of fights: the server decides what every hit does.
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
-| `Fight.AddSafeZone(name, position, radius)` | `boolean` | A sphere where nobody is hurt. Name of 1 to 64 bytes, radius up to 10000 m. The same name again moves it. |
-| `Fight.RemoveSafeZone(name)` | `boolean` | Removes it; false when there was none. |
 
 ### 3.11 `World`
 
@@ -1171,6 +1170,7 @@ not events: no event name belongs to the server.
 | --- | --- | --- |
 | `Event.On(name, fn)` | `Handler` | Hears an event: `fn(...)` gets what was emitted. Runs as a thread. |
 | `Event.Emit(name, ...)` | | Raises an event for every resource that hears it, this one included. Values cross as for exports. |
+| `Event.Cancel()` | | In a handler, before it first waits: refuses a hook that asks, or stops an event from reaching the handlers after it. |
 
 Names are 1 to 64 characters; by convention `resource:what` (`bank:paid`). Nothing reaches a
 player's game or a page through events:
@@ -2236,7 +2236,7 @@ state, team and kit:
   way to take one weapon, as for peds.
 - `player:SetHealth` answers `'not-spawned'` before the game confirmed a spawn, `'dead'` for a
   dead player and `'gone'` when the server's world does not know the player.
-- `Fight.RemoveSafeZone` and `World.RemoveNoBlastZone` return whether this resource added that
+- `World.RemoveNoBlastZone` returns whether this resource added that
   zone with the new call; the removal is sent either way, so a zone added with the old global
   goes too.
 - `Server.GetSetting` gives the shared world's settings as the server uses them (`server.cfg`,
@@ -2705,7 +2705,7 @@ reference.
 | `vehicles.md` | Rewritten | `Vehicle` and the `Entity` methods: creating, seats, locking, lifetime, the hooks. |
 | `peds-and-objects.md` | Rewritten | `Ped`, its orders and groups; `Object`, `Pickup`, `Door`. |
 | `streets.md` | Rewritten | `Streets`, proposals, lockdown per bucket. |
-| `fights.md` | Rewritten | `Fight`: damage, teams, safe zones; `Player.OnDamaged`, `Player.OnDied`. |
+| `fights.md` | Rewritten | `Fight`: damage, teams; `Player.OnDamaged`, `Player.OnDied`. |
 | `explosions-and-fire.md` | Rewritten | `World`: explosions, projectiles, fire, no-blast zones. |
 | `routing-buckets.md` | Rewritten | `Bucket`: separate worlds, their weather and time, closing. |
 | `security.md` | Rewritten | What the sandbox allows, why the server decides, what never to trust from a page or a report. |

@@ -24,12 +24,6 @@ pub enum FightRule {
     FriendlyFire { enabled: bool },
     /// The player's team; none: no team.
     Team { player: u64, team: Option<String> },
-    /// A safe zone: a circle on the ground, any height; no radius removes it.
-    SafeZone {
-        name: String,
-        center: [f32; 3],
-        radius: Option<f32>,
-    },
     /// The player holds `weapon` as a weapon a resource defined (`Weapon.Define`); none: as the
     /// game's own (or nothing defined).
     Variant {

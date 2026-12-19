@@ -436,7 +436,7 @@ their switches are ready for when they can.
 The server is the referee. When a player shoots, the server judges the hit against where the
 target was when the shooter saw it, looking back at most this far. A higher value is fairer to
 players on slow connections, and gives a target less time to get behind cover. Your resources
-set the rest of the rules (damage, teams, safe zones); see the developer guide's
+set the rest of the rules (damage, teams); see the developer guide's
 [Fights and damage](../developers/fights.md).
 
 ```cfg

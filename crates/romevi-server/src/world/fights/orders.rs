@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the fight referee orders games and tells resources (`romevi:playerDamaged`,
-//! `romevi:playerDied`). The events resources hear carry the bone hit and the body part the server names from it ([`part`]): the game sends the
+//! What the fight referee orders games and tells resources (`romevi:playerDied`; damage is put
+//! to them before it is dealt, `crate::world::rules::harm`). What resources hear carries the bone hit and the body part the server names from it ([`part`]): the game sends the
 //! bone's tag alone, and a part is never taken from it.
 //!
 //! Orders to games (`romevi_session::order`):
@@ -34,7 +34,6 @@ use romevi_session::order::{Damage, Order};
 use romevi_session::resource::Event;
 use serde_json::json;
 
-pub(crate) const PLAYER_DAMAGED: &str = "romevi:playerDamaged";
 pub(crate) const PLAYER_DIED: &str = "romevi:playerDied";
 
 /// The body part bone `tag` belongs to, as resources hear it: its name, or null for 0 and any tag

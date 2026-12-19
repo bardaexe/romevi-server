@@ -198,7 +198,7 @@ fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
 const SKEL_HEAD: u32 = 0x34C5_3E77;
 
 #[test]
-fn hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death() {
+fn hits_are_put_to_resources_with_the_bone_and_the_part_and_the_last_one_kills() {
     let server = Server::bind(ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,
@@ -251,34 +251,37 @@ fn hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death() {
             .world(|world| world.shot(&member, claim, moment, window))
             .unwrap()
     };
+    // Each hit is put to the resources first (`Player.OnDamaged`), then dealt.
+    let deal = |decisions: crate::world::decisions::Decisions| {
+        assert_eq!(decisions.harms.len(), 1);
+        let harm = &decisions.harms[0];
+        let (who, asked) = server.shared.world(|world| world.harm_asked(harm)).unwrap();
+        assert_eq!(who, target);
+        let now = server.shared.moment().now;
+        let dealt = server.shared.world(|world| world.harm(harm, now));
+        (asked, dealt)
+    };
     // A bone the game does not have: the tag as sent, no part.
-    let decisions = shoot(31086);
-    let (_, damaged) = &decisions.resources[0];
-    assert_eq!(damaged.name, crate::world::fights::PLAYER_DAMAGED);
-    assert_eq!(damaged.args[0]["bone"], 31086);
-    assert_eq!(damaged.args[0]["part"], serde_json::Value::Null);
+    let (asked, _) = deal(shoot(31086));
+    assert_eq!(asked["bone"], 31086);
+    assert_eq!(asked["part"], serde_json::Value::Null);
     // The head: named by the server.
     for _ in 0..2 {
-        let decisions = shoot(SKEL_HEAD);
-        assert_eq!(decisions.resources.len(), 1);
-        assert_eq!(decisions.resources[0].1.args[0]["part"], "head");
+        let (asked, dealt) = deal(shoot(SKEL_HEAD));
+        assert_eq!(asked["part"], "head");
+        assert!(dealt.resources.is_empty());
     }
     // The killing blow, to the left calf: the death carries it.
     let calf = romevi_natives::joaat("SKEL_L_Calf");
-    let decisions = shoot(calf);
+    let (asked, decisions) = deal(shoot(calf));
+    assert_eq!(asked["health"], 0.0);
     let named: Vec<&str> = decisions
         .resources
         .iter()
         .map(|(_, event)| event.name.as_str())
         .collect();
-    assert_eq!(
-        named,
-        [
-            crate::world::fights::PLAYER_DAMAGED,
-            crate::world::fights::orders::PLAYER_DIED
-        ]
-    );
-    let died = &decisions.resources[1].1.args[0];
+    assert_eq!(named, [crate::world::fights::orders::PLAYER_DIED]);
+    let died = &decisions.resources[0].1.args[0];
     assert_eq!(died["killer"], shooter.player_id.get());
     assert_eq!(died["bone"], calf);
     assert_eq!(died["part"], "leftLeg");
