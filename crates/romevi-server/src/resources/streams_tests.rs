@@ -164,13 +164,11 @@ fn one_resource_uses_players_entities_buckets_storage_and_the_web_together() {
     );
 
     // Hurt by the ped, a car exploding, then killed by the ped.
-    host.lifecycle(
-        &event(
-            "romevi:playerDamaged",
-            json!({"attacker": ped, "weapon": 7, "damage": 50.0, "health": 150.0,
-                   "bone": 31086, "part": "head"}),
-        ),
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
         player,
+        json!({"attacker": ped, "weapon": 7, "damage": 50.0, "health": 150.0,
+                   "bone": 31086, "part": "head"}),
     );
     host.lifecycle(
         &event(

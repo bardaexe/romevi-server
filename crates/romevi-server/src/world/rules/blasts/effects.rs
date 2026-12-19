@@ -3,18 +3,16 @@
 
 //! What a blast does: shown in the games in range, the damage to the players near it, fire
 //! and burns, and the resources told.
-use std::time::Instant;
-
 use romevi_script::Blast;
 use romevi_session::PlayerId;
-use romevi_session::order::{self, Cause, Damage, Order};
+use romevi_session::order::{self, Cause, Order};
 use serde_json::json;
 
 use super::{Boom, Timing};
 use crate::world::blasts::orders::{EXPLOSION, FIRE, event, id_or_null, id_or_zero};
 use crate::world::blasts::{EXPLOSION_RANGE, FIRE_RANGE, Kind, distance};
-use crate::world::decisions::Decisions;
-use crate::world::fights::{self, Death};
+use crate::world::decisions::{Decisions, Harm};
+use crate::world::fights;
 use crate::world::roster::Sight;
 use crate::world::{Moment, World};
 
@@ -112,7 +110,7 @@ impl<L: Sight> World<L> {
                 points,
                 (boom.attacker, boom.weapon),
                 Cause::Explosion,
-                (timing.moment.now, spawn),
+                spawn,
             );
         }
     }
@@ -144,7 +142,7 @@ impl<L: Sight> World<L> {
     }
 
     /// Take `points` (of a 100-point bar) from `victim` for an explosion or fire, under the
-    /// resources' fight rules: ordered, and told to resources.
+    /// resources' fight rules: put to the resources before it is dealt (`World::harm`).
     fn blast_harm(
         &mut self,
         decisions: &mut Decisions,
@@ -152,7 +150,7 @@ impl<L: Sight> World<L> {
         points: f32,
         (attacker, weapon): (Option<PlayerId>, u32),
         cause: Cause,
-        (now, requires_spawn): (Instant, bool),
+        requires_spawn: bool,
     ) {
         if self.blast_place(victim, requires_spawn).is_none() {
             return;
@@ -160,54 +158,23 @@ impl<L: Sight> World<L> {
         if self.blast_spared(victim, attacker) {
             return;
         }
-        let Some(seat) = self.seats.get_mut(&victim) else {
-            return;
-        };
-        if seat.standing.dead() {
+        if self
+            .seats
+            .get(&victim)
+            .is_none_or(|seat| seat.standing.dead())
+        {
             return;
         }
-        let (_, max) = seat.standing.health();
-        let amount = points / crate::world::fights::FULL_HEALTH_POINTS * max;
-        let (health, killed) = seat.standing.harm(amount, attacker, weapon, now);
-        self.pose_changed();
-        let watchers = self.watchers(victim, attacker.unwrap_or(victim));
-        let order = Order::Damage(Damage {
-            target: victim.get(),
-            attacker: id_or_zero(attacker),
+        decisions.harms.push(Harm {
+            victim,
+            attacker: attacker.map(PlayerId::get),
+            killer: attacker,
             weapon,
-            damage: amount,
-            health,
-            dead: killed,
+            points,
             bone: 0,
             cause: Some(cause),
+            other: attacker.unwrap_or(victim),
         });
-        decisions.order(watchers, &order);
-        if let Some(told) = event(
-            fights::PLAYER_DAMAGED,
-            json!({
-                "attacker": id_or_null(attacker),
-                "weapon": weapon,
-                "damage": amount,
-                "health": health,
-                "bone": 0,
-                "part": null,
-                "cause": cause.as_str(),
-            }),
-        ) {
-            decisions.resources.push((victim.get(), told));
-        }
-        if killed {
-            fights::died(
-                decisions,
-                victim,
-                Death {
-                    killer: attacker,
-                    weapon,
-                    bone: 0,
-                },
-                None,
-            );
-        }
     }
 
     /// A resource's rule or order (`romevi_script::Blast`), `resource`'s.
@@ -332,7 +299,7 @@ impl<L: Sight> World<L> {
                 points,
                 (owner, weapon),
                 Cause::Fire,
-                (now, spawn),
+                spawn,
             );
         }
         decisions

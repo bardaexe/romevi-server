@@ -110,13 +110,10 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
         ]
     );
     // What the referee tells resources reaches their handlers.
-    host.lifecycle(
-        &Event::new(
-            "romevi:playerDamaged",
-            vec![serde_json::json!({"attacker": 2, "weapon": 1, "damage": 50.0, "health": 150.0, "bone": 0})],
-        )
-        .unwrap(),
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
         1,
+        serde_json::json!({"attacker": 2, "weapon": 1, "damage": 50.0, "health": 150.0, "bone": 0}),
     );
     host.lifecycle(
         &Event::new(
@@ -287,9 +284,9 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
         serde_json::json!({"x": 0.0, "y": 0.0, "z": 0.0, "owner": null, "player": 2,
             "vehicle": null, "weapon": 0}),
     );
-    tell(
-        &mut host,
-        "romevi:playerDamaged",
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
+        1,
         serde_json::json!({"attacker": null, "weapon": 0, "damage": 10.0, "health": 190.0,
             "bone": 0, "cause": "fire"}),
     );

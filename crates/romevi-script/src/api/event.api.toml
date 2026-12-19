@@ -26,3 +26,15 @@ params = [
   { name = "name", type = "string" },
   { name = "...", type = "any", variadic = true, doc = "What the handlers get." },
 ]
+
+[[class.function]]
+name = "Cancel"
+summary = "Cancels the hook or the event whose handler calls it."
+description = """
+Called in a handler, before it first waits. In a hook that asks (`Player.OnDamaged`,
+`Vehicle.OnEntering`...) it refuses, as returning `false` does: one refusal is enough, and the
+other handlers still run. In a handler of a resource's own event (`Event.On`), the event goes to no
+handler after this one, in this resource or the ones started after it. Anywhere else, in a hook
+that does not ask, or after the handler waited, it is an error.
+"""
+params = []

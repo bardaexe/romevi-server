@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the rules decide, for the server to carry out.
+use romevi_session::order::Cause;
 use romevi_session::{Order, PlayerId, resource::Event};
 
 /// What a rule decided, carried out in this order (`crate::app::dispatch`): orders to games,
-/// orders to every game with a push stream, events to resources, games sent their world again.
+/// orders to every game with a push stream, events to resources, games sent their world again,
+/// and the harms to players put to the resources before they are taken.
 #[derive(Default)]
 pub(crate) struct Decisions {
     /// Orders to one game each, on its push stream.
@@ -17,6 +19,29 @@ pub(crate) struct Decisions {
     /// Games whose push streams send the order `world` again now (their bucket or its settings
     /// changed).
     pub(crate) worlds: Vec<PlayerId>,
+    /// Damage to players the referee took, not yet dealt: the resources may refuse each
+    /// (`Player.OnDamaged`), then the world deals it (`World::harm`).
+    pub(crate) harms: Vec<Harm>,
+}
+
+/// Damage to a player the referee took: a hit, an explosion or a fire, before it is dealt.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Harm {
+    pub(crate) victim: PlayerId,
+    /// Who did it, as resources hear it: a player's id or a shared ped's entity id; none for
+    /// nobody (the world's own explosion or fire).
+    pub(crate) attacker: Option<u64>,
+    /// Who a death it causes is put to.
+    pub(crate) killer: Option<PlayerId>,
+    pub(crate) weapon: u32,
+    /// Points of a full health bar (`crate::world::fights::FULL_HEALTH_POINTS`).
+    pub(crate) points: f32,
+    /// The game's tag of the bone hit; 0 when unknown, and for explosions and fire.
+    pub(crate) bone: u32,
+    /// None for a hit; otherwise what hurt them.
+    pub(crate) cause: Option<Cause>,
+    /// The other game told besides the victim's watchers: the shooter's, or the blast's owner's.
+    pub(crate) other: PlayerId,
 }
 
 impl Decisions {
@@ -27,11 +52,13 @@ impl Decisions {
             everyone,
             resources,
             worlds,
+            harms,
         } = other;
         self.orders.extend(orders);
         self.everyone.extend(everyone);
         self.resources.extend(resources);
         self.worlds.extend(worlds);
+        self.harms.extend(harms);
     }
 
     /// `order` to the games of `to`, once each.

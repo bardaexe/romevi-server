@@ -151,6 +151,13 @@ fn handle(
             let allowed = host.money_asked(&proposal);
             let _ = server.settle_money(proposal, !allowed);
         }
+        Request::Harms(harms) => {
+            let allowed = harms
+                .into_iter()
+                .filter(|harm| host.harm_allowed(server, harm))
+                .collect();
+            server.settle_harms(allowed);
+        }
         Request::Console(line) => {
             run_console(host, &line);
             return true;

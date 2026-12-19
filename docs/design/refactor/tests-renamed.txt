@@ -5,3 +5,4 @@ unknown_fields_and_places_are_ignored -> unknown_places_are_kept_and_every_field
 the_events_list_holds_every_event_the_code_names -> (removed: the reference has no events in protocol 19; the list it guarded is gone)
 events_are_rate_limited_queued_once_and_frame_bounded -> answers_are_rate_limited_and_orders_queued_once_and_frame_bounded
 the_event_is_what_the_game_reads -> the_order_is_what_the_game_reads
+hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death -> hits_are_put_to_resources_with_the_bone_and_the_part_and_the_last_one_kills

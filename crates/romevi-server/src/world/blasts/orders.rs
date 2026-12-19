@@ -20,8 +20,8 @@
 //! - The damage is phase 1's `Order::Damage` (`crate::world::fights`), with its `cause`.
 //!
 //! Events for resources, with the claimer as `source` (0 for the server's own):
-//! `romevi:explosion`, `romevi:projectile`, `romevi:fire`; the damage is `romevi:playerDamaged`
-//! with `cause`, and deaths `romevi:playerDied`. A shared vehicle's explosion also raises
+//! `romevi:explosion`, `romevi:projectile`, `romevi:fire`; the damage is put to the resources
+//! before it is dealt, with `cause` (`crate::world::rules::harm`), and deaths `romevi:playerDied`. A shared vehicle's explosion also raises
 //! `romevi:vehicleDestroyed` (`crate::world::vehicles`).
 use romevi_session::PlayerId;
 use romevi_session::blast::Refusal;

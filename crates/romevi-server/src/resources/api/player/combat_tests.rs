@@ -29,27 +29,17 @@ fn players_are_hurt_killed_and_lose_their_armour_with_their_life() {
     host.players(vec![player(1), player(2), player(3)]);
     turn(&mut host);
     run(&mut host, "armour");
-    host.lifecycle(
-        &Event::new(
-            "romevi:playerDamaged",
-            vec![
-                json!({"attacker": 3, "weapon": 7, "damage": 50.0, "health": 150.0,
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
+        2,
+        json!({"attacker": 3, "weapon": 7, "damage": 50.0, "health": 150.0,
                 "bone": 31086, "part": "head"}),
-            ],
-        )
-        .unwrap(),
-        2,
     );
-    host.lifecycle(
-        &Event::new(
-            "romevi:playerDamaged",
-            vec![
-                json!({"attacker": null, "weapon": 0, "damage": 10.0, "health": 140.0,
-                "bone": 0, "part": null, "cause": "fire"}),
-            ],
-        )
-        .unwrap(),
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
         2,
+        json!({"attacker": null, "weapon": 0, "damage": 10.0, "health": 140.0,
+                "bone": 0, "part": null, "cause": "fire"}),
     );
     host.lifecycle(
         &Event::new(
@@ -439,4 +429,36 @@ fn a_player_s_health_is_the_server_s_word() {
             }
         )
     )));
+}
+
+#[test]
+fn a_damage_handler_refuses_a_hit_by_returning_false_or_cancelling() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnDamaged(function(player, hit)
+            if hit.cause == 'fire' then Event.Cancel() end
+        end)
+        Player.OnDamaged(function(player, hit)
+            return hit.weapon ~= 7
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    let asked = |host: &mut Host, hit: Value| {
+        crate::resources::api::player::damage_asked(&mut host.runtime, 2, hit)
+    };
+    let shot = |weapon: u32| json!({"attacker": 1, "weapon": weapon, "damage": 10.0, "health": 190.0, "bone": 0});
+    assert!(asked(&mut host, shot(3)), "allowed");
+    assert!(!asked(&mut host, shot(7)), "refused by returning false");
+    assert!(
+        !asked(
+            &mut host,
+            json!({"attacker": null, "weapon": 0, "damage": 10.0, "health": 190.0, "bone": 0,
+                "cause": "fire"})
+        ),
+        "refused by Event.Cancel"
+    );
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }

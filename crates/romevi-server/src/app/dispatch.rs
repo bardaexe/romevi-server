@@ -52,14 +52,15 @@ impl Hub {
     }
 
     /// Carry out what was decided: each order on its player's push stream, the orders for every
-    /// game on each push stream, the events to the resources, then the games sent their world
-    /// again. Called with the world's lock let go.
+    /// game on each push stream, the events to the resources, the games sent their world
+    /// again, then the harms put to the resources. Called with the world's lock let go.
     pub(crate) fn dispatch(&self, decisions: Decisions) {
         let Decisions {
             orders,
             everyone,
             resources,
             worlds,
+            harms,
         } = decisions;
         if !orders.is_empty()
             && let Ok(streams) = self.streams.lock()
@@ -100,5 +101,6 @@ impl Hub {
                 }
             }
         }
+        self.put_harms(harms);
     }
 }

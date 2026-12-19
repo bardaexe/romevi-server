@@ -318,6 +318,19 @@ impl Host {
             .collect()
     }
 
+    /// Put damage to a player to the resources (`Player.OnDamaged`): whether they allowed it.
+    /// Damage to a player gone or dead is not put to them, and hurts nobody.
+    pub(in crate::resources) fn harm_allowed(
+        &mut self,
+        server: &crate::app::Hub,
+        harm: &crate::world::decisions::Harm,
+    ) -> bool {
+        let Some((victim, hit)) = server.world(|world| world.harm_asked(harm)) else {
+            return true;
+        };
+        player::damage_asked(&mut self.runtime, victim, hit)
+    }
+
     /// Put a change a player's game made to its own money to the resources
     /// (`Player.OnMoneyChanging`, once for each balance it changes): whether they allowed it.
     /// One the server would refuse anyway is not put to them.

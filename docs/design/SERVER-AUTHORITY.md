@@ -42,7 +42,7 @@ the push stream's `DATA` frames, and the answer to a spawn is the packet `spawne
 `EVENTS` and `EVENT` frames are gone. Each order is named after the event that carried it before:
 `romevi:spawn` is the order `spawn`, `romevi:world` the order `world`, and so on; the answer to
 proposed street entities is `streetAnswer` (was `romevi:street`), and their looks `appearances`
-(was `romevi:appearance`). The resources' events (`romevi:playerDamaged`...) are not orders: the
+(was `romevi:appearance`). The resources' events (`romevi:playerDied`...) are not orders: the
 server hands them to the hooks, and they stay.
 
 | Piece | Where | What it does |

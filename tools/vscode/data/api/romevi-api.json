@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 581,
+    "members": 582,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -4159,6 +4159,28 @@
             {
               "title": "Raise an event when a player spawns",
               "lua": "Event.On('shop:welcome', function(name)\n    print('Welcome,', name)\nend)\n\nPlayer.OnSpawned(function(player)\n    Event.Emit('shop:welcome', player.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/event.api.toml"
+        },
+        {
+          "id": "ref:function/Event.Cancel",
+          "name": "Cancel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Cancels the hook or the event whose handler calls it.",
+          "description": "Called in a handler, before it first waits. In a hook that asks (`Player.OnDamaged`,\n`Vehicle.OnEntering`...) it refuses, as returning `false` does: one refusal is enough, and the\nother handlers still run. In a handler of a resource's own event (`Event.On`), the event goes to no\nhandler after this one, in this resource or the ones started after it. Anywhere else, in a hook\nthat does not ask, or after the handler waited, it is an error.",
+          "params": [],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop players from hurting each other at the spawn",
+              "lua": "local spawn = Vector3(-990.0, -2700.0, 20.0)\n\nPlayer.OnDamaged(function(player, hit)\n    if Player.Is(hit.attacker) and player:GetPosition():Distance(spawn) < 30.0 then\n        Event.Cancel()\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/event.api.toml"
@@ -15179,9 +15201,9 @@
               "doc": ""
             }
           ],
-          "asks": false,
-          "summary": "The server lowered a player's health.",
-          "description": "",
+          "asks": true,
+          "summary": "A player is about to be hurt.",
+          "description": "Asked before the server lowers their health, for every hit, explosion and fire. Return `false`,\nor call `Event.Cancel()`, to refuse it: their health stays, and no game shows the damage. One\nrefusal is enough; every handler still runs. A handler that waits before it answers has allowed.\n`hit.health` is what their health will be if the hit stands.",
           "since": null,
           "see": [],
           "examples": [
@@ -23363,7 +23385,7 @@
     {
       "id": "ref:shape/PlayerHit",
       "name": "PlayerHit",
-      "summary": "What `Player.OnDamaged` hands over about one hit.",
+      "summary": "What `Player.OnDamaged` hands over about one hit, before it is taken.",
       "description": "",
       "fields": [
         {
@@ -23388,7 +23410,7 @@
           "name": "health",
           "type": "number",
           "optional": false,
-          "doc": "Their health after it."
+          "doc": "Their health after it, if it stands."
         },
         {
           "name": "bone",

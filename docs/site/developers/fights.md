@@ -119,15 +119,18 @@ end)
 
 ## Damage and deaths
 
-[`Player.OnDamaged`](ref:hook/Player.OnDamaged) hears every time the server lowered a player's
-health, with a [`PlayerHit`](ref:shape/PlayerHit) table:
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged) is asked every time the server is about to lower
+a player's health (a hit, an explosion or a fire), with a [`PlayerHit`](ref:shape/PlayerHit)
+table. Return `false` or call [`Event.Cancel()`](ref:function/Event.Cancel) to refuse it: their
+health stays, and no game shows the damage. One refusal is enough; every handler still runs, and
+a handler that waits before it answers has allowed.
 
 | Field | What it is |
 | --- | --- |
 | `attacker` | The [`Player`](ref:class/Player) or [`Ped`](ref:class/Ped) who hit them; nil for nobody (a fall, a fire nobody started). |
 | `weapon` | The weapon's 32-bit hash; 0 for none. |
 | `damage` | The health taken, in the game's units. |
-| `health` | Their health after it. |
+| `health` | Their health after it, if it stands. |
 | `bone` | The game's tag of the bone hit; 0 when unknown. |
 | `part` | The body part of that bone; nil when unknown. |
 | `cause` | `'explosion'` or `'fire'` for those; nil for a hit. |
@@ -205,6 +208,18 @@ A headshot rule: a hit to the head takes the rest of the victim's health.
 Player.OnDamaged(function(player, hit)
     if hit.part == 'head' and hit.attacker and hit.health > 0 then
         player:SetHealth(0)
+    end
+end)
+```
+
+No damage near the spawn: a hit there is refused.
+
+```lua
+local spawn = Vector3(-990.0, -2700.0, 20.0)
+
+Player.OnDamaged(function(player, hit)
+    if player:GetPosition():Distance(spawn) < 30.0 then
+        return false
     end
 end)
 ```

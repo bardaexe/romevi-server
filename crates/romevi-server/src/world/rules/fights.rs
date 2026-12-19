@@ -8,14 +8,10 @@ use std::time::Instant;
 use romevi_session::entity::EntityId;
 use romevi_session::order::{Damage, Order, Refused};
 use romevi_session::packet::Hit;
-use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
-use serde_json::json;
 
 use crate::world::decisions::Decisions;
-use crate::world::fights::{
-    self, Claim, Death, FULL_HEALTH_POINTS, Fighter, PLAYER_DAMAGED, Refusal, Shot, died, part,
-};
+use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, died};
 use crate::world::roster::{Requester, Sight};
 use crate::world::{Moment, World};
 
@@ -257,70 +253,32 @@ impl<L: Sight> World<L> {
                     now,
                     decisions,
                 ),
-                None => {
-                    self.hurt_player(claimant, (attacker, weapon), hit, points, now, decisions)?
-                }
+                None => self.hurt_player(claimant, (attacker, weapon), hit, points, decisions)?,
             },
         }
         Ok(())
     }
 
-    /// A hit the referee took on a player: their health lowered, the games that see them
-    /// ordered, resources told, and the death if it killed.
+    /// A hit the referee took on a player: put to the resources before it is dealt
+    /// (`World::harm`).
     fn hurt_player(
         &mut self,
         claimant: PlayerId,
         (attacker, weapon): (u64, u32),
         hit: Hit,
         points: f32,
-        now: Instant,
         decisions: &mut Decisions,
     ) -> Result<(), Error> {
         let target = PlayerId::new(hit.target);
-        let seat = self.seats.get_mut(&target).ok_or(Error::Key)?;
-        let (_, max) = seat.standing.health();
-        let amount = points / FULL_HEALTH_POINTS * max;
-        let (health, killed) =
-            seat.standing
-                .harm(amount, Some(PlayerId::new(attacker)), weapon, now);
-        self.pose_changed();
-        let watchers = self.watchers(target, claimant);
-        let order = Order::Damage(Damage {
-            target: target.get(),
-            attacker,
-            weapon,
-            damage: amount,
-            health,
-            dead: killed,
-            bone: hit.bone,
-            cause: None,
-        });
-        decisions.order(watchers, &order);
-        if let Ok(event) = Event::new(
-            PLAYER_DAMAGED,
-            vec![json!({
-                "attacker": attacker,
-                "weapon": weapon,
-                "damage": amount,
-                "health": health,
-                "bone": hit.bone,
-                "part": part(hit.bone),
-            })],
-        ) {
-            decisions.resources.push((target.get(), event));
+        if !self.seats.contains_key(&target) {
+            return Err(Error::Key);
         }
-        if killed {
-            died(
-                decisions,
-                target,
-                Death {
-                    killer: Some(PlayerId::new(attacker)),
-                    weapon,
-                    bone: hit.bone,
-                },
-                None,
-            );
-        }
+        decisions.harms.push(super::harm::hit(
+            target,
+            claimant,
+            (attacker, weapon),
+            (points, hit.bone),
+        ));
         Ok(())
     }
 }

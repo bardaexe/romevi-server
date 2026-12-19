@@ -40,7 +40,7 @@ mod tests;
 mod variant_tests;
 
 pub(crate) use history::History;
-pub(crate) use orders::{PLAYER_DAMAGED, died, part};
+pub(crate) use orders::{died, part};
 pub(crate) use rules::{Owners, Rules};
 pub(crate) use shot::{Claim, Fighter, Refusal, Shot, judge, rewound};
 pub(crate) use standing::{Death, Standing};

@@ -8,6 +8,7 @@ pub(crate) mod blasts;
 mod buckets;
 mod fights;
 mod happenings;
+pub(crate) mod harm;
 mod lost;
 mod objects;
 pub(crate) mod peds;

@@ -161,13 +161,14 @@ end)
 - Handlers run in the order they were registered, the resources in the order they started. Each
   runs until it ends or first waits, then the next one starts. An error in one is logged with the
   resource, the hook and the traceback, and the others still run.
-- **Hooks that ask.** Five hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
-  `Pickup.OnPickingUp`, `Streets.OnProposed` and `Player.OnMoneyChanging`. A handler that returns `false` refuses; any other
-  result allows. One refusal is enough, and every handler still runs. The answer is what the
+- **Hooks that ask.** Six hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging` and `Player.OnDamaged`. A
+  handler that returns `false`, or calls `Event.Cancel()`, refuses; any other result allows. One refusal is enough, and every handler still runs. The answer is what the
   handler returns before it first waits: a handler that waits first has allowed (the debug log
   says so).
 - Hooks are the server's own. A resource's own happenings are custom events (`Event.On`,
-  `Event.Emit`), which follow the same rules except that they cannot ask.
+  `Event.Emit`), which follow the same rules except that they cannot ask: `Event.Cancel()` in an
+  event's handler stops the event from reaching the handlers after it.
 
 ### 1.8 When something is wrong
 
@@ -601,7 +602,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:pickingUp` | resources | `Pickup.OnPickingUp(fn(pickup, player))` | Asks. |
 | `romevi:pickupCollected` | resources | `Pickup.OnCollected(fn(pickup, player))` |  |
 | `romevi:pickupRespawned` | resources | `Pickup.OnRespawned(fn(pickup))` |  |
-| `romevi:playerDamaged` | resources | `Player.OnDamaged(fn(player, hit))` | `hit = { attacker, weapon, damage, health, bone, part, cause }`; `attacker` is a `Player`, a `Ped` or nil. |
+| `romevi:playerDamaged` | resources | `Player.OnDamaged(fn(player, hit))`, asked before the damage is dealt | `hit = { attacker, weapon, damage, health, bone, part, cause }`; `attacker` is a `Player`, a `Ped` or nil. |
 | `romevi:playerDied` | resources | `Player.OnDied(fn(player, death))` | `death = { killer, weapon, bone, part }`; `killer` is a `Player` or nil. |
 | `romevi:playerSpawned` | resources | `Player.OnSpawned(fn(player))` | The token is not handed over. |
 | `romevi:projectile` | resources | `World.OnProjectile(fn(player, projectile))` | `projectile = { id, weapon, position, velocity }`. |
@@ -1169,6 +1170,7 @@ not events: no event name belongs to the server.
 | --- | --- | --- |
 | `Event.On(name, fn)` | `Handler` | Hears an event: `fn(...)` gets what was emitted. Runs as a thread. |
 | `Event.Emit(name, ...)` | | Raises an event for every resource that hears it, this one included. Values cross as for exports. |
+| `Event.Cancel()` | | In a handler, before it first waits: refuses a hook that asks, or stops an event from reaching the handlers after it. |
 
 Names are 1 to 64 characters; by convention `resource:what` (`bank:paid`). Nothing reaches a
 player's game or a page through events:

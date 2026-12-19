@@ -44,6 +44,8 @@ pub(super) enum Request {
     Street(Asked),
     /// A change a game made to its own money.
     Money(crate::world::money::Proposal),
+    /// Damage to players the referee took, before it is dealt.
+    Harms(Vec<crate::world::decisions::Harm>),
     /// A console line.
     Console(String),
     /// Stop every resource, then answer.
@@ -135,6 +137,21 @@ impl Service {
             .map_err(|error| match error {
                 mpsc::TrySendError::Full(Request::Money(proposal))
                 | mpsc::TrySendError::Disconnected(Request::Money(proposal)) => proposal,
+                _ => unreachable!("the request sent is handed back"),
+            })
+    }
+
+    /// Ask the resources about damage to players (`Player.OnDamaged`); what they allow is dealt
+    /// once they answered. The harms are handed back when the resources' queue is full.
+    pub(crate) fn harms(
+        &self,
+        harms: Vec<crate::world::decisions::Harm>,
+    ) -> Result<(), Vec<crate::world::decisions::Harm>> {
+        self.0
+            .try_send(Request::Harms(harms))
+            .map_err(|error| match error {
+                mpsc::TrySendError::Full(Request::Harms(harms))
+                | mpsc::TrySendError::Disconnected(Request::Harms(harms)) => harms,
                 _ => unreachable!("the request sent is handed back"),
             })
     }

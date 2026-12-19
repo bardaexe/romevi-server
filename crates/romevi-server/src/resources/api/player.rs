@@ -15,9 +15,10 @@
 //! - **The primitives** the class files build on, added to each server resource's `P`
 //!   ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
-//!   also fired as the new hooks, `Player.OnDamaged`, `World.OnExplosion` and the rest.
+//!   also fired as the new hooks, `Player.OnDied`, `World.OnExplosion` and the rest;
+//!   `Player.OnDamaged` is asked before the damage is dealt ([`damage_asked`]).
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
-use crate::world::fights::orders::{PLAYER_DAMAGED, PLAYER_DIED};
+use crate::world::fights::orders::PLAYER_DIED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
 use romevi_session::order::{Armour, GiveWeapon, Order};
 use romevi_session::resource::Event;
@@ -488,9 +489,6 @@ pub(in crate::resources) fn fire(
         crate::resources::entry::PLAYER_SPAWNED => {
             hook(runtime, "Player.OnSpawned", &[json!(source)]);
         }
-        PLAYER_DAMAGED => {
-            hook(runtime, "Player.OnDamaged", &[json!(source), first]);
-        }
         PLAYER_DIED => {
             let mut book = book(players);
             if let Some(kit) = book.kits.get_mut(&source) {
@@ -511,6 +509,11 @@ pub(in crate::resources) fn fire(
         }
         _ => {}
     }
+}
+
+/// `Player.OnDamaged` for `victim`, about to take `hit`: whether every handler allowed it.
+pub(in crate::resources) fn damage_asked(runtime: &mut Runtime, victim: u64, hit: Value) -> bool {
+    hook(runtime, "Player.OnDamaged", &[json!(victim), hit])
 }
 
 /// `Player.OnJoining` for `player`.
