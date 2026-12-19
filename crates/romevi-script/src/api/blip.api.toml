@@ -12,8 +12,9 @@ leaves or is deleted.
 
 The plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons
 instead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and
-on. The game's blips take one colour each: there is no colour of one's own. Nothing about a blip
-travels from a game to the server.
+on. `label` names it on the map with words of your own, and `colour` draws it in one of the
+game's own colours (`red`, `green`, `blue`, `yellow` or `white`, the words a marker takes).
+Nothing about a blip travels from a game to the server.
 
 A blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It
 goes when its resource stops. A server has at most 1,024 blips and a resource 256.
@@ -130,6 +131,33 @@ params = [{ name = "flashing", type = "boolean" }]
 returns = [{ type = "boolean", doc = "False when it is gone." }]
 
 [[class.method]]
+name = "GetLabel"
+summary = "Its name on the map."
+returns = [{ type = "string?", doc = "Nil when it has none (the game names it), or when it is gone." }]
+
+[[class.method]]
+name = "SetLabel"
+summary = "Names it on the map with words of your own, or takes the name away."
+description = """
+Raises for a label that is empty, longer than 64 bytes or has a control character. A label taken
+away makes the blip again in each game, with the game's own name.
+"""
+params = [{ name = "label", type = "string", optional = true, doc = "1 to 64 bytes. Nil: none." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetColour"
+summary = "The game's colour it is drawn in, by its word."
+returns = [{ type = "string?", doc = "`red`, `green`, `blue`, `yellow` or `white`; nil for its own colour, or when it is gone." }]
+
+[[class.method]]
+name = "SetColour"
+summary = "Draws it in one of the game's own colours, or in its own again."
+description = "Raises for a word that is not one of the colours."
+params = [{ name = "colour", type = "string", optional = true, doc = "`red`, `green`, `blue`, `yellow` or `white`. Nil: its own colour." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
 name = "GetVisibleTo"
 summary = "The players who see it, when only some do."
 returns = [{ type = "Player[]?", doc = "Nil when everyone may see it." }]
@@ -165,6 +193,8 @@ fields = [
   { name = "scale", type = "number", optional = true, doc = "How big it is drawn: 0.1 to 10. 1 if left out." },
   { name = "radius", type = "number", optional = true, doc = "An area of this many metres around its place: 1 to 10000. A point if left out." },
   { name = "flashing", type = "boolean", optional = true, doc = "It goes off and on. False if left out." },
+  { name = "label", type = "string", optional = true, doc = "Its name on the map: 1 to 64 bytes of your own words. The game's own name if left out." },
+  { name = "colour", type = "string", optional = true, doc = "One of the game's colours: `red`, `green`, `blue`, `yellow` or `white`. Its own colour if left out." },
   { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },
   { name = "bucket", type = "Bucket|integer", optional = true, doc = "Only players in this routing bucket see it. Every bucket if left out." },
 ]

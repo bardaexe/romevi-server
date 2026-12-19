@@ -44,7 +44,7 @@ pub(crate) use kinds::{
     Audience, Blip, BlipChange, Fired, Marker, MarkerChange, NewBlip, NewMarker, Problem, Seen,
     Shape, Target, View, place, range,
 };
-use kinds::{Where, distance};
+use kinds::{Where, distance, label};
 pub(crate) use registry::Marks;
 
 /// The most blips, and the most markers, one resource has.

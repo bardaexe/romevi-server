@@ -10,7 +10,7 @@ use romevi_session::{Order, PlayerId};
 
 use super::{
     Blip, BlipChange, Fired, MAX_BLIPS, MAX_MARKERS, MAX_PER_RESOURCE, Marker, MarkerChange,
-    NewBlip, NewMarker, Problem, Target, View, Where, place, range,
+    NewBlip, NewMarker, Problem, Target, View, Where, label, place, range,
 };
 
 /// What one game has been given.
@@ -141,6 +141,8 @@ impl Marks {
             scale: new.scale,
             radius: new.radius,
             flashing: new.flashing,
+            label: new.label,
+            colour: new.colour,
             audience: new.audience,
             bucket: new.bucket,
             told: Some((position, now)),
@@ -198,6 +200,13 @@ impl Marks {
                 blip.radius = Some(radius);
             }
             BlipChange::Flashing(flashing) => blip.flashing = flashing,
+            BlipChange::Label(words) => {
+                if !words.as_deref().is_none_or(label) {
+                    return Err(Problem::State);
+                }
+                blip.label = words;
+            }
+            BlipChange::Colour(colour) => blip.colour = colour,
             BlipChange::Audience(audience) => blip.audience = audience,
             BlipChange::Bucket(bucket) => blip.bucket = bucket,
         }

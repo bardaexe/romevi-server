@@ -75,6 +75,7 @@ src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2
 src/world/marks/game.rs::sprite: SET_BLIP_SPRITE/3
 src/world/marks/game.rs::scale: SET_BLIP_SCALE/2
 src/world/marks/game.rs::flashing: BLIP_ADD_MODIFIER BLIP_REMOVE_MODIFIER
+src/world/marks/game.rs::colour: _BLIP_OVERRIDE_COLOUR/3
 src/world/marks/game.rs::place: SET_BLIP_COORDS/2
 src/world/marks/game.rs::exists: DOES_BLIP_EXIST/1
 src/world/marks/game.rs::remove: REMOVE_BLIP

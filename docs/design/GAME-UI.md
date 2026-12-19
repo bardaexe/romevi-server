@@ -48,6 +48,15 @@ match**.
 | A text entry by label hash `fn(selector*, label, by_hash, 0) -> entry` | `+0x37580D0` | `41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 C5 F9 7F 74 24 60` | List menu rows |
 | A plain text entry's words getter (vtable slot 1) | `+0x3756770` | `48 8B 41 08 C5 F8 57 C0 ...` | List menu rows |
 | Take / let go of a lock `fn(lock)` | `+0x4B40`, `+0x4D9DAB0` | (as `romevi_game::lock`) | All of them |
+| A blip by its handle `fn(handle) -> blip` | `+0x15446D0` | `56 48 83 EC 20 89 CE E8` | Blips' labels |
+| A text from words `fn(out, const char*, keep) -> text` | `+0x375E010` | `41 56 56 57 53 48 83 EC 28 48 89 D6 48 89 CF 31 C9 BA FF FF` | Blips' labels |
+| A blip's name setter `fn(blip, const text*)` | `+0xC1B770` | `56 57 53 48 83 EC 20 8A 81 4B 01 00 00 48 89 D7 48 89 CE` | Blips' labels |
+| A text freed `fn(text*)` | `+0xC1B950` | `56 48 83 EC 20 31 D2 48 89 CE E8` | Blips' labels |
+
+The four blip label functions are `romevi_game::blip` (ROME VI's own research, not the ported
+UI code), with their own image file check (`ROMEVI_GAME_IMAGE=<image> cargo test -p romevi-game
+blip::`); a blip's name is a text `{char* words, u32 hash}` the blip copies, built and freed as
+`_BLIP_SET_TEXT`'s worker does (`docs/design/NATIVES-TRACED.md`).
 
 Message record layout (as SixM): category `+0x34`, buttons `+0x38`, two sounds `+0x3C`/`+0x40`,
 type `+0x48`, seconds (f32) `+0x4C`; the words at a per-kind field (banner title `+0xD0`, big

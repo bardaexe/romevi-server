@@ -147,3 +147,59 @@ fn a_player_inside_a_marker_is_heard_and_a_stopped_resource_s_marks_go() {
         "{given:?}"
     );
 }
+
+#[test]
+fn a_blip_s_label_and_colour_are_kept_changed_and_checked() {
+    let fixture = Fixture::new();
+    let (mut host, packets) = map(
+        &fixture,
+        "local bank = Blip.Create(Vector3(5.0, 6.0, 7.0), { label = 'Bank', colour = 'white' }) \
+         seen('made', bank:GetLabel(), bank:GetColour()) \
+         Command.Register('rob', function() \
+             seen('robbed', bank:SetColour('red'), bank:GetColour(), bank:SetLabel(nil), bank:GetLabel() == nil) \
+         end) \
+         Command.Register('wrong', function() \
+             seen('wrong', pcall(bank.SetColour, bank, 'pink'), pcall(bank.SetLabel, bank, ''), \
+                 pcall(Blip.Create, Vector3(0.0, 0.0, 0.0), { colour = 'teal' })) \
+         end)",
+    );
+    assert_eq!(
+        seen_named(&mut host),
+        [("made".to_owned(), vec![json!("Bank"), json!("white")])]
+    );
+    let given = orders(&mut host, &packets);
+    let Some(Order::BlipPut(put)) = given.iter().find(|o| matches!(o, Order::BlipPut(_))) else {
+        panic!("no blip was given: {given:?}");
+    };
+    assert_eq!(put.blips[0].label.as_deref(), Some("Bank"));
+    assert_eq!(
+        put.blips[0].colour,
+        Some(romevi_natives::joaat("color_white"))
+    );
+    run(&mut host, "rob");
+    assert_eq!(
+        seen_named(&mut host),
+        [(
+            "robbed".to_owned(),
+            vec![json!(true), json!("red"), json!(true), json!(true)]
+        )]
+    );
+    let given = orders(&mut host, &packets);
+    assert!(
+        given.iter().any(|o| matches!(o, Order::BlipPut(put)
+            if put.blips[0].colour == Some(romevi_natives::joaat("color_red"))
+                && put.blips[0].label.is_none())),
+        "{given:?}"
+    );
+    run(&mut host, "wrong");
+    let wrong = seen_named(&mut host);
+    assert_eq!(wrong[0].0, "wrong");
+    // Each of the three raised: pcall's first result is false.
+    let failed: Vec<&serde_json::Value> = wrong[0]
+        .1
+        .iter()
+        .filter(|value| **value == json!(false))
+        .collect();
+    assert_eq!(failed.len(), 3, "{wrong:?}");
+    host.stop_all();
+}

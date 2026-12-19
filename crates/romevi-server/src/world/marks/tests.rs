@@ -69,6 +69,8 @@ fn blip_at(position: [f32; 3]) -> NewBlip {
         scale: 1.0,
         radius: None,
         flashing: false,
+        label: None,
+        colour: None,
         audience: Audience::Everyone,
         bucket: None,
     }
@@ -545,4 +547,53 @@ fn many_marks_are_sent_in_packets_that_fit() {
             .encode()
             .unwrap();
     }
+}
+
+#[test]
+fn a_blip_s_label_and_colour_reach_the_games_and_a_change_is_put_again() {
+    let (mut world, mut marks, now) = (World::default(), Marks::default(), Instant::now());
+    let one = world.join(1, SHOP);
+    marks.ready(&world, one);
+    let named = NewBlip {
+        label: Some("Safe zone: South side".into()),
+        colour: Some(YELLOW),
+        ..blip_at(SHOP)
+    };
+    let zone = marks.add_blip(&world, "zones", named, now).unwrap();
+    let given = marks.take_sends();
+    let [(_, Order::BlipPut(put))] = given.as_slice() else {
+        panic!("one put: {given:?}");
+    };
+    assert_eq!(put.blips[0].label.as_deref(), Some("Safe zone: South side"));
+    assert_eq!(put.blips[0].colour, Some(YELLOW));
+    // A change of either is put again; none takes it back.
+    for change in [
+        BlipChange::Label(Some("Bank".into())),
+        BlipChange::Colour(None),
+        BlipChange::Label(None),
+    ] {
+        marks.set_blip(&world, "zones", zone, change, now).unwrap();
+        assert_eq!(sent(&mut marks), [format!("put 1: {zone}")]);
+    }
+    let blip = marks.blip(zone).unwrap();
+    assert_eq!((blip.label.clone(), blip.colour), (None, None));
+    // A label that is empty, too long or has a control character is refused.
+    for bad in ["", &"x".repeat(marks::MAX_LABEL + 1), "two\nlines"] {
+        let change = BlipChange::Label(Some(bad.to_owned()));
+        assert_eq!(
+            marks.set_blip(&world, "zones", zone, change, now),
+            Err(Problem::State)
+        );
+        let new = NewBlip {
+            label: Some(bad.to_owned()),
+            ..blip_at(SHOP)
+        };
+        assert_eq!(
+            marks.add_blip(&world, "zones", new, now),
+            Err(Problem::State)
+        );
+    }
+    let longest = "x".repeat(marks::MAX_LABEL);
+    let change = BlipChange::Label(Some(longest));
+    assert_eq!(marks.set_blip(&world, "zones", zone, change, now), Ok(()));
 }
