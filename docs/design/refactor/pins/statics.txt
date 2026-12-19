@@ -38,6 +38,7 @@ romevi-client: static INBOX: Mutex<Inbox> = Mutex::new(Inbox { become_look: None
 romevi-client: static INCOMING: Mutex<Vec<Arrived>> = Mutex::new(Vec::new())
 romevi-client: static INPUT: Mutex<Option<Input>> = Mutex::new(None)
 romevi-client: static INTERIORS: Mutex<Option<Interiors>> = Mutex::new(None)
+romevi-client: static KEPT: Mutex<Option<keep::Attachments>> = Mutex::new(None)
 romevi-client: static KINDS: Mutex<Option<HashMap<u64, Kind>>> = Mutex::new(None)
 romevi-client: static KNOWN: OnceLock<(bool, bool)> = OnceLock::new()
 romevi-client: static LAST: Mutex<Option<(Instant, Value)>> = Mutex::new(None)

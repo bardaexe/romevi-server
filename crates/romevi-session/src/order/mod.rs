@@ -23,7 +23,7 @@ pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
     FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
     Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned, StreetAnswer,
-    Streets, Teleport, VehicleLooks,
+    Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -117,4 +117,7 @@ pub enum Order {
     /// Which other players this game's player passes through (protocol 21): when the player is
     /// spawned and when it changes.
     PassThrough(PassThrough),
+    /// The attachments on players' weapons (protocol 21): all of them when the push stream
+    /// opens, one player's when they change or the player leaves.
+    WeaponAttachments(WeaponAttachments),
 }

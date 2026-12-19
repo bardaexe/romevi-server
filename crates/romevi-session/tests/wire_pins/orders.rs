@@ -238,6 +238,12 @@ pub(crate) fn orders() -> Vec<Order> {
             everyone: false,
             players: vec![2, 5],
         }),
+        Order::WeaponAttachments(order::WeaponAttachments {
+            players: vec![
+                (3, 0x5DD5_E66D, vec![0x0000_0101, 0x0000_0202]),
+                (4, 0x5DD5_E66D, vec![]),
+            ],
+        }),
     ]
 }
 

@@ -24,6 +24,7 @@
 ---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
+---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).
 
 ---How `ped:PlayAnimation` plays a clip.
@@ -6304,22 +6305,33 @@ function Player_methods:SetArmour(armour) end
 ---Puts this weapon in their hands: one weapon, as a ped has.
 ---
 ---The server keeps it and their game is ordered to give it and put it in hand, at once and again
----after each spawn their game confirms. Another call replaces it.
+---after each spawn their game confirms. Another call replaces it, and its attachments with it.
 ---
----**Give every player who spawns a pistol**
+---`options.attachments` puts the game's weapon attachments on it: parts (`weaponmod_`), decorations
+---(`weapondeco_`: tints, finishes, skins) and kits (`weaponkit_`), names or 32-bit hashes as the
+---docs' catalog lists them. The server keeps them with the weapon and every game puts them on: the
+---player's own and their stand-in in every other game, again after each spawn and whenever a game
+---finds one missing. The server does not check that an attachment fits the weapon; the game skips
+---one that does not (and the player's game logs it). Raises when the list has more than 40, a 0 or
+---one twice.
+---
+---**Give every player who spawns a pistol with a suppressor**
 ---```lua
 ---Player.OnSpawned(function(player)
----    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', {
+---        attachments = { 'weaponmod_pistol_service_muzzle_suppressor_01' },
+---    })
 ---end)
 ---```
 ---@param weapon string|integer|Weapon A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values.
+---@param options? table `attachments`: a list of up to 40 attachment names or hashes; none when left out.
 ---@return boolean
 ---@return reason?
-function Player_methods:GiveWeapon(weapon) end
+function Player_methods:GiveWeapon(weapon, options) end
 
 ---Takes the weapon the server gave.
 ---
----The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory.
+---The server no longer gives it at a spawn, and its attachments go with it: every game takes them off. In this version of the game, a weapon already given stays in their inventory.
 ---
 ---**Take the weapon the server gave the player**
 ---```lua
@@ -6330,6 +6342,37 @@ function Player_methods:GiveWeapon(weapon) end
 ---```
 ---@return boolean # False once they left.
 function Player_methods:RemoveWeapon() end
+
+---Replaces the attachments on the weapon the server gave.
+---
+---The server keeps the new list with the weapon and every game puts it on (the player's own and
+---their stand-in elsewhere); what the old list had and the new one has not, each game takes off. An
+---empty list takes them all off. Raises when the list has more than 40, a 0 or one twice.
+---
+---**Take every attachment off the player's weapon**
+---```lua
+---Command.Register('strip', function(player)
+---    if not player then return end
+---    local ok, why = player:SetWeaponAttachments({})
+---    if not ok then print('not stripped:', why) end
+---end)
+---```
+---@param attachments table Up to 40 attachment names (`weaponmod_`, `weapondeco_`, `weaponkit_`) or 32-bit hashes.
+---@return boolean
+---@return reason?
+function Player_methods:SetWeaponAttachments(attachments) end
+
+---The attachments on the weapon the server gave.
+---
+---**Print how many attachments the player's weapon has**
+---```lua
+---Command.Register('fitted', function(player)
+---    if not player then return end
+---    print(player.Name, 'has', #player:GetWeaponAttachments(), 'attachments')
+---end)
+---```
+---@return integer[] # Their 32-bit hashes, in the order given; empty when none (or no weapon).
+function Player_methods:GetWeaponAttachments() end
 
 ---The weapon the server gave.
 ---

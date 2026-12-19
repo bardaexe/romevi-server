@@ -116,6 +116,9 @@ end)
 - `clip`, `fireRate` and `recoil` are refused for now: this version of the game has no verified way
   to apply them.
 - Definitions and who holds them go when the resource stops.
+- A defined weapon takes attachments as the game's weapon it is based on does
+  ([weapon attachments](players.md#weapon-attachments)). They change how it looks; its damage and
+  range stay the definition's.
 
 ## Damage and deaths
 

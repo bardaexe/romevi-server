@@ -754,8 +754,10 @@ A player connected to the server. Server scripts only.
 | `player:IsDead()` | `boolean` | Whether they are dead; false before their game reported. |
 | `player:GetArmour()` | `number` | Their armour. **New.** |
 | `player:SetArmour(armour)` | `boolean, reason?` | Sets it, 0 to 100. The server keeps it and their game applies it. **New.** |
-| `player:GiveWeapon(weapon)` | `boolean, reason?` | Puts this weapon in their hands: one weapon, as a ped has. **New.** |
-| `player:RemoveWeapon()` | `boolean` | Takes the weapon the server gave. **New.** |
+| `player:GiveWeapon(weapon, options?)` | `boolean, reason?` | Puts this weapon in their hands: one weapon, as a ped has. `options.attachments`: the attachments on it, by name or hash. **New.** |
+| `player:RemoveWeapon()` | `boolean` | Takes the weapon the server gave, and its attachments. **New.** |
+| `player:SetWeaponAttachments(attachments)` | `boolean, reason?` | Replaces the attachments on the server's weapon; every game puts them on. `unarmed`. **New (protocol 21).** |
+| `player:GetWeaponAttachments()` | `integer[]` | Their hashes, in the order given. **New (protocol 21).** |
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
 | `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces, in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
 | `player:GetSkin()` | `Skin?` | The skin they have, or nil for the story character. **New.** |
@@ -2246,7 +2248,9 @@ state, team and kit:
 - A player's kit is the server's: one weapon (`GiveWeapon` replaces it) and armour 0 to 100, as a
   whole number. Both are ordered to the game at once and again at every spawn it confirms. A
   death takes the armour (0 until set again); the weapon stays until `RemoveWeapon` or the
-  player leaves. `RemoveWeapon` only makes the server forget it: this build of the game has no
+  player leaves. The weapon's attachments (at most 40, each once) are kept with it and sent to
+  every game (`weaponAttachments`), which puts them on that player's weapon in hand and back
+  whenever one is missing. `RemoveWeapon` only makes the server forget it: this build of the game has no
   way to take one weapon, as for peds.
 - `player:SetHealth` answers `'not-spawned'` before the game confirmed a spawn, `'dead'` for a
   dead player and `'gone'` when the server's world does not know the player.
@@ -2792,6 +2796,8 @@ this section, the reference entry of the thing, and section 3.
    - Object models: `'prop_am_barrier_rope_01c'`, `'prop_am_gate_compound_02b_l'` (a gate, for
      doors), `'prop_am_com_bag_firstaid_01a'` (for pickups).
    - Weapon: `'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'`.
+   - Weapon attachment: `'weaponmod_pistol_service_muzzle_suppressor_01'` (a suppressor that
+     weapon takes).
    - Weather: `'CLEAR'`.
    - Positions: `Vector3(-990.0, -2700.0, 20.0)` and points within 30 m of it.
    - Keys: `'E'`, `'F5'`.

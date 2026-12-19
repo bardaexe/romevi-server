@@ -82,9 +82,11 @@ pub const INTERIOR_SET: &str = "interiorSet";
 pub const STATION: &str = "station";
 /// [`Order::PassThrough`]'s name.
 pub const PASS_THROUGH: &str = "passThrough";
+/// [`Order::WeaponAttachments`]'s name.
+pub const WEAPON_ATTACHMENTS: &str = "weaponAttachments";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 38] = [
+pub const NAMES: [&str; 39] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -123,6 +125,7 @@ pub const NAMES: [&str; 38] = [
     INTERIOR_SET,
     STATION,
     PASS_THROUGH,
+    WEAPON_ATTACHMENTS,
 ];
 
 impl Order {
@@ -167,6 +170,7 @@ impl Order {
             Self::InteriorSet(_) => INTERIOR_SET,
             Self::Station(_) => STATION,
             Self::PassThrough(_) => PASS_THROUGH,
+            Self::WeaponAttachments(_) => WEAPON_ATTACHMENTS,
         }
     }
 }

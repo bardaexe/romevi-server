@@ -332,10 +332,31 @@ end)
 '''
 
 [["ref:method/Player:GiveWeapon"]]
-title = "Give every player who spawns a pistol"
+title = "Give every player who spawns a pistol with a suppressor"
 lua = '''
 Player.OnSpawned(function(player)
-    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', {
+        attachments = { 'weaponmod_pistol_service_muzzle_suppressor_01' },
+    })
+end)
+'''
+
+[["ref:method/Player:SetWeaponAttachments"]]
+title = "Take every attachment off the player's weapon"
+lua = '''
+Command.Register('strip', function(player)
+    if not player then return end
+    local ok, why = player:SetWeaponAttachments({})
+    if not ok then print('not stripped:', why) end
+end)
+'''
+
+[["ref:method/Player:GetWeaponAttachments"]]
+title = "Print how many attachments the player's weapon has"
+lua = '''
+Command.Register('fitted', function(player)
+    if not player then return end
+    print(player.Name, 'has', #player:GetWeaponAttachments(), 'attachments')
 end)
 '''
 

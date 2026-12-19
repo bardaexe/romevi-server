@@ -317,3 +317,11 @@ pub struct PassThrough {
     #[serde(default)]
     pub players: Vec<u64>,
 }
+
+/// The attachments on these players' weapons: `(player, weapon, attachments)`, each list checked
+/// by [`crate::weapon_attachments::check`]. An empty list: that player's weapon has none of a
+/// resource's any more (they were taken off, the weapon was taken, or the player left).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeaponAttachments {
+    pub players: Vec<(u64, u32, Vec<u32>)>,
+}

@@ -14,6 +14,7 @@ use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
 
 pub(crate) mod animations;
+pub(crate) mod attachments;
 pub(crate) mod body_poses;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
@@ -36,8 +37,9 @@ pub(crate) use spawn::environment;
 
 /// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
 /// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
-/// the other players the player passes through (`others::pass_through::tick`) and the looks
-/// resources gave shared vehicles (`vehicles::look::tick`).
+/// the other players the player passes through (`others::pass_through::tick`), the looks
+/// resources gave shared vehicles (`vehicles::look::tick`) and the attachments on players'
+/// weapons ([`attachments::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -55,6 +57,7 @@ pub(crate) unsafe fn tick(
     marks::tick(&game, view.me, in_world, reading.map(|r| r.position));
     others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
     vehicles::look::tick(&game, in_world);
+    attachments::tick(&game, view.me, in_world);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -75,6 +78,7 @@ pub(crate) fn orders(received: &[Order]) {
     phone::orders(received);
     animations::orders(received);
     interiors::orders(received);
+    attachments::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -125,6 +129,7 @@ pub(crate) fn clear() {
     animations::clear();
     interiors::clear();
     body_poses::clear();
+    attachments::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

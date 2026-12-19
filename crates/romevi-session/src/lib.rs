@@ -183,6 +183,9 @@ pub mod state;
 /// It also adds a blip's label and colour ([`order::marks::Blip`]'s `label`, `colour`), and
 /// the order `passThrough` ([`order::PassThrough`]): which other players a game's player passes
 /// through, as resources set it.
+/// It also adds weapon attachments ([`weapon_attachments`]): the order `weaponAttachments` tells every
+/// game the attachments a resource put on a player's weapon, and each game puts them on that
+/// player's weapon object.
 /// Only a game and a server that are both 21 talk.
 pub const VERSION: &str = "21";
 pub mod datagram;
@@ -197,6 +200,7 @@ pub mod vehicle_look;
 pub use vehicle_look::VehicleLook;
 pub mod nui;
 pub mod order;
+pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;
 pub mod phone;

@@ -267,17 +267,45 @@ name = "GiveWeapon"
 summary = "Puts this weapon in their hands: one weapon, as a ped has."
 description = """
 The server keeps it and their game is ordered to give it and put it in hand, at once and again
-after each spawn their game confirms. Another call replaces it.
+after each spawn their game confirms. Another call replaces it, and its attachments with it.
+
+`options.attachments` puts the game's weapon attachments on it: parts (`weaponmod_`), decorations
+(`weapondeco_`: tints, finishes, skins) and kits (`weaponkit_`), names or 32-bit hashes as the
+docs' catalog lists them. The server keeps them with the weapon and every game puts them on: the
+player's own and their stand-in in every other game, again after each spawn and whenever a game
+finds one missing. The server does not check that an attachment fits the weapon; the game skips
+one that does not (and the player's game logs it). Raises when the list has more than 40, a 0 or
+one twice.
 """
-params = [{ name = "weapon", type = "string|integer|Weapon", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values." }]
+params = [
+    { name = "weapon", type = "string|integer|Weapon", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values." },
+    { name = "options", type = "table", optional = true, doc = "`attachments`: a list of up to 40 attachment names or hashes; none when left out." },
+]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead"]
 
 [[class.method]]
 name = "RemoveWeapon"
 summary = "Takes the weapon the server gave."
-description = "The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory."
+description = "The server no longer gives it at a spawn, and its attachments go with it: every game takes them off. In this version of the game, a weapon already given stays in their inventory."
 returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "SetWeaponAttachments"
+summary = "Replaces the attachments on the weapon the server gave."
+description = """
+The server keeps the new list with the weapon and every game puts it on (the player's own and
+their stand-in elsewhere); what the old list had and the new one has not, each game takes off. An
+empty list takes them all off. Raises when the list has more than 40, a 0 or one twice.
+"""
+params = [{ name = "attachments", type = "table", doc = "Up to 40 attachment names (`weaponmod_`, `weapondeco_`, `weaponkit_`) or 32-bit hashes." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unarmed"]
+
+[[class.method]]
+name = "GetWeaponAttachments"
+summary = "The attachments on the weapon the server gave."
+returns = [{ type = "integer[]", doc = "Their 32-bit hashes, in the order given; empty when none (or no weapon)." }]
 
 [[class.method]]
 name = "GetWeapon"

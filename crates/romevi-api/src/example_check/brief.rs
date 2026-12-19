@@ -14,7 +14,11 @@ pub(super) const MODELS: [&str; 6] = [
     "prop_am_gate_compound_02b_l",
     "prop_am_com_bag_firstaid_01a",
 ];
-pub(super) const WEAPONS: [&str; 1] = ["WEAPONSPEC_PISTOL_SERVICE_DEFAULT"];
+/// The weapon, and a part it takes (the catalog's weapon attachments list it for that spec).
+pub(super) const WEAPONS: [&str; 2] = [
+    "WEAPONSPEC_PISTOL_SERVICE_DEFAULT",
+    "weaponmod_pistol_service_muzzle_suppressor_01",
+];
 pub(super) const WEATHERS: [&str; 1] = ["CLEAR"];
 pub(super) const KEYS: [&str; 2] = ["E", "F5"];
 pub(super) const DICTIONARIES: [&str; 1] = ["your@dictionary"];
