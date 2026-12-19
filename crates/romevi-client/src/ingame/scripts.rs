@@ -36,6 +36,8 @@ thread_local! {
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub unsafe fn tick(image: &Image) {
     let mut frame = crate::ingame::mailbox::frame();
+    // SAFETY: the caller's promise for the thread and scope.
+    unsafe { take_back_fades(image, &frame) };
     // The API objects a run is given are this game's handles for them.
     for packet in &mut frame.packets {
         if let romevi_session::packet::ToClient::Run { args, .. } = packet {
@@ -53,6 +55,46 @@ pub unsafe fn tick(image: &Image) {
         tracing::warn!("in-game function: {error}");
     }
     crate::ingame::mailbox::said(turn.packets, turn.pages);
+}
+
+/// How long the screen takes to come back from a fade a stopped resource left, in
+/// milliseconds: quick, but not a flash.
+const FADE_BACK_MS: u32 = 500;
+
+/// The screen fades a resource that stopped (`fn.forget`) left asked for, or every resource's
+/// when the session was taken back, revoked (`crate::game::natives::fades`).
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn take_back_fades(image: &Image, frame: &crate::ingame::mailbox::Frame) {
+    let mut left = Vec::new();
+    if frame.reset {
+        left.extend(crate::game::natives::fades::taken_back(None));
+    }
+    for packet in &frame.packets {
+        if let romevi_session::packet::ToClient::Forget { resource } = packet {
+            left.extend(crate::game::natives::fades::taken_back(Some(resource)));
+        }
+    }
+    for (owner, kind) in left {
+        let args = [
+            serde_json::json!(owner),
+            serde_json::json!(FADE_BACK_MS),
+            serde_json::json!(kind),
+        ];
+        // SAFETY: the caller's promise for the thread and scope.
+        let outcome = unsafe {
+            crate::game::natives::run(
+                image,
+                crate::game::native!("_REVOKE_SCREEN_FADE_OUT"),
+                &args,
+            )
+        };
+        match outcome {
+            Ok(_) => tracing::info!("in-game function: a screen fade left asked for taken back"),
+            Err(why) => tracing::warn!("in-game function: a fade could not be taken back: {why}"),
+        }
+    }
 }
 
 /// One frame of `functions`, whichever thread calls: the runtime starts over first when the

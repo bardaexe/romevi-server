@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Running the game's natives: one call through the game's native lock ([`execute`], [`run`]),
-//! the memory its pointers use, a native that faulted ([`faulted`], [`native_fault`]), and the
-//! natives the framework names itself, each found once ([`native!`], [`NamedNative`]).
+//! the memory its pointers use, a native that faulted ([`faulted`], [`native_fault`]), the
+//! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), and the
+//! screen fades resources left asked for ([`fades`]).
 
 mod execute;
+pub(crate) mod fades;
 mod fault;
 mod memory;
 mod named;

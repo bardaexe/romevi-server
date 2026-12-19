@@ -238,20 +238,16 @@ end)
 title = "Move the player while their screen is black"
 lua = '''
 local fadeAround = InGameFunction(function()
-    local FADE_KIND = 21
+    local FADE_KIND, moved = 21, false
     Native.Cam._INITIATE_SCREEN_FADE_OUT('move', 500, 0, 0, 0, false, 0, FADE_KIND)
     while not Native.Cam.IS_SCREEN_FADED_OUT() do Thread.Wait(0) end
-    local moved = false
     Server.OnMessage(function() moved = true end)
     Server.Report('dark')
     while not moved do Thread.Wait(0) end
-    -- A moment for the new place to load, then the picture comes back.
-    Thread.Wait(1000)
-    Native.Cam._REVOKE_SCREEN_FADE_OUT('move', 500, FADE_KIND)
+    Native.Cam._REVOKE_SCREEN_FADE_OUT('move', 2000, FADE_KIND) -- slowly, as the place loads
 end)
 
 Command.Register('garage', function(player)
-    if not player then return end
     local task = fadeAround:Run(player)
     task:OnReport(function()
         player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
