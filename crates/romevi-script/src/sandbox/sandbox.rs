@@ -66,6 +66,8 @@ pub struct Sandbox {
     budget: Arc<AtomicUsize>,
     /// Set in a player's game only ([`Sandbox::for_game`]): the state ran out of memory.
     exhausted: Option<Arc<AtomicBool>>,
+    /// How long its threads have run in all.
+    busy: Arc<super::busy::Busy>,
 }
 
 impl Sandbox {
@@ -136,6 +138,7 @@ impl Sandbox {
             lua,
             budget,
             exhausted: None,
+            busy: Arc::default(),
         })
     }
     /// The sandbox for a server's code in a player's game. Servers are not trusted there:
@@ -200,7 +203,7 @@ impl Sandbox {
         args: mlua::MultiValue,
     ) -> mlua::Result<mlua::MultiValue> {
         self.budget.store(INSTRUCTIONS, Ordering::Relaxed);
-        let result = thread.resume::<mlua::MultiValue>(args);
+        let result = self.busy.time(|| thread.resume::<mlua::MultiValue>(args));
         // Whatever the thread made of it (it may have caught the error), a spent budget ends it.
         if self.budget.load(Ordering::Relaxed) < STEP {
             return Err(mlua::Error::runtime(LIMIT));
@@ -215,6 +218,11 @@ impl Sandbox {
             ));
         }
         result
+    }
+
+    /// How long this sandbox's threads have run since it was made.
+    pub fn busy(&self) -> std::time::Duration {
+        self.busy.total()
     }
 
     /// Run `bytes` (Lua source; bytecode is refused) to the end as a new thread.
