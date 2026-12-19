@@ -1,0 +1,33 @@
+# Examples of the entries waypoint.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script, written as the examples brief says (section 10 of the
+# scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:method/Player:SetWaypoint"]]
+title = "Route a player to the garage with a command"
+lua = '''
+local GARAGE = Vector3(-1000.0, -2710.0, 20.0)
+
+Command.Register('garage', function(player)
+    if not player then return end
+    player:SetWaypoint(GARAGE)
+    player:Notify('The route to the garage is on your map.')
+end)
+'''
+
+[["ref:method/Player:ClearWaypoint"]]
+title = "Clear the route once the player arrives"
+lua = '''
+local GARAGE = Vector3(-1000.0, -2710.0, 20.0)
+local ARRIVED_METRES = 10.0
+
+Command.Register('arrived', function(player)
+    if not player then return end
+    if player:GetPosition():Distance(GARAGE) <= ARRIVED_METRES then
+        player:ClearWaypoint()
+    end
+end)
+'''

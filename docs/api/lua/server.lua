@@ -6853,6 +6853,44 @@ function Player_methods:SetObjective(text) end
 ---@return Promise # Resolves with a `Profile`.
 function Player_methods:GetProfile(fields) end
 
+---Sets the player's map waypoint, so their game draws its GPS route there.
+---
+---It is the waypoint a click on the pause map sets: its blip, and the route to it on the map and
+---the minimap. A new one takes the place of the old, and the player can still move or clear it
+---themselves. The position is checked before anything is sent: three numbers on the map, within
+---30,000 m of its centre. The call is sent and goes on, like `player.Native`; a player whose game
+---is still getting ready gets it as soon as it is. The game's function behind it has not been
+---checked in the game yet.
+---
+---**Route a player to the garage with a command**
+---```lua
+---local GARAGE = Vector3(-1000.0, -2710.0, 20.0)
+---
+---Command.Register('garage', function(player)
+---    if not player then return end
+---    player:SetWaypoint(GARAGE)
+---    player:Notify('The route to the garage is on your map.')
+---end)
+---```
+---@param position Vector3 Where the waypoint goes: a `Vector3`, or `{ x, y, z }`.
+function Player_methods:SetWaypoint(position) end
+
+---Takes the player's map waypoint away, and the GPS route to it.
+---
+---**Clear the route once the player arrives**
+---```lua
+---local GARAGE = Vector3(-1000.0, -2710.0, 20.0)
+---local ARRIVED_METRES = 10.0
+---
+---Command.Register('arrived', function(player)
+---    if not player then return end
+---    if player:GetPosition():Distance(GARAGE) <= ARRIVED_METRES then
+---        player:ClearWaypoint()
+---    end
+---end)
+---```
+function Player_methods:ClearWaypoint() end
+
 ---A player connected to the server.
 ---@class romevi.class.Player
 Player = {}
