@@ -2759,7 +2759,7 @@ function Native_Cam.IS_INTERPOLATING_FROM_SCRIPT_CAMS() end
 ---@return boolean # BOOL
 function Native_Cam.IS_INTERPOLATING_TO_SCRIPT_CAMS() end
 
----IS_SCREEN_FADED_IN `0x0430B50DC8065BD9`. Name known: corroborated. [Reference](docs/natives/CAM.md)
+---IS_SCREEN_FADED_IN `0x0430B50DC8065BD9`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
 ---**Print whether the player's screen is fully faded in**
 ---```lua
@@ -2772,7 +2772,7 @@ function Native_Cam.IS_INTERPOLATING_TO_SCRIPT_CAMS() end
 ---@return boolean # BOOL
 function Native_Cam.IS_SCREEN_FADED_IN() end
 
----IS_SCREEN_FADED_OUT `0x20D007B80AB8D37F`. Name known: corroborated. [Reference](docs/natives/CAM.md)
+---IS_SCREEN_FADED_OUT `0x20D007B80AB8D37F`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
 ---**Print whether the player's screen is fully faded out**
 ---```lua
@@ -2785,7 +2785,7 @@ function Native_Cam.IS_SCREEN_FADED_IN() end
 ---@return boolean # BOOL
 function Native_Cam.IS_SCREEN_FADED_OUT() end
 
----IS_SCREEN_FADING_IN `0x005D10DBF313339C`. Name known: corroborated. [Reference](docs/natives/CAM.md)
+---IS_SCREEN_FADING_IN `0x005D10DBF313339C`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
 ---**Print whether the player's screen is fading in**
 ---```lua
@@ -2798,7 +2798,7 @@ function Native_Cam.IS_SCREEN_FADED_OUT() end
 ---@return boolean # BOOL
 function Native_Cam.IS_SCREEN_FADING_IN() end
 
----IS_SCREEN_FADING_OUT `0x184772FFFD0C6410`. Name known: corroborated. [Reference](docs/natives/CAM.md)
+---IS_SCREEN_FADING_OUT `0x184772FFFD0C6410`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
 ---**Print whether the player's screen is fading out**
 ---```lua
@@ -3129,16 +3129,34 @@ function Native_Cam._HAS_PENDING_DEEPLINK_FLAG(i0) end
 ---@return boolean # BOOL
 function Native_Cam._HAS_QUEUED_DEEPLINK() end
 
----_INITIATE_SCREEN_FADE_OUT `0xF9D89F596FC8A650`. Name known: vise:proposed. [Reference](docs/natives/CAM.md)
----@param i0 integer int
----@param i1 integer int
+---_INITIATE_SCREEN_FADE_OUT `0xF9D89F596FC8A650`. Name known: traced. [Reference](docs/natives/CAM.md)
+---
+---**Black out the player's screen for two seconds, then fade it back**
+---```lua
+---local blink = InGameFunction(function()
+---    -- The owner names this fade: the same name takes it back. The middle arguments and the
+---    -- last one (21) are what the game's own scripts pass.
+---    local FADE_KIND = 21
+---    Native.Cam._INITIATE_SCREEN_FADE_OUT('blink', 500, 0, 0, 0, false, 0, FADE_KIND)
+---    while not Native.Cam.IS_SCREEN_FADED_OUT() do Thread.Wait(0) end
+---    Thread.Wait(2000)
+---    Native.Cam._REVOKE_SCREEN_FADE_OUT('blink', 500, FADE_KIND)
+---end)
+---
+---Command.Register('blink', function(player)
+---    if not player then return end
+---    blink:Run(player)
+---end)
+---```
+---@param owner integer|string Hash
+---@param duration integer int
 ---@param i2 integer int
 ---@param i3 integer int
 ---@param i4 integer int
 ---@param b5 boolean BOOL
 ---@param i6 integer int
----@param i7 integer int
-function Native_Cam._INITIATE_SCREEN_FADE_OUT(i0, i1, i2, i3, i4, b5, i6, i7) end
+---@param kind integer int
+function Native_Cam._INITIATE_SCREEN_FADE_OUT(owner, duration, i2, i3, i4, b5, i6, kind) end
 
 ---_IS_AWAITING_DEEPLINK `0x3D5707022479A126`. Name known: vise:proposed. [Reference](docs/natives/CAM.md)
 ---@return boolean # BOOL
@@ -3228,11 +3246,32 @@ function Native_Cam._RESET_GAMEPLAY_CAM_PITCH() end
 ---_RESET_PED_WALLA_DENSITY `0x6A7450138E6A4C29`. Name known: vise:proposed. [Reference](docs/natives/CAM.md)
 function Native_Cam._RESET_PED_WALLA_DENSITY() end
 
----_REVOKE_SCREEN_FADE_OUT `0x4CEEDCC24AA10604`. Name known: vise:proposed. [Reference](docs/natives/CAM.md)
----@param i0 integer int
----@param i1 integer int
----@param i2 integer int
-function Native_Cam._REVOKE_SCREEN_FADE_OUT(i0, i1, i2) end
+---_REVOKE_SCREEN_FADE_OUT `0x4CEEDCC24AA10604`. Name known: traced. [Reference](docs/natives/CAM.md)
+---
+---**Move the player while their screen is black**
+---```lua
+---local fadeAround = InGameFunction(function()
+---    local FADE_KIND, moved = 21, false
+---    Native.Cam._INITIATE_SCREEN_FADE_OUT('move', 500, 0, 0, 0, false, 0, FADE_KIND)
+---    while not Native.Cam.IS_SCREEN_FADED_OUT() do Thread.Wait(0) end
+---    Server.OnMessage(function() moved = true end)
+---    Server.Report('dark')
+---    while not moved do Thread.Wait(0) end
+---    Native.Cam._REVOKE_SCREEN_FADE_OUT('move', 2000, FADE_KIND) -- slowly, as the place loads
+---end)
+---
+---Command.Register('garage', function(player)
+---    local task = fadeAround:Run(player)
+---    task:OnReport(function()
+---        player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+---        task:Send('moved')
+---    end)
+---end)
+---```
+---@param owner integer|string Hash
+---@param duration integer int
+---@param kind integer int
+function Native_Cam._REVOKE_SCREEN_FADE_OUT(owner, duration, kind) end
 
 ---_SET_ACTIVE_CONTENT_LOCATION `0x3348F633E2487727`. Name known: vise:proposed. [Reference](docs/natives/CAM.md)
 ---@param i0 integer int
@@ -3421,7 +3460,7 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field _HAS_DOOR_BEEN_REGISTERED fun(door: integer)
 ---@field _HAS_PENDING_DEEPLINK_FLAG fun(i0: integer)
 ---@field _HAS_QUEUED_DEEPLINK fun()
----@field _INITIATE_SCREEN_FADE_OUT fun(i0: integer, i1: integer, i2: integer, i3: integer, i4: integer, b5: boolean, i6: integer, i7: integer)
+---@field _INITIATE_SCREEN_FADE_OUT fun(owner: integer|string, duration: integer, i2: integer, i3: integer, i4: integer, b5: boolean, i6: integer, kind: integer)
 ---@field _IS_AWAITING_DEEPLINK fun()
 ---@field _IS_BARRED_DOOR fun(any0: number|boolean|romevi.native.Handle)
 ---@field _IS_BREACHABLE_DOOR fun(any0: number|boolean|romevi.native.Handle)
@@ -3442,7 +3481,7 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field _RESET_GAMEPLAY_CAM_HEADING_AND_PITCH fun()
 ---@field _RESET_GAMEPLAY_CAM_PITCH fun()
 ---@field _RESET_PED_WALLA_DENSITY fun()
----@field _REVOKE_SCREEN_FADE_OUT fun(i0: integer, i1: integer, i2: integer)
+---@field _REVOKE_SCREEN_FADE_OUT fun(owner: integer|string, duration: integer, kind: integer)
 ---@field _SET_ACTIVE_CONTENT_LOCATION fun(i0: integer, b1: boolean)
 ---@field _SET_AWAITING_DEEPLINK fun(b0: boolean)
 ---@field _SET_CAM_DOF_PARAMS fun(cam: integer, args: romevi.native.Out)
@@ -6307,7 +6346,7 @@ function Native_Entity.SET_ENTITY_MAX_SPEED(entity, speed) end
 ---@param toggle boolean BOOL
 function Native_Entity.SET_ENTITY_NOWEAPONDECALS(entity, toggle) end
 
----SET_ENTITY_NO_COLLISION_ENTITY `0x7DDC3C721FC840F9`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
+---SET_ENTITY_NO_COLLISION_ENTITY `0x7DDC3C721FC840F9`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---@param entity1 romevi.native.Entity Entity
 ---@param entity2 romevi.native.Entity Entity
 ---@param thisFrameOnly boolean BOOL
@@ -7308,9 +7347,9 @@ function Native_Entity._RELEASE_CARRIABLE_ENTITY(ref0, b1) end
 ---@param entity0 romevi.native.Entity Entity
 function Native_Entity._RELEASE_ENTITY_VISIBILITY_TRACKING(entity0) end
 
----_REMOVE_ALL_NO_COLLISION_ENTITIES `0xFB9CDD3093F62E7C`. Name known: vise:proposed. [Reference](docs/natives/ENTITY.md)
----@param entity0 romevi.native.Entity Entity
-function Native_Entity._REMOVE_ALL_NO_COLLISION_ENTITIES(entity0) end
+---_REMOVE_ALL_NO_COLLISION_ENTITIES `0xFB9CDD3093F62E7C`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---@param entity romevi.native.Entity Entity
+function Native_Entity._REMOVE_ALL_NO_COLLISION_ENTITIES(entity) end
 
 ---_REMOVE_ATTACHED_ENTITIES_OF_TYPE `0x6476C36EF626339C`. Name known: vise:proposed. [Reference](docs/natives/ENTITY.md)
 ---@param entity0 romevi.native.Entity Entity
@@ -8204,7 +8243,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity0, entity1) end
 ---@field _REGISTER_SCRIPT_ENTITY_EVENT_HANDLER fun(entity0: romevi.native.Entity, any1: number|boolean|romevi.native.Handle, i2: integer)
 ---@field _RELEASE_CARRIABLE_ENTITY fun(ref0: romevi.native.Out, b1: boolean)
 ---@field _RELEASE_ENTITY_VISIBILITY_TRACKING fun(entity0: romevi.native.Entity)
----@field _REMOVE_ALL_NO_COLLISION_ENTITIES fun(entity0: romevi.native.Entity)
+---@field _REMOVE_ALL_NO_COLLISION_ENTITIES fun(entity: romevi.native.Entity)
 ---@field _REMOVE_ATTACHED_ENTITIES_OF_TYPE fun(entity0: romevi.native.Entity, i1: integer, b2: boolean, i3: integer)
 ---@field _REMOVE_ENTITY_DAMAGE fun(entity0: romevi.native.Entity)
 ---@field _REMOVE_ENTITY_FOOTPATH_TRAIL fun(entity0: romevi.native.Entity)
@@ -14656,12 +14695,12 @@ function Native_Map._BLIP_ADD_STYLE(blip, styleHash) end
 ---@return integer # int
 function Native_Map._BLIP_CLONE(i0) end
 
----_BLIP_OVERRIDE_COLOUR `0xB8122E322D15FD34`. Name known: vise:proposed. [Reference](docs/natives/MAP.md)
----@param i0 integer int
----@param b1 boolean BOOL
----@param i2 integer int
+---_BLIP_OVERRIDE_COLOUR `0xB8122E322D15FD34`. Name known: traced. [Reference](docs/natives/MAP.md)
+---@param blip integer Blip
+---@param override boolean BOOL
+---@param colour integer|string Hash
 ---@return boolean # BOOL
-function Native_Map._BLIP_OVERRIDE_COLOUR(i0, b1, i2) end
+function Native_Map._BLIP_OVERRIDE_COLOUR(blip, override, colour) end
 
 ---_BLIP_OVERRIDE_FLASHING `0x432C7F795B63E048`. Name known: vise:proposed. [Reference](docs/natives/MAP.md)
 ---@param i0 integer int
@@ -14692,15 +14731,15 @@ function Native_Map._BLIP_SET_ATTACHED_ENTITY(i0, entity1, i2, i3, b4) end
 ---@return boolean # BOOL
 function Native_Map._BLIP_SET_STYLE(blip, styleHash) end
 
----_BLIP_SET_TEXT `0x6D506409F43F5177`. Name known: vise:proposed. [Reference](docs/natives/MAP.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
-function Native_Map._BLIP_SET_TEXT(i0, any1) end
+---_BLIP_SET_TEXT `0x6D506409F43F5177`. Name known: traced. [Reference](docs/natives/MAP.md)
+---@param blip integer Blip
+---@param text number|boolean|romevi.native.Handle Any
+function Native_Map._BLIP_SET_TEXT(blip, text) end
 
----_BLIP_SET_TEXT_BY_HASH `0xDDBB343E2839E45E`. Name known: vise:proposed. [Reference](docs/natives/MAP.md)
----@param i0 integer int
----@param i1 integer int
-function Native_Map._BLIP_SET_TEXT_BY_HASH(i0, i1) end
+---_BLIP_SET_TEXT_BY_HASH `0xDDBB343E2839E45E`. Name known: traced. [Reference](docs/natives/MAP.md)
+---@param blip integer Blip
+---@param label integer|string Hash
+function Native_Map._BLIP_SET_TEXT_BY_HASH(blip, label) end
 
 ---_CLEAR_ACTIVE_WAYPOINTS `0x70FC2BB90F213B00`. Name known: vise:proposed. [Reference](docs/natives/MAP.md)
 ---@param i0 integer int
@@ -14819,13 +14858,13 @@ function Native_Map._TRIGGER_SONAR_BLIP_ON_ENTITY(typeHash, entity, f2) end
 ---@field _BLIP_ADD_FOR_VOLUME fun(blipHash: integer|string, volume: integer, b2: boolean)
 ---@field _BLIP_ADD_STYLE fun(blip: integer, styleHash: integer|string)
 ---@field _BLIP_CLONE fun(i0: integer)
----@field _BLIP_OVERRIDE_COLOUR fun(i0: integer, b1: boolean, i2: integer)
+---@field _BLIP_OVERRIDE_COLOUR fun(blip: integer, override: boolean, colour: integer|string)
 ---@field _BLIP_OVERRIDE_FLASHING fun(i0: integer, b1: boolean, b2: boolean)
 ---@field _BLIP_OVERRIDE_POSITION fun(i0: integer, b1: boolean, vec2: Vector3)
 ---@field _BLIP_SET_ATTACHED_ENTITY fun(i0: integer, entity1: romevi.native.Entity, i2: integer, i3: integer, b4: boolean)
 ---@field _BLIP_SET_STYLE fun(blip: integer, styleHash: integer|string)
----@field _BLIP_SET_TEXT fun(i0: integer, any1: number|boolean|romevi.native.Handle)
----@field _BLIP_SET_TEXT_BY_HASH fun(i0: integer, i1: integer)
+---@field _BLIP_SET_TEXT fun(blip: integer, text: number|boolean|romevi.native.Handle)
+---@field _BLIP_SET_TEXT_BY_HASH fun(blip: integer, label: integer|string)
 ---@field _CLEAR_ACTIVE_WAYPOINTS fun(i0: integer)
 ---@field _CLEAR_BLIP fun(blip: integer)
 ---@field _CLEAR_PAUSEMAP_COORDS fun()

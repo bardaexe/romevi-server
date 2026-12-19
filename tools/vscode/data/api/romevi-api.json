@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "20",
+  "protocol": "21",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 587,
+    "members": 595,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -857,7 +857,7 @@
       "extends": null,
       "global": true,
       "summary": "A mark on the players' map and radar: at a place, over an area, or following a player or an entity.",
-      "description": "The server keeps every blip and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an\nentity is seen only in its target's bucket; it moves with its target in each game, and a game\nfar from the target is told where it is about once a second. It goes when what it follows\nleaves or is deleted.\n\nThe plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons\ninstead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and\non. The game's blips take one colour each: there is no colour of one's own. Nothing about a blip\ntravels from a game to the server.\n\nA blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It\ngoes when its resource stops. A server has at most 1,024 blips and a resource 256.",
+      "description": "The server keeps every blip and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an\nentity is seen only in its target's bucket; it moves with its target in each game, and a game\nfar from the target is told where it is about once a second. It goes when what it follows\nleaves or is deleted.\n\nThe plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons\ninstead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and\non. `label` names it on the map with words of your own, and `colour` draws it in one of the\ngame's own colours (`red`, `green`, `blue`, `yellow` or `white`, the words a marker takes).\nNothing about a blip travels from a game to the server.\n\nA blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It\ngoes when its resource stops. A server has at most 1,024 blips and a resource 256.",
       "call": null,
       "operators": [],
       "properties": [
@@ -1413,6 +1413,130 @@
             {
               "title": "Flash a blip for five seconds",
               "lua": "local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\nalarm:SetFlashing(true)\nThread.Wait(5000)\nalarm:SetFlashing(false)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetLabel",
+          "name": "GetLabel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its name on the map.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when it has none (the game names it), or when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a blip's name on the map",
+              "lua": "local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Bank' })\nprint('The blip reads', bank:GetLabel())\nbank:SetLabel(nil)\nprint('Now the game names it:', bank:GetLabel() == nil)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetLabel",
+          "name": "SetLabel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Names it on the map with words of your own, or takes the name away.",
+          "description": "Raises for a label that is empty, longer than 64 bytes or has a control character. A label taken\naway makes the blip again in each game, with the game's own name.",
+          "params": [
+            {
+              "name": "label",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 64 bytes. Nil: none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Name an area on the map, and rename it from a command",
+              "lua": "local zone = Blip.Create(Vector3(-1000.0, -2700.0, 20.0), { radius = 80, label = 'Safe zone: South side' })\n\nCommand.Register('zone-name', function(player, args)\n    zone:SetLabel(args[1])\nend, { params = { { name = 'name', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:GetColour",
+          "name": "GetColour",
+          "sides": [
+            "server"
+          ],
+          "summary": "The game's colour it is drawn in, by its word.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`red`, `green`, `blue`, `yellow` or `white`; nil for its own colour, or when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the colour a blip is drawn in",
+              "lua": "local zone = Blip.Create(Vector3(-1000.0, -2700.0, 20.0), { radius = 80, colour = 'green' })\nprint('The zone is', zone:GetColour())\nzone:SetColour(nil)\nprint('Now it has its own colour:', zone:GetColour() == nil)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetColour",
+          "name": "SetColour",
+          "sides": [
+            "server"
+          ],
+          "summary": "Draws it in one of the game's own colours, or in its own again.",
+          "description": "Raises for a word that is not one of the colours.",
+          "params": [
+            {
+              "name": "colour",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "`red`, `green`, `blue`, `yellow` or `white`. Nil: its own colour."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a bank's blip red and flashing while it is robbed",
+              "lua": "local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Bank', colour = 'white' })\n\nCommand.Register('rob', function()\n    bank:SetColour('red')\n    bank:SetFlashing(true)\nend)\n\nCommand.Register('reopen', function()\n    bank:SetColour('green')\n    bank:SetFlashing(false)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/blip.api.toml"
@@ -13852,6 +13976,145 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetCollidesWith",
+          "name": "SetCollidesWith",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes them and another player pass through each other, or collide again.",
+          "description": "Passing through holds both ways, on foot and in cars, in every game, and for players who see\nthem later. Each resource's call holds on its own: they collide again once every resource that\nmade them pass let go (`true`), stopped, or either player left. Damage is not touched: use\n`Fight` rules to stop them hurting each other.\n\nThe game keeps a short list of what one body passes through, so each game applies it to the\nnine nearest players it should pass through; further players collide until they come closer.\nRaises for the player themselves, or once the server holds 4096 pairs.",
+          "params": [
+            {
+              "name": "other",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other player."
+            },
+            {
+              "name": "collides",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "False: they pass through each other. True: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once either left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let two racers pass through each other until the race ends",
+              "lua": "Command.Register('race', function(player, args)\n    local rival = Player.Get(args[1])\n    if not rival then return end\n    player:SetCollidesWith(rival, false)\n    Timer.After(60000, function()\n        player:SetCollidesWith(rival, true)\n    end)\nend, { params = { { name = 'rival', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:HasCollisionWith",
+          "name": "HasCollisionWith",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they and another player collide.",
+          "description": "False while any resource makes them pass, by their pair or by `SetCollidesWithPlayers`.",
+          "params": [
+            {
+              "name": "other",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other player."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether they collide with another",
+              "lua": "Command.Register('solid', function(player, args)\n    local other = Player.Get(args[1])\n    if other then\n        print(player.Name, 'collides with', other.Name, player:HasCollisionWith(other))\n    end\nend, { params = { { name = 'player', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetCollidesWithPlayers",
+          "name": "SetCollidesWithPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes them pass through every other player, or collide again.",
+          "description": "As `SetCollidesWith` for every other player, including those who join later. It holds until\nthis resource lets go (`true`) or stops, or they leave.",
+          "params": [
+            {
+              "name": "collides",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "False: they pass through every player. True: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A safe zone where players pass through each other",
+              "lua": "local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)\n\nArea.OnEntered(function(area, player)\n    if area == zone then player:SetCollidesWithPlayers(false) end\nend)\n\nArea.OnLeft(function(area, player)\n    if area == zone then player:SetCollidesWithPlayers(true) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:HasCollisionWithPlayers",
+          "name": "HasCollisionWithPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they collide with other players.",
+          "description": "False while any resource makes them pass through every other player.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a player passes through others",
+              "lua": "Command.Register('ghost', function(player)\n    print(player.Name, player:HasCollisionWithPlayers() and 'collides' or 'passes through players')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetOnFire",
           "name": "SetOnFire",
           "sides": [
@@ -22215,6 +22478,18 @@
           "doc": "It goes off and on. False if left out."
         },
         {
+          "name": "label",
+          "type": "string",
+          "optional": true,
+          "doc": "Its name on the map: 1 to 64 bytes of your own words. The game's own name if left out."
+        },
+        {
+          "name": "colour",
+          "type": "string",
+          "optional": true,
+          "doc": "One of the game's colours: `red`, `green`, `blue`, `yellow` or `white`. Its own colour if left out."
+        },
+        {
           "name": "visibleTo",
           "type": "Player|Player[]",
           "optional": true,
@@ -28694,7 +28969,7 @@
     "count": 6829,
     "callable": 6815,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 820,
+    "fully_documented": 824,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -37825,7 +38100,7 @@
         "hash": "0x0430B50DC8065BD9",
         "params": [],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -37845,7 +38120,7 @@
         "hash": "0x20D007B80AB8D37F",
         "params": [],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -37865,7 +38140,7 @@
         "hash": "0x005D10DBF313339C",
         "params": [],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -37885,7 +38160,7 @@
         "hash": "0x184772FFFD0C6410",
         "params": [],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -39232,11 +39507,11 @@
         "hash": "0xF9D89F596FC8A650",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "owner",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "duration",
             "type": "int"
           },
           {
@@ -39260,17 +39535,22 @@
             "type": "int"
           },
           {
-            "name": "i7",
+            "name": "kind",
             "type": "int"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
         "docs_page": "docs/natives/CAM.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Black out the player's screen for two seconds, then fade it back",
+            "lua": "local blink = InGameFunction(function()\n    -- The owner names this fade: the same name takes it back. The middle arguments and the\n    -- last one (21) are what the game's own scripts pass.\n    local FADE_KIND = 21\n    Native.Cam._INITIATE_SCREEN_FADE_OUT('blink', 500, 0, 0, 0, false, 0, FADE_KIND)\n    while not Native.Cam.IS_SCREEN_FADED_OUT() do Thread.Wait(0) end\n    Thread.Wait(2000)\n    Native.Cam._REVOKE_SCREEN_FADE_OUT('blink', 500, FADE_KIND)\nend)\n\nCommand.Register('blink', function(player)\n    if not player then return end\n    blink:Run(player)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_IS_AWAITING_DEEPLINK",
@@ -39678,25 +39958,30 @@
         "hash": "0x4CEEDCC24AA10604",
         "params": [
           {
-            "name": "i0",
+            "name": "owner",
+            "type": "Hash"
+          },
+          {
+            "name": "duration",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "kind",
             "type": "int"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Move the player while their screen is black",
+            "lua": "local fadeAround = InGameFunction(function()\n    local FADE_KIND, moved = 21, false\n    Native.Cam._INITIATE_SCREEN_FADE_OUT('move', 500, 0, 0, 0, false, 0, FADE_KIND)\n    while not Native.Cam.IS_SCREEN_FADED_OUT() do Thread.Wait(0) end\n    Server.OnMessage(function() moved = true end)\n    Server.Report('dark')\n    while not moved do Thread.Wait(0) end\n    Native.Cam._REVOKE_SCREEN_FADE_OUT('move', 2000, FADE_KIND) -- slowly, as the place loads\nend)\n\nCommand.Register('garage', function(player)\n    local task = fadeAround:Run(player)\n    task:OnReport(function()\n        player:SetPosition(Vector3(-990.0, -2700.0, 20.0))\n        task:Send('moved')\n    end)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_SET_ACTIVE_CONTENT_LOCATION",
@@ -48515,7 +48800,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -52650,15 +52935,15 @@
         "hash": "0xFB9CDD3093F62E7C",
         "params": [
           {
-            "name": "entity0",
+            "name": "entity",
             "type": "Entity"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -76827,23 +77112,23 @@
         "hash": "0xB8122E322D15FD34",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "blip",
+            "type": "Blip"
           },
           {
-            "name": "b1",
+            "name": "override",
             "type": "BOOL"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "colour",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -76971,16 +77256,16 @@
         "hash": "0x6D506409F43F5177",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "blip",
+            "type": "Blip"
           },
           {
-            "name": "any1",
+            "name": "text",
             "type": "Any"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -76995,19 +77280,19 @@
         "hash": "0xDDBB343E2839E45E",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "blip",
+            "type": "Blip"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "label",
+            "type": "Hash"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
