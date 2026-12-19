@@ -35,7 +35,7 @@ endpoint_add_udp "127.0.0.1:46060"
 
 # --- Players ----------------------------------------------------------------------------
 
-# Player slots, 2 to 128. Your license's plan may allow fewer.
+# Player slots, 1 to 2048. Every server may use them all: the portal has no paid plans.
 sv_maxclients 8
 
 # Words no player's name may contain, besides the server's short default list.
