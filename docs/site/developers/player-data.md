@@ -1,6 +1,6 @@
 ---
 title: Player data
-description: Values the server keeps about each player and every resource shares. Setting and reading them, saving them across visits per portal account, and hearing every change.
+description: Values the server keeps about each player and every resource shares. Setting and reading them, saving them on this server across visits per portal account, and hearing every change.
 audience: developers
 order: 17
 section: The shared world
@@ -13,9 +13,9 @@ a job, a rank, a gang or a level. The server keeps them, not the player's game: 
 `job`, and every other resource reads the same `job` for that player at once, without events
 between them. Nothing of it reaches the player's game unless a resource sends it.
 
-A value can also be **saved**: the server keeps it for the player's portal account in its own
-database, and the player has it again when they next join, after restarts too. Whether a value is
-saved is decided each time it is set.
+A value can also be **saved**: the server keeps it in its own database under the player's portal
+account (another server has its own), and the player has it again when they next join, after
+restarts too. Whether a value is saved is decided each time it is set.
 
 ```lua
 Command.Register('hire', function(player)

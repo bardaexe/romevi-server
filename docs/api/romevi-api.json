@@ -12543,7 +12543,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Their portal account (`account:3f2a-77`): the same on every server and across name changes.",
+          "summary": "Their portal account (`account:3f2a-77`): the same id on every server and across name changes; what a server keeps under it is that server's own.",
           "description": "Save a player's data under it. Nil only for a player who joined without signing in, which a\nserver that requires the portal does not allow.",
           "since": null,
           "see": [],
@@ -12755,7 +12755,7 @@
           "sides": [
             "server"
           ],
-          "summary": "The cash and bank of a portal account, connected or not.",
+          "summary": "The cash and bank this server keeps for a portal account, connected or not.",
           "description": "For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same.",
           "params": [
             {
@@ -12790,7 +12790,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Sets the cash and bank of a portal account, connected or not.",
+          "summary": "Sets the cash and bank this server keeps for a portal account, connected or not.",
           "description": "Both at once, in one change. An account the server never saw is kept from now on with these balances. When its player is here, `Player.OnMoneyChanged` follows for each balance that changed, with cause `script`.",
           "params": [
             {
@@ -14011,7 +14011,7 @@
             "server"
           ],
           "summary": "The cash they carry, as the server keeps it.",
-          "description": "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.",
+          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.",
           "params": [],
           "returns": [
             {
@@ -14170,7 +14170,7 @@
             "server"
           ],
           "summary": "Their bank balance, as the server keeps it.",
-          "description": "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.",
+          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.",
           "params": [],
           "returns": [
             {
@@ -14601,7 +14601,7 @@
             "server"
           ],
           "summary": "Keeps a value on the player, by key, for every resource to read.",
-          "description": "Every resource of the server reads it with `player:GetData`, and `Player.OnDataChanged` tells\neach of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as\nJSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,\nand an API object, a function or a table that holds itself raises. Nil clears the key, as\n`player:ClearData(key)` does.\n\nWith `{ persist = true }` the entry is saved for their portal account in the server's world file\n(`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest\n`SetData` of a key decides: setting it again without `persist` keeps it for this visit only and\nforgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;\nsend a page what it needs with `Nui.Send`.\n\nA player has at most 256 keys. It raises when the server's database fails.",
+          "description": "Every resource of the server reads it with `player:GetData`, and `Player.OnDataChanged` tells\neach of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as\nJSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,\nand an API object, a function or a table that holds itself raises. Nil clears the key, as\n`player:ClearData(key)` does.\n\nWith `{ persist = true }` the entry is saved by this server, under their portal account, in its world file\n(`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest\n`SetData` of a key decides: setting it again without `persist` keeps it for this visit only and\nforgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;\nsend a page what it needs with `Nui.Send`.\n\nA player has at most 256 keys. It raises when the server's database fails.",
           "params": [
             {
               "name": "key",
@@ -22329,7 +22329,7 @@
           "name": "persisted",
           "type": "boolean",
           "optional": false,
-          "doc": "Whether the value now is saved for their account."
+          "doc": "Whether this server now keeps the value saved for their account."
         },
         {
           "name": "resource",
@@ -23402,7 +23402,7 @@
           "name": "persist",
           "type": "boolean",
           "optional": true,
-          "doc": "Save it for their portal account, to come back when they join again. False when left out."
+          "doc": "Save it on this server under their portal account, to come back when they join it again. False when left out."
         }
       ],
       "since": null,

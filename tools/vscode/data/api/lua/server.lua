@@ -87,7 +87,7 @@
 ---@field key string The key.
 ---@field value any The value now; nil when it was cleared.
 ---@field old any The value before; nil when there was none.
----@field persisted boolean Whether the value now is saved for their account.
+---@field persisted boolean Whether this server now keeps the value saved for their account.
 ---@field resource string The resource that changed it.
 
 ---One statement of `Database.Transaction`.
@@ -307,7 +307,7 @@
 
 ---What `player:SetData` takes about an entry.
 ---@class PlayerDataOptions
----@field persist? boolean Save it for their portal account, to come back when they join again. False when left out.
+---@field persist? boolean Save it on this server under their portal account, to come back when they join it again. False when left out.
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
@@ -5817,7 +5817,7 @@ function Pickup.OnRespawned(fn) end
 ---@class Player
 ---@field Id integer The server's id for this player.
 ---@field Name string Their name.
----@field Account string? Their portal account (`account:3f2a-77`): the same on every server and across name changes.
+---@field Account string? Their portal account (`account:3f2a-77`): the same id on every server and across name changes; what a server keeps under it is that server's own.
 ---@field Native romevi.native.Player The natives, run in this player's game: `player.Native.<Domain>.<NAME>(...)`.
 ---@field Phone PlayerPhone The player's phone: the apps, pictures and parts the server puts in it.
 local Player_methods = {}
@@ -6379,7 +6379,7 @@ function Player_methods:GetGameSystems() end
 
 ---The cash they carry, as the server keeps it.
 ---
----The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.
+---This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.
 ---
 ---**Print how much cash a player carries when they spawn**
 ---```lua
@@ -6447,7 +6447,7 @@ function Player_methods:RemoveCash(amount) end
 
 ---Their bank balance, as the server keeps it.
 ---
----The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.
+---This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.
 ---
 ---**Print a player's bank balance when they type a command**
 ---```lua
@@ -6661,7 +6661,7 @@ function Player_methods:SetSpawnHold(held) end
 ---and an API object, a function or a table that holds itself raises. Nil clears the key, as
 ---`player:ClearData(key)` does.
 ---
----With `{ persist = true }` the entry is saved for their portal account in the server's world file
+---With `{ persist = true }` the entry is saved by this server, under their portal account, in its world file
 ---(`db/world.sqlite`), and is there again when they next join, before `Player.OnJoining`. The latest
 ---`SetData` of a key decides: setting it again without `persist` keeps it for this visit only and
 ---forgets the saved copy. Without it, an entry lasts until they leave. Their game never sees it;
@@ -6998,7 +6998,7 @@ function Player.All() end
 ---@return integer
 function Player.Count() end
 
----The cash and bank of a portal account, connected or not.
+---The cash and bank this server keeps for a portal account, connected or not.
 ---
 ---For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same.
 ---
@@ -7017,7 +7017,7 @@ function Player.Count() end
 ---@return MoneyBalances? # Nil when the server never saw this account.
 function Player.GetMoney(account) end
 
----Sets the cash and bank of a portal account, connected or not.
+---Sets the cash and bank this server keeps for a portal account, connected or not.
 ---
 ---Both at once, in one change. An account the server never saw is kept from now on with these balances. When its player is here, `Player.OnMoneyChanged` follows for each balance that changed, with cause `script`.
 ---

@@ -87,7 +87,7 @@
 ---@field key string The key.
 ---@field value any The value now; nil when it was cleared.
 ---@field old any The value before; nil when there was none.
----@field persisted boolean Whether the value now is saved for their account.
+---@field persisted boolean Whether this server now keeps the value saved for their account.
 ---@field resource string The resource that changed it.
 
 ---One statement of `Database.Transaction`.
@@ -307,7 +307,7 @@
 
 ---What `player:SetData` takes about an entry.
 ---@class PlayerDataOptions
----@field persist? boolean Save it for their portal account, to come back when they join again. False when left out.
+---@field persist? boolean Save it on this server under their portal account, to come back when they join it again. False when left out.
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
