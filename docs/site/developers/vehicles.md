@@ -168,6 +168,12 @@ Seats are the game's numbers: `-1` is the driver's, `0` to `15` the passengers'.
 for by the player's game and given by the server. It must be free, the vehicle unlocked, the
 player within 10 m, and no resource may refuse it.
 
+The game's enter button heads for the driver's seat. When another player holds the seat it heads
+for (most often the driver's), the player's game stops there instead of pulling them out and
+asks for the first free passenger seat; once the server gives it, the player is put in it. So a
+resource sees that request as an ordinary request for a passenger seat. With no free seat
+nothing is asked.
+
 | Call | Returns | Meaning |
 | --- | --- | --- |
 | [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | `Player\|Ped\|nil` | Who sits in a seat. |
