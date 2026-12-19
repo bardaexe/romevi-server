@@ -11,7 +11,7 @@ title = "Wave with a command (placeholder names)"
 lua = '''
 Command.Register('wave', function(player)
     if not player then return end
-    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })
+    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { aiFlags = 1, blendInDuration = 250 })
     if not ok then return 'Not now: ' .. why end
 end)
 '''

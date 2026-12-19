@@ -112,8 +112,9 @@ pub mod ped_flag {
     pub const KNOWN: u8 = (1 << 3) - 1;
 }
 
-/// The longest animation dictionary or name a task carries.
-pub const MAX_ANIMATION_TEXT: usize = 64;
+/// The longest animation dictionary or clip name a task carries: the game's longest dictionary
+/// name is 120 characters and its longest clip name 108.
+pub const MAX_ANIMATION_TEXT: usize = 128;
 
 /// Whether `text` may name an animation: 1 to [`MAX_ANIMATION_TEXT`] printable ASCII characters.
 pub fn animation_text(text: &str) -> bool {
@@ -142,15 +143,20 @@ pub enum Task {
     EnterVehicle { vehicle: EntityId, seat: i8 },
     /// Get out of a shared vehicle.
     LeaveVehicle { vehicle: EntityId },
-    /// Play an animation: `duration` in milliseconds (-1: as long as it lasts), and the game's
-    /// two flag sets as they are: `flags` its animation flags (`eAnimFlags`), `ai_flags` its
-    /// animation task's (`eTaskAnimationAiFlags`, the game's `AiFlags`; 0 none).
+    /// Play an animation: `duration` in milliseconds (-1: as long as it lasts), the game's three
+    /// flag sets as they are: `flags` its animation flags (`eAnimFlags`), `ai_flags` its
+    /// animation task's (`eTaskAnimationAiFlags`, the game's `AiFlags`; 0 none) and `ik_flags`
+    /// its IK flags (`eIkControlFlags`; 0 none), and how long it blends in and out, in
+    /// milliseconds (at most [`crate::clip::MAX_BLEND_MS`]).
     Animation {
         dictionary: String,
         name: String,
         flags: i32,
         duration: i32,
         ai_flags: i32,
+        ik_flags: i32,
+        blend_in_ms: u16,
+        blend_out_ms: u16,
     },
     /// Fight a player (their id) or a ped (its id).
     Combat { target: u64 },
@@ -208,8 +214,16 @@ impl Task {
             Self::Follow { target, .. } | Self::Combat { target } => *target != 0,
             Self::EnterVehicle { seat, .. } => (crate::DRIVER..=crate::MAX_SEAT).contains(seat),
             Self::Animation {
-                dictionary, name, ..
-            } => animation_text(dictionary) && animation_text(name),
+                dictionary,
+                name,
+                blend_in_ms,
+                blend_out_ms,
+                ..
+            } => {
+                animation_text(dictionary)
+                    && animation_text(name)
+                    && (*blend_in_ms).max(*blend_out_ms) <= crate::clip::MAX_BLEND_MS
+            }
             Self::Stand | Self::Wander | Self::LeaveVehicle { .. } => true,
         }
     }
@@ -675,6 +689,27 @@ impl Shared {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_animation_takes_the_game_s_longest_names_and_blends_up_to_the_limit() {
+        let animation = |dictionary: usize, name: usize, blend: u16| Task::Animation {
+            dictionary: "d".repeat(dictionary),
+            name: "c".repeat(name),
+            flags: 0,
+            duration: -1,
+            ai_flags: 0,
+            ik_flags: 0,
+            blend_in_ms: blend,
+            blend_out_ms: 0,
+        };
+        // The game's longest dictionary name is 120 characters, its longest clip name 108.
+        assert!(animation(120, 108, crate::clip::MAX_BLEND_MS).valid());
+        assert!(animation(MAX_ANIMATION_TEXT, MAX_ANIMATION_TEXT, 0).valid());
+        assert!(!animation(MAX_ANIMATION_TEXT + 1, 1, 0).valid());
+        assert!(!animation(1, MAX_ANIMATION_TEXT + 1, 0).valid());
+        assert!(!animation(1, 1, crate::clip::MAX_BLEND_MS + 1).valid());
+        assert!(!animation_text("two words"));
+    }
 
     #[test]
     fn ids_are_apart_from_player_ids() {

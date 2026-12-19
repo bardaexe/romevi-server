@@ -118,7 +118,7 @@ end)
 
 ### Animations
 
-`ped:PlayAnimation` takes the game's own dictionary and clip names (1 to 64 bytes each), and an
+`ped:PlayAnimation` takes the game's own dictionary and clip names (1 to 128 bytes each), and an
 [`AnimationOptions`](ref:shape/AnimationOptions) table:
 
 | Field | Meaning |
@@ -126,6 +126,8 @@ end)
 | `duration` | Milliseconds; as long as the clip lasts if left out. |
 | `flags` | The game's animation flags, passed as they are: looping 1, hold the last frame 2, not interruptible 4, additive 8. |
 | `aiFlags` | The game's flags for the animation task, passed as they are. 1 plays the clip as a secondary task, beside what the ped is doing. 0 if left out. |
+| `ikFlags` | The game's IK flags for the clip, passed as they are: `0x8000` is the game's upper-body flag. 0 if left out. |
+| `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends: 0 to 10000 milliseconds, 125 each if left out. |
 
 In this example `'your@dictionary'` and `'your_clip'` are placeholders: put the game's names of
 a dictionary and one of its clips in their place.
@@ -137,6 +139,8 @@ Command.Register('wave', function(player)
     ped:PlayAnimation('your@dictionary', 'your_clip', { duration = 5000, flags = 1 })
 end)
 ```
+
+[Emotes and item animations](emotes-and-item-animations.md) lists more of the game's clips.
 
 ### Relationship groups
 

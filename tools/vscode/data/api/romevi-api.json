@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "20",
+  "protocol": "21",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -9609,7 +9609,7 @@
             "server"
           ],
           "summary": "Orders it to play an animation clip.",
-          "description": "By the game's dictionary and clip names, each 1 to 64 bytes.",
+          "description": "By the game's dictionary and clip names, each 1 to 128 bytes.",
           "params": [
             {
               "name": "dictionary",
@@ -14799,21 +14799,21 @@
             "server"
           ],
           "summary": "Plays a clip on the player's ped, seen by every player.",
-          "description": "The dictionary and the clip are the game's names (a dictionary streamed by a resource, a `.zcd`\nfile in its `stream/` folder, is named by its file's name without `.zcd`). Their own game plays it\nand every other game shows it on their ped, a game whose player enters the world later too. One\nanimation a player: another call replaces it. It ends when `player:StopAnimation` is called, its\n`duration` passed, the resource stops, or the player dies, spawns again or leaves.\n\n`loop` sets the game's looping flag; other flags of the game's are passed as they are with\n`flags` (`eAnimFlags`) and `aiFlags` (its animation task's flags), and nothing translates another\ngame's.",
+          "description": "The dictionary and the clip are the game's names (a dictionary streamed by a resource, a `.zcd`\nfile in its `stream/` folder, is named by its file's name without `.zcd`). Their own game plays it\nand every other game shows it on their ped, a game whose player enters the world later too. One\nanimation a player: another call replaces it. It ends when `player:StopAnimation` is called, its\n`duration` passed, the resource stops, or the player dies, spawns again or leaves.\n\n`loop` sets the game's looping flag; other flags of the game's are passed as they are with\n`flags` (`eAnimFlags`), `aiFlags` (its animation task's flags) and `ikFlags` (its IK flags), and\nnothing translates another game's. `blendInDuration` and `blendOutDuration` say how long the clip\ntakes to come in and to go.",
           "params": [
             {
               "name": "dictionary",
               "type": "string",
               "optional": false,
               "variadic": false,
-              "doc": "1 to 64 printable characters without spaces."
+              "doc": "1 to 128 printable characters without spaces."
             },
             {
               "name": "clip",
               "type": "string",
               "optional": false,
               "variadic": false,
-              "doc": "1 to 64 printable characters without spaces."
+              "doc": "1 to 128 printable characters without spaces."
             },
             {
               "name": "options",
@@ -14842,7 +14842,7 @@
           "examples": [
             {
               "title": "Wave with a command (placeholder names)",
-              "lua": "Command.Register('wave', function(player)\n    if not player then return end\n    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { duration = 3000 })\n    if not ok then return 'Not now: ' .. why end\nend)\n"
+              "lua": "Command.Register('wave', function(player)\n    if not player then return end\n    local ok, why = player:PlayAnimation('your@dictionary', 'your_clip', { aiFlags = 1, blendInDuration = 250 })\n    if not ok then return 'Not now: ' .. why end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/animation.api.toml"
@@ -22079,6 +22079,24 @@
           "type": "integer",
           "optional": true,
           "doc": "The game's flags for the animation task, passed as they are."
+        },
+        {
+          "name": "ikFlags",
+          "type": "integer",
+          "optional": true,
+          "doc": "The game's IK flags for the clip, passed as they are: 0x8000 is the game's upper-body flag. 0 if left out."
+        },
+        {
+          "name": "blendInDuration",
+          "type": "integer",
+          "optional": true,
+          "doc": "How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most."
+        },
+        {
+          "name": "blendOutDuration",
+          "type": "integer",
+          "optional": true,
+          "doc": "How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out."
         }
       ],
       "since": null,
@@ -23420,7 +23438,25 @@
           "name": "aiFlags",
           "type": "integer",
           "optional": true,
-          "doc": "The game's animation task flags, as they are. 0 if left out."
+          "doc": "The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out."
+        },
+        {
+          "name": "ikFlags",
+          "type": "integer",
+          "optional": true,
+          "doc": "The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out."
+        },
+        {
+          "name": "blendInDuration",
+          "type": "integer",
+          "optional": true,
+          "doc": "How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most."
+        },
+        {
+          "name": "blendOutDuration",
+          "type": "integer",
+          "optional": true,
+          "doc": "How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out."
         }
       ],
       "since": null,

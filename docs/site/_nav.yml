@@ -55,6 +55,7 @@
     - title: The shared world
       pages:
         - developers/players.md
+        - developers/emotes-and-item-animations.md
         - developers/characters.md
         - developers/money.md
         - developers/player-data.md

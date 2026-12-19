@@ -634,6 +634,9 @@ src/entities/spawn/peds.rs: const FORCE_START: u64 = 1 << 3
 src/entities/spawn/peds.rs: const DONT_EXIT_ON_DEATH: u64 = 1 << 5
 src/entities/spawn/peds.rs: const OVERRIDE_PHYSICS: u32 = 1 << 0
 src/entities/spawn/peds.rs: const ACTIVATE_RAGDOLL_ON_COLLISION: u32 = 1 << 4
+src/entities/spawn/peds.rs: const DISABLE_LEG_IK: u64 = 1 << 0
+src/entities/spawn/peds.rs: const UPPERBODY: u64 = 1 << 15
+src/entities/spawn/peds.rs: const UPPERBODY_TAGS: u64 = 1 << 16
 src/entities/spawn/peds.rs: const DICTIONARY: usize = 0x08
 src/entities/spawn/peds.rs: const CLIP: usize = 0x0C
 src/entities/spawn/peds.rs: const PHASE: usize = 0x10
@@ -657,6 +660,7 @@ src/entities/spawn/peds.rs: const SECOND_CLIP_EXTRA: usize = 0x7C
 src/entities/spawn/peds.rs: const LAST: usize = 0x88
 src/entities/spawn/peds.rs: const SIZE: usize = 0x90
 src/entities/spawn/peds.rs: const BLEND: f32 = 8.0
+src/entities/spawn/peds.rs: const THIRD_BLEND_UNSET: f32 = -1.0
 src/entities/spawn/peds.rs: const ONE: f32 = 1.0
 src/entities/spawn/peds.rs: const NO_DURATION: u32 = u32::MAX
 src/entities/spawn/vehicles.rs: 0xFFFFFFFF00000000

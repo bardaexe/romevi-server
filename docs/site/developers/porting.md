@@ -259,7 +259,7 @@ has every argument and result.
 | `TaskGoToEntity` | [`ped:Follow(target, distance?, speed?)`](ref:method/Ped:Follow) | |
 | `TaskFollowToOffsetOfEntity` | [`ped:FollowAtOffset(target, offset, speed?)`](ref:method/Ped:FollowAtOffset) | |
 | `TaskCombatPed` | [`ped:Attack(target)`](ref:method/Ped:Attack) | A player or another ped. |
-| `TaskPlayAnim(ped, dictionary, name, ...)` | [`ped:PlayAnimation(dictionary, name, options?)`](ref:method/Ped:PlayAnimation) | `options = { duration, flags, aiFlags }`, the game's own flags. |
+| `TaskPlayAnim(ped, dictionary, name, ...)` | [`ped:PlayAnimation(dictionary, name, options?)`](ref:method/Ped:PlayAnimation) | `options = { duration, flags, aiFlags, ikFlags, blendInDuration, blendOutDuration }`, the game's own flags. The blends are durations in milliseconds, not the old blend speeds. |
 | `TaskStandStill`, `TaskWanderStandard` | [`ped:StandStill()`](ref:method/Ped:StandStill), [`ped:Wander()`](ref:method/Ped:Wander) | |
 | `ClearPedTasks`, `ClearPedTasksImmediately`, `ClearPedSecondaryTask` | [`ped:ClearTask()`](ref:method/Ped:ClearTask) | |
 | `AddRelationshipGroup(name)` | [`RelationshipGroup.Create(name)`](ref:function/RelationshipGroup.Create) | Returns the group. |
@@ -554,7 +554,9 @@ Nothing translates GTA V's names or hashes:
   not exist in GTA VI. Weapons are `WEAPONSPEC_` names (`'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'`);
   vehicles are GTA VI's (`'airbus'`).
 - A model is its name or its 64-bit key (`Hash.Model`), never a 32-bit hash.
-- Animation flags are GTA VI's own and passed as they are.
+- Animation flags are GTA VI's own and passed as they are. Clip names are never carried over:
+  pick them from [Emotes and item animations](emotes-and-item-animations.md) or [the catalog's
+  animations](/catalog/animations). A blend is a duration in milliseconds (`blendInDuration`), not a blend speed.
 - Coordinates from GTA V's map mean nothing in GTA VI's.
 
 Replace each name with GTA VI's. Where GTA VI's is not known, leave the feature out and say so.

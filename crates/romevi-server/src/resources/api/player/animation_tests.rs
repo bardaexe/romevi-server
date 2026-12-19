@@ -16,6 +16,9 @@ fn playing(resource: &str, duration: i32, ago: u64) -> Playing {
         clip: "idle".into(),
         body: Clip::script(1, 2, 0),
         ai_flags: 0,
+        ik_flags: 0,
+        blend_in_ms: 125,
+        blend_out_ms: 125,
         duration,
         since: Instant::now() - Duration::from_millis(ago),
         resource: resource.into(),
@@ -85,4 +88,56 @@ fn a_player_who_spawns_again_or_leaves_stops_their_animation() {
     super::left(&players, 2);
     let stopped = taken(&mut players.lock().unwrap());
     assert_eq!(stopped, [(1, 2, false)]);
+}
+
+#[test]
+fn play_animation_checks_its_options_and_orders_every_game_with_them() {
+    use super::tests::{Fixture, player, run, seen, taken, turn};
+    let fixture = Fixture::new(
+        r#"
+        Command.Register('wave', function()
+            local one = Player.Get(1)
+            local function refused(options)
+                return not pcall(one.PlayAnimation, one, 'gestures', 'wave', options)
+            end
+            seen('checked', refused({ blendInDuration = -1 }), refused({ blendOutDuration = 10001 }),
+                refused({ blendInDuration = 0.5 }), refused({ ikFlags = -1 }),
+                refused({ upperBody = true }))
+            -- The game's longest names fit (120 and 108 characters); one more does not.
+            seen('long', one:PlayAnimation(string.rep('d', 120), string.rep('c', 108)),
+                (pcall(one.PlayAnimation, one, string.rep('d', 129), 'wave')))
+            one:PlayAnimation('gestures', 'wave', { aiFlags = 1, ikFlags = 0x8000, blendInDuration = 250 })
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    super::spawned(&host.book, 1);
+    turn(&mut host);
+    run(&mut host, "wave");
+    assert_eq!(
+        seen(&mut host),
+        [
+            vec![
+                serde_json::json!("checked"),
+                serde_json::json!(true),
+                serde_json::json!(true),
+                serde_json::json!(true),
+                serde_json::json!(true),
+                serde_json::json!(true)
+            ],
+            vec![
+                serde_json::json!("long"),
+                serde_json::json!(true),
+                serde_json::json!(false)
+            ],
+        ]
+    );
+    let orders = taken(&mut host, 1, "animation");
+    let last = &orders.last().expect("an animation order")[0];
+    assert_eq!(last["aiFlags"], 1);
+    assert_eq!(last["ikFlags"], 0x8000);
+    // Given, and left to its default: what the game's own scripts give most.
+    assert_eq!(last["blendInMs"], 250);
+    assert_eq!(last["blendOutMs"], romevi_session::clip::DEFAULT_BLEND_MS);
 }

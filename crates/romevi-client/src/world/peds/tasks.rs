@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use romevi_game::spawn::{AnimFlags, ScriptedAnim};
 use romevi_session::PlayerId;
+use romevi_session::clip::blend_seconds;
 use romevi_session::entity::{EntityId, Task};
 use serde_json::{Value, json};
 
@@ -92,13 +93,10 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
                 &[ped, handle(car), json!(0), json!(0), json!(0), json!(0)],
             )
         }
-        Task::Animation {
-            dictionary,
-            name,
-            flags,
-            ai_flags,
-            ..
-        } => animate(game, guid, dictionary, name, *flags, *ai_flags),
+        Task::Animation { dictionary, .. } => match animation(task) {
+            Some(block) => animate(game, guid, dictionary, &block),
+            None => false,
+        },
         Task::Combat { target: id } => {
             let Some(other) = target(game, me, *id) else {
                 return false;
@@ -163,31 +161,46 @@ fn enter(game: &Game, ped: Value, car: u128, seat: i8) -> bool {
     )
 }
 
-/// The block an animation of `dictionary` and `name` is played with. `flags` are the game's own
-/// animation flags (`eAnimFlags`, `romevi_game::spawn::anim_flags`) and `ai_flags` its animation
-/// task's (`eTaskAnimationAiFlags`, `romevi_game::spawn::ai_flags`), as the resource gave them:
-/// nothing translates another game's.
-pub(super) fn animation(dictionary: &str, name: &str, flags: i32, ai_flags: i32) -> ScriptedAnim {
-    ScriptedAnim::new(
-        romevi_natives::joaat(dictionary),
-        romevi_natives::joaat(name),
-        AnimFlags::anim_ai(u64::from(flags as u32), u64::from(ai_flags as u32)),
+/// The block an animation task is played with (none for another task): its clip, the game's
+/// own animation flags (`eAnimFlags`, `romevi_game::spawn::anim_flags`), its animation task's
+/// (`eTaskAnimationAiFlags`, `romevi_game::spawn::ai_flags`) and IK flags (`eIkControlFlags`,
+/// `romevi_game::spawn::ik_flags`), as the resource gave them (nothing translates another
+/// game's), and its blends.
+pub(super) fn animation(task: &Task) -> Option<ScriptedAnim> {
+    let Task::Animation {
+        dictionary,
+        name,
+        flags,
+        ai_flags,
+        ik_flags,
+        blend_in_ms,
+        blend_out_ms,
+        ..
+    } = task
+    else {
+        return None;
+    };
+    let flags = AnimFlags::scripted(
+        u64::from(*flags as u32),
+        u64::from(*ai_flags as u32),
+        u64::from(*ik_flags as u32),
+    );
+    Some(
+        ScriptedAnim::new(
+            romevi_natives::joaat(dictionary),
+            romevi_natives::joaat(name),
+            flags,
+        )
+        .blending(blend_seconds(*blend_in_ms), blend_seconds(*blend_out_ms)),
     )
 }
 
-/// Play an animation on `ped` (this build has no `TASK_PLAY_ANIM`: its one animation native is
-/// `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a block, docs/design/NATIVES-TRACED.md). Whether it
-/// could start now: false while the dictionary loads. A dictionary the game does not have is
-/// not waited for; the task then ends as one the ped does not run.
-pub(super) fn animate(
-    game: &Game,
-    guid: u128,
-    dictionary: &str,
-    name: &str,
-    flags: i32,
-    ai_flags: i32,
-) -> bool {
-    let block = animation(dictionary, name, flags, ai_flags);
+/// Play `block`, an animation of `dictionary`, on `ped` (this build has no `TASK_PLAY_ANIM`: its
+/// one animation native is `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a block,
+/// docs/design/NATIVES-TRACED.md). Whether it could start now: false while the dictionary
+/// loads. A dictionary the game does not have is not waited for; the task then ends as one the
+/// ped does not run.
+pub(super) fn animate(game: &Game, guid: u128, dictionary: &str, block: &ScriptedAnim) -> bool {
     let hash = json!(romevi_natives::joaat(dictionary));
     if !game.bool(native!("DOES_ANIM_DICT_EXIST"), std::slice::from_ref(&hash)) {
         tracing::debug!("no animation dictionary {dictionary}");
@@ -198,7 +211,7 @@ pub(super) fn animate(
         return false;
     }
     // SAFETY: the entity's two cells, then the address of the framework's own block, which
-    // lives on this frame through the call and is as large as the native reads (the task copies
+    // the caller holds through the call and is as large as the native reads (the task copies
     // what it keeps).
     unsafe {
         game.raw(
@@ -206,7 +219,7 @@ pub(super) fn animate(
             &[
                 guid as u64,
                 (guid >> HIGH_HALF) as u64,
-                (&raw const block) as u64,
+                std::ptr::from_ref(block) as u64,
             ],
         )
     };
@@ -217,14 +230,10 @@ pub(super) fn animate(
 /// fighting go on until another task.
 pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) -> bool {
     match task {
-        Task::Animation {
-            dictionary,
-            name,
-            flags,
-            duration,
-            ai_flags,
-        } => {
-            let block = animation(dictionary, name, *flags, *ai_flags);
+        Task::Animation { duration, .. } => {
+            let Some(block) = animation(task) else {
+                return true;
+            };
             // A duration ends it here (the game plays the clip's own length).
             if *duration > 0 && since.elapsed().as_millis() >= u128::from(duration.unsigned_abs()) {
                 if block.secondary() {

@@ -236,7 +236,7 @@ reasons = ["gone", "dead"]
 [[class.method]]
 name = "PlayAnimation"
 summary = "Orders it to play an animation clip."
-description = "By the game's dictionary and clip names, each 1 to 64 bytes."
+description = "By the game's dictionary and clip names, each 1 to 128 bytes."
 params = [
   { name = "dictionary", type = "string" },
   { name = "name", type = "string", doc = "The clip." },
@@ -302,6 +302,9 @@ fields = [
   { name = "duration", type = "integer", optional = true, doc = "Milliseconds; as long as the clip lasts if left out." },
   { name = "flags", type = "integer", optional = true, doc = "The game's animation flags, passed as they are." },
   { name = "aiFlags", type = "integer", optional = true, doc = "The game's flags for the animation task, passed as they are." },
+  { name = "ikFlags", type = "integer", optional = true, doc = "The game's IK flags for the clip, passed as they are: 0x8000 is the game's upper-body flag. 0 if left out." },
+  { name = "blendInDuration", type = "integer", optional = true, doc = "How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most." },
+  { name = "blendOutDuration", type = "integer", optional = true, doc = "How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out." },
 ]
 
 [[shape]]

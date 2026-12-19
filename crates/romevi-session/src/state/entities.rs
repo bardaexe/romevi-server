@@ -145,7 +145,7 @@ pub(super) fn write_entity(
 
 /// A vehicle's seats and radio, or a ped's or an object's detail.
 fn write_detail(out: &mut Writer, entity: &PackedEntity) {
-    use crate::entity::{Detail, Task};
+    use crate::entity::Detail;
     match &entity.detail {
         Detail::None | Detail::Vehicle(_) => {
             out.u8(entity.seats.len().min(usize::from(u8::MAX)) as u8);
@@ -162,44 +162,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
             out.u8(ped.flags);
             out.u16(ped.task_number);
             out.u8(ped.task.code());
-            match &ped.task {
-                Task::Stand | Task::Wander => {}
-                Task::GoTo { to, speed } => {
-                    out.three_u32(*to);
-                    out.u16(*speed);
-                }
-                Task::Follow {
-                    target,
-                    offset,
-                    speed,
-                } => {
-                    out.varint(*target);
-                    out.three_i16(*offset);
-                    out.u16(*speed);
-                }
-                Task::EnterVehicle { vehicle, seat } => {
-                    out.varint(u64::from(vehicle.get()));
-                    out.u8(*seat as u8);
-                }
-                Task::LeaveVehicle { vehicle } => out.varint(u64::from(vehicle.get())),
-                Task::Animation {
-                    dictionary,
-                    name,
-                    flags,
-                    duration,
-                    ai_flags,
-                } => {
-                    for text in [dictionary, name] {
-                        let bytes = &text.as_bytes()[..text.len().min(usize::from(u8::MAX))];
-                        out.u8(bytes.len() as u8);
-                        out.0.extend_from_slice(bytes);
-                    }
-                    out.u32(*flags as u32);
-                    out.u32(*duration as u32);
-                    out.u32(*ai_flags as u32);
-                }
-                Task::Combat { target } => out.varint(*target),
-            }
+            write_task(out, &ped.task);
         }
         Detail::Object(object) => {
             out.u8(object.role.code());
@@ -208,6 +171,55 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
                 out.u32(object.door);
             }
         }
+    }
+}
+
+/// A ped's task's own fields, after its code.
+fn write_task(out: &mut Writer, task: &crate::entity::Task) {
+    use crate::entity::Task;
+    match task {
+        Task::Stand | Task::Wander => {}
+        Task::GoTo { to, speed } => {
+            out.three_u32(*to);
+            out.u16(*speed);
+        }
+        Task::Follow {
+            target,
+            offset,
+            speed,
+        } => {
+            out.varint(*target);
+            out.three_i16(*offset);
+            out.u16(*speed);
+        }
+        Task::EnterVehicle { vehicle, seat } => {
+            out.varint(u64::from(vehicle.get()));
+            out.u8(*seat as u8);
+        }
+        Task::LeaveVehicle { vehicle } => out.varint(u64::from(vehicle.get())),
+        Task::Animation {
+            dictionary,
+            name,
+            flags,
+            duration,
+            ai_flags,
+            ik_flags,
+            blend_in_ms,
+            blend_out_ms,
+        } => {
+            for text in [dictionary, name] {
+                let bytes = &text.as_bytes()[..text.len().min(usize::from(u8::MAX))];
+                out.u8(bytes.len() as u8);
+                out.0.extend_from_slice(bytes);
+            }
+            out.u32(*flags as u32);
+            out.u32(*duration as u32);
+            out.u32(*ai_flags as u32);
+            out.u32(*ik_flags as u32);
+            out.u16(*blend_in_ms);
+            out.u16(*blend_out_ms);
+        }
+        Task::Combat { target } => out.varint(*target),
     }
 }
 
@@ -303,6 +315,9 @@ fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
                 flags: input.u32()? as i32,
                 duration: input.u32()? as i32,
                 ai_flags: input.u32()? as i32,
+                ik_flags: input.u32()? as i32,
+                blend_in_ms: input.u16()?,
+                blend_out_ms: input.u16()?,
             }
         }
         7 => Task::Combat {

@@ -80,8 +80,15 @@ fn resources_create_and_command_peds_and_objects() {
         assert(car:GetOccupant(-1) == nil)
         local peds = Ped.All()
         assert(#peds == 2)
-        -- The game's second flag set (its animation task's AI flags), after the first.
-        driver:PlayAnimation('amb@world', 'idle', { duration = 2000, flags = 1, aiFlags = 1 })
+        -- The game's second and third flag sets (its animation task's AI and IK flags), after
+        -- the first, and the blends: the blend out left to its default.
+        driver:PlayAnimation('amb@world', 'idle', {
+            duration = 2000, flags = 1, aiFlags = 1, ikFlags = 0x8000, blendInDuration = 250,
+        })
+        assert(not pcall(driver.PlayAnimation, driver, 'amb@world', 'idle', { blendInDuration = 10001 }))
+        assert(not pcall(driver.PlayAnimation, driver, 'amb@world', 'idle', { blendOutDuration = 0.5 }))
+        -- The game's longest names fit; longer ones do not.
+        assert(not pcall(driver.PlayAnimation, driver, string.rep('d', 129), 'idle'))
         driver:SetHealth(0)
         assert(driver:IsDead())
 
@@ -126,12 +133,22 @@ fn resources_create_and_command_peds_and_objects() {
                 flags,
                 duration,
                 ai_flags,
+                ik_flags,
+                blend_in_ms,
+                blend_out_ms,
                 ..
-            } => Some((flags, duration, ai_flags)),
+            } => Some((
+                flags,
+                duration,
+                ai_flags,
+                ik_flags,
+                blend_in_ms,
+                blend_out_ms,
+            )),
             _ => None,
         })
         .collect();
-    assert_eq!(animations, [(1, 2000, 1)]);
+    assert_eq!(animations, [(1, 2000, 1, 0x8000, 250, 125)]);
     let group = romevi_natives::joaat("GUARDS");
     let relations = shared.world(|world| world.relations.clone());
     assert_eq!(

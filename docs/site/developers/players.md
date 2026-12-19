@@ -245,7 +245,8 @@ end)
 | `duration` | Stop after this many milliseconds (1 to 3600000); the clip's own length if left out. |
 | `rate` | How fast: -10 to 10 times the clip's own speed, not 0. |
 | `startPhase` | Where in the clip it starts, 0 to 1. |
-| `flags`, `aiFlags` | The game's own animation flags and animation task flags, passed as they are. |
+| `flags`, `aiFlags`, `ikFlags` | The game's own animation flags, animation task flags and IK flags, passed as they are. `aiFlags = 1` plays the clip beside what the player does, so the legs keep moving; `ikFlags = 0x8000` is the game's upper-body flag. |
+| `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends: 0 to 10000 milliseconds, 125 each if left out (what the game's own scripts use most). 0 starts or ends it at once. |
 
 - One animation a player: another call replaces it. It ends with
   [`player:StopAnimation()`](ref:method/Player:StopAnimation), when its `duration` passed, when the
@@ -256,7 +257,10 @@ end)
   [Custom assets](custom-assets.md)) is named by its file's name without `.zcd`.
 - A game that starts showing an animation late starts it from `startPhase`, not where the
   player's own game is in it.
+- Dictionary and clip names are 1 to 128 characters: the game's longest dictionary name is 120.
 - Peds have their own: [`ped:PlayAnimation`](ref:method/Ped:PlayAnimation).
+- [Emotes and item animations](emotes-and-item-animations.md) lists ready clips of the game's:
+  gestures, poses to hold, and healing, armour and adrenaline clips.
 
 ## Money
 

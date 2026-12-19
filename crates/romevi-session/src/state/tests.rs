@@ -265,6 +265,9 @@ fn an_entry_s_counted_size_is_what_is_written() {
             flags: 1,
             duration: -1,
             ai_flags: 0,
+            ik_flags: 0,
+            blend_in_ms: 125,
+            blend_out_ms: 125,
         }),
     ];
     changes.push(PackedEntity {
@@ -372,6 +375,9 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
             flags: 1,
             duration: -1,
             ai_flags: 1,
+            ik_flags: 0x8000,
+            blend_in_ms: 250,
+            blend_out_ms: 500,
         },
         Task::Combat { target: base + 5 },
     ];
@@ -464,6 +470,9 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
             flags: 0,
             duration: 0,
             ai_flags: 0,
+            ik_flags: 0,
+            blend_in_ms: 125,
+            blend_out_ms: 125,
         })),
         None,
     );

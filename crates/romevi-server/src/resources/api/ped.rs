@@ -259,6 +259,23 @@ pub(super) fn tasks(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result
     Ok(())
 }
 
+/// A task's argument `i` as a number: 0 when it is not one.
+fn argument_number(args: &[Value], i: usize) -> f64 {
+    match args.get(i) {
+        Some(Value::Integer(n)) => *n as f64,
+        Some(Value::Number(n)) => *n,
+        _ => 0.0,
+    }
+}
+
+/// A task's argument `i` as text: empty when it is not text.
+fn argument_text(args: &[Value], i: usize) -> String {
+    match args.get(i) {
+        Some(Value::String(s)) => s.to_string_lossy(),
+        _ => String::new(),
+    }
+}
+
 /// `task(ped, name, ...)`: an order. The ped must be alive.
 fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
@@ -272,19 +289,8 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                     Ok(ped) => ped,
                     Err(why) => return Ok((false, Some(why))),
                 };
-                let number = |i: usize| -> f64 {
-                    match args.get(i) {
-                        Some(Value::Integer(n)) => *n as f64,
-                        Some(Value::Number(n)) => *n,
-                        _ => 0.0,
-                    }
-                };
-                let text = |i: usize| -> String {
-                    match args.get(i) {
-                        Some(Value::String(s)) => s.to_string_lossy(),
-                        _ => String::new(),
-                    }
-                };
+                let number = |i: usize| argument_number(&args, i);
+                let text = |i: usize| argument_text(&args, i);
                 let shared = server(&hub)?;
                 let task = match name.as_str() {
                     "stand" => Some(Task::Stand),
@@ -315,6 +321,10 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                         duration: number(2) as i32,
                         flags: number(3) as i32,
                         ai_flags: number(4) as i32,
+                        // The IK flags' bits as they are (`as u32` keeps the top bit).
+                        ik_flags: number(5) as u32 as i32,
+                        blend_in_ms: number(6) as u16,
+                        blend_out_ms: number(7) as u16,
                     }),
                     "combat" => Some(Task::Combat {
                         target: number(0) as u64,
