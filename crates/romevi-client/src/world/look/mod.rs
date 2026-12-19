@@ -8,9 +8,11 @@
 //! dresser (`crate::game::dress`). Every step logs to `framework.log` with the prefix
 //! `look:`, so one log tells what happened. Other players' looks are `world::others`'.
 
+mod leftovers;
 mod orders;
 mod own;
 mod preview;
+mod vitals;
 
 #[cfg(test)]
 mod tests;
@@ -21,12 +23,13 @@ use std::time::Instant;
 
 use crate::game::Game;
 
-/// Once a frame, on the main thread: the player's own look, the preview person, the styles
-/// brought in and fitted, then the dresser's one step.
+/// Once a frame, on the main thread: the player's own look, the preview person, the people given
+/// up on (`leftovers`), the styles brought in and fitted, then the dresser's one step.
 pub(crate) fn tick(game: &Game, in_world: bool) {
     let now = Instant::now();
     own::tick(game, in_world, now);
     preview::tick(game, in_world, now);
+    leftovers::tick(game, now);
     crate::game::every_style::step(game);
     crate::game::dress::step(game);
 }
