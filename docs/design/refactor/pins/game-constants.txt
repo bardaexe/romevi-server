@@ -774,6 +774,36 @@ src/guards/place.rs: const NOT_EXPECTED: Refused = "the code is not as expected"
 src/guards/place.rs: const NOT_READABLE: Refused = "the code can't be read"
 src/guards/place.rs: const ANOTHER_HOOK: Refused = "another hook is in there"
 src/guards/place.rs: const NOP: u8 = 0x90
+src/guards/scan_list.rs: 0x9B2AE1
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0x8B
+src/guards/scan_list.rs: 0x4E
+src/guards/scan_list.rs: 0x18
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0x85
+src/guards/scan_list.rs: 0xC9
+src/guards/scan_list.rs: 0x74
+src/guards/scan_list.rs: 0x25
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0x8B
+src/guards/scan_list.rs: 0x01
+src/guards/scan_list.rs: 0xFF
+src/guards/scan_list.rs: 0x50
+src/guards/scan_list.rs: 0x30
+src/guards/scan_list.rs: 0x9B2B0F
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0xB8
+src/guards/scan_list.rs: 0x9B2AEA
+src/guards/scan_list.rs: 0x18
+src/guards/scan_list.rs: 0x37
+src/guards/scan_list.rs: const LEAD_AT: usize = 0x9B_2AE1
+src/guards/scan_list.rs: const RESUME_AT: usize = 0x9B_2B0F
+src/guards/scan_list.rs: const FAULT_AT: usize = 0x9B_2AEA
+src/guards/scan_list.rs: const LIST: u64 = 0x18
+src/guards/scan_list.rs: const READ: usize = 0
+src/guards/scan_list.rs: const ACTIVE: u64 = 0x37
+src/guards/scan_list.rs: const NOT_REGISTERED: &str = "the system did not take the handler"
+src/guards/scan_list.rs: const NO_HANDLER: &str = "no exception handlers on this system"
 src/guards/title.rs: 0x1EC8C2F
 src/guards/title.rs: 0x48
 src/guards/title.rs: 0x8B
@@ -2389,6 +2419,7 @@ src/image/guard.rs: 0xd0
 src/image/guard.rs: 0xe0
 src/image/guard.rs: 0x80
 src/image/guard.rs: 0x98
+src/image/guard.rs: 0xA8
 src/image/guard.rs: 0xF8
 src/image/guard.rs: const ACCESS_VIOLATION: u32 = 0xC000_0005
 src/image/guard.rs: const IN_PAGE_ERROR: u32 = 0xC000_0006
@@ -2400,8 +2431,10 @@ src/image/guard.rs: const ARRAY_BOUNDS_EXCEEDED: u32 = 0xC000_008C
 src/image/guard.rs: const DATATYPE_MISALIGNMENT: u32 = 0xC000_0002
 src/image/guard.rs: const FLOAT_DIVIDE_BY_ZERO: u32 = 0xC000_008E
 src/image/guard.rs: const FLOAT_INVALID_OPERATION: u32 = 0xC000_0090
+src/image/guard.rs: const MOST_PARAMETERS: usize = 15
 src/image/guard.rs: const RCX: usize = 0x80
 src/image/guard.rs: const RSP: usize = 0x98
+src/image/guard.rs: const RSI: usize = 0xA8
 src/image/guard.rs: const RIP: usize = 0xF8
 src/image/guard.rs: const CONTINUE_EXECUTION: i32 = -1
 src/image/guard.rs: const CONTINUE_SEARCH: i32 = 0
