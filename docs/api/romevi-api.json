@@ -24819,7 +24819,7 @@
         "resource"
       ],
       "group": "Resources",
-      "summary": "Every resource, running or not",
+      "summary": "Every resource, running or not, with its script time",
       "description": "",
       "usage": "resources",
       "params": [],

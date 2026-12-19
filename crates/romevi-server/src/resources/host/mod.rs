@@ -90,6 +90,8 @@ pub(super) struct Host {
     connections: BTreeMap<u64, u64>,
     /// Per player: when their game's answers to spawns within the last second came.
     answers: BTreeMap<u64, VecDeque<Instant>>,
+    /// Each running resource's script time per second (`resources::script_time`).
+    script_time: super::script_time::ScriptTime,
     /// What the resources printed, as `(resource, message)`.
     #[cfg(test)]
     pub(super) printed: Vec<(String, String)>,
