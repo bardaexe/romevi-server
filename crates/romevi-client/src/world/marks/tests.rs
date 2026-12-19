@@ -50,6 +50,15 @@ impl Map for Fake {
     fn flashing(&mut self, blip: i64, flashing: bool) {
         self.calls.push(format!("flash {blip} {flashing}"));
     }
+    fn colour(&mut self, blip: i64, colour: Option<u32>) {
+        self.calls.push(match colour {
+            Some(colour) => format!("colour {blip} {colour}"),
+            None => format!("colour {blip} own"),
+        });
+    }
+    fn label(&mut self, blip: i64, words: &str) {
+        self.calls.push(format!("label {blip} {words}"));
+    }
     fn place(&mut self, blip: i64, position: [f32; 3]) {
         self.live.insert(blip, position);
         self.calls.push(format!("place {blip} at {}", position[0]));
@@ -92,6 +101,8 @@ fn blip(id: u32, x: f32) -> Blip {
         player: None,
         entity: None,
         flashing: false,
+        label: None,
+        colour: None,
     }
 }
 
@@ -295,4 +306,52 @@ fn only_the_nearest_markers_are_drawn_a_few_a_frame_and_a_refused_one_waits() {
     marks.take(&mark("race", vec![marker(20, 0.5)]));
     marks.markers.frame(&mut game, me);
     assert_eq!(game.calls(), ["unmark 32", "marker 20 as 33"]);
+}
+
+#[test]
+fn a_blip_s_colour_and_label_are_given_once_and_a_label_taken_away_makes_it_again() {
+    let (mut marks, mut game) = (Marks::default(), Fake::default());
+    let mut named = blip(1, 10.0);
+    named.colour = Some(7);
+    named.label = Some("Bank".into());
+    marks.take(&put("shops", vec![named.clone()]));
+    marks.blips.frame(&mut game, true);
+    // The label is given last.
+    assert_eq!(game.calls(), ["add 1 at 10", "colour 1 7", "label 1 Bank"]);
+    marks.take(&put("shops", vec![named.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert!(game.calls().is_empty());
+    // A colour change is the colour alone; its own colour again is asked for.
+    named.colour = Some(9);
+    marks.take(&put("shops", vec![named.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert_eq!(game.calls(), ["colour 1 9"]);
+    named.colour = None;
+    marks.take(&put("shops", vec![named.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert_eq!(game.calls(), ["colour 1 own"]);
+    named.label = Some("Bank (robbed)".into());
+    marks.take(&put("shops", vec![named.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert_eq!(game.calls(), ["label 1 Bank (robbed)"]);
+    // Without a label, the game's blip is made again, nameless.
+    named.label = None;
+    marks.take(&put("shops", vec![named.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert_eq!(game.calls(), ["remove 1", "add 2 at 10"]);
+}
+
+#[test]
+fn a_lost_blip_made_again_gets_its_colour_and_label_again() {
+    let (mut marks, mut game) = (Marks::default(), Fake::default());
+    let mut named = blip(1, 10.0);
+    named.colour = Some(7);
+    named.label = Some("Bank".into());
+    marks.take(&put("shops", vec![named]));
+    marks.blips.frame(&mut game, true);
+    game.calls();
+    // The game lost it.
+    game.live.clear();
+    marks.blips.frame(&mut game, true);
+    assert_eq!(game.calls(), ["add 2 at 10", "colour 2 7", "label 2 Bank"]);
 }

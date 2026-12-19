@@ -132,6 +132,31 @@ impl Map for GameMarks<'_, '_> {
         self.game.run(native, &[json!(blip), json!(FLASH_FOREVER)]);
     }
 
+    fn colour(&mut self, blip: i64, colour: Option<u32>) {
+        // The override takes the hash of one of the game's `color_*` names, as the style rows it
+        // overrides hold them; switched off, the blip's own colour is back. Still to be seen in
+        // the game: if it takes no such hash, a colour-only modifier per colour stands in here.
+        let (on, hash) = match colour {
+            Some(hash) => (true, hash),
+            None => (false, 0),
+        };
+        self.game.run(
+            native!("_BLIP_OVERRIDE_COLOUR"),
+            &[json!(blip), json!(on), json!(hash)],
+        );
+    }
+
+    fn label(&mut self, blip: i64, words: &str) {
+        // A blip's handle is one 32-bit cell, as the natives give and take it.
+        let handle = blip as i32;
+        // SAFETY: the frame runs on the framework's script thread, inside its scope.
+        let named = unsafe { romevi_game::blip::set_words(self.game.image(), handle, words) };
+        if !named {
+            static TOLD: std::sync::Once = std::sync::Once::new();
+            TOLD.call_once(|| tracing::warn!("marks: a blip's label could not be given"));
+        }
+    }
+
     fn place(&mut self, blip: i64, position: [f32; 3]) {
         let at = json!({"x": position[0], "y": position[1], "z": position[2]});
         self.game

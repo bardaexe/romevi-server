@@ -297,6 +297,48 @@ summary = "Their team."
 returns = [{ type = "string?", doc = "Nil when they have none." }]
 
 [[class.method]]
+name = "SetCollidesWith"
+summary = "Makes them and another player pass through each other, or collide again."
+description = """
+Passing through holds both ways, on foot and in cars, in every game, and for players who see
+them later. Each resource's call holds on its own: they collide again once every resource that
+made them pass let go (`true`), stopped, or either player left. Damage is not touched: use
+`Fight` rules to stop them hurting each other.
+
+The game keeps a short list of what one body passes through, so each game applies it to the
+nine nearest players it should pass through; further players collide until they come closer.
+Raises for the player themselves, or once the server holds 4096 pairs.
+"""
+params = [
+  { name = "other", type = "Player|integer", doc = "The other player." },
+  { name = "collides", type = "boolean", doc = "False: they pass through each other. True: this resource lets go." },
+]
+returns = [{ type = "boolean", doc = "False once either left." }]
+
+[[class.method]]
+name = "HasCollisionWith"
+summary = "Whether they and another player collide."
+description = "False while any resource makes them pass, by their pair or by `SetCollidesWithPlayers`."
+params = [{ name = "other", type = "Player|integer", doc = "The other player." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetCollidesWithPlayers"
+summary = "Makes them pass through every other player, or collide again."
+description = """
+As `SetCollidesWith` for every other player, including those who join later. It holds until
+this resource lets go (`true`) or stops, or they leave.
+"""
+params = [{ name = "collides", type = "boolean", doc = "False: they pass through every player. True: this resource lets go." }]
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "HasCollisionWithPlayers"
+summary = "Whether they collide with other players."
+description = "False while any resource makes them pass through every other player."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
 name = "SetOnFire"
 summary = "Sets them alight."
 params = [{ name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for the fire's damage." }]

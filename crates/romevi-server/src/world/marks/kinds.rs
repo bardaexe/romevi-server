@@ -27,6 +27,11 @@ pub(crate) mod range {
     pub const ALPHA: RangeInclusive<f32> = 0.0..=1.0;
 }
 
+/// Whether `label` is a blip's name: 1 to [`marks::MAX_LABEL`] bytes, no control characters.
+pub(crate) fn label(label: &str) -> bool {
+    !label.is_empty() && label.len() <= marks::MAX_LABEL && !label.chars().any(char::is_control)
+}
+
 /// Whether `position` is a place: finite and on the map.
 pub(crate) fn place(position: [f32; 3]) -> bool {
     position.iter().all(|v| v.is_finite() && v.abs() <= MAP)
@@ -131,6 +136,10 @@ pub(crate) struct Blip {
     pub scale: f32,
     pub radius: Option<f32>,
     pub flashing: bool,
+    /// Its name on the map; none: the name the game gives it.
+    pub label: Option<String>,
+    /// One of the game's named colours (the hash of its `color_*` name); none: its own.
+    pub colour: Option<u32>,
     pub audience: Audience,
     pub bucket: Option<u32>,
     /// Where the games far from its target were last told it was, and when (`now` given).
@@ -207,6 +216,8 @@ pub(crate) struct NewBlip {
     pub scale: f32,
     pub radius: Option<f32>,
     pub flashing: bool,
+    pub label: Option<String>,
+    pub colour: Option<u32>,
     pub audience: Audience,
     pub bucket: Option<u32>,
 }
@@ -222,6 +233,10 @@ pub(crate) enum BlipChange {
     /// An area's radius (refused for a blip that is not an area).
     Radius(f32),
     Flashing(bool),
+    /// Its name on the map, or none (the name the game gives it).
+    Label(Option<String>),
+    /// One of the game's named colours, or none (its own).
+    Colour(Option<u32>),
     Audience(Audience),
     Bucket(Option<u32>),
 }
@@ -261,6 +276,7 @@ impl NewBlip {
             && self
                 .radius
                 .is_none_or(|radius| range::AREA.contains(&radius))
+            && self.label.as_deref().is_none_or(label)
     }
 }
 

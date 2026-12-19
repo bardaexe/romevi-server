@@ -21,9 +21,9 @@ mod tests;
 pub use crate::radio::Station;
 pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, Pickup, Projectile, Proposal,
-    Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned, StreetAnswer, Streets,
-    Teleport, VehicleLooks,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
+    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnTaken, Spawned, StreetAnswer,
+    Streets, Teleport, VehicleLooks,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -114,4 +114,7 @@ pub enum Order {
     /// The server's own radio station, or none on the air (protocol 20): when the push stream
     /// opens and when the owner changes it.
     Station(Station),
+    /// Which other players this game's player passes through (protocol 21): when the player is
+    /// spawned and when it changes.
+    PassThrough(PassThrough),
 }

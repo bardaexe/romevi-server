@@ -43,6 +43,9 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
 mod animation;
 #[cfg(test)]
 mod animation_tests;
+mod collision;
+#[cfg(test)]
+mod collision_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
@@ -107,6 +110,8 @@ pub(in crate::resources) struct Book {
     ended: BTreeSet<u64>,
     /// Who each player is drawn as, the look orders waiting for answers and the spawn holds.
     looks: crate::world::looks::Looks,
+    /// Which players resources made pass through each other.
+    collisions: crate::world::collisions::Collisions,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -147,6 +152,8 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     book.kits.remove(&id);
     book.orders.retain(|(player, _)| *player != id);
     book.data.left(id);
+    book.collisions.left(id);
+    book.tell_collisions();
     let ended = book.ended.remove(&id);
     if book.kicked.remove(&id) {
         "kicked"
@@ -184,6 +191,7 @@ pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     book.kit_orders(id);
     book.show_animations(id);
     book.show_interiors(id);
+    book.show_collisions(id);
 }
 
 /// A removal was ordered for player `id`.
@@ -216,14 +224,16 @@ pub(in crate::resources) fn rule(
     }
 }
 
-/// Resource `name` stopped: the teams it set go, as the referee's do, and the animations it
-/// started stop.
+/// Resource `name` stopped: the teams it set go, as the referee's do, the animations it
+/// started stop, and the players it made pass through others collide again.
 pub(in crate::resources) fn stopped(players: &Players, name: &str) {
     {
         let mut book = book(players);
         book.teams.retain(|_, (_, resource)| resource != name);
         book.stop_animations_of(name);
         book.stop_interiors_of(name);
+        book.collisions.stopped(name);
+        book.tell_collisions();
     }
     look::stopped(players, name);
 }
@@ -265,6 +275,7 @@ fn primitives(
     kit_primitives(lua, &primitives, players)?;
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
+    collision::primitives(name, lua, &primitives, players)?;
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;

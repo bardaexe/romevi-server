@@ -267,6 +267,43 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
    model; views carry the hash in the object's detail beside the model and place the client
    searches with. `CreateDoor` is gone, and HOSTING.md documents the door system's functions.
 
+## Blips, fades and passing through
+
+Traced for the blip names and colours, the screen fades and passing through other players
+(2026-12-19). The rows are `traced` in the table; their parameters are in
+`tools/natives/generate.py`'s corrections. None of it has run in the game yet.
+
+| Native | Handler | What it does | Signature now |
+|---|---|---|---|
+| **Blips** | | | |
+| `_BLIP_SET_TEXT_BY_HASH` `0xDDBB343E2839E45E` | `+0x44BC690` | cells 0 and 1 as dwords to `+0x20F47F0(blip, label)`: the blip by handle (`+0x15446D0`), a text `{0, label}` built in place (`+0xC1AC80`), `+0xC1B770(blip, &text)`, the text freed (`+0xC1B950`) | `void (Blip blip, Hash label)` |
+| `_BLIP_SET_TEXT` `0x6D506409F43F5177` | `+0x44BC6E0` | cell 0 a dword, cell 1 a whole cell (a script text object) to `+0x44F85E0`: the blip by handle, the object's words (`+0x2055010`), a text built from them (`+0x375E010(out, words, keep = 1)`), `+0xC1B770(blip, &text)`, freed | `void (Blip blip, Any text)`, `text` what `_CREATE_LOCALIZED_TEXT` returns: a resource cannot make one |
+| `_BLIP_OVERRIDE_COLOUR` `0xB8122E322D15FD34` | `+0x44BC410` | cell 0 dword, cell 1 BOOL, cell 2 dword to `+0x44F8A80` then `+0x29E9CB0`: the blip's override record (`+0xC37410`) gets `{u8 set = 1, u32 colour}` at `+0xA0`, or the `set` byte cleared for false; returns whether the blip was found | `BOOL (Blip blip, BOOL override, Hash colour)` |
+| **Screen fades** | | | |
+| `_INITIATE_SCREEN_FADE_OUT` `0xF9D89F596FC8A650` | `+0x3CD38F0` -> `+0x3CE15F0` | builds a request (`+0x3CDEF00`: `+0x18` duration, `+0x1C`, `+0x20`, `+0x24`, byte `+0x28`, `+0x2C`, `+0x30` kind) and adds or replaces it (`+0x1DC53D0`) on channel 3 under a key of the calling script thread's id (`+0x4F61E80`) and `owner` | `void (Hash owner, int duration, int i2, int i3, int i4, BOOL b5, int i6, int kind)` |
+| `_REVOKE_SCREEN_FADE_OUT` `0x4CEEDCC24AA10604` | `+0x3CD6350` -> `+0x3CDEE60` | the same request with only the duration and the kind, taken back (`+0x1DC5300`) | `void (Hash owner, int duration, int kind)` |
+| `IS_SCREEN_FADED_OUT`, `IS_SCREEN_FADED_IN`, `IS_SCREEN_FADING_OUT`, `IS_SCREEN_FADING_IN` | `+0x3CD4910`, `+0x3CD48C0`, `+0x3CD49B0`, `+0x3CD4960` | the fade system is up (`+0x4F86320`), moving (`+0x4F86360`), out (`+0x4F86710`), and which way it moves (`+0x49BA80`) | `BOOL ()` |
+| **Passing through** | | | |
+| `SET_ENTITY_NO_COLLISION_ENTITY` `0x7DDC3C721FC840F9` | `+0x3C14850` -> `+0x3C262E0` -> `+0x13B7360` | both entities resolved (`+0x7BA630`); the first's physics (`+0x50BB780`) gets or refreshes an entry `{entity2, tag 0xE7A8CDF1, mode, fresh = 1}` in its list (`+0x150`, count `+0x14C`, 12 bytes each); mode 0 for `false`, 2 for `true`. **At most 20 entries**: one past that is dropped silently (`+0x13B74FC`) | `void (Entity entity1, Entity entity2, BOOL thisFrameOnly)` |
+| `_REMOVE_ALL_NO_COLLISION_ENTITIES` `0xFB9CDD3093F62E7C` | `+0x3C10990` -> `+0x3C2A170` -> `+0x3BE3B50` | empties the entity's list | `void (Entity entity)` |
+| `_SET_ENTITY_GHOSTED` `0x26DDBE5C164B6E62` | `+0x3C13AC0` -> `+0x5DAA970` | sets or clears bit 20 (`0x100000`) of the entity's flags at `+0x34`; what the bit does is not known | `void (Entity, BOOL)`; **not a ghost switch**: the proposed name misleads |
+| `_SET_ENTITY_GHOSTED_FOR_TEAM` `0x26EA3D1B72750F90` | `+0x4C16C20` | takes the native lock and lets it go | does nothing in this build |
+
+- **A blip's name** is a 16-byte text `{char* words, u32 hash}`. `+0x375E010(out, words, keep)`
+  fills it (with `keep` not 0, a copy of the words through `+0xC1B970`); `+0xC1B770` writes the
+  blip's name record (`[blip+0x130]`) or queues a command with a copy, so the caller frees its
+  own text. The framework makes the same four calls for `Blip`'s `label`.
+- **A blip's colour** is the 32-bit hash of one of the game's `color_*` names: every style and
+  modifier row of the game's blip table carries such keys. That `_BLIP_OVERRIDE_COLOUR`'s third
+  argument is one is inferred, not proven: no literal reaches it in the game's scripts.
+- **The no-collision list's upkeep** (`+0x55056B0`, from the physics update `+0x3BE2840` while
+  the list is not empty): an entry whose entity is gone is removed; mode 0 stays until the list
+  is emptied; mode 2 stays only if it was refreshed since the last upkeep, so a call with `true`
+  lasts one frame. The framework passes `true` every frame, so nothing it adds outlives it.
+- **A fade** is a request: the screen is black while any owner's request stands. The game's own
+  scripts pass their program's name hash as the owner, 0 or 500 ms to fade out, 0 to 6000 ms to
+  fade back, 0 and `false` for `i2` to `i6`, and 21 as the kind in every call.
+
 ## What the game must confirm
 
 - Doors:
@@ -289,3 +326,11 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
   `+0x88` should be 1; that `GET_SCRIPT_TASK_STATUS` reads 7 once a clip has played out, and
   works for `0x98`; that `+0x10` is the phase a clip starts at; and what `+0x18`, `+0x1C`,
   `+0x2C`, `+0x54` and `+0x7C` are.
+- Blips: that a label without a matching text label is drawn as written, and where the name
+  shows (the map's legend, the tooltip); that `_BLIP_OVERRIDE_COLOUR` takes a `color_*` hash
+  (else a colour-only modifier per colour, `BLIP_ADD_MODIFIER`).
+- Passing through: that an entry on one entity is enough for the pair (the framework sets both
+  directions), for a ped against a car and a car against a car, and how a stand-in the framework
+  moves each frame behaves while it overlaps.
+- Fades: that the pair works from the framework's script thread; what `i2` to `i6` and the kind
+  are; that a request never taken back keeps the screen black.

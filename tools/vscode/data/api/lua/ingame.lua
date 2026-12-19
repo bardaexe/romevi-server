@@ -61,6 +61,8 @@
 ---@field scale? number How big it is drawn: 0.1 to 10. 1 if left out.
 ---@field radius? number An area of this many metres around its place: 1 to 10000. A point if left out.
 ---@field flashing? boolean It goes off and on. False if left out.
+---@field label? string Its name on the map: 1 to 64 bytes of your own words. The game's own name if left out.
+---@field colour? string One of the game's colours: `red`, `green`, `blue`, `yellow` or `white`. Its own colour if left out.
 ---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
 ---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 

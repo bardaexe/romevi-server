@@ -11,6 +11,7 @@
 pub(crate) mod blasts;
 pub(crate) mod body_poses;
 pub(crate) mod buckets;
+pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
 pub(crate) mod features;

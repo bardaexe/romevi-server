@@ -763,6 +763,10 @@ A player connected to the server. Server scripts only.
 | `player:PreviewSkin(skin?, position?, heading?)` | `Promise` | A still person only they see (a character screen's preview); nil removes it; it goes when the resource stops. **New.** |
 | `player:SetSpawnHold(held)` | `boolean` | Holds their spawn while this resource needs it (a screen before the world); goes with the resource. **New.** |
 | `player:SetTeam(team?)` | `boolean` | Their team, for friendly fire: a name of 1 to 64 bytes, or nil for none. |
+| `player:SetCollidesWith(other, collides)` | `boolean` | `false`: they and `other` pass through each other in every game, on foot and in cars; `true` lets go. Held per resource; the server keeps at most 4,096 pairs; each game applies the nine nearest. **New** (protocol 21). |
+| `player:HasCollisionWith(other)` | `boolean` | False while any resource makes them pass, by pair or by `SetCollidesWithPlayers`. **New.** |
+| `player:SetCollidesWithPlayers(collides)` | `boolean` | `false`: they pass through every other player, later joiners too; `true` lets go. Held per resource. **New** (protocol 21). |
+| `player:HasCollisionWithPlayers()` | `boolean` | False while any resource makes them pass through every player. **New.** |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
 | `player:GetCash()`, `player:GetBank()` | `integer` | Their cash and bank balance, as the server keeps them per portal account (3.1.2). **New.** |
 | `player:SetCash(amount)`, `player:AddCash(amount)`, `player:RemoveCash(amount)` | `boolean, reason?` | Change their cash. `invalid`, `limit`, `not-enough` (remove), `gone`, `no-account`. **New.** |
@@ -1608,10 +1612,12 @@ Methods of `Player`. **New.**
 
 Marks kept by the server and given to each game that should see them. **New.**
 
-- `Blip.Create(target, { sprite, scale, radius, flashing, visibleTo, bucket })`: a mark on the
-  map and radar at a place, or following a player or an entity. `Blip.Get`, `Blip.All`; methods
-  `Get`/`Set` for `Target`, `Position`, `Sprite`, `Scale`, `Radius`, `Flashing` (`IsFlashing`),
-  `VisibleTo`, `Bucket`; `Exists`, `Delete`.
+- `Blip.Create(target, { sprite, scale, radius, flashing, label, colour, visibleTo, bucket })`: a
+  mark on the map and radar at a place, or following a player or an entity. `label` is its name
+  on the map in the resource's own words (1 to 64 bytes); `colour` one of the marker's colour
+  words (protocol 21). `Blip.Get`, `Blip.All`; methods `Get`/`Set` for `Target`, `Position`,
+  `Sprite`, `Scale`, `Radius`, `Flashing` (`IsFlashing`), `Label`, `Colour`, `VisibleTo`,
+  `Bucket`; `Exists`, `Delete`.
 - `Marker.Create(position, { shape, radius, height, rotation, colour, alpha, trigger, visibleTo,
   bucket })`: one of the game's markers (`cylinder`, `chevron`, `pink_cylinder`; colours `red`,
   `green`, `blue`, `yellow`, `white`). Methods as the blip's, plus `GetPlayers`.

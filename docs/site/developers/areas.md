@@ -70,6 +70,9 @@ local plot = Area.CreatePolygon({
 - Areas count every [routing bucket](routing-buckets.md) alike: check
   [`player:GetBucket()`](ref:method/Player:GetBucket) in the hook where buckets matter.
 
+An area and its hooks are the start of most zones: a safe zone where players pass through each
+other is on [Players](players.md#passing-through-other-players).
+
 ## Whose areas
 
 An area belongs to the resource that made it. [`Area.Get(id)`](ref:function/Area.Get) and

@@ -40,9 +40,13 @@ deleted.
 | `scale` | How big it is drawn: 0.1 to 10. |
 | `radius` | An area of this many metres around its place. |
 | `flashing` | It goes off and on. |
+| `label` | Its name on the map, in your own words: 1 to 64 bytes, no control characters. |
+| `colour` | `red`, `green`, `blue`, `yellow` or `white`: the game's own colours, as a marker's. |
 | `visibleTo`, `bucket` | Who sees it (above). |
 
-The game's blips have one colour each: there is no colour of one's own.
+Without a `label` the game names the blip itself; without a `colour` it has the colour of its
+icon. Both can be changed later with `SetLabel` and `SetColour`, and `nil` takes them away (a
+blip whose label is taken away is made again in each game, under the game's own name).
 
 ```lua
 local bank = Blip.Create(Vector3(150.0, -1040.0, 29.0), { sprite = 'blip_ambient_atm' })
@@ -52,6 +56,19 @@ Command.Register('meet', function(player)
     local mark = Blip.Create(player, { flashing = true })
     Timer.After(60000, function() mark:Delete() end)
 end)
+```
+
+A named area that changes colour while something happens in it:
+
+```lua
+local zone = Blip.Create(Vector3(120.0, -1300.0, 29.0), {
+    radius = 80, label = 'Safe zone: South side', colour = 'green',
+})
+
+local function robbed(underway)
+    zone:SetColour(underway and 'red' or 'green')
+    zone:SetFlashing(underway)
+end
 ```
 
 ## The player's waypoint

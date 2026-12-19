@@ -301,6 +301,43 @@ Player.OnJoining(function(player)
 end)
 ```
 
+## Passing through other players
+
+[`player:SetCollidesWith(other, false)`](ref:method/Player:SetCollidesWith) makes two players
+pass through each other, on foot and in their cars; `true` lets go.
+[`player:SetCollidesWithPlayers(false)`](ref:method/Player:SetCollidesWithPlayers) makes a player
+pass through every other player, those who join later too.
+[`player:HasCollisionWith(other)`](ref:method/Player:HasCollisionWith) and
+[`player:HasCollisionWithPlayers()`](ref:method/Player:HasCollisionWithPlayers) read it.
+
+- The server keeps it and tells every game, and a game whose player spawns later is told then.
+- Each resource holds its own: two players collide again once every resource that made them pass
+  let go, stopped, or one of them left. A server holds at most 4,096 pairs.
+- The game keeps a short list (20 entries) of what one body passes through. Each game applies it
+  to the **nine nearest** players it should pass through, with their cars; players further away
+  collide until they come closer.
+- Only touching is changed. Bullets and blows still hurt: use [`Fight`](fights.md) rules (teams,
+  friendly fire) to stop players hurting each other.
+
+A safe zone where players pass through each other, built from an [area](areas.md):
+
+```lua
+local zone = Area.CreateSphere(Vector3(120.0, -1300.0, 29.0), 80.0)
+
+Area.OnEntered(function(area, player)
+    if area == zone then player:SetCollidesWithPlayers(false) end
+end)
+
+Area.OnLeft(function(area, player)
+    if area == zone then player:SetCollidesWithPlayers(true) end
+end)
+```
+
+To move a player out of sight while the screen is dark, fade it out first in their game: see
+[Natives](natives.md#fading-the-screen).
+
+This is built on the server and in the game client, and **not tried in the game yet**.
+
 ## Vehicles
 
 | Method | Returns |

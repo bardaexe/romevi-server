@@ -626,6 +626,47 @@ Player:Method('GetTeam', function(self)
     return P.playerTeam(id)
 end)
 
+-- The other player of `player:SetCollidesWith` and `HasCollisionWith`: their id, and whether
+-- they are still here.
+local function otherOf(where, other)
+    local id = api.PlayerId(other)
+    if not id or id <= 0 then
+        api.Fail('%s: argument 1 (other) must be a Player or a player\'s id', where)
+    end
+    return id, info(id) ~= nil
+end
+
+Player:Method('SetCollidesWith', function(self, other, collides)
+    local where = 'player:SetCollidesWith'
+    local otherId, otherHere = otherOf(where, other)
+    api.Arg(where, 2, collides, 'boolean', 'collides')
+    local id, found = now(self)
+    if otherId == id then api.Fail('%s: a player always collides with themselves', where) end
+    if not found or not otherHere then return false end
+    local ok, why = P.setCollidesWith(id, otherId, collides)
+    if why == 'limit' then
+        api.Fail('%s: the server holds as many passing pairs as it can; let some go first', where)
+    end
+    return ok
+end)
+
+Player:Method('HasCollisionWith', function(self, other)
+    local otherId = otherOf('player:HasCollisionWith', other)
+    return P.collidesWith(api.Data(self).id, otherId)
+end)
+
+Player:Method('SetCollidesWithPlayers', function(self, collides)
+    api.Arg('player:SetCollidesWithPlayers', 1, collides, 'boolean', 'collides')
+    local id, found = now(self)
+    if not found then return false end
+    P.setCollidesWithPlayers(id, collides)
+    return true
+end)
+
+Player:Method('HasCollisionWithPlayers', function(self)
+    return P.collidesWithPlayers(api.Data(self).id)
+end)
+
 Player:Method('SetOnFire', function(self, owner)
     local blamed
     if owner ~= nil then

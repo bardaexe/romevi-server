@@ -41,6 +41,8 @@ impl Blip {
                 _ => None,
             },
             flashing: self.flashing,
+            label: self.label.clone(),
+            colour: self.colour,
         }
     }
 }

@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use super::interaction::list;
 use crate::resources::marks::{Primitives, answer, done};
-use crate::world::marks::{Audience, Blip, BlipChange, NewBlip, Problem, Target};
+use crate::world::marks::{
+    Audience, Blip, BlipChange, NewBlip, Problem, Target, colour, colour_word,
+};
 
 /// What a blip is on, as `blip.lua` hands it over.
 #[derive(Deserialize)]
@@ -36,6 +38,11 @@ struct SpecIn {
     #[serde(default)]
     flashing: bool,
     #[serde(default)]
+    label: Option<String>,
+    /// A colour's word (`red`, `green`...).
+    #[serde(default)]
+    colour: Option<String>,
+    #[serde(default)]
     bucket: Option<u32>,
 }
 
@@ -48,6 +55,11 @@ struct StateOut {
     scale: f32,
     radius: Option<f32>,
     flashing: bool,
+    // Left out when there is none, so the class reads nil and not a null value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    colour: Option<&'static str>,
     visible_to: Option<Vec<u64>>,
     bucket: Option<u32>,
 }
@@ -84,6 +96,11 @@ pub(super) fn audience_ids(audience: &Audience) -> Option<Vec<u64>> {
     }
 }
 
+/// A colour's word as its hash; none stays none.
+fn colour_of(word: Option<String>) -> Result<Option<u32>, Problem> {
+    word.map(|word| colour(&word)).transpose()
+}
+
 /// A value that may be `false` for none.
 fn maybe<T: for<'de> Deserialize<'de>>(lua: &Lua, value: Value) -> mlua::Result<Option<T>> {
     match value {
@@ -96,6 +113,10 @@ fn new_blip(lua: &Lua, spec: Table) -> mlua::Result<Result<NewBlip, Problem>> {
     let visible = audience(lua, spec.get::<Value>("visibleTo")?)?;
     spec.set("visibleTo", Value::Nil)?;
     let spec: SpecIn = lua.from_value(Value::Table(spec))?;
+    let colour = match colour_of(spec.colour) {
+        Ok(colour) => colour,
+        Err(why) => return Ok(Err(why)),
+    };
     Ok(target(spec.target).map(|(target, position)| NewBlip {
         position,
         target,
@@ -103,6 +124,8 @@ fn new_blip(lua: &Lua, spec: Table) -> mlua::Result<Result<NewBlip, Problem>> {
         scale: spec.scale,
         radius: spec.radius,
         flashing: spec.flashing,
+        label: spec.label,
+        colour,
         audience: visible,
         bucket: spec.bucket,
     }))
@@ -120,6 +143,11 @@ fn change(lua: &Lua, key: &str, value: Value) -> mlua::Result<Result<BlipChange,
         "scale" => BlipChange::Scale(lua.from_value(value)?),
         "radius" => BlipChange::Radius(lua.from_value(value)?),
         "flashing" => BlipChange::Flashing(lua.from_value(value)?),
+        "label" => BlipChange::Label(maybe(lua, value)?),
+        "colour" => match colour_of(maybe(lua, value)?) {
+            Ok(colour) => BlipChange::Colour(colour),
+            Err(why) => return Ok(Err(why)),
+        },
         "visibleTo" => BlipChange::Audience(audience(lua, value)?),
         "bucket" => BlipChange::Bucket(maybe(lua, value)?),
         other => return Err(mlua::Error::runtime(format!("no blip field {other}"))),
@@ -133,6 +161,8 @@ fn state(blip: &Blip, position: [f32; 3]) -> StateOut {
         scale: blip.scale,
         radius: blip.radius,
         flashing: blip.flashing,
+        label: blip.label.clone(),
+        colour: blip.colour.map(colour_word),
         visible_to: audience_ids(&blip.audience),
         bucket: blip.bucket,
     }

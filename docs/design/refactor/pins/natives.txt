@@ -42,6 +42,7 @@ src/gameui/mod.rs::show: _INSERT_LIST_MENU_ITEM_WITH_SUBTEXT _INSERT_LIST_MENU_I
 src/gameui/mod.rs::highlight: _SET_ENTITY_LIST_MENU_HIGHLIGHT/1
 src/gameui/mod.rs::pressed: IS_CONTROL_JUST_PRESSED/2
 src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
+src/ingame/scripts.rs::take_back_fades: _REVOKE_SCREEN_FADE_OUT
 src/net/telemetry/write.rs::batch: RVTM
 src/pages/dui/camera.rs::read: GET_FINAL_RENDERED_CAM_COORD/0 GET_FINAL_RENDERED_CAM_ROT/1 GET_FINAL_RENDERED_CAM_FOV/0
 src/pages/dui/camera.rs::settle: GET_SCREEN_COORD_FROM_WORLD_COORD/1
@@ -75,6 +76,7 @@ src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2
 src/world/marks/game.rs::sprite: SET_BLIP_SPRITE/3
 src/world/marks/game.rs::scale: SET_BLIP_SCALE/2
 src/world/marks/game.rs::flashing: BLIP_ADD_MODIFIER BLIP_REMOVE_MODIFIER
+src/world/marks/game.rs::colour: _BLIP_OVERRIDE_COLOUR/3
 src/world/marks/game.rs::place: SET_BLIP_COORDS/2
 src/world/marks/game.rs::exists: DOES_BLIP_EXIST/1
 src/world/marks/game.rs::remove: REMOVE_BLIP
@@ -94,6 +96,9 @@ src/world/others/follow.rs::ride_along: SET_PED_INTO_VEHICLE/3
 src/world/others/follow.rs::on_foot: CLEAR_PED_TASKS_IMMEDIATELY/3
 src/world/others/guns.rs::is_gun: GET_WEAPONTYPE_GROUP/1
 src/world/others/model.rs::follow_model: REQUEST_MODEL/2 HAS_MODEL_LOADED/1
+src/world/others/pass_through.rs::bodies: GET_VEHICLE_PED_IS_USING/2
+src/world/others/pass_through.rs::tick: GET_ENTITY_COORDS/2
+src/world/others/pass_through.rs::pass: SET_ENTITY_NO_COLLISION_ENTITY/3
 src/world/others/perform.rs::perform: TASK_JUMP/2 TASK_CLIMB/2 TASK_DUCK/2 CLEAR_PED_TASKS/3
 src/world/others/perform.rs::reload: TASK_RELOAD_WEAPON/2 MAKE_PED_RELOAD
 src/world/others/perform.rs::fall_limp: SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT/2 SET_PED_CAN_RAGDOLL/2 TASK_KNOCKED_OUT/3

@@ -226,3 +226,47 @@ local drop = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { flashing = true })
 Thread.Wait(60000)
 drop:Delete()
 '''
+
+[["ref:method/Blip:GetLabel"]]
+title = "Print a blip's name on the map"
+lua = '''
+local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Bank' })
+print('The blip reads', bank:GetLabel())
+bank:SetLabel(nil)
+print('Now the game names it:', bank:GetLabel() == nil)
+'''
+
+[["ref:method/Blip:SetLabel"]]
+title = "Name an area on the map, and rename it from a command"
+lua = '''
+local zone = Blip.Create(Vector3(-1000.0, -2700.0, 20.0), { radius = 80, label = 'Safe zone: South side' })
+
+Command.Register('zone-name', function(player, args)
+    zone:SetLabel(args[1])
+end, { params = { { name = 'name', type = 'string' } } })
+'''
+
+[["ref:method/Blip:GetColour"]]
+title = "Print the colour a blip is drawn in"
+lua = '''
+local zone = Blip.Create(Vector3(-1000.0, -2700.0, 20.0), { radius = 80, colour = 'green' })
+print('The zone is', zone:GetColour())
+zone:SetColour(nil)
+print('Now it has its own colour:', zone:GetColour() == nil)
+'''
+
+[["ref:method/Blip:SetColour"]]
+title = "Turn a bank's blip red and flashing while it is robbed"
+lua = '''
+local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Bank', colour = 'white' })
+
+Command.Register('rob', function()
+    bank:SetColour('red')
+    bank:SetFlashing(true)
+end)
+
+Command.Register('reopen', function()
+    bank:SetColour('green')
+    bank:SetFlashing(false)
+end)
+'''

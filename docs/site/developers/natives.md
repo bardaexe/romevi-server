@@ -284,6 +284,26 @@ game's story, its missions and their scripts stay out of the server's world.
 
 Which natives can reach outside the game (files, network) has not been reviewed one by one.
 
+## Fading the screen
+
+A screen fade is a request the player's game keeps: the screen goes dark while any request is
+open, and comes back once each is revoked.
+
+- [`_INITIATE_SCREEN_FADE_OUT(owner, duration, …, kind)`](ref:native/_INITIATE_SCREEN_FADE_OUT)
+  asks for one. `owner` is a hash of your choosing that names your request; `duration` is how
+  long the fade takes, in milliseconds; `kind` is the last argument.
+- [`_REVOKE_SCREEN_FADE_OUT(owner, duration, kind)`](ref:native/_REVOKE_SCREEN_FADE_OUT) takes it
+  back, with the same owner and kind.
+- [`IS_SCREEN_FADED_OUT`](ref:native/IS_SCREEN_FADED_OUT) and
+  [`IS_SCREEN_FADED_IN`](ref:native/IS_SCREEN_FADED_IN) say when it has got there: wait for them
+  in an in-game function before you move the player.
+
+Always revoke what you asked for. A resource that stops with a fade still open has it taken back
+by ROME VI when the resource's in-game functions are forgotten in each game, and every fade goes
+when the player's session ends; a fade asked for only with `player.Native` from a resource that
+never used in-game functions stays until the session ends. The middle arguments are not known
+yet (the examples pass 0 and false), and none of this is **tried in the game yet**.
+
 ## Drawing on screen
 
 GTA VI's script natives for drawing on the screen are not known yet. Draw with a

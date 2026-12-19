@@ -180,6 +180,9 @@ pub mod state;
 /// shared ped's animation task (after its AI flags: the IK flags as 4 bytes, the blends as 2
 /// each). Its dictionary and clip names may be up to 128 characters
 /// ([`entity::MAX_ANIMATION_TEXT`]).
+/// It also adds a blip's label and colour ([`order::marks::Blip`]'s `label`, `colour`), and
+/// the order `passThrough` ([`order::PassThrough`]): which other players a game's player passes
+/// through, as resources set it.
 /// Only a game and a server that are both 21 talk.
 pub const VERSION: &str = "21";
 pub mod datagram;

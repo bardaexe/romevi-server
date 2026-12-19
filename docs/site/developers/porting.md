@@ -204,6 +204,8 @@ has every argument and result.
 | `SetPedIntoVehicle` on a player's ped | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | |
 | `TaskLeaveVehicle` on a player's ped | [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | |
 | `GetPlayerRoutingBucket`, `SetPlayerRoutingBucket` | [`player:GetBucket()`](ref:method/Player:GetBucket), [`player:SetBucket(bucket)`](ref:method/Player:SetBucket) | A `Bucket`, or its number. |
+| `SetLocalPlayerAsGhost`, `SetEntityNoCollisionEntity` between players | [`player:SetCollidesWithPlayers(false)`](ref:method/Player:SetCollidesWithPlayers), [`player:SetCollidesWith(other, false)`](ref:method/Player:SetCollidesWith) | Kept by the server and shown in every game; the nine nearest players at a time. Damage is a `Fight` rule. |
+| `DoScreenFadeOut`, `DoScreenFadeIn` | [`_INITIATE_SCREEN_FADE_OUT`](ref:native/_INITIATE_SCREEN_FADE_OUT) and [`_REVOKE_SCREEN_FADE_OUT`](ref:native/_REVOKE_SCREEN_FADE_OUT) in an in-game function | A request with an owner of your choosing; revoke it with the same owner. |
 
 ### Commands and keys
 
@@ -277,6 +279,9 @@ has every argument and result.
 | `DoorSystemSetDoorState`, `DoorSystemGetDoorState` | [`door:SetLocked(locked)`](ref:method/Door:SetLocked), [`door:IsLocked()`](ref:method/Door:IsLocked) | A boolean. |
 | `IsDoorRegisteredWithSystem(hash)` | `Door.Get(name) ~= nil` | |
 | `RemoveDoorFromSystem(hash)` | [`door:Remove()`](ref:method/Door:Remove) | |
+| `AddBlipForCoord`, `AddBlipForRadius`, `AddBlipForEntity` | [`Blip.Create(target, options)`](ref:function/Blip.Create) | Made on the server, for everyone or `visibleTo`. |
+| `BeginTextCommandSetBlipName` and `EndTextCommandSetBlipName` | The blip's `label`, [`blip:SetLabel(label)`](ref:method/Blip:SetLabel) | Plain words, 1 to 64 bytes. |
+| `SetBlipColour` | The blip's `colour`, [`blip:SetColour(colour)`](ref:method/Blip:SetColour) | `red`, `green`, `blue`, `yellow` or `white`, not a number. |
 
 ### Routing buckets
 

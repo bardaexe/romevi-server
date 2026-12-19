@@ -1,3 +1,13 @@
+src/blip.rs: 0x15446D0
+src/blip.rs: 0x375E010
+src/blip.rs: 0xC1B770
+src/blip.rs: 0xC1B950
+src/blip.rs: const BLIP_LOOKUP: Code = Code { name: "the blip lookup", rva: 0x154_46D0, bytes: "56 48 83 EC 20 89 CE E8", }
+src/blip.rs: const TEXT_FROM_WORDS: Code = Code { name: "a text from words", rva: 0x375_E010, bytes: "41 56 56 57 53 48 83 EC 28 48 89 D6 48 89 CF 31 C9 BA FF FF", }
+src/blip.rs: const BLIP_SET_NAME: Code = Code { name: "a blip's name setter", rva: 0xC1_B770, bytes: "56 57 53 48 83 EC 20 8A 81 4B 01 00 00 48 89 D7 48 89 CE", }
+src/blip.rs: const TEXT_FREE: Code = Code { name: "a text freed", rva: 0xC1_B950, bytes: "56 48 83 EC 20 31 D2 48 89 CE E8", }
+src/blip.rs: const MOST_WORDS: usize = 64
+src/blip.rs: const KEEP_WORDS: u8 = 1
 src/callhook.rs: 0xE8
 src/callhook.rs: 0x9C
 src/callhook.rs: 0x50

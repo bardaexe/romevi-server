@@ -118,7 +118,13 @@ pub(crate) unsafe fn execute(
     });
     RUNNING.with(|running| *running.borrow_mut() = previous);
     match outcome {
-        Ok(results) => Ok(results),
+        Ok(results) => {
+            // A resource's screen fade is kept, to take back if the resource leaves it.
+            if resource != FRAMEWORK {
+                super::fades::note(resource, native, args);
+            }
+            Ok(results)
+        }
         Err(Failed::Refused(why)) => Err(why),
         Err(Failed::Fatal(ending)) => crate::platform::fatal::end(ending),
     }

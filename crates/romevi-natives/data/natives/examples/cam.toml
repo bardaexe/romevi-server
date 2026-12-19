@@ -214,3 +214,44 @@ Command.Register('set-gameplay-cam-shake-amplitude', function(player)
     player.Native.Cam.SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE(1.0)
 end)
 '''
+
+[["ref:native/_INITIATE_SCREEN_FADE_OUT"]]
+title = "Black out the player's screen for two seconds, then fade it back"
+lua = '''
+local blink = InGameFunction(function()
+    -- The owner names this fade: the same name takes it back. The middle arguments and the
+    -- last one (21) are what the game's own scripts pass.
+    local FADE_KIND = 21
+    Native.Cam._INITIATE_SCREEN_FADE_OUT('blink', 500, 0, 0, 0, false, 0, FADE_KIND)
+    while not Native.Cam.IS_SCREEN_FADED_OUT() do Thread.Wait(0) end
+    Thread.Wait(2000)
+    Native.Cam._REVOKE_SCREEN_FADE_OUT('blink', 500, FADE_KIND)
+end)
+
+Command.Register('blink', function(player)
+    if not player then return end
+    blink:Run(player)
+end)
+'''
+
+[["ref:native/_REVOKE_SCREEN_FADE_OUT"]]
+title = "Move the player while their screen is black"
+lua = '''
+local fadeAround = InGameFunction(function()
+    local FADE_KIND, moved = 21, false
+    Native.Cam._INITIATE_SCREEN_FADE_OUT('move', 500, 0, 0, 0, false, 0, FADE_KIND)
+    while not Native.Cam.IS_SCREEN_FADED_OUT() do Thread.Wait(0) end
+    Server.OnMessage(function() moved = true end)
+    Server.Report('dark')
+    while not moved do Thread.Wait(0) end
+    Native.Cam._REVOKE_SCREEN_FADE_OUT('move', 2000, FADE_KIND) -- slowly, as the place loads
+end)
+
+Command.Register('garage', function(player)
+    local task = fadeAround:Run(player)
+    task:OnReport(function()
+        player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+        task:Send('moved')
+    end)
+end)
+'''

@@ -4,8 +4,8 @@
 //! The blips the server gave this game, and the game's blips for them.
 //!
 //! - A blip the server put is made at most [`PER_FRAME`] a frame, with the game's plain
-//!   objective style ([`PLAIN`]), then given its icon, its scale and its flashing. A put again
-//!   with the same state changes nothing.
+//!   objective style ([`PLAIN`]), then given its icon, its scale, its flashing, its colour and,
+//!   last, its label. A put again with the same state changes nothing.
 //! - A blip that follows a player or a shared entity is moved from this game's copy of its target
 //!   while there is one (once it is [`STEP`] away), and otherwise put where the server last said
 //!   it is (`blipMove`).
@@ -35,6 +35,10 @@ pub(crate) trait Map {
     fn sprite(&mut self, blip: i64, sprite: u32);
     fn scale(&mut self, blip: i64, scale: f32);
     fn flashing(&mut self, blip: i64, flashing: bool);
+    /// One of the game's named colours, or none for the blip's own.
+    fn colour(&mut self, blip: i64, colour: Option<u32>);
+    /// Its name on the map.
+    fn label(&mut self, blip: i64, words: &str);
     fn place(&mut self, blip: i64, position: [f32; 3]);
     fn exists(&mut self, blip: i64) -> bool;
     fn remove(&mut self, blip: i64);
@@ -43,12 +47,14 @@ pub(crate) trait Map {
 }
 
 /// What the game's blip was given.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 struct Applied {
     at: [f32; 3],
     sprite: Option<u32>,
     scale: f32,
     flashing: bool,
+    colour: Option<u32>,
+    label: Option<String>,
 }
 
 /// One blip this game shows.
@@ -85,9 +91,10 @@ impl Blips {
         match self.blips.get_mut(&state.id) {
             Some(shown) => {
                 // A blip over an area and one at a point are different blips of the game, and an
-                // icon cannot be taken off: such a change makes the blip again.
+                // icon or a name cannot be taken off: such a change makes the blip again.
                 let remake = shown.state.radius != state.radius
-                    || (shown.state.sprite.is_some() && state.sprite.is_none());
+                    || (shown.state.sprite.is_some() && state.sprite.is_none())
+                    || (shown.state.label.is_some() && state.label.is_none());
                 if remake && let Some(handle) = shown.handle.take() {
                     self.doomed.push(handle);
                     shown.applied = None;
@@ -213,12 +220,15 @@ impl Blips {
 
 /// The game's blip `handle` given what `blip` should be, at `position`.
 fn bring_in_line(map: &mut impl Map, handle: i64, blip: &mut Shown, position: [f32; 3]) {
-    // A blip the game just made is at its place, the plain blip's, at the game's own size.
-    let before = blip.applied.unwrap_or(Applied {
+    // A blip the game just made is at its place, the plain blip's, at the game's own size, in
+    // its own colour and with its own name.
+    let before = blip.applied.take().unwrap_or(Applied {
         at: position,
         sprite: None,
         scale: 1.0,
         flashing: false,
+        colour: None,
+        label: None,
     });
     let mut at = before.at;
     if distance(at, position) > STEP {
@@ -237,11 +247,22 @@ fn bring_in_line(map: &mut impl Map, handle: i64, blip: &mut Shown, position: [f
     if before.flashing != state.flashing {
         map.flashing(handle, state.flashing);
     }
+    if before.colour != state.colour {
+        map.colour(handle, state.colour);
+    }
+    // Last, so nothing after it can name the blip otherwise.
+    if let Some(words) = &state.label
+        && before.label.as_ref() != Some(words)
+    {
+        map.label(handle, words);
+    }
     blip.applied = Some(Applied {
         at,
         sprite: state.sprite,
         scale: state.scale,
         flashing: state.flashing,
+        colour: state.colour,
+        label: state.label.clone(),
     });
 }
 

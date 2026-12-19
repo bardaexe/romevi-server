@@ -15,6 +15,10 @@ local mine = {}   -- id -> Blip, this resource's
 
 local MIN_SCALE, MAX_SCALE = 0.1, 10.0
 local MIN_AREA, MAX_AREA = 1.0, 10000.0
+-- The most bytes of a label (the wire's `MAX_LABEL`).
+local MAX_LABEL = 64
+-- The game's own colours a blip takes, as a marker's.
+local COLOURS = { 'red', 'green', 'blue', 'yellow', 'white' }
 
 local function marks(where)
     local found = P.marks
@@ -44,6 +48,29 @@ local function sprite(where, index, value)
         return P.hashOf(value)
     end
     return api.Arg(where, index, value, 'integer', 'sprite') & 0xFFFFFFFF
+end
+
+-- Its name on the map: 1 to MAX_LABEL bytes without control characters, or nil for none.
+local function label(where, index, value)
+    if value == nil then return nil end
+    api.Arg(where, index, value, 'string', 'label')
+    if value == '' or #value > MAX_LABEL then
+        api.Fail('%s: argument %d (label) must be 1 to %d bytes, not %d', where, index, MAX_LABEL, #value)
+    end
+    if value:find('%c') then
+        api.Fail('%s: argument %d (label) must not have control characters', where, index)
+    end
+    return value
+end
+
+-- One of the game's colours by its word, or nil for the blip's own.
+local function colour(where, index, value)
+    if value == nil then return nil end
+    api.Arg(where, index, value, 'string', 'colour')
+    for _, word in ipairs(COLOURS) do
+        if word == value then return value end
+    end
+    api.Unknown('A blip colour', value, COLOURS)
 end
 
 -- A player, a list of players, or nil (everyone): the ids.
@@ -92,14 +119,18 @@ local function refused(where, why)
     api.Fail('%s: %s', where, why)
 end
 
-local OPTIONS = { sprite = true, scale = true, radius = true, flashing = true, visibleTo = true, bucket = true }
+local OPTIONS = {
+    sprite = true, scale = true, radius = true, flashing = true, label = true, colour = true, visibleTo = true,
+    bucket = true,
+}
 
 Blip:Function('Create', function(value, options)
     local where = 'Blip.Create'
     options = api.Arg(where, 2, options, 'table?', 'options') or {}
     for key in pairs(options) do
         if not OPTIONS[key] then
-            api.Unknown('A blip option', key, { 'sprite', 'scale', 'radius', 'flashing', 'visibleTo', 'bucket' })
+            api.Unknown('A blip option', key,
+                { 'sprite', 'scale', 'radius', 'flashing', 'label', 'colour', 'visibleTo', 'bucket' })
         end
     end
     local wire, shown = target(where, 1, value)
@@ -109,6 +140,8 @@ Blip:Function('Create', function(value, options)
         scale = options.scale == nil and 1.0 or api.Number(where, 2, options.scale, MIN_SCALE, MAX_SCALE, 'scale'),
         radius = options.radius ~= nil and api.Number(where, 2, options.radius, MIN_AREA, MAX_AREA, 'radius') or nil,
         flashing = api.Arg(where, 2, options.flashing, 'boolean?', 'flashing') == true,
+        label = label(where, 2, options.label),
+        colour = colour(where, 2, options.colour),
         visibleTo = players(where, 2, options.visibleTo),
         bucket = bucket(where, 2, options.bucket),
     }
@@ -230,6 +263,24 @@ end)
 Blip:Method('SetFlashing', function(self, flashing)
     local where = 'blip:SetFlashing'
     return change(self, where, 'flashing', api.Arg(where, 1, flashing, 'boolean', 'flashing'))
+end)
+
+Blip:Method('GetLabel', function(self)
+    local state = stateOf(self)
+    return state and state.label
+end)
+Blip:Method('SetLabel', function(self, value)
+    local where = 'blip:SetLabel'
+    return change(self, where, 'label', label(where, 1, value) or false)
+end)
+
+Blip:Method('GetColour', function(self)
+    local state = stateOf(self)
+    return state and state.colour
+end)
+Blip:Method('SetColour', function(self, value)
+    local where = 'blip:SetColour'
+    return change(self, where, 'colour', colour(where, 1, value) or false)
 end)
 
 Blip:Method('GetVisibleTo', function(self)
