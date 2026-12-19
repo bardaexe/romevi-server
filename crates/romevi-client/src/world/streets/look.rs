@@ -157,7 +157,7 @@ impl Look<'_> {
     }
 
     /// Propose what is in this game's cells and near; what is in another's waits for a copy
-    /// to stand for it (`super::cover`), and cars that drive themselves go.
+    /// to stand for it (`super::cover`). Cars that drive themselves are only told in the log.
     pub(super) fn discover(&mut self) -> Vec<Ambient> {
         let mut proposals = Vec::new();
         self.discover_vehicles(&mut proposals);
@@ -165,12 +165,9 @@ impl Look<'_> {
         let ghosts = self.streets.ghosts.ghosts(self.now);
         if !ghosts.is_empty() {
             tracing::info!(
-                "streets: {} car(s) of the game's traffic moved with nobody in them near the player; deleted",
+                "streets: {} car(s) of the game's traffic moved with nobody in them near the player; left to the game's population",
                 ghosts.len()
             );
-        }
-        for (handle, guid) in ghosts {
-            delete(self.game, self.streets, handle, guid, self.now);
         }
         proposals
     }

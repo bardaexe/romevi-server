@@ -75,7 +75,7 @@ fn only_a_real_speed_above_the_threshold_is_moving() {
 }
 
 /// Each `look`, one second apart from `from` to `to` (seconds after `start`): `cars` seen empty
-/// and moving near the player; what went as cars that drive themselves.
+/// and moving near the player; what was told as cars that drive themselves.
 fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]) -> Vec<u32> {
     (from..=to)
         .flat_map(|second| {
@@ -89,8 +89,8 @@ fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]
         .collect()
 }
 
-/// A car empty and moving near the player for GHOST_FOR in a row goes, once; one that stops, or
-/// is not seen for GHOST_GAP, starts again.
+/// A car empty and moving near the player for GHOST_FOR in a row is told once while it stays so;
+/// one that stops, or is not seen for GHOST_GAP, starts again.
 #[test]
 fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
     assert_eq!(GHOST_FOR, Duration::from_secs(6));
@@ -103,6 +103,12 @@ fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
     assert_eq!(looks(&mut watch, start, (6, 6), &[1, 2]), [1]);
     assert!(looks(&mut watch, start, (7, 11), &[2]).is_empty());
     assert_eq!(looks(&mut watch, start, (12, 12), &[2]), [2]);
+    // Still empty and moving: it is not told again (and never deleted).
+    assert!(looks(&mut watch, start, (13, 20), &[2]).is_empty());
+    // It got a driver and lost it again: told again after GHOST_FOR more.
+    watch.calm(2);
+    assert!(looks(&mut watch, start, (21, 26), &[2]).is_empty());
+    assert_eq!(looks(&mut watch, start, (27, 27), &[2]), [2]);
     // A gap longer than GHOST_GAP says nothing of the time between: it starts again.
     let mut watch = Watch::default();
     assert!(looks(&mut watch, start, (0, 4), &[3]).is_empty());

@@ -25,8 +25,9 @@
 //!   in that cell here, or after [`cover::COPY_WAIT`]: the other game's copies stand for it there,
 //!   and the street does not empty while they come.
 //! - **Cars that drive themselves.** A car nobody sits in that moves is the game's traffic before
-//!   it got a driver: never proposed (the server refuses it as driverless), and deleted when it
-//!   stays so near the player ([`ghosts`]).
+//!   it got a driver: never proposed (the server refuses it as driverless). One that stays so near
+//!   the player is told in the log, never deleted: the game may still have work that points at
+//!   it (someone about to get in), and its population takes it away itself ([`ghosts`]).
 //! - **Deleting.** A deletion is checked at the next census a second on: one still there is made
 //!   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after
 //!   that is left alone, and counted in the log. Nothing within [`tick::MAKING_REACH`] of a stand-in
