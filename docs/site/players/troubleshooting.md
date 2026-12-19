@@ -129,8 +129,8 @@ owner which menu it was.
   again.
 - If the tab asks you to close the game to change settings, the build is older than live
   settings: update it on the PLAY page.
-- If a runtime on the **SYSTEM** page shows **Needs repair**, press **Repair**. Ray
-  Reconstruction needs the optional DLSS Ray Reconstruction runtime installed there.
+- If Ray Reconstruction says its runtime is missing, press **Fix and verify** on the build's
+  page: it installs every runtime the build lists again.
 
 ## The game shows a button instead of a key
 
