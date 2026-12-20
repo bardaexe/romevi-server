@@ -29595,7 +29595,7 @@
     "count": 6829,
     "callable": 6790,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3915,
+    "fully_documented": 3936,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -40654,7 +40654,8 @@
           },
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x20 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -40663,6 +40664,51 @@
           "_SET_CUSTOM_CAM_DOF_PARAMS"
         ],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "float"
+              },
+              {
+                "offset": 4,
+                "kind": "int64",
+                "note": "8 bytes copied together"
+              },
+              {
+                "offset": 12,
+                "kind": "float"
+              },
+              {
+                "offset": 16,
+                "kind": "int64",
+                "note": "8 bytes copied together"
+              },
+              {
+                "offset": 24,
+                "kind": "byte"
+              },
+              {
+                "offset": 25,
+                "kind": "byte"
+              },
+              {
+                "offset": 26,
+                "kind": "byte"
+              },
+              {
+                "offset": 27,
+                "kind": "byte"
+              },
+              {
+                "offset": 28,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
@@ -53409,6 +53455,34 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outEntity",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int",
+                "note": "the first dword of the attachment's +0 object, 0 without one"
+              },
+              {
+                "offset": 4,
+                "kind": "entity",
+                "name": "entity",
+                "note": "the attached entity"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "a GUID the game finds for the attached object, 0 without one"
+              },
+              {
+                "offset": 36,
+                "kind": "int",
+                "note": "the attachment's +0x34"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -69549,7 +69623,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "slotId",
@@ -69560,7 +69636,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -69577,7 +69653,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "p2",
@@ -69613,7 +69691,9 @@
           },
           {
             "name": "inData",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "outData",
@@ -69628,6 +69708,51 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "guid",
+                "note": "the item's GUID: give it where a native takes one"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "a dword of the item's definition (+8), 0 without one"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "the GUID of the item record's +0x30 item, 0 without one"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "byte"
+              },
+              {
+                "offset": 48,
+                "kind": "int64"
+              },
+              {
+                "offset": 56,
+                "kind": "int",
+                "note": "a 16-bit value"
+              },
+              {
+                "offset": 60,
+                "kind": "byte",
+                "note": "0 or 1"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -69645,7 +69770,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "b2",
@@ -69912,8 +70039,10 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "ref2",
@@ -70379,7 +70508,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "bEquipped",
@@ -70394,7 +70525,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -70729,7 +70860,9 @@
           },
           {
             "name": "parentGuid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "childIndex",
@@ -70744,6 +70877,51 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInventoryItem",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "guid",
+                "note": "the item's GUID: give it where a native takes one"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "a dword of the item's definition (+8), 0 without one"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "the GUID of the item record's +0x30 item, 0 without one"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "byte"
+              },
+              {
+                "offset": 48,
+                "kind": "int64"
+              },
+              {
+                "offset": 56,
+                "kind": "int",
+                "note": "a 16-bit value"
+              },
+              {
+                "offset": 60,
+                "kind": "byte",
+                "note": "0 or 1"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70791,7 +70969,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "p2",
@@ -70851,7 +71031,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "slotId",
@@ -70862,7 +71044,7 @@
             "type": "int"
           },
           {
-            "name": "p4",
+            "name": "outItem",
             "type": "Any*"
           }
         ],
@@ -70872,6 +71054,51 @@
           "_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM"
         ],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outItem",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "guid",
+                "note": "the item's GUID: give it where a native takes one"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "a dword of the item's definition (+8), 0 without one"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "the GUID of the item record's +0x30 item, 0 without one"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "byte"
+              },
+              {
+                "offset": 48,
+                "kind": "int64"
+              },
+              {
+                "offset": 56,
+                "kind": "int",
+                "note": "a 16-bit value"
+              },
+              {
+                "offset": 60,
+                "kind": "byte",
+                "note": "0 or 1"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70978,6 +71205,51 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "itemData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "guid",
+                "note": "the item's GUID: give it where a native takes one"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "a dword of the item's definition (+8), 0 without one"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "the GUID of the item record's +0x30 item, 0 without one"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "byte"
+              },
+              {
+                "offset": 48,
+                "kind": "int64"
+              },
+              {
+                "offset": 56,
+                "kind": "int",
+                "note": "a 16-bit value"
+              },
+              {
+                "offset": 60,
+                "kind": "byte",
+                "note": "0 or 1"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70994,15 +71266,17 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -71308,15 +71582,17 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -71661,7 +71937,9 @@
           },
           {
             "name": "any2",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "any3",
@@ -71669,7 +71947,9 @@
           },
           {
             "name": "any4",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "i5",
@@ -71884,15 +72164,17 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -71909,14 +72191,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -71933,14 +72217,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -71980,15 +72266,17 @@
             "type": "Entity"
           },
           {
-            "name": "any2",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -78785,13 +79073,99 @@
         "params": [
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x68 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3",
+                "name": "startCoords"
+              },
+              {
+                "offset": 16,
+                "kind": "vector3",
+                "name": "endCoords"
+              },
+              {
+                "offset": 32,
+                "kind": "hash",
+                "name": "weaponHash",
+                "note": "looked up as a weapon (+0x1A1810); unknown: no bullet"
+              },
+              {
+                "offset": 36,
+                "kind": "float",
+                "name": "damage",
+                "note": "below 0: no bullet"
+              },
+              {
+                "offset": 40,
+                "kind": "float",
+                "name": "speed"
+              },
+              {
+                "offset": 44,
+                "kind": "entity",
+                "name": "ownerPed",
+                "note": "a ped (+0x526E340), or none"
+              },
+              {
+                "offset": 60,
+                "kind": "entity",
+                "note": "the _IGNORE_ENTITY_NEW sibling's p20"
+              },
+              {
+                "offset": 76,
+                "kind": "entity",
+                "name": "entity",
+                "note": "the _IGNORE_ENTITY_NEW sibling's entity"
+              },
+              {
+                "offset": 92,
+                "kind": "byte",
+                "note": "the siblings' p7 (0 or 1)"
+              },
+              {
+                "offset": 93,
+                "kind": "byte",
+                "name": "isInvisible",
+                "note": "0 or 1"
+              },
+              {
+                "offset": 94,
+                "kind": "byte",
+                "note": "the siblings' p13/p14 (1 sets flag 0x1000)"
+              },
+              {
+                "offset": 96,
+                "kind": "byte"
+              },
+              {
+                "offset": 97,
+                "kind": "byte",
+                "note": "1 sets flag 0x10000"
+              },
+              {
+                "offset": 98,
+                "kind": "byte"
+              },
+              {
+                "offset": 99,
+                "kind": "byte",
+                "note": "1 sets flag 0x40000"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -121618,7 +121992,7 @@
             "type": "Ped"
           },
           {
-            "name": "ref1",
+            "name": "outInfo",
             "type": "Any*"
           }
         ],
@@ -121626,6 +122000,34 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInfo",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int",
+                "note": "the first dword of the attachment's +0 object, 0 without one"
+              },
+              {
+                "offset": 4,
+                "kind": "entity",
+                "name": "entity",
+                "note": "the attached entity"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "a GUID the game finds for the attached object, 0 without one"
+              },
+              {
+                "offset": 36,
+                "kind": "int",
+                "note": "the attachment's +0x34"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -121642,7 +122044,7 @@
             "type": "Ped"
           },
           {
-            "name": "ref1",
+            "name": "outInfo",
             "type": "Any*"
           }
         ],
@@ -121650,6 +122052,34 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInfo",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int",
+                "note": "the first dword of the attachment's +0 object, 0 without one"
+              },
+              {
+                "offset": 4,
+                "kind": "entity",
+                "name": "entity",
+                "note": "the attached entity"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "a GUID the game finds for the attached object, 0 without one"
+              },
+              {
+                "offset": 36,
+                "kind": "int",
+                "note": "the attachment's +0x34"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -148695,7 +149125,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "entrance",
             "type": "int"
           },
           {
@@ -148707,6 +149137,69 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInfo",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3",
+                "name": "position"
+              },
+              {
+                "offset": 16,
+                "kind": "float",
+                "name": "heading",
+                "note": "degrees, 0 to 360, from the entrance's direction"
+              },
+              {
+                "offset": 20,
+                "kind": "int",
+                "note": "a 16-bit value"
+              },
+              {
+                "offset": 24,
+                "kind": "int64"
+              },
+              {
+                "offset": 32,
+                "kind": "int64"
+              },
+              {
+                "offset": 40,
+                "kind": "byte"
+              },
+              {
+                "offset": 41,
+                "kind": "byte",
+                "note": "0 or 1: bit 0 of the entrance's flags"
+              },
+              {
+                "offset": 42,
+                "kind": "byte",
+                "note": "0 or 1: bit 1"
+              },
+              {
+                "offset": 43,
+                "kind": "byte",
+                "note": "0 or 1: bit 2"
+              },
+              {
+                "offset": 44,
+                "kind": "byte",
+                "note": "0 or 1: bit 4"
+              },
+              {
+                "offset": 48,
+                "kind": "int"
+              },
+              {
+                "offset": 52,
+                "kind": "float"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -160513,13 +161006,136 @@
           },
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x90 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "hash",
+                "name": "dictionary",
+                "note": "0: no clip is taken"
+              },
+              {
+                "offset": 12,
+                "kind": "hash",
+                "name": "clip"
+              },
+              {
+                "offset": 16,
+                "kind": "float",
+                "name": "phase",
+                "note": "where in the clip it starts, 0 to 1"
+              },
+              {
+                "offset": 20,
+                "kind": "float",
+                "name": "speed",
+                "note": "1.0 the clip's own speed"
+              },
+              {
+                "offset": 24,
+                "kind": "float",
+                "note": "1.0 in the game's scripts"
+              },
+              {
+                "offset": 28,
+                "kind": "float",
+                "note": "1.0 in the game's scripts; taken when not 0"
+              },
+              {
+                "offset": 32,
+                "kind": "float",
+                "name": "blendIn",
+                "note": "a duration; the clip request's default is 8.0"
+              },
+              {
+                "offset": 36,
+                "kind": "float",
+                "name": "blendOut"
+              },
+              {
+                "offset": 40,
+                "kind": "int",
+                "name": "durationMs",
+                "note": "-1: no set length"
+              },
+              {
+                "offset": 44,
+                "kind": "int64",
+                "note": "8 bytes taken together, 0 by default"
+              },
+              {
+                "offset": 52,
+                "kind": "int",
+                "name": "physicsFlags"
+              },
+              {
+                "offset": 56,
+                "kind": "int64",
+                "name": "animFlags",
+                "note": "1 loops, 2 holds the last frame"
+              },
+              {
+                "offset": 64,
+                "kind": "int64",
+                "name": "aiFlags",
+                "note": "bit 0: the secondary task"
+              },
+              {
+                "offset": 72,
+                "kind": "int64",
+                "name": "ikFlags"
+              },
+              {
+                "offset": 80,
+                "kind": "float",
+                "note": "a third blend; the game's scripts pass -1.0"
+              },
+              {
+                "offset": 84,
+                "kind": "int",
+                "note": "taken only when not 0"
+              },
+              {
+                "offset": 88,
+                "kind": "vector3",
+                "name": "position",
+                "note": "0: none"
+              },
+              {
+                "offset": 104,
+                "kind": "vector3",
+                "name": "rotation",
+                "note": "degrees"
+              },
+              {
+                "offset": 120,
+                "kind": "hash",
+                "name": "secondClip",
+                "note": "of the same dictionary, 0: none"
+              },
+              {
+                "offset": 124,
+                "kind": "int64",
+                "note": "taken with the second clip"
+              },
+              {
+                "offset": 136,
+                "kind": "byte",
+                "note": "the task keeps its opposite"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -163305,14 +163921,61 @@
         "hash": "0x310515848865D005",
         "params": [
           {
-            "name": "p6",
-            "type": "Any*"
+            "name": "settings",
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x48 bytes with `Native.Struct`."
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "settings",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "attacker"
+              },
+              {
+                "offset": 16,
+                "kind": "entity",
+                "name": "target"
+              },
+              {
+                "offset": 32,
+                "kind": "byte"
+              },
+              {
+                "offset": 33,
+                "kind": "byte"
+              },
+              {
+                "offset": 34,
+                "kind": "byte"
+              },
+              {
+                "offset": 36,
+                "kind": "int64"
+              },
+              {
+                "offset": 44,
+                "kind": "int64",
+                "note": "16 bytes copied together, to 0x3B"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              },
+              {
+                "offset": 64,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -163854,14 +164517,61 @@
         "hash": "0x4C72E4F5B7D3662F",
         "params": [
           {
-            "name": "p6",
-            "type": "Any*"
+            "name": "settings",
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x48 bytes with `Native.Struct`."
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "settings",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "attacker"
+              },
+              {
+                "offset": 16,
+                "kind": "entity",
+                "name": "target"
+              },
+              {
+                "offset": 32,
+                "kind": "byte"
+              },
+              {
+                "offset": 33,
+                "kind": "byte"
+              },
+              {
+                "offset": 34,
+                "kind": "byte"
+              },
+              {
+                "offset": 36,
+                "kind": "int64"
+              },
+              {
+                "offset": 44,
+                "kind": "int64",
+                "note": "16 bytes copied together, to 0x3B"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              },
+              {
+                "offset": 64,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -164301,14 +165011,61 @@
         "hash": "0x776285A45FA0C0DF",
         "params": [
           {
-            "name": "p6",
-            "type": "Any*"
+            "name": "settings",
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x48 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "settings",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "attacker"
+              },
+              {
+                "offset": 16,
+                "kind": "entity",
+                "name": "target"
+              },
+              {
+                "offset": 32,
+                "kind": "byte"
+              },
+              {
+                "offset": 33,
+                "kind": "byte"
+              },
+              {
+                "offset": 34,
+                "kind": "byte"
+              },
+              {
+                "offset": 36,
+                "kind": "int64"
+              },
+              {
+                "offset": 44,
+                "kind": "int64",
+                "note": "16 bytes copied together, to 0x3B"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              },
+              {
+                "offset": 64,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -164322,13 +165079,60 @@
         "params": [
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x48 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "attacker"
+              },
+              {
+                "offset": 16,
+                "kind": "entity",
+                "name": "target"
+              },
+              {
+                "offset": 32,
+                "kind": "byte"
+              },
+              {
+                "offset": 33,
+                "kind": "byte"
+              },
+              {
+                "offset": 34,
+                "kind": "byte"
+              },
+              {
+                "offset": 36,
+                "kind": "int64"
+              },
+              {
+                "offset": 44,
+                "kind": "int64",
+                "note": "16 bytes copied together, to 0x3B"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              },
+              {
+                "offset": 64,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -174799,11 +175603,15 @@
           },
           {
             "name": "inData",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "any4",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
@@ -188165,14 +188973,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -196114,8 +196924,10 @@
             "type": "Ped"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "Hash",
@@ -196921,7 +197733,9 @@
           },
           {
             "name": "weaponUid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "equipNow",
@@ -197468,7 +198282,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "ref2",
@@ -197496,14 +198312,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -197551,7 +198369,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "ammoType",
@@ -197562,7 +198382,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -197650,8 +198470,10 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "categoryMask",
@@ -197662,7 +198484,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -197678,8 +198500,10 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "categoryMask",
@@ -197690,7 +198514,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -197759,7 +198583,9 @@
           },
           {
             "name": "itemGuid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "int",
@@ -197768,7 +198594,7 @@
           "_GET_AMMO_COUNT_FOR_PED_WEAPON_GUID"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198025,14 +198851,16 @@
           },
           {
             "name": "weaponGuid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198158,8 +198986,10 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "any2",
@@ -198210,15 +199040,17 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any*"
+            "name": "guid",
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198279,14 +199111,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198474,7 +199308,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
@@ -198483,7 +199319,7 @@
           "_GET_PED_HAS_AMMO_FOR_WEAPON_GUID"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198576,14 +199412,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198600,14 +199438,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -199468,7 +200308,9 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "b2",
@@ -199980,14 +200822,16 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       }

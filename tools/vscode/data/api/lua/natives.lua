@@ -3247,8 +3247,10 @@ function Native_Cam._SET_ACTIVE_CONTENT_LOCATION(contentLocation, toggle) end
 function Native_Cam._SET_AWAITING_DEEPLINK(toggle) end
 
 ---_SET_CAM_DOF_PARAMS `0x0B0E404D1B486BA1`. Name known: traced. [Reference](docs/natives/CAM.md)
+---
+---`args`: A struct the native reads: fill up to 0x20 bytes with `Native.Struct`.
 ---@param cam integer Cam
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Cam._SET_CAM_DOF_PARAMS(cam, args) end
 
 ---_SET_CAM_FOCUS_DISTANCE `0xE48A98CDEE0CD449`. Name known: traced. [Reference](docs/natives/CAM.md)
@@ -3448,7 +3450,7 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field _REVOKE_SCREEN_FADE_OUT fun(owner: integer|string, duration: integer, kind: integer)
 ---@field _SET_ACTIVE_CONTENT_LOCATION fun(contentLocation: integer, toggle: boolean)
 ---@field _SET_AWAITING_DEEPLINK fun(toggle: boolean)
----@field _SET_CAM_DOF_PARAMS fun(cam: integer, args: romevi.native.Out|romevi.native.Struct?)
+---@field _SET_CAM_DOF_PARAMS fun(cam: integer, args: romevi.native.Struct|romevi.native.Out?)
 ---@field _SET_CAM_FOCUS_DISTANCE fun(cam: integer, distance: number)
 ---@field _SIGNAL_CONTENT_COLLECTION_ITEM fun(collection: integer, entity: romevi.native.Entity)
 ---@field _SIGNAL_CONTENT_COLLECTION_ITEM_WITH_FLAG fun(collection: integer, entity: romevi.native.Entity, flag: integer)
@@ -12232,15 +12234,19 @@ local Native_Inventory = {}
 function Native_Inventory.INVENTORY_COMPARE_GUIDS(collection, ref1) end
 
 ---INVENTORY_GET_CHILDREN_IN_SLOT_COUNT `0x60C53ABAFCC11B47`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param slotId integer|string Hash
 ---@return integer # int
 function Native_Inventory.INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventoryId, guid, slotId) end
 
 ---INVENTORY_GET_GUID_FROM_ITEMID `0xE7A37576779202C1`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param p2 integer|string Hash
 ---@param slotId integer|string Hash
 ---@param outGuid romevi.native.Out|romevi.native.Struct? Any*
@@ -12248,16 +12254,20 @@ function Native_Inventory.INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventoryId, guid
 function Native_Inventory.INVENTORY_GET_GUID_FROM_ITEMID(inventoryId, guid, p2, slotId, outGuid) end
 
 ---INVENTORY_GET_INVENTORY_ITEM `0x3B546F7668FF1710`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`inData`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param inData romevi.native.Out|romevi.native.Struct? Any*
+---@param inData romevi.native.Entity InventoryGuid*
 ---@param outData romevi.native.Out|romevi.native.Struct? Any*
 ---@param unused3 boolean BOOL
 ---@return boolean # BOOL
 function Native_Inventory.INVENTORY_GET_INVENTORY_ITEM(inventoryId, inData, outData, unused3) end
 
 ---INVENTORY_IS_INVENTORY_ITEM_EQUIPPED `0x816B3FF0E9A2B799`. Name known: vise:named. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param b2 boolean BOOL
 ---@return number # Any
 function Native_Inventory.INVENTORY_IS_INVENTORY_ITEM_EQUIPPED(inventoryId, guid, b2) end
@@ -12313,11 +12323,13 @@ function Native_Inventory._GET_ITEM_ROLE_MAX_LEVEL_COUNT(i0, inventoryId, eRoleM
 function Native_Inventory._GET_ITEM_SLOT_MAX_COUNT(i0, provision, slotId) end
 
 ---_GET_MODIFIER_KEYS_OF_WEAPON `0x63D7BB8E3FF9C42E`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param ref2 romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Inventory._GET_MODIFIER_KEYS_OF_WEAPON(inventoryId, any1, ref2) end
+function Native_Inventory._GET_MODIFIER_KEYS_OF_WEAPON(inventoryId, guid, ref2) end
 
 ---_GET_ROLE_ITEMS_IN_INVENTORY `0xB5861D31A27F7772`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
 ---@param inventoryId integer int
@@ -12429,8 +12441,10 @@ function Native_Inventory._INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER(inventor
 function Native_Inventory._INVENTORY_DESTROY_ITEM_COLLECTION(collection) end
 
 ---_INVENTORY_EQUIP_ITEM_WITH_GUID `0x7AD89F2F8CBCEE1D`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param bEquipped boolean BOOL
 ---@param slotId integer|string Hash
 ---@return integer # int
@@ -12515,8 +12529,10 @@ function Native_Inventory._INVENTORY_GET_INVENTORY_IS_VALID(inventoryId) end
 function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_CATEGORY(inventoryId, instance) end
 
 ---_INVENTORY_GET_INVENTORY_ITEM_CHILD `0xD4C7C4BB3265B7A0`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`parentGuid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param parentGuid romevi.native.Out|romevi.native.Struct? Any*
+---@param parentGuid romevi.native.Entity InventoryGuid*
 ---@param childIndex integer int
 ---@param outInventoryItem romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
@@ -12530,8 +12546,10 @@ function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_CHILD(inventoryId, paren
 function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS(item, outSlotIds, maxResults) end
 
 ---_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID `0xFDC7DDEE3681F2DC`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param p2 boolean BOOL
 ---@return integer # int
 function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID(inventoryId, guid, p2) end
@@ -12544,13 +12562,15 @@ function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID(inventor
 function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inventoryId, eInventoryItem, p2) end
 
 ---_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT `0x4DA0A53541FEDA8E`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param slotId integer|string Hash
 ---@param p3 integer int
----@param p4 romevi.native.Out|romevi.native.Struct? Any*
+---@param outItem romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT(inventoryId, guid, slotId, p3, p4) end
+function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT(inventoryId, guid, slotId, p3, outItem) end
 
 ---_INVENTORY_GET_INVENTORY_ITEM_FIT_SLOT `0x90507B02466E01E9`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---@param item integer|string Hash
@@ -12579,10 +12599,12 @@ function Native_Inventory._INVENTORY_GET_IS_ITEM_TAGGED(inventoryId, i1, tag) en
 function Native_Inventory._INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX(collectionId, itemIndex, itemData) end
 
 ---_INVENTORY_GET_ITEM_IS_NEW `0x0AAC99DD4E228B5E`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return boolean # BOOL
-function Native_Inventory._INVENTORY_GET_ITEM_IS_NEW(inventoryId, any1) end
+function Native_Inventory._INVENTORY_GET_ITEM_IS_NEW(inventoryId, guid) end
 
 ---_INVENTORY_GET_MISSION_INVENTORY_ID `0xCB42F8FF25FC62F2`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---@param i0 integer int
@@ -12648,10 +12670,12 @@ function Native_Inventory._INVENTORY_IS_SCRIPT_INVENTORY_ID(inventoryId) end
 function Native_Inventory._INVENTORY_IS_UNRESTRICTED_INVENTORY_ID(inventoryId) end
 
 ---_INVENTORY_IS_WEAPON_ITEM_EQUIPPED `0xDF7F8024FCA558F1`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return boolean # BOOL
-function Native_Inventory._INVENTORY_IS_WEAPON_ITEM_EQUIPPED(inventoryId, any1) end
+function Native_Inventory._INVENTORY_IS_WEAPON_ITEM_EQUIPPED(inventoryId, guid) end
 
 ---_INVENTORY_LISTENER_CREATE `0xE34EDF9C15A49831`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
 ---@param ref0 romevi.native.Out|romevi.native.Struct? Any*
@@ -12726,11 +12750,15 @@ function Native_Inventory._INVENTORY_SPEND_ITEM(inventoryId, ref1) end
 function Native_Inventory._INVENTORY_SWAP_INVENTORY_ITEM(inventoryId, guid2) end
 
 ---_INVENTORY_TRANSFER_ITEM `0x7145869C1D7EF209`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
+---
+---`any2`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
+---
+---`any4`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param i0 integer int
 ---@param i1 integer int
----@param any2 romevi.native.Out|romevi.native.Struct? Any*
+---@param any2 romevi.native.Entity InventoryGuid*
 ---@param any3 number|boolean|romevi.native.Handle Any
----@param any4 romevi.native.Out|romevi.native.Struct? Any*
+---@param any4 romevi.native.Entity InventoryGuid*
 ---@param i5 integer int
 ---@param ref6 romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
@@ -12783,20 +12811,26 @@ function Native_Inventory._INVENTORY_VALIDATE_ITEM_LIST(inventoryId, any1) end
 function Native_Inventory._MIRRORED_INVENTORY_HAS_PENDING_TRANSACTION(inventoryId) end
 
 ---_REMOVE_INVENTORY_GUID_FOR_MOVE `0xD7510256C5C1AE15`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # int
-function Native_Inventory._REMOVE_INVENTORY_GUID_FOR_MOVE(inventoryId, any1) end
+function Native_Inventory._REMOVE_INVENTORY_GUID_FOR_MOVE(inventoryId, guid) end
 
 ---_REMOVE_INVENTORY_ITEMS_BY_GUID `0x462AB879AFF3BBB1`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # int
 function Native_Inventory._REMOVE_INVENTORY_ITEMS_BY_GUID(inventoryId, guid) end
 
 ---_REMOVE_INVENTORY_ITEM_BY_GUID `0x3785B81DE362C478`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # int
 function Native_Inventory._REMOVE_INVENTORY_ITEM_BY_GUID(inventoryId, guid) end
 
@@ -12806,10 +12840,12 @@ function Native_Inventory._REMOVE_INVENTORY_ITEM_BY_GUID(inventoryId, guid) end
 function Native_Inventory._RESET_LONGARM_CARRY_LIMIT(inventoryId) end
 
 ---_SET_ITEM_FOR_ENTITY `0x9B10D2F10DC7C11E`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
 ---@param entity romevi.native.Entity Entity
----@param any2 romevi.native.Out|romevi.native.Struct? Any*
-function Native_Inventory._SET_ITEM_FOR_ENTITY(inventoryId, entity, any2) end
+---@param guid romevi.native.Entity InventoryGuid*
+function Native_Inventory._SET_ITEM_FOR_ENTITY(inventoryId, entity, guid) end
 
 ---_SET_ITEM_PROMPT_INFO_REQUEST `0xCAF09BEC02BE2E2B`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---@param entity romevi.native.Entity Entity
@@ -12819,10 +12855,10 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---INVENTORY natives sent to a player's game: nothing comes back.
 ---@class romevi.native.send.Inventory
 ---@field INVENTORY_COMPARE_GUIDS fun(collection: integer, ref1: romevi.native.Out|romevi.native.Struct?)
----@field INVENTORY_GET_CHILDREN_IN_SLOT_COUNT fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?, slotId: integer|string)
----@field INVENTORY_GET_GUID_FROM_ITEMID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?, p2: integer|string, slotId: integer|string, outGuid: romevi.native.Out|romevi.native.Struct?)
----@field INVENTORY_GET_INVENTORY_ITEM fun(inventoryId: integer, inData: romevi.native.Out|romevi.native.Struct?, outData: romevi.native.Out|romevi.native.Struct?, unused3: boolean)
----@field INVENTORY_IS_INVENTORY_ITEM_EQUIPPED fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?, b2: boolean)
+---@field INVENTORY_GET_CHILDREN_IN_SLOT_COUNT fun(inventoryId: integer, guid: romevi.native.Entity, slotId: integer|string)
+---@field INVENTORY_GET_GUID_FROM_ITEMID fun(inventoryId: integer, guid: romevi.native.Entity, p2: integer|string, slotId: integer|string, outGuid: romevi.native.Out|romevi.native.Struct?)
+---@field INVENTORY_GET_INVENTORY_ITEM fun(inventoryId: integer, inData: romevi.native.Entity, outData: romevi.native.Out|romevi.native.Struct?, unused3: boolean)
+---@field INVENTORY_IS_INVENTORY_ITEM_EQUIPPED fun(inventoryId: integer, guid: romevi.native.Entity, b2: boolean)
 ---@field INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS fun()
 ---@field _APPLY_INVENTORY_ITEM_TO_PED fun(ped: romevi.native.Entity, request: integer, requestPart: integer, b3: boolean)
 ---@field _APPLY_INVENTORY_UPDATES fun()
@@ -12831,7 +12867,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _GET_DEFAULT_ITEM_SLOT_INFO fun(key: integer|string, item: integer|string, unused2: integer|string)
 ---@field _GET_ITEM_ROLE_MAX_LEVEL_COUNT fun(i0: integer, inventoryId: integer, eRoleMaxLevel: integer|string)
 ---@field _GET_ITEM_SLOT_MAX_COUNT fun(i0: integer, provision: integer|string, slotId: integer|string)
----@field _GET_MODIFIER_KEYS_OF_WEAPON fun(inventoryId: integer, any1: romevi.native.Out|romevi.native.Struct?, ref2: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_MODIFIER_KEYS_OF_WEAPON fun(inventoryId: integer, guid: romevi.native.Entity, ref2: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_ROLE_ITEMS_IN_INVENTORY fun(inventoryId: integer, eInventoryItem: integer|string, i2: integer, i3: integer, any4: number|boolean|romevi.native.Handle)
 ---@field _HAS_PLAYER_GOT_MISSION_INVENTORY fun()
 ---@field _INVALIDATE_ITEM_PROMPT_INFO_REQUESTS fun()
@@ -12850,7 +12886,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_CREATE_ITEM_COLLECTION_BY_SLOT fun(inventoryId: integer, i1: integer, slotId: integer)
 ---@field _INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER fun(inventoryId: integer, filter: romevi.native.Out|romevi.native.Struct?, numInCollection: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_DESTROY_ITEM_COLLECTION fun(collection: integer)
----@field _INVENTORY_EQUIP_ITEM_WITH_GUID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?, bEquipped: boolean, slotId: integer|string)
+---@field _INVENTORY_EQUIP_ITEM_WITH_GUID fun(inventoryId: integer, guid: romevi.native.Entity, bEquipped: boolean, slotId: integer|string)
 ---@field _INVENTORY_FIND_GUID_AT_SLOT fun(inventoryId: integer, slotId: integer, outGuid: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_FIND_GUID_FROM_ITEMID fun(inventoryId: integer, i1: integer)
 ---@field _INVENTORY_GET_ALL_ITEM_DATA_WITH_ITEMID fun(inventoryId: integer, itemId: integer)
@@ -12865,16 +12901,16 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_GET_INVENTORY_ID_FROM_VEHICLE fun(vehicle: romevi.native.Entity)
 ---@field _INVENTORY_GET_INVENTORY_IS_VALID fun(inventoryId: integer)
 ---@field _INVENTORY_GET_INVENTORY_ITEM_CATEGORY fun(inventoryId: integer, instance: integer)
----@field _INVENTORY_GET_INVENTORY_ITEM_CHILD fun(inventoryId: integer, parentGuid: romevi.native.Out|romevi.native.Struct?, childIndex: integer, outInventoryItem: romevi.native.Out|romevi.native.Struct?)
+---@field _INVENTORY_GET_INVENTORY_ITEM_CHILD fun(inventoryId: integer, parentGuid: romevi.native.Entity, childIndex: integer, outInventoryItem: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS fun(item: integer|string, outSlotIds: romevi.native.Out|romevi.native.Struct?, maxResults: integer)
----@field _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?, p2: boolean)
+---@field _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID fun(inventoryId: integer, guid: romevi.native.Entity, p2: boolean)
 ---@field _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID fun(inventoryId: integer, eInventoryItem: integer|string, p2: boolean)
----@field _INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?, slotId: integer|string, p3: integer, p4: romevi.native.Out|romevi.native.Struct?)
+---@field _INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT fun(inventoryId: integer, guid: romevi.native.Entity, slotId: integer|string, p3: integer, outItem: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_GET_INVENTORY_ITEM_FIT_SLOT fun(item: integer|string, p1: romevi.native.Out|romevi.native.Struct?, maxResults: integer)
 ---@field _INVENTORY_GET_INVENTORY_OF_CHARACTER fun(character: integer|string)
 ---@field _INVENTORY_GET_IS_ITEM_TAGGED fun(inventoryId: integer, i1: integer, tag: integer|string)
 ---@field _INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX fun(collectionId: integer, itemIndex: integer, itemData: romevi.native.Out|romevi.native.Struct?)
----@field _INVENTORY_GET_ITEM_IS_NEW fun(inventoryId: integer, any1: romevi.native.Out|romevi.native.Struct?)
+---@field _INVENTORY_GET_ITEM_IS_NEW fun(inventoryId: integer, guid: romevi.native.Entity)
 ---@field _INVENTORY_GET_MISSION_INVENTORY_ID fun(i0: integer)
 ---@field _INVENTORY_GET_MISSION_INVENTORY_OF_CHARACTER fun(character: integer|string)
 ---@field _INVENTORY_IS_INVENTORY_ROOT_GUID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?)
@@ -12886,7 +12922,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_IS_RESTRICTED_INVENTORY_ID fun(inventoryId: integer)
 ---@field _INVENTORY_IS_SCRIPT_INVENTORY_ID fun(inventoryId: integer)
 ---@field _INVENTORY_IS_UNRESTRICTED_INVENTORY_ID fun(inventoryId: integer)
----@field _INVENTORY_IS_WEAPON_ITEM_EQUIPPED fun(inventoryId: integer, any1: romevi.native.Out|romevi.native.Struct?)
+---@field _INVENTORY_IS_WEAPON_ITEM_EQUIPPED fun(inventoryId: integer, guid: romevi.native.Entity)
 ---@field _INVENTORY_LISTENER_CREATE fun(ref0: romevi.native.Out|romevi.native.Struct?, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_LISTENER_DESTROY fun(listener: integer)
 ---@field _INVENTORY_LOOKUP_ITEMS_ASYNC fun(inventoryId: integer, any1: romevi.native.Out|romevi.native.Struct?, b2: boolean, b3: boolean, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
@@ -12899,7 +12935,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_SET_TRANSFER_CALLBACK fun(ref0: romevi.native.Out|romevi.native.Struct?, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_SPEND_ITEM fun(inventoryId: integer, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_SWAP_INVENTORY_ITEM fun(inventoryId: integer, guid2: romevi.native.Out|romevi.native.Struct?)
----@field _INVENTORY_TRANSFER_ITEM fun(i0: integer, i1: integer, any2: romevi.native.Out|romevi.native.Struct?, any3: number|boolean|romevi.native.Handle, any4: romevi.native.Out|romevi.native.Struct?, i5: integer, ref6: romevi.native.Out|romevi.native.Struct?)
+---@field _INVENTORY_TRANSFER_ITEM fun(i0: integer, i1: integer, any2: romevi.native.Entity, any3: number|boolean|romevi.native.Handle, any4: romevi.native.Entity, i5: integer, ref6: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_TRY_GET_ITEMS_BY_PATHSET fun(inventoryId: integer, i1: integer, i2: integer, any3: number|boolean|romevi.native.Handle)
 ---@field _INVENTORY_TRY_GET_ITEMS_BY_PATHSET_DEEP fun(inventoryId: integer, i1: integer, i2: integer, any3: number|boolean|romevi.native.Handle)
 ---@field _INVENTORY_UNEQUIP_ITEM fun(inventoryId: integer, ref1: romevi.native.Out|romevi.native.Struct?)
@@ -12907,11 +12943,11 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_USE_STACKABLE_ITEM fun(inventoryId: integer, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_VALIDATE_ITEM_LIST fun(inventoryId: integer, any1: romevi.native.Out|romevi.native.Struct?)
 ---@field _MIRRORED_INVENTORY_HAS_PENDING_TRANSACTION fun(inventoryId: integer)
----@field _REMOVE_INVENTORY_GUID_FOR_MOVE fun(inventoryId: integer, any1: romevi.native.Out|romevi.native.Struct?)
----@field _REMOVE_INVENTORY_ITEMS_BY_GUID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?)
----@field _REMOVE_INVENTORY_ITEM_BY_GUID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?)
+---@field _REMOVE_INVENTORY_GUID_FOR_MOVE fun(inventoryId: integer, guid: romevi.native.Entity)
+---@field _REMOVE_INVENTORY_ITEMS_BY_GUID fun(inventoryId: integer, guid: romevi.native.Entity)
+---@field _REMOVE_INVENTORY_ITEM_BY_GUID fun(inventoryId: integer, guid: romevi.native.Entity)
 ---@field _RESET_LONGARM_CARRY_LIMIT fun(inventoryId: integer)
----@field _SET_ITEM_FOR_ENTITY fun(inventoryId: integer, entity: romevi.native.Entity, any2: romevi.native.Out|romevi.native.Struct?)
+---@field _SET_ITEM_FOR_ENTITY fun(inventoryId: integer, entity: romevi.native.Entity, guid: romevi.native.Entity)
 ---@field _SET_ITEM_PROMPT_INFO_REQUEST fun(entity: romevi.native.Entity, p0: romevi.native.Out|romevi.native.Struct?)
 
 ---The game's natives of its ITEMDATABASE namespace.
@@ -14870,7 +14906,9 @@ function Native_Misc.DEACTIVATE_GOAL_CONTEXT(goalContext) end
 function Native_Misc.DELETE_INCIDENT(incidentId) end
 
 ---FIRE_SINGLE_BULLET `0x95D5986334365DE0`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---
+---`args`: A struct the native reads: fill up to 0x68 bytes with `Native.Struct`.
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Misc.FIRE_SINGLE_BULLET(args) end
 
 ---FORCE_LIGHTNING_FLASH `0xAEF05F7FC9624A4D`. Name known: traced. [Reference](docs/natives/MISC.md)
@@ -19053,7 +19091,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field CLEAR_WEATHER_TYPE_PERSIST fun()
 ---@field DEACTIVATE_GOAL_CONTEXT fun(goalContext: integer)
 ---@field DELETE_INCIDENT fun(incidentId: integer)
----@field FIRE_SINGLE_BULLET fun(args: romevi.native.Out|romevi.native.Struct?)
+---@field FIRE_SINGLE_BULLET fun(args: romevi.native.Struct|romevi.native.Out?)
 ---@field FORCE_LIGHTNING_FLASH fun()
 ---@field GET_ANGLE_BETWEEN_2D_VECTORS fun(x1: number, y1: number, x2: number, y2: number)
 ---@field GET_CITY_DENSITY fun()
@@ -27567,15 +27605,15 @@ function Native_Ped._PUSH_TEMPORARY_MOOD_ON_PED(ped, mood) end
 
 ---_QUERY_PED_ATTACHED_IN_LEFT_HAND `0x2479A6CCC3FDE36C`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
----@param ref1 romevi.native.Out|romevi.native.Struct? Any*
+---@param outInfo romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Ped._QUERY_PED_ATTACHED_IN_LEFT_HAND(ped, ref1) end
+function Native_Ped._QUERY_PED_ATTACHED_IN_LEFT_HAND(ped, outInfo) end
 
 ---_QUERY_PED_ATTACHED_IN_RIGHT_HAND `0xE50CC3D9642FC865`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
----@param ref1 romevi.native.Out|romevi.native.Struct? Any*
+---@param outInfo romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Ped._QUERY_PED_ATTACHED_IN_RIGHT_HAND(ped, ref1) end
+function Native_Ped._QUERY_PED_ATTACHED_IN_RIGHT_HAND(ped, outInfo) end
 
 ---_QUERY_PED_ITEM_INTERACTION `0x44A9F41AFDE31DED`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param entity romevi.native.Entity Entity
@@ -29710,8 +29748,8 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field _POPULATION_UPDATE_PERSCHAR_PLACEMENT fun()
 ---@field _PUSH_MOOD_ON_PED fun(ped: romevi.native.Entity, mood: integer|string)
 ---@field _PUSH_TEMPORARY_MOOD_ON_PED fun(ped: romevi.native.Entity, mood: integer|string)
----@field _QUERY_PED_ATTACHED_IN_LEFT_HAND fun(ped: romevi.native.Entity, ref1: romevi.native.Out|romevi.native.Struct?)
----@field _QUERY_PED_ATTACHED_IN_RIGHT_HAND fun(ped: romevi.native.Entity, ref1: romevi.native.Out|romevi.native.Struct?)
+---@field _QUERY_PED_ATTACHED_IN_LEFT_HAND fun(ped: romevi.native.Entity, outInfo: romevi.native.Out|romevi.native.Struct?)
+---@field _QUERY_PED_ATTACHED_IN_RIGHT_HAND fun(ped: romevi.native.Entity, outInfo: romevi.native.Out|romevi.native.Struct?)
 ---@field _QUERY_PED_ITEM_INTERACTION fun(entity: romevi.native.Entity, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field _REACT_TO_PED fun(entity: romevi.native.Entity, otherPed: romevi.native.Entity, unused4: boolean, b3: boolean)
 ---@field _RECOGNISE_ENTITY_FOR_PED fun(ped: romevi.native.Entity, entity: romevi.native.Entity)
@@ -35509,10 +35547,10 @@ function Native_Script._IS_SCRIPT_INSTANCE_UNAVAILABLE(instance) end
 
 ---_JUNCTION_GET_ENTRANCE_INFO `0xC20997AF2658F6AD`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---@param junction integer int
----@param i1 integer int
+---@param entrance integer int
 ---@param outInfo romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Script._JUNCTION_GET_ENTRANCE_INFO(junction, i1, outInfo) end
+function Native_Script._JUNCTION_GET_ENTRANCE_INFO(junction, entrance, outInfo) end
 
 ---_JUNCTION_GET_NUM_LIGHT_PHASES_AT_COORDS `0x1BB5DAAD21AA23D1`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---@param coords Vector3 Vector3
@@ -36671,7 +36709,7 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field _IS_BACKGROUND_SCRIPT fun(threadId: integer)
 ---@field _IS_INSTANCE_VALID fun(instance: integer)
 ---@field _IS_SCRIPT_INSTANCE_UNAVAILABLE fun(instance: integer)
----@field _JUNCTION_GET_ENTRANCE_INFO fun(junction: integer, i1: integer, outInfo: romevi.native.Out|romevi.native.Struct?)
+---@field _JUNCTION_GET_ENTRANCE_INFO fun(junction: integer, entrance: integer, outInfo: romevi.native.Out|romevi.native.Struct?)
 ---@field _JUNCTION_GET_NUM_LIGHT_PHASES_AT_COORDS fun(coords: Vector3)
 ---@field _LINK_ENTITIES_TO_ROBBERY_SITE fun(robberySite: integer|string, entities: romevi.native.Out|romevi.native.Struct?, b2: boolean)
 ---@field _NOTIFY_SCRIPT_STATE_EVENT fun()
@@ -39038,8 +39076,10 @@ function Native_Task.OPEN_SEQUENCE_TASK(taskSequenceId) end
 function Native_Task.PED_HAS_USE_SCENARIO_TASK(ped) end
 
 ---PLAY_ENTITY_SCRIPTED_ANIM `0xB818030E885E113A`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`args`: A struct the native reads: fill up to 0x90 bytes with `Native.Struct`.
 ---@param entity romevi.native.Entity Entity
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Task.PLAY_ENTITY_SCRIPTED_ANIM(entity, args) end
 
 ---REMOVE_COVER_POINT `0xC276E8EA51D7836D`. Name known: traced. [Reference](docs/natives/TASK.md)
@@ -39766,9 +39806,11 @@ function Native_Task.TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD(ped, entity, aim, t
 function Native_Task.TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY(entity, targetEntity, aimEntity, targetRadius, slowDistance, useNavMesh, instantBlendToAim, firingPattern) end
 
 ---TASK_GRAPPLE `0x310515848865D005`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param p6 romevi.native.Out|romevi.native.Struct? Any*
+---
+---`settings`: A struct the native reads: fill up to 0x48 bytes with `Native.Struct`.
+---@param settings romevi.native.Struct|romevi.native.Out? Any*
 ---@return integer # int
-function Native_Task.TASK_GRAPPLE(p6) end
+function Native_Task.TASK_GRAPPLE(settings) end
 
 ---TASK_GUARD_ASSIGNED_DEFENSIVE_AREA `0x420677642D5DF811`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
@@ -39924,9 +39966,11 @@ function Native_Task.TASK_LEAVE_VEHICLE(ped, vehicle, flags, unkPed, floatAndVal
 function Native_Task.TASK_LOOK_AT_ENTITY(entity, unused2, unused3, i3, b4, i5, unused7) end
 
 ---TASK_MELEE `0x4C72E4F5B7D3662F`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param p6 romevi.native.Out|romevi.native.Struct? Any*
+---
+---`settings`: A struct the native reads: fill up to 0x48 bytes with `Native.Struct`.
+---@param settings romevi.native.Struct|romevi.native.Out? Any*
 ---@return integer # int
-function Native_Task.TASK_MELEE(p6) end
+function Native_Task.TASK_MELEE(settings) end
 
 ---TASK_OPEN_VEHICLE_DOOR `0x5B775F9D69A86E56`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
@@ -40044,11 +40088,15 @@ function Native_Task.TASK_POLICE(ped, unused2) end
 function Native_Task.TASK_PUT_PED_DIRECTLY_INTO_COVER(ped, coords, timeout, p5, unused6, unused7, unused8, coverpoint, unused10, p11, unused12) end
 
 ---TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE `0x776285A45FA0C0DF`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param p6 romevi.native.Out|romevi.native.Struct? Any*
-function Native_Task.TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(p6) end
+---
+---`settings`: A struct the native reads: fill up to 0x48 bytes with `Native.Struct`.
+---@param settings romevi.native.Struct|romevi.native.Out? Any*
+function Native_Task.TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(settings) end
 
 ---TASK_PUT_PED_DIRECTLY_INTO_MELEE `0x789001C6E3932EB5`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---
+---`args`: A struct the native reads: fill up to 0x48 bytes with `Native.Struct`.
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Task.TASK_PUT_PED_DIRECTLY_INTO_MELEE(args) end
 
 ---TASK_RAPPEL_FROM_HELI `0xED06E9B6F696C4FC`. Name known: traced. [Reference](docs/natives/TASK.md)
@@ -42596,11 +42644,15 @@ function Native_Task._TASK_VEHICLE_TEMP_ACTION_ADVANCED(entity, entity2, action,
 function Native_Task._TASK_VEHICLE_TEMP_ACTION_FOR_VEHICLE(entity, action, duration) end
 
 ---_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM `0x26DCE7A7FFB4EFE4`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`inData`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
+---
+---`any4`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param entity romevi.native.Entity Entity
 ---@param ref1 romevi.native.Out|romevi.native.Struct? Any*
 ---@param inventoryId integer int
----@param inData romevi.native.Out|romevi.native.Struct? Any*
----@param any4 romevi.native.Out|romevi.native.Struct? Any*
+---@param inData romevi.native.Entity InventoryGuid*
+---@param any4 romevi.native.Entity InventoryGuid*
 ---@return boolean # BOOL
 function Native_Task._TASK_VEHICLE_TRANSFER_INVENTORY_ITEM(entity, ref1, inventoryId, inData, any4) end
 
@@ -42787,7 +42839,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field MAKE_OBJECT_NOT_CARRIABLE fun(object: romevi.native.Entity)
 ---@field OPEN_SEQUENCE_TASK fun(taskSequenceId: romevi.native.Out|romevi.native.Struct?)
 ---@field PED_HAS_USE_SCENARIO_TASK fun(ped: romevi.native.Entity)
----@field PLAY_ENTITY_SCRIPTED_ANIM fun(entity: romevi.native.Entity, args: romevi.native.Out|romevi.native.Struct?)
+---@field PLAY_ENTITY_SCRIPTED_ANIM fun(entity: romevi.native.Entity, args: romevi.native.Struct|romevi.native.Out?)
 ---@field REMOVE_COVER_POINT fun(coverpoint: integer)
 ---@field REMOVE_WAYPOINT_RECORDING fun(name: integer|string)
 ---@field REQUEST_WAYPOINT_RECORDING fun(name: integer|string)
@@ -42863,7 +42915,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field TASK_GO_TO_ENTITY fun(entity: romevi.native.Entity, target: romevi.native.Entity, duration: integer, moveBlendRatio: number, slowDownDistance: number)
 ---@field TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD fun(ped: romevi.native.Entity, entity: romevi.native.Entity, aim: Vector3, targetRadius: number, slowDistance: number, useNavMesh: integer, instantBlendToAim: integer, firingPattern: integer|string)
 ---@field TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity, aimEntity: romevi.native.Entity, targetRadius: number, slowDistance: number, useNavMesh: integer, instantBlendToAim: integer, firingPattern: integer|string)
----@field TASK_GRAPPLE fun(p6: romevi.native.Out|romevi.native.Struct?)
+---@field TASK_GRAPPLE fun(settings: romevi.native.Struct|romevi.native.Out?)
 ---@field TASK_GUARD_ASSIGNED_DEFENSIVE_AREA fun(ped: romevi.native.Entity, coords: Vector3, heading: number, maxPatrolProximity: number, timer: integer)
 ---@field TASK_GUARD_CURRENT_POSITION fun(ped: romevi.native.Entity, maxPatrolProximity: number, defensiveAreaRadius: number, setDefensiveArea: boolean)
 ---@field TASK_HANDS_UP fun(ped: romevi.native.Entity, duration: integer, facingPed: romevi.native.Entity, timeToFacePed: integer, flags: integer)
@@ -42876,7 +42928,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field TASK_LEAVE_ANY_VEHICLE fun(ped: romevi.native.Entity, delayTime: integer, flags: integer)
 ---@field TASK_LEAVE_VEHICLE fun(ped: romevi.native.Entity, vehicle: romevi.native.Entity, flags: integer, unkPed: romevi.native.Entity, floatAndValue: integer, delayTime: integer)
 ---@field TASK_LOOK_AT_ENTITY fun(entity: romevi.native.Entity, unused2: integer, unused3: integer, i3: integer, b4: boolean, i5: integer, unused7: integer)
----@field TASK_MELEE fun(p6: romevi.native.Out|romevi.native.Struct?)
+---@field TASK_MELEE fun(settings: romevi.native.Struct|romevi.native.Out?)
 ---@field TASK_OPEN_VEHICLE_DOOR fun(ped: romevi.native.Entity, vehicle: romevi.native.Entity, timeOut: integer, seat: integer, speed: number)
 ---@field TASK_PARACHUTE fun(ped: romevi.native.Entity, unusedFlag1: boolean, unusedFlag2: boolean)
 ---@field TASK_PAUSE fun(ped: romevi.native.Entity, ms: integer)
@@ -42889,8 +42941,8 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field TASK_PLANT_BOMB fun(ped: romevi.native.Entity, coords: Vector3, flags: integer)
 ---@field TASK_POLICE fun(ped: romevi.native.Entity, unused2: boolean)
 ---@field TASK_PUT_PED_DIRECTLY_INTO_COVER fun(ped: romevi.native.Entity, coords: Vector3, timeout: integer, p5: boolean, unused6: number, unused7: boolean, unused8: boolean, coverpoint: integer, unused10: boolean, p11: boolean, unused12: boolean)
----@field TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE fun(p6: romevi.native.Out|romevi.native.Struct?)
----@field TASK_PUT_PED_DIRECTLY_INTO_MELEE fun(args: romevi.native.Out|romevi.native.Struct?)
+---@field TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE fun(settings: romevi.native.Struct|romevi.native.Out?)
+---@field TASK_PUT_PED_DIRECTLY_INTO_MELEE fun(args: romevi.native.Struct|romevi.native.Out?)
 ---@field TASK_RAPPEL_FROM_HELI fun(ped: romevi.native.Entity, minHeightAboveGround: number)
 ---@field TASK_REACT fun(ped: romevi.native.Entity, reactingTo: romevi.native.Entity, coords: Vector3, reactionNameHash: integer|string, p6: number, p7: number, p8: integer)
 ---@field TASK_RELOAD_WEAPON fun(ped: romevi.native.Entity, drawWeapon: boolean)
@@ -43243,7 +43295,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _TASK_VEHICLE_STORAGE_INTERACTION fun(entity: romevi.native.Entity, any1: romevi.native.Out|romevi.native.Struct?)
 ---@field _TASK_VEHICLE_TEMP_ACTION_ADVANCED fun(entity: romevi.native.Entity, entity2: romevi.native.Entity, action: integer, time: integer, b4: boolean, b5: boolean)
 ---@field _TASK_VEHICLE_TEMP_ACTION_FOR_VEHICLE fun(entity: romevi.native.Entity, action: integer, duration: integer)
----@field _TASK_VEHICLE_TRANSFER_INVENTORY_ITEM fun(entity: romevi.native.Entity, ref1: romevi.native.Out|romevi.native.Struct?, inventoryId: integer, inData: romevi.native.Out|romevi.native.Struct?, any4: romevi.native.Out|romevi.native.Struct?)
+---@field _TASK_VEHICLE_TRANSFER_INVENTORY_ITEM fun(entity: romevi.native.Entity, ref1: romevi.native.Out|romevi.native.Struct?, inventoryId: integer, inData: romevi.native.Entity, any4: romevi.native.Entity)
 ---@field _TASK_VEHICLE_WANDER fun(vehicle: romevi.native.Entity, drivingStyle: integer|string)
 ---@field _TASK_WALL_RAPPEL_GET_STATE fun(ped: romevi.native.Entity)
 ---@field _TASK_WANDER_IN_SCRIPT_AREA fun(entity: romevi.native.Entity, area: integer, f2: number, f3: number, b4: boolean)
@@ -46884,8 +46936,10 @@ function Native_Vehicle._HAS_TRAIN_LOADED(train) end
 function Native_Vehicle._HAS_VEHICLE_SETTLED(vehicle) end
 
 ---_HAS_WEAPON_OBJECT_FOR_GUID `0xB242861C8F623782`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return boolean # BOOL
 function Native_Vehicle._HAS_WEAPON_OBJECT_FOR_GUID(ped, guid) end
 
@@ -48739,7 +48793,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field _HAS_SPACE_FOR_MISSION_TRAIN fun(trainConfig: integer)
 ---@field _HAS_TRAIN_LOADED fun(train: romevi.native.Entity)
 ---@field _HAS_VEHICLE_SETTLED fun(vehicle: romevi.native.Entity)
----@field _HAS_WEAPON_OBJECT_FOR_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Out|romevi.native.Struct?)
+---@field _HAS_WEAPON_OBJECT_FOR_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
 ---@field _IS_ANY_AILERON_BROKEN fun(vehicle: romevi.native.Entity)
 ---@field _IS_ANY_ELEVATOR_BROKEN fun(vehicle: romevi.native.Entity)
 ---@field _IS_ANY_PROPELLER_BROKEN fun(vehicle: romevi.native.Entity)
@@ -49597,10 +49651,12 @@ function Native_Weapon.GET_PED_AMMO_BY_TYPE(ped, ammoInventoryKey) end
 function Native_Weapon.GET_PED_AMMO_TYPE_FROM_WEAPON(ped, weaponSpecKey) end
 
 ---GET_PED_WEAPONTYPE_IN_SLOT `0x12BD107A5DF6EB7D`. Name known: vise:named. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # Hash
-function Native_Weapon.GET_PED_WEAPONTYPE_IN_SLOT(ped, any1) end
+function Native_Weapon.GET_PED_WEAPONTYPE_IN_SLOT(ped, guid) end
 
 ---GET_PED_WEAPON_GUID_AT_ATTACH_POINT `0xA71ADD9A96D61DDE`. Name known: xbox-behaviour-reviewed. [Reference](docs/natives/WEAPON.md)
 ---@param ped romevi.native.Entity Ped
@@ -49903,8 +49959,10 @@ function Native_Weapon.SET_CURRENT_PED_VEHICLE_WEAPON(ped, weaponHash) end
 function Native_Weapon.SET_CURRENT_PED_WEAPON(ped, weaponHash, equipNow, attachPoint, b4, b5, i6) end
 
 ---SET_CURRENT_PED_WEAPON_BY_GUID `0xC2A86DC7ED046A01`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`weaponUid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param weaponUid romevi.native.Out|romevi.native.Struct? Any*
+---@param weaponUid romevi.native.Entity InventoryGuid*
 ---@param equipNow boolean BOOL
 ---@param attachPoint integer int
 ---@param p3 boolean BOOL
@@ -50026,15 +50084,19 @@ function Native_Weapon.VI_SET_PED_INFINITE_RESERVE_AMMO(ped, enabled) end
 function Native_Weapon._ADD_WEAPON_OBJECT_COMPONENTS(object, components) end
 
 ---_CAN_ENABLE_PED_WEAPON_GUID `0x78E8893BD9BFBF72`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param ref2 romevi.native.Out|romevi.native.Struct? BOOL*
 ---@return boolean # BOOL
 function Native_Weapon._CAN_ENABLE_PED_WEAPON_GUID(ped, guid, ref2) end
 
 ---_CAN_PED_DROP_WEAPON_GUID `0xC19A80D20BE2AE9D`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return boolean # BOOL
 function Native_Weapon._CAN_PED_DROP_WEAPON_GUID(ped, guid) end
 
@@ -50058,8 +50120,10 @@ function Native_Weapon._CAN_PED_DROP_WEAPON_GUID(ped, guid) end
 function Native_Weapon._CAN_PED_EQUIP_WEAPON_GUID(ped, guid) end
 
 ---_CAN_WEAPON_GUID_ACCEPT_COMPONENT `0xD7FA81D97726E299`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param ammoType integer int
 ---@return boolean # BOOL
 function Native_Weapon._CAN_WEAPON_GUID_ACCEPT_COMPONENT(inventoryId, guid, ammoType) end
@@ -50081,18 +50145,22 @@ function Native_Weapon._DISABLE_WEAPON_SELECTION_FOR_PED(entity, toggle, i2) end
 function Native_Weapon._DISCHARGE_PED_WEAPON(ped) end
 
 ---_DOES_WEAPON_ITEM_HAVE_ANY_CATEGORY `0xC1250C5A07910E4B`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param item integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param categoryMask integer int
 ---@return boolean # BOOL
-function Native_Weapon._DOES_WEAPON_ITEM_HAVE_ANY_CATEGORY(item, any1, categoryMask) end
+function Native_Weapon._DOES_WEAPON_ITEM_HAVE_ANY_CATEGORY(item, guid, categoryMask) end
 
 ---_DOES_WEAPON_ITEM_INFO_HAVE_ANY_CATEGORY `0x053DFCF9204C3328`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param item integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param categoryMask integer int
 ---@return boolean # BOOL
-function Native_Weapon._DOES_WEAPON_ITEM_INFO_HAVE_ANY_CATEGORY(item, any1, categoryMask) end
+function Native_Weapon._DOES_WEAPON_ITEM_INFO_HAVE_ANY_CATEGORY(item, guid, categoryMask) end
 
 ---_ENABLE_WEAPON_SELECTION_FOR_PED `0xF3EC1BE581569450`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param entity romevi.native.Entity Entity
@@ -50107,8 +50175,10 @@ function Native_Weapon._ENABLE_WEAPON_SELECTION_FOR_PED(entity, toggle) end
 function Native_Weapon._GET_AMMO_IN_CLIP_BY_INVENTORY_UID(ped, ammo, inventoryUid) end
 
 ---_GET_AMMO_IN_PED_WEAPON_FROM_GUID `0xDE0AE69BB7DC0EC5`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`itemGuid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param itemGuid romevi.native.Out|romevi.native.Struct? Any*
+---@param itemGuid romevi.native.Entity InventoryGuid*
 ---@return integer # int
 function Native_Weapon._GET_AMMO_IN_PED_WEAPON_FROM_GUID(ped, itemGuid) end
 
@@ -50170,8 +50240,10 @@ function Native_Weapon._GET_BEST_PED_WEAPON_IN_INVENTORY_BY_GROUP(ped, outGuid, 
 function Native_Weapon._GET_CARRIED_WEAPONS(ped) end
 
 ---_GET_CURRENT_AMMO_TYPE_FROM_GUID `0xA9A929595062E985`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`weaponGuid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param weaponGuid romevi.native.Out|romevi.native.Struct? Any*
+---@param weaponGuid romevi.native.Entity InventoryGuid*
 ---@return integer # Hash
 function Native_Weapon._GET_CURRENT_AMMO_TYPE_FROM_GUID(ped, weaponGuid) end
 
@@ -50203,11 +50275,13 @@ function Native_Weapon._GET_CURRENT_PED_WEAPON_GUID(ped, outGuid) end
 function Native_Weapon._GET_DEFAULT_AMMO_ITEM_FOR_WEAPON(weapon) end
 
 ---_GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM `0x9149E478C9BDF1F4`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param item integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param any2 romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Weapon._GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM(item, any1, any2) end
+function Native_Weapon._GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM(item, guid, any2) end
 
 ---_GET_DEFAULT_AMMO_LIST_FOR_WEAPON_OBJECT `0x27977681D72C2E0B`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param object romevi.native.Entity Object
@@ -50216,10 +50290,12 @@ function Native_Weapon._GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM(item, any1, any
 function Native_Weapon._GET_DEFAULT_AMMO_LIST_FOR_WEAPON_OBJECT(object, any1) end
 
 ---_GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON `0x040A2DCCD0A3E2E6`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param weapon integer int
----@param any1 romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # int
-function Native_Weapon._GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON(weapon, any1) end
+function Native_Weapon._GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON(weapon, guid) end
 
 ---_GET_DEFAULT_UNARMED_WEAPON_HASH `0x12D191DEF700EF66`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param ped romevi.native.Entity Ped
@@ -50233,8 +50309,10 @@ function Native_Weapon._GET_DEFAULT_UNARMED_WEAPON_HASH(ped) end
 function Native_Weapon._GET_HAS_PED_GOT_WEAPON(ped, weaponHash) end
 
 ---_GET_MAX_AMMO_IN_CLIP_BY_GUID `0x8110F5FB7875F2D7`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # int
 function Native_Weapon._GET_MAX_AMMO_IN_CLIP_BY_GUID(inventoryId, guid) end
 
@@ -50288,8 +50366,10 @@ function Native_Weapon._GET_PED_CURRENT_HELD_WEAPON(ped) end
 function Native_Weapon._GET_PED_EQUIPPED_WEAPON_GUID(ped, outGuid) end
 
 ---_GET_PED_HAS_SPACE_FOR_WEAPON_GUID `0xD1850149DD0BAE01`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return boolean # BOOL
 function Native_Weapon._GET_PED_HAS_SPACE_FOR_WEAPON_GUID(ped, guid) end
 
@@ -50311,14 +50391,18 @@ function Native_Weapon._GET_PREFERRED_PED_WEAPON_GUID_IN_GROUP(ped, outGuid, gro
 function Native_Weapon._GET_PROJECTILE_LAUNCHED_BY_PED(ped) end
 
 ---_GET_WEAPONTYPE_OF_PED_WEAPON_GUID `0xDCE05283B904C370`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # int
 function Native_Weapon._GET_WEAPONTYPE_OF_PED_WEAPON_GUID(ped, guid) end
 
 ---_GET_WEAPON_CATEGORY_FROM_GUID `0x9A7476CB0B95515E`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@return integer # Hash
 function Native_Weapon._GET_WEAPON_CATEGORY_FROM_GUID(inventoryId, guid) end
 
@@ -50525,8 +50609,10 @@ function Native_Weapon._LOWER_PED_WEAPON(ped) end
 function Native_Weapon._MAKE_PED_DROP_ALL_WEAPONS(ped, b1, b2) end
 
 ---_MAKE_PED_DROP_WEAPON_BY_GUID `0x857FC6ADF8EBF50C`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 ---@param b2 boolean BOOL
 ---@param b3 boolean BOOL
 ---@return romevi.native.Handle? # Entity
@@ -50658,8 +50744,10 @@ function Native_Weapon._SHIFT_WEAPON_OBJECT_TO_PROJECTILE(object) end
 function Native_Weapon._SHOULD_WEAPON_HIDE_AMMO_DISPLAY(weapon) end
 
 ---_TOGGLE_PED_WEAPON_BY_GUID `0xD323463F4E179BC7`. Name known: traced. [Reference](docs/natives/WEAPON.md)
+---
+---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param ped romevi.native.Entity Ped
----@param guid romevi.native.Out|romevi.native.Struct? Any*
+---@param guid romevi.native.Entity InventoryGuid*
 function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 
 ---WEAPON natives sent to a player's game: nothing comes back.
@@ -50677,7 +50765,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field GET_MAX_AMMO_IN_CLIP fun(ped: romevi.native.Entity, weaponHash: integer|string)
 ---@field GET_PED_AMMO_BY_TYPE fun(ped: romevi.native.Entity, ammoInventoryKey: integer|string)
 ---@field GET_PED_AMMO_TYPE_FROM_WEAPON fun(ped: romevi.native.Entity, weaponSpecKey: integer|string)
----@field GET_PED_WEAPONTYPE_IN_SLOT fun(ped: romevi.native.Entity, any1: romevi.native.Out|romevi.native.Struct?)
+---@field GET_PED_WEAPONTYPE_IN_SLOT fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
 ---@field GET_PED_WEAPON_GUID_AT_ATTACH_POINT fun(ped: romevi.native.Entity, outGuid: romevi.native.Out|romevi.native.Struct?, attachPoint: integer, alternateEntry: boolean)
 ---@field GET_WEAPONTYPE_GROUP fun(weaponHash: integer|string)
 ---@field GET_WEAPON_OBJECT_FROM_PED fun(ped: romevi.native.Entity)
@@ -50707,7 +50795,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field SET_AMMO_IN_CLIP fun(ped: romevi.native.Entity, weaponGuid: romevi.native.Entity, ammo: integer)
 ---@field SET_CURRENT_PED_VEHICLE_WEAPON fun(ped: romevi.native.Entity, weaponHash: integer|string)
 ---@field SET_CURRENT_PED_WEAPON fun(ped: romevi.native.Entity, weaponHash: integer|string, equipNow: boolean, attachPoint: integer, b4: boolean, b5: boolean, i6: integer)
----@field SET_CURRENT_PED_WEAPON_BY_GUID fun(ped: romevi.native.Entity, weaponUid: romevi.native.Out|romevi.native.Struct?, equipNow: boolean, attachPoint: integer, p3: boolean, p4: boolean, p5: integer)
+---@field SET_CURRENT_PED_WEAPON_BY_GUID fun(ped: romevi.native.Entity, weaponUid: romevi.native.Entity, equipNow: boolean, attachPoint: integer, p3: boolean, p4: boolean, p5: integer)
 ---@field SET_PED_AMMO_BY_TYPE fun(ped: romevi.native.Entity, ammoInventoryKey: integer|string, desiredCount: integer, transactionReasonKey: integer|string)
 ---@field SET_PED_CHANCE_OF_FIRING_BLANKS fun(ped: romevi.native.Entity, xBias: number, yBias: number)
 ---@field SET_PED_CURRENT_WEAPON_VISIBLE fun(ped: romevi.native.Entity, deselectWeapon: boolean, p3: boolean, p4: boolean)
@@ -50723,18 +50811,18 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field VI_SET_PED_INFINITE_AMMO_FOR_WEAPON fun(ped: romevi.native.Entity, enabled: boolean, weaponSpecKey: integer|string)
 ---@field VI_SET_PED_INFINITE_RESERVE_AMMO fun(ped: romevi.native.Entity, enabled: boolean)
 ---@field _ADD_WEAPON_OBJECT_COMPONENTS fun(object: romevi.native.Entity, components: romevi.native.Out|romevi.native.Struct?)
----@field _CAN_ENABLE_PED_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Out|romevi.native.Struct?, ref2: romevi.native.Out|romevi.native.Struct?)
----@field _CAN_PED_DROP_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Out|romevi.native.Struct?)
+---@field _CAN_ENABLE_PED_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity, ref2: romevi.native.Out|romevi.native.Struct?)
+---@field _CAN_PED_DROP_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
 ---@field _CAN_PED_EQUIP_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
----@field _CAN_WEAPON_GUID_ACCEPT_COMPONENT fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?, ammoType: integer)
+---@field _CAN_WEAPON_GUID_ACCEPT_COMPONENT fun(inventoryId: integer, guid: romevi.native.Entity, ammoType: integer)
 ---@field _CONCEAL_PED_WEAPON fun(ped: romevi.native.Entity, toggle: boolean)
 ---@field _DISABLE_WEAPON_SELECTION_FOR_PED fun(entity: romevi.native.Entity, toggle: boolean, i2: integer)
 ---@field _DISCHARGE_PED_WEAPON fun(ped: romevi.native.Entity)
----@field _DOES_WEAPON_ITEM_HAVE_ANY_CATEGORY fun(item: integer, any1: romevi.native.Out|romevi.native.Struct?, categoryMask: integer)
----@field _DOES_WEAPON_ITEM_INFO_HAVE_ANY_CATEGORY fun(item: integer, any1: romevi.native.Out|romevi.native.Struct?, categoryMask: integer)
+---@field _DOES_WEAPON_ITEM_HAVE_ANY_CATEGORY fun(item: integer, guid: romevi.native.Entity, categoryMask: integer)
+---@field _DOES_WEAPON_ITEM_INFO_HAVE_ANY_CATEGORY fun(item: integer, guid: romevi.native.Entity, categoryMask: integer)
 ---@field _ENABLE_WEAPON_SELECTION_FOR_PED fun(entity: romevi.native.Entity, toggle: boolean)
 ---@field _GET_AMMO_IN_CLIP_BY_INVENTORY_UID fun(ped: romevi.native.Entity, ammo: romevi.native.Out|romevi.native.Struct?, inventoryUid: romevi.native.Out|romevi.native.Struct?)
----@field _GET_AMMO_IN_PED_WEAPON_FROM_GUID fun(ped: romevi.native.Entity, itemGuid: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_AMMO_IN_PED_WEAPON_FROM_GUID fun(ped: romevi.native.Entity, itemGuid: romevi.native.Entity)
 ---@field _GET_AMMO_RECOMMENDED_TYPE_FOR_WEAPON fun(weaponHash: integer|string)
 ---@field _GET_AMMO_TYPES_FOR_PED fun(ped: romevi.native.Entity)
 ---@field _GET_AMMO_TYPES_FOR_WEAPON_ITEM fun(item: integer, outAmmoTypes: romevi.native.Out|romevi.native.Struct?)
@@ -50744,18 +50832,18 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field _GET_BEST_PED_WEAPON_IN_INVENTORY fun(ped: romevi.native.Entity, p1: boolean, guidPrimary: romevi.native.Out|romevi.native.Struct?, b3: boolean)
 ---@field _GET_BEST_PED_WEAPON_IN_INVENTORY_BY_GROUP fun(ped: romevi.native.Entity, outGuid: romevi.native.Out|romevi.native.Struct?, group: integer|string, b3: boolean, b4: boolean)
 ---@field _GET_CARRIED_WEAPONS fun(ped: romevi.native.Entity)
----@field _GET_CURRENT_AMMO_TYPE_FROM_GUID fun(ped: romevi.native.Entity, weaponGuid: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_CURRENT_AMMO_TYPE_FROM_GUID fun(ped: romevi.native.Entity, weaponGuid: romevi.native.Entity)
 ---@field _GET_CURRENT_AMMO_TYPE_OF_WEAPON_OBJECT fun(object: romevi.native.Entity)
 ---@field _GET_CURRENT_AMMO_TYPE_OF_WEAPON_OBJECT_INDEX fun(object: romevi.native.Entity)
 ---@field _GET_CURRENT_PED_WEAPON_AMMO_TYPE fun(ped: romevi.native.Entity, weaponObject: romevi.native.Entity)
 ---@field _GET_CURRENT_PED_WEAPON_GUID fun(ped: romevi.native.Entity, outGuid: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_DEFAULT_AMMO_ITEM_FOR_WEAPON fun(weapon: integer|string)
----@field _GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM fun(item: integer, any1: romevi.native.Out|romevi.native.Struct?, any2: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM fun(item: integer, guid: romevi.native.Entity, any2: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_DEFAULT_AMMO_LIST_FOR_WEAPON_OBJECT fun(object: romevi.native.Entity, any1: romevi.native.Out|romevi.native.Struct?)
----@field _GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON fun(weapon: integer, any1: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON fun(weapon: integer, guid: romevi.native.Entity)
 ---@field _GET_DEFAULT_UNARMED_WEAPON_HASH fun(ped: romevi.native.Entity)
 ---@field _GET_HAS_PED_GOT_WEAPON fun(ped: romevi.native.Entity, weaponHash: integer|string)
----@field _GET_MAX_AMMO_IN_CLIP_BY_GUID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_MAX_AMMO_IN_CLIP_BY_GUID fun(inventoryId: integer, guid: romevi.native.Entity)
 ---@field _GET_MAX_AMMO_IN_CLIP_BY_ITEM fun(ped: romevi.native.Entity, item: integer)
 ---@field _GET_MAX_AMMO_IN_CLIP_FOR_ITEM fun(item: integer, outAmmo: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS fun(weapon: integer|string, components: romevi.native.Out|romevi.native.Struct?)
@@ -50763,12 +50851,12 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field _GET_MODIFIER_KEYS_OF_OBJECT fun(object: romevi.native.Entity, outKeys: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_PED_CURRENT_HELD_WEAPON fun(ped: romevi.native.Entity)
 ---@field _GET_PED_EQUIPPED_WEAPON_GUID fun(ped: romevi.native.Entity, outGuid: romevi.native.Out|romevi.native.Struct?)
----@field _GET_PED_HAS_SPACE_FOR_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_PED_HAS_SPACE_FOR_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
 ---@field _GET_PREDEFINED_WEAPON_AMMO_ITEMS fun(i0: integer, any1: number|boolean|romevi.native.Handle)
 ---@field _GET_PREFERRED_PED_WEAPON_GUID_IN_GROUP fun(ped: romevi.native.Entity, outGuid: romevi.native.Out|romevi.native.Struct?, group: integer|string, b3: boolean)
 ---@field _GET_PROJECTILE_LAUNCHED_BY_PED fun(ped: romevi.native.Entity)
----@field _GET_WEAPONTYPE_OF_PED_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Out|romevi.native.Struct?)
----@field _GET_WEAPON_CATEGORY_FROM_GUID fun(inventoryId: integer, guid: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_WEAPONTYPE_OF_PED_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
+---@field _GET_WEAPON_CATEGORY_FROM_GUID fun(inventoryId: integer, guid: romevi.native.Entity)
 ---@field _GET_WEAPON_GUID_EQUIPPED_IN_INVENTORY fun(inventoryId: integer, outGuid: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_WEAPON_LINKED_ITEMS fun(item: integer, outItems: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_WEAPON_OBJECT_GUID fun(object: romevi.native.Entity, outGuid: romevi.native.Out|romevi.native.Struct?)
@@ -50808,7 +50896,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field _IS_WEAPON_TWO_HANDED fun(weaponHash: integer|string)
 ---@field _LOWER_PED_WEAPON fun(ped: romevi.native.Entity)
 ---@field _MAKE_PED_DROP_ALL_WEAPONS fun(ped: romevi.native.Entity, b1: boolean, b2: boolean)
----@field _MAKE_PED_DROP_WEAPON_BY_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Out|romevi.native.Struct?, b2: boolean, b3: boolean)
+---@field _MAKE_PED_DROP_WEAPON_BY_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity, b2: boolean, b3: boolean)
 ---@field _REFILL_AMMO_IN_CURRENT_PED_WEAPON fun(ped: romevi.native.Entity)
 ---@field _RELOAD_PED_WEAPON_BY_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
 ---@field _REMOVE_ALL_PED_AMMO fun(ped: romevi.native.Entity)
@@ -50827,7 +50915,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field _SET_PED_WEAPON_ATTACH_POINT_VISIBILITY fun(ped: romevi.native.Entity, attachPoint: integer, visible: boolean)
 ---@field _SHIFT_WEAPON_OBJECT_TO_PROJECTILE fun(object: romevi.native.Entity)
 ---@field _SHOULD_WEAPON_HIDE_AMMO_DISPLAY fun(weapon: integer|string)
----@field _TOGGLE_PED_WEAPON_BY_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Out|romevi.native.Struct?)
+---@field _TOGGLE_PED_WEAPON_BY_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
 
 ---Every native, by domain: in an in-game function they run in that game, now.
 ---@class Native

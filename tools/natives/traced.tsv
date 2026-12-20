@@ -578,22 +578,22 @@ A6086093FE83E4CE		traced
 A0E940A3A429E98C		traced			
 7EB09FAAF802E5F4		traced			
 8EF037D92A900E8F		traced		interior:Interior,entitySetName:Hash	
-60C53ABAFCC11B47		traced			
-E7A37576779202C1		traced			
-3B546F7668FF1710		traced		inventoryId:int,inData:Any*,outData:Any*,unused3:BOOL	
+60C53ABAFCC11B47		traced		inventoryId:int,guid:InventoryGuid*,slotId:Hash	
+E7A37576779202C1		traced		inventoryId:int,guid:InventoryGuid*,p2:Hash,slotId:Hash,outGuid:Any*	
+3B546F7668FF1710		traced		inventoryId:int,inData:InventoryGuid*,outData:Any*,unused3:BOOL	
 CB938A84ADA7AA53				ped:Ped,collection:int,wait:Hash64,waitSlot:int	deny
 A827E8BD9BAD4E2C		traced		key:Hash,item:Hash,unused2:Hash	
 F130826A5222E183		traced			
 1D895AB517F1AF41		traced			
 C1A5C0029BF076F3		traced			
-7AD89F2F8CBCEE1D		traced		inventoryId:int,guid:Any*,bEquipped:BOOL,slotId:Hash	
+7AD89F2F8CBCEE1D		traced		inventoryId:int,guid:InventoryGuid*,bEquipped:BOOL,slotId:Hash	
 4FC0409EFDA5E4E0		traced		inventoryId:int,outData:Any*	
 5C09919CEC2DCB5D		traced			
-D4C7C4BB3265B7A0		traced			
+D4C7C4BB3265B7A0		traced		inventoryId:int,parentGuid:InventoryGuid*,childIndex:int,outInventoryItem:Any*	
 6F84BBD7653AC349		traced			
-FDC7DDEE3681F2DC		traced			
+FDC7DDEE3681F2DC		traced		inventoryId:int,guid:InventoryGuid*,p2:BOOL	
 0368842118780FA2		traced			
-4DA0A53541FEDA8E		traced			
+4DA0A53541FEDA8E		traced		inventoryId:int,guid:InventoryGuid*,slotId:Hash,p3:int,outItem:Any*	
 90507B02466E01E9		traced		item:Hash,p1:Any*,maxResults:int	
 2C0326487D05DB3C		traced			
 E6BD179ABD5D0CC5		traced			
@@ -1382,7 +1382,7 @@ E14CCE035AAAB87F		traced
 C7A4753FEECEA54C		traced		ped:Ped,coords:Vector3,aimAt:Vector3,targetRadius:float,slowDistance:float,navFlags:int,instantBlendToAim:int,firingPattern:Hash,entity:Entity	
 14F2E77D95F8EDBA		traced			
 48C6231AFB8FE7CD		traced			
-310515848865D005		traced		p6:Any*	
+310515848865D005		traced		settings:Any*	
 420677642D5DF811		traced			
 8D1C034BB5A75B85		traced			
 865806EF0D154CE6		traced			
@@ -1392,7 +1392,7 @@ F2D80404A37AEBAB		traced		ped:Ped,coords:Vector3,unused4:int,flags:int
 FB1F984EF51BF79E		traced			
 F5B6A5D706FBD80F		traced		ped:Ped,duration:int,permanently:BOOL	
 C090DDB8AFB2AB20		traced			
-4C72E4F5B7D3662F		traced		p6:Any*	
+4C72E4F5B7D3662F		traced		settings:Any*	
 5B775F9D69A86E56		traced			
 4F356FBD18C5D992		traced			
 26F275C4A545C679		traced			
@@ -1400,7 +1400,7 @@ C090DDB8AFB2AB20		traced
 42763C27BC6E8FF3		traced			
 AB17C477DC8FC32E		traced			
 941E0131BE8DC6C1		traced		ped:Ped,coords:Vector3,timeout:int,p5:BOOL,unused6:float,unused7:BOOL,unused8:BOOL,coverpoint:ScrHandle,unused10:BOOL,p11:BOOL,unused12:BOOL	
-776285A45FA0C0DF		traced		p6:Any*	
+776285A45FA0C0DF		traced		settings:Any*	
 ED06E9B6F696C4FC		traced			
 6DF1E48F3B3CD3CE		traced			
 A94632D29D2D6E90		traced			
@@ -1676,15 +1676,15 @@ A30CCB4C6C838EE9		traced
 008104EC861E1AEE		traced			
 9827464987FCF387		traced			
 3D3C62558A3AA67C		traced			
-C2A86DC7ED046A01		traced		ped:Ped,weaponUid:Any*,equipNow:BOOL,attachPoint:int,p3:BOOL,p4:BOOL,p5:int	
+C2A86DC7ED046A01		traced		ped:Ped,weaponUid:InventoryGuid*,equipNow:BOOL,attachPoint:int,p3:BOOL,p4:BOOL,p5:int	
 0212658FF8DA5B33		traced			
 FF803F19DF75E777		traced		ped:Ped,weaponHash:Hash,unused3:Vector3,ammoCount:BOOL	
 767F0AE99870FF7A		traced			
-DE0AE69BB7DC0EC5		traced			
+DE0AE69BB7DC0EC5		traced		ped:Ped,itemGuid:InventoryGuid*	
 70CEED7D1368EFE5		traced			
 6718391760986D62		traced			
 EB3717478467AFF9		traced			
-A9A929595062E985		traced			
+A9A929595062E985		traced		ped:Ped,weaponGuid:InventoryGuid*	
 CAA011EC8184E65B		traced			
 12D191DEF700EF66		traced			
 21C39C1303337791		traced		ped:Ped,unused2:int,immediately:BOOL	
@@ -1890,7 +1890,7 @@ F2EDD71C5A9AE9B1
 AF04EFE13F20E9E6				ped:Ped	
 7A3440DE25F038B4				interior:int,entitySetName:Hash	
 3478D513180FEE2F				collection:int,ref1:Any*	
-816B3FF0E9A2B799				inventoryId:int,guid:Any*,b2:BOOL	
+816B3FF0E9A2B799				inventoryId:int,guid:InventoryGuid*,b2:BOOL	
 5D62B2105F6B4819					
 82CBE33BD59EF411					
 EA75345552BFE39C				player:Ped,faction:int,anyIncidentState:BOOL	
@@ -2301,7 +2301,7 @@ ABC5EDE96572F653				args:Any*
 A8D6909BDF987ECD				weapon:Hash	
 2A22DD533106013E				ped:Ped,weaponHash:Hash	
 8CB2BC12796D1755				ped:Ped,outMaxAmmo:int*,i2:int	
-12BD107A5DF6EB7D				ped:Ped,any1:Any*	
+12BD107A5DF6EB7D				ped:Ped,guid:InventoryGuid*	
 CBF8B37FBB89EB79					
 B82FF7B0B35A7223					
 68F53F867A8BBED0					
@@ -3174,7 +3174,7 @@ B5AD4707FB5E74A2		traced		inventoryId:int
 33E80177B03DA5B6		traced			
 1CBAF3CD83359F0E		traced			
 F67692D39CA33C5A		traced			
-63D7BB8E3FF9C42E		traced		inventoryId:int,any1:Any*,ref2:Any*	
+63D7BB8E3FF9C42E		traced		inventoryId:int,guid:InventoryGuid*,ref2:Any*	
 FDF92E7C584EED5A		traced			
 E349AAF564B186C4		traced			
 89A26B655BE4EE2C		traced		inventoryId:int,guid:Any*	
@@ -3203,7 +3203,7 @@ E4281958371DFEEC		traced		vehicle:Vehicle
 370F26D5ED02CF31		traced		inventoryId:int,instance:int	
 E31904351FEC1B2A		traced		character:Hash	
 BEE0057C21BA7283		traced		inventoryId:int,i1:int,tag:Hash	
-0AAC99DD4E228B5E		traced		inventoryId:int,any1:Any*	
+0AAC99DD4E228B5E		traced		inventoryId:int,guid:InventoryGuid*	
 CB42F8FF25FC62F2		traced			
 5CC9FBE1A2B8EE20		traced		character:Hash	
 D3DDBD29249CD056		traced		inventoryId:int,guid:Any*	
@@ -3215,7 +3215,7 @@ E041D5177BD5F2F5		traced		inventoryId:int,i1:int
 B565F6212F904127		traced		inventoryId:int	
 DD3CEDB4D0457EDD		traced		inventoryId:int	
 DFD713058BEEB473		traced		inventoryId:int	
-DF7F8024FCA558F1		traced		inventoryId:int,any1:Any*	
+DF7F8024FCA558F1		traced		inventoryId:int,guid:InventoryGuid*	
 54BBBDF3456E23C5		traced		listener:int	
 6B17F62D4AAF7658		traced		inventoryId:int,ref1:Any*	
 BDAD82FDFA0F51C5		traced		listener:int	
@@ -3229,11 +3229,11 @@ C18C6FA3D796192A		traced		inventoryId:int,ref1:Any*
 57630A15EAAA0AC4		traced		inventoryId:int,ref1:Any*	
 DB7F6CAE1493F80E		traced		inventoryId:int,any1:Any*	
 C64DB284D4D105EB		traced		inventoryId:int	
-D7510256C5C1AE15		traced		inventoryId:int,any1:Any*	
-462AB879AFF3BBB1		traced		inventoryId:int,guid:Any*	
-3785B81DE362C478		traced		inventoryId:int,guid:Any*	
+D7510256C5C1AE15		traced		inventoryId:int,guid:InventoryGuid*	
+462AB879AFF3BBB1		traced		inventoryId:int,guid:InventoryGuid*	
+3785B81DE362C478		traced		inventoryId:int,guid:InventoryGuid*	
 E099B0504524EC04		traced		inventoryId:int	
-9B10D2F10DC7C11E		traced		inventoryId:int,entity:Entity,any2:Any*	
+9B10D2F10DC7C11E		traced		inventoryId:int,entity:Entity,guid:InventoryGuid*	
 C2FB115B1654CE7E		traced		entity:Entity	
 CF9E785D13044A44		traced		instance:int	
 2C6B60F41C27E554		traced		key:int	
@@ -4404,8 +4404,8 @@ C5F52DB2A1AC9E26		traced
 CD6103EB2469194B		traced			
 5002B783FE5F3AED		traced		ped:Ped,mood:Hash	
 516322E6F37A93FD		traced		ped:Ped,mood:Hash	
-2479A6CCC3FDE36C		traced		ped:Ped,ref1:Any*	
-E50CC3D9642FC865		traced		ped:Ped,ref1:Any*	
+2479A6CCC3FDE36C		traced		ped:Ped,outInfo:Any*	
+E50CC3D9642FC865		traced		ped:Ped,outInfo:Any*	
 44A9F41AFDE31DED		traced		entity:Entity,ref1:Any*	
 CB94482DD1E29278		traced		entity:Entity,otherPed:Entity,unused4:BOOL,b3:BOOL	
 5EBF4ADCC6B66A5A		traced		ped:Ped,entity:Entity	
@@ -5218,7 +5218,7 @@ DE48D6CE4243AB4E		traced		entity:Entity
 53DA7F430ADB8710		traced		signal:Hash,i1:int	
 7C9005E835A5EA6D		traced		instance:int	
 BF689561B112C108		traced		instance:int	
-C20997AF2658F6AD		traced		junction:int,i1:int,outInfo:Any*	
+C20997AF2658F6AD		traced		junction:int,entrance:int,outInfo:Any*	
 1BB5DAAD21AA23D1		traced		coords:Vector3	
 03ED278E087DC09F		traced		robberySite:Hash,entities:Any*,b2:BOOL	
 5778DF968A72F823		traced			
@@ -5722,7 +5722,7 @@ A7AB46F8C7289882		traced		entity:Entity,entity2:Entity,speed:float,drivingStyle:
 485347F7F7732E64		traced		entity:Entity,any1:Any*	
 393BD1B3CEC6C703		traced		entity:Entity,entity2:Entity,action:int,time:int,b4:BOOL,b5:BOOL	
 54FFAD20089058F9		traced		entity:Entity,action:int,duration:int	
-26DCE7A7FFB4EFE4		traced		entity:Entity,ref1:Any*,inventoryId:int,inData:Any*,any4:Any*	
+26DCE7A7FFB4EFE4		traced		entity:Entity,ref1:Any*,inventoryId:int,inData:InventoryGuid*,any4:InventoryGuid*	
 1F53806E0A62C08E		traced		vehicle:Vehicle,drivingStyle:Hash	
 54F7DAE69D416CF8		traced		ped:Ped	
 DC0D9CA87A56EFA0		traced		entity:Entity,area:int,f2:float,f3:float,b4:BOOL	
@@ -5900,7 +5900,7 @@ CAC43A3DF62352DD		traced		vehicle:Vehicle
 65EB595747E04F8D		traced		vehicle:Vehicle,b1:BOOL	
 45D0C48719C61BB6		traced		trainConfig:int	
 13D369A3CA56FC2B		traced		vehicle:Vehicle	
-B242861C8F623782		traced		ped:Ped,guid:Any*	
+B242861C8F623782		traced		ped:Ped,guid:InventoryGuid*	
 22DE892D5313DC2E		traced		vehicle:Vehicle	
 07B4887FF02E094C		traced		vehicle:Vehicle	
 8753EB13DE77F4FC		traced		vehicle:Vehicle	
@@ -6151,14 +6151,14 @@ CC7409CF0061A380		traced		args:Any*
 0E67C0FE03F21411		traced			
 0FFFD09603F21411		traced		entity:Entity	
 7EB4D8252084C7E1		traced		object:Object,components:Any*	
-78E8893BD9BFBF72		traced		ped:Ped,guid:Any*,ref2:BOOL*	
-C19A80D20BE2AE9D		traced		ped:Ped,guid:Any*	
-D7FA81D97726E299		traced		inventoryId:int,guid:Any*,ammoType:int	
+78E8893BD9BFBF72		traced		ped:Ped,guid:InventoryGuid*,ref2:BOOL*	
+C19A80D20BE2AE9D		traced		ped:Ped,guid:InventoryGuid*	
+D7FA81D97726E299		traced		inventoryId:int,guid:InventoryGuid*,ammoType:int	
 4EE5B0CDE747CC22		traced		ped:Ped,toggle:BOOL	
 91C88489A4B3C205		traced		entity:Entity,toggle:BOOL,i2:int	
 FA8A33A686CE9E58		traced		ped:Ped	
-C1250C5A07910E4B		traced		item:int,any1:Any*,categoryMask:int	
-053DFCF9204C3328		traced		item:int,any1:Any*,categoryMask:int	
+C1250C5A07910E4B		traced		item:int,guid:InventoryGuid*,categoryMask:int	
+053DFCF9204C3328		traced		item:int,guid:InventoryGuid*,categoryMask:int	
 F3EC1BE581569450		traced		entity:Entity,toggle:BOOL	
 71442C4A7E303719		traced		ped:Ped	
 CAFAF0FE05C5742D		traced		item:int,outAmmoTypes:Any*	
@@ -6170,20 +6170,20 @@ E7792AAFEEF5A851		traced		object:Object
 635344FA7BEFA8BF		traced		object:Object	
 C498B5E24B6DE1D7		traced		ped:Ped,outGuid:Any*	
 2E5B68EBD9A750A6		traced		weapon:Hash	
-9149E478C9BDF1F4		traced		item:int,any1:Any*,any2:Any*	
+9149E478C9BDF1F4		traced		item:int,guid:InventoryGuid*,any2:Any*	
 27977681D72C2E0B		traced		object:Object,any1:Any*	
-040A2DCCD0A3E2E6		traced		weapon:int,any1:Any*	
-8110F5FB7875F2D7		traced		inventoryId:int,guid:Any*	
+040A2DCCD0A3E2E6		traced		weapon:int,guid:InventoryGuid*	
+8110F5FB7875F2D7		traced		inventoryId:int,guid:InventoryGuid*	
 A5B2BE144B19336C		traced		ped:Ped,item:int	
 27D6B757C9F687D8		traced		item:int,outAmmo:Any*	
 FE41ADD8B7FECF66		traced		weapon:Hash,components:Any*	
 EA6BBD45D8A1E164		traced		item:int,outModifications:Any*	
 A090BB4E508ADB54		traced		object:Object,outKeys:Any*	
-D1850149DD0BAE01		traced		ped:Ped,guid:Any*	
+D1850149DD0BAE01		traced		ped:Ped,guid:InventoryGuid*	
 9BAAB367846C7BE1		traced		ped:Ped,outGuid:Any*,group:Hash,b3:BOOL	
 45C31B9F8782A497		traced		ped:Ped	
-DCE05283B904C370		traced		ped:Ped,guid:Any*	
-9A7476CB0B95515E		traced		inventoryId:int,guid:Any*	
+DCE05283B904C370		traced		ped:Ped,guid:InventoryGuid*	
+9A7476CB0B95515E		traced		inventoryId:int,guid:InventoryGuid*	
 C09B62A1DA9B69FB		traced		inventoryId:int,outGuid:Any*	
 5908565E92A7BEBF		traced		item:int,outItems:Any*	
 9F82522B74A82A30		traced		object:Object,outGuid:Any*	
@@ -6211,7 +6211,7 @@ A3A19F618E10F58D		traced		weapon:Hash
 DC355DE13BB7DFB8		traced		weapon:Hash	
 95FBCAB45144FE29		traced		ped:Ped	
 1ACCEB7BC3D619F5		traced		ped:Ped,b1:BOOL,b2:BOOL	
-857FC6ADF8EBF50C		traced		ped:Ped,guid:Any*,b2:BOOL,b3:BOOL	
+857FC6ADF8EBF50C		traced		ped:Ped,guid:InventoryGuid*,b2:BOOL,b3:BOOL	
 B6BD7F776A5B4AEC		traced		ped:Ped,category:int,unused3:int	
 3D5E3D9C92683648		traced		ped:Ped	
 097C22FBD51D88D4		traced		object:Object,component:int	
@@ -6223,14 +6223,14 @@ DE70272384A816A7		traced		object:Object,ammoType:int
 2D1DB6A23A7663B3		traced		ped:Ped	
 77C9FD563BA89632		traced		object:Object	
 9AC287AEF48E7994		traced		weapon:Hash	
-D323463F4E179BC7		traced		ped:Ped,guid:Any*	
+D323463F4E179BC7		traced		ped:Ped,guid:InventoryGuid*	
 972F65B47FA3C102				any0:Any*,callback:Any*	
 6F5B59BCB9B49AD4				any0:Any*,any1:Any,any2:Any*,f3:float	deny
 249A764B1F4692DB				gpsSlot:int,any1:float*,any2:Any,any3:Any,i4:int	
 1490BD4CB4A1F498				entity:Entity,any1:Any*,unused3:int,any3:Any*,any4:Any,i5:int,b6:BOOL,b7:BOOL	
 C353F42F8DF7CA46				textBlock:int,text:int,any2:Any,any3:Any*	
 EEE1A7927BDBDDFD				inventoryId:int,any1:Any*,b2:BOOL,b3:BOOL,cancelToken:Any,taskTypeToken:int	
-7145869C1D7EF209				i0:int,i1:int,any2:Any*,any3:Any,any4:Any*,i5:int,ref6:Any*	
+7145869C1D7EF209				i0:int,i1:int,any2:InventoryGuid*,any3:Any,any4:InventoryGuid*,i5:int,ref6:Any*	
 034AA91DFBAF133D				ped:Ped,any1:Any*,any2:Any	-
 C362C39E29C959CE				i0:int,f1:float,i2:int,coords:Vector3,unused5:int,cancelToken:Any,taskTypeToken:int	
 074EB246A5DC4D0B				goalContext:int,any1:Any*,any2:Any	

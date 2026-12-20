@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 /// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
 /// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
 /// fails this list, so that it is looked at.
-const LAYOUTS: [(&str, &str, &str); 15] = [
+const LAYOUTS: [(&str, &str, &str); 59] = [
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
@@ -40,6 +40,61 @@ const LAYOUTS: [(&str, &str, &str); 15] = [
     ("_RELOAD_PED_WEAPON_BY_GUID", "guid", "in10"),
     // Found by the audit beyond the plan's list: the same GUID reader (`+0x10FF7B0`).
     ("_REMOVE_WEAPON_FROM_PED_BY_GUID", "weaponGuid", "in10"),
+    // Batch 36: GUIDs the same reader takes (`+0x10FF7B0`), typed `InventoryGuid*`.
+    ("GET_PED_WEAPONTYPE_IN_SLOT", "guid", "in10"),
+    ("INVENTORY_GET_CHILDREN_IN_SLOT_COUNT", "guid", "in10"),
+    ("INVENTORY_GET_GUID_FROM_ITEMID", "guid", "in10"),
+    ("INVENTORY_GET_INVENTORY_ITEM", "inData", "in10"),
+    ("INVENTORY_IS_INVENTORY_ITEM_EQUIPPED", "guid", "in10"),
+    ("SET_CURRENT_PED_WEAPON_BY_GUID", "weaponUid", "in10"),
+    ("_CAN_ENABLE_PED_WEAPON_GUID", "guid", "in10"),
+    ("_CAN_PED_DROP_WEAPON_GUID", "guid", "in10"),
+    ("_CAN_WEAPON_GUID_ACCEPT_COMPONENT", "guid", "in10"),
+    ("_DOES_WEAPON_ITEM_HAVE_ANY_CATEGORY", "guid", "in10"),
+    ("_DOES_WEAPON_ITEM_INFO_HAVE_ANY_CATEGORY", "guid", "in10"),
+    ("_GET_AMMO_IN_PED_WEAPON_FROM_GUID", "itemGuid", "in10"),
+    ("_GET_CURRENT_AMMO_TYPE_FROM_GUID", "weaponGuid", "in10"),
+    ("_GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM", "guid", "in10"),
+    ("_GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON", "guid", "in10"),
+    ("_GET_MAX_AMMO_IN_CLIP_BY_GUID", "guid", "in10"),
+    ("_GET_MODIFIER_KEYS_OF_WEAPON", "guid", "in10"),
+    ("_GET_PED_HAS_SPACE_FOR_WEAPON_GUID", "guid", "in10"),
+    ("_GET_WEAPONTYPE_OF_PED_WEAPON_GUID", "guid", "in10"),
+    ("_GET_WEAPON_CATEGORY_FROM_GUID", "guid", "in10"),
+    ("_HAS_WEAPON_OBJECT_FOR_GUID", "guid", "in10"),
+    ("_INVENTORY_EQUIP_ITEM_WITH_GUID", "guid", "in10"),
+    ("_INVENTORY_GET_INVENTORY_ITEM_CHILD", "parentGuid", "in10"),
+    (
+        "_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID",
+        "guid",
+        "in10",
+    ),
+    (
+        "_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT",
+        "guid",
+        "in10",
+    ),
+    ("_INVENTORY_GET_ITEM_IS_NEW", "guid", "in10"),
+    ("_INVENTORY_IS_WEAPON_ITEM_EQUIPPED", "guid", "in10"),
+    ("_INVENTORY_TRANSFER_ITEM", "any2", "in10"),
+    ("_INVENTORY_TRANSFER_ITEM", "any4", "in10"),
+    ("_MAKE_PED_DROP_WEAPON_BY_GUID", "guid", "in10"),
+    ("_REMOVE_INVENTORY_GUID_FOR_MOVE", "guid", "in10"),
+    ("_REMOVE_INVENTORY_ITEMS_BY_GUID", "guid", "in10"),
+    ("_REMOVE_INVENTORY_ITEM_BY_GUID", "guid", "in10"),
+    ("_SET_ITEM_FOR_ENTITY", "guid", "in10"),
+    ("_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM", "any4", "in10"),
+    ("_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM", "inData", "in10"),
+    ("_TOGGLE_PED_WEAPON_BY_GUID", "guid", "in10"),
+    // Batch 36: structs a resource fills (structs.toml): the audit's clean read-only
+    // candidates, PLAY_ENTITY_SCRIPTED_ANIM's by hand.
+    ("PLAY_ENTITY_SCRIPTED_ANIM", "args", "in90"),
+    ("FIRE_SINGLE_BULLET", "args", "in68"),
+    ("_SET_CAM_DOF_PARAMS", "args", "in20"),
+    ("TASK_MELEE", "settings", "in48"),
+    ("TASK_GRAPPLE", "settings", "in48"),
+    ("TASK_PUT_PED_DIRECTLY_INTO_MELEE", "args", "in48"),
+    ("TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE", "settings", "in48"),
 ];
 
 const SPHERE: u32 = 0xD6B1_6E1E;

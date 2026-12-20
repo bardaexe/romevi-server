@@ -1969,6 +1969,41 @@ hash constants), `_TELEMETRY_SHOP_TV_TOGGLED.i1` (`+0x44D469C`, two), `_ANNOUNCE
 `+0x10D0` of the ped's info, no reader found), `GET_POSITION_BY_SIDE_OF_ROAD.p3` (0, 1 or other
 choose three searches), `_SET_PED_USE_TRANSPORT_SEAT_PREFERENCE.p3` (bits 4 and `0x18` tested).
 
+### Batch 36: GUID parameters typed, structs documented for resources
+
+Read statically on build 1.0.2.1 with the layout audit's tracer (each field: width, read or
+write, instruction); nothing was run in the game (probe `natives-probes/38-structs-and-guids`).
+
+**GUIDs.** Every `Any*` parameter whose only accesses are the inventory GUID reader
+(`+0x10FF7B0`: four dwords, the two halves swapped into a GUID) and that the audit lists as
+clean read-only is typed `InventoryGuid*` (37 parameters in 35 natives: inventory items, weapon
+GUIDs, `SET_CURRENT_PED_WEAPON_BY_GUID`, `_SET_ITEM_FOR_ENTITY`...); the audit then gives each its
+`in10` layout, as for `SET_AMMO_IN_CLIP` in the native-buffers batch, so a resource passes the
+handle a native gave (`Native.Out('guid')`). Placeholders among them are named `guid`, except the
+two-GUID natives `_INVENTORY_TRANSFER_ITEM` and `_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM` (which is
+which is not shown). Left: `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA.outData` (the reader reads it,
+but its name says it is written: the parameter order needs reading), and five parameters the
+audit does not find clean (`_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM.any1`,
+`_INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER.filter`, `_GET_AMMO_IN_CLIP_BY_INVENTORY_UID`, ...).
+
+**Structs** (`structs.toml`; offsets from the buffer's start):
+
+| Native (parameter) | Layout | Evidence |
+|---|---|---|
+| `PLAY_ENTITY_SCRIPTED_ANIM` (`args`) | `in90` (hand) | the framework's own block (romevi-game `ScriptedAnim`/`anim_field`, read from `+0x44C15B0` → `+0x4A4E870`); the audit's candidate also had `ptr38,ptr40,ptr48`, but those are the 64-bit anim/AI/IK flag words: tested for 0 and stored by value (`+0x4A4F4A4`; `+0xF2130` is `mov [rcx], rdx`), never followed |
+| `FIRE_SINGLE_BULLET` (`args`) | `in68` | the worker `+0x3EB3A90`, and the blocks `SHOOT_SINGLE_BULLET_BETWEEN_COORDS` (`+0x3EB4010`) and `_IGNORE_ENTITY_NEW` (`+0x3EB4160`) build from their parameters for it: start `0x00`, end `0x10`, weapon hash `0x20` (`+0x1A1810`, the lookup the weapon natives reach), damage `0x24` (the int parameter as a float; below 0 nothing is fired), speed `0x28`, owner ped `0x2C` (`+0x526E340`), entities `0x3C`/`0x4C`, option bytes `0x5C`-`0x63` (`0x5D` is `isInvisible`: the shot's flag `0x10` is set when it is 0) |
+| `TASK_MELEE`, `TASK_GRAPPLE`, `TASK_PUT_PED_DIRECTLY_INTO_MELEE`, `_GRAPPLE` (`settings`/`args`, was `p6`) | `in48` | copied whole into the task's settings (`+0x37C07AC`); the attacker at 0 and the target at `0x10` as ROME VI's stand-ins give them (romevi-client `MeleeSettings`); the rest by width only |
+| `_SET_CAM_DOF_PARAMS` (`args`) | `in20` | copied into the camera's depth-of-field settings (`+0x3CDE53C`): floats and 8-byte pairs to `0x17`, bytes `0x18`-`0x1C`; what each sets is not shown |
+| `INVENTORY_GET_INVENTORY_ITEM`, `_INVENTORY_GET_INVENTORY_ITEM_CHILD`, `_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT` (`outItem`, was `p4`), `_INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX` | none (written) | the same copy of an item record in each (`+0x3EA7F1C`, `+0x3EA8062`, `+0x3EA7B64`...): the item's GUID at 0 (record `+0x20`), a dword of its definition at `0x10`, the GUID of the record's `+0x30` item at `0x14`, then `0x24`, `0x28`, `0x30`, `0x38` (a word), a 0/1 byte at `0x3C` |
+| `_QUERY_ENTITY_ATTACHED_AT_SLOT`, `_QUERY_PED_ATTACHED_IN_LEFT_HAND`/`_RIGHT_HAND` (`outInfo`, was `ref1`) | none (written) | `+0x3C2A94F`, `+0x130D450`: a dword at 0, the attached entity at 4 (`+0x2A6520`), a GUID at `0x14` (`+0x130D4B0`), the attachment's `+0x34` at `0x24` |
+| `_JUNCTION_GET_ENTRANCE_INFO` (`outInfo`; `i1` → `entrance`) | none (written) | `+0x446C730` zeroes 0x40 bytes, then the entrance record (index times 0x50; a negative junction or index returns false): position `0x00`, `heading` `0x10` (atan2 of the entrance's direction times 57.2958, brought into 0..360), then a word, two qwords, five bytes (`0x29`-`0x2C` bits 0, 1, 2, 4 of a flag byte), a dword and a float |
+
+Not taken: the ten `_TAG_GET_*_DATA` natives copy a record of 0x30-0x60 bytes whole (`ymm`
+copies, e.g. `+0x4477B24`): no field is read apart, so their fields stay unnamed. The speech
+natives (`PLAY_PED_AMBIENT_SPEECH_NATIVE` and siblings) and the transport tasks hold script strings
+inside their block (`ptr` fields the call keeps zero), so a resource cannot give them what they
+need yet; left without a layout.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

@@ -187,3 +187,241 @@ fields = [
     { offset = 0x28, kind = "int64" },
     { offset = 0x30, kind = "int64" },
 ]
+
+# Batch 36 (NATIVES-TRACED.md "Batch 36"). The framework's own block (romevi-game
+# `ScriptedAnim`, `anim_field`): offsets from the struct's start, +0x00 not read.
+[[struct]]
+native = "PLAY_ENTITY_SCRIPTED_ANIM"
+parameter = "args"
+fields = [
+    { offset = 0x08, kind = "hash", name = "dictionary", note = "0: no clip is taken" },
+    { offset = 0x0C, kind = "hash", name = "clip" },
+    { offset = 0x10, kind = "float", name = "phase", note = "where in the clip it starts, 0 to 1" },
+    { offset = 0x14, kind = "float", name = "speed", note = "1.0 the clip's own speed" },
+    { offset = 0x18, kind = "float", note = "1.0 in the game's scripts" },
+    { offset = 0x1C, kind = "float", note = "1.0 in the game's scripts; taken when not 0" },
+    { offset = 0x20, kind = "float", name = "blendIn", note = "a duration; the clip request's default is 8.0" },
+    { offset = 0x24, kind = "float", name = "blendOut" },
+    { offset = 0x28, kind = "int", name = "durationMs", note = "-1: no set length" },
+    { offset = 0x2C, kind = "int64", note = "8 bytes taken together, 0 by default" },
+    { offset = 0x34, kind = "int", name = "physicsFlags" },
+    { offset = 0x38, kind = "int64", name = "animFlags", note = "1 loops, 2 holds the last frame" },
+    { offset = 0x40, kind = "int64", name = "aiFlags", note = "bit 0: the secondary task" },
+    { offset = 0x48, kind = "int64", name = "ikFlags" },
+    { offset = 0x50, kind = "float", note = "a third blend; the game's scripts pass -1.0" },
+    { offset = 0x54, kind = "int", note = "taken only when not 0" },
+    { offset = 0x58, kind = "vector3", name = "position", note = "0: none" },
+    { offset = 0x68, kind = "vector3", name = "rotation", note = "degrees" },
+    { offset = 0x78, kind = "hash", name = "secondClip", note = "of the same dictionary, 0: none" },
+    { offset = 0x7C, kind = "int64", note = "taken with the second clip" },
+    { offset = 0x88, kind = "byte", note = "the task keeps its opposite" },
+]
+
+# A plain buffer (16-aligned, no header): `+0x3EB3A90`, and the block
+# SHOOT_SINGLE_BULLET_BETWEEN_COORDS (`+0x3EB4010`) and its _IGNORE_ENTITY_NEW sibling
+# (`+0x3EB4160`) build from their parameters for the same worker.
+[[struct]]
+native = "FIRE_SINGLE_BULLET"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "startCoords" },
+    { offset = 0x10, kind = "vector3", name = "endCoords" },
+    { offset = 0x20, kind = "hash", name = "weaponHash", note = "looked up as a weapon (+0x1A1810); unknown: no bullet" },
+    { offset = 0x24, kind = "float", name = "damage", note = "below 0: no bullet" },
+    { offset = 0x28, kind = "float", name = "speed" },
+    { offset = 0x2C, kind = "entity", name = "ownerPed", note = "a ped (+0x526E340), or none" },
+    { offset = 0x3C, kind = "entity", note = "the _IGNORE_ENTITY_NEW sibling's p20" },
+    { offset = 0x4C, kind = "entity", name = "entity", note = "the _IGNORE_ENTITY_NEW sibling's entity" },
+    { offset = 0x5C, kind = "byte", note = "the siblings' p7 (0 or 1)" },
+    { offset = 0x5D, kind = "byte", name = "isInvisible", note = "0 or 1" },
+    { offset = 0x5E, kind = "byte", note = "the siblings' p13/p14 (1 sets flag 0x1000)" },
+    { offset = 0x60, kind = "byte" },
+    { offset = 0x61, kind = "byte", note = "1 sets flag 0x10000" },
+    { offset = 0x62, kind = "byte" },
+    { offset = 0x63, kind = "byte", note = "1 sets flag 0x40000" },
+]
+
+# Copied whole into the task's settings (`+0x37C07AC`); the two entities as ROME VI's
+# stand-ins give them (romevi-client `MeleeSettings`).
+[[struct]]
+native = "TASK_MELEE"
+parameter = "settings"
+fields = [
+    { offset = 0x00, kind = "entity", name = "attacker" },
+    { offset = 0x10, kind = "entity", name = "target" },
+    { offset = 0x20, kind = "byte" },
+    { offset = 0x21, kind = "byte" },
+    { offset = 0x22, kind = "byte" },
+    { offset = 0x24, kind = "int64" },
+    { offset = 0x2C, kind = "int64", note = "16 bytes copied together, to 0x3B" },
+    { offset = 0x3C, kind = "int" },
+    { offset = 0x40, kind = "int" },
+]
+
+[[struct]]
+native = "TASK_GRAPPLE"
+parameter = "settings"
+fields = [
+    { offset = 0x00, kind = "entity", name = "attacker" },
+    { offset = 0x10, kind = "entity", name = "target" },
+    { offset = 0x20, kind = "byte" },
+    { offset = 0x21, kind = "byte" },
+    { offset = 0x22, kind = "byte" },
+    { offset = 0x24, kind = "int64" },
+    { offset = 0x2C, kind = "int64", note = "16 bytes copied together, to 0x3B" },
+    { offset = 0x3C, kind = "int" },
+    { offset = 0x40, kind = "int" },
+]
+
+[[struct]]
+native = "TASK_PUT_PED_DIRECTLY_INTO_MELEE"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "entity", name = "attacker" },
+    { offset = 0x10, kind = "entity", name = "target" },
+    { offset = 0x20, kind = "byte" },
+    { offset = 0x21, kind = "byte" },
+    { offset = 0x22, kind = "byte" },
+    { offset = 0x24, kind = "int64" },
+    { offset = 0x2C, kind = "int64", note = "16 bytes copied together, to 0x3B" },
+    { offset = 0x3C, kind = "int" },
+    { offset = 0x40, kind = "int" },
+]
+
+[[struct]]
+native = "TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE"
+parameter = "settings"
+fields = [
+    { offset = 0x00, kind = "entity", name = "attacker" },
+    { offset = 0x10, kind = "entity", name = "target" },
+    { offset = 0x20, kind = "byte" },
+    { offset = 0x21, kind = "byte" },
+    { offset = 0x22, kind = "byte" },
+    { offset = 0x24, kind = "int64" },
+    { offset = 0x2C, kind = "int64", note = "16 bytes copied together, to 0x3B" },
+    { offset = 0x3C, kind = "int" },
+    { offset = 0x40, kind = "int" },
+]
+
+# Copied into the camera's depth-of-field settings (`+0x3CDE53C`).
+[[struct]]
+native = "_SET_CAM_DOF_PARAMS"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "float" },
+    { offset = 0x04, kind = "int64", note = "8 bytes copied together" },
+    { offset = 0x0C, kind = "float" },
+    { offset = 0x10, kind = "int64", note = "8 bytes copied together" },
+    { offset = 0x18, kind = "byte" },
+    { offset = 0x19, kind = "byte" },
+    { offset = 0x1A, kind = "byte" },
+    { offset = 0x1B, kind = "byte" },
+    { offset = 0x1C, kind = "byte" },
+]
+
+# An inventory item as the game writes it (`+0x3EA7F1C`; the same copy in the other three).
+[[struct]]
+native = "INVENTORY_GET_INVENTORY_ITEM"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "entity", name = "guid", note = "the item's GUID: give it where a native takes one" },
+    { offset = 0x10, kind = "int", note = "a dword of the item's definition (+8), 0 without one" },
+    { offset = 0x14, kind = "entity", note = "the GUID of the item record's +0x30 item, 0 without one" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "byte" },
+    { offset = 0x30, kind = "int64" },
+    { offset = 0x38, kind = "int", note = "a 16-bit value" },
+    { offset = 0x3C, kind = "byte", note = "0 or 1" },
+]
+
+[[struct]]
+native = "_INVENTORY_GET_INVENTORY_ITEM_CHILD"
+parameter = "outInventoryItem"
+fields = [
+    { offset = 0x00, kind = "entity", name = "guid", note = "the item's GUID: give it where a native takes one" },
+    { offset = 0x10, kind = "int", note = "a dword of the item's definition (+8), 0 without one" },
+    { offset = 0x14, kind = "entity", note = "the GUID of the item record's +0x30 item, 0 without one" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "byte" },
+    { offset = 0x30, kind = "int64" },
+    { offset = 0x38, kind = "int", note = "a 16-bit value" },
+    { offset = 0x3C, kind = "byte", note = "0 or 1" },
+]
+
+[[struct]]
+native = "_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT"
+parameter = "outItem"
+fields = [
+    { offset = 0x00, kind = "entity", name = "guid", note = "the item's GUID: give it where a native takes one" },
+    { offset = 0x10, kind = "int", note = "a dword of the item's definition (+8), 0 without one" },
+    { offset = 0x14, kind = "entity", note = "the GUID of the item record's +0x30 item, 0 without one" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "byte" },
+    { offset = 0x30, kind = "int64" },
+    { offset = 0x38, kind = "int", note = "a 16-bit value" },
+    { offset = 0x3C, kind = "byte", note = "0 or 1" },
+]
+
+[[struct]]
+native = "_INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX"
+parameter = "itemData"
+fields = [
+    { offset = 0x00, kind = "entity", name = "guid", note = "the item's GUID: give it where a native takes one" },
+    { offset = 0x10, kind = "int", note = "a dword of the item's definition (+8), 0 without one" },
+    { offset = 0x14, kind = "entity", note = "the GUID of the item record's +0x30 item, 0 without one" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "byte" },
+    { offset = 0x30, kind = "int64" },
+    { offset = 0x38, kind = "int", note = "a 16-bit value" },
+    { offset = 0x3C, kind = "byte", note = "0 or 1" },
+]
+
+# What is attached (`+0x3C2A94F`, `+0x130D450`).
+[[struct]]
+native = "_QUERY_ENTITY_ATTACHED_AT_SLOT"
+parameter = "outEntity"
+fields = [
+    { offset = 0x00, kind = "int", note = "the first dword of the attachment's +0 object, 0 without one" },
+    { offset = 0x04, kind = "entity", name = "entity", note = "the attached entity" },
+    { offset = 0x14, kind = "entity", note = "a GUID the game finds for the attached object, 0 without one" },
+    { offset = 0x24, kind = "int", note = "the attachment's +0x34" },
+]
+
+[[struct]]
+native = "_QUERY_PED_ATTACHED_IN_LEFT_HAND"
+parameter = "outInfo"
+fields = [
+    { offset = 0x00, kind = "int", note = "the first dword of the attachment's +0 object, 0 without one" },
+    { offset = 0x04, kind = "entity", name = "entity", note = "the attached entity" },
+    { offset = 0x14, kind = "entity", note = "a GUID the game finds for the attached object, 0 without one" },
+    { offset = 0x24, kind = "int", note = "the attachment's +0x34" },
+]
+
+[[struct]]
+native = "_QUERY_PED_ATTACHED_IN_RIGHT_HAND"
+parameter = "outInfo"
+fields = [
+    { offset = 0x00, kind = "int", note = "the first dword of the attachment's +0 object, 0 without one" },
+    { offset = 0x04, kind = "entity", name = "entity", note = "the attached entity" },
+    { offset = 0x14, kind = "entity", note = "a GUID the game finds for the attached object, 0 without one" },
+    { offset = 0x24, kind = "int", note = "the attachment's +0x34" },
+]
+
+# Zeroed, then filled from the junction's entrance record (`+0x446C730`). A plain buffer.
+[[struct]]
+native = "_JUNCTION_GET_ENTRANCE_INFO"
+parameter = "outInfo"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "position" },
+    { offset = 0x10, kind = "float", name = "heading", note = "degrees, 0 to 360, from the entrance's direction" },
+    { offset = 0x14, kind = "int", note = "a 16-bit value" },
+    { offset = 0x18, kind = "int64" },
+    { offset = 0x20, kind = "int64" },
+    { offset = 0x28, kind = "byte" },
+    { offset = 0x29, kind = "byte", note = "0 or 1: bit 0 of the entrance's flags" },
+    { offset = 0x2A, kind = "byte", note = "0 or 1: bit 1" },
+    { offset = 0x2B, kind = "byte", note = "0 or 1: bit 2" },
+    { offset = 0x2C, kind = "byte", note = "0 or 1: bit 4" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "float" },
+]
