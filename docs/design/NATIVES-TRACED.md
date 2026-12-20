@@ -791,3 +791,33 @@ checked by the vehicle creation's position check `+0x4AB8720`), `+0x20` and `+0x
 `_GET_PAUSE_STATE_FLAGS` (`0x720E1FEEB8C2F549`, `+0x3E86BE0`) returns a byte of flags from
 `+0x3EB0870`, not a BOOL: bit 0 from `+0x4F7B6A0`, bit 1 from `+0x523C900`, bit 2 from
 `+0x523C910`, bit 7 from `+0x4EEC1E0`. Which of them is the pause menu is not known yet.
+
+### Batch 12: tag filters, 64-bit flag masks, and parameter names in bulk
+
+- **The tag filter** of the nine `_TAG_*_WITH_FILTER` natives: the handler copies four cells as a
+  32-byte block; the filter test (`+0x1817DD0`, reached through the workers' callbacks
+  `+0x44729D0`, `+0x4477660`, `+0x4477C40`, `+0x4478460`) reads `+0x00` a pointer to dwords (tags
+  of which an entry needs one) with their count at `+0x08`, and `+0x10` a pointer to dwords (tags
+  that exclude an entry) with their count at `+0x18`. The cells are `includeTags:Any*`,
+  `includeTagCount:int`, `excludeTags:Any*`, `excludeTagCount:int`.
+  `_TAG_CLEANUP_SCOPE_LIST_WITH_FILTER`'s third cell is read as 7 bytes; it stays `int`.
+- **`_TRANSFORM_WITH_SCALE_POINT` / `_MULTIPLY`**: a transform is 48 bytes: a rotation quaternion
+  (`+0x00`, its w at `+0x0C`), a translation (`+0x10`) and a scale (`+0x20`); the point is
+  `translation + rotate(rotation, scale * point)` (`+0x4D02F30`). Typed as three `Vector3`s, as
+  the `_QUATERNION_*` natives are.
+- **64-bit cells proven values**: the streamed texture dictionary natives (`DOES_STREAMED_TXD_EXIST`,
+  `HAS_STREAMED_TXD_LOADED`, `REQUEST_STREAMED_TXD`, `SET_STREAMED_TXD_AS_NO_LONGER_NEEDED`)
+  divide and compare their key as 64 bits (`txdKey:Hash64`); `_GET_ENTITY_CARRYING_FLAG` /
+  `_SET_ENTITY_CARRYING_FLAG` take a 64-bit mask (`andn`, `bzhi` over bits 0-61);
+  `CLEAR_AREA`, `_CLEAR_VOLUME_AREA` and the flags of `TASK_FLEE_COORD` / `TASK_FLEE_PED` get
+  constants above 32 bits from the game's scripts (`flags:Hash64`, `fleeFlags:Hash64`; the flee
+  natives' cell before is an enum the scripts give 1-20, `fleeType`, not a duration).
+  `_DOOR_SYSTEM_CHECK_ACTION_FLAG` hands its first cell to the door lookup (`door:Hash64`).
+  `GET_ENTITY_ROTATION_VELOCITY`, `GET_ENTITY_QUATERNION` and `_GET_ENTITY_FORWARD_VECTOR_YX` hand
+  their first 16 bytes to the entity lookups (`+0x7BA630`, `+0xC51680`): `entity:Entity`.
+- **Names**: about 3,900 placeholder parameters (`i1`, `b2`, `any3`) were named from evidence
+  gathered per parameter: how the handler reads the cell, the names of known parameters that
+  reach the same game functions, the constants the game's scripts pass, and where the scripts'
+  values come from (which native produced a variable, and which named parameters the same
+  variable is passed to). Where nothing supported a meaning the placeholder stays. 67 `int`
+  parameters that get hash constants, or that the native's name says are hashes, became `Hash`.
