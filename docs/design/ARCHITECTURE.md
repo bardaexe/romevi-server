@@ -217,7 +217,8 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
 - **Server, pure rules.** `world/looks/` (`Looks`): each player's current look, the orders
   waiting for an answer (by token, with a deadline), the spawn holds by (player, resource),
   and the previews by resource. `answers.rs` ends orders (answer, deadline, a game gone);
-  `holds.rs` is the hold. No clock: `now` is an argument.
+  `holds.rs` is the hold. An order not made after a newer one of its kind was sent is
+  `replaced` (the script's `SkinResult.replaced`). No clock: `now` is an argument.
 - **Server, carried out.** The resources host owns a `Looks` (`resources/host/looks.rs`):
   `player:SetSkin`/`ClearSkin`/`PreviewSkin` order the player's own game (`look`,
   `lookPreview`) and settle the script's promise on `look.made`; a made look is told to every
@@ -229,7 +230,10 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   inbox; `own.rs` makes the ped hidden (`game::making`), dresses it (`game/dress.rs`, the
   paced queue of `romevi_game::outfit`), then moves the player into it (`CHANGE_PLAYER_PED`),
   the story ped hidden and frozen, and keeps it (moves back, or makes again) once a second;
-  `preview.rs` keeps the one preview person. Two changes are `MIN_BETWEEN_CHANGES` (8 s) apart.
+  `preview.rs` keeps the one preview person: the same model is changed in place (`change.rs`
+  plans what comes off and goes on), another is made hidden and swapped in once dressed, and
+  newer orders wait while one is under way (the newest wins). Two changes of the player's own
+  ped are `MIN_BETWEEN_CHANGES` (8 s) apart.
   The step runs inside `world::tick` (after the spawn step), not in `frame/schedule.rs`.
 - **Client, others.** `world/others/look.rs` keeps the `looks` entries; a stand-in whose
   player has a look is made of that model and dressed the same way (`dress_stand_in`), and

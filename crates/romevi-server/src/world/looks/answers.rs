@@ -6,6 +6,25 @@ use super::{Asked, Looks, Outcome, Settled};
 use romevi_session::MAX_LOOK_PIECES;
 use std::time::Instant;
 
+/// The orders a newer one of the same kind replaces: a look to become or the game's own
+/// character again (`SetSkin`, `ClearSkin`), or a preview person (`PreviewSkin`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Look,
+    Preview,
+}
+
+impl Asked {
+    /// The kind a newer order replaces; none for the server's own order at a join.
+    fn kind(&self) -> Option<Kind> {
+        match self {
+            Asked::Become(_) | Asked::Clear => Some(Kind::Look),
+            Asked::Preview => Some(Kind::Preview),
+            Asked::Join => None,
+        }
+    }
+}
+
 impl Looks {
     /// Player `player`'s game answered `token`: how it ended, or none when no order of that
     /// token waits for this player. At most [`MAX_LOOK_PIECES`] missing pieces are kept.
@@ -32,11 +51,25 @@ impl Looks {
         if pending.asked == Asked::Join {
             self.released.insert(player);
         }
+        // The game carries a player's orders out in turn: one answered not made while a newer
+        // one of its kind waits was replaced by it.
+        let kind = pending.asked.kind();
+        let replaced = !made
+            && kind.is_some()
+            && self.pending.values().any(|other| {
+                other.player == player
+                    && other.asked.kind() == kind
+                    && other.deadline >= pending.deadline
+            });
         Some(Settled {
             token,
             player,
             asked: pending.asked,
-            outcome: Outcome::Answered { made, missing },
+            outcome: if replaced {
+                Outcome::Replaced
+            } else {
+                Outcome::Answered { made, missing }
+            },
             changed,
         })
     }

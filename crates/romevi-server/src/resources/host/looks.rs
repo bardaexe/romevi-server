@@ -14,7 +14,7 @@ use std::time::Instant;
 /// The reason a script's promise is rejected with when its look order ended unanswered.
 fn reason(outcome: &Outcome) -> Option<&'static str> {
     match outcome {
-        Outcome::Answered { .. } => None,
+        Outcome::Answered { .. } | Outcome::Replaced => None,
         Outcome::TimedOut => Some("timeout"),
         Outcome::Gone => Some("gone"),
     }
@@ -130,11 +130,13 @@ impl Host {
                 Outcome::Answered { made, missing } => (*made, missing.clone()),
                 _ => (false, Vec::new()),
             };
-            let args: [Value; 4] = [
+            let replaced = settled.outcome == Outcome::Replaced;
+            let args: [Value; 5] = [
                 json!(settled.token),
                 json!(made),
                 json!(missing),
                 json!(reason(&settled.outcome)),
+                json!(replaced),
             ];
             self.runtime.fire(LOOK_MADE, &args);
         }
@@ -187,6 +189,12 @@ impl Host {
                 "{name} · #{id}: {what} made without {} piece(s) the game refused",
                 missing.len()
             ),
+            Outcome::Replaced => {
+                debug!(
+                    "player",
+                    "{name} · #{id}: the {what} was replaced by a newer one before it was made"
+                );
+            }
             Outcome::Answered { made: false, .. } => {
                 info!("player", "{name} · #{id}: the game did not make the {what}");
             }

@@ -23,7 +23,7 @@ pub use queue::{
     APPLY_COOLDOWN_TICKS, ApplyOutcome, ApplyStep, EnqueueResult, Guid, LANDING_TICKS,
     MAX_LOOKS_ITEMS, MAX_PENDING_GLOBAL, MAX_PENDING_PER_PED, MetaPedItemQueue, MetaPedOps, Source,
 };
-pub use strip::{Stripped, plan};
+pub use strip::{Stripped, comes_off, plan};
 
 use std::sync::OnceLock;
 

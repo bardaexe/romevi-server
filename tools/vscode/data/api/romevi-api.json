@@ -14853,7 +14853,7 @@
             "server"
           ],
           "summary": "Shows a person only they see, standing still: a preview before a skin is chosen.",
-          "description": "One a player: a new one replaces the one before (the new person is made before the old one goes).\nIt stays until replaced, removed with nil, or the resource stops. Others never see it.",
+          "description": "One a player: a new one replaces the one before, and the person shown stays until its\nreplacement is ready. A look of the same model is changed on the person shown (only the pieces\nthat changed come off and go on); another model, or a change the game cannot make in place, makes\na new person, dressed out of sight. While one change is under way, newer ones wait and only the\nnewest is carried out: the ones it replaced resolve with `made = false` and `replaced = true`.\nIt stays until replaced, removed with nil, or the resource stops. Others never see it.",
           "params": [
             {
               "name": "skin",
@@ -24046,6 +24046,12 @@
           "type": "boolean",
           "optional": false,
           "doc": "Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first)."
+        },
+        {
+          "name": "replaced",
+          "type": "boolean",
+          "optional": false,
+          "doc": "True when it was not made because a newer skin of the same kind (`SetSkin` and `ClearSkin`, or `PreviewSkin`) was asked for before it was carried out: not a failure."
         },
         {
           "name": "missing",
