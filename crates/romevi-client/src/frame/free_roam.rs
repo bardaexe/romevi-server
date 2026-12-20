@@ -30,10 +30,12 @@ static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam {
 });
 
 /// End the game's story and keep it ended, telling the session when it is; in free roam, keep
-/// the local player in the `PLAYER` group ([`super::player_group`]).
-pub(super) fn free_roam(game: &Game, verified: Verified, owner: u32, session: &Session) {
+/// the local player in the `PLAYER` group ([`super::player_group`]). Whether the story is
+/// isolated after this frame.
+pub(super) fn free_roam(game: &Game, verified: Verified, owner: u32, session: &Session) -> bool {
     let roaming = end_story(game.image(), verified, owner, session);
     keep_player_group(game, roaming, Instant::now());
+    roaming
 }
 
 /// End the game's story and keep it ended; tell the session when it is. Whether the game is in
@@ -45,8 +47,20 @@ fn end_story(image: &Image, verified: Verified, owner: u32, session: &Session) -
     if state.failed {
         return false;
     }
+    // The story ends half a second after the game asked to take its loading screen down.
+    let world_up_since = super::join_hold::world_up_since();
+    let isolation = &mut state.isolation;
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
-    match unsafe { story::tick(image, verified, owner, &mut state.isolation, Instant::now()) } {
+    match unsafe {
+        story::tick(
+            image,
+            verified,
+            owner,
+            isolation,
+            world_up_since,
+            Instant::now(),
+        )
+    } {
         Ok(pass) => {
             for hash in &pass.asked {
                 tracing::info!("free roam: script {hash:08X} asked to exit");

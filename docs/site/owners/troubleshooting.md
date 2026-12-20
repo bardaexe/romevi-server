@@ -199,6 +199,16 @@ how the server is reached ([Reach](server-cfg.md#reach)):
   to the virtual network, and a network that carries no broadcasts (Tailscale) does not show the
   server in the list ([Virtual networks](server-cfg.md#reach)).
 
+**Players wait about a minute on the loading screen at every join.** A player's game keeps its
+loading screen up until the server has spawned them, their character is made and the ground
+around them is loaded; past a minute it comes down all the same. When it takes the full minute
+every time, either no resource spawns the player (`player:Spawn`), or something cannot finish in
+their game. Their `framework.log` (in the build's folder, under `framework\home\`) then has a
+warning that starts with `join: the loading screen comes down` and names what was still awaited:
+the story, the look, the spawn (none was ordered or it could not be placed) or the ground. A
+resource that shows its own screen before the spawn holds the spawn (`player:SetSpawnHold`): the
+loading screen then comes down for that screen and does not wait.
+
 **Players are refused when they join.** What the player sees tells you why:
 
 | The player sees | Why |
@@ -206,7 +216,7 @@ how the server is reached ([Reach](server-cfg.md#reach)):
 | `the server is full` | Every slot is taken: raise `sv_maxclients` (up to 128). Also shown when one address opens too many connections at once (an IPv6 address counts as its whole /64 network) |
 | `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
 | `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
-| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 21: a protocol 20 game cannot join it, and a protocol 21 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
+| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 24: a protocol 23 game cannot join it, and a protocol 24 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
 | `This account is banned from this server.` | You banned them |
 | `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |
 | `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |

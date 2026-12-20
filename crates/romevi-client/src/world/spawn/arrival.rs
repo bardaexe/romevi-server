@@ -1,0 +1,189 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The first spawn of a session arrives: held still on the spawn until the ground around the
+//! player reads as loaded (`super::trip::Trip::arrive`), so the player never stands somewhere
+//! else first or falls through the map.
+//!
+//! - **Under the loading screen**: the join's spawn while the game's loading screen is still held
+//!   (`crate::platform::join::loading`). Its answer to the server waits until the screen came
+//!   down, so what resources do on spawn happens in view.
+//! - **Under a fade**: a first spawn after the loading screen came down (a spawn a resource held,
+//!   or a game that reconnected): the screen goes black (`_INITIATE_SCREEN_FADE_OUT`, as the
+//!   game's own scripts call it) until it lands, then fades back.
+//!
+//! Later spawns (respawns) are placed at once, as before; without the join hold
+//! (`ROMEVI_JOIN_HOLD=0`) every spawn is. The fade is the framework's own request: it never goes
+//! through resources' fade bookkeeping, and it never outlives its spawn ([`clear`], leaving the
+//! world).
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde_json::json;
+
+use crate::game::{Game, native};
+use crate::platform::join;
+
+use super::orders::DONE;
+
+/// The owner the framework's arrival fade is asked and taken back under: the name hash of
+/// `romevi_join_arrival`, no script's.
+pub(super) const FADE_OWNER: u32 = 0x998B_CA17;
+/// The kind every fade of the game's own scripts asks for (`docs/design/NATIVES-TRACED.md`,
+/// "Blips, fades and passing through").
+const FADE_KIND: i64 = 21;
+/// How long the screen takes to go black, in milliseconds: at once, as the arrival begins.
+const FADE_OUT_MS: i64 = 0;
+/// How long the screen takes to come back once landed, in milliseconds.
+const FADE_IN_MS: i64 = 500;
+
+/// How a spawn arrives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum How {
+    /// Placed at once.
+    Plain,
+    /// Held until landed, under the game's loading screen.
+    UnderScreen,
+    /// Held until landed, under the framework's fade.
+    UnderFade,
+}
+
+/// A spawn arriving: its token, answered once it landed, and whether the screen is faded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Arrival {
+    pub token: String,
+    pub fade: bool,
+}
+
+/// A spawn arrived in this session (since [`clear`]): later spawns are respawns.
+static FIRST_DONE: AtomicBool = AtomicBool::new(false);
+/// The join's spawn was placed, and it landed (this game run).
+static PLACED: AtomicBool = AtomicBool::new(false);
+static LANDED: AtomicBool = AtomicBool::new(false);
+/// The framework's fade is up.
+static FADED: AtomicBool = AtomicBool::new(false);
+/// The session ended with the fade up: it is taken back on the next frame.
+static REVOKE: AtomicBool = AtomicBool::new(false);
+/// Answers kept until the player sees the world.
+static KEPT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// How the next spawn arrives.
+pub(super) fn how() -> How {
+    if !join::enabled() || FIRST_DONE.load(Ordering::Acquire) {
+        How::Plain
+    } else if join::loading() {
+        How::UnderScreen
+    } else {
+        How::UnderFade
+    }
+}
+
+/// Whether the join's spawn is placed.
+pub(crate) fn placed() -> bool {
+    PLACED.load(Ordering::Acquire)
+}
+
+/// Whether the join's spawn landed.
+pub(crate) fn landed() -> bool {
+    LANDED.load(Ordering::Acquire)
+}
+
+/// Turn the screen black for an arrival.
+pub(super) fn fade_out(game: &Game) {
+    let args = [
+        json!(FADE_OWNER),
+        json!(FADE_OUT_MS),
+        json!(0),
+        json!(0),
+        json!(0),
+        json!(false),
+        json!(0),
+        json!(FADE_KIND),
+    ];
+    if game.run(native!("_INITIATE_SCREEN_FADE_OUT"), &args) {
+        FADED.store(true, Ordering::Release);
+    }
+}
+
+/// Bring the screen back, if the arrival's fade is up.
+pub(super) fn fade_in(game: &Game) {
+    if !FADED.swap(false, Ordering::AcqRel) {
+        return;
+    }
+    let args = [json!(FADE_OWNER), json!(FADE_IN_MS), json!(FADE_KIND)];
+    game.run(native!("_REVOKE_SCREEN_FADE_OUT"), &args);
+}
+
+/// A spawn was placed at once: later spawns of this session are respawns.
+pub(super) fn placed_at_once() {
+    FIRST_DONE.store(true, Ordering::Release);
+}
+
+/// The arrival is placed: later spawns of this session are respawns.
+pub(super) fn begun() {
+    FIRST_DONE.store(true, Ordering::Release);
+    PLACED.store(true, Ordering::Release);
+}
+
+/// The arrival ended (landed, or let go where it is): the fade lifted, and its answer sent, or
+/// kept while the loading screen is up.
+pub(super) fn ended(game: &Game, arrival: Arrival) {
+    if arrival.fade {
+        fade_in(game);
+    }
+    LANDED.store(true, Ordering::Release);
+    if join::loading() {
+        if let Ok(mut kept) = KEPT.lock() {
+            kept.push(arrival.token);
+        }
+    } else if let Ok(mut done) = DONE.lock() {
+        done.push(arrival.token);
+    }
+}
+
+/// Once a frame, before the orders: a fade the ended session left is taken back, and kept
+/// answers go once the player sees the world.
+pub(super) fn tick(game: &Game) {
+    if REVOKE.swap(false, Ordering::AcqRel) {
+        fade_in(game);
+    }
+    if join::loading() {
+        return;
+    }
+    let kept = KEPT
+        .lock()
+        .map(|mut kept| std::mem::take(&mut *kept))
+        .unwrap_or_default();
+    if !kept.is_empty()
+        && let Ok(mut done) = DONE.lock()
+    {
+        tracing::info!("join: the player sees the world; the spawn is answered");
+        done.extend(kept);
+    }
+}
+
+/// The session ended (any thread): the next spawn is a session's first again, kept answers are
+/// void, and a fade still up is taken back on the next frame.
+pub(super) fn clear() {
+    FIRST_DONE.store(false, Ordering::Release);
+    if let Ok(mut kept) = KEPT.lock() {
+        kept.clear();
+    }
+    if FADED.load(Ordering::Acquire) {
+        REVOKE.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fade_owner_is_the_framework_s_name_hash() {
+        assert_eq!(
+            romevi_game::ui::list_menu::joaat("romevi_join_arrival"),
+            FADE_OWNER
+        );
+    }
+}

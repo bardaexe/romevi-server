@@ -147,6 +147,13 @@ Nui.call('ready').then((answer) => {
 })
 ```
 
+**Nothing is drawn over the loading screen.** A joining player's game keeps its loading screen
+up until they stand at their spawn. Pages load and run during it, and get their messages, but they
+are drawn, and get the keyboard and mouse, only once the loading screen is down; resources' menus
+and notices open only then too. What a page shows before that is simply there when it appears. A
+resource that holds the player's spawn for a screen of its own gets the loading screen taken down
+for it.
+
 ## Focus
 
 A page with the focus keeps it until the server gives it back. **Always give players a way out**:

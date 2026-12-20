@@ -8,6 +8,8 @@ src/combat/shown.rs::health_of: GET_ENTITY_HEALTH
 src/combat/shown.rs::set_health: SET_ENTITY_HEALTH/6
 src/combat/shown.rs::dying: IS_PED_DEAD_OR_DYING/2
 src/combat/shown.rs::show_on_stand_in: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_INVINCIBLE/2
+src/frame/join_hold/mod.rs::facts: GET_IS_LOADING_SCREEN_ACTIVE/0
+src/frame/join_hold/mod.rs::release: SHUTDOWN_LOADING_SCREEN/0 _IS_CUTSCENE_PLAYING/0
 src/frame/player_group.rs::keep_player_group: GET_PED_RELATIONSHIP_GROUP_HASH SET_PED_RELATIONSHIP_GROUP_HASH/2
 src/game/arming.rs::select: SET_CURRENT_PED_WEAPON/8
 src/game/calls.rs::ped: PLAYER_PED_ID/0
@@ -136,6 +138,8 @@ src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
 src/world/plates.rs::on_screen: IS_ENTITY_ON_SCREEN IS_ENTITY_OCCLUDED
 src/world/plates.rs::project: GET_ENTITY_COORDS/2 GET_SCREEN_COORD_FROM_WORLD_COORD/3
 src/world/registry.rs::player_ped: PLAYER_PED_ID
+src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
+src/world/spawn/arrival.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
 src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/4
 src/world/spawn/police.rs::wanted: GET_MAX_WANTED_LEVEL/0 SET_MAX_WANTED_LEVEL/1
@@ -143,7 +147,8 @@ src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 CLEAR_PLAYER_WANTED_LEV
 src/world/spawn/tick.rs::place: SET_ENTITY_COORDS
 src/world/spawn/tick.rs::steps: RESURRECT_PED SET_ENTITY_HEADING SET_PED_ARMOUR
 src/world/spawn/tick.rs::select: SET_CURRENT_PED_WEAPON
-src/world/spawn/tick.rs::tick: PLAYER_PED_ID
+src/world/spawn/tick.rs::carry_out: PLAYER_PED_ID
+src/world/spawn/tick.rs::arrive: RESURRECT_PED SET_ENTITY_HEADING
 src/world/spawn/travel.rs::call: FREEZE_ENTITY_POSITION SET_FOCUS_POS_AND_VEL CLEAR_FOCUS REQUEST_COLLISION_AT_COORD
 src/world/spawn/travel.rs::body: GET_VEHICLE_PED_IS_USING/2 GET_PED_IN_VEHICLE_SEAT/2
 src/world/spawn/travel.rs::start: GET_ENTITY_COORDS/2

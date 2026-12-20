@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::game::{Game, NamedNative, native};
 
+use super::arrival::{self, Arrival, How};
 use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, WAIT_LOG_EVERY, WAIT_LOGGED};
 
 /// Put `entity` at `position`.
@@ -164,6 +165,7 @@ pub(super) fn keep(waiting: impl DoubleEndedIterator<Item = Order>) {
 pub unsafe fn tick(image: &Image, in_world: bool) {
     // SAFETY: the caller's promise, passed on; `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
+    super::arrival::tick(&game);
     super::travel::tick(&game, in_world);
     if in_world {
         // SAFETY: the caller's promise, passed on.
@@ -183,33 +185,17 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     }
     let mut batch = batch.into_iter();
     while let Some(order) = batch.next() {
+        let arriving = matches!(order, Order::Spawn { .. }) && arrival::how() != How::Plain;
         // SAFETY: the caller's promise, passed on.
-        let done = unsafe { crate::game::natives::run(image, native!("PLAYER_PED_ID"), &[]) }
-            .and_then(|results| {
-                results
-                    .into_iter()
-                    .next()
-                    .filter(|ped| !ped.is_null())
-                    .ok_or_else(|| "the player has no ped yet".to_owned())
-            })
-            .and_then(|ped| match order {
-                // SAFETY: as above.
-                Order::Weapon { weapon } => unsafe { give(image, &ped, weapon) },
-                Order::Teleport { position } => super::travel::start(&game, &ped, position),
-                _ => {
-                    if matches!(order, Order::Spawn { .. }) {
-                        super::travel::end(&game, "a spawn");
-                    }
-                    for (native, args) in steps(&order, &ped) {
-                        // SAFETY: as above.
-                        unsafe { crate::game::natives::run(image, native, &args) }?;
-                    }
-                    Ok(())
-                }
-            });
+        let done = unsafe { carry_out(image, &game, &order, arriving) };
         match (done, order) {
+            // Arriving: answered once it landed (`arrival`).
+            (Ok(()), Order::Spawn { .. }) if arriving => {
+                decided(crate::platform::telemetry::decision::RESPAWN);
+            }
             (Ok(()), Order::Spawn { token, .. }) => {
                 tracing::info!("placed at the spawn the server chose");
+                arrival::placed_at_once();
                 decided(crate::platform::telemetry::decision::RESPAWN);
                 if let Ok(mut done) = DONE.lock() {
                     done.push(token);
@@ -227,6 +213,78 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
             }
         }
     }
+}
+
+/// Carry out one order on the player's ped; `arriving`: a spawn that arrives ([`arrive`]).
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn carry_out(
+    image: &Image,
+    game: &Game,
+    order: &Order,
+    arriving: bool,
+) -> Result<(), String> {
+    // SAFETY: the caller's promise.
+    let ped = unsafe { crate::game::natives::run(image, native!("PLAYER_PED_ID"), &[]) }.and_then(
+        |results| {
+            results
+                .into_iter()
+                .next()
+                .filter(|ped| !ped.is_null())
+                .ok_or_else(|| "the player has no ped yet".to_owned())
+        },
+    )?;
+    match order {
+        // SAFETY: as above.
+        Order::Weapon { weapon } => unsafe { give(image, &ped, *weapon) },
+        Order::Teleport { position } => super::travel::start(game, &ped, *position),
+        // SAFETY: as above.
+        Order::Spawn { .. } if arriving => unsafe { arrive(image, game, &ped, order) },
+        _ => {
+            if matches!(order, Order::Spawn { .. }) {
+                super::travel::end(game, "a spawn");
+            }
+            for (native, args) in steps(order, &ped) {
+                // SAFETY: as above.
+                unsafe { crate::game::natives::run(image, native, &args) }?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Carry out a spawn that arrives ([`arrival`]): back to life, the screen faded when the
+/// loading screen is down already, held at the spawn until landed, then turned to its heading.
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn arrive(image: &Image, game: &Game, ped: &Value, order: &Order) -> Result<(), String> {
+    let Order::Spawn {
+        position,
+        heading,
+        token,
+    } = order
+    else {
+        return Ok(());
+    };
+    // SAFETY: the caller's promise.
+    unsafe {
+        crate::game::natives::run(image, native!("RESURRECT_PED"), std::slice::from_ref(ped))
+    }?;
+    let fade = arrival::how() == How::UnderFade;
+    if fade {
+        arrival::fade_out(game);
+    }
+    let arrival = Arrival {
+        token: token.clone(),
+        fade,
+    };
+    super::travel::arrive(game, ped, *position, arrival);
+    // The game's headings are degrees.
+    let turn = [ped.clone(), json!(heading.to_degrees())];
+    // SAFETY: the caller's promise.
+    unsafe { crate::game::natives::run(image, native!("SET_ENTITY_HEADING"), &turn) }.map(|_| ())
 }
 
 /// Telemetry: the server decided `decision` about this player.

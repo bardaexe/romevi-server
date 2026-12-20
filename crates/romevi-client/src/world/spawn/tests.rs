@@ -295,6 +295,31 @@ mod trips {
     }
 
     #[test]
+    fn a_spawn_s_arrival_lands_on_loaded_ground_or_at_the_limit() {
+        let mut now = Instant::now();
+        let (mut trip, steps) = Trip::arrive(TO, now);
+        assert_eq!(
+            steps,
+            [Step::Freeze(true), Step::Place(TO), Step::Collision(TO)]
+        );
+        assert_eq!((trip.stage, trip.asks()), (Stage::Landing, Asks::Body));
+        // Loaded: let go once it held for STEADY, not before.
+        let (_, progress) = trip.step(now, true);
+        assert_eq!(progress, Progress::Going);
+        let (progress, steps) = run(&mut trip, &mut now, STEADY * 2, true);
+        assert_eq!(progress, Progress::Landed { loaded: true });
+        assert!(steps.ends_with(&release()));
+        // Never loaded: let go at LAND_LIMIT all the same.
+        let mut now = Instant::now();
+        let (mut trip, _) = Trip::arrive(TO, now);
+        let (progress, _) = run(&mut trip, &mut now, LAND_LIMIT - STEADY, false);
+        assert_eq!(progress, Progress::Going);
+        let (progress, steps) = run(&mut trip, &mut now, LAND_LIMIT, false);
+        assert_eq!(progress, Progress::Landed { loaded: false });
+        assert!(steps.ends_with(&release()));
+    }
+
+    #[test]
     fn each_step_is_a_call_the_game_s_check_accepts() {
         let body = json!("000000000000000000000000000000A1");
         let steps = [

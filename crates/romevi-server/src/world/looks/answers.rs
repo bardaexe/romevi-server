@@ -117,6 +117,8 @@ impl Looks {
     /// holds on their spawn. Their look stays (it is made again once the game is back).
     pub(crate) fn reconnected(&mut self, player: u64) -> Vec<Settled> {
         self.holds.retain(|(held, _)| *held != player);
+        // A new game knows nothing of a hold: it is told again when one is set.
+        self.told_held.remove(&player);
         // The person shown was the old game's.
         self.previews.remove(&player);
         let tokens = self.tokens_of(player);

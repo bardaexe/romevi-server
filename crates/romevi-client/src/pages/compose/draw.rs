@@ -29,6 +29,12 @@ const LATELY: u64 = 4;
 /// The pages are drawn as one triangle that covers the frame.
 const TRIANGLE_VERTICES: u32 = 3;
 
+/// How many frames were presented, for tests.
+#[cfg(test)]
+pub(super) fn frames() -> u64 {
+    FRAMES.load(Ordering::Acquire)
+}
+
 /// Whether the pages were drawn in one of the last few frames.
 pub fn drawn_lately() -> bool {
     let drawn = DRAWN.load(Ordering::Acquire);
@@ -43,6 +49,10 @@ pub fn drawn_lately() -> bool {
 pub unsafe fn present(present: *const Present) -> bool {
     let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
     crate::pages::stats::presented();
+    // Nothing of the framework's over the join's loading screen.
+    if crate::platform::join::hides_ui() {
+        return false;
+    }
     if present.is_null() || BROKEN.load(Ordering::Acquire) {
         return false;
     }

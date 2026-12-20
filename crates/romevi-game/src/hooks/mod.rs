@@ -12,12 +12,14 @@
 //! | projectile | 3 calls to projectile set-up | call-site before-hook | observe |
 //! | shot | 18 calls to `CWeapon::Fire` | call-site before-hook | observe |
 //! | script start | the one call to the start-by-name worker ([`starts::SITE`]) | call replaced | refuse starts once free roam has begun |
+//! | loading screen | the two calls that take it down ([`loading::NATIVE_SITE`], [`loading::FADE_SITE`]) | call replaced | hold it until the join is done |
 //!
-//! Nothing above the last line is patched unless the framework calls [`install`] (the client does
-//! so only when the `ROMEVI_GAME_HOOKS` switch is on), and an installed hook passes every call
-//! through untouched until [`enable`]d. The default [`Policy`] allows everything and records
+//! Nothing above the last two lines is patched unless the framework calls [`install`] (the client
+//! does so only when the `ROMEVI_GAME_HOOKS` switch is on), and an installed hook passes every
+//! call through untouched until [`enable`]d. The default [`Policy`] allows everything and records
 //! nothing. The script start is free roam's, not the policy's: [`starts::install`] patches it on
-//! its own, always.
+//! its own, always. The loading screen is the join's: [`loading::install`] patches it on its
+//! own, unless the development switch `ROMEVI_JOIN_HOLD=0` is set.
 //!
 //! The hooks run on whichever game thread makes the call. They decode with guarded reads, decide
 //! under a short lock and never call into the game while holding it. A panic in a hook is caught
@@ -29,6 +31,7 @@
 pub mod decode;
 mod handlers;
 mod install;
+pub mod loading;
 pub mod policy;
 pub mod sites;
 pub mod starts;

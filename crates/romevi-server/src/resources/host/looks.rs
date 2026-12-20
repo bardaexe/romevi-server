@@ -8,6 +8,7 @@ use super::Host;
 use crate::resources::api::player::{LOOK_MADE, with_looks};
 use crate::world::looks::{Asked, Outcome, Settled};
 use romevi_session::Look;
+use romevi_session::order::{Order, SpawnHeld};
 use serde_json::{Value, json};
 use std::time::Instant;
 
@@ -99,6 +100,21 @@ impl Host {
             self.settle(late);
         }
         self.send_released(now);
+        self.send_hold_changes();
+    }
+
+    /// Tell each game whose spawn hold changed whether it is held now (`spawnHeld`).
+    fn send_hold_changes(&mut self) {
+        let changes = with_looks(&self.book, |looks| looks.take_hold_changes());
+        for (id, held) in changes {
+            debug!(
+                "player",
+                "{} · #{id}: their game is told their spawn is {}",
+                self.name(id),
+                if held { "held" } else { "no longer held" }
+            );
+            self.enqueue(id, Order::SpawnHeld(SpawnHeld { held }));
+        }
     }
 
     /// Look orders of player `id` ended because their game is gone (`left`: the player too).
