@@ -1569,6 +1569,54 @@ is `anyIncidentState` in all of them: `IS_LAW_INCIDENT_ACTIVE`, `_GET_CRIME_DISP
 `_HAS_PLAYER_BEEN_FOUND_BY_LAW_ACTIVE_SEARCH`. What the state bit means (an incident that has
 ended, or one not yet active) is not shown, so the name says only what the BOOL does.
 
+### Batch 28: scenario point handles, the incident state switch everywhere, crime filters
+
+**Scenario points.** The 24 rows whose handler reads only the first of an entity parameter's two
+cells are all scenario point natives: each hands that 8-byte cell to the scenario map
+(`+0x74A300`, checked in every one of the 24, at most three calls deep) and reads its next
+parameter from cell 2, so the handle is the 16-byte value the producers write
+(`FIND_SCENARIO_OF_TYPE_HASH` stores 16 bytes from `+0x4486D90`) and its second half is unused by
+design. The 18 that still called it `entity` now say `scenarioPoint` (`DOES_SCENARIO_POINT_EXIST`,
+`IS_PED_USING_THIS_SCENARIO`, `TASK_USE_SCENARIO_POINT`, `GET_PROP_FOR_SCENARIO_POINT`, the
+`_GET_SCENARIO_*`, `_IS_SCENARIO_*` and `_SET_SCENARIO_POINT_*` natives). The BOOL of
+`_GET_SCENARIO_POINT_COORDS` and `_GET_SCENARIO_POINT_HEADING` is `worldSpace`: when true the
+point's stored position (`+0x0`) or heading (`+0xC`) is carried through the matrix of the entity
+the point is attached to (`+0x4F92180` finds it from `+0x1C`/`+0x20`; `+0x4F92060` multiplies by
+the matrix rows at `+0x40`..`+0x70`, `+0x75E560` adds the matrix's yaw); when false the stored
+value comes back as it is. `GET_PROP_FOR_SCENARIO_POINT.any1` is compared whole with
+`[[pool entry +0x20] +0x60]` of the props near the point (`+0x1DC3540`); what that field is was not
+shown, so it stays `Any`.
+
+**The incident state switch.** Batch 27's lookup (`+0x52FB8A0`) is one of two ways to the
+incident pool; the other, `+0x1397390`, searches the same pool (`+0xA02CEB8`) by the incident id
+at `+0x2C2C`. Natives that use it call the incident's virtual `+0x88` when their BOOL is false
+and act as if there were no incident when it says so; the incident class's only vtable has
+`+0x88` = `+0x5478BC0`, which calls `+0x80` (by default bit 1 of `+0xB244`, the check of batch 27).
+With the BOOL true the check is skipped. So the BOOL is `anyIncidentState` in eleven more:
+`_ARE_LAW_AWARE_OF_INCIDENT_SUSPECT`, `_ESCALATE_INCIDENT_RESPONSE`,
+`_GET_WANTED_LAW_INCIDENT_OWNER_THREAD`, `_GET_WANTED_LAW_INCIDENT_POSITION`,
+`_GET_WANTED_LAW_INCIDENT_RADIUS_FLAG`, `_GET_RESPONSE_POSITION_OF_INCIDENT`,
+`_GET_WANTED_INCIDENT_INFO`, `IS_INCIDENT_VALID`, `_RESET_WANTED_ESCAPE_TIME` (its first cell
+goes to the same search: `incidentId`), and `_SET_WANTED_AREA_RADIUS` and
+`_SET_WANTED_ESCAPE_TIME`, which batch 27 left as "a branch after the incident lookup".
+
+Also in LAW:
+
+| Native | Now | Evidence |
+|---|---|---|
+| `_GET_RESPONSE_POSITION_OF_INCIDENT` | `outCoords:Vector3*` | one `vmovaps` store of 16 bytes at offset 0 (`+0x3EAFDC5`, the dispatch record's `+0x7F0`); `verify_outs.py`: extent 16 |
+| `_HAS_LAW_WANTED_INCIDENT_LOCATION`, `_REMOVE_INCIDENT_LOCATION` | `locationId:int` | matched against `+0x108` of each of the incident's location records (`+0x2F42A50`, `+0x2F42870`; stride `0x110`, count `+0x174`); 0 matches none |
+| `_ABSOLVE_PED_CRIMES`, `_GET_PED_CRIMES_FOR_FACTION` | `filterPed:Entity` | the second entity is turned into a ped (`+0x526E340`) and, when there is one, only the first entity's crime entries kept under that ped are used (`+0x2AF0420`, `+0x5DAA150`); with none, all entries |
+| `_GET_WANTED_INCIDENT_INFO` | `outInfo:Any` (type unchanged) | the cell is the address of a script struct: `+0x20A1600` writes it from offset 8 on, with `vmovaps` at its offsets 0x18 and 0x28 and fields up to 0x6D. Those stores need the struct's 16-byte fields at 8 mod 16, the case batch 26 refused; the type is left for the call-layer work, only the name says what it is |
+
+Read and left: the other `entity, iN, entity2` LAW rows (`_ABSOLVE_PED_RECOGNITION`,
+`_GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE`, `_GET_PED_CRIMES_BY_FACTION_TYPE`,
+`_HAS_ENTITY_CRIMES_FOR_FACTION_TYPE`, `_SET_RECOGNITION_FOR_PED`, `_SET_FACTION_STANDING_FOR_ENTITY`)
+each have their own worker; two of them return early without the second ped
+(`+0x2082660`, `+0x1DCCDE0`), so it is not a filter there and the name waits for their workers.
+`SET_PLANE_TURBULENCE_MULTIPLIER.b2` also writes the multiplier to a second component (`+0x5057780`,
+`+0x334`) whose kind is not shown.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

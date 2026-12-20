@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6802,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3833,
+    "fully_documented": 3846,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -74394,7 +74394,7 @@
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "filterPed",
             "type": "Entity"
           }
         ],
@@ -74548,7 +74548,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -74556,7 +74556,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -74957,7 +74957,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -74965,7 +74965,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -75452,7 +75452,7 @@
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "filterPed",
             "type": "Entity"
           },
           {
@@ -75733,10 +75733,10 @@
           },
           {
             "name": "outCoords",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75744,7 +75744,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -75836,11 +75836,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "outInfo",
             "type": "Any"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75968,7 +75968,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75976,7 +75976,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -75992,7 +75992,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -76000,7 +76000,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76016,7 +76016,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -76024,7 +76024,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76140,7 +76140,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "locationId",
             "type": "int"
           }
         ],
@@ -76148,7 +76148,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76572,7 +76572,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "locationId",
             "type": "int"
           }
         ],
@@ -76580,7 +76580,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -79413,7 +79413,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -79421,7 +79421,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92736,7 +92736,7 @@
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -92744,7 +92744,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92836,7 +92836,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -104529,7 +104529,7 @@
         "hash": "0x7B50C4B17652077A",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -105094,7 +105094,7 @@
         "hash": "0x48F99BB6E9DD9D4D",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           }
         ],
@@ -109777,7 +109777,7 @@
             "type": "Ped"
           },
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           }
         ],
@@ -139628,11 +139628,11 @@
         "hash": "0xE6A54FA37EBEEFF1",
         "params": [
           {
-            "name": "i0",
+            "name": "incidentId",
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -139640,7 +139640,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -158818,7 +158818,7 @@
         "hash": "0x69186B2E7BEB8A53",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           }
         ],
@@ -164445,7 +164445,7 @@
             "type": "Ped"
           },
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -168402,7 +168402,7 @@
         "hash": "0xAFE15833077E8610",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           }
         ],
@@ -168470,7 +168470,7 @@
         "hash": "0xDA0E3E5D29E9B856",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           }
         ],
@@ -168510,11 +168510,11 @@
         "hash": "0xDE9F8FD657BAD22C",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
-            "name": "p1",
+            "name": "worldSpace",
             "type": "BOOL"
           }
         ],
@@ -168524,7 +168524,7 @@
           "_SCENARIO_POINT_GET_COORDS"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -168536,7 +168536,7 @@
         "hash": "0x1682C3978B98E9A1",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           }
         ],
@@ -168556,11 +168556,11 @@
         "hash": "0xB4557A3C46C158E7",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
-            "name": "p1",
+            "name": "worldSpace",
             "type": "BOOL"
           }
         ],
@@ -168570,7 +168570,7 @@
           "_GET_SCENARIO_POINT_DIRECTION"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -169342,7 +169342,7 @@
         "hash": "0xCAE602E79CABC8C5",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -169366,7 +169366,7 @@
         "hash": "0x33332A5EA41F82F3",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -169390,7 +169390,7 @@
         "hash": "0xA9FF9AF6F33C92BE",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           }
         ],
@@ -170916,7 +170916,7 @@
         "hash": "0xFB06C111111B7D6C",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -170940,7 +170940,7 @@
         "hash": "0x553C103F196025BF",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -170964,7 +170964,7 @@
         "hash": "0x3DEEA2CBA50E6493",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -170994,7 +170994,7 @@
         "hash": "0x43E850F1523BAFEF",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {
@@ -171018,7 +171018,7 @@
         "hash": "0x9AC9E12458B86049",
         "params": [
           {
-            "name": "entity",
+            "name": "scenarioPoint",
             "type": "Entity"
           },
           {

@@ -13775,8 +13775,8 @@ function Native_Law._ABSOLVE_PED_BY_FACTION(entity, faction, b2) end
 ---_ABSOLVE_PED_CRIMES `0x86C2F731EA528E4D`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
 ---@param i1 integer int
----@param entity2 romevi.native.Entity Entity
-function Native_Law._ABSOLVE_PED_CRIMES(entity, i1, entity2) end
+---@param filterPed romevi.native.Entity Entity
+function Native_Law._ABSOLVE_PED_CRIMES(entity, i1, filterPed) end
 
 ---_ABSOLVE_PED_FROM_WITNESSES `0x18C604751D80CE34`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -13808,9 +13808,9 @@ function Native_Law._ARE_ANY_LAW_PEDS_INVESTIGATING(ped, b1) end
 
 ---_ARE_LAW_AWARE_OF_INCIDENT_SUSPECT `0x6FD10A05F266475D`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param b1 boolean BOOL
+---@param anyIncidentState boolean BOOL
 ---@return boolean # BOOL
-function Native_Law._ARE_LAW_AWARE_OF_INCIDENT_SUSPECT(incidentId, b1) end
+function Native_Law._ARE_LAW_AWARE_OF_INCIDENT_SUSPECT(incidentId, anyIncidentState) end
 
 ---_ARE_LAW_PEDS_ENABLED_FOR_TRAIN `0x9CA6B8E35DD3B90E`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -13900,8 +13900,8 @@ function Native_Law._END_LAW_RESPONSE_FOR_PED(ped) end
 
 ---_ESCALATE_INCIDENT_RESPONSE `0xC7EEFE169F131B1B`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param b1 boolean BOOL
-function Native_Law._ESCALATE_INCIDENT_RESPONSE(incidentId, b1) end
+---@param anyIncidentState boolean BOOL
+function Native_Law._ESCALATE_INCIDENT_RESPONSE(incidentId, anyIncidentState) end
 
 ---_FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY `0x3C94A39B6A9AEF07`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
@@ -14019,10 +14019,10 @@ function Native_Law._GET_PED_CRIMES_ENTRY(entity, any1, outData) end
 ---_GET_PED_CRIMES_FOR_FACTION `0x1B177E3B8759EB29`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
 ---@param faction integer int
----@param entity2 romevi.native.Entity Entity
+---@param filterPed romevi.native.Entity Entity
 ---@param outData romevi.native.Out Any*
 ---@return integer # int
-function Native_Law._GET_PED_CRIMES_FOR_FACTION(entity, faction, entity2, outData) end
+function Native_Law._GET_PED_CRIMES_FOR_FACTION(entity, faction, filterPed, outData) end
 
 ---_GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT `0x10C356DB91BC37FE`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -14089,10 +14089,10 @@ function Native_Law._GET_RECOGNITION_VALUE_FOR_PED_KIT(ped, i1, i2, b3, unused5,
 
 ---_GET_RESPONSE_POSITION_OF_INCIDENT `0xB64F9880642AC1D1`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param outCoords romevi.native.Out Any*
----@param b2 boolean BOOL
+---@param outCoords romevi.native.Out Vector3*
+---@param anyIncidentState boolean BOOL
 ---@return boolean # BOOL
-function Native_Law._GET_RESPONSE_POSITION_OF_INCIDENT(incidentId, outCoords, b2) end
+function Native_Law._GET_RESPONSE_POSITION_OF_INCIDENT(incidentId, outCoords, anyIncidentState) end
 
 ---_GET_THREAT_STATE_OF_PED `0xD12B57E626BBC4B2`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -14115,10 +14115,10 @@ function Native_Law._GET_WANTED_INCIDENT_FOR_PED(ped, faction, anyIncidentState)
 
 ---_GET_WANTED_INCIDENT_INFO `0x0D1C6CB33404B6AE`. Name known: vise:proposed. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param any1 number|boolean|romevi.native.Handle Any
----@param b2 boolean BOOL
+---@param outInfo number|boolean|romevi.native.Handle Any
+---@param anyIncidentState boolean BOOL
 ---@return boolean # BOOL
-function Native_Law._GET_WANTED_INCIDENT_INFO(incidentId, any1, b2) end
+function Native_Law._GET_WANTED_INCIDENT_INFO(incidentId, outInfo, anyIncidentState) end
 
 ---_GET_WANTED_INCIDENT_RADIUS `0xA738577037841648`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
@@ -14148,21 +14148,21 @@ function Native_Law._GET_WANTED_INCIDENT_TYPE_SEARCH_RADIUS(wantedLevel, b1, b2,
 
 ---_GET_WANTED_LAW_INCIDENT_OWNER_THREAD `0xB26AD661DC03CFB8`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param b1 boolean BOOL
+---@param anyIncidentState boolean BOOL
 ---@return integer # int
-function Native_Law._GET_WANTED_LAW_INCIDENT_OWNER_THREAD(incidentId, b1) end
+function Native_Law._GET_WANTED_LAW_INCIDENT_OWNER_THREAD(incidentId, anyIncidentState) end
 
 ---_GET_WANTED_LAW_INCIDENT_POSITION `0x0AD17D3FEACC4526`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param b1 boolean BOOL
+---@param anyIncidentState boolean BOOL
 ---@return Vector3 # Vector3
-function Native_Law._GET_WANTED_LAW_INCIDENT_POSITION(incidentId, b1) end
+function Native_Law._GET_WANTED_LAW_INCIDENT_POSITION(incidentId, anyIncidentState) end
 
 ---_GET_WANTED_LAW_INCIDENT_RADIUS_FLAG `0x7889750644D82A6E`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param b1 boolean BOOL
+---@param anyIncidentState boolean BOOL
 ---@return boolean # BOOL
-function Native_Law._GET_WANTED_LAW_INCIDENT_RADIUS_FLAG(incidentId, b1) end
+function Native_Law._GET_WANTED_LAW_INCIDENT_RADIUS_FLAG(incidentId, anyIncidentState) end
 
 ---_GIVE_FACTION_NOTORIETY `0xE387A5FDBE0D5C96`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param faction integer int
@@ -14190,9 +14190,9 @@ function Native_Law._HAS_LAW_WANTED_INCIDENT_FOR_PED(ped, faction) end
 
 ---_HAS_LAW_WANTED_INCIDENT_LOCATION `0xA63AF79C781BB541`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param i1 integer int
+---@param locationId integer int
 ---@return boolean # BOOL
-function Native_Law._HAS_LAW_WANTED_INCIDENT_LOCATION(incidentId, i1) end
+function Native_Law._HAS_LAW_WANTED_INCIDENT_LOCATION(incidentId, locationId) end
 
 ---_HAS_PED_RECENT_LAW_DISPATCH_NEARBY `0x2C0DA863D96CBF7C`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -14289,9 +14289,9 @@ function Native_Law._REGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 
 ---_REMOVE_INCIDENT_LOCATION `0xAEF2ADBC05DF3388`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param incidentId integer int
----@param i1 integer int
+---@param locationId integer int
 ---@return boolean # BOOL
-function Native_Law._REMOVE_INCIDENT_LOCATION(incidentId, i1) end
+function Native_Law._REMOVE_INCIDENT_LOCATION(incidentId, locationId) end
 
 ---_RESET_ENTITY_LAW_RECORD_TIMERS_FOR_FACTION `0x26641DC33E7A3E2C`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
@@ -14438,13 +14438,13 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field IS_LAW_INCIDENT_ACTIVE fun(player: romevi.native.Entity, faction: integer, anyIncidentState: boolean)
 ---@field NUM_CRIMES_SUPPRESSED fun(player: romevi.native.Entity, crimeType: integer|string)
 ---@field _ABSOLVE_PED_BY_FACTION fun(entity: romevi.native.Entity, faction: integer, b2: boolean)
----@field _ABSOLVE_PED_CRIMES fun(entity: romevi.native.Entity, i1: integer, entity2: romevi.native.Entity)
+---@field _ABSOLVE_PED_CRIMES fun(entity: romevi.native.Entity, i1: integer, filterPed: romevi.native.Entity)
 ---@field _ABSOLVE_PED_FROM_WITNESSES fun(ped: romevi.native.Entity, faction: integer, b2: boolean)
 ---@field _ABSOLVE_PED_RECOGNITION fun(entity: romevi.native.Entity, i1: integer, entity2: romevi.native.Entity)
 ---@field _APPLY_APPEARANCE_HEAT fun(i0: integer, i1: integer, b2: boolean)
 ---@field _ARE_ANY_LAW_PEDS_AWARE_OF_PED fun(ped: romevi.native.Entity)
 ---@field _ARE_ANY_LAW_PEDS_INVESTIGATING fun(ped: romevi.native.Entity, b1: boolean)
----@field _ARE_LAW_AWARE_OF_INCIDENT_SUSPECT fun(incidentId: integer, b1: boolean)
+---@field _ARE_LAW_AWARE_OF_INCIDENT_SUSPECT fun(incidentId: integer, anyIncidentState: boolean)
 ---@field _ARE_LAW_PEDS_ENABLED_FOR_TRAIN fun(ped: romevi.native.Entity)
 ---@field _BLOCK_ENTITY_CRIMES_FOR_FACTION fun(entity: romevi.native.Entity, faction: integer, toggle: boolean)
 ---@field _BLOCK_LAW_RESPONSE_FOR_ENTITY fun(unused0: romevi.native.Entity, unused2: boolean)
@@ -14460,7 +14460,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _DOES_FACTION_EXIST fun(faction: integer)
 ---@field _ENABLE_DISPATCH_LAW_2 fun(ped: romevi.native.Entity, toggle: boolean)
 ---@field _END_LAW_RESPONSE_FOR_PED fun(ped: romevi.native.Entity)
----@field _ESCALATE_INCIDENT_RESPONSE fun(incidentId: integer, b1: boolean)
+---@field _ESCALATE_INCIDENT_RESPONSE fun(incidentId: integer, anyIncidentState: boolean)
 ---@field _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY fun(entity: romevi.native.Entity, itemset: integer, hash2: integer|string)
 ---@field _FORGET_PED_MEMORY_OF_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity)
 ---@field _GENERATE_WANTED_INCIDENT_ID fun(i0: integer)
@@ -14479,30 +14479,30 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, entity2: romevi.native.Entity, outData: romevi.native.Out)
 ---@field _GET_PED_CRIMES_BY_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, entity2: romevi.native.Entity, outData: romevi.native.Out)
 ---@field _GET_PED_CRIMES_ENTRY fun(entity: romevi.native.Entity, any1: number|boolean|romevi.native.Handle, outData: romevi.native.Out)
----@field _GET_PED_CRIMES_FOR_FACTION fun(entity: romevi.native.Entity, faction: integer, entity2: romevi.native.Entity, outData: romevi.native.Out)
+---@field _GET_PED_CRIMES_FOR_FACTION fun(entity: romevi.native.Entity, faction: integer, filterPed: romevi.native.Entity, outData: romevi.native.Out)
 ---@field _GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT fun(ped: romevi.native.Entity, collection: integer, faction: integer, b3: boolean, unused5: boolean, b5: boolean, b6: boolean)
 ---@field _GET_RECOGNITION_STATE_FOR_PED_APPEARANCE fun(ped: romevi.native.Entity, faction: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
 ---@field _GET_RECOGNITION_STATE_FOR_PED_IDENTITY fun(ped: romevi.native.Entity, faction: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
 ---@field _GET_RECOGNITION_STATE_FOR_PED_VEHICLE fun(ped: romevi.native.Entity, faction: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
 ---@field _GET_RECOGNITION_STATE_FOR_PED_WITH_OUTFIT_BY_LAW fun(ped: romevi.native.Entity, collection: integer, faction: integer, b3: boolean, unused5: integer, b5: boolean, b6: boolean)
 ---@field _GET_RECOGNITION_VALUE_FOR_PED_KIT fun(ped: romevi.native.Entity, i1: integer, i2: integer, b3: boolean, unused5: boolean, b5: boolean, b6: boolean)
----@field _GET_RESPONSE_POSITION_OF_INCIDENT fun(incidentId: integer, outCoords: romevi.native.Out, b2: boolean)
+---@field _GET_RESPONSE_POSITION_OF_INCIDENT fun(incidentId: integer, outCoords: romevi.native.Out, anyIncidentState: boolean)
 ---@field _GET_THREAT_STATE_OF_PED fun(ped: romevi.native.Entity)
 ---@field _GET_TIME_SINCE_LAST_SEEN_BY_LAW fun(player: romevi.native.Entity, faction: integer, anyIncidentState: boolean)
 ---@field _GET_WANTED_INCIDENT_FOR_PED fun(ped: romevi.native.Entity, faction: integer, anyIncidentState: boolean)
----@field _GET_WANTED_INCIDENT_INFO fun(incidentId: integer, any1: number|boolean|romevi.native.Handle, b2: boolean)
+---@field _GET_WANTED_INCIDENT_INFO fun(incidentId: integer, outInfo: number|boolean|romevi.native.Handle, anyIncidentState: boolean)
 ---@field _GET_WANTED_INCIDENT_RADIUS fun(incidentId: integer)
 ---@field _GET_WANTED_INCIDENT_RESPONSE_RADIUS fun(wantedLevel: integer, b1: boolean, b2: boolean, b3: boolean)
 ---@field _GET_WANTED_INCIDENT_SEARCH_RADIUS fun(incidentId: integer)
 ---@field _GET_WANTED_INCIDENT_TYPE_SEARCH_RADIUS fun(wantedLevel: integer, b1: boolean, b2: boolean, b3: boolean)
----@field _GET_WANTED_LAW_INCIDENT_OWNER_THREAD fun(incidentId: integer, b1: boolean)
----@field _GET_WANTED_LAW_INCIDENT_POSITION fun(incidentId: integer, b1: boolean)
----@field _GET_WANTED_LAW_INCIDENT_RADIUS_FLAG fun(incidentId: integer, b1: boolean)
+---@field _GET_WANTED_LAW_INCIDENT_OWNER_THREAD fun(incidentId: integer, anyIncidentState: boolean)
+---@field _GET_WANTED_LAW_INCIDENT_POSITION fun(incidentId: integer, anyIncidentState: boolean)
+---@field _GET_WANTED_LAW_INCIDENT_RADIUS_FLAG fun(incidentId: integer, anyIncidentState: boolean)
 ---@field _GIVE_FACTION_NOTORIETY fun(faction: integer, i1: integer)
 ---@field _HAS_ENTITY_CRIMES_FOR_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, entity2: romevi.native.Entity, b3: boolean)
 ---@field _HAS_LAW_LOST_TRACK_OF_PED fun(ped: romevi.native.Entity)
 ---@field _HAS_LAW_WANTED_INCIDENT_FOR_PED fun(ped: romevi.native.Entity, faction: integer)
----@field _HAS_LAW_WANTED_INCIDENT_LOCATION fun(incidentId: integer, i1: integer)
+---@field _HAS_LAW_WANTED_INCIDENT_LOCATION fun(incidentId: integer, locationId: integer)
 ---@field _HAS_PED_RECENT_LAW_DISPATCH_NEARBY fun(ped: romevi.native.Entity)
 ---@field _HAS_PLAYER_BEEN_FOUND_BY_LAW_ACTIVE_SEARCH fun(player: romevi.native.Entity, faction: integer, anyIncidentState: boolean)
 ---@field _IS_ENTITY_IN_ANY_CRIME_AREA_OF_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer)
@@ -14519,7 +14519,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _IS_WANTED_BY_FACTION_TYPE fun(ped: romevi.native.Entity, factionType: integer, anyIncidentState: boolean)
 ---@field _REGISTER_LAW_RECORD_CALLBACK fun(callback: romevi.native.Out)
 ---@field _REGISTER_LAW_RECORD_UPDATE_CALLBACK fun(callback: romevi.native.Out)
----@field _REMOVE_INCIDENT_LOCATION fun(incidentId: integer, i1: integer)
+---@field _REMOVE_INCIDENT_LOCATION fun(incidentId: integer, locationId: integer)
 ---@field _RESET_ENTITY_LAW_RECORD_TIMERS_FOR_FACTION fun(entity: romevi.native.Entity, faction: integer)
 ---@field _REVOKE_PED_TIMED_LAW_EXEMPTION fun(ped: romevi.native.Entity, i1: integer)
 ---@field _SET_ALL_LAW_IGNORE_PED fun(ped: romevi.native.Entity, toggle: boolean)
@@ -15260,9 +15260,9 @@ function Native_Misc.IS_BULLET_IN_AREA(coords, radius, ownedByPlayer) end
 
 ---IS_INCIDENT_VALID `0x2BEDDB95C60D4E45`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param incidentId integer int
----@param b1 boolean BOOL
+---@param anyIncidentState boolean BOOL
 ---@return boolean # BOOL
-function Native_Misc.IS_INCIDENT_VALID(incidentId, b1) end
+function Native_Misc.IS_INCIDENT_VALID(incidentId, anyIncidentState) end
 
 ---IS_POSITION_OCCUPIED `0xBC7CEFEA7DA35C12`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param coords Vector3 Vector3
@@ -18389,8 +18389,8 @@ function Native_Misc._SET_WANTED_ALERT_SUPPRESSION_BLOCKED(incidentId, toggle) e
 ---_SET_WANTED_AREA_RADIUS `0x058300C864B3A9B4`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param incidentId integer int
 ---@param radius number float
----@param b2 boolean BOOL
-function Native_Misc._SET_WANTED_AREA_RADIUS(incidentId, radius, b2) end
+---@param anyIncidentState boolean BOOL
+function Native_Misc._SET_WANTED_AREA_RADIUS(incidentId, radius, anyIncidentState) end
 
 ---_SET_WANTED_CHASE_ENABLED `0x21BDB85D84375015`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param incidentId integer int
@@ -18410,8 +18410,8 @@ function Native_Misc._SET_WANTED_DISPATCH_SEARCH_ENABLED(incidentId, enabled) en
 ---_SET_WANTED_ESCAPE_TIME `0xF1DA91BC5BD3E664`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param incidentId integer int
 ---@param i1 integer int
----@param b2 boolean BOOL
-function Native_Misc._SET_WANTED_ESCAPE_TIME(incidentId, i1, b2) end
+---@param anyIncidentState boolean BOOL
+function Native_Misc._SET_WANTED_ESCAPE_TIME(incidentId, i1, anyIncidentState) end
 
 ---_SET_WANTED_FORCE_MAX_RESPONSE `0xD83248EA117A958C`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param incidentId integer int
@@ -19055,7 +19055,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field HAS_BULLET_IMPACTED_IN_BOX fun(entity: romevi.native.Entity, b1: boolean, b2: boolean, ref3: romevi.native.Out, ref4: romevi.native.Out, ref5: romevi.native.Out, ref6: romevi.native.Out)
 ---@field IS_AREA_OCCUPIED fun(minCoords: Vector3, maxCoords: Vector3, b2: boolean, checkVehicles: boolean, checkPeds: boolean, b5: boolean, b6: boolean, entity: romevi.native.Entity, b8: boolean)
 ---@field IS_BULLET_IN_AREA fun(coords: Vector3, radius: number, ownedByPlayer: boolean)
----@field IS_INCIDENT_VALID fun(incidentId: integer, b1: boolean)
+---@field IS_INCIDENT_VALID fun(incidentId: integer, anyIncidentState: boolean)
 ---@field IS_POSITION_OCCUPIED fun(coords: Vector3, range: number, p4: boolean, checkVehicles: boolean, checkPeds: boolean, p7: boolean, p8: boolean, ignoreEntity: romevi.native.Entity, p10: boolean)
 ---@field IS_PROJECTILE_IN_AREA fun(minCoords: Vector3, maxCoords: Vector3, ownedByPlayer: boolean)
 ---@field IS_PROJECTILE_TYPE_IN_AREA fun(minCoords: Vector3, maxCoords: Vector3, weaponType: integer|string, isPlayer: boolean)
@@ -19606,11 +19606,11 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _SET_WANTED_AI_COMBAT_INFO fun(incidentId: integer, dispatchResponseHash: integer|string)
 ---@field _SET_WANTED_ALERTED fun(incidentId: integer)
 ---@field _SET_WANTED_ALERT_SUPPRESSION_BLOCKED fun(incidentId: integer, toggle: boolean)
----@field _SET_WANTED_AREA_RADIUS fun(incidentId: integer, radius: number, b2: boolean)
+---@field _SET_WANTED_AREA_RADIUS fun(incidentId: integer, radius: number, anyIncidentState: boolean)
 ---@field _SET_WANTED_CHASE_ENABLED fun(incidentId: integer, enabled: boolean)
 ---@field _SET_WANTED_DISPATCH_RESPONSE_FLAG fun(incidentId: integer, toggle: boolean)
 ---@field _SET_WANTED_DISPATCH_SEARCH_ENABLED fun(incidentId: integer, enabled: boolean)
----@field _SET_WANTED_ESCAPE_TIME fun(incidentId: integer, i1: integer, b2: boolean)
+---@field _SET_WANTED_ESCAPE_TIME fun(incidentId: integer, i1: integer, anyIncidentState: boolean)
 ---@field _SET_WANTED_FORCE_MAX_RESPONSE fun(incidentId: integer)
 ---@field _SET_WANTED_SUPPRESSED fun(suppressed: boolean)
 ---@field _SET_WEATHER_OVERRIDE_OVERTIME_PERSIST fun(weatherType: integer|string, f1: number, percentWeather2: number)
@@ -22589,10 +22589,10 @@ function Native_Pathfind.GET_PLAYER_SWITCH_TYPE() end
 function Native_Pathfind.GET_POSITION_BY_SIDE_OF_ROAD(coords, p3, outPosition) end
 
 ---GET_PROP_FOR_SCENARIO_POINT `0x7B50C4B17652077A`. Name known: vise:named. [Reference](docs/natives/PATHFIND.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param any1 number|boolean|romevi.native.Handle Any
 ---@return romevi.native.Handle? # Entity
-function Native_Pathfind.GET_PROP_FOR_SCENARIO_POINT(entity, any1) end
+function Native_Pathfind.GET_PROP_FOR_SCENARIO_POINT(scenarioPoint, any1) end
 
 ---GET_RANDOM_VEHICLE_NODE `0xBF48C5826C1F247B`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
 ---@param coords Vector3 Vector3
@@ -22740,9 +22740,9 @@ function Native_Pathfind._GET_ALL_ESTATES(i0, b1) end
 function Native_Pathfind._GET_ALL_OWNED_ESTATE_ITEMS() end
 
 ---_GET_ATTACHED_ENTITY_ID_OF_SCENARIO_POINT `0x48F99BB6E9DD9D4D`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@return integer # Hash
-function Native_Pathfind._GET_ATTACHED_ENTITY_ID_OF_SCENARIO_POINT(entity) end
+function Native_Pathfind._GET_ATTACHED_ENTITY_ID_OF_SCENARIO_POINT(scenarioPoint) end
 
 ---_GET_CURRENT_OWNED_ESTATES `0x7D0EAC92549AC8DD`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
 ---@return number # Any
@@ -22917,7 +22917,7 @@ function Native_Pathfind._SIMULATED_ROUTE_EXISTS(route) end
 ---@field GET_PLAYER_SWITCH_STATE fun()
 ---@field GET_PLAYER_SWITCH_TYPE fun()
 ---@field GET_POSITION_BY_SIDE_OF_ROAD fun(coords: Vector3, p3: integer, outPosition: romevi.native.Out)
----@field GET_PROP_FOR_SCENARIO_POINT fun(entity: romevi.native.Entity, any1: number|boolean|romevi.native.Handle)
+---@field GET_PROP_FOR_SCENARIO_POINT fun(scenarioPoint: romevi.native.Entity, any1: number|boolean|romevi.native.Handle)
 ---@field GET_RANDOM_VEHICLE_NODE fun(coords: Vector3, radius: number, unused3: boolean, p5: boolean, unused5: boolean, outPosition: romevi.native.Out, nodeId: romevi.native.Out)
 ---@field GET_SAFE_COORD_FOR_PED fun(coords: Vector3, onGround: boolean, outPosition: romevi.native.Out, flags: integer)
 ---@field GET_STREET_NAME_AT_COORD fun(coords: Vector3, streetName: romevi.native.Out, crossingRoad: romevi.native.Out)
@@ -22939,7 +22939,7 @@ function Native_Pathfind._SIMULATED_ROUTE_EXISTS(route) end
 ---@field _FACTION_COMPOUND_METRIC_TARGET fun(i0: integer, compound: integer, i2: integer)
 ---@field _GET_ALL_ESTATES fun(i0: integer, b1: boolean)
 ---@field _GET_ALL_OWNED_ESTATE_ITEMS fun()
----@field _GET_ATTACHED_ENTITY_ID_OF_SCENARIO_POINT fun(entity: romevi.native.Entity)
+---@field _GET_ATTACHED_ENTITY_ID_OF_SCENARIO_POINT fun(scenarioPoint: romevi.native.Entity)
 ---@field _GET_CURRENT_OWNED_ESTATES fun()
 ---@field _GET_CURRENT_OWNED_ESTATES_FOR_CHARACTER fun(character: integer)
 ---@field _GET_ENABLED_ASSET_GROUP_GAMEPLAY fun()
@@ -24490,9 +24490,9 @@ function Native_Ped.IS_PED_USING_SCENARIO_HASH(ped, scenarioHash) end
 
 ---IS_PED_USING_THIS_SCENARIO `0x4994306163ABFBE4`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@return boolean # BOOL
-function Native_Ped.IS_PED_USING_THIS_SCENARIO(ped, entity) end
+function Native_Ped.IS_PED_USING_THIS_SCENARIO(ped, scenarioPoint) end
 
 ---IS_PED_VAULTING `0x0A8CF4A1EE838F2E`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
@@ -29206,7 +29206,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field IS_PED_USING_ACTION_MODE fun(ped: romevi.native.Entity)
 ---@field IS_PED_USING_ANY_SCENARIO fun(ped: romevi.native.Entity, b1: boolean)
 ---@field IS_PED_USING_SCENARIO_HASH fun(ped: romevi.native.Entity, scenarioHash: integer|string)
----@field IS_PED_USING_THIS_SCENARIO fun(ped: romevi.native.Entity, entity: romevi.native.Entity)
+---@field IS_PED_USING_THIS_SCENARIO fun(ped: romevi.native.Entity, scenarioPoint: romevi.native.Entity)
 ---@field IS_PED_VAULTING fun(ped: romevi.native.Entity)
 ---@field IS_TRACKED_PED_VISIBILITY_PERCENTAGE_NOT_LESS_THAN fun(entity: romevi.native.Entity, percentage: number)
 ---@field IS_USING_SLIPSTREAM fun(ped: romevi.native.Entity)
@@ -32775,10 +32775,10 @@ function Native_Player._RESET_TIME_SCALE_EFFECTS() end
 function Native_Player._RESET_VEHICLE_TYPES_SUPPRESSED() end
 
 ---_RESET_WANTED_ESCAPE_TIME `0xE6A54FA37EBEEFF1`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param i0 integer int
----@param b1 boolean BOOL
+---@param incidentId integer int
+---@param anyIncidentState boolean BOOL
 ---@return integer # int
-function Native_Player._RESET_WANTED_ESCAPE_TIME(i0, b1) end
+function Native_Player._RESET_WANTED_ESCAPE_TIME(incidentId, anyIncidentState) end
 
 ---_RESTORE_PLAYER_STATE_HASH `0xDAAF288E4A0E2383`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param player integer int
@@ -34375,7 +34375,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _RESET_STORED_PERSCHAR_OUTFIT fun(perschar: integer|string, outfit: integer|string, outCondition: romevi.native.Out)
 ---@field _RESET_TIME_SCALE_EFFECTS fun()
 ---@field _RESET_VEHICLE_TYPES_SUPPRESSED fun()
----@field _RESET_WANTED_ESCAPE_TIME fun(i0: integer, b1: boolean)
+---@field _RESET_WANTED_ESCAPE_TIME fun(incidentId: integer, anyIncidentState: boolean)
 ---@field _RESTORE_PLAYER_STATE_HASH fun(player: integer)
 ---@field _REVOKE_PLAYER_CONTENT_HOLD fun(contentHold: integer)
 ---@field _REVOKE_SCRIPT_TAG_ENTRY fun(i0: integer, i1: integer)
@@ -38519,9 +38519,9 @@ function Native_Task.CREATE_SCENARIO_POINT_HASH_ATTACHED_TO_ENTITY(entity0, enti
 function Native_Task.CUFF_PED(ped) end
 
 ---DOES_SCENARIO_POINT_EXIST `0x69186B2E7BEB8A53`. Name known: guide-order-conflict. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@return boolean # BOOL
-function Native_Task.DOES_SCENARIO_POINT_EXIST(entity) end
+function Native_Task.DOES_SCENARIO_POINT_EXIST(scenarioPoint) end
 
 ---DOES_SCRIPTED_COVER_POINT_EXIST_AT_COORDS `0xAAE34B2F8AF34C8E`. Name known: inferred-medium. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -40163,7 +40163,7 @@ function Native_Task.TASK_USE_NEAREST_SCENARIO_TO_COORD_WARP(ped, coords, distan
 
 ---TASK_USE_SCENARIO_POINT `0xB4957DE3332519CD`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param conditionalAnim integer|string Hash
 ---@param p3 integer int
 ---@param p4 boolean BOOL
@@ -40173,7 +40173,7 @@ function Native_Task.TASK_USE_NEAREST_SCENARIO_TO_COORD_WARP(ped, coords, distan
 ---@param p8 number float
 ---@param b9 boolean BOOL
 ---@param p9 boolean BOOL
-function Native_Task.TASK_USE_SCENARIO_POINT(ped, entity, conditionalAnim, p3, p4, p5, p6, p7, p8, b9, p9) end
+function Native_Task.TASK_USE_SCENARIO_POINT(ped, scenarioPoint, conditionalAnim, p3, p4, p5, p6, p7, p8, b9, p9) end
 
 ---TASK_VEHICLE_AIM_AT_COORD `0x07BB43F0BB83E161`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
@@ -41183,9 +41183,9 @@ function Native_Task._GET_RADAR_BLIPS_BY_CATEGORY(outCategory0, outCategory1, ou
 function Native_Task._GET_SCENARIO_BLOCKING_AREA_VOLUME(blockingArea) end
 
 ---_GET_SCENARIO_OVERRIDE_HASH `0xAFE15833077E8610`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@return integer # int
-function Native_Task._GET_SCENARIO_OVERRIDE_HASH(entity) end
+function Native_Task._GET_SCENARIO_OVERRIDE_HASH(scenarioPoint) end
 
 ---_GET_SCENARIO_OVERRIDE_ROTATION `0x19D25903B1E4B747`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param entity romevi.native.Entity Entity
@@ -41200,9 +41200,9 @@ function Native_Task._GET_SCENARIO_OVERRIDE_ROTATION(entity, outRotation) end
 function Native_Task._GET_SCENARIO_POINT_ARRAY_FROM_ENTITY(entity, outScenarioPoints) end
 
 ---_GET_SCENARIO_POINT_ATTACHED_MODEL_SET `0xDA0E3E5D29E9B856`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@return integer # int
-function Native_Task._GET_SCENARIO_POINT_ATTACHED_MODEL_SET(entity) end
+function Native_Task._GET_SCENARIO_POINT_ATTACHED_MODEL_SET(scenarioPoint) end
 
 ---_GET_SCENARIO_POINT_CAN_SIMPLE_BLENDOUT_FOR_EVENTS `0xCEB14B6206CCE4C5`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -41210,21 +41210,21 @@ function Native_Task._GET_SCENARIO_POINT_ATTACHED_MODEL_SET(entity) end
 function Native_Task._GET_SCENARIO_POINT_CAN_SIMPLE_BLENDOUT_FOR_EVENTS(ped) end
 
 ---_GET_SCENARIO_POINT_COORDS `0xDE9F8FD657BAD22C`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
----@param p1 boolean BOOL
+---@param scenarioPoint romevi.native.Entity Entity
+---@param worldSpace boolean BOOL
 ---@return Vector3 # Vector3
-function Native_Task._GET_SCENARIO_POINT_COORDS(entity, p1) end
+function Native_Task._GET_SCENARIO_POINT_COORDS(scenarioPoint, worldSpace) end
 
 ---_GET_SCENARIO_POINT_ENTITY `0x1682C3978B98E9A1`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@return romevi.native.Handle? # Entity
-function Native_Task._GET_SCENARIO_POINT_ENTITY(entity) end
+function Native_Task._GET_SCENARIO_POINT_ENTITY(scenarioPoint) end
 
 ---_GET_SCENARIO_POINT_HEADING `0xB4557A3C46C158E7`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
----@param p1 boolean BOOL
+---@param scenarioPoint romevi.native.Entity Entity
+---@param worldSpace boolean BOOL
 ---@return number # float
-function Native_Task._GET_SCENARIO_POINT_HEADING(entity, p1) end
+function Native_Task._GET_SCENARIO_POINT_HEADING(scenarioPoint, worldSpace) end
 
 ---_GET_SCENARIO_POINT_PED_IS_USING `0x90ADCA6520866CCA`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -41414,21 +41414,21 @@ function Native_Task._IS_PERFORMING_VEHICLE_DRIVE_SUBTASK(vehicle) end
 function Native_Task._IS_SCENARIO_ASSET_VALID(scenarioType) end
 
 ---_IS_SCENARIO_INFO_FLAG_SET `0xCAE602E79CABC8C5`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param flag integer int
 ---@return boolean # BOOL
-function Native_Task._IS_SCENARIO_INFO_FLAG_SET(entity, flag) end
+function Native_Task._IS_SCENARIO_INFO_FLAG_SET(scenarioPoint, flag) end
 
 ---_IS_SCENARIO_OCCUPIED `0x33332A5EA41F82F3`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param b1 boolean BOOL
 ---@return boolean # BOOL
-function Native_Task._IS_SCENARIO_OCCUPIED(entity, b1) end
+function Native_Task._IS_SCENARIO_OCCUPIED(scenarioPoint, b1) end
 
 ---_IS_SCENARIO_POINT_ACTIVE `0xA9FF9AF6F33C92BE`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@return boolean # BOOL
-function Native_Task._IS_SCENARIO_POINT_ACTIVE(entity) end
+function Native_Task._IS_SCENARIO_POINT_ACTIVE(scenarioPoint) end
 
 ---_IS_SCENARIO_POINT_FLAG_SET `0xD047F9AF7A963C72`. Name known: guide. [Reference](docs/natives/TASK.md)
 ---@param scenarioPoint romevi.native.Entity Entity
@@ -41761,30 +41761,30 @@ function Native_Task._SET_RADAR_CONFIG_TYPE(type) end
 function Native_Task._SET_SCENARIO_GROUP_ENABLED_HASH(scenarioGroup, toggle) end
 
 ---_SET_SCENARIO_POINT_ACTIVE `0xFB06C111111B7D6C`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param active boolean BOOL
-function Native_Task._SET_SCENARIO_POINT_ACTIVE(entity, active) end
+function Native_Task._SET_SCENARIO_POINT_ACTIVE(scenarioPoint, active) end
 
 ---_SET_SCENARIO_POINT_ALLOW_ATTRACTION `0x553C103F196025BF`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param toggle boolean BOOL
-function Native_Task._SET_SCENARIO_POINT_ALLOW_ATTRACTION(entity, toggle) end
+function Native_Task._SET_SCENARIO_POINT_ALLOW_ATTRACTION(scenarioPoint, toggle) end
 
 ---_SET_SCENARIO_POINT_FLAG `0x3DEEA2CBA50E6493`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param flag integer int
 ---@param value boolean BOOL
-function Native_Task._SET_SCENARIO_POINT_FLAG(entity, flag, value) end
+function Native_Task._SET_SCENARIO_POINT_FLAG(scenarioPoint, flag, value) end
 
 ---_SET_SCENARIO_POINT_MISSION_CRITICAL `0x43E850F1523BAFEF`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param toggle boolean BOOL
-function Native_Task._SET_SCENARIO_POINT_MISSION_CRITICAL(entity, toggle) end
+function Native_Task._SET_SCENARIO_POINT_MISSION_CRITICAL(scenarioPoint, toggle) end
 
 ---_SET_SCENARIO_POINT_PED_SPAWNING `0x9AC9E12458B86049`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param entity romevi.native.Entity Entity
+---@param scenarioPoint romevi.native.Entity Entity
 ---@param toggle boolean BOOL
-function Native_Task._SET_SCENARIO_POINT_PED_SPAWNING(entity, toggle) end
+function Native_Task._SET_SCENARIO_POINT_PED_SPAWNING(scenarioPoint, toggle) end
 
 ---_SET_SCENARIO_POINT_RADIUS `0xA8D808BA0CA20D9C`. Name known: vise:proposed. [Reference](docs/natives/TASK.md)
 ---@param scenarioPoint romevi.native.Entity Entity
@@ -42640,7 +42640,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field CREATE_SCENARIO_POINT_HASH fun(entity: romevi.native.Entity, scenarioHash: integer|string, coords: Vector3, heading: number, unused6: number, p6: number, p7: boolean)
 ---@field CREATE_SCENARIO_POINT_HASH_ATTACHED_TO_ENTITY fun(entity0: romevi.native.Entity, entity: romevi.native.Entity, scenarioHash: integer|string, coords: Vector3, heading: number, unused8: integer, p7: number, p8: boolean)
 ---@field CUFF_PED fun(ped: romevi.native.Entity)
----@field DOES_SCENARIO_POINT_EXIST fun(entity: romevi.native.Entity)
+---@field DOES_SCENARIO_POINT_EXIST fun(scenarioPoint: romevi.native.Entity)
 ---@field DOES_SCRIPTED_COVER_POINT_EXIST_AT_COORDS fun(ped: romevi.native.Entity, vehicle: romevi.native.Entity, p2: boolean, p3: boolean)
 ---@field ENABLE_SWITCH_PAUSE_BEFORE_DESCENT fun()
 ---@field EVALUATE_PED_CARRIABLE_STRUGGLE_AVAILABLE fun(ped: romevi.native.Entity)
@@ -42809,7 +42809,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field TASK_USE_NEAREST_SCENARIO_CHAIN_TO_COORD fun(entity: romevi.native.Entity, ped: romevi.native.Entity, distance: number, duration: integer, p6: boolean, p7: boolean, p8: boolean)
 ---@field TASK_USE_NEAREST_SCENARIO_TO_COORD fun(ped: romevi.native.Entity, coords: Vector3, distance: number, duration: integer, p6: boolean, p7: boolean, p8: boolean, p9: boolean)
 ---@field TASK_USE_NEAREST_SCENARIO_TO_COORD_WARP fun(ped: romevi.native.Entity, coords: Vector3, distance: number, duration: integer, p6: boolean, p7: boolean, p8: boolean, p9: boolean)
----@field TASK_USE_SCENARIO_POINT fun(ped: romevi.native.Entity, entity: romevi.native.Entity, conditionalAnim: integer|string, p3: integer, p4: boolean, p5: boolean, p6: integer|string, p7: boolean, p8: number, b9: boolean, p9: boolean)
+---@field TASK_USE_SCENARIO_POINT fun(ped: romevi.native.Entity, scenarioPoint: romevi.native.Entity, conditionalAnim: integer|string, p3: integer, p4: boolean, p5: boolean, p6: integer|string, p7: boolean, p8: number, b9: boolean, p9: boolean)
 ---@field TASK_VEHICLE_AIM_AT_COORD fun(ped: romevi.native.Entity, coords: Vector3)
 ---@field TASK_VEHICLE_AIM_AT_PED fun(ped: romevi.native.Entity, target: romevi.native.Entity)
 ---@field TASK_VEHICLE_CHASE fun(driver: romevi.native.Entity, targetEnt: romevi.native.Entity, i2: integer)
@@ -42947,14 +42947,14 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _GET_POSITION_ALONG_ROUTE fun(route: integer, f1: number, outCoords: romevi.native.Out, any3: number|boolean|romevi.native.Handle)
 ---@field _GET_RADAR_BLIPS_BY_CATEGORY fun(outCategory0: romevi.native.Out, outCategory1: romevi.native.Out, outCategory2: romevi.native.Out, outCategory3: romevi.native.Out, outCategory4: romevi.native.Out, outCategory5: romevi.native.Out, outCategory6: romevi.native.Out, outCategory12: romevi.native.Out)
 ---@field _GET_SCENARIO_BLOCKING_AREA_VOLUME fun(blockingArea: integer)
----@field _GET_SCENARIO_OVERRIDE_HASH fun(entity: romevi.native.Entity)
+---@field _GET_SCENARIO_OVERRIDE_HASH fun(scenarioPoint: romevi.native.Entity)
 ---@field _GET_SCENARIO_OVERRIDE_ROTATION fun(entity: romevi.native.Entity, outRotation: romevi.native.Out)
 ---@field _GET_SCENARIO_POINT_ARRAY_FROM_ENTITY fun(entity: romevi.native.Entity, outScenarioPoints: romevi.native.Out)
----@field _GET_SCENARIO_POINT_ATTACHED_MODEL_SET fun(entity: romevi.native.Entity)
+---@field _GET_SCENARIO_POINT_ATTACHED_MODEL_SET fun(scenarioPoint: romevi.native.Entity)
 ---@field _GET_SCENARIO_POINT_CAN_SIMPLE_BLENDOUT_FOR_EVENTS fun(ped: romevi.native.Entity)
----@field _GET_SCENARIO_POINT_COORDS fun(entity: romevi.native.Entity, p1: boolean)
----@field _GET_SCENARIO_POINT_ENTITY fun(entity: romevi.native.Entity)
----@field _GET_SCENARIO_POINT_HEADING fun(entity: romevi.native.Entity, p1: boolean)
+---@field _GET_SCENARIO_POINT_COORDS fun(scenarioPoint: romevi.native.Entity, worldSpace: boolean)
+---@field _GET_SCENARIO_POINT_ENTITY fun(scenarioPoint: romevi.native.Entity)
+---@field _GET_SCENARIO_POINT_HEADING fun(scenarioPoint: romevi.native.Entity, worldSpace: boolean)
 ---@field _GET_SCENARIO_POINT_PED_IS_USING fun(ped: romevi.native.Entity, p1: boolean)
 ---@field _GET_SCENARIO_POINT_TIME_TILL_PED_LEAVES fun(scenarioPoint: romevi.native.Entity)
 ---@field _GET_SCENARIO_POINT_TYPE fun(scenarioPoint: romevi.native.Entity)
@@ -42989,9 +42989,9 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _IS_PED_WITHIN_CONVERSE_AREA fun(ped: romevi.native.Entity, targetPed: romevi.native.Entity)
 ---@field _IS_PERFORMING_VEHICLE_DRIVE_SUBTASK fun(vehicle: romevi.native.Entity)
 ---@field _IS_SCENARIO_ASSET_VALID fun(scenarioType: integer|string)
----@field _IS_SCENARIO_INFO_FLAG_SET fun(entity: romevi.native.Entity, flag: integer)
----@field _IS_SCENARIO_OCCUPIED fun(entity: romevi.native.Entity, b1: boolean)
----@field _IS_SCENARIO_POINT_ACTIVE fun(entity: romevi.native.Entity)
+---@field _IS_SCENARIO_INFO_FLAG_SET fun(scenarioPoint: romevi.native.Entity, flag: integer)
+---@field _IS_SCENARIO_OCCUPIED fun(scenarioPoint: romevi.native.Entity, b1: boolean)
+---@field _IS_SCENARIO_POINT_ACTIVE fun(scenarioPoint: romevi.native.Entity)
 ---@field _IS_SCENARIO_POINT_FLAG_SET fun(scenarioPoint: romevi.native.Entity, flag: integer)
 ---@field _IS_VEHICLE_AI_TASK_STUCK fun(vehicle: romevi.native.Entity)
 ---@field _IS_VEHICLE_RUNNING_SCRIPT_TASK fun(vehicle: romevi.native.Entity, task: integer)
@@ -43052,11 +43052,11 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _SET_PED_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE fun(ped: romevi.native.Entity, distance: number)
 ---@field _SET_RADAR_CONFIG_TYPE fun(type: integer)
 ---@field _SET_SCENARIO_GROUP_ENABLED_HASH fun(scenarioGroup: integer|string, toggle: boolean)
----@field _SET_SCENARIO_POINT_ACTIVE fun(entity: romevi.native.Entity, active: boolean)
----@field _SET_SCENARIO_POINT_ALLOW_ATTRACTION fun(entity: romevi.native.Entity, toggle: boolean)
----@field _SET_SCENARIO_POINT_FLAG fun(entity: romevi.native.Entity, flag: integer, value: boolean)
----@field _SET_SCENARIO_POINT_MISSION_CRITICAL fun(entity: romevi.native.Entity, toggle: boolean)
----@field _SET_SCENARIO_POINT_PED_SPAWNING fun(entity: romevi.native.Entity, toggle: boolean)
+---@field _SET_SCENARIO_POINT_ACTIVE fun(scenarioPoint: romevi.native.Entity, active: boolean)
+---@field _SET_SCENARIO_POINT_ALLOW_ATTRACTION fun(scenarioPoint: romevi.native.Entity, toggle: boolean)
+---@field _SET_SCENARIO_POINT_FLAG fun(scenarioPoint: romevi.native.Entity, flag: integer, value: boolean)
+---@field _SET_SCENARIO_POINT_MISSION_CRITICAL fun(scenarioPoint: romevi.native.Entity, toggle: boolean)
+---@field _SET_SCENARIO_POINT_PED_SPAWNING fun(scenarioPoint: romevi.native.Entity, toggle: boolean)
 ---@field _SET_SCENARIO_POINT_RADIUS fun(scenarioPoint: romevi.native.Entity, radius: number)
 ---@field _SET_SCRIPTED_PLAYER_MOVE_SPEED_MULTIPLIER fun(multiplier: number, b1: boolean)
 ---@field _SET_SCRIPTED_VEHICLE_CHASE_PARAMS fun(vehicle: romevi.native.Entity, i1: integer, f2: number)
