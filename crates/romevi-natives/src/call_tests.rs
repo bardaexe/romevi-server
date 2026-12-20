@@ -221,11 +221,9 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
         .iter()
         .filter(|n| n.parameters.iter().any(|p| p.kind == Kind::Hash64))
         .count();
-    // 17 model keys from the sources, and 9 traced (docs/design/NATIVES-TRACED.md): six
-    // natives take a door's 64-bit handle, three a model key. Four outfit natives take a
-    // 64-bit item, three an outfit request's first 8 bytes (`tools/natives/generate.py`'s
-    // corrections).
-    assert_eq!(keyed, 33);
+    // Every whole 64-bit cell the handlers read as a value (docs/design/NATIVES-TRACED.md):
+    // model keys, doors' handles, outfit items and requests, and other 64-bit values.
+    assert_eq!(keyed, 72);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();

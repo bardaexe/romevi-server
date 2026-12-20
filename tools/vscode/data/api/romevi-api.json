@@ -29211,7 +29211,7 @@
     "count": 6829,
     "callable": 6817,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 830,
+    "fully_documented": 868,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -30715,7 +30715,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -31429,7 +31429,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "guide-order-conflict",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -31453,7 +31453,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "guide-order-conflict",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -31476,7 +31476,7 @@
             "type": "Vector3"
           },
           {
-            "name": "b2",
+            "name": "unused4",
             "type": "BOOL"
           },
           {
@@ -31485,7 +31485,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -31686,7 +31686,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -37532,7 +37532,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -37632,7 +37632,7 @@
           }
         ],
         "returns": "Cam",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -38507,7 +38507,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -38583,7 +38583,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -38727,7 +38727,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -38911,7 +38911,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -40687,7 +40687,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -45463,7 +45463,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -45563,7 +45563,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -45751,15 +45751,15 @@
         "hash": "0x42E65B68B32C7387",
         "params": [
           {
-            "name": "entity",
-            "type": "Any*"
+            "name": "inOutEntity",
+            "type": "Entity*"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -46396,7 +46396,7 @@
           }
         ],
         "returns": "float",
-        "confidence": "verified-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -46440,15 +46440,15 @@
             "type": "Entity"
           },
           {
-            "name": "p1",
+            "name": "unused2",
             "type": "BOOL"
           }
         ],
         "returns": "int",
-        "confidence": "verified-high",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -47795,12 +47795,12 @@
             "type": "Entity"
           },
           {
-            "name": "modelHash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -47969,8 +47969,8 @@
         "hash": "0x75B661AD90CF97DA",
         "params": [
           {
-            "name": "modelHash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "coords",
@@ -47982,7 +47982,7 @@
           }
         ],
         "returns": "int",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -48378,15 +48378,15 @@
         "hash": "0xE9D4698BB68E2D07",
         "params": [
           {
-            "name": "entity",
-            "type": "Any*"
+            "name": "inOutEntity",
+            "type": "Entity*"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -48607,7 +48607,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "verified-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -48647,7 +48647,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -49211,7 +49211,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -49481,23 +49481,23 @@
         "hash": "0x6C00D67ECAB9054D",
         "params": [
           {
-            "name": "entityModelHash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "coords",
             "type": "Vector3"
           },
           {
-            "name": "p4",
+            "name": "unused3",
             "type": "BOOL"
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55974,7 +55974,7 @@
           }
         ],
         "returns": "int",
-        "confidence": "cross-title-identity",
+        "confidence": "traced",
         "aliases": [
           "ADD_ROPE"
         ],
@@ -57321,7 +57321,7 @@
           }
         ],
         "returns": "FireId",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -58951,7 +58951,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [
           "_REQUEST_PROPS_VISIBILITY"
         ],
@@ -59073,15 +59073,15 @@
             "type": "float"
           },
           {
-            "name": "p4",
+            "name": "unused4",
             "type": "BOOL"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -59552,15 +59552,15 @@
             "type": "int"
           },
           {
-            "name": "p1",
+            "name": "unused1",
             "type": "BOOL"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -59661,7 +59661,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -63481,7 +63481,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b8",
+            "name": "unused11",
             "type": "BOOL"
           },
           {
@@ -63490,7 +63490,7 @@
           }
         ],
         "returns": "int",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -64225,7 +64225,7 @@
           }
         ],
         "returns": "Blip",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -64326,15 +64326,15 @@
         "hash": "0xB8555AB50D3C3625",
         "params": [
           {
-            "name": "blip",
-            "type": "Any*"
+            "name": "inOutBlip",
+            "type": "int*"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
       },
@@ -64379,7 +64379,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -64459,7 +64459,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -68385,7 +68385,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -68438,7 +68438,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -78564,10 +78564,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -85359,8 +85359,8 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "ref2",
@@ -85368,7 +85368,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -88045,12 +88045,12 @@
             "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -96134,7 +96134,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -96236,7 +96236,7 @@
             "type": "int"
           },
           {
-            "name": "p5",
+            "name": "unused4",
             "type": "BOOL"
           },
           {
@@ -96249,7 +96249,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -97880,7 +97880,7 @@
             "type": "BOOL"
           },
           {
-            "name": "any5",
+            "name": "unused5",
             "type": "Any"
           },
           {
@@ -97893,7 +97893,7 @@
           },
           {
             "name": "cancelToken",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "taskTypeToken",
@@ -98203,7 +98203,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p6",
+            "name": "unused6",
             "type": "BOOL"
           }
         ],
@@ -98527,7 +98527,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -99054,7 +99054,7 @@
             "type": "BOOL"
           },
           {
-            "name": "any5",
+            "name": "unused5",
             "type": "Any"
           },
           {
@@ -99071,7 +99071,7 @@
           },
           {
             "name": "cancelToken",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "taskTypeToken",
@@ -105453,7 +105453,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -106022,15 +106022,15 @@
         "hash": "0x066C9A3A33F10EBF",
         "params": [
           {
-            "name": "ped",
-            "type": "Any*"
+            "name": "inOutPed",
+            "type": "Entity*"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -106402,7 +106402,7 @@
           },
           {
             "name": "outPed",
-            "type": "Any*"
+            "type": "Ped*"
           },
           {
             "name": "p7",
@@ -106422,7 +106422,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -107607,7 +107607,7 @@
           }
         ],
         "returns": "Vehicle",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [
           "GET_VEHICLE_PED_IS_IN"
         ],
@@ -107932,7 +107932,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -108564,7 +108564,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -108842,12 +108842,12 @@
             "type": "Ped"
           },
           {
-            "name": "modelHash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -115354,7 +115354,7 @@
           },
           {
             "name": "any6",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "b7",
@@ -115366,7 +115366,7 @@
           },
           {
             "name": "any9",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "i10",
@@ -126602,12 +126602,12 @@
             "type": "Hash"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -126738,12 +126738,12 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -130087,19 +130087,19 @@
         "hash": "0x2A060376D68F6D60",
         "params": [
           {
-            "name": "player",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           },
           {
-            "name": "toggle",
+            "name": "unused1",
             "type": "BOOL"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -130326,7 +130326,7 @@
           }
         ],
         "returns": "Ped",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -130662,7 +130662,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -131336,7 +131336,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -131424,7 +131424,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -131448,7 +131448,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -131476,7 +131476,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -133811,7 +133811,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "DISABLE_ALL_CONTROL_ACTIONS"
         ],
@@ -133946,8 +133946,8 @@
         "hash": "0xDC3E99DC717BEE65",
         "params": [
           {
-            "name": "p0",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "model",
@@ -133959,7 +133959,7 @@
           }
         ],
         "returns": "Hash",
-        "confidence": "guide",
+        "confidence": "traced",
         "aliases": [
           "_GET_DISCOVERABLE_NAME_HASH_FOR_CHARACTER"
         ],
@@ -134035,15 +134035,15 @@
         "hash": "0xDA2DD28D9463378A",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "int",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -135376,8 +135376,8 @@
         "hash": "0xCE0179A02562841D",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "i1",
@@ -135389,7 +135389,7 @@
           }
         ],
         "returns": "int",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -138727,8 +138727,8 @@
         "hash": "0xF5232E6708E87849",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "i1",
@@ -138736,7 +138736,7 @@
           },
           {
             "name": "wait",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "waitSlot",
@@ -140006,12 +140006,12 @@
             "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -152518,31 +152518,35 @@
         "hash": "0xCB8BC0376085ADD5",
         "params": [
           {
-            "name": "i0",
+            "name": "shapeTestHandle",
             "type": "int"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "outHit",
+            "type": "BOOL*"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
-          },
-          {
-            "name": "outVec3",
+            "name": "outEndCoords",
             "type": "Vector3*"
           },
           {
-            "name": "entity4",
-            "type": "Entity"
+            "name": "outSurfaceNormal",
+            "type": "Vector3*"
+          },
+          {
+            "name": "outMaterial",
+            "type": "Hash*"
+          },
+          {
+            "name": "outEntityHit",
+            "type": "Entity*"
           }
         ],
-        "returns": "Hash",
-        "confidence": "vise:named",
+        "returns": "int",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SHAPETEST.md",
         "examples": []
       },
@@ -152575,7 +152579,7 @@
           }
         ],
         "returns": "int",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -152659,7 +152663,7 @@
           }
         ],
         "returns": "int",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -155404,10 +155408,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -155531,10 +155535,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -155551,10 +155555,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -155571,10 +155575,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -155591,10 +155595,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -155688,7 +155692,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [
           "LOAD_SCENE_START"
         ],
@@ -156027,10 +156031,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": [
           {
@@ -156092,7 +156096,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -156195,10 +156199,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -157105,12 +157109,12 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [
           "_IS_THIS_MODEL_AN_OBJECT"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -157492,12 +157496,12 @@
         "hash": "0x8D3BF9249A7145EE",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "i2",
@@ -157505,7 +157509,7 @@
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -158326,12 +158330,12 @@
             "type": "BOOL"
           },
           {
-            "name": "p2",
+            "name": "unused3",
             "type": "BOOL"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -158359,7 +158363,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -161821,51 +161825,43 @@
             "type": "Ped"
           },
           {
-            "name": "x",
-            "type": "float"
+            "name": "target",
+            "type": "Vector3"
           },
           {
-            "name": "y",
-            "type": "float"
+            "name": "speedAndTimeout",
+            "type": "Hash64"
           },
           {
-            "name": "z",
-            "type": "float"
+            "name": "cell5",
+            "type": "Hash64"
           },
           {
-            "name": "moveBlendSpeedY",
-            "type": "float"
+            "name": "cell6",
+            "type": "Hash64"
           },
           {
-            "name": "ref5",
-            "type": "Any*"
+            "name": "cell7",
+            "type": "Hash64"
           },
           {
-            "name": "timeBeforeTeleport",
-            "type": "int"
+            "name": "cell8",
+            "type": "Hash64"
           },
           {
-            "name": "ref7",
-            "type": "Any*"
+            "name": "cell9",
+            "type": "Hash64"
           },
           {
-            "name": "finalHeading",
-            "type": "float"
-          },
-          {
-            "name": "targetRadius",
-            "type": "float"
-          },
-          {
-            "name": "p8",
-            "type": "int"
+            "name": "vector10",
+            "type": "Vector3"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -162870,7 +162866,7 @@
           },
           {
             "name": "any4",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "i5",
@@ -162897,11 +162893,11 @@
             "type": "Entity"
           },
           {
-            "name": "any1",
+            "name": "unused2",
             "type": "Any"
           },
           {
-            "name": "any2",
+            "name": "unused3",
             "type": "Any"
           },
           {
@@ -162917,7 +162913,7 @@
             "type": "int"
           },
           {
-            "name": "any6",
+            "name": "unused7",
             "type": "Any"
           }
         ],
@@ -163997,7 +163993,7 @@
             "type": "int"
           },
           {
-            "name": "p3",
+            "name": "unused5",
             "type": "float"
           },
           {
@@ -164005,12 +164001,12 @@
             "type": "float"
           },
           {
-            "name": "p5",
+            "name": "unused7",
             "type": "float"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -164516,7 +164512,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -172549,11 +172545,11 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "unused2",
             "type": "Entity"
           },
           {
-            "name": "p2",
+            "name": "unused4",
             "type": "const char*"
           },
           {
@@ -172574,7 +172570,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "guide",
+        "confidence": "traced",
         "aliases": [
           "TASK_START_SCENARIO_IN_PLACE"
         ],
@@ -176415,8 +176411,8 @@
             "type": "float"
           },
           {
-            "name": "modelHash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "flags",
@@ -176424,7 +176420,7 @@
           }
         ],
         "returns": "Vehicle",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -176459,15 +176455,15 @@
         "hash": "0x18E48FD30685E9FA",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "int",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -176693,12 +176689,12 @@
         "hash": "0x0ED48AFE8A2DE9E3",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -177028,15 +177024,15 @@
         "hash": "0x295D8BE7A3545C70",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "Hash",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177103,7 +177099,7 @@
           }
         ],
         "returns": "float",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -177237,17 +177233,17 @@
         "hash": "0x34EC359184E16AE4",
         "params": [
           {
-            "name": "p0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [
           "_VEHICLE_IS_VALID_MODEL_HASH"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177304,12 +177300,12 @@
         "hash": "0x00C5E83C65A878C9",
         "params": [
           {
-            "name": "modelHash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "int",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -177525,12 +177521,12 @@
         "hash": "0xB436EC3746CA0CEA",
         "params": [
           {
-            "name": "vehicleAsset",
-            "type": "int"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -177788,15 +177784,15 @@
         "hash": "0xD7CA5AE9D45F5198",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177808,15 +177804,15 @@
         "hash": "0xDEDA33888CCE42E0",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177833,10 +177829,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177848,17 +177844,17 @@
         "hash": "0x53852E42645E00E9",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [
           "_IS_THIS_MODEL_A_BUS"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177870,15 +177866,15 @@
         "hash": "0x6241EB3F464A92E9",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177890,15 +177886,15 @@
         "hash": "0x535078529427C5E3",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177910,15 +177906,15 @@
         "hash": "0xEAFCEB0E8164EABF",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -177935,10 +177931,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "xbox-abi-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -178071,7 +178067,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -178211,12 +178207,12 @@
             "type": "Vehicle"
           },
           {
-            "name": "model",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -178716,12 +178712,12 @@
         "hash": "0xA4C70A527775B198",
         "params": [
           {
-            "name": "vehicleAsset",
-            "type": "int"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -178822,8 +178818,8 @@
         "hash": "0xB9F054C57E5EA7EE",
         "params": [
           {
-            "name": "vehicleHash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "vehicleAsset",
@@ -178831,7 +178827,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": true,
@@ -180525,7 +180521,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -181452,7 +181448,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -181927,7 +181923,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -182103,8 +182099,8 @@
         "hash": "0x7991D342A806DA20",
         "params": [
           {
-            "name": "model",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "suppressed",
@@ -182112,10 +182108,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -182160,7 +182156,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -182240,7 +182236,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "corroborated",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -182405,7 +182401,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -182953,7 +182949,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -183330,7 +183326,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "SET_VEHICLE_EXTRA"
         ],
@@ -185469,15 +185465,15 @@
         "hash": "0xE3E90628DBA65261",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -185952,11 +185948,11 @@
           },
           {
             "name": "any4",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Entity",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "_GET_RANDOM_VEHICLE_OF_MODEL_IN_SPHERE"
         ],
@@ -186995,15 +186991,15 @@
         "hash": "0x0D47F8294BEF4CB2",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -187594,15 +187590,15 @@
         "hash": "0x16B21D1D1304863F",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -187614,15 +187610,15 @@
         "hash": "0xCB82C893E35BE5B0",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -187737,15 +187733,15 @@
         "hash": "0xB9874E62FB539C94",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -188550,7 +188546,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "SET_VEHICLE_LIVERY"
         ],
@@ -196214,7 +196210,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "guide-order-conflict",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,

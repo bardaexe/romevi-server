@@ -474,3 +474,51 @@ Three more natives take a game script's wait (the last two cells, as the six of
 `0xAC4EF8F92E5C040C` (`+0x3E8F6B0` -> `+0x3E97F80`). They were found by reading every handler
 and the functions it calls three levels down for the wait (`+0x1C17700`, `+0x5DC2E70`); the
 search finds the six refused before and no others.
+
+## Reading every handler
+
+From batch 2 on (2026-12-20), each native's handler is read by a sweep over the game executable
+and the functions the handler calls, three levels down. For each argument cell it records how
+the handler reads it: a dword, a float (`vmovss`), a BOOL (`cmp … 0` then `setne`), a byte, a
+whole 64-bit cell, 16 bytes at once (an entity's reference or a vector), or the cell's address.
+A 64-bit cell is followed into the functions it is handed to (in a register or on the stack):
+read or written through, it is an address (a pointer parameter, typed by the size it is read
+or written at); compared, stored or hashed, it is a value. A handler that marks the script
+heap's card for a cell (the address of the slot, minus the heap's base, shifted by 9) takes an
+address in the script heap there. The sweep also finds the game-script wait (`+0x1C17700`,
+`+0x5DC2E70`) and the task-type token (`+0x192D3C0`). A row becomes `traced` when every cell
+agrees with its type; its parameters keep the sources' names except as below.
+
+- **A cell never read** is named `unusedN` (N its cell). Its type stays.
+- **A one-cell value the game reads or writes through** becomes a pointer: `int*` for 4 bytes,
+  `float*`, `Vector3*` or `Entity*` for 16 bytes by what it is, `Any*` when the size says
+  nothing. A script gives `Native.Out(kind)` there, never a number.
+- **A cell read whole and never used as an address** is `Hash64`, so all 64 bits reach the
+  game (an `int`, `Hash` or `Any` kept only 32).
+- **A model key**: a cell handed in `rcx` to `+0xBF810` (or `+0xE2A370`), the model lookup
+  `IS_MODEL_VALID` (`+0x166AE10`), `REQUEST_MODEL` and `IS_MODEL_IN_CDIMAGE` use, is
+  `modelKey:Hash64`: the 64-bit key `GET_ENTITY_MODEL` gives, or a model's name.
+
+### Batch 2: what Qbox needs, and every model key
+
+The 91 natives of the table that Qbox's resources call with an unknown parameter, and the 50
+natives that hand a cell to the model lookup. Typed 32-bit before, these model keys lost their
+upper half: `IS_PED_MODEL`, `IS_VEHICLE_MODEL`, `IS_THIS_MODEL_A_*`,
+`GET_DISPLAY_NAME_FROM_VEHICLE_MODEL`, `GET_MAKE_NAME_FROM_VEHICLE_MODEL`,
+`GET_VEHICLE_CLASS_FROM_NAME`, `GET_VEHICLE_MODEL_NUMBER_OF_SEATS`, `REQUEST_VEHICLE_ASSET`,
+`HAS_VEHICLE_ASSET_LOADED`, `REMOVE_VEHICLE_ASSET`, `SET_VEHICLE_MODEL_IS_SUPPRESSED`,
+`IS_ENTITY_TOUCHING_MODEL`, `PIN_CLOSEST_MAP_ENTITY`, `WOULD_ENTITY_BE_OCCLUDED` and the
+proposed-name model natives. Read by hand as well:
+
+| Native | Handler | What it reads | Signature now |
+|---|---|---|---|
+| `TASK_GO_STRAIGHT_TO_COORD` `0xB0E190742894A84B` | `+0x44C5BE0` -> `+0x44E7260` | the ped (cells 0-1), then cells 2-11 copied whole as one 80-byte block: a vector at `+0x00`, a float at `+0x10`, a dword at `+0x14` (a time in ms, -1 for none: `cvtsi2ss`, × 0.001), a byte at `+0x18`, floats at `+0x1C` and `+0x20`, 16 bytes at `+0x24`, a vector at `+0x40`. The fields are packed 4 bytes apart, not one a cell: the sources' one float a cell put y where the game reads z | `void (Ped ped, Vector3 target, Hash64 speedAndTimeout, Hash64 cell5, Hash64 cell6, Hash64 cell7, Hash64 cell8, Hash64 cell9, Vector3 vector10)`: a cell holding two fields takes them packed (`low | high << 32`) |
+| `GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL` `0xCB8BC0376085ADD5` | `+0x445F320` -> `+0x4483120` | cell 0 a dword; cells 1-5 addresses: 1 gets a dword (hit), 2 and 3 16 bytes each (end point, surface normal), 4 a dword (the material, `mov [rsi], eax` after `+0x4FC21D0`), 5 16 bytes (the entity hit, through `+0x2A6520`). The sources had cells 4-5 as one entity by value | `int (int shapeTestHandle, BOOL* outHit, Vector3* outEndCoords, Vector3* outSurfaceNormal, Hash* outMaterial, Entity* outEntityHit)` |
+| `GET_CLOSEST_PED` `0x58807E9B3CC54789` | `+0x4BCA8C0` -> `+0x4BEB910` | cell 5 handed on the stack; the worker writes 16 bytes there (`vmovups [rsi], xmm0`) | `outPed:Ped*` |
+| `DELETE_ENTITY`, `DELETE_PED`, `SET_ENTITY_AS_NO_LONGER_NEEDED` | | as `DELETE_VEHICLE`: the address of an entity's reference, read (two qwords) and cleared (16 bytes written) | `void (Entity* inOutEntity)` |
+| `REMOVE_BLIP` `0xB8555AB50D3C3625` | | the address of a blip: a dword read, then cleared | `void (int* inOutBlip)` |
+
+`DISABLE_PLAYER_FIRING` (`+0x44FE3D0`) reads neither of its cells: it calls `+0x451A430` with
+nothing, for the local player, whatever it is given.
+`PLAY_PED_AMBIENT_SPEECH_NATIVE`'s second cell is an address in the script heap (its handler
+marks the card), as the table had it.

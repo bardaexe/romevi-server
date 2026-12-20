@@ -177,34 +177,24 @@ fn model_keys_are_the_games_own() {
 
 #[test]
 fn only_model_keys_take_names() {
+    // A `Hash64` is any whole 64-bit cell the game reads as a value; only a model key (the
+    // cell the game hands to its model lookup, named `modelKey`) also takes a model's name.
     let table = table();
     let mut models = 0;
     for native in table.all() {
         for parameter in &native.parameters {
-            if parameter.kind != Kind::Hash64 {
-                continue;
+            if parameter.name == "modelKey" {
+                assert_eq!(
+                    parameter.kind,
+                    Kind::Hash64,
+                    "{}: a 32-bit model key",
+                    native.name
+                );
             }
-            assert!(
-                // An outfit's item, outfit, request and the overrides' pairs: numbers only.
-                matches!(
-                    parameter.name,
-                    "modelKey"
-                        | "door"
-                        | "iplKey"
-                        | "item"
-                        | "outfit"
-                        | "request"
-                        | "any3"
-                        | "any4"
-                ),
-                "{}: `{}` is a 64-bit key of another kind: say whether it takes a name",
-                native.name,
-                parameter.name
-            );
             models += usize::from(parameter.takes_model());
         }
     }
-    assert_eq!(models, 17);
+    assert_eq!(models, 53);
 }
 
 /// The arguments of a call in an example, from just after its `(`: each a literal as JSON,

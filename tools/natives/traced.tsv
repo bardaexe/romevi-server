@@ -14,3 +14,131 @@ A6EC0A6FABFA920B	_SET_VEHICLE_PICK_UP_ROPE_FLAG	traced-descriptive		vehicle:Vehi
 A490361132B4E30A		traced		collection:int,any1:Any,any2:Any,b3:BOOL,wait:Any,waitSlot:int	deny
 3917CCB414B4228D		traced		i0:int,i1:int,i2:int,b3:BOOL,wait:Any,waitSlot:int	deny
 AC4EF8F92E5C040C		traced		i0:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny
+00C5E83C65A878C9		traced		modelKey:Hash64	
+0121BBE16337CEB2		traced			
+0565F19B487129C6				i0:int,vec1:Vector3,f2:float,b3:BOOL,b4:BOOL,b5:BOOL,any6:Hash64,b7:BOOL,f8:float,any9:Hash64,i10:int	
+0655B748BDA840CC		traced		f0:float,f1:float,f2:float,f3:float,any4:Any*	
+066C9A3A33F10EBF		traced		inOutPed:Entity*	
+098A5D55219FEBD4		traced			
+0B980F3A6C922340		traced			
+0D47F8294BEF4CB2		traced		modelKey:Hash64	
+0ED48AFE8A2DE9E3		traced		modelKey:Hash64	
+11DF055CA757AF15		traced			
+14308F2177663DBB		traced			
+16B21D1D1304863F		traced		modelKey:Hash64	
+18E48FD30685E9FA		traced		modelKey:Hash64	
+1B6BD1B0CCD7EE98		traced			
+1C49648FC78528B6		traced			
+1CCF9BB8A9653CFA		traced			
+21468974D51C1437		traced		entity:Entity,modelKey:Hash64	
+292E82253C0F6216		traced			
+295D8BE7A3545C70		traced		modelKey:Hash64	
+29C0E72B968EA831		traced			
+2DD645A598C57886		traced		ped0:Ped,vec1:Vector3,unused4:BOOL,b3:BOOL	
+2DFE46C8D8A0DAA1		traced			
+2FAB58182347222A		traced			
+34EC359184E16AE4		traced		modelKey:Hash64	
+385DDBAAFFBA5AB1		traced		vehicle:Vehicle,modelKey:Hash64	
+3E120E8B03F73707		traced			
+3E3C457F9E0D201B		traced		i0:int,i1:int,modelKey:Hash64	
+417DA746507A12C5		traced		i0:int,modelKey:Hash64,ref2:Any*	
+4292902F92D3BE57		traced			
+42E65B68B32C7387		traced		inOutEntity:Entity*	
+45F06CF45EEF51DA		traced			
+4BEC7117B045331C		traced			
+4DBA312A4981EA48		traced			
+50DA6AD7E0691AF6		traced			
+5228E1BFB8B1B049		traced			
+535078529427C5E3		traced		modelKey:Hash64	
+53852E42645E00E9		traced		modelKey:Hash64	
+53E25C7ADC65CCAE		traced			
+54F86920946442C7		traced			
+557C530415DC3B61		traced		coords:Vector3,heading:float,p4:int,unused4:BOOL,p6:Entity,p7:BOOL	
+58807E9B3CC54789		traced		coords:Vector3,radius:float,p4:BOOL,p5:BOOL,outPed:Ped*,p7:BOOL,p8:BOOL,p9:BOOL,pedType:BOOL	
+5B6F41FD2C24319E				ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,any4:Hash64,i5:int	
+5CE1AA79C886F927		traced			
+5F709C16F2C4A451		traced			
+60ED09180606D50B		traced			
+611B6219061182BE		traced			
+61DEA2C9752A9062		traced			
+622A2E49ED7C4747		traced			
+6241EB3F464A92E9		traced		modelKey:Hash64	
+62CC82FFB7FEBD6A		traced			
+62D7F2A8EC299D67				modelKey:Hash64,coords:Vector3,b3:BOOL,b4:BOOL,unused5:Any,b6:BOOL,i7:int,cancelToken:Hash64,taskTypeToken:int	
+656F4E4D7BF52DB0		traced			
+6C00D67ECAB9054D		traced		modelKey:Hash64,coords:Vector3,unused3:BOOL	
+6E20D1C36CF323AE		traced			
+7075537FD7A862E4		traced			
+71172154609F503F		traced			
+7564A64B94C1FF5E		traced			
+75B661AD90CF97DA		traced		modelKey:Hash64,coords:Vector3,flags:int	
+794E332BFAC1C285				entity0:Entity,unused2:Any,unused3:Any,i3:int,b4:BOOL,i5:int,unused7:Any	
+7991D342A806DA20		traced		modelKey:Hash64,suppressed:BOOL	
+7FB384F8DD8F14DF		traced			
+834CDF67555CB075		traced			
+895CEAF912BFC7FF		traced			
+8D3BF9249A7145EE		traced		modelKey:Hash64,any1:Hash64,i2:int	
+8E930071290C4928		traced			
+904F5A6D023F2080		traced			
+92E8F3C3EA28A89F		traced		entity:Entity,unused2:BOOL	
+968C1ECA47202CF2		traced			
+9DB903CF05D701C5		traced			
+9E39EF33DC678603		traced		ptfxHandle:int,r:float,g:float,b:float,unused4:BOOL	
+A48BC4EA86630383		traced			
+A4C70A527775B198		traced		modelKey:Hash64	
+ADABD80B915ED8C2		traced			
+B0E190742894A84B		traced		ped:Ped,target:Vector3,speedAndTimeout:Hash64,cell5:Hash64,cell6:Hash64,cell7:Hash64,cell8:Hash64,cell9:Hash64,vector10:Vector3	
+B41E31626C906982		traced			
+B436EC3746CA0CEA		traced		modelKey:Hash64	
+B5A5A173743AAAFC		traced		hash0:Hash,modelKey:Hash64	
+B5D931480F975EE7				modelKey:Hash64,coords:Vector3,b3:BOOL,b4:BOOL,unused5:Any,b6:BOOL,b7:BOOL,i8:int,cancelToken:Hash64,taskTypeToken:int	
+B6C9BC961EBC05DD				coords:Vector3,radius:float,modelKey:Hash64,isMission:BOOL,p5:BOOL,unused6:BOOL	
+B8555AB50D3C3625		traced		inOutBlip:int*	
+B8BE88D853EF6F30		traced		i0:int,modelKey:Hash64	
+B9874E62FB539C94		traced		modelKey:Hash64	
+B9F054C57E5EA7EE		traced		modelKey:Hash64,vehicleAsset:int	
+C564DBE7301F124C		traced		i0:int,i1:int,modelKey:Hash64	
+C9BAE7E4AD0BA2FC		traced		coords:Vector3,radius:float,modelKey:Hash64,flags:int	
+CA75A408362AA4E5		traced		ped:Ped,modelKey:Hash64	
+CB82C893E35BE5B0		traced		modelKey:Hash64	
+CB8BC0376085ADD5		traced	int	shapeTestHandle:int,outHit:BOOL*,outEndCoords:Vector3*,outSurfaceNormal:Vector3*,outMaterial:Hash*,outEntityHit:Entity*	
+CCC0F63B0EA170A2		traced			
+CE0179A02562841D		traced		modelKey:Hash64,i1:int,i2:int	
+D21824F5CAB09D98		traced			
+D3102DEA56E81C60		traced		ped:Ped,unused2:Entity,unused4:const char*,p3:int,p4:BOOL,p5:float,p6:BOOL	
+D72BDB9D71FB0122		traced			
+D742B065B5269106		traced			
+D7CA5AE9D45F5198		traced		modelKey:Hash64	
+D81D29F467466460		traced			
+D9EE36D7A7D55161		traced			
+DA2DD28D9463378A		traced		modelKey:Hash64	
+DC3E99DC717BEE65		traced		modelKey:Hash64,model:int,hash2:Hash	
+DEDA33888CCE42E0		traced		modelKey:Hash64	
+E2DA35F466854298		traced			
+E2E62E57B89518D3		traced			
+E3E90628DBA65261		traced		modelKey:Hash64	
+E43D4BA6F6C22A5C		traced			
+E5D157829F6B52FE		traced			
+E645C63385285F13		traced			
+E9500D321E10C3ED		traced		ped:Ped,p1:BOOL,unused3:BOOL	
+E9D4698BB68E2D07		traced		inOutEntity:Entity*	
+EAFCEB0E8164EABF		traced		modelKey:Hash64	
+ECCBF9DEA3198DF7		traced		i0:int,entity1:Entity,vec2:Vector3,vec3:Vector3,f4:float,b5:BOOL,b6:BOOL,b7:BOOL,unused11:BOOL,i9:int	
+ED60C59FF0F96510		traced			
+EE3128C6E8B2F554		traced			
+EEACAC53A52DC2BF		traced		ped:Ped,targetEntity:Entity,duration:int,unused5:float,p4:float,unused7:float	
+EF835089D65467A5		traced			
+F3059961D8B11E46		traced			
+F5232E6708E87849				modelKey:Hash64,i1:int,wait:Hash64,waitSlot:int	deny
+F52878E69C20597E		traced			
+F64ADA162607BAAB		traced			
+F774ECC4DD68F0C5		traced		ptfxHandle:int,unused1:BOOL	
+F812ADA38B08B2CD		traced			
+F848F103C6D37271		traced			
+F85AE000CC47E5D3		traced			
+F8B2C59E03D79819		traced			
+F9F5FD94F97BC258		traced			
+FBAFC777947C9E81		traced			
+FC75A31343651E99		traced			
+FE1F80AD8D9CCCDA		traced			
+2A060376D68F6D60		traced		unused0:int,unused1:BOOL	
