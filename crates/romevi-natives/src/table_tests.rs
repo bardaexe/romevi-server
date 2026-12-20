@@ -194,7 +194,77 @@ fn only_model_keys_take_names() {
             models += usize::from(parameter.takes_model());
         }
     }
-    assert_eq!(models, 60);
+    assert_eq!(models, 61);
+}
+
+/// The natives whose handlers read a text argument as the game's script string object: every
+/// table handler that tests the object's out-of-line flag and takes its characters (found
+/// mechanically in build 1.0.2.1, docs/design/NATIVES-TRACED.md, "The script string object").
+const SCRIPT_STRING_NATIVES: [u64; 29] = [
+    0x5B0F_1F5A_271C_2DD5, // PRINTSTRING
+    0x2F37_9AA0_F02C_1306, // VI_CRASH_NOW_STRING
+    0xAA05_BD7B_CC3E_29C1, // _PRINT_LINE
+    0xD6BD_37C2_7B33_065E, // GET_MATCHING_ENTITIES
+    0xF264_E6DA_6193_AEFB, // _GET_MATCHING_ENTITIES_IN_SCRIPT_AREA
+    0xFBAF_C777_947C_9E81, // START_SCRIPT_FIRE
+    0x33BA_C61B_8087_328A, // _BUSYSPINNER_SET_TEXT
+    0x36D4_0BF6_D8EA_1B16, // GET_HASH_KEY
+    0x80C6_E1F1_84E0_E32E, // GET_LENGTH_OF_LITERAL_STRING
+    0xE6F5_EF35_5D60_987E, // _GET_ARBITRARY_STRING_HASH
+    0x953E_3D74_5EBD_5F97, // _GET_DYNAMIC_HASH_STRING
+    0xB328_8879_94A5_0698, // _GET_LEGACY_STRING_HASH
+    0x1738_B5FC_246D_29A8, // _GET_LEGACY_STRING_ID
+    0xB89B_D731_9094_ADD8, // _GET_NONFINAL_HASH_FROM_STRING
+    0x57DD_E4CA_5330_8CAD, // _GET_SCRIPT_CLASS_NAME_HASH_KEY
+    0x355B_7C1A_FF13_C265, // _GET_SCRIPT_ENUM_VALUE_NAME_HASH_KEY
+    0x7182_4647_B793_C743, // _GET_SCRIPT_EVENT_NAME_HASH_KEY
+    0xC301_F025_1E3B_2F53, // _GET_SCRIPT_FIELD_NAME_HASH_KEY
+    0xD37E_FD1F_F61F_C00A, // _GET_SCRIPT_HASH_KEY_64
+    0x32B7_558E_D047_F5E5, // _GET_SCRIPT_METHOD_NAME_HASH_KEY
+    0x7E79_4609_14D3_E425, // _GET_STAT_HASH_KEY
+    0x3B78_6C0D_6288_906E, // _GET_TYPED_HASH_KEY_2
+    0x7BE9_5D5F_B085_6A94, // _GET_TYPED_HASH_KEY_7
+    0x79CC_E227_5741_E1B9, // _GET_TYPED_HASH_KEY_8
+    0x29E1_A3B3_5F02_DE41, // NETWORK_HANDLE_FROM_MEMBER_ID
+    0x16F6_73F7_EF8D_8444, // NETWORK_HANDLE_FROM_STRING
+    0x0785_13A3_232A_E227, // NETWORK_HANDLE_FROM_USER_ID
+    0xACE5_84FD_4713_29E0, // TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS_WITH_CRUISE_SPEED
+    0xD310_2DEA_56E8_1C60, // _TASK_START_SCENARIO_IN_PLACE_2
+];
+
+#[test]
+fn text_parameters_are_the_script_strings_their_handlers_read() {
+    let table = table();
+    let mut marked: Vec<u64> = Vec::new();
+    for native in table.all() {
+        let strings = native
+            .parameters
+            .iter()
+            .filter(|p| p.kind == Kind::ScriptString)
+            .count();
+        if strings > 0 {
+            assert_eq!(strings, 1, "{}: one script string", native.name);
+            marked.push(native.hash);
+        }
+        for parameter in &native.parameters {
+            assert_ne!(
+                parameter.written, "const char*",
+                "{} {}: read the handler first: a text parameter of this build is a \
+                 ScriptString unless its handler takes characters \
+                 (docs/design/NATIVES-TRACED.md)",
+                native.name, parameter.name
+            );
+        }
+    }
+    marked.sort_unstable();
+    let mut expected = SCRIPT_STRING_NATIVES.to_vec();
+    expected.sort_unstable();
+    assert_eq!(marked, expected);
+    let crash = table.find("VI_CRASH_NOW_STRING").unwrap();
+    assert!(
+        crash.denied,
+        "a script string never makes a crashing native callable"
+    );
 }
 
 /// The arguments of a call in an example, from just after its `(`: each a literal as JSON,

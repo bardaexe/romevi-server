@@ -223,8 +223,8 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
         .count();
     // Every whole 64-bit cell the handlers read as a value (docs/design/NATIVES-TRACED.md):
     // model keys, doors' handles, outfit items and requests, texture dictionary keys, 64-bit
-    // flag masks and other 64-bit values.
-    assert_eq!(keyed, 234);
+    // flag masks, navmesh swap names, interior types and other 64-bit values.
+    assert_eq!(keyed, 239);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
@@ -259,11 +259,10 @@ fn hashes_strings_and_pointers_never_carry_an_address() {
     let print = table.find("PRINTSTRING").unwrap();
     let wire = prepare(print, &[json!("hello")]).unwrap();
     let call = marshal(print, &wire, &mut scratch).unwrap();
-    // The string is the call's own copy, in its scratch.
-    let base = call.cells()[0] as usize;
-    // SAFETY: the cell is the address of the call's own NUL-terminated copy.
-    let text = unsafe { std::ffi::CStr::from_ptr(base as *const std::ffi::c_char) };
-    assert_eq!(text.to_str().unwrap(), "hello");
+    // The string is the call's own script string object, in its scratch.
+    // SAFETY: the cell is the address of the call's own object, alive with the call.
+    let text = unsafe { super::script_string::read_as_handler(call.cells()[0]) };
+    assert_eq!(text.unwrap(), b"hello");
     drop(call);
     assert!(prepare(print, &[json!(0xDEAD_BEEFu64)]).is_err());
     assert!(marshal(print, &[json!(0xDEAD_BEEFu64)], &mut scratch).is_err());
