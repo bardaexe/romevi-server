@@ -6,6 +6,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use romevi_game::spawn::Creation;
 use romevi_session::order::Spawned;
@@ -40,6 +41,14 @@ pub(super) enum Order {
 pub(super) static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
 
 pub(super) static DONE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// The server said a resource holds this player's spawn (`spawnHeld`).
+static HELD: AtomicBool = AtomicBool::new(false);
+
+/// Whether the server said a resource holds this player's spawn.
+pub(crate) fn held() -> bool {
+    HELD.load(Ordering::Acquire)
+}
 
 /// The weapon being given to this game's player: the game's give task, the weapon, the ped.
 pub(super) static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None);
@@ -77,6 +86,19 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
 
 /// From the session thread: the server's orders of one synchronisation.
 pub fn orders(received: &[romevi_session::Order]) {
+    for order in received {
+        if let romevi_session::Order::SpawnHeld(spawn_held) = order {
+            tracing::info!(
+                "the server says this player's spawn is {}",
+                if spawn_held.held {
+                    "held"
+                } else {
+                    "no longer held"
+                }
+            );
+            HELD.store(spawn_held.held, Ordering::Release);
+        }
+    }
     let Ok(mut orders) = ORDERS.lock() else {
         return;
     };
@@ -119,4 +141,6 @@ pub fn clear() {
     if let Ok(mut giving) = GIVING.lock() {
         *giving = None;
     }
+    HELD.store(false, Ordering::Release);
+    super::arrival::clear();
 }

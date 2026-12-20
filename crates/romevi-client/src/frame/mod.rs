@@ -5,6 +5,7 @@
 
 mod clock;
 mod free_roam;
+mod join_hold;
 mod player_group;
 mod probe;
 mod schedule;

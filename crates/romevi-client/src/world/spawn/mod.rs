@@ -8,7 +8,8 @@
 //! (`giveWeapon`) or armour (`armour`). The session thread reads the orders from the server's
 //! push stream; the game's main thread carries them out with the game's natives, once
 //! the game is in free roam in the server's world; the session thread sends the answers. No
-//! resource script is involved on this side.
+//! resource script is involved on this side. The first spawn of a session arrives held until
+//! its ground is loaded, under the join's loading screen or a fade ([`arrival`]).
 //!
 //! The server's world settings (the order `world`, [`romevi_session::shared_world`]) are carried
 //! out here too, every frame: its clock and weather, how full the streets are (the owner's
@@ -16,6 +17,7 @@
 //! on a server), and the wanted level as the server's `police` switch says (off by default: the
 //! server keeps no wanted level).
 
+mod arrival;
 mod environment;
 mod orders;
 mod police;
@@ -26,6 +28,7 @@ mod trip;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use arrival::{landed, placed};
 pub(crate) use environment::environment;
-pub(crate) use orders::{answers, clear, orders};
+pub(crate) use orders::{answers, clear, held, orders};
 pub(crate) use tick::tick;

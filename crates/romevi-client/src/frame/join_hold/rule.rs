@@ -1,0 +1,325 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! When the join's loading screen comes down: the rule alone, with the clock passed in.
+//!
+//! The game asks to take its loading screen down when its world is up (the held screen's gate
+//! notes the ask). From then the screen stays until the story is isolated, the player's look is
+//! not being made, and the join spawn is placed and landed (or a resource holds the spawn: its
+//! screen is to be seen). Past [`JOIN_HOLD_LIMIT`] it comes down all the same, naming what was
+//! still awaited. Without the gate (the screen could not be held) the game takes it down itself:
+//! the rule only notes when, which ends the UI's hiding.
+
+use std::time::{Duration, Instant};
+
+/// The longest the loading screen is held after the game asked to take it down: past it, it
+/// comes down whatever is still awaited. What it bounds is how fast one PC makes the player's
+/// person and loads the ground at the spawn.
+pub(crate) const JOIN_HOLD_LIMIT: Duration = Duration::from_secs(60);
+
+/// What the game and the framework say, in one frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Facts {
+    /// The game asked to take its loading screen down (noted by the gate).
+    pub asked: bool,
+    /// The loading screen is held by the gate.
+    pub gate: bool,
+    /// The game's loading screen reads as up (`GET_IS_LOADING_SCREEN_ACTIVE`).
+    pub screen_up: bool,
+    /// The story is isolated: no story script alive, starts refused.
+    pub isolated: bool,
+    /// The player's own look is being made.
+    pub look_busy: bool,
+    /// The join spawn is placed.
+    pub spawn_placed: bool,
+    /// The join spawn has landed: the ground around the player read as loaded, or its wait ran
+    /// out.
+    pub spawn_landed: bool,
+    /// The server says a resource holds the player's spawn.
+    pub spawn_held: bool,
+}
+
+/// Where the join's loading screen is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Stage {
+    Loading,
+    Shown,
+}
+
+/// What a frame decided.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    Wait,
+    /// Take the loading screen down: everything is ready, `waited` after the game asked.
+    Release {
+        waited: Duration,
+    },
+    /// Take it down all the same: [`JOIN_HOLD_LIMIT`] passed with `missing` still awaited.
+    ReleaseLate {
+        waited: Duration,
+        missing: Vec<&'static str>,
+    },
+}
+
+/// The join's loading screen, from the first frame to the one it comes down in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Rule {
+    stage: Stage,
+    /// A frame was seen already.
+    observed: bool,
+    /// The screen read as up once.
+    seen_up: bool,
+    /// When the game asked (or, without the gate, when the screen was seen down).
+    asked_at: Option<Instant>,
+}
+
+/// What is still awaited, in the words of the log: the story, the look, the spawn (not placed)
+/// or the ground (placed, not landed). A held spawn awaits no spawn.
+pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
+    let mut missing = Vec::new();
+    if !facts.isolated {
+        missing.push("the story");
+    }
+    if facts.look_busy {
+        missing.push("the look");
+    }
+    if !facts.spawn_held {
+        if !facts.spawn_placed {
+            missing.push("the spawn");
+        } else if !facts.spawn_landed {
+            missing.push("the ground");
+        }
+    }
+    missing
+}
+
+impl Rule {
+    pub(crate) const fn new() -> Self {
+        Self {
+            stage: Stage::Loading,
+            observed: false,
+            seen_up: false,
+            asked_at: None,
+        }
+    }
+
+    pub(crate) fn stage(&self) -> Stage {
+        self.stage
+    }
+
+    /// When the game asked to take its loading screen down, once it has.
+    pub(crate) fn asked_at(&self) -> Option<Instant> {
+        self.asked_at
+    }
+
+    /// Note the ask: the gate's, or the screen seen down after it was up (or, without the gate,
+    /// down at the very first frame: nothing was ever up). With the gate, a first reading of
+    /// down is not believed: ending the story before the game asked would keep its world down.
+    fn note_ask(&mut self, facts: &Facts, now: Instant) {
+        let first = !self.observed;
+        self.observed = true;
+        self.seen_up |= facts.screen_up;
+        let down = !facts.screen_up && (self.seen_up || (first && !facts.gate));
+        if self.asked_at.is_none() && (facts.asked || down) {
+            self.asked_at = Some(now);
+        }
+    }
+
+    /// One frame. Once shown, it stays shown and every later frame waits.
+    pub(crate) fn step(&mut self, facts: Facts, now: Instant) -> Step {
+        if self.stage == Stage::Shown {
+            return Step::Wait;
+        }
+        self.note_ask(&facts, now);
+        let Some(asked) = self.asked_at else {
+            return Step::Wait;
+        };
+        let waited = now.saturating_duration_since(asked);
+        if !facts.gate {
+            self.stage = Stage::Shown;
+            return Step::Release { waited };
+        }
+        let missing = missing(&facts);
+        if missing.is_empty() {
+            self.stage = Stage::Shown;
+            Step::Release { waited }
+        } else if waited >= JOIN_HOLD_LIMIT {
+            self.stage = Stage::Shown;
+            Step::ReleaseLate { waited, missing }
+        } else {
+            Step::Wait
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The loading screen held and up, nothing ready yet.
+    fn held() -> Facts {
+        Facts {
+            gate: true,
+            screen_up: true,
+            ..Facts::default()
+        }
+    }
+
+    fn ready() -> Facts {
+        Facts {
+            asked: true,
+            isolated: true,
+            spawn_placed: true,
+            spawn_landed: true,
+            ..held()
+        }
+    }
+
+    #[test]
+    fn stays_loading_until_the_game_asks_and_each_fact_holds() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        assert_eq!(rule.step(held(), start), Step::Wait);
+        assert_eq!(rule.asked_at(), None);
+        let asked = Facts {
+            asked: true,
+            ..held()
+        };
+        let at = start + Duration::from_secs(1);
+        assert_eq!(rule.step(asked, at), Step::Wait);
+        assert_eq!(rule.asked_at(), Some(at));
+        for not in [
+            Facts {
+                isolated: false,
+                ..ready()
+            },
+            Facts {
+                look_busy: true,
+                ..ready()
+            },
+            Facts {
+                spawn_placed: false,
+                spawn_landed: false,
+                ..ready()
+            },
+            Facts {
+                spawn_landed: false,
+                ..ready()
+            },
+        ] {
+            assert_eq!(rule.step(not, at + Duration::from_secs(2)), Step::Wait);
+            assert_eq!(rule.stage(), Stage::Loading);
+        }
+        assert_eq!(
+            rule.step(ready(), at + Duration::from_secs(3)),
+            Step::Release {
+                waited: Duration::from_secs(3)
+            }
+        );
+        assert_eq!(rule.stage(), Stage::Shown);
+    }
+
+    #[test]
+    fn a_held_spawn_releases_without_a_spawn() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let held_spawn = Facts {
+            spawn_placed: false,
+            spawn_landed: false,
+            spawn_held: true,
+            ..ready()
+        };
+        assert_eq!(
+            rule.step(held_spawn, start),
+            Step::Release {
+                waited: Duration::ZERO
+            }
+        );
+    }
+
+    #[test]
+    fn the_limit_releases_and_names_what_is_missing() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let placed = Facts {
+            look_busy: true,
+            spawn_landed: false,
+            ..ready()
+        };
+        assert_eq!(rule.step(placed, start), Step::Wait);
+        assert_eq!(
+            rule.step(placed, start + JOIN_HOLD_LIMIT - Duration::from_millis(1)),
+            Step::Wait
+        );
+        assert_eq!(
+            rule.step(placed, start + JOIN_HOLD_LIMIT),
+            Step::ReleaseLate {
+                waited: JOIN_HOLD_LIMIT,
+                missing: vec!["the look", "the ground"],
+            }
+        );
+        let nothing = Facts {
+            asked: true,
+            ..held()
+        };
+        assert_eq!(missing(&nothing), vec!["the story", "the spawn"]);
+    }
+
+    #[test]
+    fn released_once_only() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        assert!(matches!(rule.step(ready(), start), Step::Release { .. }));
+        for later in 1..4 {
+            assert_eq!(
+                rule.step(ready(), start + Duration::from_secs(later)),
+                Step::Wait
+            );
+        }
+        assert_eq!(rule.stage(), Stage::Shown);
+    }
+
+    #[test]
+    fn without_the_gate_only_the_screen_going_down_counts() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let up = Facts {
+            screen_up: true,
+            ..Facts::default()
+        };
+        assert_eq!(rule.step(up, start), Step::Wait);
+        assert_eq!(rule.step(up, start + Duration::from_secs(5)), Step::Wait);
+        let down = start + Duration::from_secs(9);
+        assert_eq!(
+            rule.step(Facts::default(), down),
+            Step::Release {
+                waited: Duration::ZERO
+            },
+            "nothing to wait for: the game took the screen down itself"
+        );
+        assert_eq!(rule.asked_at(), Some(down));
+    }
+
+    #[test]
+    fn with_the_gate_a_first_reading_of_down_is_no_ask() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let down = Facts {
+            gate: true,
+            ..Facts::default()
+        };
+        assert_eq!(rule.step(down, start), Step::Wait);
+        assert_eq!(rule.asked_at(), None);
+    }
+
+    #[test]
+    fn a_screen_down_at_the_first_frame_holds_nothing() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        assert!(matches!(
+            rule.step(Facts::default(), start),
+            Step::Release { .. }
+        ));
+        assert_eq!(rule.asked_at(), Some(start));
+    }
+}

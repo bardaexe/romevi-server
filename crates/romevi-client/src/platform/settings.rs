@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 15] = [
+pub const SWITCHES: [(&str, &str); 16] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -42,7 +42,14 @@ pub const SWITCHES: [(&str, &str); 15] = [
     // Every interaction at a place is a button prompt rather than the game's interaction
     // (`crate::gameui`): for trying which looks right.
     (crate::gameui::POSITION_PROMPTS, "0"),
+    // The join hold: the game's loading screen held until the player stands at the spawn, the
+    // framework's UI hidden until then (`crate::frame::join_hold`); `0` lets the game take its
+    // screen down itself, for comparing in the game.
+    (JOIN_HOLD, "1"),
 ];
+
+/// The development switch of the join hold: on unless it says `0`.
+pub const JOIN_HOLD: &str = "ROMEVI_JOIN_HOLD";
 
 /// The switch that puts the phone's hooks in for the resources' apps: on unless the launcher
 /// turns it off.
@@ -269,6 +276,7 @@ mod tests {
             "the game hooks are off unless turned on"
         );
         assert_eq!(out[BODY_POSE_HOOKS], "1", "the body pose hooks are on");
+        assert_eq!(out[JOIN_HOLD], "1", "the join hold is on");
         assert_eq!(
             out[PAGES_STRICT_HANDLES], "1",
             "the page host keeps strict handle checks unless turned off"

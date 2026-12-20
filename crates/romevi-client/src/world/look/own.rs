@@ -437,3 +437,11 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
         }
     }
 }
+
+/// Whether the player's own look is being made (waiting to start, its ped made or dressed).
+pub(crate) fn busy() -> bool {
+    let own = OWN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    !matches!(own.stage, Stage::Idle)
+}

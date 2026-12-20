@@ -49,6 +49,10 @@ pub unsafe extern "C" fn romevi_storage_context_v1(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn romevi_input_v1(input: *const crate::pages::host::Input) -> u32 {
     std::panic::catch_unwind(|| {
+        // Under the join's loading screen the pages take no keys or mouse, and voice reads none.
+        if crate::platform::join::hides_ui() {
+            return 0;
+        }
         // SAFETY: the caller's contract, passed on.
         let taken = unsafe { crate::pages::host::input(input) };
         // SAFETY: as above.

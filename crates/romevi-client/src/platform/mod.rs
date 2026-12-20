@@ -7,6 +7,7 @@
 
 pub(crate) mod fatal;
 pub(crate) mod features;
+pub(crate) mod join;
 pub mod launcher;
 pub(crate) mod log;
 pub(crate) mod plates;

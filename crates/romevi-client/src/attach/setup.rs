@@ -61,6 +61,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
         ),
     }
+    // The join's loading screen held until the player is in place, unless the switch is off.
+    install_join_hold(image);
     // The key prompts show the player's own keys, unless the switch is off.
     crate::prompts::install(image);
     // The game's own phone for server resources, unless the switch is off.
@@ -92,6 +94,27 @@ fn install_hooks(image: &Image) {
     }
     if settings::switch(settings::BODY_POSE_HOOKS) {
         install_body_poses(image);
+    }
+}
+
+/// The game's loading screen held for the join, and the UI hidden until it comes down; both
+/// off with `ROMEVI_JOIN_HOLD=0`.
+fn install_join_hold(image: &Image) {
+    if !settings::switch(settings::JOIN_HOLD) {
+        tracing::info!(
+            "join: the loading screen is not held ({}=0); the game takes it down itself",
+            settings::JOIN_HOLD
+        );
+        return;
+    }
+    crate::platform::join::begin();
+    match romevi_game::hooks::loading::install(image) {
+        0 => tracing::info!(
+            "join: the game's loading screen is held until the player stands at the spawn; the UI is hidden until then"
+        ),
+        code => tracing::warn!(
+            "join: the loading screen cannot be held on this build (the runtime answered {code}); the UI is hidden until the game takes it down"
+        ),
     }
 }
 

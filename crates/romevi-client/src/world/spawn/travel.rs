@@ -19,13 +19,15 @@ use serde_json::{Value, json};
 
 use crate::game::{Game, NamedNative, native};
 
+use super::arrival::{self, Arrival};
 use super::tick::{guid, place};
 use super::trip::{self, Asks, Progress, Step, Trip};
 
-/// The trip under way and the body it moves.
+/// The trip under way and the body it moves; a spawn's arrival carries its answer.
 struct Going {
     trip: Trip,
     body: Value,
+    arrival: Option<Arrival>,
 }
 
 static GOING: Mutex<Option<Going>> = Mutex::new(None);
@@ -85,6 +87,29 @@ pub(super) fn end(game: &Game, why: &str) {
     };
     tracing::info!("teleport: the trip under way ends ({why}); let go where it is");
     run(game, &trip::release(), &going.body);
+    if let Some(arrival) = going.arrival {
+        arrival::ended(game, arrival);
+    }
+}
+
+/// A spawn's arrival: `ped` held and put at `to`, landed once the ground around it is loaded
+/// ([`Trip::arrive`]); its answer goes then.
+pub(super) fn arrive(game: &Game, ped: &Value, to: [f64; 3], arrival: Arrival) {
+    end(game, "a spawn");
+    let (trip, steps) = Trip::arrive(to.map(|value| value as f32), Instant::now());
+    run(game, &steps, ped);
+    arrival::begun();
+    tracing::info!(
+        "spawn: placed at the spawn the server chose, held until the ground is loaded{}",
+        if arrival.fade { " (under a fade)" } else { "" }
+    );
+    if let Ok(mut going) = GOING.lock() {
+        *going = Some(Going {
+            trip,
+            body: ped.clone(),
+            arrival: Some(arrival),
+        });
+    }
 }
 
 /// Carry out a teleport of `ped` to `position`: at once when it is near, else the trip starts.
@@ -107,7 +132,11 @@ pub(super) fn start(game: &Game, ped: &Value, position: [f64; 3]) -> Result<(), 
         trip.height
     );
     if let Ok(mut going) = GOING.lock() {
-        *going = Some(Going { trip, body });
+        *going = Some(Going {
+            trip,
+            body,
+            arrival: None,
+        });
     }
     Ok(())
 }
@@ -154,12 +183,18 @@ pub(super) fn tick(game: &Game, in_world: bool) {
     if !in_world {
         tracing::info!("teleport: out of the server's world during a trip; let go");
         run(game, &trip::release(), &going.body);
+        if let Some(arrival) = going.arrival {
+            arrival::ended(game, arrival);
+        }
         return;
     }
     let alive = guid(&going.body).is_some_and(|guid| game.valid(guid));
     if !alive {
         tracing::info!("teleport: the body of the trip is gone; the trip ends");
         game.run(native!("CLEAR_FOCUS"), &[]);
+        if let Some(arrival) = going.arrival {
+            arrival::ended(game, arrival);
+        }
         return;
     }
     let loaded = reading(game, &going);
@@ -168,9 +203,11 @@ pub(super) fn tick(game: &Game, in_world: bool) {
     if let Some(line) = line(progress) {
         tracing::info!("{line}");
     }
-    if !matches!(progress, Progress::Landed { .. })
-        && let Ok(mut held) = GOING.lock()
-    {
-        *held = Some(going);
+    if !matches!(progress, Progress::Landed { .. }) {
+        if let Ok(mut held) = GOING.lock() {
+            *held = Some(going);
+        }
+    } else if let Some(arrival) = going.arrival {
+        arrival::ended(game, arrival);
     }
 }

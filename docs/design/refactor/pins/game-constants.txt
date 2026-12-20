@@ -2121,6 +2121,24 @@ src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = I
 src/hooks/handlers.rs: const BLAST_NEAR: f32 = 30.0
 src/hooks/handlers.rs: const FIRE_NEAR: f32 = 8.0
 src/hooks/handlers.rs: const BLAST_FRAMES: u64 = 90
+src/hooks/loading.rs: 0x4462B5A
+src/hooks/loading.rs: 0x5A36890
+src/hooks/loading.rs: 0x2B1CCF2
+src/hooks/loading.rs: 0x1CD70A0
+src/hooks/loading.rs: 0xE8
+src/hooks/loading.rs: 0x31
+src/hooks/loading.rs: 0x3D
+src/hooks/loading.rs: 0x5D
+src/hooks/loading.rs: 0x01
+src/hooks/loading.rs: 0xE8
+src/hooks/loading.rs: 0xA9
+src/hooks/loading.rs: 0xA3
+src/hooks/loading.rs: 0x1B
+src/hooks/loading.rs: 0xFF
+src/hooks/loading.rs: const NATIVE_SITE: u64 = 0x446_2B5A
+src/hooks/loading.rs: const NATIVE_TARGET: u64 = 0x5A3_6890
+src/hooks/loading.rs: const FADE_SITE: u64 = 0x2B1_CCF2
+src/hooks/loading.rs: const WORKER: u64 = 0x1CD_70A0
 src/hooks/mod.rs: const EVENTS: usize = 1024
 src/hooks/policy.rs: const ALL: Observe = Observe { damage: true, explosion: true, fire: true, projectile: true, shot: true, }
 src/hooks/policy.rs: const PASSES: usize = 256
@@ -3474,6 +3492,7 @@ src/script/script.rs: const REQUEST_EXIT: natives::Native = natives::Native { id
 src/script/story.rs: 0xFF
 src/script/story.rs: 0xE1B6886F
 src/script/story.rs: const SETTLE: Duration = Duration::from_secs(2)
+src/script/story.rs: const AFTER_LOADING: Duration = Duration::from_millis(500)
 src/script/story.rs: const READY_DISTANCE: f32 = 50.0
 src/script/story.rs: const CLEAN_PASSES: u8 = 2
 src/script/story.rs: const GRACE: Duration = Duration::from_secs(10)
