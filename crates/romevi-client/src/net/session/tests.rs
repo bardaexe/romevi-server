@@ -10,6 +10,7 @@ use crate::platform::launcher;
 use crate::platform::session::Session;
 
 use super::inbox::{Line, ViewLog, changed_bucket, delays_line};
+use super::play::{CALLBACK_LOOK, look};
 use super::thread::{UPDATE_LAUNCHER, resolve, trust};
 
 #[test]
@@ -132,4 +133,12 @@ fn the_playback_line_names_the_players_drawn_later() {
         delays_line(&[(PlayerId::new(2), 100.0), (PlayerId::new(5), 163.4)]).as_deref(),
         Some("playback delay: 100 ms for 1 player; player 5 163 ms")
     );
+}
+
+#[test]
+fn the_session_looks_for_callbacks_every_few_milliseconds_until_its_turn() {
+    // Nothing left: no wait. Less than a look: what is left. More: one look.
+    assert_eq!(look(Duration::ZERO), Duration::ZERO);
+    assert_eq!(look(Duration::from_millis(3)), Duration::from_millis(3));
+    assert_eq!(look(Duration::from_millis(50)), CALLBACK_LOOK);
 }

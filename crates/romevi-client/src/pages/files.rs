@@ -185,10 +185,17 @@ impl Pages {
 
     /// What the pages and the natives the server ran have to say to the server.
     pub fn talk(&mut self, connection: &mut Connection) -> Result<(), Error> {
-        push_callbacks(connection)?;
-        push_released(connection)?;
+        self.talk_now(connection)?;
         push_function_answers(connection)?;
         push_native_answers(connection)
+    }
+
+    /// What the pages have to say to the server: their callbacks, and the pages the player
+    /// took the focus back from. Called between the session's turns too, as soon as a callback
+    /// waits, so a click does not wait for the next turn.
+    pub fn talk_now(&mut self, connection: &mut Connection) -> Result<(), Error> {
+        push_callbacks(connection)?;
+        push_released(connection)
     }
 }
 

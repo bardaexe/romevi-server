@@ -21,6 +21,17 @@ use super::seat::Seat;
 /// How often the game sends its player's state and reads everyone else's.
 const SYNC_EVERY: Duration = Duration::from_millis(50);
 
+/// How often, between two synchronisations, the game looks whether a page made a callback: it
+/// goes to the server then, not at the next synchronisation (up to [`SYNC_EVERY`] later, on
+/// every click of a page the server drives).
+pub(super) const CALLBACK_LOOK: Duration = Duration::from_millis(5);
+
+/// How long the next wait for a push may be, with `left` until the next synchronisation: at
+/// most [`CALLBACK_LOOK`], so a page's callback waits no longer than that.
+pub(super) fn look(left: Duration) -> Duration {
+    left.min(CALLBACK_LOOK)
+}
+
 /// How long after a push stream ended, or could not be opened, the game opens it again.
 const LISTEN_AGAIN: Duration = Duration::from_secs(1);
 
@@ -74,7 +85,7 @@ impl Session {
                     self.take_back(connection, seat, launcher_lost, pages, &mut playing, &error)?;
                 }
             }
-            self.pushes(connection, &mut playing, started)?;
+            self.pushes(connection, pages, &mut playing, started)?;
         }
         self.ending(connection)
     }
@@ -159,41 +170,28 @@ impl Session {
         Ok(())
     }
 
-    /// Until the next synchronisation: what the server pushes, as it arrives.
+    /// Until the next synchronisation: what the server pushes, as it arrives, and the pages'
+    /// callbacks as soon as they are made (looked for every [`CALLBACK_LOOK`]).
     fn pushes(
         &self,
         connection: &mut Connection,
+        pages: &mut crate::pages::files::Pages,
         playing: &mut Playing,
         started: Instant,
     ) -> Result<(), String> {
         let next = started + SYNC_EVERY;
         loop {
             let left = next.saturating_duration_since(Instant::now());
-            let Some(stream) = &playing.listener else {
-                std::thread::sleep(left);
-                return Ok(());
-            };
-            match stream.wait(left) {
-                None => return Ok(()),
-                Some(Pushed::Packets(packets)) => {
-                    // The server's orders are the session's; the rest go to the pages, the
-                    // natives, the in-game functions and the game's UI.
-                    let mut orders = Vec::new();
-                    let others: Vec<romevi_session::packet::ToClient> = packets
-                        .into_iter()
-                        .filter_map(|packet| match packet {
-                            romevi_session::packet::ToClient::Order(order) => {
-                                orders.push(order);
-                                None
-                            }
-                            other => Some(other),
-                        })
-                        .collect();
-                    if !orders.is_empty() {
-                        turn(connection, &orders, &self.shown())?;
-                    }
-                    crate::pages::files::deliver(others);
+            let pushed = match &playing.listener {
+                Some(stream) => stream.wait(look(left)),
+                None => {
+                    std::thread::sleep(look(left));
+                    None
                 }
+            };
+            match pushed {
+                None => {}
+                Some(Pushed::Packets(packets)) => self.pushed(connection, packets)?,
                 // The server removed the player: the connection closed with why.
                 Some(Pushed::Closed(error)) if final_error(&error) => {
                     return Err(error.to_string());
@@ -203,7 +201,38 @@ impl Session {
                     playing.listener = None;
                 }
             }
+            if crate::pages::host::callbacks_waiting() {
+                callbacks_now(connection, pages)?;
+            }
+            if Instant::now() >= next {
+                return Ok(());
+            }
         }
+    }
+
+    /// Packets the server pushed: its orders are the session's; the rest go to the pages, the
+    /// natives, the in-game functions and the game's UI.
+    fn pushed(
+        &self,
+        connection: &mut Connection,
+        packets: Vec<romevi_session::packet::ToClient>,
+    ) -> Result<(), String> {
+        let mut orders = Vec::new();
+        let others: Vec<romevi_session::packet::ToClient> = packets
+            .into_iter()
+            .filter_map(|packet| match packet {
+                romevi_session::packet::ToClient::Order(order) => {
+                    orders.push(order);
+                    None
+                }
+                other => Some(other),
+            })
+            .collect();
+        if !orders.is_empty() {
+            turn(connection, &orders, &self.shown())?;
+        }
+        crate::pages::files::deliver(others);
+        Ok(())
     }
 
     /// The loop ended: when the game is ending itself, the server is told why first.
@@ -219,6 +248,23 @@ impl Session {
             return Err(reason);
         }
         Ok(())
+    }
+}
+
+/// The pages' callbacks, sent between two synchronisations. Errors are handled as the
+/// synchronisation handles the pages' turn's.
+fn callbacks_now(
+    connection: &mut Connection,
+    pages: &mut crate::pages::files::Pages,
+) -> Result<(), String> {
+    match pages.talk_now(connection) {
+        Ok(()) => Ok(()),
+        Err(error) if final_error(&error) => Err(error.to_string()),
+        // The next synchronisation finds out whether the connection is gone.
+        Err(error) => {
+            tracing::warn!("pages (NUI): {error}");
+            Ok(())
+        }
     }
 }
 

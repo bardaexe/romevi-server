@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent;color:#fff;font:14px Arial}
+#hit{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;border:0;padding:0;background:#203040}
+#hit.flipped{background:#c08020}
+#panel{position:absolute;left:0;top:0;width:400px;height:100%;background:linear-gradient(to right,rgba(0,0,0,.8),rgba(0,0,0,0));overflow-y:scroll}
+.item{padding:8px;border-bottom:1px solid rgba(255,255,255,.1);border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.6);margin:6px;background:rgba(255,255,255,.08);transition:background .2s}
+#spin{position:absolute;right:100px;top:100px;width:250px;height:250px;border-radius:50%;border:12px solid #fff;border-top-color:#f33;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+</style></head><body><button id="hit"></button><div id="panel"></div><div id="spin"></div><script>
+// A page that works as a busy menu does: every 250 ms it rebuilds 300 rows (about 50 ms of
+// script), it counts its animation frames, and the full-page button behind it flips its colour on
+// every mouse-down (for the driver's --latency). Once a second it calls back `stat`.
+var hit=document.getElementById('hit');
+hit.addEventListener('mousedown',function(){hit.classList.toggle('flipped');});
+var p=document.getElementById('panel');
+function render(n){p.innerHTML='';for(var i=0;i<300;i++){var d=document.createElement('div');d.className='item';d.innerHTML='<small>Item '+i+' / '+n+'</small> <input type="range" min="0" max="100" value="'+((i*7+n)%100)+'"> <button>&lt;</button><button>&gt;</button>';p.appendChild(d);}}
+var n=0,frames=0,last=performance.now(),maxGap=0,renderMax=0;
+function f(now){frames++;var g=now-last;if(g>maxGap)maxGap=g;last=now;requestAnimationFrame(f);}
+requestAnimationFrame(f);
+setInterval(function(){var a=performance.now();render(n++);p.scrollTop=(n*40)%4000;var b=performance.now()-a;if(b>renderMax)renderMax=b;},250);
+setInterval(function(){Nui.call('stat',{raf:frames,maxRafGap:Math.round(maxGap),renderMax:Math.round(renderMax)});frames=0;maxGap=0;renderMax=0;},1000);
+</script></body></html>

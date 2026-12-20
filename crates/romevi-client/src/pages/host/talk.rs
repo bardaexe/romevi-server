@@ -5,6 +5,7 @@
 //! the pages' callbacks.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use romevi_link::nui_cache::Page;
 use romevi_nui::ipc::ToHost;
@@ -134,10 +135,44 @@ pub fn deliver(packet: ToClient) -> bool {
 /// The callbacks the pages made since the last call, for the server.
 pub fn callbacks() -> Vec<ToServer> {
     let Some(nui) = nui() else { return Vec::new() };
-    nui.callbacks
+    let taken: Vec<ToServer> = nui
+        .callbacks
         .lock()
         .map(|callbacks| callbacks.try_iter().take(CALLBACKS_AT_ONCE).collect())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    nui.waiting.taken(taken.len());
+    taken
+}
+
+/// Whether a page made a callback not yet taken: the session sends it before its next turn.
+pub fn callbacks_waiting() -> bool {
+    nui().is_some_and(|nui| nui.waiting.any())
+}
+
+/// How many callbacks the pages made that [`callbacks`] has not taken yet. Counted up before a
+/// callback is queued and down once it is taken, so it is never below the queue's length.
+#[derive(Default)]
+pub(super) struct Waiting(AtomicUsize);
+
+impl Waiting {
+    /// A callback is about to be queued.
+    pub(super) fn heard(&self) {
+        self.0.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// `count` callbacks were taken from the queue (or one could not be queued).
+    pub(super) fn taken(&self, count: usize) {
+        let _ = self
+            .0
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |waiting| {
+                Some(waiting.saturating_sub(count))
+            });
+    }
+
+    /// Whether any waits.
+    pub(super) fn any(&self) -> bool {
+        self.0.load(Ordering::Acquire) > 0
+    }
 }
 
 /// The server could not be asked: answer the page so it does not hang.
