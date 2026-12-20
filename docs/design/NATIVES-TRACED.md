@@ -698,3 +698,10 @@ only that kind of lookup, it is a `Hash` named for the lookup: 38 parameters.
 
 Lookups that player indexes or toggles reach as well (`+0x1B36C20`, `+0xFE7230`) prove nothing
 and were left.
+
+### Batch 8: entity parameters named by their type
+
+A placeholder named for its type and position (`ped0`, `entity1`, `vehicle2`, `object0`) whose
+type the handler proves (the cell goes to the ped, entity, vehicle or object lookup) is named
+`ped`, `entity`, `vehicle` or `object` (then `ped2`... for a second one): 1,900 rows. Other
+placeholders (`i1`, `b2`, `f3`, `any4`) keep their names until something shows what they are.
