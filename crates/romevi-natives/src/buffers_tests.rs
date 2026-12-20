@@ -524,6 +524,6 @@ fn a_struct_the_game_stores_aligned_is_not_placed_as_a_script_object() {
         let wire = prepare(area, &wire_with(area, at, value)).unwrap();
         let call = marshal(area, &wire, &mut scratch).unwrap();
         assert_eq!(address(area, &call, at) % 16, 0);
-        assert!(OUT_BYTES >= 0x38);
     }
+    const { assert!(OUT_BYTES >= 0x38) };
 }
