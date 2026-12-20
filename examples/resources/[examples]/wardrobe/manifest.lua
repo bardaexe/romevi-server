@@ -5,6 +5,6 @@
 -- wardrobe (a head, a haircut, a shirt, a tattoo); the server keeps it for the player's account,
 -- makes it again at their next join and shows it to everyone. Every category, piece and outfit
 -- comes from the server's wardrobe lists: the resource names none.
-description 'A clothing menu by commands: categories, pieces by index, outfits, a preview and save'
+description 'A clothing menu by commands: categories, pieces by index, colours, outfits, a preview and save'
 
 scripts { 'server.lua' }

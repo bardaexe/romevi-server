@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::change::change_of;
-use super::orders::{Shown, answer, take_preview};
+use super::orders::{Shown, Wanted, answer, take_preview};
 use super::own::place;
 use crate::game::dress::worn;
 use crate::game::making::{Body, step};
@@ -41,11 +41,10 @@ pub(crate) enum Plan {
     Make,
 }
 
-/// The plan for `wanted` when `current` is shown (model and pieces; none when nobody is, or
-/// when what it shows is not known), `busy` a change or a making under way, `last_making` the
-/// last making's start.
+/// The plan for `wanted` when `current` is shown (none when nobody is, or when what it shows is
+/// not known), `busy` a change or a making under way, `last_making` the last making's start.
 pub(crate) fn plan(
-    current: Option<(u64, &[u32])>,
+    current: Option<&Wanted>,
     busy: bool,
     wanted: &Shown,
     last_making: Option<Instant>,
@@ -59,10 +58,14 @@ pub(crate) fn plan(
         return Plan::Wait;
     }
     match current {
-        Some((shown, pieces)) if shown == model && pieces == wanted.look.pieces.as_slice() => {
+        Some(shown)
+            if shown.model == model
+                && shown.pieces == wanted.look.pieces
+                && shown.variants == wanted.look.variants =>
+        {
             Plan::Move
         }
-        Some((shown, _)) if shown == model => Plan::Change,
+        Some(shown) if shown.model == model => Plan::Change,
         _ if may_make(last_making, now) => Plan::Make,
         _ => Plan::Wait,
     }
@@ -161,7 +164,7 @@ fn start(game: &Game, previews: &mut Previews, now: Instant) {
         .current
         .as_ref()
         .filter(|person| !person.stale)
-        .map(|person| (person.shown.look.model, person.shown.look.pieces.as_slice()));
+        .map(|person| &person.shown.look);
     let busy = previews.making.is_some() || previews.changing.is_some();
     match plan(current, busy, &shown, previews.last_making, now) {
         Plan::Wait => previews.waiting = Some(shown),
@@ -201,6 +204,7 @@ fn change_in_place(game: &Game, previews: &mut Previews, shown: Shown, now: Inst
             &worn,
             &current.shown.look.pieces,
             &shown.look.pieces,
+            &recoloured(&current.shown.look, &shown.look),
             comes_off,
         )
     });
@@ -225,7 +229,25 @@ fn change_in_place(game: &Game, previews: &mut Previews, shown: Shown, now: Inst
         shown.heading.to_degrees(),
     );
     every_style::change(ped, shown.look.model, &shown.look.pieces, change);
+    crate::game::dress::colour(ped, &shown.look.variants);
     previews.changing = Some(shown);
+}
+
+/// The pieces of both `current` and `wanted` whose colour differs.
+fn recoloured(current: &Wanted, wanted: &Wanted) -> Vec<u32> {
+    let colour = |look: &Wanted, piece: u32| {
+        look.variants
+            .iter()
+            .find(|(of, _)| *of == piece)
+            .map(|(_, key)| *key)
+    };
+    wanted
+        .pieces
+        .iter()
+        .copied()
+        .filter(|&piece| current.pieces.contains(&piece))
+        .filter(|&piece| colour(current, piece) != colour(wanted, piece))
+        .collect()
 }
 
 fn begin_making(previews: &mut Previews, shown: Shown, now: Instant) {
@@ -272,30 +294,29 @@ fn make(game: &Game, previews: &mut Previews) {
     let Some(ped) = person.body.live() else {
         return;
     };
-    let (model, pieces) = (person.shown.look.model, &person.shown.look.pieces);
     if !person.dressing {
         person.dressing = true;
         still(game, ped);
-        every_style::dress(ped, model, pieces, Source::Preview);
+        super::dress_in(ped, &person.shown.look, Source::Preview);
         return;
     }
     let Some(dressed) = every_style::take(ped) else {
         if !every_style::busy(ped) {
-            every_style::dress(ped, model, pieces, Source::Preview);
+            super::dress_in(ped, &person.shown.look, Source::Preview);
         }
         return;
     };
     let made = previews.making.take();
     if !dressed.done {
         remove(game, made);
-        answer(token, false, dressed.missing);
+        answer(token, false, dressed.told());
         return;
     }
     game.run(native!("SET_ENTITY_VISIBLE"), &[entity(ped), json!(true)]);
     remove(game, previews.current.take());
     tracing::info!("look: preview person shown (order {token})");
     previews.current = made;
-    answer(token, true, dressed.missing);
+    answer(token, true, dressed.told());
 }
 
 /// One frame of the change in place: once dressed, the person shows the new look; a change
@@ -327,7 +348,7 @@ fn change(game: &Game, previews: &mut Previews) {
         Some(dressed) => {
             tracing::info!("look: preview person changed (order {token})");
             current.shown = shown;
-            answer(token, true, dressed.missing);
+            answer(token, true, dressed.told());
         }
         None => {
             tracing::info!("look: the change in place did not take; made anew (order {token})");

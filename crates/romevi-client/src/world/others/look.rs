@@ -10,21 +10,21 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use romevi_game::outfit::Source;
-use romevi_session::Order;
+use romevi_session::{Look, Order};
 
-use crate::game::every_style;
+use crate::game::{dress, every_style};
 
-/// Each player's look: model and pieces.
-static LOOKS: Mutex<BTreeMap<u64, (u64, Vec<u32>)>> = Mutex::new(BTreeMap::new());
+/// Each player's look: model, pieces and their colours.
+static LOOKS: Mutex<BTreeMap<u64, Look>> = Mutex::new(BTreeMap::new());
 
-fn looks() -> std::sync::MutexGuard<'static, BTreeMap<u64, (u64, Vec<u32>)>> {
+fn looks() -> std::sync::MutexGuard<'static, BTreeMap<u64, Look>> {
     LOOKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// `orders`' looks into `table`: an entry with model 0 or no pieces removes its player's.
-pub(crate) fn read(table: &mut BTreeMap<u64, (u64, Vec<u32>)>, received: &[Order]) {
+pub(crate) fn read(table: &mut BTreeMap<u64, Look>, received: &[Order]) {
     for order in received {
         let Order::Looks(drawn) = order else {
             continue;
@@ -32,9 +32,18 @@ pub(crate) fn read(table: &mut BTreeMap<u64, (u64, Vec<u32>)>, received: &[Order
         for (player, model, pieces) in &drawn.looks {
             if *model == 0 || pieces.is_empty() {
                 table.remove(player);
-            } else {
-                table.insert(*player, (*model, pieces.clone()));
+                continue;
             }
+            let variants = drawn
+                .variants
+                .iter()
+                .find(|(of, _)| of == player)
+                .map(|(_, variants)| variants.clone())
+                .unwrap_or_default();
+            table.insert(
+                *player,
+                Look::with_variants(*model, pieces.clone(), variants),
+            );
         }
     }
 }
@@ -49,34 +58,27 @@ pub(crate) fn clear() {
     looks().clear();
 }
 
-/// What a stand-in is dressed in: its ped and the pieces.
-pub(super) type Worn = Option<(u128, Vec<u32>)>;
+/// What a stand-in is dressed in: its ped and the look.
+pub(super) type Worn = Option<(u128, Look)>;
 
 /// What a live stand-in does about its player's look.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Dressing {
     /// Nothing to do.
     Keep,
-    /// Dress it in these pieces.
-    Dress(Vec<u32>),
+    /// Dress it in this look.
+    Dress(Look),
     /// Its player went back to the model's own look: make it again.
     Remake,
 }
 
 /// For a stand-in `ped` of `model` dressed in `worn`, when its player's look is `look`.
-pub(crate) fn dressing(
-    ped: u128,
-    model: u64,
-    worn: &Worn,
-    look: Option<&(u64, Vec<u32>)>,
-) -> Dressing {
+pub(crate) fn dressing(ped: u128, model: u64, worn: &Worn, look: Option<&Look>) -> Dressing {
     match (look, worn) {
         // Its model first: the stand-in follows its player's model and is dressed after.
-        (Some((wanted, _)), _) if *wanted != model => Dressing::Keep,
-        (Some((_, pieces)), Some((dressed, on))) if *dressed == ped && on == pieces => {
-            Dressing::Keep
-        }
-        (Some((_, pieces)), _) => Dressing::Dress(pieces.clone()),
+        (Some(wanted), _) if wanted.model != model => Dressing::Keep,
+        (Some(wanted), Some((dressed, on))) if *dressed == ped && on == wanted => Dressing::Keep,
+        (Some(wanted), _) => Dressing::Dress(wanted.clone()),
         (None, Some((dressed, _))) if *dressed == ped => Dressing::Remake,
         (None, _) => Dressing::Keep,
     }
@@ -88,13 +90,14 @@ pub(super) fn dress_stand_in(player: u64, ped: u128, model: u64, worn: &mut Worn
     let look = looks().get(&player).cloned();
     match dressing(ped, model, worn, look.as_ref()) {
         Dressing::Keep => false,
-        Dressing::Dress(pieces) => {
+        Dressing::Dress(look) => {
             tracing::info!(
                 "look: stand-in of player {player}: dressing it in its player's look ({} pieces)",
-                pieces.len()
+                look.pieces.len()
             );
-            every_style::dress(ped, model, &pieces, Source::Other);
-            *worn = Some((ped, pieces));
+            every_style::dress(ped, model, &look.pieces, Source::Other);
+            dress::colour(ped, &look.variants);
+            *worn = Some((ped, look));
             false
         }
         Dressing::Remake => {

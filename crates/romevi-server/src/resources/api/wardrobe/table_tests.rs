@@ -5,7 +5,7 @@
 //! and checked against the framework's every-style table.
 
 use super::{Table, WARDROBES_TABLE, parse};
-use crate::resources::api::wardrobe::{categories, outfits, pieces};
+use crate::resources::api::wardrobe::{Dressed, categories, outfits, pieces, variants};
 use std::collections::BTreeSet;
 
 /// The guide's two street bodies (a man and a woman).
@@ -41,8 +41,11 @@ const SMALL: &str = "# a comment
 [models]
 0000000000000020\t0\th
 0000000000000030\t1\t-
+[variants]
+0000000000000020\t2:00000007,00000009
 [outfits]
-0000000000000020\tabcd0001\tp\t2,0
+0000000000000020\tabcd0001\tp\t2,0\t0:1
+0000000000000030\tabcd0002\t-\t0\t-
 ";
 
 fn small() -> Table {
@@ -80,7 +83,28 @@ fn a_person_lists_the_styles_of_others_after_its_own() {
         .map(|row| (row.category.hash, row.count, row.own))
         .collect();
     assert_eq!(counts, [(HAIR, 2, 1), (0x2E3F_F261, 1, 0), (0x10, 2, 2)]);
-    assert_eq!(outfits(&table, 0x20), [(0xABCD_0001, true, vec![5, 1])]);
+    assert_eq!(
+        outfits(&table, 0x20),
+        [Dressed {
+            name: 0xABCD_0001,
+            picked: true,
+            pieces: vec![5, 1],
+            variants: vec![(5, 9)],
+        }]
+    );
+    assert!(outfits(&table, 0x30)[0].variants.is_empty());
+}
+
+#[test]
+fn a_piece_lists_its_other_colours() {
+    let table = small();
+    assert_eq!(variants(&table, 0x20, 5), [7, 9]);
+    assert!(
+        variants(&table, 0x20, 1).is_empty(),
+        "its normal colour only"
+    );
+    assert!(variants(&table, 0x30, 5).is_empty(), "another model's");
+    assert!(variants(&table, 0x99, 5).is_empty(), "an unknown model");
 }
 
 #[test]
@@ -88,13 +112,17 @@ fn problems_name_their_line() {
     let cases = [
         (SMALL.replace("0,3-4", "0,3-9"), "line 13"),
         (SMALL.replace("00000004\t2", "00000004\t7"), "line 10"),
-        (SMALL.replace("\tp\t2,0", "\tp\t2,9"), "line 19"),
+        (SMALL.replace("\tp\t2,0", "\tp\t2,9"), "line 21"),
         (SMALL.replace("[pieces]", "[models]"), "line 6"),
         (
             SMALL.replace("0000000000000030\t1", "0000000000000030\t5"),
             "line 17",
         ),
-        (SMALL.replace("[outfits]\n", ""), "line 18"),
+        (SMALL.replace("[outfits]\n", ""), "line 20"),
+        (SMALL.replace("2:00000007", "5:00000007"), "line 19"),
+        (SMALL.replace("2:00000007", "2:00000000"), "line 19"),
+        (SMALL.replace("\t0:1", "\t0:2"), "line 21"),
+        (SMALL.replace("\t0:1", "\t3:1"), "line 21"),
     ];
     for (text, line) in cases {
         let problem = parse(&text).expect_err("a bad table");
@@ -117,9 +145,16 @@ fn the_shipped_table_reads_whole() {
             .expect("a hair category");
         assert!(hair.count > hair.own, "{} {}", hair.count, hair.own);
         // Its outfits are skins: at most 64 pieces, none 0, none twice.
-        for (_, _, keys) in outfits(&table, body) {
-            romevi_session::look::check(body, &keys).expect("an outfit is a skin");
+        let dressed = outfits(&table, body);
+        for outfit in &dressed {
+            let skin = romevi_session::Look::with_variants(
+                body,
+                outfit.pieces.clone(),
+                outfit.variants.clone(),
+            );
+            skin.check().expect("an outfit is a skin");
         }
+        assert!(dressed.iter().any(|outfit| !outfit.variants.is_empty()));
     }
     let frog = romevi_natives::model_key(FROG);
     assert_eq!(frog, 0xE5AC_21F0_19D0_FEAB);

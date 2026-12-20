@@ -1,10 +1,11 @@
 [[class]]
 name = "Wardrobe"
 kind = "group"
-summary = "What a ped model can wear, by category, and the game's outfits for it."
+summary = "What a ped model can wear, by category, the other colours of its pieces, and the game's outfits for it."
 description = """
 The server carries a table of every ped model's wardrobe, made from the game catalog: each
-category a model has pieces in, its pieces, and the outfits the game has for it. A clothing menu
+category a model has pieces in, its pieces, the colours the game has some of them in besides
+their normal one, and the outfits the game has for it. A clothing menu
 builds itself from it: the categories are its rows, a category's pieces its choices, and an index
 means the same piece until the server is updated. Every function answers at once, the same for
 every player, with nobody online.
@@ -49,13 +50,29 @@ returns = [{ type = "integer[]", doc = "Piece hashes; an empty list for an unkno
 name = "GetOutfits"
 summary = "The outfits the game has for a model: whole sets of pieces to start a skin from."
 description = """
-In the game's order. A model and an outfit's pieces are a whole skin:
-`{ model = model, pieces = Wardrobe.GetOutfits(model)[1].pieces }`.
+In the game's order. A model and an outfit's pieces and colours are a whole skin:
+`local outfit = Wardrobe.GetOutfits(model)[1]` then
+`{ model = model, pieces = outfit.pieces, variants = outfit.variants }`.
 """
 params = [
   { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key." },
 ]
 returns = [{ type = "WardrobeOutfit[]", doc = "An empty list for a model the table does not have." }]
+
+[[class.function]]
+name = "GetVariants"
+summary = "The other colours a model can wear a piece in."
+description = """
+The colour keys the model's wardrobe has the piece in besides its normal one, in a fixed order.
+A skin wears a piece in one of them through its `variants` (`{ [piece] = key }`); a piece left
+out of `variants` is in its normal colour. Shop garments have no colour keys: another colour of
+one is another piece of the same category.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key." },
+  { name = "piece", type = "string|integer", doc = "A piece's name or its 32-bit hash." },
+]
+returns = [{ type = "integer[]", doc = "32-bit colour keys; an empty list when only the normal colour is known, or for an unknown model or piece." }]
 
 [[class.function]]
 name = "GetCategory"
@@ -90,6 +107,7 @@ fields = [
   { name = "name", type = "integer", doc = "The outfit's name hash." },
   { name = "picked", type = "boolean", doc = "The game may dress a ped of the model in it by itself." },
   { name = "pieces", type = "integer[]", doc = "Its pieces in the game's order, each once: with the model, a whole skin." },
+  { name = "variants", type = "table<integer, integer>", optional = true, doc = "The colours of its pieces worn in another colour than their normal one: a piece's hash to its colour key, as a skin's `variants`. Nil when every piece is in its normal colour." },
 ]
 
 [[shape]]

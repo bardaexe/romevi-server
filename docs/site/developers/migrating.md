@@ -1,17 +1,30 @@
 ---
-title: Moving to protocol 22
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21 and 22, and what stays the same.
+title: Moving to protocol 23
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22 and 23, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 22
+# Moving to protocol 23
 
-This build of ROME VI speaks protocol 22. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 23. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 23 adds
+
+Colours in skins. A skin may carry `variants`, the colour key of each piece worn in another
+colour than its normal one, and [`Wardrobe`](ref:class/Wardrobe) lists what a model can wear.
+Nothing you have stops working: a skin without `variants` is what it was.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Skin`](ref:shape/Skin) | The field `variants`: a piece to its colour key; [`GetSkin`](ref:method/Player:GetSkin) gives it when there are some | Nothing, unless you want pieces in another colour ([Colours](characters.md#colours)) |
+| [`Wardrobe`](ref:class/Wardrobe) | A new group: a model's categories, pieces, outfits and the colour keys of its pieces, from the server's own table | Build clothing menus from it instead of lists in your resource ([Listing what a person can wear](characters.md#listing-what-a-person-can-wear)) |
+| [`SkinResult`](ref:shape/SkinResult) | `missing` also lists a piece put on in its normal colour because the game has not the colour asked for | Nothing |
+| Protocol | 22 | 23. Players need a game build of protocol 23 |
 
 ## What protocol 22 adds
 

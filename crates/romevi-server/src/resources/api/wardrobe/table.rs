@@ -3,10 +3,13 @@
 
 //! The wardrobe table (`data/wardrobes.txt`, made by romevi-docs'
 //! `scripts/catalog-wardrobe-table.py` from the game catalog): every ped model's pieces by
-//! category and its outfits. Five sections of tab-separated rows, numbers in hex:
-//! `[categories]` (hash, word, group, zone, flags), `[pieces]` (key, category index, flags),
-//! `[wardrobes]` (piece indexes as ranges), `[models]` (model, wardrobe, person) and `[outfits]`
-//! (model, name, picked, positions in the model's wardrobe).
+//! category, the other colours of its pieces, and its outfits. Six sections of tab-separated
+//! rows, numbers in hex: `[categories]` (hash, word, group, zone, flags), `[pieces]` (key,
+//! category index, flags), `[wardrobes]` (piece indexes as ranges), `[models]` (model, wardrobe,
+//! person), `[variants]` (model, then `position:key,key` for each piece of its wardrobe the
+//! game has in other colours than the normal one) and `[outfits]` (model, name, picked,
+//! positions in the model's wardrobe, `position:index` for each of its pieces in another colour:
+//! the position in the outfit, the index in that piece's colours).
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -18,11 +21,12 @@ const COMMENT: char = '#';
 /// A field with no value.
 const NO_VALUE: &str = "-";
 /// The sections, in the order the file holds them.
-const SECTIONS: [&str; 5] = [
+const SECTIONS: [&str; 6] = [
     "[categories]",
     "[pieces]",
     "[wardrobes]",
     "[models]",
+    "[variants]",
     "[outfits]",
 ];
 
@@ -52,6 +56,8 @@ pub(crate) struct Outfit {
     pub(crate) picked: bool,
     /// Its pieces (indexes into the table's pieces), in the game's order.
     pub(crate) pieces: Vec<u32>,
+    /// Its pieces in another colour than the normal one: (piece index, colour key).
+    pub(crate) variants: Vec<(u32, u32)>,
 }
 
 /// A ped model: its wardrobe, whether it is a person, its outfits.
@@ -61,6 +67,8 @@ pub(crate) struct Model {
     /// A person: the styles of other people are listed for it.
     pub(crate) person: bool,
     pub(crate) outfits: Vec<Outfit>,
+    /// The colour keys of its pieces besides their normal one, by piece index.
+    pub(crate) variants: BTreeMap<u32, Vec<u32>>,
 }
 
 /// The table, read.
@@ -133,6 +141,11 @@ impl Table {
         Some(self.categories[self.category_of(piece)].hash)
     }
 
+    /// A piece's index, by its key.
+    pub(crate) fn piece_index(&self, key: u32) -> Option<u32> {
+        self.piece_at.get(&key).copied()
+    }
+
     /// How many models the table holds.
     #[cfg(test)]
     pub(crate) fn model_count(&self) -> usize {
@@ -192,7 +205,8 @@ pub(crate) fn parse(text: &str) -> Result<Table, String> {
             Some(1) => piece(&mut table, line, row)?,
             Some(2) => wardrobe(&mut table, line, row)?,
             Some(3) => model(&mut table, line, row)?,
-            Some(4) => outfit(&mut table, line, row)?,
+            Some(4) => variants(&mut table, line, row)?,
+            Some(5) => outfit(&mut table, line, row)?,
             _ => return Err(at(line, "a row before the first section")),
         }
     }
@@ -274,6 +288,7 @@ fn model(table: &mut Table, line: usize, row: &str) -> Result<(), String> {
         wardrobe,
         person: person == "h",
         outfits: Vec::new(),
+        variants: BTreeMap::new(),
     };
     if table.models.insert(key, model).is_some() {
         return Err(at(line, "a model listed twice"));
@@ -281,8 +296,38 @@ fn model(table: &mut Table, line: usize, row: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn variants(table: &mut Table, line: usize, row: &str) -> Result<(), String> {
+    let mut entries = row.split('\t');
+    let key = hex64(line, entries.next().unwrap_or_default())?;
+    let model = table
+        .models
+        .get_mut(&key)
+        .ok_or_else(|| at(line, "colours of a model that is not listed"))?;
+    let own = &table.wardrobes[model.wardrobe];
+    for entry in entries {
+        let (position, keys) = entry
+            .split_once(':')
+            .ok_or_else(|| at(line, format!("{entry:?} is not position:keys")))?;
+        let position = hex32(line, position)? as usize;
+        let piece = *own
+            .get(position)
+            .ok_or_else(|| at(line, "a position past the model's wardrobe"))?;
+        let keys = keys
+            .split(',')
+            .map(|key| hex32(line, key))
+            .collect::<Result<Vec<u32>, String>>()?;
+        if keys.contains(&0) {
+            return Err(at(line, "a colour key 0"));
+        }
+        if model.variants.insert(piece, keys).is_some() {
+            return Err(at(line, "a piece's colours listed twice"));
+        }
+    }
+    Ok(())
+}
+
 fn outfit(table: &mut Table, line: usize, row: &str) -> Result<(), String> {
-    let [key, name, picked, positions] = fields(line, row)?;
+    let [key, name, picked, positions, colours] = fields(line, row)?;
     let key = hex64(line, key)?;
     let name = hex32(line, name)?;
     let model = table
@@ -298,10 +343,26 @@ fn outfit(table: &mut Table, line: usize, row: &str) -> Result<(), String> {
             .ok_or_else(|| at(line, "a position past the model's wardrobe"))?;
         pieces.push(piece);
     }
+    let mut variants = Vec::new();
+    for colour in colours.split(',').filter(|colour| *colour != NO_VALUE) {
+        let (position, index) = colour
+            .split_once(':')
+            .ok_or_else(|| at(line, format!("{colour:?} is not position:index")))?;
+        let piece = *pieces
+            .get(hex32(line, position)? as usize)
+            .ok_or_else(|| at(line, "a colour past the outfit's pieces"))?;
+        let key = model
+            .variants
+            .get(&piece)
+            .and_then(|keys| keys.get(hex32(line, index).ok()? as usize))
+            .ok_or_else(|| at(line, "a colour the piece does not have"))?;
+        variants.push((piece, *key));
+    }
     model.outfits.push(Outfit {
         name,
         picked: picked == "p",
         pieces,
+        variants,
     });
     Ok(())
 }

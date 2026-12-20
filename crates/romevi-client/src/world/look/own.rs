@@ -49,6 +49,7 @@ struct Made {
     ped: u128,
     model: u64,
     pieces: Vec<u32>,
+    variants: Vec<(u32, u32)>,
 }
 
 /// The token of a look made again by the framework itself (no script waits for it).
@@ -226,7 +227,7 @@ fn making(game: &Game, wanted: Wanted, mut body: Body) -> Stage {
         native!("SET_ENTITY_COLLISION"),
         &[value, json!(false), json!(false), json!(false)],
     );
-    every_style::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
+    super::dress_in(ped, &wanted, Source::Preview);
     Stage::Dressing(wanted, ped)
 }
 
@@ -237,7 +238,7 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
             return Stage::Dressing(wanted, ped);
         }
         // Dropped without a result (the session was cleared): dressed again.
-        every_style::dress(ped, wanted.model, &wanted.pieces, Source::Preview);
+        super::dress_in(ped, &wanted, Source::Preview);
         return Stage::Dressing(wanted, ped);
     };
     let bare = bare(&wanted.pieces, &dressed.missing);
@@ -254,7 +255,7 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
             "look: order {} not made; the player stays as they are",
             wanted.token
         );
-        answer_unless_own(wanted.token, false, dressed.missing);
+        answer_unless_own(wanted.token, false, dressed.told());
         return Stage::Idle;
     }
     tracing::info!(
@@ -267,8 +268,9 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
         ped,
         model: wanted.model,
         pieces: wanted.pieces,
+        variants: wanted.variants,
     });
-    answer_unless_own(wanted.token, true, dressed.missing);
+    answer_unless_own(wanted.token, true, dressed.told());
     Stage::Idle
 }
 
@@ -430,6 +432,7 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
                 token: NO_TOKEN,
                 model: made.model,
                 pieces: made.pieces,
+                variants: made.variants,
             });
         }
     }

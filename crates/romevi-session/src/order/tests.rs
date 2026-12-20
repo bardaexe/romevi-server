@@ -372,6 +372,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Look(Become {
                 model: MALE_BODY,
                 pieces: vec![HEAD, EYES],
+                variants: Vec::new(),
                 token: 7,
             }),
             old(
@@ -383,6 +384,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::LookPreview(LookPreview {
                 model: MALE_BODY,
                 pieces: vec![HEAD],
+                variants: Vec::new(),
                 position: [x, y, z],
                 heading,
                 token: 8,
@@ -419,6 +421,7 @@ fn samples() -> Vec<(Order, Event)> {
         (
             Order::Looks(Looks {
                 looks: vec![(1, MALE_BODY, vec![HEAD, EYES]), (2, 0, vec![])],
+                variants: Vec::new(),
             }),
             old(
                 LOOKS,

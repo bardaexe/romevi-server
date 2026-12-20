@@ -5,8 +5,8 @@
 
 use crate::resources::tests::{Fixture, seen};
 
-/// A resource lists a street body's categories, pieces and outfits: a word and its hash give the
-/// same list, `own` leaves the styles of others out, unknown models and categories give empty
+/// A resource lists a street body's categories, pieces, outfits and colours: a word and its hash
+/// give the same list, `own` leaves the styles of others out, unknown models and categories give empty
 /// lists, an unknown piece no category, and the lists are the same on a second call.
 #[test]
 fn resources_list_a_models_wardrobe() {
@@ -38,6 +38,17 @@ fn resources_list_a_models_wardrobe() {
         assert(#Wardrobe.GetPieces(BODY, 'no_such_category_here') == 0)
         assert(#Wardrobe.GetOutfits(1) == 0)
         assert(Wardrobe.GetCategory(1) == nil)
+        local coloured
+        for _, outfit in ipairs(Wardrobe.GetOutfits(BODY)) do
+            if outfit.variants then coloured = outfit end
+        end
+        assert(coloured, 'an outfit with colours')
+        for piece, key in pairs(coloured.variants) do
+            local found = false
+            for _, other in ipairs(Wardrobe.GetVariants(BODY, piece)) do found = found or other == key end
+            assert(found, 'an outfit wears a colour the piece has')
+        end
+        assert(#Wardrobe.GetVariants(BODY, 1) == 0)
         assert(not pcall(Wardrobe.GetPieces, BODY, {}))
         assert(not pcall(Wardrobe.GetPieces, BODY, 'hair', { mine = true }))
         assert(not pcall(Wardrobe.GetCategories, 0))

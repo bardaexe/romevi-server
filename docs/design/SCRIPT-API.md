@@ -760,7 +760,7 @@ A player connected to the server. Server scripts only.
 | `player:SetWeaponAttachments(attachments)` | `boolean, reason?` | Replaces the attachments on the server's weapon; every game puts them on. `unarmed`. **New (protocol 21).** |
 | `player:GetWeaponAttachments()` | `integer[]` | Their hashes, in the order given. **New (protocol 21).** |
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
-| `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces, in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
+| `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
 | `player:GetSkin()` | `Skin?` | The skin they have, or nil for the story character. **New.** |
 | `player:ClearSkin()` | `Promise` | Back to the story character; the kept skin is removed. **New.** |
 | `player:PreviewSkin(skin?, position?, heading?)` | `Promise` | A still person only they see (a preview before a skin is chosen); nil removes it; it goes when the resource stops. **New.** |
@@ -1683,7 +1683,8 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
 
 ### 3.39 `Wardrobe`
 
-What a ped model can wear, by category, and the game's outfits for it. **New.** Server-only;
+What a ped model can wear, by category, the other colours of its pieces, and the game's outfits
+for it. **New.** Server-only;
 every function answers at once from the server's own table (`data/wardrobes.txt`, made from the
 game catalog), the same for every player, with nobody online: the server knows this without any
 game, and no native gives it (the game's kit listing natives hand over arrays of the game's
@@ -1693,7 +1694,8 @@ script machine, and are refused).
 | --- | --- | --- |
 | `Wardrobe.GetCategories(model)` | `WardrobeCategory[]` | The categories a model has pieces in, by group (`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery`, `other`), then by word, then by hash. Empty for a model the table does not have. |
 | `Wardrobe.GetPieces(model, category, options?)` | `integer[]` | The pieces of one category a model can wear: its own first, then, in a category of styles and for a person, every other style of it. Each once, in a fixed order (named pieces by name, then by key). `options.own = true`: its own only. Empty for an unknown model or category. |
-| `Wardrobe.GetOutfits(model)` | `WardrobeOutfit[]` | The game's outfits for the model, in the game's order: `name` (hash), `picked` (the game may pick it by itself), `pieces` (a whole skin with the model; at most 64). |
+| `Wardrobe.GetOutfits(model)` | `WardrobeOutfit[]` | The game's outfits for the model, in the game's order: `name` (hash), `picked` (the game may pick it by itself), `pieces` (a whole skin with the model; at most 64), `variants` (piece to colour key, or nil). |
+| `Wardrobe.GetVariants(model, piece)` | `integer[]` | The colour keys the model's wardrobe has a piece in besides its normal one, in order; empty when only the normal colour is known. A skin wears one through `variants` (protocol 23). |
 | `Wardrobe.GetCategory(piece)` | `integer?` | The category of a piece; nil for a piece the table does not have. |
 
 - `WardrobeCategory`: `category` (hash), `name` (its word, or nil), `group`, `zone` (a tattoo
@@ -1703,7 +1705,8 @@ script machine, and are refused).
   category of styles is hair, facial hair, eyebrows, their colours, make-up, tattoos, piercings,
   grills and nails (the generator marks it). The server holds neither list.
 - The table refuses nothing: `SetSkin` and `PreviewSkin` check shape only; a piece the game does
-  not put on is in `missing`.
+  not put on is in `missing`, and so is a piece it put on in its normal colour because it has not
+  the colour key asked for.
 
 ## 4. Natives
 

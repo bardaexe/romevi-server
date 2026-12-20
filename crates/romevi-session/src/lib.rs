@@ -189,8 +189,11 @@ pub mod state;
 /// Protocol 22: a server seats [`PLAYER_FLOOR`] (1) to [`PLAYER_CEILING`] (2048) players, in
 /// its roster and its listing, and the roster (`STATE`) may be longer than [`FRAME_LIMIT`], up
 /// to [`ROSTER_LIMIT`].
-/// Only a game and a server that are both 22 talk.
-pub const VERSION: &str = "22";
+/// Protocol 23: a look carries the colour key of each piece not worn in its normal colour
+/// ([`Look`]'s `variants`): the orders `look` and `lookPreview` have `variants`, and `looks` has
+/// them by player.
+/// Only a game and a server that are both 23 talk.
+pub const VERSION: &str = "23";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

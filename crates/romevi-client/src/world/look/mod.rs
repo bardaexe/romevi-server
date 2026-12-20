@@ -20,7 +20,10 @@ pub(crate) use orders::{clear, orders, requests};
 
 use std::time::Instant;
 
-use crate::game::Game;
+use romevi_game::outfit::Source;
+
+use crate::game::{Game, dress, every_style};
+use orders::Wanted;
 
 /// Once a frame, on the main thread: the player's own look, the preview person, the styles
 /// brought in and fitted, then the dresser's one step.
@@ -28,6 +31,12 @@ pub(crate) fn tick(game: &Game, in_world: bool) {
     let now = Instant::now();
     own::tick(game, in_world, now);
     preview::tick(game, in_world, now);
-    crate::game::every_style::step(game);
-    crate::game::dress::step(game);
+    every_style::step(game);
+    dress::step(game);
+}
+
+/// Dress `ped` in `wanted`'s pieces, in their colours.
+fn dress_in(ped: u128, wanted: &Wanted, source: Source) {
+    every_style::dress(ped, wanted.model, &wanted.pieces, source);
+    dress::colour(ped, &wanted.variants);
 }

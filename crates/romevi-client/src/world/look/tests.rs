@@ -23,6 +23,7 @@ fn wanted(token: u32, model: u64, pieces: &[u32]) -> Wanted {
         token,
         model,
         pieces: pieces.to_vec(),
+        variants: Vec::new(),
     }
 }
 
@@ -53,6 +54,7 @@ fn look_orders_are_read_and_a_preview_needs_a_place() {
     let mut nowhere = romevi_session::order::LookPreview {
         model: BODY,
         pieces: vec![HEAD],
+        variants: Vec::new(),
         position: [f32::NAN, 0.0, 0.0],
         heading: 0.0,
         token: 9,
@@ -141,27 +143,29 @@ fn a_preview_moves_the_same_look_changes_the_same_model_and_makes_another() {
         heading: 0.5,
     };
     let now = Instant::now();
-    let current: &[u32] = &[HEAD, EYES];
+    let current = wanted(1, BODY, &[HEAD, EYES]);
+    let other = wanted(1, OTHER_BODY, &[HEAD, EYES]);
     let idle = |current, wanted: &Shown| plan(current, false, wanted, None, now);
     assert_eq!(idle(None, &shown(0, &[])), Plan::Remove);
-    assert_eq!(idle(Some((BODY, current)), &shown(0, &[])), Plan::Remove);
+    assert_eq!(idle(Some(&current), &shown(0, &[])), Plan::Remove);
     assert_eq!(idle(None, &shown(BODY, &[HEAD])), Plan::Make);
     assert_eq!(
-        idle(Some((BODY, current)), &shown(BODY, &[HEAD, EYES])),
+        idle(Some(&current), &shown(BODY, &[HEAD, EYES])),
         Plan::Move
     );
+    assert_eq!(idle(Some(&current), &shown(BODY, &[HEAD])), Plan::Change);
     assert_eq!(
-        idle(Some((BODY, current)), &shown(BODY, &[HEAD])),
-        Plan::Change
-    );
-    assert_eq!(
-        idle(Some((BODY, current)), &shown(BODY, &[EYES, HEAD])),
+        idle(Some(&current), &shown(BODY, &[EYES, HEAD])),
         Plan::Change,
         "another order of pieces is changed in place"
     );
+    assert_eq!(idle(Some(&other), &shown(BODY, &[HEAD])), Plan::Make);
+    let mut recoloured = shown(BODY, &[HEAD, EYES]);
+    recoloured.look.variants = vec![(EYES, 0x55)];
     assert_eq!(
-        idle(Some((OTHER_BODY, current)), &shown(BODY, &[HEAD])),
-        Plan::Make
+        idle(Some(&current), &recoloured),
+        Plan::Change,
+        "another colour is changed in place"
     );
 }
 
@@ -173,14 +177,14 @@ fn a_preview_waits_while_another_is_under_way_but_is_removed_at_once() {
         heading: 0.0,
     };
     let now = Instant::now();
-    let current: &[u32] = &[HEAD];
-    let busy = |wanted: &Shown| plan(Some((BODY, current)), true, wanted, None, now);
+    let current = wanted(1, BODY, &[HEAD]);
+    let busy = |wanted: &Shown| plan(Some(&current), true, wanted, None, now);
     assert_eq!(busy(&shown(BODY, &[EYES])), Plan::Wait);
     assert_eq!(busy(&shown(OTHER_BODY, &[EYES])), Plan::Wait);
     assert_eq!(busy(&shown(0, &[])), Plan::Remove);
     // A making at most once a second; a change in place any time.
     let soon = now + MIN_BETWEEN_MAKINGS - Duration::from_millis(1);
-    let after = |wanted: &Shown, at| plan(Some((BODY, current)), false, wanted, Some(now), at);
+    let after = |wanted: &Shown, at| plan(Some(&current), false, wanted, Some(now), at);
     assert_eq!(after(&shown(OTHER_BODY, &[EYES]), soon), Plan::Wait);
     assert_eq!(
         after(&shown(OTHER_BODY, &[EYES]), now + MIN_BETWEEN_MAKINGS),
@@ -209,6 +213,7 @@ fn a_change_in_place_takes_off_only_the_categories_of_the_pieces_that_go() {
         &worn,
         &current,
         &[other_shirt, new_shirt, hat, hair, lost],
+        &[],
         comes_off,
     )
     .unwrap();
@@ -224,17 +229,41 @@ fn a_change_in_place_takes_off_only_the_categories_of_the_pieces_that_go() {
         &worn,
         &current,
         &[shirt, other_shirt, hat, hair, lost, scarf],
+        &[],
         comes_off,
     )
     .unwrap();
     assert!(change.gone.is_empty() && change.may_go.is_empty());
     assert_eq!(change.put, vec![lost, scarf]);
     // A piece never drawn going needs nothing taken off.
-    let change = change_of(&worn, &current, &[shirt, other_shirt, hat, hair], comes_off).unwrap();
+    let change = change_of(
+        &worn,
+        &current,
+        &[shirt, other_shirt, hat, hair],
+        &[],
+        comes_off,
+    )
+    .unwrap();
     assert!(change.gone.is_empty() && change.put.is_empty());
     // Hair cannot come off: the person is made anew.
     assert_eq!(
-        change_of(&worn, &current, &[shirt, other_shirt, hat, lost], comes_off),
+        change_of(
+            &worn,
+            &current,
+            &[shirt, other_shirt, hat, lost],
+            &[],
+            comes_off
+        ),
+        None
+    );
+    // A shirt in another colour: its category comes off, both shirts go back on, none is gone.
+    let change = change_of(&worn, &current, &current, &[shirt], comes_off).unwrap();
+    assert!(change.gone.is_empty());
+    assert_eq!(change.may_go, vec![shirt, other_shirt]);
+    assert_eq!(change.put, vec![shirt, other_shirt, lost]);
+    // Hair in another colour cannot be changed in place.
+    assert_eq!(
+        change_of(&worn, &current, &current, &[hair], comes_off),
         None
     );
 }

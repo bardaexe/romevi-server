@@ -9,12 +9,14 @@ use std::sync::Mutex;
 
 use romevi_session::packet::ToServer;
 
-/// A look to be made: a model and its pieces; model 0 is the game's own character.
+/// A look to be made: a model, its pieces and their colours (`(piece, key)`, for the pieces not
+/// in their normal one); model 0 is the game's own character.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Wanted {
     pub(crate) token: u32,
     pub(crate) model: u64,
     pub(crate) pieces: Vec<u32>,
+    pub(crate) variants: Vec<(u32, u32)>,
 }
 
 /// A preview person to show: a look at a place, facing `heading` (radians).
@@ -55,6 +57,7 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Reading> {
             token: look.token,
             model: look.model,
             pieces: look.pieces.clone(),
+            variants: look.variants.clone(),
         })),
         romevi_session::Order::LookPreview(preview) => {
             let numbers = preview.position.iter().all(|value| value.is_finite())
@@ -65,6 +68,7 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Reading> {
                         token: preview.token,
                         model: preview.model,
                         pieces: preview.pieces.clone(),
+                        variants: preview.variants.clone(),
                     },
                     position: preview.position,
                     heading: preview.heading,

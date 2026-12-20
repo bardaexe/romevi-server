@@ -1,11 +1,11 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Wardrobe (3.39): what a ped model can wear, by category, and the game's outfits for it, from
--- the server's own table. Everything returns at once. The server registers the primitives
--- (crates/romevi-server/src/resources/api/wardrobe.rs): P.wardrobeCategories(model),
--- P.wardrobePieces(model, category, ownOnly), P.wardrobeOutfits(model) and
--- P.wardrobeCategory(piece).
+-- Wardrobe (3.39): what a ped model can wear, by category, the other colours of its pieces, and
+-- the game's outfits for it, from the server's own table. Everything returns at once. The server
+-- registers the primitives (crates/romevi-server/src/resources/api/wardrobe.rs):
+-- P.wardrobeCategories(model), P.wardrobePieces(model, category, ownOnly),
+-- P.wardrobeOutfits(model), P.wardrobeCategory(piece) and P.wardrobeVariants(model, piece).
 local api, P = ...
 local type, tostring, mathtype = type, tostring, math.type
 
@@ -51,6 +51,14 @@ Wardrobe:Function('GetOutfits', function(model)
     model = api.Model(where, 1, model)
     server(where)
     return P.wardrobeOutfits(model)
+end)
+
+Wardrobe:Function('GetVariants', function(model, piece)
+    local where = 'Wardrobe.GetVariants'
+    model = api.Model(where, 1, model)
+    piece = hash(where, 2, piece, 'piece')
+    server(where)
+    return P.wardrobeVariants(model, piece)
 end)
 
 Wardrobe:Function('GetCategory', function(piece)

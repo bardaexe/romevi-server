@@ -19,11 +19,12 @@
 //! Pure rules: the time is an argument, the host (`resources::host`) carries them out and the
 //! hub keeps the looks of accounts (`app::looks`).
 use romevi_session::Look;
-use romevi_session::order::{Become, LookPreview, Looks as Drawn, Order};
+use romevi_session::order::{Become, LookPreview, Order};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 mod answers;
+mod drawn;
 mod holds;
 #[cfg(test)]
 mod tests;
@@ -132,13 +133,14 @@ impl Looks {
     /// Order player `player`'s game to become `look` (checked): its token and the order. The
     /// look is theirs once the game answers that it made it.
     pub(crate) fn become_look(&mut self, player: u64, look: Look, now: Instant) -> (u32, Order) {
-        let (model, pieces) = (look.model, look.pieces.clone());
+        let (model, pieces, variants) = (look.model, look.pieces.clone(), look.variants.clone());
         let token = self.ask(player, Asked::Become(look), now + ANSWER_WITHIN);
         (
             token,
             Order::Look(Become {
                 model,
                 pieces,
+                variants,
                 token,
             }),
         )
@@ -150,6 +152,7 @@ impl Looks {
         let order = Order::Look(Become {
             model: 0,
             pieces: Vec::new(),
+            variants: Vec::new(),
             token,
         });
         (token, order)
@@ -171,11 +174,11 @@ impl Looks {
             None => self.previews.remove(&player),
         };
         let token = self.ask(player, Asked::Preview, now + ANSWER_WITHIN);
-        let (model, pieces) =
-            look.map_or((0, Vec::new()), |look| (look.model, look.pieces.clone()));
+        let shown = look.cloned().unwrap_or_default();
         let order = Order::LookPreview(LookPreview {
-            model,
-            pieces,
+            model: shown.model,
+            pieces: shown.pieces,
+            variants: shown.variants,
             position,
             heading,
             token,
@@ -193,6 +196,7 @@ impl Looks {
         Some(Order::Look(Become {
             model: look.model,
             pieces: look.pieces,
+            variants: look.variants,
             token,
         }))
     }
@@ -202,23 +206,15 @@ impl Looks {
         if self.current.is_empty() {
             return None;
         }
-        Some(Order::Looks(Drawn {
-            looks: self
-                .current
+        Some(drawn::order(
+            self.current
                 .iter()
-                .map(|(player, look)| (*player, look.model, look.pieces.clone()))
-                .collect(),
-        }))
+                .map(|(player, look)| (*player, Some(look))),
+        ))
     }
 
     /// Player `player`'s look, for every game: an empty entry for the game's own character.
     pub(crate) fn entry(&self, player: u64) -> Order {
-        let (model, pieces) = self
-            .current
-            .get(&player)
-            .map_or((0, Vec::new()), |look| (look.model, look.pieces.clone()));
-        Order::Looks(Drawn {
-            looks: vec![(player, model, pieces)],
-        })
+        drawn::order(std::iter::once((player, self.current.get(&player))))
     }
 }

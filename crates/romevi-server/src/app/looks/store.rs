@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The looks kept for portal accounts, in the server's database (table `looks`): one row an
-//! account, its model and its pieces (4 bytes each, little endian).
+//! account, its model, its pieces (4 bytes each, little endian) and the colours of the pieces
+//! not in their normal one (`variants`: a piece and its key, 4 bytes each; null for none, as in
+//! the rows kept before colours were).
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -14,6 +16,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 /// The bytes of one piece in the `pieces` column.
 const PIECE_BYTES: usize = std::mem::size_of::<u32>();
+/// The bytes of one colour in the `variants` column: a piece and its key.
+const VARIANT_BYTES: usize = 2 * PIECE_BYTES;
 
 fn now() -> i64 {
     SystemTime::now()
@@ -59,6 +63,15 @@ impl Store {
                  updated INTEGER NOT NULL
              ) STRICT;",
         )?;
+        let has_variants: bool = db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('looks') WHERE name = 'variants'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_variants {
+            // A database of a server from before colours: its rows keep none.
+            db.execute_batch("ALTER TABLE looks ADD COLUMN variants BLOB;")?;
+        }
         Ok(Self { db: Mutex::new(db) })
     }
 
@@ -69,19 +82,19 @@ impl Store {
     /// The look kept for `account` (without `account:`); none when there is none, or when the
     /// row is damaged (said in the log, and left for the owner to see).
     pub(crate) fn load(&self, account: &str) -> Result<Option<Look>, Failed> {
-        let row: Option<(i64, Vec<u8>)> = self
+        let row: Option<(i64, Vec<u8>, Option<Vec<u8>>)> = self
             .lock()
             .query_row(
-                "SELECT model, pieces FROM looks WHERE account = ?1",
+                "SELECT model, pieces, variants FROM looks WHERE account = ?1",
                 [account],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()
             .map_err(failed)?;
-        let Some((model, pieces)) = row else {
+        let Some((model, pieces, variants)) = row else {
             return Ok(None);
         };
-        let look = read(model, &pieces);
+        let look = read(model, &pieces, variants.as_deref().unwrap_or_default());
         if look.is_none() {
             warn!(
                 "player",
@@ -94,13 +107,22 @@ impl Store {
     /// Keep `look` (checked) for `account`, in place of the one before.
     pub(crate) fn save(&self, account: &str, look: &Look) -> Result<(), Failed> {
         let pieces: Vec<u8> = look.pieces.iter().flat_map(|p| p.to_le_bytes()).collect();
+        let variants: Option<Vec<u8>> = (!look.variants.is_empty()).then(|| {
+            look.variants
+                .iter()
+                .flat_map(|(piece, key)| [piece.to_le_bytes(), key.to_le_bytes()])
+                .flatten()
+                .collect()
+        });
         // The column is signed: the key's bits as they are.
         let model = look.model as i64;
         self.lock()
             .execute(
-                "INSERT INTO looks (account, model, pieces, updated) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(account) DO UPDATE SET model = ?2, pieces = ?3, updated = ?4",
-                params![account, model, pieces, now()],
+                "INSERT INTO looks (account, model, pieces, variants, updated)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(account) DO UPDATE
+                 SET model = ?2, pieces = ?3, variants = ?4, updated = ?5",
+                params![account, model, pieces, variants, now()],
             )
             .map(|_| ())
             .map_err(failed)
@@ -120,16 +142,32 @@ impl Store {
     }
 }
 
-/// A row's look: none when it is no look (pieces not whole, or what `Look::check` refuses).
-fn read(model: i64, pieces: &[u8]) -> Option<Look> {
+/// A row's look: none when it is no look (pieces or colours not whole, or what `Look::check`
+/// refuses).
+fn read(model: i64, pieces: &[u8], variants: &[u8]) -> Option<Look> {
     let (whole, rest) = pieces.as_chunks::<PIECE_BYTES>();
-    if !rest.is_empty() {
+    let (colours, colours_rest) = variants.as_chunks::<VARIANT_BYTES>();
+    if !rest.is_empty() || !colours_rest.is_empty() {
         return None;
     }
     let pieces = whole
         .iter()
         .map(|bytes| u32::from_le_bytes(*bytes))
         .collect();
-    let look = Look::new(model as u64, pieces);
+    let variants = colours
+        .iter()
+        .map(|bytes| {
+            let (piece, key) = bytes.split_at(PIECE_BYTES);
+            (word(piece), word(key))
+        })
+        .collect();
+    let look = Look::with_variants(model as u64, pieces, variants);
     look.check().is_ok().then_some(look)
+}
+
+/// Four little-endian bytes as a number.
+fn word(bytes: &[u8]) -> u32 {
+    let mut word = [0u8; PIECE_BYTES];
+    word.copy_from_slice(bytes);
+    u32::from_le_bytes(word)
 }

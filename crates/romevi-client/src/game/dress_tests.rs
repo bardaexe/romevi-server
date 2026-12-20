@@ -26,6 +26,10 @@ struct Fake {
     may_go: Vec<Option<Vec<u32>>>,
     /// Pieces a strip leaves on.
     stuck: BTreeSet<u32>,
+    /// The colours the game has of a piece, besides its normal one.
+    colours: BTreeMap<u32, Vec<u32>>,
+    /// The colour each piece was asked in (none: its normal one).
+    asked: Vec<(u32, Option<u32>)>,
 }
 
 impl Fake {
@@ -63,7 +67,7 @@ impl Wardrobe for Fake {
         });
         Ok(Stripped { off: 3, kept: 0 })
     }
-    fn put_on(&mut self, ped: Guid, item: u32) -> Option<PutOn> {
+    fn put_on(&mut self, ped: Guid, item: u32, variant: Option<u32>) -> Option<PutOn> {
         if !self.peds.contains_key(&ped) {
             return None;
         }
@@ -71,10 +75,16 @@ impl Wardrobe for Fake {
             return Some(PutOn::Refused);
         }
         self.put.push((ped, item));
+        self.asked.push((item, variant));
         if !self.lost.contains(&item) {
             self.worn.insert((ped, item));
         }
-        Some(PutOn::Asked)
+        let had = variant.is_none_or(|key| {
+            self.colours
+                .get(&item)
+                .is_some_and(|keys| keys.contains(&key))
+        });
+        Some(if had { PutOn::Asked } else { PutOn::Plain })
     }
     fn wearing(&mut self, ped: Guid, item: u32) -> Option<bool> {
         if self.unreadable.contains(&item) {
@@ -110,7 +120,8 @@ fn a_ped_is_stripped_then_dressed_one_piece_at_a_time_and_told_done() {
             PED,
             Dressed {
                 done: true,
-                missing: vec![]
+                missing: vec![],
+                plain: vec![],
             }
         )]
     );
@@ -124,7 +135,8 @@ fn a_ped_is_stripped_then_dressed_one_piece_at_a_time_and_told_done() {
         dresser.take(PED),
         Some(Dressed {
             done: true,
-            missing: vec![]
+            missing: vec![],
+            plain: vec![],
         })
     );
     assert_eq!(dresser.take(PED), None, "taken once");
@@ -144,7 +156,8 @@ fn refused_and_lost_pieces_are_missing() {
             PED,
             Dressed {
                 done: true,
-                missing: vec![2, 3]
+                missing: vec![2, 3],
+                plain: vec![],
             }
         )]
     );
@@ -173,7 +186,8 @@ fn another_build_dresses_nobody_and_says_every_piece_is_missing() {
             PED,
             Dressed {
                 done: true,
-                missing: vec![1, 2]
+                missing: vec![1, 2],
+                plain: vec![],
             }
         )]
     );
@@ -193,7 +207,8 @@ fn a_new_look_replaces_the_one_being_put_on() {
             ME,
             Dressed {
                 done: true,
-                missing: vec![]
+                missing: vec![],
+                plain: vec![],
             }
         )]
     );
@@ -246,7 +261,8 @@ fn a_piece_the_game_cannot_be_asked_about_is_missing_but_not_waited_for() {
             PED,
             Dressed {
                 done: true,
-                missing: vec![2]
+                missing: vec![2],
+                plain: vec![],
             }
         )]
     );
@@ -272,7 +288,8 @@ fn a_change_takes_off_and_puts_on_only_its_pieces_then_reads_back_the_whole_look
             PED,
             Dressed {
                 done: true,
-                missing: vec![]
+                missing: vec![],
+                plain: vec![],
             }
         )]
     );
@@ -312,4 +329,33 @@ fn a_change_that_takes_nothing_off_strips_nothing() {
     let (_, ended) = frames_to_finish(&mut dresser, &mut game);
     assert!(ended[0].1.done && ended[0].1.missing.is_empty());
     assert_eq!(game.stripped.len(), 1, "only the first dressing stripped");
+}
+
+#[test]
+fn a_piece_goes_on_in_its_colour_or_is_told_in_its_normal_one() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.colours.insert(2, vec![0x55]);
+    dresser.dress(PED, MODEL, &[1, 2, 3], Source::Preview);
+    dresser.colour(PED, &[(2, 0x55), (3, 0x66)]);
+    let ended = run(&mut dresser, &mut game, 400);
+    let dressed = Dressed {
+        done: true,
+        missing: vec![],
+        plain: vec![3],
+    };
+    assert_eq!(ended, vec![(PED, dressed.clone())]);
+    assert_eq!(
+        game.asked,
+        vec![(1, None), (2, Some(0x55)), (3, Some(0x66))]
+    );
+    assert_eq!(dressed.told(), vec![3], "told back as missing");
+    dresser.forget(PED);
+    game.asked.clear();
+    dresser.dress(PED, MODEL, &[2], Source::Preview);
+    run(&mut dresser, &mut game, 400);
+    assert_eq!(
+        game.asked,
+        vec![(2, None)],
+        "a forgotten ped's colours go with it"
+    );
 }

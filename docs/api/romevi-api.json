@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "22",
+  "protocol": "23",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 602,
+    "members": 603,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -14758,7 +14758,7 @@
             "server"
           ],
           "summary": "Makes them this person, in their game and for everyone; this server keeps it for their account once made.",
-          "description": "Their game makes a person of the skin's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and this server keeps the skin in its own\ndatabase under their account: at their next join on this server it is made again before they\nspawn. Skins belong to the server: another server never sees this one's, and the portal keeps\nnone. A player without a portal account keeps it for this visit only. Two changes are at least\n8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves\nwith `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0\nor twice).",
+          "description": "Their game makes a person of the skin's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and this server keeps the skin in its own\ndatabase under their account: at their next join on this server it is made again before they\nspawn. Skins belong to the server: another server never sees this one's, and the portal keeps\nnone. A player without a portal account keeps it for this visit only. Two changes are at least\n8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves\nwith `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0\nor twice, a colour for a piece it does not list or a colour 0).",
           "params": [
             {
               "name": "skin",
@@ -21559,8 +21559,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "What a ped model can wear, by category, and the game's outfits for it.",
-      "description": "The server carries a table of every ped model's wardrobe, made from the game catalog: each\ncategory a model has pieces in, its pieces, and the outfits the game has for it. A clothing menu\nbuilds itself from it: the categories are its rows, a category's pieces its choices, and an index\nmeans the same piece until the server is updated. Every function answers at once, the same for\nevery player, with nobody online.\n\nA model is a name or its 64-bit key, a category a word (`'hair'`, `'tshirts'`) or its 32-bit hash,\na piece a name or its 32-bit hash; results are numbers. A person (a model whose wardrobe holds a\nperson's body) also lists, in the categories of styles (hair, facial hair, eyebrows, their\ncolours, make-up, tattoos, piercings, grills and nails), the styles other people wear, after its\nown pieces. The table refuses nothing: `player:SetSkin` and `player:PreviewSkin` take any piece,\nand a piece the game does not put on comes back in `missing`.",
+      "summary": "What a ped model can wear, by category, the other colours of its pieces, and the game's outfits for it.",
+      "description": "The server carries a table of every ped model's wardrobe, made from the game catalog: each\ncategory a model has pieces in, its pieces, the colours the game has some of them in besides\ntheir normal one, and the outfits the game has for it. A clothing menu\nbuilds itself from it: the categories are its rows, a category's pieces its choices, and an index\nmeans the same piece until the server is updated. Every function answers at once, the same for\nevery player, with nobody online.\n\nA model is a name or its 64-bit key, a category a word (`'hair'`, `'tshirts'`) or its 32-bit hash,\na piece a name or its 32-bit hash; results are numbers. A person (a model whose wardrobe holds a\nperson's body) also lists, in the categories of styles (hair, facial hair, eyebrows, their\ncolours, make-up, tattoos, piercings, grills and nails), the styles other people wear, after its\nown pieces. The table refuses nothing: `player:SetSkin` and `player:PreviewSkin` take any piece,\nand a piece the game does not put on comes back in `missing`.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -21656,7 +21656,7 @@
             "server"
           ],
           "summary": "The outfits the game has for a model: whole sets of pieces to start a skin from.",
-          "description": "In the game's order. A model and an outfit's pieces are a whole skin:\n`{ model = model, pieces = Wardrobe.GetOutfits(model)[1].pieces }`.",
+          "description": "In the game's order. A model and an outfit's pieces and colours are a whole skin:\n`local outfit = Wardrobe.GetOutfits(model)[1]` then\n`{ model = model, pieces = outfit.pieces, variants = outfit.variants }`.",
           "params": [
             {
               "name": "model",
@@ -21679,7 +21679,49 @@
           "examples": [
             {
               "title": "Dress a player in their model's first outfit",
-              "lua": "Command.Register('outfit', function(player)\n    local skin = player:GetSkin()\n    if not skin then return end\n    local outfit = Wardrobe.GetOutfits(skin.model)[1]\n    if outfit then player:SetSkin({ model = skin.model, pieces = outfit.pieces }) end\nend)\n"
+              "lua": "Command.Register('outfit', function(player)\n    local skin = player:GetSkin()\n    if not skin then return end\n    local outfit = Wardrobe.GetOutfits(skin.model)[1]\n    if outfit then\n        player:SetSkin({ model = skin.model, pieces = outfit.pieces, variants = outfit.variants })\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+        },
+        {
+          "id": "ref:function/Wardrobe.GetVariants",
+          "name": "GetVariants",
+          "sides": [
+            "server"
+          ],
+          "summary": "The other colours a model can wear a piece in.",
+          "description": "The colour keys the model's wardrobe has the piece in besides its normal one, in a fixed order.\nA skin wears a piece in one of them through its `variants` (`{ [piece] = key }`); a piece left\nout of `variants` is in its normal colour. Shop garments have no colour keys: another colour of\none is another piece of the same category.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key."
+            },
+            {
+              "name": "piece",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A piece's name or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": "32-bit colour keys; an empty list when only the normal colour is known, or for an unknown model or piece."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Wear a piece of the player's skin in its next colour",
+              "lua": "Command.Register('nextcolour', function(player, args)\n    local skin = player:GetSkin()\n    local piece = skin and skin.pieces[tonumber(args[1]) or 1]\n    if not piece then return end\n    local colours, variants, now = Wardrobe.GetVariants(skin.model, piece), skin.variants or {}, 0\n    for index, key in ipairs(colours) do if key == variants[piece] then now = index end end\n    -- After the last colour, back to the normal one.\n    variants[piece] = colours[now + 1]\n    player:SetSkin({ model = skin.model, pieces = skin.pieces, variants = variants })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
@@ -24197,7 +24239,7 @@
     {
       "id": "ref:shape/Skin",
       "name": "Skin",
-      "summary": "A person: a model and the pieces of its own wardrobe put on it.",
+      "summary": "A person: a model and the pieces of its own wardrobe put on it, some in another colour than their normal one.",
       "description": "",
       "fields": [
         {
@@ -24211,6 +24253,12 @@
           "type": "(string|integer)[]",
           "optional": true,
           "doc": "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0."
+        },
+        {
+          "name": "variants",
+          "type": "table<string|integer, integer>",
+          "optional": true,
+          "doc": "The colour of a piece worn in another colour than its normal one: a piece of `pieces` (name or hash) to its 32-bit colour key (`Wardrobe.GetVariants`). `GetSkin` gives it only when there are some, keyed by the piece's hash. A key the game does not have for that piece puts it on in its normal colour, and the piece is in `missing`."
         }
       ],
       "since": null,
@@ -24239,7 +24287,7 @@
           "name": "missing",
           "type": "integer[]",
           "optional": false,
-          "doc": "The pieces the game refused; the person is made without them."
+          "doc": "The pieces the game refused (the person is made without them), and the pieces it put on in their normal colour because it has not the colour the skin asked for."
         }
       ],
       "since": null,
@@ -24508,6 +24556,12 @@
           "type": "integer[]",
           "optional": false,
           "doc": "Its pieces in the game's order, each once: with the model, a whole skin."
+        },
+        {
+          "name": "variants",
+          "type": "table<integer, integer>",
+          "optional": true,
+          "doc": "The colours of its pieces worn in another colour than their normal one: a piece's hash to its colour key, as a skin's `variants`. Nil when every piece is in its normal colour."
         }
       ],
       "since": null,

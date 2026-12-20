@@ -28,9 +28,11 @@ part of a person is a piece of a category:
   categories. A hat or a watch is a piece like a shirt.
 
 A piece is a 32-bit hash: the hash of its lowercase name (`Hash.Of(name)`), the number a skin
-takes. There are no drawable or texture numbers, no sliders and no colour values: another colour
-is another piece (a hair colour is a piece worn beside the hair), and another face is another
-head piece.
+takes. There are no drawable or texture numbers, no sliders and no colour values. A shop
+garment in another colour is another piece, a hair colour is a piece worn beside the hair, and
+another face is another head piece. The pieces of the city's people's wardrobes may also have
+colour keys: the same piece in another colour, which a skin carries in `variants` (see
+[Colours](#colours)).
 
 ## Skins
 
@@ -42,10 +44,12 @@ head piece.
 | [`player:PreviewSkin(skin?, position?, heading?)`](ref:method/Player:PreviewSkin) | `Promise` | Shows a person only they see, standing still. Nil removes it. |
 | [`player:SetSpawnHold(held)`](ref:method/Player:SetSpawnHold) | `boolean` | Holds their spawn while your resource needs it. |
 
-A skin is a model and up to 64 pieces of the model's own wardrobe, as their hashes or names: see
-the shape [`Skin`](ref:shape/Skin). The promises resolve with a
+A skin is a model and up to 64 pieces of the model's own wardrobe, as their hashes or names,
+and the colour keys of the pieces worn in another colour than their normal one: see the shape
+[`Skin`](ref:shape/Skin). The promises resolve with a
 [`SkinResult`](ref:shape/SkinResult) once their game made the person: `made`, and `missing`, the
-pieces the game refused (the person is made without those). They reject with
+pieces the game refused (the person is made without those) and the pieces it put on in their
+normal colour because it has not the colour the skin asked for. They reject with
 [`'gone'`](ref:reason/gone) when the player leaves first and with
 [`'timeout'`](ref:reason/timeout) when their game does not answer within 60 seconds.
 
@@ -121,6 +125,7 @@ the same data as the catalog, and answers at once, the same for every player, wi
 | [`Wardrobe.GetCategories(model)`](ref:function/Wardrobe.GetCategories) | `WardrobeCategory[]` | The categories a model has pieces in, with how many: the menu's rows. |
 | [`Wardrobe.GetPieces(model, category, options?)`](ref:function/Wardrobe.GetPieces) | `integer[]` | The pieces of one category the model can wear: a row's choices. |
 | [`Wardrobe.GetOutfits(model)`](ref:function/Wardrobe.GetOutfits) | `WardrobeOutfit[]` | The game's outfits for the model: whole skins to start from. |
+| [`Wardrobe.GetVariants(model, piece)`](ref:function/Wardrobe.GetVariants) | `integer[]` | The colour keys the model can wear a piece in besides its normal one. |
 | [`Wardrobe.GetCategory(piece)`](ref:function/Wardrobe.GetCategory) | `integer?` | The category of a piece, or nil for a piece the table does not have. |
 
 A model is a name or its 64-bit key, a category a word (`'hair'`, `'tshirts'`) or its hash, a
@@ -132,7 +137,8 @@ piece a name or its hash; what comes back are numbers.
   listed in), a tattoo category's body `zone`, `count` (how many pieces `GetPieces` gives),
   `own` (how many of them are the model's own), `everyBody` and `several`.
 - A [`WardrobeOutfit`](ref:shape/WardrobeOutfit) has its name hash, `picked` (the game may dress
-  a ped of the model in it by itself) and `pieces`: with the model, a whole skin.
+  a ped of the model in it by itself), `pieces` and, when some of them are in another colour,
+  `variants`: with the model, a whole skin.
 - **`everyBody`**: a category of styles (hair, facial hair, eyebrows, their colours, make-up,
   tattoos, piercings, grills, nails). For a model that is a person, its pieces list the styles
   other people wear too, after the model's own. `GetPieces(model, category, { own = true })`
@@ -144,8 +150,8 @@ piece a name or its hash; what comes back are numbers.
 - The model's own pieces always go on. A style of other people goes on when the game has it or
   can bring it in (see [Every style on every body](#every-style-on-every-body)); else it comes
   back in `missing`. The list refuses nothing: `SetSkin` and `PreviewSkin` take any piece.
-- A shop garment in another colour is another piece of the same category. Colours of the other
-  pieces come later.
+- A shop garment in another colour is another piece of the same category. Other pieces may have
+  colour keys: see [Colours](#colours).
 - The catalog's [peds](/catalog/peds) show the same wardrobes, with names and pictures.
 
 ```lua
@@ -166,12 +172,46 @@ local function with(skin, picked, category)
     return { model = skin.model, pieces = pieces }
 end
 
--- A whole person to start from: the model's first outfit.
-local start = { model = model, pieces = Wardrobe.GetOutfits(model)[1].pieces }
+-- A whole person to start from: the model's first outfit, in its colours.
+local outfit = Wardrobe.GetOutfits(model)[1]
+local start = { model = model, pieces = outfit.pieces, variants = outfit.variants }
 ```
 
 A hair colour, a beard colour and an eyebrow colour are categories of their own (`haircolor`,
 `beardcolor`, `browscolor`), listed like any other.
+
+## Colours
+
+Many pieces of the city's people's wardrobes come in several colours of the same piece: the game
+keeps one piece and a colour key for each of its colours. A skin wears such a piece in another
+colour than its normal one through `variants`, a table from the piece (its hash or name) to its
+32-bit colour key. [`Wardrobe.GetVariants(model, piece)`](ref:function/Wardrobe.GetVariants)
+lists the keys the model's wardrobe has the piece in; an empty list means only the normal colour
+is known. A piece left out of `variants` is in its normal colour.
+
+- A colour for a piece the skin does not list, or a key 0, raises at once.
+- [`GetSkin`](ref:method/Player:GetSkin) gives `variants` only when there are some, keyed by the
+  piece's hash. Skins kept before colours were carried read without them.
+- A key the game does not have for that piece puts the piece on in its normal colour, and the
+  piece comes back in `missing`.
+- Everyone sees the colours, on the player and on a [preview person](#a-preview-person).
+- Shop garments have no colour keys: another colour of one is another piece.
+
+```lua
+-- Wear piece `piece` of the player's skin in its next colour; after the last, the normal one.
+local function nextColour(player, piece)
+    local skin = player:GetSkin()
+    if not skin then return end
+    local colours = Wardrobe.GetVariants(skin.model, piece)
+    local variants = skin.variants or {}
+    local now = 0
+    for index, key in ipairs(colours) do
+        if key == variants[piece] then now = index end
+    end
+    variants[piece] = colours[now + 1]
+    player:SetSkin({ model = skin.model, pieces = skin.pieces, variants = variants })
+end
+```
 
 ## Tattoos
 
@@ -321,8 +361,9 @@ by chat commands that names no piece and no category: everything comes from `War
 `/model <name>` starts a draft of a model in its first outfit, `/outfit <n>` starts again from
 another of its outfits, `/categories [page]` lists the model's categories (number, name or hash,
 group, count), `/next <category>` and `/prev <category>` step through a category's pieces,
-`/pick <category> <index>` takes one by number and `/none <category>` none, each shown on a
-preview person beside the player. `/save` makes the draft their skin (it says when the 8 seconds
+`/pick <category> <index>` takes one by number, `/none <category>` none and
+`/colour <category> <index>` wears the category's piece in that colour (0 its normal one), each
+shown on a preview person beside the player. `/save` makes the draft their skin (it says when the 8 seconds
 have not passed), `/cancel` drops the draft and the preview, and `/plain` goes back to the game's
 own character. It keeps each player's draft and the index they are at in each category, and says
 which pieces came back in `missing`.

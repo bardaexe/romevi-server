@@ -12,6 +12,7 @@
 -- /prev <category>          the piece before
 -- /pick <category> <index>  piece number <index> of a category
 -- /none <category>          no piece of the category
+-- /colour <category> <index> the category's piece in its colour number <index> (0: its normal one)
 -- /save                     become the draft (a change of your own person waits 8 seconds)
 -- /cancel                   the preview goes; the draft is dropped
 -- /plain                    back to the game's own character; the kept skin goes
@@ -60,7 +61,11 @@ end
 -- A new draft: `model` in its outfit `number`, or the model alone when it has none.
 local function start(player, model, number)
     local outfit = Wardrobe.GetOutfits(model)[number]
-    drafts[player.Id] = { model = model, pieces = outfit and outfit.pieces or {} }
+    drafts[player.Id] = {
+        model = model,
+        pieces = outfit and outfit.pieces or {},
+        variants = outfit and outfit.variants or {},
+    }
     indexes[player.Id] = {}
     show(player)
 end
@@ -74,7 +79,7 @@ local function draft_of(player)
             say(player, 'Start a draft first: /model <name>')
             return nil
         end
-        draft = { model = skin.model, pieces = skin.pieces or {} }
+        draft = { model = skin.model, pieces = skin.pieces or {}, variants = skin.variants or {} }
         drafts[player.Id], indexes[player.Id] = draft, {}
     end
     return draft
@@ -93,16 +98,26 @@ local function category_of(player, draft, text)
 end
 
 -- The draft without its piece of `category` (all of them kept where a person wears several),
--- and with `picked`, when given.
+-- and with `picked`, when given. The pieces kept keep their colours.
 local function with(draft, category, picked)
-    local pieces = {}
+    local pieces, variants = {}, {}
     for _, piece in ipairs(draft.pieces) do
         if category.several or Wardrobe.GetCategory(piece) ~= category.category then
             pieces[#pieces + 1] = piece
+            variants[piece] = draft.variants[piece]
         end
     end
     if picked then pieces[#pieces + 1] = picked end
-    return { model = draft.model, pieces = pieces }
+    return { model = draft.model, pieces = pieces, variants = variants }
+end
+
+-- The draft's piece of `category` (its last, where a person wears several), or nil.
+local function piece_of(draft, category)
+    local found
+    for _, piece in ipairs(draft.pieces) do
+        if Wardrobe.GetCategory(piece) == category.category then found = piece end
+    end
+    return found
 end
 
 -- Puts piece number `index` of `category` on the draft (0: none), and shows it.
@@ -173,6 +188,27 @@ Command.Register('none', function(player, args)
     if not category then return end
     choose(player, draft, category, 0)
 end, { help = 'No piece of a category: /none <category>' })
+
+Command.Register('colour', function(player, args)
+    local draft = player and draft_of(player)
+    local category = draft and category_of(player, draft, args[1])
+    local index = tonumber(args[2] or '')
+    if not category or not index then return end
+    local piece = piece_of(draft, category)
+    if not piece then
+        say(player, 'The draft has no piece of %s', label(category))
+        return
+    end
+    local colours = Wardrobe.GetVariants(draft.model, piece)
+    if #colours == 0 then
+        say(player, '%s: %s has its normal colour only', label(category), hex(piece))
+        return
+    end
+    index = index % (#colours + 1)
+    draft.variants[piece] = colours[index]
+    say(player, '%s: colour %d of %d%s', label(category), index, #colours, index == 0 and ' (normal)' or '')
+    show(player)
+end, { help = "The category's piece in another colour: /colour <category> <index>" })
 
 Command.Register('save', function(player)
     local draft = player and draft_of(player)

@@ -3,17 +3,20 @@
 
 //! Changing the preview person in place: from the look it shows to another of the same model,
 //! only the categories of the pieces that go come off, and only the pieces that are new, or that
-//! came off with them, go on. A piece to take off whose category never comes off (the body,
-//! face, hair, make-up) cannot go in place: the person is made anew instead.
+//! came off with them, go on. A piece kept in another colour comes off and goes on again in it.
+//! A piece to take off whose category never comes off (the body, face, hair, make-up) cannot go
+//! in place: the person is made anew instead.
 
 use crate::game::dress::Change;
 
-/// The change from `current` to `wanted` on a person drawn in `worn` (piece, category), where
-/// `comes_off` says which categories may come off; none when it cannot be made in place.
+/// The change from `current` to `wanted` on a person drawn in `worn` (piece, category), the
+/// pieces of both in `recoloured` to go on in another colour, where `comes_off` says which
+/// categories may come off; none when it cannot be made in place.
 pub(crate) fn change_of(
     worn: &[(u32, u32)],
     current: &[u32],
     wanted: &[u32],
+    recoloured: &[u32],
     comes_off: impl Fn(u32) -> bool,
 ) -> Option<Change> {
     let category_of = |piece: u32| {
@@ -32,6 +35,17 @@ pub(crate) fn change_of(
             return None;
         }
         gone.push(piece);
+        if !cleared.contains(&category) {
+            cleared.push(category);
+        }
+    }
+    for &piece in recoloured {
+        let Some(category) = category_of(piece) else {
+            continue;
+        };
+        if !comes_off(category) {
+            return None;
+        }
         if !cleared.contains(&category) {
             cleared.push(category);
         }

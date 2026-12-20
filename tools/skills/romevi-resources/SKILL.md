@@ -126,7 +126,7 @@ If the MCP is not connected, ask the user to add it
 - `Timer` (class): `Timer.After(ms, fn)`, `Timer.Every(ms, fn)`, `Timer.Now()` (also in a game); `Cancel`, `IsActive`.
 - `Vector2`, `Vector3`, `Vector4` (values, also in a game): `Vector3(x, y, z)`; `.x`, `.y`, `.z`, `.w`; `Length`, `Normalized`, `Distance`, `Dot`, `Cross` (`Vector3`), `ToVector2`, `ToVector3` (`Vector4`), `Unpack`; `+`, `-`, `*`, `/`, `==`.
 - `Vehicle` (class, an `Entity`): a shared vehicle. `Vehicle.Create(model, position, heading?)`, `Vehicle.Get`, `Vehicle.All`; engine and body health, engine on, locked, `Destroy`, `IsDestroyed`, `GetOccupant(seat)`; hooks `Vehicle.OnProposed` (asks), `Vehicle.OnEntering` (asks), `Vehicle.OnEntered`, `Vehicle.OnLeft`, `Vehicle.OnPedLeft`, `Vehicle.OnDestroyed`.
-- `Wardrobe` (group): what a ped model can wear, from the server's own table; build clothing menus from it, never from a hardcoded list. `Wardrobe.GetCategories(model)` (`category`, `name`, `group`, `zone`, `count`, `own`, `everyBody`, `several`), `Wardrobe.GetPieces(model, category, { own = true }?)`, `Wardrobe.GetOutfits(model)` (`name`, `picked`, `pieces`), `Wardrobe.GetCategory(piece)`.
+- `Wardrobe` (group): what a ped model can wear, from the server's own table; build clothing menus from it, never from a hardcoded list. `Wardrobe.GetCategories(model)` (`category`, `name`, `group`, `zone`, `count`, `own`, `everyBody`, `several`), `Wardrobe.GetPieces(model, category, { own = true }?)`, `Wardrobe.GetOutfits(model)` (`name`, `picked`, `pieces`, `variants`?), `Wardrobe.GetCategory(piece)`, `Wardrobe.GetVariants(model, piece)` (a piece's colour keys; a skin wears one through `variants = { [piece] = key }`).
 - `World` (group): explosions, projectiles and fire. `CreateExplosion`, `StartFire`, `SetExplosionAllowed`, `SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`, `RemoveNoBlastZone`; hooks `World.OnExplosion`, `World.OnProjectile`, `World.OnFire`.
 - `print(...)` and `require(name)`: Lua's own, the only lower-case globals besides Lua's library.
 <!-- classes:end -->
@@ -175,8 +175,9 @@ player.Native.Await.<Domain>.<NAME>(...)    -- on the server: sent, then waits f
 - **Use the class when there is one.** `player:SetArmour(100)` is the armour; the native shows it
   in one game until the server's value replaces it.
 - **Appearance is the skin.** A person is a model wearing pieces of its wardrobe (32-bit hashes:
-  clothes, hats, hair and its colour, make-up, tattoos); `player:SetSkin({ model, pieces })`
-  makes it, kept and seen by everyone. There are no component, prop, head blend, overlay or
+  clothes, hats, hair and its colour, make-up, tattoos); `player:SetSkin({ model, pieces,
+  variants? })` makes it (`variants`: a piece's colour key from `Wardrobe.GetVariants`), kept and
+  seen by everyone. There are no component, prop, head blend, overlay or
   colour natives; find pieces with `get_catalog` (peds' wardrobes, `clothing`, `styles`). See the
   guide "Characters and clothing".
 - Never invent a native: look it up with `search_natives` / `get_native`. Prefer natives whose

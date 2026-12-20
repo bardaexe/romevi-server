@@ -152,6 +152,8 @@ pub fn supported(image: &Image) -> bool {
 pub enum PutOn {
     /// Asked: only a later reading of the ped proves it is on.
     Asked,
+    /// Asked in its normal colour: the game has not the colour wanted for this model.
+    Plain,
     /// The game has no such item for this model.
     Refused,
 }
@@ -211,12 +213,13 @@ unsafe fn with_ped<R>(
     out
 }
 
-/// Put `item` on `ped` in its normal colour, as the title's own wardrobe does. `None` when the
-/// ped cannot be read or this build is not supported.
+/// Put `item` on `ped` in colour `variant`, or in its normal colour (none, or a colour the item
+/// has not in this model's context: then [`PutOn::Plain`]), as the title's own wardrobe does.
+/// `None` when the ped cannot be read or this build is not supported.
 ///
 /// # Safety
 /// On the framework's script thread, inside its scope.
-pub unsafe fn put_on(image: &Image, ped: Guid, item: u32) -> Option<PutOn> {
+pub unsafe fn put_on(image: &Image, ped: Guid, item: u32, variant: Option<u32>) -> Option<PutOn> {
     if item == 0 {
         return Some(PutOn::Refused);
     }
@@ -229,13 +232,13 @@ pub unsafe fn put_on(image: &Image, ped: Guid, item: u32) -> Option<PutOn> {
                 std::mem::transmute(image.at(DESCRIBE.rva) as usize);
             let put: unsafe extern "C" fn(*mut u32, u64, u64, *const u32, u64, *const u64) -> u64 =
                 std::mem::transmute(image.at(PUT_ON.rva) as usize);
-            // The normal colour in this model's context when the item has it, else none.
-            let keyed = valid(context, item, BASE_VARIANT) != 0;
-            let (context, variant) = if keyed {
-                (context, BASE_VARIANT)
-            } else {
-                (0, 0)
-            };
+            // The colour wanted when the item has it in this model's context, else the normal
+            // colour when it has that, else none.
+            let wanted = variant.filter(|&key| valid(context, item, key) != 0);
+            let plain = variant.is_some() && wanted.is_none();
+            let colour = wanted.unwrap_or(BASE_VARIANT);
+            let keyed = wanted.is_some() || valid(context, item, BASE_VARIANT) != 0;
+            let (context, variant) = if keyed { (context, colour) } else { (0, 0) };
             let mut description = [0u32; 4];
             describe(description.as_mut_ptr(), item, context, variant);
             let mark = (context << KEYED_CONTEXT_SHIFT | KEYED_MARK) & LOW_BYTE;
@@ -255,7 +258,7 @@ pub unsafe fn put_on(image: &Image, ped: Guid, item: u32) -> Option<PutOn> {
                 0,
                 list.as_ptr(),
             );
-            Some(PutOn::Asked)
+            Some(if plain { PutOn::Plain } else { PutOn::Asked })
         })
     }
 }

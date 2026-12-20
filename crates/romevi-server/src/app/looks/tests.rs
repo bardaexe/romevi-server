@@ -84,6 +84,60 @@ fn a_kept_look_outlives_the_store_and_its_pieces_are_four_bytes_each() {
     assert_eq!(pieces, expected);
 }
 
+/// A colour key of a piece.
+const COLOUR: u32 = 0x55AA_1234;
+
+#[test]
+fn a_look_s_colours_are_kept_with_it() {
+    let folder = Folder::new();
+    let look = Look::with_variants(BODY, vec![HEAD, EYES], vec![(EYES, COLOUR)]);
+    let store = Store::open(&folder.world()).unwrap();
+    store.save("acc1", &look).unwrap();
+    assert_eq!(store.load("acc1"), Ok(Some(look)));
+    let plain = Look::new(BODY, vec![HEAD]);
+    store.save("acc1", &plain).unwrap();
+    assert_eq!(store.load("acc1"), Ok(Some(plain)));
+    let db = Connection::open(folder.world()).unwrap();
+    let variants: Option<Vec<u8>> = db
+        .query_row(
+            "SELECT variants FROM looks WHERE account = 'acc1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(variants, None);
+}
+
+#[test]
+fn a_database_from_before_colours_is_read_and_kept_in() {
+    let folder = Folder::new();
+    {
+        let db = Connection::open(folder.world()).unwrap();
+        db.execute_batch(
+            "CREATE TABLE looks (
+                 account TEXT PRIMARY KEY NOT NULL,
+                 model INTEGER NOT NULL,
+                 pieces BLOB NOT NULL,
+                 updated INTEGER NOT NULL
+             ) STRICT;",
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO looks (account, model, pieces, updated) VALUES ('acc1', ?1, ?2, 0)",
+            params![BODY as i64, HEAD.to_le_bytes().to_vec()],
+        )
+        .unwrap();
+    }
+    let store = Store::open(&folder.world()).unwrap();
+    assert_eq!(store.load("acc1"), Ok(Some(Look::new(BODY, vec![HEAD]))));
+    let look = Look::with_variants(BODY, vec![HEAD], vec![(HEAD, COLOUR)]);
+    store.save("acc2", &look).unwrap();
+    assert_eq!(
+        Store::open(&folder.world()).unwrap().load("acc2"),
+        Ok(Some(look))
+    );
+}
+
 #[test]
 fn a_damaged_row_is_no_look() {
     let folder = Folder::new();
@@ -107,6 +161,26 @@ fn a_damaged_row_is_no_look() {
         db.execute(
             "INSERT INTO looks (account, model, pieces, updated) VALUES (?1, ?2, ?3, 0)",
             params![account, model, pieces],
+        )
+        .unwrap();
+        assert_eq!(store.load(account), Ok(None), "{account}");
+    }
+    let colours: [(&str, Vec<u8>); 3] = [
+        // Not a whole colour.
+        ("half colour", vec![1, 2, 3, 4, 5]),
+        // A colour of a piece not in the look.
+        (
+            "stray colour",
+            [EYES.to_le_bytes(), COLOUR.to_le_bytes()].concat(),
+        ),
+        // A colour 0.
+        ("zero colour", [HEAD.to_le_bytes(), [0; 4]].concat()),
+    ];
+    for (account, variants) in colours {
+        db.execute(
+            "INSERT INTO looks (account, model, pieces, variants, updated)
+             VALUES (?1, ?2, ?3, ?4, 0)",
+            params![account, BODY as i64, HEAD.to_le_bytes().to_vec(), variants],
         )
         .unwrap();
         assert_eq!(store.load(account), Ok(None), "{account}");

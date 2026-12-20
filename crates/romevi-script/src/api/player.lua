@@ -768,7 +768,8 @@ end)
 
 -- Skins ------------------------------------------------------------------------------------------
 -- Who the player is drawn as: a skin is { model = a model's name or 64-bit key, pieces = { the
--- 32-bit hashes (or names) of pieces of that model's own wardrobe } }. The server orders the
+-- 32-bit hashes (or names) of pieces of that model's own wardrobe }, variants = { [piece] = the
+-- 32-bit colour key of a piece not worn in its normal colour } }. The server orders the
 -- player's game (P.setPlayerLook, P.clearPlayerLook, P.previewPlayerLook give the order's token)
 -- and the game's answer settles the promise through the internal hook `romevi:lookMade`.
 
@@ -809,11 +810,46 @@ local function looks(where)
     if not P.setPlayerLook then api.Fail('%s: this server keeps no skins', where) end
 end
 
--- A skin argument: its model's key and its pieces' hashes.
+-- A piece of a skin as its 32-bit hash, or nil.
+local function pieceOf(piece)
+    if type(piece) == 'string' and piece ~= '' then return P.hashOf(piece) end
+    if mathtype(piece) == 'integer' then return piece & 0xFFFFFFFF end
+    return nil
+end
+
+-- A skin's colours: a piece then its key, again and again, each of a piece of `list`.
+local function coloursOf(where, index, variants, list)
+    if variants == nil then return {} end
+    if type(variants) ~= 'table' or api.ClassOf(variants) then
+        api.Fail('%s: argument %d (skin) needs variants, a table from a piece to a colour key', where, index)
+    end
+    local listed = {}
+    for _, piece in ipairs(list) do listed[piece] = true end
+    local colours = {}
+    for piece, key in pairs(variants) do
+        local hash = pieceOf(piece)
+        if hash == nil then
+            api.Fail('%s: a piece of the skin\'s variants must be a name or a 32-bit hash', where)
+        end
+        if not listed[hash] then
+            api.Fail('%s: variants has a colour for %s, which is not one of the skin\'s pieces', where, tostring(piece))
+        end
+        if mathtype(key) ~= 'integer' or key == 0 then
+            api.Fail('%s: the colour of %s must be a 32-bit key, not 0', where, tostring(piece))
+        end
+        colours[#colours + 1] = hash
+        colours[#colours + 1] = key & 0xFFFFFFFF
+    end
+    return colours
+end
+
+-- A skin argument: its model's key, its pieces' hashes and its colours.
 local function lookOf(where, index, look)
     api.Arg(where, index, look, 'table', 'skin')
     for key in pairs(look) do
-        if key ~= 'model' and key ~= 'pieces' then api.Unknown('A skin', key, { 'model', 'pieces' }) end
+        if key ~= 'model' and key ~= 'pieces' and key ~= 'variants' then
+            api.Unknown('A skin', key, { 'model', 'pieces', 'variants' })
+        end
     end
     local model = api.Model(where, index, look.model)
     local pieces = look.pieces or {}
@@ -822,24 +858,21 @@ local function lookOf(where, index, look)
     end
     local list = {}
     for i, piece in ipairs(pieces) do
-        if type(piece) == 'string' and piece ~= '' then
-            list[i] = P.hashOf(piece)
-        elseif mathtype(piece) == 'integer' then
-            list[i] = piece & 0xFFFFFFFF
-        else
+        list[i] = pieceOf(piece)
+        if list[i] == nil then
             api.Fail('%s: piece %d of the skin must be a name or a 32-bit hash', where, i)
         end
     end
-    return model, list
+    return model, list, coloursOf(where, index, look.variants, list)
 end
 
 Player:Method('SetSkin', function(self, look)
     local where = 'player:SetSkin'
     looks(where)
-    local model, pieces = lookOf(where, 1, look)
+    local model, pieces, colours = lookOf(where, 1, look)
     local id, found = now(self)
     if not found then return gone() end
-    local token, why = P.setPlayerLook(id, model, pieces)
+    local token, why = P.setPlayerLook(id, model, pieces, colours)
     if not token then api.Fail('%s: %s', where, why) end
     return lookPromise(where, token)
 end)
@@ -847,9 +880,14 @@ end)
 Player:Method('GetSkin', function(self)
     local id, found = now(self)
     if not found or not P.playerLook then return nil end
-    local model, pieces = P.playerLook(id)
+    local model, pieces, colours = P.playerLook(id)
     if model == nil then return nil end
-    return { model = model, pieces = pieces }
+    local skin = { model = model, pieces = pieces }
+    if colours and #colours > 0 then
+        skin.variants = {}
+        for i = 1, #colours, 2 do skin.variants[colours[i]] = colours[i + 1] end
+    end
+    return skin
 end)
 
 Player:Method('ClearSkin', function(self)
@@ -863,8 +901,8 @@ end)
 Player:Method('PreviewSkin', function(self, look, position, heading)
     local where = 'player:PreviewSkin'
     looks(where)
-    local model, pieces = 0, {}
-    if look ~= nil then model, pieces = lookOf(where, 1, look) end
+    local model, pieces, colours = 0, {}, {}
+    if look ~= nil then model, pieces, colours = lookOf(where, 1, look) end
     local h = 0.0
     if api.Is(position, 'Vector4') then h = position.w end
     if heading ~= nil then h = api.Arg(where, 3, heading, 'number', 'heading') end
@@ -885,7 +923,7 @@ Player:Method('PreviewSkin', function(self, look, position, heading)
         api.Fail('%s: argument 2 (position) is needed: the player has no position yet', where)
     end
     local radians = (h % 360.0) * pi / 180.0
-    local token, why = P.previewPlayerLook(id, model, pieces, at.x, at.y, at.z, radians)
+    local token, why = P.previewPlayerLook(id, model, pieces, colours, at.x, at.y, at.z, radians)
     if not token then api.Fail('%s: %s', where, why) end
     return lookPromise(where, token)
 end)

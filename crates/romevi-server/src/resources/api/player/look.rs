@@ -17,16 +17,35 @@ use std::time::Instant;
 /// `'gone'`) or nothing.
 pub(in crate::resources) const LOOK_MADE: &str = "romevi:lookMade";
 
-/// A look from a script's model key and pieces (Lua integers: a key past the signed range reads
-/// negative), or why it is no look.
-fn look(model: i64, pieces: Vec<i64>) -> Result<Look, String> {
+/// A look from a script's model key, pieces and colours (Lua integers: a key past the signed
+/// range reads negative; `colours` is a piece then its key, again and again), or why it is no
+/// look.
+fn look(model: i64, pieces: Vec<i64>, colours: Vec<i64>) -> Result<Look, String> {
+    let word =
+        |value: i64| u32::try_from(value).map_err(|_| format!("{value} is not a 32-bit hash"));
     let pieces = pieces
         .into_iter()
-        .map(|piece| u32::try_from(piece).map_err(|_| format!("{piece} is not a 32-bit hash")))
+        .map(word)
         .collect::<Result<Vec<u32>, String>>()?;
-    let look = Look::new(model as u64, pieces);
+    let (pairs, rest) = colours.as_chunks::<2>();
+    if !rest.is_empty() {
+        return Err("a colour needs its piece and its key".to_owned());
+    }
+    let variants = pairs
+        .iter()
+        .map(|[piece, key]| Ok((word(*piece)?, word(*key)?)))
+        .collect::<Result<Vec<(u32, u32)>, String>>()?;
+    let look = Look::with_variants(model as u64, pieces, variants);
     look.check().map_err(|problem| problem.to_string())?;
     Ok(look)
+}
+
+/// A look's colours as a script reads them: a piece then its key, again and again.
+fn colours(look: &Look) -> Vec<u32> {
+    look.variants
+        .iter()
+        .flat_map(|(piece, key)| [*piece, *key])
+        .collect()
 }
 
 /// Add the look primitives to `primitives`, for resource `name`.
@@ -43,8 +62,11 @@ pub(super) fn looks(
         lua.create_function(move |_, player: i64| {
             let current = book(&book_of).looks.current(player_id(player)).cloned();
             Ok(match current {
-                Some(look) => (Some(look.model as i64), Some(look.pieces)),
-                None => (None, None),
+                Some(look) => {
+                    let colours = colours(&look);
+                    (Some(look.model as i64), Some(look.pieces), Some(colours))
+                }
+                None => (None, None, None),
             })
         })?,
     )?;
@@ -59,9 +81,10 @@ pub(super) fn looks(
     Ok(())
 }
 
-/// `P.setPlayerLook(player, model, pieces)`, `P.clearPlayerLook(player)` and
-/// `P.previewPlayerLook(player, model, pieces, x, y, z, heading)` (model 0: none): the order's
-/// token, or nothing and why the look is no look.
+/// `P.setPlayerLook(player, model, pieces, colours)`, `P.clearPlayerLook(player)` and
+/// `P.previewPlayerLook(player, model, pieces, colours, x, y, z, heading)` (model 0: none;
+/// `colours` a piece then its key, again and again): the order's token, or nothing and why the
+/// look is no look.
 fn making(
     name: &str,
     lua: &mlua::Lua,
@@ -71,8 +94,9 @@ fn making(
     let book_of = Arc::clone(players);
     primitives.set(
         "setPlayerLook",
-        lua.create_function(move |_, (player, model, pieces): (i64, i64, Vec<i64>)| {
-            let look = match look(model, pieces) {
+        lua.create_function(move |_, args: (i64, i64, Vec<i64>, Vec<i64>)| {
+            let (player, model, pieces, colours) = args;
+            let look = match look(model, pieces, colours) {
                 Ok(look) => look,
                 Err(why) => return Ok((None, Some(why))),
             };
@@ -97,28 +121,30 @@ fn making(
     let (book_of, owner) = (Arc::clone(players), name.to_owned());
     primitives.set(
         "previewPlayerLook",
-        lua.create_function(move |_, args: (i64, i64, Vec<i64>, f32, f32, f32, f32)| {
-            let (player, model, pieces, x, y, z, heading) = args;
-            let shown = match model {
-                0 => None,
-                _ => match look(model, pieces) {
-                    Ok(look) => Some(look),
-                    Err(why) => return Ok((None, Some(why))),
-                },
-            };
-            let player = player_id(player);
-            let mut book = book(&book_of);
-            let (token, order) = book.looks.preview(
-                player,
-                &owner,
-                shown.as_ref(),
-                [x, y, z],
-                heading,
-                Instant::now(),
-            );
-            book.order(player, order);
-            Ok((Some(token), None))
-        })?,
+        lua.create_function(
+            move |_, args: (i64, i64, Vec<i64>, Vec<i64>, f32, f32, f32, f32)| {
+                let (player, model, pieces, colours, x, y, z, heading) = args;
+                let shown = match model {
+                    0 => None,
+                    _ => match look(model, pieces, colours) {
+                        Ok(look) => Some(look),
+                        Err(why) => return Ok((None, Some(why))),
+                    },
+                };
+                let player = player_id(player);
+                let mut book = book(&book_of);
+                let (token, order) = book.looks.preview(
+                    player,
+                    &owner,
+                    shown.as_ref(),
+                    [x, y, z],
+                    heading,
+                    Instant::now(),
+                );
+                book.order(player, order);
+                Ok((Some(token), None))
+            },
+        )?,
     )?;
     Ok(())
 }

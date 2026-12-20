@@ -274,7 +274,7 @@ has every argument and result.
 GTA VI dresses a person differently from GTA V. A person is a model wearing **pieces** of its own
 wardrobe, each a 32-bit hash: the head, eyes, hair, a shirt, a hat, a tattoo. There are no
 drawable or texture numbers, no props apart from clothes, no head blend or face sliders and no
-colour indexes: another colour is another piece. A player's look is their skin: the server keeps
+colour indexes: another colour is another piece, or the same piece with a colour key. A player's look is their skin: the server keeps
 it for their account and every game shows it. See [Characters and clothing](characters.md).
 
 | FiveM (GTA V) | ROME VI | Note |
@@ -282,7 +282,7 @@ it for their account and every game shows it. See [Characters and clothing](char
 | `SetPedComponentVariation`, `SetPedDefaultComponentVariation`, `SetPedRandomComponentVariation` | [`player:SetSkin({ model, pieces })`](ref:method/Player:SetSkin) | Clothes are pieces of the model's wardrobe, listed by category in the catalog's [peds](/catalog/peds) and [clothing](/catalog/clothing). Back to the model as the game makes it: a skin with no pieces; to the game's own character: [`player:ClearSkin()`](ref:method/Player:ClearSkin). |
 | `SetPedPropIndex`, `ClearPedProp`, `ClearAllPedProps` | the same: hats, glasses, watches and jewellery are pieces | [`KNOCK_OFF_PED_PROP`](ref:native/KNOCK_OFF_PED_PROP) exists. |
 | `GetNumberOfPedDrawableVariations`, `GetNumberOfPedPropDrawableVariations` | [`#Wardrobe.GetPieces(model, category)`](ref:function/Wardrobe.GetPieces), or the `count` of [`Wardrobe.GetCategories(model)`](ref:function/Wardrobe.GetCategories) | A component or a prop slot is a category, a drawable is a piece: `Wardrobe.GetPieces(model, category)[index]`. |
-| `GetNumberOfPedTextureVariations`, `GetNumberOfPedPropTextureVariations`, `GetPedTextureVariation`, `GetPedPropTextureIndex` | none | No texture numbers: another colour of a shop garment is another piece of the same category. |
+| `GetNumberOfPedTextureVariations`, `GetNumberOfPedPropTextureVariations`, `GetPedTextureVariation`, `GetPedPropTextureIndex` | [`Wardrobe.GetVariants(model, piece)`](ref:function/Wardrobe.GetVariants) for a piece's colour keys; a skin's `variants` wears one | No texture numbers: another colour of a shop garment is another piece of the same category; the city's people's pieces have colour keys. |
 | `GetPedDrawableVariation`, `GetPedPropIndex` | the piece of [`player:GetSkin()`](ref:method/Player:GetSkin)`.pieces` whose [`Wardrobe.GetCategory(piece)`](ref:function/Wardrobe.GetCategory) is that category | |
 | A menu that loops over components 0 to 11 and props 0 to 7 | a loop over [`Wardrobe.GetCategories(model)`](ref:function/Wardrobe.GetCategories) | Each category has its `name` (or hash), `group`, `count` and whether a person wears several of it at once (tattoos). |
 | `GetNumHairColors`, `GetNumMakeupColors`, `GetNumHeadOverlayValues` | `#Wardrobe.GetPieces(model, 'haircolor')`, and the same for the make-up and tattoo categories | |

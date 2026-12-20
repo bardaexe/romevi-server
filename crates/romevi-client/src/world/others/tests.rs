@@ -232,13 +232,17 @@ fn other_players_looks_are_kept_by_player_and_an_empty_entry_removes_one() {
         &mut table,
         &[Order::Looks(Looks {
             looks: vec![(1, body, vec![head]), (2, body, vec![head, 7])],
+            variants: vec![(2, vec![(7, 0x55)])],
         })],
     );
     assert_eq!(table.len(), 2);
+    assert_eq!(table[&1], romevi_session::Look::new(body, vec![head]));
+    assert_eq!(table[&2].variants, vec![(7, 0x55)], "a player's colours");
     read(
         &mut table,
         &[Order::Looks(Looks {
             looks: vec![(1, 0, vec![]), (2, body, vec![])],
+            variants: Vec::new(),
         })],
     );
     assert!(
@@ -250,26 +254,33 @@ fn other_players_looks_are_kept_by_player_and_an_empty_entry_removes_one() {
 #[test]
 fn a_stand_in_is_dressed_after_its_model_and_made_again_when_its_look_goes() {
     use super::look::{Dressing, dressing};
+    use romevi_session::Look;
     let (body, other) = (0xF696_E2E6_6386_F821, 0x1234);
     let (ped, remade) = (5, 6);
-    let look = (body, vec![1, 2]);
+    let look = Look::new(body, vec![1, 2]);
     // The stand-in still has another model: it follows the model first.
     assert_eq!(dressing(ped, other, &None, Some(&look)), Dressing::Keep);
     assert_eq!(
         dressing(ped, body, &None, Some(&look)),
-        Dressing::Dress(vec![1, 2])
+        Dressing::Dress(look.clone())
     );
-    let worn = Some((ped, vec![1, 2]));
+    let worn = Some((ped, look.clone()));
     assert_eq!(dressing(ped, body, &worn, Some(&look)), Dressing::Keep);
     // Made again (another ped), or its look changed: dressed again.
     assert_eq!(
         dressing(remade, body, &worn, Some(&look)),
-        Dressing::Dress(vec![1, 2])
+        Dressing::Dress(look.clone())
     );
-    let changed = (body, vec![3]);
+    let changed = Look::new(body, vec![3]);
     assert_eq!(
         dressing(ped, body, &worn, Some(&changed)),
-        Dressing::Dress(vec![3])
+        Dressing::Dress(changed.clone())
+    );
+    // Another colour of a piece is another look.
+    let recoloured = Look::with_variants(body, vec![1, 2], vec![(2, 0x55)]);
+    assert_eq!(
+        dressing(ped, body, &worn, Some(&recoloured)),
+        Dressing::Dress(recoloured.clone())
     );
     // Its player went back to the game's own character.
     assert_eq!(dressing(ped, body, &worn, None), Dressing::Remake);

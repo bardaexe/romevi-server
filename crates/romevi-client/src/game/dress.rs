@@ -7,7 +7,9 @@
 //! (`romevi_game::outfit::queue`: one call a frame, four frames apart on one ped, under the
 //! game's own caps), then what landed is read back. One [`step`] a frame. A change to a ped
 //! dressed already ([`Dresser::change`]) takes off only the categories it names and puts on only
-//! the pieces it names, then reads back the whole look, and that what was to come off did.
+//! the pieces it names, then reads back the whole look, and that what was to come off did. A
+//! piece of a look with a colour key ([`colour`]) goes on in that colour; when the game has not
+//! that colour for it, in its normal one, and it is told back as [`Dressed::plain`].
 //!
 //! The rules follow SixM's `mods/sixm/src/outfit.rs` (`dress`, `step_queue`; GPL-3.0-or-later,
 //! commit `8bb87d7b`), adapted for ROME VI in December 2026: SixM dresses a copy again and again
@@ -29,12 +31,27 @@ use crate::game::{Game, entity, native};
 pub(crate) const CHECK_EVERY: u64 = 10;
 
 /// What dressing a ped came to: `done` when the ped was there to the end (a build that cannot
-/// dress counts as done, with every piece missing: the ped keeps its model's own look), and the
-/// pieces that are not on it.
+/// dress counts as done, with every piece missing: the ped keeps its model's own look), the
+/// pieces that are not on it, and the pieces on it in their normal colour because the game has
+/// not the colour asked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Dressed {
     pub(crate) done: bool,
     pub(crate) missing: Vec<u32>,
+    pub(crate) plain: Vec<u32>,
+}
+
+impl Dressed {
+    /// The pieces the server is told are missing: those not on, then those not in their colour.
+    pub(crate) fn told(&self) -> Vec<u32> {
+        let mut told = self.missing.clone();
+        told.extend(
+            self.plain
+                .iter()
+                .filter(|piece| !self.missing.contains(piece)),
+        );
+        told
+    }
 }
 
 /// The game, as dressing uses it.
@@ -49,8 +66,9 @@ pub(crate) trait Wardrobe {
     /// Takes every piece of clothing off `ped`; with `may_go`, only the categories whose every
     /// piece is one of those.
     fn strip(&mut self, ped: Guid, may_go: Option<&[u32]>) -> Result<Stripped, String>;
-    /// Asks for `item` on `ped`; `None` when the ped cannot be read.
-    fn put_on(&mut self, ped: Guid, item: u32) -> Option<PutOn>;
+    /// Asks for `item` on `ped`, in colour `variant` (none: its normal colour); `None` when the
+    /// ped cannot be read.
+    fn put_on(&mut self, ped: Guid, item: u32, variant: Option<u32>) -> Option<PutOn>;
     /// Whether `ped` wears `item`; `None` when it cannot be read.
     fn wearing(&mut self, ped: Guid, item: u32) -> Option<bool>;
 }
@@ -73,6 +91,8 @@ struct Job {
     next: usize,
     /// Pieces the game said it has not.
     refused: Vec<u32>,
+    /// Pieces put on in their normal colour: the game has not the one asked for.
+    plain: Vec<u32>,
     /// The frame it started, and the frame a piece last went on.
     started: u64,
     last_put: Option<u64>,
@@ -91,6 +111,7 @@ impl Job {
             stripped: false,
             next: 0,
             refused: Vec::new(),
+            plain: Vec::new(),
             started: frame,
             last_put: None,
         }
@@ -104,12 +125,17 @@ pub(crate) struct Dresser {
     frame: u64,
     jobs: BTreeMap<Guid, Job>,
     finished: BTreeMap<Guid, Dressed>,
+    /// The colour keys of each ped's look: `(piece, key)`.
+    colours: BTreeMap<Guid, Vec<(u32, u32)>>,
 }
 
-/// The queue's view of the game: the wardrobe, and which peds are whose.
+/// The queue's view of the game: the wardrobe, which peds are whose, the colours wanted, and the
+/// pieces put on in their normal colour instead.
 struct Ops<'a, W: Wardrobe> {
     wardrobe: &'a mut W,
     jobs: &'a BTreeMap<Guid, Job>,
+    colours: &'a BTreeMap<Guid, Vec<(u32, u32)>>,
+    plain: Vec<(Guid, u32)>,
 }
 
 impl<W: Wardrobe> MetaPedOps for Ops<'_, W> {
@@ -146,7 +172,20 @@ impl<W: Wardrobe> MetaPedOps for Ops<'_, W> {
     }
 
     fn put_on(&mut self, ped: Guid, item: u32, _keyed: Option<(u32, u32)>) -> bool {
-        self.wardrobe.put_on(ped, item) == Some(PutOn::Asked)
+        let variant = self.colours.get(&ped).and_then(|colours| {
+            colours
+                .iter()
+                .find(|(piece, _)| *piece == item)
+                .map(|(_, key)| *key)
+        });
+        match self.wardrobe.put_on(ped, item, variant) {
+            Some(PutOn::Asked) => true,
+            Some(PutOn::Plain) => {
+                self.plain.push((ped, item));
+                true
+            }
+            Some(PutOn::Refused) | None => false,
+        }
     }
 }
 
@@ -181,11 +220,22 @@ impl Dresser {
         self.jobs.insert(ped, job);
     }
 
-    /// Stop dressing `ped` and forget its result.
+    /// The colour keys `(piece, key)` of the look `ped` is dressed in from now (none: every piece
+    /// in its normal colour), until it is forgotten.
+    pub(crate) fn colour(&mut self, ped: Guid, colours: &[(u32, u32)]) {
+        if colours.is_empty() {
+            self.colours.remove(&ped);
+        } else {
+            self.colours.insert(ped, colours.to_vec());
+        }
+    }
+
+    /// Stop dressing `ped` and forget its result and its colours.
     pub(crate) fn forget(&mut self, ped: Guid) {
         self.queue.cancel_ped(ped);
         self.jobs.remove(&ped);
         self.finished.remove(&ped);
+        self.colours.remove(&ped);
     }
 
     /// Whether `ped` is being dressed.
@@ -203,6 +253,7 @@ impl Dresser {
         self.queue.clear();
         self.jobs.clear();
         self.finished.clear();
+        self.colours.clear();
     }
 
     /// One frame: clothes off where they have not come off yet, pieces queued, at most one put
@@ -223,6 +274,7 @@ impl Dresser {
                         Dressed {
                             done: true,
                             missing: missing.unwrap_or_default(),
+                            plain: Vec::new(),
                         },
                     )
                 })
@@ -284,6 +336,7 @@ impl Dresser {
                     Dressed {
                         done: false,
                         missing: missing.unwrap_or_default(),
+                        plain: Vec::new(),
                     },
                 )
             })
@@ -293,13 +346,21 @@ impl Dresser {
     /// The queue's one step this frame; a ped it gave up on is finished, not done.
     fn commit(&mut self, wardrobe: &mut impl Wardrobe) -> Vec<(Guid, Dressed)> {
         let frame = self.frame;
-        let step = {
+        let (step, plain) = {
             let mut ops = Ops {
                 wardrobe,
                 jobs: &self.jobs,
+                colours: &self.colours,
+                plain: Vec::new(),
             };
-            self.queue.step(frame, &mut ops)
+            let step = self.queue.step(frame, &mut ops);
+            (step, ops.plain)
         };
+        for (ped, piece) in plain {
+            if let Some(job) = self.jobs.get_mut(&ped) {
+                job.plain.push(piece);
+            }
+        }
         let Some(step) = step else {
             return Vec::new();
         };
@@ -325,6 +386,7 @@ impl Dresser {
                     Dressed {
                         done: false,
                         missing,
+                        plain: Vec::new(),
                     },
                 )];
             }
@@ -361,6 +423,7 @@ impl Dresser {
                     Dressed {
                         done: false,
                         missing,
+                        plain: Vec::new(),
                     },
                 ));
                 continue;
@@ -388,11 +451,18 @@ impl Dresser {
                 .any(|&piece| wardrobe.wearing(ped, piece) == Some(true));
             let settled = missing.len() == job.refused.len() + unknown && !still_on;
             if landed || settled {
+                let plain = job
+                    .plain
+                    .iter()
+                    .copied()
+                    .filter(|piece| !missing.contains(piece))
+                    .collect();
                 ended.push(self.finish(
                     ped,
                     Dressed {
                         done: !still_on,
                         missing,
+                        plain,
                     },
                 ));
             }
@@ -404,13 +474,13 @@ impl Dresser {
     fn finish(&mut self, ped: Guid, dressed: Dressed) -> (Guid, Dressed) {
         self.queue.cancel_ped(ped);
         let wanted = self.jobs.remove(&ped).map_or(0, |job| job.pieces.len());
-        let missing: Vec<String> = dressed
-            .missing
-            .iter()
-            .map(|piece| format!("{piece:08X}"))
-            .collect();
+        let hex = |pieces: &[u32]| -> String {
+            let words: Vec<String> = pieces.iter().map(|piece| format!("{piece:08X}")).collect();
+            words.join(" ")
+        };
+        let (missing, plain) = (hex(&dressed.missing), hex(&dressed.plain));
         tracing::info!(
-            "look: {ped:032X}: {} ({} of {wanted} pieces on{}{})",
+            "look: {ped:032X}: {} ({} of {wanted} pieces on{}{}{}{})",
             if dressed.done {
                 "dressed"
             } else {
@@ -418,7 +488,13 @@ impl Dresser {
             },
             wanted.saturating_sub(dressed.missing.len()),
             if missing.is_empty() { "" } else { "; missing " },
-            missing.join(" ")
+            missing,
+            if plain.is_empty() {
+                ""
+            } else {
+                "; in their normal colour "
+            },
+            plain
         );
         self.finished.insert(ped, dressed.clone());
         (ped, dressed)
@@ -457,6 +533,11 @@ fn dresser() -> std::sync::MutexGuard<'static, Dresser> {
 /// Dress `ped` in `pieces` ([`Dresser::dress`]).
 pub(crate) fn dress(ped: Guid, model: u64, pieces: &[u32], source: Source) {
     dresser().dress(ped, model, pieces, source);
+}
+
+/// The colours of the look `ped` is dressed in ([`Dresser::colour`]).
+pub(crate) fn colour(ped: Guid, colours: &[(u32, u32)]) {
+    dresser().colour(ped, colours);
 }
 
 /// Change `ped`, dressed already ([`Dresser::change`]).
@@ -516,9 +597,9 @@ impl Wardrobe for InGame<'_, '_> {
         unsafe { romevi_game::outfit::strip(self.game.image(), ped, may_go) }
     }
 
-    fn put_on(&mut self, ped: Guid, item: u32) -> Option<PutOn> {
+    fn put_on(&mut self, ped: Guid, item: u32, variant: Option<u32>) -> Option<PutOn> {
         // SAFETY: as above.
-        unsafe { romevi_game::outfit::put_on(self.game.image(), ped, item) }
+        unsafe { romevi_game::outfit::put_on(self.game.image(), ped, item, variant) }
     }
 
     fn wearing(&mut self, ped: Guid, item: u32) -> Option<bool> {

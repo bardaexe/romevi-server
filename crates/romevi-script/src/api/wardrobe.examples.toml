@@ -54,7 +54,24 @@ Command.Register('outfit', function(player)
     local skin = player:GetSkin()
     if not skin then return end
     local outfit = Wardrobe.GetOutfits(skin.model)[1]
-    if outfit then player:SetSkin({ model = skin.model, pieces = outfit.pieces }) end
+    if outfit then
+        player:SetSkin({ model = skin.model, pieces = outfit.pieces, variants = outfit.variants })
+    end
+end)
+'''
+
+[["ref:function/Wardrobe.GetVariants"]]
+title = "Wear a piece of the player's skin in its next colour"
+lua = '''
+Command.Register('nextcolour', function(player, args)
+    local skin = player:GetSkin()
+    local piece = skin and skin.pieces[tonumber(args[1]) or 1]
+    if not piece then return end
+    local colours, variants, now = Wardrobe.GetVariants(skin.model, piece), skin.variants or {}, 0
+    for index, key in ipairs(colours) do if key == variants[piece] then now = index end end
+    -- After the last colour, back to the normal one.
+    variants[piece] = colours[now + 1]
+    player:SetSkin({ model = skin.model, pieces = skin.pieces, variants = variants })
 end)
 '''
 

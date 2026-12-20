@@ -516,7 +516,7 @@ spawn. Skins belong to the server: another server never sees this one's, and the
 none. A player without a portal account keeps it for this visit only. Two changes are at least
 8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves
 with `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0
-or twice).
+or twice, a colour for a piece it does not list or a colour 0).
 """
 params = [{ name = "skin", type = "Skin" }]
 returns = [{ type = "Promise", doc = "Resolves with a `SkinResult`; rejects with `'gone'` when they leave first, `'timeout'` when their game does not answer in 60 seconds." }]
@@ -773,10 +773,11 @@ fields = [
 
 [[shape]]
 name = "Skin"
-summary = "A person: a model and the pieces of its own wardrobe put on it."
+summary = "A person: a model and the pieces of its own wardrobe put on it, some in another colour than their normal one."
 fields = [
   { name = "model", type = "string|integer", doc = "A ped model's name or its 64-bit key (`Hash.Model(name)`)." },
   { name = "pieces", type = "(string|integer)[]", optional = true, doc = "Up to 64 pieces: the 32-bit hashes (or names) of the model's own wardrobe items, in the order they are put on. Each once; none 0." },
+  { name = "variants", type = "table<string|integer, integer>", optional = true, doc = "The colour of a piece worn in another colour than its normal one: a piece of `pieces` (name or hash) to its 32-bit colour key (`Wardrobe.GetVariants`). `GetSkin` gives it only when there are some, keyed by the piece's hash. A key the game does not have for that piece puts it on in its normal colour, and the piece is in `missing`." },
 ]
 
 [[shape]]
@@ -785,5 +786,5 @@ summary = "What a player's game made of a skin."
 fields = [
   { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first)." },
   { name = "replaced", type = "boolean", doc = "True when it was not made because a newer skin of the same kind (`SetSkin` and `ClearSkin`, or `PreviewSkin`) was asked for before it was carried out: not a failure." },
-  { name = "missing", type = "integer[]", doc = "The pieces the game refused; the person is made without them." },
+  { name = "missing", type = "integer[]", doc = "The pieces the game refused (the person is made without them), and the pieces it put on in their normal colour because it has not the colour the skin asked for." },
 ]

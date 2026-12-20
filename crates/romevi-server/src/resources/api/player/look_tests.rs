@@ -265,6 +265,61 @@ fn a_kept_look_the_game_never_makes_holds_the_spawn_only_for_a_while() {
     assert_eq!(taken(&mut host, 1, "spawn").len(), 1, "the wait is over");
 }
 
+/// A colour key of the eyes.
+const COLOUR: u32 = 0x55AA_1234;
+
+#[test]
+fn a_skin_s_colours_go_to_the_games_and_come_back() {
+    let fixture = Fixture::new(
+        r#"
+        Command.Register('colour', function()
+            local one = Player.Get(1)
+            local skin = { model = 0xF696E2E66386F821, pieces = { 0xE90B86E6, 0x9656D27C } }
+            skin.variants = { [0x12345678] = 5 }
+            local ok, why = pcall(one.SetSkin, one, skin)
+            assert(not ok and why:find('not one of'), why)
+            skin.variants = { [0x9656D27C] = 0 }
+            ok, why = pcall(one.SetSkin, one, skin)
+            assert(not ok and why:find('not 0'), why)
+            skin.variants = { [0x9656D27C] = 0x55AA1234 }
+            one:SetSkin(skin):Then(function()
+                local now = one:GetSkin()
+                seen('made', now.variants[0x9656D27C])
+            end)
+            one:PreviewSkin(skin)
+        end)
+        Command.Register('plain', function()
+            local one = Player.Get(1)
+            one:SetSkin({ model = 0xF696E2E66386F821, pieces = { 0xE90B86E6 } }):Then(function()
+                seen('plain', one:GetSkin().variants == nil)
+            end)
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "colour");
+    let orders = looks_for(&mut host, 1);
+    assert_eq!(orders[0]["variants"], json!([[EYES, COLOUR]]));
+    let previews = taken(&mut host, 1, "lookPreview");
+    assert_eq!(previews[0][0]["variants"], json!([[EYES, COLOUR]]));
+    let token = orders[0]["token"].as_u64().unwrap();
+    answer(&mut host, 1, token, true, vec![]);
+    assert_eq!(seen(&mut host), [vec![json!("made"), json!(COLOUR)]]);
+    let heard = taken(&mut host, 2, "looks");
+    assert_eq!(
+        heard.last().unwrap()[0]["variants"],
+        json!([[1, [[EYES, COLOUR]]]])
+    );
+    run(&mut host, "plain");
+    let orders = looks_for(&mut host, 1);
+    assert_eq!(orders[0].get("variants"), None, "no colours, none sent");
+    let token = orders[0]["token"].as_u64().unwrap();
+    answer(&mut host, 1, token, true, vec![]);
+    assert_eq!(seen(&mut host), [vec![json!("plain"), json!(true)]]);
+}
+
 #[test]
 fn a_look_is_kept_for_the_account_only_once_made() {
     let fixture = Fixture::new(&format!(

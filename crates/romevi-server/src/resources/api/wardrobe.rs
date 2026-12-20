@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Wardrobe` (`romevi-script/src/api/wardrobe.lua`): what a ped model can
-//! wear, by category, and the game's outfits for it, from the server's wardrobe table
+//! wear, by category, the other colours of its pieces, and the game's outfits for it, from the
+//! server's wardrobe table
 //! ([`table`]). Every answer comes at once, the same for every player, with nobody online.
 
 mod table;
@@ -19,6 +20,17 @@ pub(crate) struct Listed<'table> {
     pub(crate) count: usize,
     /// How many of them are the model's own.
     pub(crate) own: usize,
+}
+
+/// One of the game's outfits for a model, as keys: a whole skin.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Dressed {
+    pub(crate) name: u32,
+    pub(crate) picked: bool,
+    /// Piece keys, in the game's order.
+    pub(crate) pieces: Vec<u32>,
+    /// `(piece key, colour key)` for its pieces in another colour than the normal one.
+    pub(crate) variants: Vec<(u32, u32)>,
 }
 
 /// A category's own pieces of a model, and whether the styles of other people join them.
@@ -86,18 +98,40 @@ pub(crate) fn pieces(table: &Table, model: u64, category: u32, own_only: bool) -
     listed
 }
 
-/// The game's outfits for a model, in the game's order: (name, picked, piece keys).
-pub(crate) fn outfits(table: &Table, model: u64) -> Vec<(u32, bool, Vec<u32>)> {
+/// The game's outfits for a model, in the game's order.
+pub(crate) fn outfits(table: &Table, model: u64) -> Vec<Dressed> {
     table.model(model).map_or_else(Vec::new, |found| {
         found
             .outfits
             .iter()
-            .map(|outfit| {
-                let keys = outfit.pieces.iter().map(|&piece| table.key(piece));
-                (outfit.name, outfit.picked, keys.collect())
+            .map(|outfit| Dressed {
+                name: outfit.name,
+                picked: outfit.picked,
+                pieces: outfit
+                    .pieces
+                    .iter()
+                    .map(|&piece| table.key(piece))
+                    .collect(),
+                variants: outfit
+                    .variants
+                    .iter()
+                    .map(|&(piece, key)| (table.key(piece), key))
+                    .collect(),
             })
             .collect()
     })
+}
+
+/// The colour keys a model's wardrobe has a piece in besides its normal one, in order; empty
+/// for an unknown model or piece, or one known in its normal colour only.
+pub(crate) fn variants(table: &Table, model: u64, piece: u32) -> Vec<u32> {
+    let found = table.model(model);
+    let index = table.piece_index(piece);
+    found
+        .zip(index)
+        .and_then(|(found, index)| found.variants.get(&index))
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// A `WardrobeCategory` table.
@@ -116,8 +150,9 @@ fn category_table(lua: &Lua, listed: &Listed) -> mlua::Result<LuaTable> {
 }
 
 /// The primitives of the `Wardrobe` group: `wardrobeCategories(model)`,
-/// `wardrobePieces(model, category, ownOnly)`, `wardrobeOutfits(model)` and
-/// `wardrobeCategory(piece)`. The group checks its arguments.
+/// `wardrobePieces(model, category, ownOnly)`, `wardrobeOutfits(model)`,
+/// `wardrobeCategory(piece)` and `wardrobeVariants(model, piece)`. The group checks its
+/// arguments.
 pub(super) fn primitives(lua: &Lua) -> mlua::Result<()> {
     let primitives = romevi_script::primitives(lua)?;
     primitives.set(
@@ -138,11 +173,14 @@ pub(super) fn primitives(lua: &Lua) -> mlua::Result<()> {
         "wardrobeOutfits",
         lua.create_function(|lua, model: i64| {
             let mut list = Vec::new();
-            for (name, picked, keys) in outfits(table::shipped(), model as u64) {
+            for outfit in outfits(table::shipped(), model as u64) {
                 let row = lua.create_table()?;
-                row.set("name", name)?;
-                row.set("picked", picked)?;
-                row.set("pieces", lua.create_sequence_from(keys)?)?;
+                row.set("name", outfit.name)?;
+                row.set("picked", outfit.picked)?;
+                row.set("pieces", lua.create_sequence_from(outfit.pieces)?)?;
+                if !outfit.variants.is_empty() {
+                    row.set("variants", lua.create_table_from(outfit.variants)?)?;
+                }
                 list.push(row);
             }
             lua.create_sequence_from(list)
@@ -151,6 +189,12 @@ pub(super) fn primitives(lua: &Lua) -> mlua::Result<()> {
     primitives.set(
         "wardrobeCategory",
         lua.create_function(|_, piece: u32| Ok(table::shipped().category_of_key(piece)))?,
+    )?;
+    primitives.set(
+        "wardrobeVariants",
+        lua.create_function(|lua, (model, piece): (i64, u32)| {
+            lua.create_sequence_from(variants(table::shipped(), model as u64, piece))
+        })?,
     )
 }
 
