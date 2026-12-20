@@ -425,3 +425,124 @@ fields = [
     { offset = 0x30, kind = "int" },
     { offset = 0x34, kind = "float" },
 ]
+
+# Read field by field into the decal call (`+0x3C390B0` → `+0xB6E2C0`), which ADD_DECAL's
+# worker (`+0x3C38E20`) makes from its parameters: the same values in the same places. The
+# colour is packed as ADD_DECAL's is: each channel times 255 plus 0.5, clamped to 0..255, red in
+# the low byte (the game's packed colour, as `_GET_COLOR_FROM_NAME` unpacks it).
+[[struct]]
+native = "_ADD_DECAL_WITH_PARAMS"
+parameter = "params"
+fields = [
+    { offset = 0x00, kind = "int", name = "decalType", note = "ADD_DECAL's decalType" },
+    { offset = 0x04, kind = "entity", name = "entity", note = "looked up as an entity (+0x350170); kept as the decal's entity, none: in the world" },
+    { offset = 0x20, kind = "vector3", name = "coords" },
+    { offset = 0x30, kind = "vector3", name = "direction", note = "ADD_DECAL's direction: its negative is the decal's third axis" },
+    { offset = 0x40, kind = "vector3", name = "side", note = "ADD_DECAL's side: the decal's first axis (the second is side × direction)" },
+    { offset = 0x50, kind = "float", name = "width", note = "size along the first axis" },
+    { offset = 0x54, kind = "float", name = "height", note = "size along the second axis" },
+    { offset = 0x58, kind = "float", name = "depth", note = "size along the direction; 0 takes the decal kind's default (+0xF73F40)" },
+    { offset = 0x5C, kind = "float", name = "red", note = "0 to 1" },
+    { offset = 0x60, kind = "float", name = "green", note = "0 to 1" },
+    { offset = 0x64, kind = "float", name = "blue", note = "0 to 1" },
+    { offset = 0x68, kind = "float", name = "alpha", note = "0 to 1" },
+    { offset = 0x6C, kind = "float", note = "ADD_DECAL's f11" },
+    { offset = 0x70, kind = "float", note = "ADD_DECAL passes -1.0 here" },
+    { offset = 0x74, kind = "byte", note = "ADD_DECAL's b12 (picks the decal kind with 0x76 and 0x77)" },
+    { offset = 0x75, kind = "byte", note = "ADD_DECAL's b13; used only without an entity" },
+    { offset = 0x76, kind = "byte", note = "ADD_DECAL's b14; with an entity it counts as set" },
+    { offset = 0x77, kind = "byte", note = "ADD_DECAL's b15; used only without an entity" },
+    { offset = 0x79, kind = "byte", note = "ADD_DECAL passes 0" },
+    { offset = 0x7A, kind = "byte", note = "ADD_DECAL passes 0" },
+]
+
+# Copied field by field into the task's settings (`+0x44DBE60`); a duration-like int at 0x40:
+# 0 or below other than -1 gives no task.
+[[struct]]
+native = "TASK_SHOOT_WITH_WEAPON"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int" },
+    { offset = 0x04, kind = "entity", note = "looked up as an entity (+0x350170), or none" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x20, kind = "vector3" },
+    { offset = 0x30, kind = "vector3" },
+    { offset = 0x40, kind = "int", note = "-1, or above 0; anything else gives no task" },
+    { offset = 0x44, kind = "int" },
+    { offset = 0x48, kind = "byte" },
+    { offset = 0x49, kind = "byte" },
+    { offset = 0x4A, kind = "byte" },
+    { offset = 0x4B, kind = "byte" },
+    { offset = 0x4C, kind = "byte" },
+    { offset = 0x4D, kind = "byte" },
+    { offset = 0x4E, kind = "byte" },
+    { offset = 0x50, kind = "float" },
+    { offset = 0x54, kind = "int" },
+    { offset = 0x58, kind = "byte" },
+    { offset = 0x5C, kind = "int" },
+    { offset = 0x60, kind = "byte" },
+    { offset = 0x64, kind = "int" },
+]
+
+# Read by `+0x3C35620`: the event is made from its type, then given its entities, position and
+# settings (setters `+0x872830`, `+0x8726D0`, `+0x5EB97B0`, `+0x8726E0`, `+0x872700`).
+[[struct]]
+native = "_CREATE_SHOCKING_EVENT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "eventType", note = "the event's type (+0x5CC3120); unknown: no event, 0 returned" },
+    { offset = 0x04, kind = "entity", name = "entity", note = "looked up as an entity (+0x350170), or none" },
+    { offset = 0x14, kind = "entity", note = "a second entity, looked up the same way, or none" },
+    { offset = 0x30, kind = "vector3", name = "coords", note = "(0, 0, 0) with an entity: the entity's position" },
+    { offset = 0x40, kind = "vector3", note = "added to the position, and also kept by itself (+0x8726D0)" },
+    { offset = 0x50, kind = "float" },
+    { offset = 0x54, kind = "float" },
+    { offset = 0x58, kind = "float" },
+    { offset = 0x5C, kind = "float" },
+    { offset = 0x60, kind = "float" },
+    { offset = 0x64, kind = "float" },
+    { offset = 0x68, kind = "float" },
+    { offset = 0x6C, kind = "float" },
+    { offset = 0x70, kind = "float" },
+    { offset = 0x74, kind = "float" },
+    { offset = 0x78, kind = "int" },
+    { offset = 0x7C, kind = "int" },
+    { offset = 0x80, kind = "byte", note = "0 or 1 (a flag bit of the event)" },
+    { offset = 0x82, kind = "byte", note = "0 or 1" },
+    { offset = 0x83, kind = "byte", note = "0 or 1 (a flag bit of the event)" },
+    { offset = 0x84, kind = "byte", note = "0 or 1 (a flag bit of the event)" },
+    { offset = 0x85, kind = "byte", note = "0 or 1" },
+    { offset = 0x86, kind = "byte", note = "0 or 1" },
+    { offset = 0x88, kind = "int", note = "kept by the event (+0x8726C0)" },
+    { offset = 0x8C, kind = "int", note = "0 or 1 (a flag bit of the event, +0x872720)" },
+    { offset = 0x90, kind = "float" },
+]
+
+# Read by `+0x3401950` into the look-at request.
+[[struct]]
+native = "_INVERSE_KINEMATICS_REQUEST_LOOK_AT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3" },
+    { offset = 0x10, kind = "entity", note = "looked up as an entity (+0x350170), or none" },
+    { offset = 0x20, kind = "int", note = "-1 is taken as 0" },
+    { offset = 0x24, kind = "int64", note = "8 bytes copied together" },
+    { offset = 0x2C, kind = "int", note = "below 0 is taken as 0xFFFF (kept as 16 bits)" },
+    { offset = 0x30, kind = "int", note = "its low 16 bits are kept" },
+    { offset = 0x34, kind = "int", note = "0x34 to 0x53: eight ints, one byte of each kept" },
+    { offset = 0x38, kind = "int" },
+    { offset = 0x3C, kind = "int" },
+    { offset = 0x40, kind = "int" },
+    { offset = 0x44, kind = "int" },
+    { offset = 0x48, kind = "int" },
+    { offset = 0x4C, kind = "int" },
+    { offset = 0x50, kind = "int" },
+    { offset = 0x54, kind = "bool" },
+    { offset = 0x58, kind = "bool" },
+    { offset = 0x5C, kind = "bool" },
+    { offset = 0x60, kind = "bool" },
+    { offset = 0x64, kind = "bool" },
+    { offset = 0x68, kind = "bool" },
+    { offset = 0x6C, kind = "bool" },
+    { offset = 0x70, kind = "bool" },
+]

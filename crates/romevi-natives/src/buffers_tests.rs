@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 /// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
 /// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
 /// fails this list, so that it is looked at.
-const LAYOUTS: [(&str, &str, &str); 59] = [
+const LAYOUTS: [(&str, &str, &str); 63] = [
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
@@ -95,6 +95,11 @@ const LAYOUTS: [(&str, &str, &str); 59] = [
     ("TASK_GRAPPLE", "settings", "in48"),
     ("TASK_PUT_PED_DIRECTLY_INTO_MELEE", "args", "in48"),
     ("TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE", "settings", "in48"),
+    // Batch 37: more clean read-only structs (structs.toml).
+    ("_ADD_DECAL_WITH_PARAMS", "params", "in80"),
+    ("TASK_SHOOT_WITH_WEAPON", "args", "in68"),
+    ("_CREATE_SHOCKING_EVENT", "args", "in98"),
+    ("_INVERSE_KINEMATICS_REQUEST_LOOK_AT", "args", "in78"),
 ];
 
 const SPHERE: u32 = 0xD6B1_6E1E;

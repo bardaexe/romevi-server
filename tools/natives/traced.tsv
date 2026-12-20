@@ -1840,7 +1840,7 @@ AC6DFA7D490B7DAE
 B5C699FCE3E66C7D					
 05A68E78600E1FBD					
 8688DBB03425DD37					
-DB107A3FA834D989				decalType:int,coords:Vector3,entity:Entity,vec3:Vector3,f4:float,f5:float,f6:float,f7:float,f8:float,f9:float,f10:float,f11:float,b12:BOOL,b13:BOOL,b14:BOOL,b15:BOOL,unused19:BOOL	
+DB107A3FA834D989				decalType:int,coords:Vector3,direction:Vector3,side:Vector3,width:float,height:float,depth:float,red:float,green:float,blue:float,alpha:float,f11:float,b12:BOOL,b13:BOOL,b14:BOOL,b15:BOOL,unused19:BOOL	
 64792738A6157FF8					
 9A94E2D4E005DF1F					
 BAE671650F1973DD				tvChannel:Hash	

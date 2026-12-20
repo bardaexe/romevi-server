@@ -2004,6 +2004,46 @@ natives (`PLAY_PED_AMBIENT_SPEECH_NATIVE` and siblings) and the transport tasks 
 inside their block (`ptr` fields the call keeps zero), so a resource cannot give them what they
 need yet; left without a layout.
 
+### Batch 37: decals, and three more structs
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/39-decals-and-structs`).
+
+**`ADD_DECAL`** (`+0x3C04540`). The handler reads its arguments as cells of 8 bytes: the type
+(cell 0), three 16-byte vectors (cells 1-2, 3-4, 5-6, handed by address), eight floats (cells
+7-14) and four ints made BOOLs (15-18), and calls the worker `+0x3C38E20`. The worker turns cells
+10-13 into one packed colour (each `x * 255 + 0.5`, clamped to 0..255; cell 10 in bits 0-7, 11 in
+8-15, 12 in 16-23, 13 in 24-31) and calls the decal function `+0xB6E2C0`, which builds the decal
+record: the position (cells 1-2), a third axis that is the negative of cells 3-4, a first axis
+from cells 5-6, a second axis that is their cross product, and a size vector (cell 7, cell 8,
+cell 9) for those axes; cell 9 at 0 takes the decal kind's default (`+0xF73F40`). Taken:
+
+| Parameter | Was | Now | Evidence |
+|---|---|---|---|
+| cells 3-4 | `entity:Entity` | `direction:Vector3` | loaded as one 16-byte vector and handed by address (`vmovups [rax+0x18]`), negated into the record; never looked up as an entity |
+| cells 5-6 | `vec3` | `side` | the record's first axis; the second is `side × direction` |
+| cells 7, 8, 9 | `f4`, `f5`, `f6` | `width`, `height`, `depth` | the sizes along the three axes, in that order |
+| cells 10-13 | `f7`-`f10` | `red`, `green`, `blue`, `alpha` | the packed colour's bytes 0-3. The game's packed colour has red in byte 0 and alpha in byte 3: `_GET_COLOR_FROM_NAME` (`+0x44F62B0`) unpacks byte 0 to `red` ... byte 3 to `alpha`, and `DRAW_BINK_MOVIE`'s worker (`+0x3C34710`) packs `r`, `g`, `b`, `a` the same way |
+
+`f11` (into the record's `+0xD4`), `b12`-`b15` (b12, b14 and b15 choose the decal kind with
+which `+0xB6E2C0` starts: 6, 8, 10, 11 or 12; b13 is a flag byte of the record) stay unnamed.
+
+**Structs** (`structs.toml`; offsets from the buffer's start; each layout from the audit's clean
+read-only list, its fields read by hand: no qword is loaded from any of them, entities are
+16-byte handles looked up with `+0x350170`, the game's entity lookup):
+
+| Native (parameter) | Layout | Evidence |
+|---|---|---|
+| `_ADD_DECAL_WITH_PARAMS` (`params`) | `in80` | `+0x3C390B0` reads the struct into the same `+0xB6E2C0` call as `ADD_DECAL`: type `0x00`, position `0x20`, direction `0x30`, side `0x40`, width/height/depth `0x50`-`0x58`, red/green/blue/alpha `0x5C`-`0x68` (packed as above), `f11` `0x6C`, `0x70` where `ADD_DECAL` passes -1.0, b12/b13/b14/b15 at `0x74`-`0x77`, two bytes `0x79`/`0x7A` where `ADD_DECAL` passes 0. It adds an entity at `0x04` (`ADD_DECAL` passes none): its handle goes into the record, and with an entity b13 and b15 are ignored and b14 counts as set. Aligned loads at `0x20`/`0x30`/`0x40` fit a 16-aligned buffer |
+| `TASK_SHOOT_WITH_WEAPON` (`args`) | `in68` | `+0x44DBE60` copies each field into the task's settings entries: an entity at `0x04`, two vectors `0x20`/`0x30` (copied, `+0x51B9CA0`), ints, bytes and a float at `0x50`; an int at `0x40` that is neither -1 nor above 0 gives no task. No field named: no named sibling builds this struct |
+| `_CREATE_SHOCKING_EVENT` (`args`) | `in98` | `+0x3C35620`: the event's type `0x00` (`+0x5CC3120`; unknown: 0 returned), entities at `0x04` and `0x14`, position `0x30` ((0,0,0) with an entity: the entity's position) plus the vector at `0x40`, floats `0x50`-`0x77` and ints `0x78`/`0x7C` into the event's settings, bytes `0x80`-`0x86` into flag bits of the event (setters `+0x5EB97B0`, `+0x8726E0`, `+0x872700`), `0x88` read as 8 bytes but kept as two ints (`+0x8726C0` stores the first, `+0x872720` a bit of the second), a float at `0x90`. `ADD_SHOCKING_EVENT_AT_POSITION`/`_FOR_ENTITY` reach the same calls through `+0x3C37EC0`, but their parameters are placeholders too, so no name moves |
+| `_INVERSE_KINEMATICS_REQUEST_LOOK_AT` (`args`) | `in78` | `+0x3401950`: a vector at `0x00`, an entity at `0x10`, an int at `0x20` (-1 taken as 0), 8 bytes at `0x24` copied, an int at `0x2C` (below 0: 0xFFFF), the low 16 bits of `0x30`, the low byte of each of the eight ints `0x34`-`0x53`, and one byte from each of `0x54`-`0x70` (stride 4) |
+
+Not taken: `_CREATE_COMBAT_GROUP` / `_GET_COMBAT_GROUP_DEFINITION` (`+0x50`, `+0x58`, `+0x68`
+are script arrays: `+0x2E892A2` loads the pointer, tests it, reads its count at `+8` and element
+size at `+0x10`) and `_ROPE_CREATE` (`+0x8` the same, `+0x4480223`): real pointers, so no `in`
+layout. `_START_ITEM_INTERACTION.any1` (`ptr48`) not read yet.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

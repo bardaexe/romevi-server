@@ -56826,13 +56826,141 @@
         "params": [
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x98 bytes with `Native.Struct`."
           }
         ],
         "returns": "ScrHandle",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int",
+                "name": "eventType",
+                "note": "the event's type (+0x5CC3120); unknown: no event, 0 returned"
+              },
+              {
+                "offset": 4,
+                "kind": "entity",
+                "name": "entity",
+                "note": "looked up as an entity (+0x350170), or none"
+              },
+              {
+                "offset": 20,
+                "kind": "entity",
+                "note": "a second entity, looked up the same way, or none"
+              },
+              {
+                "offset": 48,
+                "kind": "vector3",
+                "name": "coords",
+                "note": "(0, 0, 0) with an entity: the entity's position"
+              },
+              {
+                "offset": 64,
+                "kind": "vector3",
+                "note": "added to the position, and also kept by itself (+0x8726D0)"
+              },
+              {
+                "offset": 80,
+                "kind": "float"
+              },
+              {
+                "offset": 84,
+                "kind": "float"
+              },
+              {
+                "offset": 88,
+                "kind": "float"
+              },
+              {
+                "offset": 92,
+                "kind": "float"
+              },
+              {
+                "offset": 96,
+                "kind": "float"
+              },
+              {
+                "offset": 100,
+                "kind": "float"
+              },
+              {
+                "offset": 104,
+                "kind": "float"
+              },
+              {
+                "offset": 108,
+                "kind": "float"
+              },
+              {
+                "offset": 112,
+                "kind": "float"
+              },
+              {
+                "offset": 116,
+                "kind": "float"
+              },
+              {
+                "offset": 120,
+                "kind": "int"
+              },
+              {
+                "offset": 124,
+                "kind": "int"
+              },
+              {
+                "offset": 128,
+                "kind": "byte",
+                "note": "0 or 1 (a flag bit of the event)"
+              },
+              {
+                "offset": 130,
+                "kind": "byte",
+                "note": "0 or 1"
+              },
+              {
+                "offset": 131,
+                "kind": "byte",
+                "note": "0 or 1 (a flag bit of the event)"
+              },
+              {
+                "offset": 132,
+                "kind": "byte",
+                "note": "0 or 1 (a flag bit of the event)"
+              },
+              {
+                "offset": 133,
+                "kind": "byte",
+                "note": "0 or 1"
+              },
+              {
+                "offset": 134,
+                "kind": "byte",
+                "note": "0 or 1"
+              },
+              {
+                "offset": 136,
+                "kind": "int",
+                "note": "kept by the event (+0x8726C0)"
+              },
+              {
+                "offset": 140,
+                "kind": "int",
+                "note": "0 or 1 (a flag bit of the event, +0x872720)"
+              },
+              {
+                "offset": 144,
+                "kind": "float"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/EVENT.md",
         "examples": []
@@ -58131,39 +58259,39 @@
             "type": "Vector3"
           },
           {
-            "name": "entity",
-            "type": "Entity"
-          },
-          {
-            "name": "vec3",
+            "name": "direction",
             "type": "Vector3"
           },
           {
-            "name": "f4",
+            "name": "side",
+            "type": "Vector3"
+          },
+          {
+            "name": "width",
             "type": "float"
           },
           {
-            "name": "f5",
+            "name": "height",
             "type": "float"
           },
           {
-            "name": "f6",
+            "name": "depth",
             "type": "float"
           },
           {
-            "name": "f7",
+            "name": "red",
             "type": "float"
           },
           {
-            "name": "f8",
+            "name": "green",
             "type": "float"
           },
           {
-            "name": "f9",
+            "name": "blue",
             "type": "float"
           },
           {
-            "name": "f10",
+            "name": "alpha",
             "type": "float"
           },
           {
@@ -60360,13 +60488,132 @@
         "params": [
           {
             "name": "params",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x80 bytes with `Native.Struct`."
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "params",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int",
+                "name": "decalType",
+                "note": "ADD_DECAL's decalType"
+              },
+              {
+                "offset": 4,
+                "kind": "entity",
+                "name": "entity",
+                "note": "looked up as an entity (+0x350170); kept as the decal's entity, none: in the world"
+              },
+              {
+                "offset": 32,
+                "kind": "vector3",
+                "name": "coords"
+              },
+              {
+                "offset": 48,
+                "kind": "vector3",
+                "name": "direction",
+                "note": "ADD_DECAL's direction: its negative is the decal's third axis"
+              },
+              {
+                "offset": 64,
+                "kind": "vector3",
+                "name": "side",
+                "note": "ADD_DECAL's side: the decal's first axis (the second is side × direction)"
+              },
+              {
+                "offset": 80,
+                "kind": "float",
+                "name": "width",
+                "note": "size along the first axis"
+              },
+              {
+                "offset": 84,
+                "kind": "float",
+                "name": "height",
+                "note": "size along the second axis"
+              },
+              {
+                "offset": 88,
+                "kind": "float",
+                "name": "depth",
+                "note": "size along the direction; 0 takes the decal kind's default (+0xF73F40)"
+              },
+              {
+                "offset": 92,
+                "kind": "float",
+                "name": "red",
+                "note": "0 to 1"
+              },
+              {
+                "offset": 96,
+                "kind": "float",
+                "name": "green",
+                "note": "0 to 1"
+              },
+              {
+                "offset": 100,
+                "kind": "float",
+                "name": "blue",
+                "note": "0 to 1"
+              },
+              {
+                "offset": 104,
+                "kind": "float",
+                "name": "alpha",
+                "note": "0 to 1"
+              },
+              {
+                "offset": 108,
+                "kind": "float",
+                "note": "ADD_DECAL's f11"
+              },
+              {
+                "offset": 112,
+                "kind": "float",
+                "note": "ADD_DECAL passes -1.0 here"
+              },
+              {
+                "offset": 116,
+                "kind": "byte",
+                "note": "ADD_DECAL's b12 (picks the decal kind with 0x76 and 0x77)"
+              },
+              {
+                "offset": 117,
+                "kind": "byte",
+                "note": "ADD_DECAL's b13; used only without an entity"
+              },
+              {
+                "offset": 118,
+                "kind": "byte",
+                "note": "ADD_DECAL's b14; with an entity it counts as set"
+              },
+              {
+                "offset": 119,
+                "kind": "byte",
+                "note": "ADD_DECAL's b15; used only without an entity"
+              },
+              {
+                "offset": 121,
+                "kind": "byte",
+                "note": "ADD_DECAL passes 0"
+              },
+              {
+                "offset": 122,
+                "kind": "byte",
+                "note": "ADD_DECAL passes 0"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -68831,13 +69078,115 @@
           },
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x78 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3"
+              },
+              {
+                "offset": 16,
+                "kind": "entity",
+                "note": "looked up as an entity (+0x350170), or none"
+              },
+              {
+                "offset": 32,
+                "kind": "int",
+                "note": "-1 is taken as 0"
+              },
+              {
+                "offset": 36,
+                "kind": "int64",
+                "note": "8 bytes copied together"
+              },
+              {
+                "offset": 44,
+                "kind": "int",
+                "note": "below 0 is taken as 0xFFFF (kept as 16 bits)"
+              },
+              {
+                "offset": 48,
+                "kind": "int",
+                "note": "its low 16 bits are kept"
+              },
+              {
+                "offset": 52,
+                "kind": "int",
+                "note": "0x34 to 0x53: eight ints, one byte of each kept"
+              },
+              {
+                "offset": 56,
+                "kind": "int"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              },
+              {
+                "offset": 64,
+                "kind": "int"
+              },
+              {
+                "offset": 68,
+                "kind": "int"
+              },
+              {
+                "offset": 72,
+                "kind": "int"
+              },
+              {
+                "offset": 76,
+                "kind": "int"
+              },
+              {
+                "offset": 80,
+                "kind": "int"
+              },
+              {
+                "offset": 84,
+                "kind": "bool"
+              },
+              {
+                "offset": 88,
+                "kind": "bool"
+              },
+              {
+                "offset": 92,
+                "kind": "bool"
+              },
+              {
+                "offset": 96,
+                "kind": "bool"
+              },
+              {
+                "offset": 100,
+                "kind": "bool"
+              },
+              {
+                "offset": 104,
+                "kind": "bool"
+              },
+              {
+                "offset": 108,
+                "kind": "bool"
+              },
+              {
+                "offset": 112,
+                "kind": "bool"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/IK.md",
         "examples": []
@@ -165438,7 +165787,8 @@
           },
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x68 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -165447,6 +165797,95 @@
           "_TASK_USE_WEAPON"
         ],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int"
+              },
+              {
+                "offset": 4,
+                "kind": "entity",
+                "note": "looked up as an entity (+0x350170), or none"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "vector3"
+              },
+              {
+                "offset": 48,
+                "kind": "vector3"
+              },
+              {
+                "offset": 64,
+                "kind": "int",
+                "note": "-1, or above 0; anything else gives no task"
+              },
+              {
+                "offset": 68,
+                "kind": "int"
+              },
+              {
+                "offset": 72,
+                "kind": "byte"
+              },
+              {
+                "offset": 73,
+                "kind": "byte"
+              },
+              {
+                "offset": 74,
+                "kind": "byte"
+              },
+              {
+                "offset": 75,
+                "kind": "byte"
+              },
+              {
+                "offset": 76,
+                "kind": "byte"
+              },
+              {
+                "offset": 77,
+                "kind": "byte"
+              },
+              {
+                "offset": 78,
+                "kind": "byte"
+              },
+              {
+                "offset": 80,
+                "kind": "float"
+              },
+              {
+                "offset": 84,
+                "kind": "int"
+              },
+              {
+                "offset": 88,
+                "kind": "byte"
+              },
+              {
+                "offset": 92,
+                "kind": "int"
+              },
+              {
+                "offset": 96,
+                "kind": "byte"
+              },
+              {
+                "offset": 100,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []

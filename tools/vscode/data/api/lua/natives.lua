@@ -8437,7 +8437,9 @@ function Native_Event._ADD_MODEL_TO_EVENT_MONITOR(model, p1, p2) end
 function Native_Event._CAN_ADD_OBJECT_MONITOR(entity) end
 
 ---_CREATE_SHOCKING_EVENT `0xC465D7B835ECEA3C`. Name known: traced. [Reference](docs/natives/EVENT.md)
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---
+---`args`: A struct the native reads: fill up to 0x98 bytes with `Native.Struct`.
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 ---@return integer # ScrHandle
 function Native_Event._CREATE_SHOCKING_EVENT(args) end
 
@@ -8602,7 +8604,7 @@ function Native_Event._SET_EVENT_TRACKER_FOR_PED(ped, eventName, p2) end
 ---@field SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME fun()
 ---@field _ADD_MODEL_TO_EVENT_MONITOR fun(model: integer, p1: boolean, p2: boolean)
 ---@field _CAN_ADD_OBJECT_MONITOR fun(entity: romevi.native.Entity)
----@field _CREATE_SHOCKING_EVENT fun(args: romevi.native.Out|romevi.native.Struct?)
+---@field _CREATE_SHOCKING_EVENT fun(args: romevi.native.Struct|romevi.native.Out?)
 ---@field _DISABLE_SHOCKING_EVENTS fun(toggle: boolean)
 ---@field _DOES_EVENT_TRACKERS_EXIST_FOR_PED fun(ped: romevi.native.Entity)
 ---@field _DOES_EVENT_TRACKER_EXIST_FOR_PED fun(ped: romevi.native.Entity, eventType: integer)
@@ -8848,15 +8850,15 @@ local Native_Graphics = {}
 ---ADD_DECAL `0xDB107A3FA834D989`. Name known: cross-title-identity. [Reference](docs/natives/GRAPHICS.md)
 ---@param decalType integer int
 ---@param coords Vector3 Vector3
----@param entity romevi.native.Entity Entity
----@param vec3 Vector3 Vector3
----@param f4 number float
----@param f5 number float
----@param f6 number float
----@param f7 number float
----@param f8 number float
----@param f9 number float
----@param f10 number float
+---@param direction Vector3 Vector3
+---@param side Vector3 Vector3
+---@param width number float
+---@param height number float
+---@param depth number float
+---@param red number float
+---@param green number float
+---@param blue number float
+---@param alpha number float
 ---@param f11 number float
 ---@param b12 boolean BOOL
 ---@param b13 boolean BOOL
@@ -8864,7 +8866,7 @@ local Native_Graphics = {}
 ---@param b15 boolean BOOL
 ---@param unused19 boolean BOOL
 ---@return integer # int
-function Native_Graphics.ADD_DECAL(decalType, coords, entity, vec3, f4, f5, f6, f7, f8, f9, f10, f11, b12, b13, b14, b15, unused19) end
+function Native_Graphics.ADD_DECAL(decalType, coords, direction, side, width, height, depth, red, green, blue, alpha, f11, b12, b13, b14, b15, unused19) end
 
 ---ADD_PETROL_TRAIL_DECAL_INFO `0x2FC2D1758CCAB049`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---@param coords Vector3 Vector3
@@ -9514,7 +9516,9 @@ function Native_Graphics._ADD_BLOOD_POOLS_FOR_PED_WITH_PARAMS(ped, p1, size, p3,
 function Native_Graphics._ADD_BLOOD_POOL_2(coords, p3, size, p5, permanent, unused6, p8) end
 
 ---_ADD_DECAL_WITH_PARAMS `0xD5FD8059A5ADD7F7`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
----@param params romevi.native.Out|romevi.native.Struct? Any*
+---
+---`params`: A struct the native reads: fill up to 0x80 bytes with `Native.Struct`.
+---@param params romevi.native.Struct|romevi.native.Out? Any*
 ---@return integer # int
 function Native_Graphics._ADD_DECAL_WITH_PARAMS(params) end
 
@@ -10474,7 +10478,7 @@ function Native_Graphics._UPDATE_VISUAL_STATE_ON_ENTITY(entity, visualState, b2)
 
 ---GRAPHICS natives sent to a player's game: nothing comes back.
 ---@class romevi.native.send.Graphics
----@field ADD_DECAL fun(decalType: integer, coords: Vector3, entity: romevi.native.Entity, vec3: Vector3, f4: number, f5: number, f6: number, f7: number, f8: number, f9: number, f10: number, f11: number, b12: boolean, b13: boolean, b14: boolean, b15: boolean, unused19: boolean)
+---@field ADD_DECAL fun(decalType: integer, coords: Vector3, direction: Vector3, side: Vector3, width: number, height: number, depth: number, red: number, green: number, blue: number, alpha: number, f11: number, b12: boolean, b13: boolean, b14: boolean, b15: boolean, unused19: boolean)
 ---@field ADD_PETROL_TRAIL_DECAL_INFO fun(coords: Vector3, p3: number)
 ---@field ADD_VEG_MODIFIER_SPHERE fun(coords: Vector3, radius: number, modType: integer, flags: integer, entity: romevi.native.Entity)
 ---@field ANIMPOSTFX_IS_PRELOADING_BY_STACKHASH fun(effectNameHash: integer|string)
@@ -10564,7 +10568,7 @@ function Native_Graphics._UPDATE_VISUAL_STATE_ON_ENTITY(entity, visualState, b2)
 ---@field _ADD_BLOOD_POOLS_FOR_PED fun(ped: romevi.native.Entity)
 ---@field _ADD_BLOOD_POOLS_FOR_PED_WITH_PARAMS fun(ped: romevi.native.Entity, p1: number, size: number, p3: number, i4: integer)
 ---@field _ADD_BLOOD_POOL_2 fun(coords: Vector3, p3: number, size: number, p5: number, permanent: boolean, unused6: number, p8: boolean)
----@field _ADD_DECAL_WITH_PARAMS fun(params: romevi.native.Out|romevi.native.Struct?)
+---@field _ADD_DECAL_WITH_PARAMS fun(params: romevi.native.Struct|romevi.native.Out?)
 ---@field _ADD_ENTITY_TO_ENTITY_MASK fun(entity: romevi.native.Entity, mask: integer)
 ---@field _ADD_ENTITY_TO_ENTITY_MASK_WITH_INTENSITY fun(entity: romevi.native.Entity, mask: integer, intensity: number)
 ---@field _ADD_MANAGED_LIGHT fun()
@@ -11849,8 +11853,10 @@ function Native_Ik._INVERSE_KINEMATICS_IS_ACTIVE(ped, ikIndex) end
 function Native_Ik._INVERSE_KINEMATICS_POINT_AT(ped, args) end
 
 ---_INVERSE_KINEMATICS_REQUEST_LOOK_AT `0xCBD44B3A990614BB`. Name known: traced. [Reference](docs/natives/IK.md)
+---
+---`args`: A struct the native reads: fill up to 0x78 bytes with `Native.Struct`.
 ---@param ped romevi.native.Entity Ped
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Ik._INVERSE_KINEMATICS_REQUEST_LOOK_AT(ped, args) end
 
 ---_INVERSE_KINEMATICS_SET_DISABLED_FOR_PED `0x0449C28DF1540E7D`. Name known: traced. [Reference](docs/natives/IK.md)
@@ -11863,7 +11869,7 @@ function Native_Ik._INVERSE_KINEMATICS_SET_DISABLED_FOR_PED(ped, ikIndex, disabl
 ---@class romevi.native.send.Ik
 ---@field _INVERSE_KINEMATICS_IS_ACTIVE fun(ped: romevi.native.Entity, ikIndex: integer)
 ---@field _INVERSE_KINEMATICS_POINT_AT fun(ped: romevi.native.Entity, args: romevi.native.Out|romevi.native.Struct?)
----@field _INVERSE_KINEMATICS_REQUEST_LOOK_AT fun(ped: romevi.native.Entity, args: romevi.native.Out|romevi.native.Struct?)
+---@field _INVERSE_KINEMATICS_REQUEST_LOOK_AT fun(ped: romevi.native.Entity, args: romevi.native.Struct|romevi.native.Out?)
 ---@field _INVERSE_KINEMATICS_SET_DISABLED_FOR_PED fun(ped: romevi.native.Entity, ikIndex: integer, disabled: boolean)
 
 ---The game's natives of its INTERIOR namespace.
@@ -40188,8 +40194,10 @@ function Native_Task.TASK_SHARK_CIRCLE_COORD(entity, coords, moveBlendRatio, f3)
 function Native_Task.TASK_SHOCKING_EVENT_REACT(ped, p1, unused3) end
 
 ---TASK_SHOOT_WITH_WEAPON `0xD675188DF7556A17`. Name known: guide-order-conflict. [Reference](docs/natives/TASK.md)
+---
+---`args`: A struct the native reads: fill up to 0x68 bytes with `Native.Struct`.
 ---@param ped romevi.native.Entity Ped
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Task.TASK_SHOOT_WITH_WEAPON(ped, args) end
 
 ---TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT `0x4259BC148557FDF6`. Name known: traced. [Reference](docs/natives/TASK.md)
@@ -42952,7 +42960,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field TASK_SET_SPHERE_DEFENSIVE_AREA fun(ped: romevi.native.Entity, coords: Vector3, radius: number)
 ---@field TASK_SHARK_CIRCLE_COORD fun(entity: romevi.native.Entity, coords: Vector3, moveBlendRatio: number, f3: number)
 ---@field TASK_SHOCKING_EVENT_REACT fun(ped: romevi.native.Entity, p1: integer, unused3: boolean)
----@field TASK_SHOOT_WITH_WEAPON fun(ped: romevi.native.Entity, args: romevi.native.Out|romevi.native.Struct?)
+---@field TASK_SHOOT_WITH_WEAPON fun(ped: romevi.native.Entity, args: romevi.native.Struct|romevi.native.Out?)
 ---@field TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT fun(ped: romevi.native.Entity, vehicle: romevi.native.Entity, useAlternateShuffle: integer)
 ---@field TASK_SKY_DIVE fun(ped: romevi.native.Entity, instant: boolean)
 ---@field TASK_STAND_STILL fun(ped: romevi.native.Entity, time: integer)
