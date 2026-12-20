@@ -29209,9 +29209,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6809,
+    "callable": 6805,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 830,
+    "fully_documented": 832,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -70564,28 +70564,28 @@
         "hash": "0x0328E842CB0780BF",
         "params": [
           {
-            "name": "i0",
+            "name": "inventory",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "instance",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "index",
             "type": "int"
           },
           {
-            "name": "ref3",
+            "name": "record",
             "type": "Any*"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "INVENTORY_REMOVE_INVENTORY_ITEM_WITH_ITEMID"
         ],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -83160,18 +83160,18 @@
         "hash": "0x1BA1123A4512B84D",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           },
           {
-            "name": "ref1",
+            "name": "array",
             "type": "Any*"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85375,22 +85375,22 @@
         "hash": "0x417DA746507A12C5",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
+            "name": "array",
             "type": "Any*"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85525,14 +85525,14 @@
         "hash": "0xE8BF3A800EA89901",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85573,15 +85573,15 @@
         "hash": "0x8AF34C79C135154E",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
-        "returns": "int",
-        "confidence": "vise:proposed",
+        "returns": "Hash",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -88506,15 +88506,15 @@
         "hash": "0xF56CB563EE229030",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },

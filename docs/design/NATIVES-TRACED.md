@@ -377,9 +377,52 @@ Handlers read only for their cells, not corrected: `_REQUEST_OUTFIT_COLLECTION` 
 gives the collection), `_COPY_PED_OUTFIT_TO_COLLECTION`, `_COPY_PED_BASE_OUTFIT_TO_COLLECTION` and
 `_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION` (the ped and a dword; `+0x1AAB2B0`),
 `_REMOVE_OUTFIT_COLLECTION_ITEM` (two dwords; `+0x2777040`), `_RELEASE_OUTFIT_COLLECTION` (one
-dword; `+0x2776B30`, `+0x1AD8A70`), `_GET_ITEM_CATEGORY` (one dword; `+0x5E8C010`), `_GET_KIT_TYPE`
-(one dword; 0 for 0, else `+0x3E4B130`). `_CREATE_PED_OUTFIT`, `SET_PLAYER_MODEL` and `IS_PED_MALE`
-were not read again.
+dword; `+0x2776B30`, `+0x1AD8A70`), `_GET_ITEM_CATEGORY` (one dword; `+0x5E8C010`).
+`_CREATE_PED_OUTFIT`, `SET_PLAYER_MODEL` and `IS_PED_MALE` were not read again.
+
+### Kit listings
+
+Traced 2026-12-20 for a clothing menu that lists a model's wardrobe. Every handler below takes
+the lock at `+0x4B40` and leaves by `+0x4D9DAB0`. Three things the workers share:
+
+- **The script machine's arrays.** `+0xAEB590(count, capacity, type)` makes an array object of
+  the game's script machine (count at `+8`, capacity at `+0xC`, type at `+0x20`), `+0xE5EEE0`
+  and `+0x53C7F30` put an element in, `+0x14A2360` stores an array into a script variable (with
+  the script heap's write mark). A resource gets a number back from a native and cannot read
+  memory: an array object's address is nothing it can use.
+- **The running program.** `+0x4F61F00` reads the running script thread from thread-local
+  storage (`gs:[0x58]`, `+0x1478`) and gives its program's id (`[[thread+8]+0x348]`), 0 with no
+  thread. `+0x4F61F30(id)` finds the program; it returns null for id 0 or an unknown id. The
+  workers that call the pair read `[program+0x248]` (the program's table of types, by a 64-bit
+  type hash) with no null check.
+- **The stores.** `+0x65FB0(store, kit)` finds a kit in a kit store (0 the main one);
+  `+0xFB4C70(model)` finds a ped model's outfits: the model's info (`+0xBF810`), its type checked
+  (`[info+0x99] & 7 == 6`), then its 32-bit name hash (`[info+0x21C]`) looked up in the table at
+  `[+0x78A9640]`: a count at `+4` and 0x20-byte entries at `+8` (two dwords first, a byte at
+  `+0x18`). This is the table the catalog calls "ped model to outfits".
+
+| Native | Handler, worker | Cells read | What it does | Signature now |
+|---|---|---|---|---|
+| `_GET_KIT_ENTRIES_FOR_MODEL` `0xE8BF3A800EA89901` | `+0x3E86340` -> `+0x3EB1030` | cell 0 a whole cell (the 64-bit model key) | Finds the running program (no null check), looks type `0x5997E5F56D5B68C6` up in it, finds the model's outfits (`+0xFB4C70`) and returns a new script array with one element an outfit: two dwords, a zero, the byte at `+0x18`. With no model: an empty array | `Any (Hash64 modelKey)`; **refused**: faults with no game program behind the call, and the result is nothing a resource can read |
+| `_GET_INCLUDED_KITS_FOR_MODEL` `0x417DA746507A12C5` | `+0x3E85BC0` -> `+0x3EB15A0` | cell 0 a dword (a kit), cell 1 a whole cell (looked up with the kit by `+0xDDDF80`: assumed the model), cell 2 a pointer | False for kit 0 or cell 1 zero. Finds the kit (`+0x3E479A0(0, kit)`), finds the running program (no null check), type `0xACDBF465B568F414`, makes a script array of the kit's members (count at `[kit+0x3C]`, 8-byte pairs at `[kit+0x40]`) and stores it through the pointer | `BOOL (Hash kit, Hash64 modelKey, Any* array)`; **refused**: the same fault, and it writes a script array where a resource gave a plain cell |
+| `_GET_ALL_TYPES_OF_KIT` `0x1BA1123A4512B84D` | `+0x3E84A90` -> `+0x3EB3320` | cell 0 a dword (a kit), cell 1 a pointer | False for kit 0. Gathers the kit's types (`+0x3E4B1A0`) and appends each to the script array the pointer already holds: it reads `[[pointer]+8]` at once | `BOOL (Hash kit, Any* array)`; **refused**: a plain cell holds no array, so the first type faults on a null read |
+| `_INVENTORY_GET_KIT_ITEM_DATA_AT_INDEX` `0x0328E842CB0780BF` | `+0x3E8A7C0` -> `+0x3EA7890` | cells 0, 1, 2 dwords; cell 3 a pointer | Not a wardrobe listing: an inventory by its id (`+0xB44D50` on `[+0xA922BD8]`), an item instance in it (`+0xC38260`) of kind 5 or 6 (`+0xEC`); entry `index` of its list (0xD8 bytes each) copied into a record of at least 0x48 bytes, the first 0x20 through the script machine's handle copy (`+0x1079700`) | `BOOL (int inventory, int instance, int index, Any* record)`; **refused**: writes 0x48 bytes through a script-machine copy into what a resource gave |
+| `_GET_KIT_TYPE` `0x8AF34C79C135154E` | `+0x3E863F0` -> `+0x3EB0F30` -> `+0x3E4B130` | cell 0 a dword | 0 for kit 0 or a kit not in store 0; else the first of the kit's types | `Hash (Hash kit)` |
+| `_IS_KIT_MANAGED` `0xF56CB563EE229030` | `+0x3E8BF10` -> `+0x3EA04C0` | cell 0 a dword | False for kit 0 or a kit not in store 0; else a yes or no of the kit's category (`[kit+0x18]` given to `+0x11D6060`) | `BOOL (Hash kit)` |
+
+Read for their calls only, signatures not corrected: `_GET_EXPANDED_KIT_HASHES` (`+0x3EB1F00`),
+`_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED` (`+0x3EB21E0`), `_GET_KIT_PROPERTY_VALUES` (`+0x3EB0F40`),
+`_GET_INCLUDED_ITEMS_OF_KIT` (`+0x3EB17B0`) and `_GET_IDENTIFIERS_OF_KIT_ATTRIBUTE`
+(`+0x3EB1860`): every one makes or fills a script array (`+0xAEB590`), and the first two also
+call the running-program pair. `_INVENTORY_GET_ALL_KIT_INFO` (`+0x3EA8570`) reads the same
+inventory instance as the item-data native. None of them lists a wardrobe for a resource: the
+game's own scripts get arrays from these natives and walk them, which only code inside the
+script machine can do. The server's `Wardrobe` group lists a model's wardrobe instead, from a
+table made from the catalog (ARCHITECTURE.md, "Wardrobes").
+
+Calling the functions under the natives from the framework (`+0xFB4C70` and the kit store are
+plain lookups) was weighed and dropped: they answer for what one game has loaded at that moment,
+differ per player and need a player online.
 
 - **The wait.** `+0x1C17700` (and its twin `+0x5DC2E70`) takes a whole cell and a dword from the
   native's cells. It reads the running script thread from thread-local storage (`gs:[0x58]`,
@@ -441,3 +484,5 @@ were not read again.
   whether `_REMOVE_OUTFIT_KIT_FROM_PED` takes a piece off the player's own person and whether the
   next skin puts it back; `_IS_PED_WEARING_ITEM_IN_CATEGORY` for a category the person wears and
   one they do not; what `CLEAR_PED_DECORATIONS` takes off a tattooed skin.
+- Kits: what `_GET_KIT_TYPE`'s values and `_IS_KIT_MANAGED`'s yes or no mean, for a hair, a
+  tattoo and a shirt (the wardrobe listing probe, step 2).

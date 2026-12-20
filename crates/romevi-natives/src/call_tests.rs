@@ -224,8 +224,8 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     // 17 model keys from the sources, and 9 traced (docs/design/NATIVES-TRACED.md): six
     // natives take a door's 64-bit handle, three a model key. Four outfit natives take a
     // 64-bit item, three an outfit request's first 8 bytes (`tools/natives/generate.py`'s
-    // corrections).
-    assert_eq!(keyed, 33);
+    // corrections). Two refused kit listings take a model key.
+    assert_eq!(keyed, 35);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
