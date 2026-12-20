@@ -1712,6 +1712,75 @@ area around the ped, `+0xB43950` → `+0x40B12E0`, which walks a parent chain of
 what the area is was not shown), `_GET_JURISDICTION_ENTRY_COUNT` (its first cell is a key of the
 hashed record store `+0x4F1F810`, its second at most 2).
 
+### Batch 31: float and BOOL cells in the follow
+
+The follow of batches 22 and 30 started from the handler's calls as the first analysis had
+recorded them, which named only the general registers: a float handed on in `xmm1`..`xmm3` and a
+BOOL made by `cmp [cell], 0; setne r8b` inside a worker were never followed. The follow now also
+reads the handler itself (every load of an argument cell, float loads included, and the `setne`
+after a test of a cell), carries `xmm0`..`xmm3` as argument registers and float register copies
+(`vmovaps`, `vmovss`), records float compares (`vcomiss`) as compares, and turns a `test`/`cmp`
+of a followed register followed by `setne`/`sete` into the BOOL it makes. The same rule as
+batch 22 (a place reached by at most sixteen natives, every named parameter there agreeing, past
+the first function or in a first function two natives share) gave:
+
+| Native | Now | Shared place |
+|---|---|---|
+| `_TASK_VEHICLE_DRIVE_TO_COORD_2` | `speed` | `TASK_VEHICLE_DRIVE_TO_COORD`'s task builder `+0x44DA850`, `xmm3` |
+| `_TASK_VEHICLE_SEARCH_AREA`, `_TASK_VEHICLE_SEARCH_SCRIPT_AREA`, `_TASK_VEHICLE_SAIL_WANDER`, `_TASK_VEHICLE_SAIL_TO_COORD`, `_TASK_VEHICLE_SAIL_AROUND` | `speed` | `_TASK_VEHICLE_CRUISE`'s `+0x53E5F00`, `xmm1` |
+| `_TASK_VEHICLE_GO_TO_LOCATION` | `speed` | `TASK_VEHICLE_DRIVE_TO_DESTINATION`'s `+0x5C3A5D0`, `xmm3` |
+| `_BRING_VEHICLE_TO_HALT_FOR_PED` | `distance` | `BRING_VEHICLE_TO_HALT`'s `+0x2E15380` (stored at `+0x38`) |
+| `_TASK_WANDER_WITH_SPEED`, `_TASK_WANDER_WITH_FLAGS` | `heading` | `TASK_WANDER_STANDARD`'s `+0x18B5BC0`, `xmm2` |
+| `_EVALUATE_EASING_CURVE_LERP` | `time` | `_EVALUATE_EASING_CURVE`'s `+0x5210E10` |
+| `_GET_WEATHER_FORECAST` | `hours` | `_GET_RAINFALL_FORECAST_IN_HOURS`'s `+0x1581280` |
+| `_SET_WEATHER_OVERRIDE_OVERTIME_PERSIST` | `transitionTime` | `SET_WEATHER_TYPE`'s `+0x2370EB0`, `xmm1` |
+| `_ADD_PREFETCH_FRUSTUM_TIMED`, `_ADD_PREFETCH_FRUSTUM`, `_UPDATE_SCRIPTED_PREFETCH_FRUSTUM` | `radius` | `NEW_LOAD_SCENE_START`'s `+0x51D15D0` (stored at `+0x6D4`, `+0x6E4`) |
+| `CREATE_SCENARIO_POINT_HASH_ATTACHED_TO_ENTITY`, `CREATE_SCENARIO_POINT_HASH` | `radius` | `_SET_SCENARIO_POINT_RADIUS`'s store `+0x33E6310` (`+0x4`); the plain native shares the attached one's builder `+0x4487380` |
+| `STOP_ENTITY_ANIM` | `blendDelta` | `STOP_ANIM_TASK`'s `+0xE28390` (stored at `+0xA98`) |
+| `DRAW_SPRITE_ARX_WITH_UV`, `_DRAW_SPRITE_WITH_UV`, `_DRAW_SCRIPT_SPRITE_WITH_UV` | `x`, `y`, `width` | `DRAW_BINK_MOVIE`'s draw call `+0x3C34710`, `xmm1`..`xmm3` |
+| `_SET_ENTITY_COORDS_AND_HEADING_NO_OFFSET` | `xAxis` | `SET_ENTITY_COORDS_NO_OFFSET`'s `+0x1B74440`, `r8` (the next BOOL does not reach a named one) |
+| `_STOP_RENDERING_SCRIPT_CAMS_USING_BLEND` | `render` | `STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP`'s `+0x3CDBFD0`, `rcx` |
+| `HAS_BULLET_IMPACTED_ENTITY`, `_GET_EVASION_STATE_FOR_PED` | `anyIncidentState` | the incident lookups `+0x52FB8A0` / `+0x135A840` of batches 27 and 28 |
+| `_SET_CUSTOM_LAW_DISPATCH_RESPONSE` | `faction` | the faction law slot `+0x81740` (batch 30) |
+| `_GET_RENDERTARGET_HASH_OF_ENTITY`, `_UPDATE_RENDER_TARGET_ON_ENTITY`, `_UPDATE_BINK_MOVIE_ON_MODEL` | `renderTargetIndex` | `_GET_RENDERTARGET_HASH_OF_MODEL`'s `index` at `+0x260DDB0`, `r8` |
+| `_SET_CONVERSATION_SINGLE_LINE` | `mode` | `_SET_AI_PED_TASK_MODE`'s store `+0x2AA4240` (`+0x1C8`) |
+
+Not taken: `APPLY_PED_BLOOD_DAMAGE_BY_ZONE.p1` (reaches the hair wetness setter `+0x6CF720`, but
+a blood native whose first float is a wetness is not shown by one shared call),
+`SET_ANIM_FILTER.i1` (the projectile range lookup `+0xF6200`, likely a general map),
+`_ROPE_GET_ENTITY_ROPES.i1`, `_GET_MESSAGE_FOR_CHARACTER.i0`, and the rows batch 30 left. A first
+run joined a `sete` to a test of an earlier register (`_CALL_ELEVATOR_TO_FLOOR.b2` matched the
+elevator instructions' `callFloor`); the test is now forgotten at the next compare, and that
+match went away.
+
+**Places many natives reach.** The rule above leaves out places more than sixteen natives reach
+(a general function could be one). Where such a place is a lookup of one kind and the named
+parameters reaching it nearly all share one name, the placeholders that reach it took that name
+too (read per place; at least three quarters of the named parameters agreeing, base types equal):
+
+| Place | Name | Natives |
+|---|---|---|
+| `+0xB44D50`, `rdx`: the inventory manager's map by id (lock at `+0x7800`, hashed key); 43 of 47 named `inventoryId` | `inventoryId` | `_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM`, `_GET_MODIFIER_KEYS_OF_WEAPON`, `_INVENTORY_FIND_GUID_FROM_ITEMID`, `_INVENTORY_GET_ALL_KIT_INFO`, `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA`, `_INVENTORY_GET_INVENTORY_ITEM_CATEGORY`, `_INVENTORY_IS_ITEM_KIT_ENTRY_AT_INDEX`, `_INVENTORY_SET_TRANSACTION_INFO`, `_INVENTORY_TRY_GET_ITEMS_BY_PATHSET`(`_DEEP`), `_RESET_LONGARM_CARRY_LIMIT`, `_SET_LONGARM_CARRY_LIMIT`, `_SET_ITEM_FOR_ENTITY`, `_ITEMDATABASE_DOES_PRICE_MODIFIER_APPLY`, `_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM`, `_SET_INTERACTION_ITEM_FOR_PED`, `_CAN_WEAPON_GUID_ACCEPT_COMPONENT`, `_GET_MAX_AMMO_IN_CLIP_BY_GUID`, `_GET_WEAPON_CATEGORY_FROM_GUID`, `_GET_WEAPON_GUID_EQUIPPED_IN_INVENTORY` |
+| `+0x4B0330`, `rcx`: the player lookup (195 named `player`) | `player` | `_SET_ALLOW_PLAYER_MODE_BIT_2`/`_3`/`_4`, `_SET_ALLOW_PLAYER_MODE_FLAG_1`, `_SET_PLAYER_GREET_DISABLED_FOR_PED`, `_IS_PLAYER_AIMING_AT_PED` |
+| `+0x9C7A60`, `xmm1`: clamps a float to the move range and sorts it into the gait bands (named `moveBlendRatio` and close names) | `moveBlendRatio` | `TASK_FLYING_CIRCLE`, `TASK_FOLLOW_ENTITY_WHILE_AIMING_AT_ENTITY`, `TASK_PLACE_CARRIED_ENTITY_ON_MOUNT`, `TASK_SHARK_CIRCLE_COORD`, `_TASK_SHARK_CIRCLE_PED`, `_STUFF_ROBBERY_ITEM_FOR_PED` |
+| `+0xDC57F0`, `rdx` (11 of 12 `binkMovie`) | `binkMovie` | `_UPDATE_BINK_MOVIE_ON_MODEL`, `_UPDATE_BINK_MOVIE_ON_MAP_ENTITY` |
+| `+0x2772490`, `rcx` (27 of 28 `collection`) | `collection` | `_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION` |
+| `+0x1663B90`, `r8` (`fileHandle`) | `fileHandle` | the eight `_PARSEDDATA_TRY_GET_*` and `_PARSEDDATA_FIND_CHILD` |
+| `+0x4EBB720` (`SET_CLOCK_TIME`'s setter) | `hour`, `minute`, `second` | `_SET_ENCODED_DATE_TIME` (its date cells were named in batch 22) |
+| `+0x1397390`, `rcx`: the incident search of batch 28 | `incidentId` | `_SET_MISSION_DISPATCH_ENABLED` |
+| `+0x2F04FE0`, `rcx` (16 of 19 `location`) | `location` | `_GET_BLIP_NAME_FOR_LOCATION_SLOT`, `_DOOR_SYSTEM_IS_LOCATION_OF_TYPE` |
+| `+0x65FB0`, `rcx` | `bodyType` | `_GET_EXPANDED_KIT_HASHES` |
+| `+0x14A2270`, `rcx` (the task token slot) | `taskTypeToken` | `_REGISTER_REPLICATED_OBJECT_ASYNC` |
+| `+0x1B36C20`, `rcx` (14 of 18 `storyCharacter`, `Hash`) | `storyCharacter:Hash` | `_CLEAR_PLAYER_CHARACTER_STATE_REQUEST`, `_CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT` |
+| `+0x4FCD1C0`, `rcx` (26 of 34 `perschar`) | `perschar` | `_GET_STANDARD_NAME_HASH_FOR_PED_MODEL`, `_GET_CONSTRUCTED_DISCOVERED_CHARACTER_NAME` |
+| `+0x5B4DBC0`, fourth stack argument (the flee task builder) | `fleeType` | `TASK_FLEE_COORD_VIA`, `TASK_FLEE_PED_VIA`, `_TASK_FLEE_PED_VIA_ADVANCED` |
+
+Not taken there: `_INVENTORY_TRANSFER_ITEM` (both of its first cells reach the inventory map:
+which one is the source is not shown), `_GET_ITEM_ROLE_MAX_LEVEL_COUNT.i0` (the row already has an
+`inventoryId`), the data item natives (`+0x1A3430`, one of them `_CREATE_PED_VARIANT`),
+`_CLEAR_SCRIPT_TASK.i1`, `HAS_VEHICLE_GOT_PROJECTILE_ATTACHED.p3`,
+`_TASK_GO_TO_ENTITY_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD.f3` (three or four votes).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the
