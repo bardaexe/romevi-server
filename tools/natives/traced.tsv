@@ -45,7 +45,7 @@ AC4EF8F92E5C040C		traced		bodyType:int,kit:Hash,b2:BOOL,wait:Any,waitSlot:int	de
 4292902F92D3BE57		traced			
 42E65B68B32C7387		traced		inOutEntity:Entity*	
 45F06CF45EEF51DA		traced		viewMode:int	
-4BEC7117B045331C		traced			
+4BEC7117B045331C		traced		ped:Ped,weaponHash:Hash	
 4DBA312A4981EA48		traced			
 50DA6AD7E0691AF6		traced		vehicle:Vehicle,toggle:BOOL	
 5228E1BFB8B1B049		traced		toggle:BOOL	
@@ -1038,7 +1038,7 @@ F84ACFE64AB7A1B6		traced
 5E3FC76785AA9EBC		traced			
 6B8D5607011B5ABA		traced			
 73BB503D59CA3EE4		traced			
-380A916FD7F381C5		traced			
+380A916FD7F381C5		traced		index:int,x:float*,y:float*,z:float*	
 69FFE0A1C398AF96		traced			
 CD5AC2445A790414		traced			
 57F5E86D0BBA2172		traced			
@@ -2049,7 +2049,7 @@ FBAEC2554BC03245				ped:Ped,slot:int,part:int
 CB46515410D66217				ped:Ped,slot:int	
 88C97E5E37D82C5F					
 5C6F8422C801AE63				ped:Ped,slot:int	
-041DB127F268CA75					
+041DB127F268CA75				area:int,hash1:Hash,i2:int,i3:int,i4:int,i5:int,i6:int	
 C8579021B51E200C					
 BE7D321792EBCE8B				context:int	
 6D452DECAA3BF48A					
@@ -2856,7 +2856,7 @@ C77B034AD5AFFB48		traced		player:int,toggle:BOOL
 112DDA7969E67998		traced		entity:Entity,flags:int	
 BA6669384FF81113		traced		effect:Hash,i1:int,i2:int	
 8D49840EF45D8215		traced		effect:Hash,coords:Vector3,f2:float,b3:BOOL,b4:BOOL,b5:BOOL,b6:BOOL	
-547E6D1C1BBD6D88		traced		i0:int,unused1:int,value:float	
+547E6D1C1BBD6D88		traced		i0:int,index:int,value:float	
 E34666972583A6E1		traced		compound:Hash,flag:int,toggle:BOOL	
 2120C1A1A2CE9F84		traced		entity:Entity,toggle:BOOL	
 41A3B779106F0024		traced		movieHash:int,b1:BOOL,b2:BOOL,i3:int,b4:BOOL,f5:float	
@@ -3499,7 +3499,7 @@ E519187503FADA24		traced		area:int,key:int,index:int,outValue:Any*
 B7C49838D170D6A7		traced			
 205E220513E8BBD1		traced			
 6CE28DBD0B767812		traced			
-8456A4A63BF91AF7		traced		i0:int,i1:int,any2:Any*	
+8456A4A63BF91AF7		traced		table:int,ball:int,any2:Any*	
 BCB25652C4E6398B		traced		location:int,i1:int	
 6C016EBB332ED942		traced		scriptArea:int,outMin:Vector3*,outMax:Vector3*	
 8F093A0F13461EC2		traced		scriptArea:int	
@@ -3584,9 +3584,9 @@ DE4A3C656620D1D1		traced		newsItem:int,outData:Any*
 A68511918A064CEA		traced		newsSource:int,outData:Any*	
 B4AE3238384F9D22		traced		entity:Entity	
 A536E843692D1ABF		traced		entity:Entity	
-B92F90AC7F21B6AD		traced		ball:int,i1:int	
-8BAC713CC3A0E4B8		traced		ball:int,i1:int	
-767DF28F7ACBEBBB		traced			
+B92F90AC7F21B6AD		traced		table:int,ball:int	
+8BAC713CC3A0E4B8		traced		table:int,ball:int	
+767DF28F7ACBEBBB		traced		table:int,ball:int,i2:int	
 3A0AF4C29C855645		traced		compound:Hash	
 90B4E77CC07D8C75		traced		location:int	
 6CD3654A4EA32D06		traced		ped:Ped	
@@ -3652,7 +3652,7 @@ B01E03C4CC699E96		traced		weatherType:int
 A8DEA12430B4DBDA		traced			
 5071F60BB354A77E		traced		weatherType:int,b1:BOOL	
 85225889AB617288		traced		i0:int,outData:Any*	
-B26F723EC6E0F618		traced			
+B26F723EC6E0F618		traced		thread:int	
 6D433D5A67282592		traced		mapState:Hash,unused1:BOOL	
 FCB8DFE9665755DB		traced			
 84CF02E7B3799D9D		traced			
@@ -3714,7 +3714,7 @@ B91544EC9476D61C		traced		data:Any*
 B632FA114CF4ED4F		traced		data:Any*	
 B3F48E673F454605		traced		data:Any*	
 B82E05472CF0134E		traced		data:Any*	
-46CAAF7F04EBA75E		traced			
+46CAAF7F04EBA75E		traced		group:int,flag:int	
 46BF42C6424CC83D		traced			
 669E392E14195EE9		traced			
 F3DDB629AF1F6698		traced		compound:Hash,task:int	
@@ -3727,7 +3727,7 @@ ECA8AB6AC51AEF1F		traced		entity:Entity
 7924F9AB59D03AFB		traced		scriptArea:int,i1:int	
 526663DE0590F705		traced		scriptArea:int,i1:int	
 729BF23DF0F35D0D		traced		scriptArea:int	
-0C684A9E1350568E		traced			
+0C684A9E1350568E		traced		table:int,b1:BOOL	
 9A57564FCCB72942		traced		operation:int	
 067CE418333A1B8A		traced		operation:int,i1:int	
 505C1435D0F8B556		traced			
@@ -3760,7 +3760,7 @@ C75AFFF3EE78692B		traced
 8D7FC24751107432		traced		collection:int	
 73D9CF64D8561193		traced			
 375442F85CEAD890		traced		area:int	
-5620AB87BC663474		traced			
+5620AB87BC663474		traced		area:int	
 98681D8AAD9781C2		traced		goalContext:int,i1:int	
 24B7F84B4D189D25		traced		collection:int,any1:Any*	
 015459341C6A1F83		traced		collection:int,item:int	
@@ -3800,9 +3800,9 @@ A07CFB5742F38176		traced		compound:Hash,flagIndex:int,toggle:BOOL
 160F24D0D535E0F7		traced			
 29D7CBBB791D763F		traced		table:int,enabled:BOOL	
 412FBFBBAD843E28		traced		table:int,heading:float	
-031736BF9126F80D		traced		object:Object,i1:int,i2:int	
+031736BF9126F80D		traced		object:Object,ball:int,table:int	
 1447D878C2BBC92C		traced		table:int,toggle:BOOL	
-C8F5969A8EA2F52B		traced		entity:Entity,i1:int	
+C8F5969A8EA2F52B		traced		entity:Entity,table:int	
 6A9F030D8D984D25		traced		level:float	
 1911CB718B03970E		traced		location:int	
 F2B48E17ABB06A33		traced		scriptArea:int,i1:int	
@@ -3905,7 +3905,7 @@ BDC5878F83A3A124		traced		entity:Entity,i1:int,ref2:int*,ref3:Vector3*,ref4:int*
 F99B968CFED35C94		traced		cooldown:int,durationMs:int	
 9DBD999782D7B7F1		traced		i0:int,entity:Entity	
 5DE8427DFFAFF878		traced			
-AE2AA13AB3174218		traced			
+AE2AA13AB3174218		traced		group:int,flag:int	
 C8A7A7186CBCDE09		traced		scriptArea:int	
 3354F168955D6D0C		traced		scriptArea:int,i1:int	
 3CC4845128E435CF		traced		scriptArea:int	
@@ -4109,7 +4109,7 @@ FCF521ABE199E7EF		traced
 BB1B5FAE4489DB07		traced			
 A0CB60782A68AC03		traced			
 5E0E983A5EDC26DE		traced		effect:Hash,hash1:Hash	
-DE33FBD1D032C36C		traced			
+DE33FBD1D032C36C		traced		area:int,i1:int	
 C49EC99CF953A24B		traced		junction:int	
 BF7F799A6B0EEE29		traced		search:int	
 4194D89441A3EFEF		traced		any0:Any*	
@@ -4128,7 +4128,7 @@ FBB64A2F78B3A94C		traced		node:int,outType:int*
 FB33AC25CE400982		traced		coords:Vector3,b1:BOOL	
 37E7EAF72A7ECC79		traced		f0:float,unused1:int	
 C64DAA4BCC4151FA		traced		search:int	
-289C5B70BC28D030		traced			
+289C5B70BC28D030		traced		area:int	
 54F8BB06CCFEB1E8		traced		setting:int,value:int	
 4099BB3CF947ADCE		traced			
 376812AF05A97A81		traced		junction:int,durationMs:int	
@@ -4883,7 +4883,7 @@ D552A25ECFC8B5DD		traced		ped:Ped,focusType:int
 33C12DA87A6E1196		traced		player:int,toggle:BOOL	
 16CA1E254AE061BD		traced		player:int,percent:float	
 F646A4510EBC893F		traced		player:int,toggle:BOOL	
-B330F335BBABBCF7		traced			
+B330F335BBABBCF7		traced		dataItem:int	
 A0FF88CCEB14A8C0		traced		dataItem:int,outTags:Any*	
 6123E19EF13A5583		traced		dataItem:int	
 D4CB61185D342A33		traced		dataItem:int,tag:int	
@@ -4973,7 +4973,7 @@ B75562FC1AFDD722		traced		player:int,entity:Entity,toggle:BOOL
 4FBF328F0E1881D9		traced		player:int,entity:Entity,toggle:BOOL	
 120682EEA28614CE		traced		tint:Any*	
 3F4D07D3293F5738		traced		ped:Ped,toggle:BOOL	
-C9441974E6FA0BD7		traced		character:int,stat:int,value:int	
+C9441974E6FA0BD7		traced		character:Hash,stat:int,value:int	
 8A31B74018B9ED44		traced		incident:int,toggle:BOOL	
 C62EB7180D2D9B96		traced		incident:int,toggle:BOOL	
 4095C5D4D9C37B64		traced		incident:int,delay:float	
@@ -5256,9 +5256,9 @@ CC83D880123F409D		traced		object:Object,state:Hash
 8CABC09D884F1D98		traced		thread:int,priority:int	
 098B4FCD5AC5BBC7		traced			
 BD005E57FD17BD69		traced			
-C148E39994ED217E		traced			
+C148E39994ED217E		traced		slot:int,i1:int	
 6E17E8E6D54EB2D2		traced		timer:int*	
-36A8BA7B778D681D		traced			
+36A8BA7B778D681D		traced		slot:int,i1:int	
 E220C2324E227F3C		traced		unused0:int,unused1:Any*,unused2:int	
 ED88418E78E0E0C3		traced		estate:int,i1:int,ref2:Any*,any3:Any*	
 0BBFCA70F8D303A0		traced		estate:int,outCoords:Any*	
@@ -5455,7 +5455,7 @@ D9EAEE483BF333D0		traced		event:Hash
 8CD770D90B402AE8		traced		unused0:int,unused1:BOOL	
 FD5D0406E0A81C8A		traced		area:int,b1:BOOL	
 0FA73EDF06E56BE5		traced		volume:int,b1:BOOL,unused2:BOOL	
-96C6E47F52783B96		traced			
+96C6E47F52783B96		traced		area:int,i1:int	
 307E2A711E175731		traced		area:int,i1:int	
 05E8F916B13E5B9F		traced			
 D0C1413D14AC9171		traced			
@@ -6285,7 +6285,7 @@ E217F6D11336F48E				any0:Any*,any1:Any,entity:Entity,any3:Any
 1AF16A33F5E8CA9A				any0:Any,entity:Entity,entity2:Entity	
 1A48DC6DBBEB4543				any0:Any,ped:Ped,coords:Vector3,f3:float,i4:int,b5:BOOL,b6:BOOL,any7:Any	
 69AA41189543AF68				ped:Ped,any1:Any,b2:BOOL	
-18CF65CAE4C1D544				i0:int,heading:float,f2:float,floats3:Hash64,ped:Ped	
+18CF65CAE4C1D544				table:int,heading:float,f2:float,floats3:Hash64,ped:Ped	
 65F45909812A5248				locationSlot:Hash64,entity:Entity	
 9904591EFCC89B2E				entity:Entity,any1:Any	
 B58652BD3DB0AEAE		traced		rotation:Vector3,translation:Vector3,scale:Vector3,rotation2:Vector3,translation2:Vector3,scale2:Vector3	
@@ -6553,8 +6553,8 @@ FC04985D630E7C93				vegModifierHandle:int*,p1:BOOL
 439300A7595560A9				enable:BOOL,ref1:Any*,ref2:Any*	
 57744004EC6DEFA2				minimapProp:Hash64,x:float,y:float,i3:int,p4:int	
 5DD14C111FA80156				minimapProp:Hash64	
-70B8F3167CBC667E				i0:int,i1:int,positionXY:Hash64	
-FBEE0B72DA4A38F0				i0:int,offsetXY:Hash64	
+70B8F3167CBC667E				table:int,ball:int,positionXY:Hash64	
+FBEE0B72DA4A38F0				table:int,offsetXY:Hash64	
 0FFFC09603F21411				coordsXY:Hash64	
 C10B2518DEDEC47C				player:Ped,outData:Any*	-
 F787567009FC7988				ref0:Any*	-
@@ -6629,3 +6629,5 @@ FFE079C8E451C6C2				i0:int,any1:Any,unused2:int
 0AB768C90340657C				playerIndex:int,replacementPed:Ped,unused3:BOOL,unused4:BOOL,b4:BOOL	
 15B993B9A8320786				cameraTypeHash:Hash32,active:BOOL	
 4EF83194F9141FBD					deny
+06453B8AE7AE3E39				table:int,i1:int,any2:Any	
+6C2973E1EC132C3D				table:int,f1:float,f2:float,f3:float,any4:Any	

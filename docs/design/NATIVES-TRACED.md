@@ -2329,6 +2329,80 @@ event natives; the other `ITEMDATABASE` source-list natives. The scan's other hi
 struct arguments the handler builds itself (false positives: the worker reloads the register
 from the stack).
 
+### Batch 44: indexes bounded only from above, conditional tail jumps, pool tables
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/47-signed-indexes-and-pool-tables`).
+
+**Indexes the game bounds only with a signed compare.** Batch 43 found
+`_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO.index` compared signed with its count: a negative index
+passes. Every hit of the second index scan whose bounds are signed compares only (no unsigned
+compare, no sign test, no mask) was read by hand. Each is held to at least 0, or at least -1
+where the game takes -1 as "none" before its check (`limits/signed.rs`, tested in
+`signed_limit_tests.rs`); the game's own upper check stays, so no upper limit is added.
+
+| Natives | Parameter | Evidence | Least |
+|---|---|---|---|
+| `SET_AUDIO_FLAG` | `flag` | `+0x4C03EA0`: `cmp ecx, 0x54; jg`, then `+0x48651F0` shifts the flag right by 5 unsigned and writes the word at `+0x98 + (flag>>5)*4` (and `+0x48594B4` the copy at `+0x6E3C`): a negative flag writes about 512 MiB on | 0 |
+| `_SET_CHARACTER_STAT_VALUE`, `_GET_CHARACTER_STAT_VALUE` | `stat` | `+0x5CD0D30` / `+0x5EBD4C0`: `cmp edx, 0x24; jg`, then `movsxd` and `[stats + stat*4]` (the setter writes) | 0 |
+| `VI_SET_PED_VITAL`, `_FORCE_SET_PED_ARMOUR_ON_BODY_PART` | `index`, `bodyPart` | `+0x2B84BA0`: `cmp edx, 5; jg`, then `movsxd` into the 24-byte entries at `+0x188` of the ped's component, read and changed | 0 |
+| `_DAMAGE_OBJECT_FRAGMENT_BY_INDEX` | `index` | `+0x4C20410`: compares 0xFFFF (not -1) and then the count signed; the fragment is the index's low 16 bits, so -1 becomes 65535 and is read and damaged | 0 |
+| `_START_WATCHING_SCRIPT_ITEM`, `_STOP_WATCHING_SCRIPT_ITEM` | `slot` (was `i0`) | `+0x124C9C0` / `+0x11F96D0`: `cmp slot, 9; jg`, then `movsxd`, `shl 4` into ten 16-byte slots at `+0x4B8` of the script's object, whose pointer and count are walked | 0 |
+| `_INVENTORY_FIND_GUID_AT_SLOT` | `slotId` | `+0x3EABA50`: `cmp edi, 0xC; jg`, `movsxd`, then the pointer at `+0x70 + slot*8` is followed | 0 |
+| `_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO` | `index` | `+0x3E9BA89`: `cmp count, index; jle`, then `mov ecx, edi` (no sign) times 48: a negative index reads about 200 GiB on | 0 |
+| `_SC_INBOX_RETRIEVE_MESSAGE_AT_INDEX` | `index` | `+0x4C1BF2C`: signed compare with the count at `+0x10`, then `mov edx, edi` and the pointer at `[list + index*8]` is followed | 0 |
+| `SPAWNPOINTS_GET_SEARCH_RESULT` | `index` (was `randomInt`) | `+0x3A927D0`: signed compare with the result count, `movsxd`, a 16-byte read at `+0x3F0 + index*32` | 0 |
+| `_GET_VEHICLE_PROP_SET` | `scope` | `+0x451602C`: `cmp edi, 7; jg`, `movsxd` into 0x70-byte entries | 0 |
+| `_GET_IS_UI_LIST_MENU_ITEM_ENABLED` | `menuItem` | `+0x23AE550`: signed compare with the count, then `mov eax, edx` into 24-byte entries | 0 |
+| `_GET_TRAIN_MODEL_FROM_TRAIN_CONFIG_BY_CAR_INDEX` | `trainCarIndex` | `+0x312691E`: signed compare with the car count, then `mov edx, r8d` into 40-byte entries | 0 |
+| `SET_BINK_MOVIE_AUDIO_FRONTEND`, `SET_BINK_MOVIE_TIME`, `SET_BINK_MOVIE_VOLUME`, `_ATTACH_BINK_MOVIE_TO_ENTITY`, `_ATTACH_BINK_MOVIE_TO_ENTITY_RENDER_TARGET`, `_GET_BINK_MOVIE_LOAD_STATE`, `_SET_ENTITY_BINK_MOVIE_AUDIO`, `PLAY_BINK_MOVIE`, `DRAW_BINK_MOVIE`, `STOP_BINK_MOVIE`, `_PAUSE_BINK_MOVIE`, `GET_CAM_SPLINE_NODE_PHASE` | `binkMovie` / `index` | the same `+0xDC57F0` as batch 39's three `_UPDATE_BINK_MOVIE_*` natives (`cmp edx, -1; je`, `cmp edx, 7; jg`, `movsxd`). `GET_CAM_SPLINE_NODE_PHASE` reaches it too (`+0x3C31830` hands its id on to `+0x3A1B630`): what that says about its name is not settled | -1 |
+
+Checked and not limited: `_ITEMDATABASE_GET_COMPONENT_ITEM.index` (`or r9d, edx; js` tests the
+sign first), `NETWORK_HAS_ROS_PRIVILEGE.index` (`lea eax, [rsi-1]; cmp eax, 0x24; ja` before the
+signed one), the two event group natives (`jae` after the same compare), and
+`VI_GET_ENTITY_BONE_POSITION_PACKED.boneIndex` (one path takes -1 as none and compares signed,
+another reads with no bound at all: a read, left as batch 42's read-only groups).
+
+**The scan's blind spot: conditional jumps out of a function.** `_MARK_CONTENT_LOCATION_GROUP_FLAG`
+was in no scan: its worker `+0x2F6D1C0` (a leaf with no unwind entry past its loop) finds the
+group and then `je`s into `+0x2F6D210`, which the scan did not walk (it walked calls and `jmp`s
+out, but not conditional ones). The scan now walks those too (`idxscan3.py`); over every allowed
+native it found 51 new groups. Taken:
+
+| Natives | Parameter | Evidence | Limit |
+|---|---|---|---|
+| `_MARK_CONTENT_LOCATION_GROUP_FLAG`, `_UNMARK_CONTENT_LOCATION_GROUP_FLAG` | `flag` (was `i1`); `group` (was `i0`, inferred from the natives' names: the worker matches it with the key at `[entry + 0x38]` of the 0x70-byte content group entries at `+0x9E250A8`) | `+0x2F6D210` / `+0x2F6D280`: `or`/`and [entry + 0x50 + (flag>>5)*4]`, no check; the game moves `+0x50` and `+0x54` together when the table grows (`+0x2F67762`, `+0x2F67776`) and `+0x58` is a pointer the setter tests | 0..63 |
+| `_SET_ATMOSPHERE_TIMECYCLE_PARAM` | `index` (was `unused1`: the cell is read) | `+0x4343870`: compared signed only with the record's count (`+0x43438C0`), then written into the four-float vector at `+0x20` of the record (`mov ecx, edi`) and into a four-float vector on the worker's own stack (`+0x4343A23`, `[rsp + 0x30 + index*4]`, the saved `xmm6` 0x30 bytes above) | 0..3 |
+
+The others: bounded after all (`cmp`/`ja` in the jumped-to code: interaction slots, content
+location state flags, spawn groups, area data), already limited (`SET_AUDIO_FLAG`,
+`VI_FILL_PLAYER_SPECIAL_ABILITY_PART`), pool handles (the instance natives, for the pool handle
+plan), hash maps (page callbacks), `Any` cells used as addresses (`_TUTORIAL_GET_DATA.outData`,
+`_GET_BALL_FIRST_CONTACT_EVENT.any2`: left), and 29 groups that only read (stored message counts,
+decal levels, ball contact events, volumes: left).
+
+**Names and types.**
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `_SET_CHARACTER_STAT_VALUE` | `character:Hash` (was `int`) | the same swiss table lookup as `_GET_CHARACTER_STAT_VALUE.character:Hash` (`+0x1B36C49`) |
+| `SPAWNPOINTS_GET_SEARCH_RESULT` | `x`, `y`, `z`: `float*` (were `Vector3*`) | `+0x4BDE920` writes one float through each (`vmovss`) |
+| `IS_PED_BEING_STUNNED` | `weaponHash:Hash` (was `p1:int`) | `+0x4BE7EE0` hands a non-zero value to `+0x1A1810`, the lookup `weaponHash` (2), `weapon`, `projectileHash` and `weaponSpecKey` reach, and tests the damage type of what it finds (`+0x1C` == 12) |
+| the pool table natives: `_GET_NUMBER_OF_BALLS_HIT_FIRST_BY_BALL`, `_GET_NUMBER_OF_BALL_CUSHION_HITS` (cell 0 was named `ball`), `_GET_NUMBER_OF_CUSHIONS_HIT_BEFORE_BALL_CONTACT`, `_GET_BALLS_HIT_FIRST_BY_BALL`, `_GET_BALL_FIRST_CONTACT_EVENT`, `_GET_BALL_ALONG_POOL_CUE_DIRECTION`, `_HIT_POOL_CUE_BALL`, `_PLACE_POOL_BALLS`, `_SET_POOL_BALL_POSITION`, `_SET_POOL_CUE_STRIKE_OFFSET`, `_SET_POOL_TABLE_BALL_OBJECT` (cell 2), `_SET_POOL_TABLE_OBJECT` (cell 1) | `table` | each hands the cell to `+0x3909240`, the table lookup `_SET_POOL_CUE_HEADING.table` and the other `table` natives use |
+| the same count natives, `_GET_BALLS_HIT_FIRST_BY_BALL`, `_SET_POOL_BALL_POSITION`, `_SET_POOL_TABLE_BALL_OBJECT` | `ball` | `+0x3900CE0`/`+0x3900D20`/`+0x3900DC0`: the record at `table + 0x1700 + ball*0xBB90`, sixteen of them before `+0xBD020`; the setters' ball limits are batch 42's. The readers do not check it (`movsxd`): reads only, left |
+| `_REMOVE_AREA_ACTIVATION`, `_ADD_`/`_REMOVE_NAVMESH_BLOCKING_AREA`, `ADD_AMBIENT_SPAWN_RESTRICTION`, `_CLEAR_GENERATED_POPULATION_LINK_AREA` | `area` (cell 0) | the area store lookup `+0x13975D0` (batch 32's store; 13 `scriptArea` and 4 `area` reach it) |
+| `_GET_WRAPPER_SCRIPT_HASH` | `thread` | `+0x1907600`, the thread lookup of the `thread` natives |
+| `_QUERY_DATA_ITEM_FIND` | `dataItem` | `+0x1A3430`, the lookup the `dataItem` natives reach |
+
+Read and left: `_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO.any2` (an output block the game fills
+with a script array it allocates, `+0xAEB590`, and marks in the script heap's page table: not a
+plain buffer), `_GET_BALLS_HIT_FIRST_BY_BALL.any2` (the same: a 0x4B0-byte array the game
+allocates), `IS_PED_USING_ANY_SCENARIO.b1` (also counts state bit 2), `_GET_TIME_SINCE_PED_LAST_NOTICED.b1`
+(picks one of two timers at `+0x1298`), `IS_PED_CARRYING_SOMETHING.hash1` (the lookup `+0x3004D0`
+no named cell reaches), the tracked subscription natives. Not renamed yet: the pool handle
+parameters the pool handle work lists (`IS_PLAYER_CONTROL_ON.player` and others), until its table
+of pool handles is on main.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

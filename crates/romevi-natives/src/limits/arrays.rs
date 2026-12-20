@@ -4,7 +4,9 @@
 //! More unchecked indexes, found by the second scan of every allowed native (one that follows
 //! the first argument, unscaled indexes, arguments passed on the stack and calls the game
 //! jumps to). Each is held to the array's real size, read from the game's own code as in
-//! [`super::indexes`]. The evidence per family is in `docs/design/NATIVES-TRACED.md`, batch 42.
+//! [`super::indexes`]. The evidence per family is in `docs/design/NATIVES-TRACED.md`, batch 42
+//! (the content location groups and the atmosphere parameter: batch 44, found once the scan also
+//! followed conditional jumps out of a function).
 
 use super::Limit;
 use super::indexes::index;
@@ -99,6 +101,20 @@ const SCRIPT_SETS: f64 = 7.0;
 const SCRIPT_SET: &str = "there are seven global script sets, and the game clears the one given, \
                           calling through what it holds, without checking it";
 
+/// A content location group's flags: `+0x2F6D210` / `+0x2F6D280` change bit `flag` of the set at
+/// `+0x50` of the group's 0x70-byte entry once `+0x58` is set; the game moves `+0x50` and `+0x54`
+/// together when the table grows (`+0x2F67762`, `+0x2F67776`), and `+0x58` follows.
+const CONTENT_FLAG_BITS: f64 = 64.0;
+const CONTENT: &str = "a content location group has 64 flag bits, and the game changes the one \
+                       given without checking it";
+
+/// An atmosphere's timecycle parameter: `+0x4343870` compares the component only with the
+/// record's count (signed, `+0x43438C0`), then writes the float into the four-float vector at
+/// `+0x20` of the record and into a four-float vector on its own stack (`+0x4343A23`).
+const COMPONENTS: f64 = 4.0;
+const COMPONENT: &str = "the parameter is a vector of four floats, and the game writes the one \
+                         given into a copy on its own stack without checking it";
+
 /// Every limit of this file: `(native, parameter, count)` through [`index`].
 pub const ARRAY_LIMITS: &[Limit] = &[
     index("_ENABLE_FLOOR_OF_ELEVATOR", 1, WORD_BITS, FLOOR),
@@ -160,4 +176,17 @@ pub const ARRAY_LIMITS: &[Limit] = &[
     index("_SET_POOL_TABLE_BALL_OBJECT", 1, BALLS, BALL),
     index("_SET_POOL_BALL_POSITION", 1, BALLS, BALL),
     index("_CLEAR_GLOBAL_SCRIPT_SET", 0, SCRIPT_SETS, SCRIPT_SET),
+    index(
+        "_MARK_CONTENT_LOCATION_GROUP_FLAG",
+        1,
+        CONTENT_FLAG_BITS,
+        CONTENT,
+    ),
+    index(
+        "_UNMARK_CONTENT_LOCATION_GROUP_FLAG",
+        1,
+        CONTENT_FLAG_BITS,
+        CONTENT,
+    ),
+    index("_SET_ATMOSPHERE_TIMECYCLE_PARAM", 1, COMPONENTS, COMPONENT),
 ];
