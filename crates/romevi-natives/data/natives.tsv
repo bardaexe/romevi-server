@@ -765,14 +765,14 @@ D2DC5E5303200848	3C0D2C0	ENTITY	HAS_ENTITY_CLEAR_LOS_TO_ENTITY	traced	BOOL	entit
 12D3576537BEEAC2	3C0DB60	ENTITY	IS_ENTITY_ATTACHED_TO_ANY_PED	traced	BOOL	entity:Entity			
 D18C98B6ED2091F2	3C0DBC0	ENTITY	IS_ENTITY_ATTACHED_TO_ANY_VEHICLE	traced	BOOL	entity:Entity			
 6B68FAC1EAB5C3AD	3C0DC20	ENTITY	IS_ENTITY_ATTACHED_TO_ENTITY	traced	BOOL	from:Entity,to:Entity			
-FD16B8E7A1A7CBD9	3C0D9A0	ENTITY	IS_ENTITY_AT_COORD	traced	BOOL	entity:Entity,coords:Vector3,size:Vector3,p7:BOOL,p8:BOOL,p9:int			
-7C85D8093FA80FD4	3C0DA40	ENTITY	IS_ENTITY_AT_ENTITY	traced	BOOL	entity:Entity,otherEntity:Entity,size:Vector3,p5:BOOL,p6:BOOL,p7:int			
+FD16B8E7A1A7CBD9	3C0D9A0	ENTITY	IS_ENTITY_AT_COORD	traced	BOOL	entity:Entity,coords:Vector3,size:Vector3,p7:BOOL,p8:BOOL,inVehicleFilter:int			
+7C85D8093FA80FD4	3C0DA40	ENTITY	IS_ENTITY_AT_ENTITY	traced	BOOL	entity:Entity,otherEntity:Entity,size:Vector3,p5:BOOL,p6:BOOL,inVehicleFilter:int			
 B24B442EEC7E6F09	3C0D820	ENTITY	IS_ENTITY_A_MISSION_ENTITY	traced	BOOL	entity:Entity			
 D225B15A307E896E	3C0D880	ENTITY	IS_ENTITY_A_PED	traced	BOOL	entity:Entity			
 A03313B33C26950B	3C0D8E0	ENTITY	IS_ENTITY_A_VEHICLE	traced	BOOL	entity:Entity			
 18AFB44582A4E077	3C0DDB0	ENTITY	IS_ENTITY_DEAD	traced	BOOL	entity:Entity			
 B68DFF497791C813	3C0DED0	ENTITY	IS_ENTITY_IN_AIR	traced	BOOL	entity:Entity			
-F5E9E6C1F3D9CB3B	3C0DF30	ENTITY	IS_ENTITY_IN_AREA	traced	BOOL	entity:Entity,corner1:Vector3,corner2:Vector3,p7:BOOL,p8:BOOL,p9:int			
+F5E9E6C1F3D9CB3B	3C0DF30	ENTITY	IS_ENTITY_IN_AREA	traced	BOOL	entity:Entity,corner1:Vector3,corner2:Vector3,p7:BOOL,p8:BOOL,inVehicleFilter:int			
 53BB98DC221A3EDA	3C0E0A0	ENTITY	IS_ENTITY_IN_WATER	traced	BOOL	entity:Entity			
 7B9BA9DBEBFE7717	3C0E260	ENTITY	IS_ENTITY_OCCLUDED	traced	BOOL	entity:Entity			
 272487E09EC3EA2A	3C0E320	ENTITY	IS_ENTITY_ON_SCREEN	traced	BOOL	entity:Entity			
@@ -849,7 +849,7 @@ B55A9FF9567B7181	3C05920	ENTITY	_ARE_ALL_TASKS_OF_COMPOUND_COMPLETE	traced	BOOL	
 D80E589A54AFD484	3C05980	ENTITY	_ARE_ALL_TASKS_OF_COMPOUND_CONFIRMED	traced	BOOL	compound:int			
 1AD580815ED69C46	3C059E0	ENTITY	_ARE_TASKS_OF_COMPOUND_ACTIVE	traced	BOOL	compound:Hash			
 9260B80BE1CB2C3A	3C05AC0	ENTITY	_ATTACH_BINK_MOVIE_TO_ENTITY	traced	void	binkMovie:int,entity:Entity			
-48A2E72C85A0662A	3C05A40	ENTITY	_ATTACH_BINK_MOVIE_TO_ENTITY_RENDER_TARGET	traced	void	binkMovie:int,entity:Entity,i2:int			
+48A2E72C85A0662A	3C05A40	ENTITY	_ATTACH_BINK_MOVIE_TO_ENTITY_RENDER_TARGET	traced	void	binkMovie:int,entity:Entity,renderTarget:Hash			
 33CEBBB25F6FBF3B	3C05D10	ENTITY	_BLOCK_CARRIABLE_ATTACH_POINT	traced	void	entity:Entity,attachPoint:Hash			
 6B50ABCAE5A23505	4BC6DC0	ENTITY	_BLOCK_ENTITY_INTERACTION	traced	void	entity:Entity,toggle:BOOL			
 0BB4E5BDAF5B995F	3C05DD0	ENTITY	_BLOCK_ENTITY_INTERACTIONS	traced	void	toggle:BOOL			
@@ -899,7 +899,7 @@ D13F5B71C9A1B7B0	3C09D80	ENTITY	_GET_ENTITY_DAMAGE_FROM_ENTITY	traced	float	enti
 7704EFEB6CA5CF55	3C0A6D0	ENTITY	_GET_ENTITY_FORWARD_VECTOR_YX	traced	Vector3	entity:Entity	_GET_ENTITY_RIGHT_VECTOR		
 32B9C4778D77BFAA	3C0A0B0	ENTITY	_GET_ENTITY_INTERACTING_ENTITY	traced	Entity	entity:Entity			
 BA0B3E22173F9FD0	3C0A120	ENTITY	_GET_ENTITY_INTERACTION_ACTIVE	traced	BOOL	entity:Entity,slot:int			
-84E5854E21FEB0E7	3C0A180	ENTITY	_GET_ENTITY_INTERACTION_ENABLED	traced	BOOL	entity:Entity,i1:int			
+84E5854E21FEB0E7	3C0A180	ENTITY	_GET_ENTITY_INTERACTION_ENABLED	traced	BOOL	entity:Entity,slot:int			
 06E02A93249AE9DD	3C0A1E0	ENTITY	_GET_ENTITY_ITEM_HAS_FLAGS	vise:proposed	BOOL	entity:Entity,flags:Hash64			
 2DAD857725B788D7	3C0A250	ENTITY	_GET_ENTITY_LABEL_HASH	traced	int	entity:Entity			
 5BEB396E809C3855	3C0A2B0	ENTITY	_GET_ENTITY_LOCAL_BOUNDING_BOX	traced	void	entity:Entity,outMin:Vector3*,outMax:Vector3*			
@@ -970,9 +970,9 @@ E77C20FCE7C8AA9F	3C0D7D0	ENTITY	_IS_CURRENT_GAME_MODE_USING_AVATAR	traced	BOOL
 B2170824FAB89C21	4BF4340	ENTITY	_IS_ENTITY_DESTROYED	traced	BOOL	entity:Entity			
 A848BFF0F7C2B682	3C0DE10	ENTITY	_IS_ENTITY_FROZEN	traced	BOOL	entity:Entity			
 FD17A8A9721BE166	3C0DE70	ENTITY	_IS_ENTITY_FULLY_LOOTED	traced	BOOL	entity:Entity			
-AEB48D53CC973E22	3C0E100	ENTITY	_IS_ENTITY_INSIDE_SCRIPT_AREA	traced	BOOL	entity:Entity,area:int,i2:int			
-935E617EC43B0E02	3C0E170	ENTITY	_IS_ENTITY_INSIDE_VOLUME	traced	BOOL	entity:Entity,volume:int,i2:int			
-07A22330A969A4B0	3C0DFD0	ENTITY	_IS_ENTITY_IN_BOUNDS_OF_SCRIPT_AREA	traced	BOOL	entity:Entity,area:int,i2:int			
+AEB48D53CC973E22	3C0E100	ENTITY	_IS_ENTITY_INSIDE_SCRIPT_AREA	traced	BOOL	entity:Entity,area:int,inVehicleFilter:int			
+935E617EC43B0E02	3C0E170	ENTITY	_IS_ENTITY_INSIDE_VOLUME	traced	BOOL	entity:Entity,volume:int,inVehicleFilter:int			
+07A22330A969A4B0	3C0DFD0	ENTITY	_IS_ENTITY_IN_BOUNDS_OF_SCRIPT_AREA	traced	BOOL	entity:Entity,area:int,inVehicleFilter:int			
 DEE7A3A2EA5A5AD9	44C0250	ENTITY	_IS_ENTITY_IN_ITEM_INTERACTION	traced	BOOL	entity:Entity			
 B7CABC5805CB43F8	3C0E040	ENTITY	_IS_ENTITY_IN_WATER_PHYSICALLY	traced	BOOL	entity:Entity			
 00536222C13D725E	3C0E1E0	ENTITY	_IS_ENTITY_LAST_DAMAGED_BY_ENTITY	traced	BOOL	entity:Entity,otherEntity:Entity,b2:BOOL,b3:BOOL			
@@ -1053,18 +1053,18 @@ A91FFB6553372997	3C13CD0	ENTITY	_SET_ENTITY_INTERACTION_BLIP	traced	void	entity:
 DA24B7485219A805	3C13D30	ENTITY	_SET_ENTITY_INTERACTION_CONTEXT	traced	void	entity:Entity,context:int			
 4D5D5F12195FFEEE	3C13D90	ENTITY	_SET_ENTITY_INTERACTION_DETACH_MODE	traced	void	entity:Entity,mode:int			
 7B6D151AC33AA2EA	3C13DF0	ENTITY	_SET_ENTITY_INTERACTION_ENABLED	traced	void	entity:Entity,slot:int,toggle:BOOL,b3:BOOL			
-8414D42F14B206A7	3C13E60	ENTITY	_SET_ENTITY_INTERACTION_END_ANIM	traced	void	entity:Entity,i1:int,animation:Hash	_SET_ENTITY_INTERACTION_ANIM		
-BEA341AD3E2DBFFF	3C13EC0	ENTITY	_SET_ENTITY_INTERACTION_ENFORCED	traced	void	entity:Entity,i1:int,toggle:BOOL			
+8414D42F14B206A7	3C13E60	ENTITY	_SET_ENTITY_INTERACTION_END_ANIM	traced	void	entity:Entity,slot:int,animation:Hash	_SET_ENTITY_INTERACTION_ANIM		
+BEA341AD3E2DBFFF	3C13EC0	ENTITY	_SET_ENTITY_INTERACTION_ENFORCED	traced	void	entity:Entity,slot:int,toggle:BOOL			
 6FE4EF4D0BD57244	3C13F20	ENTITY	_SET_ENTITY_INTERACTION_ENTITY	traced	void	entity:Entity,interactionEntity:Entity			
 D2E2C85DC0E3A3EA	3C13F90	ENTITY	_SET_ENTITY_INTERACTION_FLAGS	traced	void	entity:Entity,flags:Hash64,toggle:BOOL			
 F3E7324A20472DA9	3C13FF0	ENTITY	_SET_ENTITY_INTERACTION_LOCKON_MODE	traced	void	entity:Entity,mode:int			
-47D1C2D7C2382381	3C14070	ENTITY	_SET_ENTITY_INTERACTION_MODE	traced	void	entity:Entity,i1:int,i2:int			
-B814DD7D7D67D47D	3C140D0	ENTITY	_SET_ENTITY_INTERACTION_PROMPT	traced	void	entity:Entity,i1:int,prompt:Hash			
-DCBB5EDFAD546A91	3C14130	ENTITY	_SET_ENTITY_INTERACTION_REQUIREMENT	traced	void	entity:Entity,i1:int,i2:int			
+47D1C2D7C2382381	3C14070	ENTITY	_SET_ENTITY_INTERACTION_MODE	traced	void	entity:Entity,slot:int,mode:int			
+B814DD7D7D67D47D	3C140D0	ENTITY	_SET_ENTITY_INTERACTION_PROMPT	traced	void	entity:Entity,slot:int,prompt:Hash			
+DCBB5EDFAD546A91	3C14130	ENTITY	_SET_ENTITY_INTERACTION_REQUIREMENT	traced	void	entity:Entity,slot:int,requirement:int			
 204CB3441F2E2F57	3C14190	ENTITY	_SET_ENTITY_INTERACTION_STATE	traced	void	entity:Entity,state:int			
 945ACBE05BE60650	3C141F0	ENTITY	_SET_ENTITY_INTERACTION_STYLE	traced	void	entity:Entity,style:Hash			
-4773360D08FBE3F7	3C14250	ENTITY	_SET_ENTITY_INTERACTION_TRIGGER_DISTANCE	traced	void	entity:Entity,i1:int,distance:float			
-C04F27725C76C9D0	3C142B0	ENTITY	_SET_ENTITY_INTERACTION_TYPE	traced	void	entity:Entity,i1:int,type:Hash			
+4773360D08FBE3F7	3C14250	ENTITY	_SET_ENTITY_INTERACTION_TRIGGER_DISTANCE	traced	void	entity:Entity,slot:int,distance:float			
+C04F27725C76C9D0	3C142B0	ENTITY	_SET_ENTITY_INTERACTION_TYPE	traced	void	entity:Entity,slot:int,type:Hash			
 F96D675C5F6AC723	3C14310	ENTITY	_SET_ENTITY_INTERACTION_VARIANT	vise:proposed	void	entity:Entity,variant:Hash,b2:BOOL			
 676986FEB9A66C53	3C143D0	ENTITY	_SET_ENTITY_IS_FOCUS_TARGET	traced	void	entity:Entity,toggle:BOOL			
 EE259D14CBC7301B	3C14490	ENTITY	_SET_ENTITY_KINEMATIC_TARGET	traced	void	entity:Entity,coords:Vector3,f2:float,f3:float,f4:float,f5:float,f6:float			
@@ -1406,7 +1406,7 @@ FBD63755D7BFF6D3	3C17230	GRAPHICS	_STATUS_OF_LOAD_ALL_GALLERY_PHOTOS	traced	Hash
 EC0416C84F509BFF	44688B0	GRAPHICS	_TAKE_SCREENSHOT_ASYNC	traced	void				
 093061ED44F74207	44688F0	GRAPHICS	_TAKE_SCREENSHOT_CLEAR_CALLBACK	traced	void				
 AEF262DAD70A4BA1	3C178A0	GRAPHICS	_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD	traced	int	effectName:Hash,coords:Vector3,rotation:Vector3,scale:float,xAxis:BOOL,yAxis:BOOL,zAxis:BOOL,unused9:BOOL,i8:int			
-B385BE27CFC70B7A	3C17E40	GRAPHICS	_UPDATE_BINK_MOVIE_ON_ENTITY	traced	BOOL	entity:Entity,i1:int,i2:int			
+B385BE27CFC70B7A	3C17E40	GRAPHICS	_UPDATE_BINK_MOVIE_ON_ENTITY	traced	BOOL	entity:Entity,renderTargetIndex:int,binkMovie:int			
 E309B60C1D5C5EFE	3C17ED0	GRAPHICS	_UPDATE_BINK_MOVIE_ON_MAP_ENTITY	traced	BOOL	pinId:int,renderTargetIndex:int,binkMovie:int			
 8355B9036B837360	3C17F30	GRAPHICS	_UPDATE_BINK_MOVIE_ON_MODEL	vise:proposed	BOOL	model:Hash64,renderTargetIndex:int,binkMovie:int			
 8322B5196D98C143	3C17F90	GRAPHICS	_UPDATE_RENDER_TARGET_ON_ENTITY	traced	int	entity:Entity,renderTargetIndex:int,i2:int			
@@ -1541,7 +1541,7 @@ BCE56FD471D1867C	4BF96A0	HUD	_SET_UI_STATE	traced	void	state:int
 B4FE99E6417FB9C0	44C3F90	HUD	_SET_VERTICAL_INDICATOR_ON_BLIP	traced	BOOL	blip:Blip,toggle:BOOL			
 EA9D86AA43C6E811	44C3FF0	HUD	_SET_WALK_AND_TALK_STYLE	traced	void	ped:Ped,style:int			
 77105413AE30A73F	4BF9750	HUD	_SET_WORLD_OBJECTIVE_MARKER	traced	void	i0:int,i1:int,i2:int,coords:Vector3			
-8D57FCA15522B1C4	44CE2F0	HUD	_SHOW_DIALOG_WITH_OPTIONS	traced	Any	i0:int,i1:int,any2:Any*,i3:int			
+8D57FCA15522B1C4	44CE2F0	HUD	_SHOW_DIALOG_WITH_OPTIONS	traced	Any	i0:int,i1:int,any2:Any*,i3:Hash			
 E20766938C210BCF	44CCC50	HUD	_SHOW_DIRECTIONAL_INDICATOR	traced	void	i0:int,i1:int,i2:int			
 B8FF9C2BD602D457	44C4090	HUD	_SIGNAL_STAMINA_HUD_METER	traced	void				
 D462AAF772414BFB	44BD000	HUD	_STOP_ALL_HUD_MESSAGES_OF_TYPE	traced	void	type:int			
@@ -1888,7 +1888,7 @@ B26AD661DC03CFB8	3E88410	LAW	_GET_WANTED_LAW_INCIDENT_OWNER_THREAD	traced	int	in
 0AD17D3FEACC4526	3E88470	LAW	_GET_WANTED_LAW_INCIDENT_POSITION	traced	Vector3	incidentId:int,anyIncidentState:BOOL			
 7889750644D82A6E	3E884E0	LAW	_GET_WANTED_LAW_INCIDENT_RADIUS_FLAG	traced	BOOL	incidentId:int,anyIncidentState:BOOL			
 E387A5FDBE0D5C96	445F740	LAW	_GIVE_FACTION_NOTORIETY	traced	void	faction:int,i1:int			
-15FA506FF1BA23FF	3C1B020	LAW	_HAS_ENTITY_CRIMES_FOR_FACTION_TYPE	traced	BOOL	entity:Entity,factionType:int,filterPed:Entity,b3:BOOL			
+15FA506FF1BA23FF	3C1B020	LAW	_HAS_ENTITY_CRIMES_FOR_FACTION_TYPE	traced	BOOL	entity:Entity,factionType:int,filterPed:Entity,withinCrimeArea:BOOL			
 67F550CEA2069617	3E88EC0	LAW	_HAS_LAW_LOST_TRACK_OF_PED	traced	BOOL	ped:Ped			
 F0A0B942B6F71A39	3E88F40	LAW	_HAS_LAW_WANTED_INCIDENT_FOR_PED	traced	BOOL	ped:Ped,faction:int			
 A63AF79C781BB541	3E88FC0	LAW	_HAS_LAW_WANTED_INCIDENT_LOCATION	traced	BOOL	incidentId:int,locationId:int			
@@ -2070,7 +2070,7 @@ EB259A73699446F5	3C18770	MISC	_ADD_MAP_STATE_REQUEST	traced	void	i0:int,i1:int,e
 1790CCB4DF2EC0CF	3C05280	MISC	_ADJUST_COMPOUND_SNAPSHOT_FLAGS	traced	void	compound:Hash,i1:int,i2:int			
 616CFD8D8EC964A1	44BCAD0	MISC	_ADJUST_COORD_TO_GROUND	traced	BOOL	coords:Any*			
 A87140F904F2F433	44BCB30	MISC	_ANNOUNCE_ACTIVITY_END	traced	void	b0:BOOL,i1:int,i2:int			
-652BC3636B839F7A	44BCB90	MISC	_ANNOUNCE_ACTIVITY_START	traced	void	b0:BOOL,i1:int,i2:int			
+652BC3636B839F7A	44BCB90	MISC	_ANNOUNCE_ACTIVITY_START	traced	void	b0:BOOL,i1:int,i2:Hash			
 D83ECC83805F6A82	3C18850	MISC	_APPLY_PRESET_TO_SCRIPT_AREA	traced	BOOL	scriptArea:int,preset:Hash			
 4A67294CC5D220DF	3C18930	MISC	_ATTACH_SCRIPT_AREA_TO_ENTITY	traced	BOOL	scriptArea:int,entity:Entity,offset:Vector3,b3:BOOL,b4:BOOL,i5:int			
 12E3B40F13CFCC30	3C188B0	MISC	_ATTACH_SCRIPT_AREA_TO_ENTITY_AT_CURRENT_POSITION	traced	BOOL	scriptArea:int,entity:Entity,b2:BOOL,b3:BOOL,i4:int			
@@ -2635,7 +2635,7 @@ F307B174AC56920D	44CAF70	MISC	_TELEMETRY_SET_SCRIPT_FLAGS	traced	void	flags:int
 4A08B8D89855593D	44CAFC0	MISC	_TELEMETRY_SHOP_ENTRY	traced	void	i0:int,entity:Entity			
 D7E9B1D714DD08B9	44CB020	MISC	_TELEMETRY_SHOP_EXIT	traced	void				
 C6FD3C19A4EC27C8	44CB060	MISC	_TELEMETRY_SHOP_ITEM_EQUIPPED	traced	void	entity:Entity			
-7880016D630AF556	44CB0C0	MISC	_TELEMETRY_SHOP_TV_TOGGLED	traced	void	entity:Entity,i1:int			
+7880016D630AF556	44CB0C0	MISC	_TELEMETRY_SHOP_TV_TOGGLED	traced	void	entity:Entity,i1:Hash			
 EF80ED90D5803629	44CB120	MISC	_TELEMETRY_SHOP_WARDROBE_CHANGE	traced	void	entity:Entity			
 2976017DD7C00020	44CB180	MISC	_TELEMETRY_TRACKED_ACTIVITY_SET_CHECKPOINT	traced	void	entity:Entity,i1:int			
 807374B2B1D90EDE	44CB1E0	MISC	_TELEMETRY_TRACKED_ACTIVITY_STOP	traced	void	entity:Entity			
@@ -4958,16 +4958,16 @@ EEDDBDF1A91D70A6	44663D0	SCRIPT	_TAG_GET_ACTOR_DATA	traced	BOOL	scope:Hash,nameH
 DC541B712B2C9D03	4466360	SCRIPT	_TAG_GET_ALL_OF_TYPE_WITH_FILTER	traced	Any	hash0:Hash,includeTags:Any*,includeTagCount:int,excludeTags:Any*,excludeTagCount:int			
 52E4BD2C3639D638	4466490	SCRIPT	_TAG_GET_ANY_ENTITY_DATA	traced	BOOL	scope:int,nameHash:Hash,outData:Any*			
 61DE3301D84733A6	44664F0	SCRIPT	_TAG_GET_ANY_IN_LIST_WITH_FILTER	traced	int	scope:Hash,nameHash:Hash,includeTags:Any*,includeTagCount:int,excludeTags:Any*,excludeTagCount:int			
-BCC17A4FCD6A1581	44665C0	SCRIPT	_TAG_GET_COUNT_OF_PEDS_IN_LIST	traced	int	scope:Hash,nameHash:int,b2:BOOL			
-C7B5F53167C01BB2	4466620	SCRIPT	_TAG_GET_EACH_PED_IN_LIST_ALIVE	traced	BOOL	scope:Hash,nameHash:int,b2:BOOL			
+BCC17A4FCD6A1581	44665C0	SCRIPT	_TAG_GET_COUNT_OF_PEDS_IN_LIST	traced	int	scope:Hash,nameHash:int,excludeIncapacitated:BOOL			
+C7B5F53167C01BB2	4466620	SCRIPT	_TAG_GET_EACH_PED_IN_LIST_ALIVE	traced	BOOL	scope:Hash,nameHash:int,excludeIncapacitated:BOOL			
 3BDA92CAF145DB56	4466680	SCRIPT	_TAG_GET_ENTRIES_COUNT_OF_LIST_IN_SCOPE	traced	int	scope:Hash,nameHash:Hash			
 7A7272897F7E8A4B	4466740	SCRIPT	_TAG_GET_ENTRIES_OF_LIST_IN_SCOPE	traced	Entity	scope:Hash,nameHash:Hash			
 31CF9DDB420738AB	44666E0	SCRIPT	_TAG_GET_ENTRIES_OF_LIST_IN_SCOPE_WITH_LABEL	traced	Any	scope:int,nameHash:int,label:Hash			
 E9E2F6F6EAE70607	4466820	SCRIPT	_TAG_GET_HASHES_OF_LIST_IN_SCOPE	traced	Any	scope:Hash,nameHash:Hash			
 E24247AF5B247C26	44667B0	SCRIPT	_TAG_GET_HASHES_OF_LIST_IN_SCOPE_WITH_FILTER	traced	Any	scope:Hash,nameHash:int,includeTags:Any*,includeTagCount:int,excludeTags:Any*,excludeTagCount:int			
 0556C8FC52328DC2	4466880	SCRIPT	_TAG_GET_HOLDING_LIST	vise:proposed	int	i0:Hash			
-0EECA5B3CCE76195	44668E0	SCRIPT	_TAG_GET_HURT_OR_DEAD_PED_COUNT_IN_LIST	traced	int	scope:Hash,nameHash:int,b2:BOOL			
-6E372E2F4153D4BB	4466940	SCRIPT	_TAG_GET_IF_ANY_PED_IN_LIST_ALIVE	traced	BOOL	scope:Hash,nameHash:int,b2:BOOL			
+0EECA5B3CCE76195	44668E0	SCRIPT	_TAG_GET_HURT_OR_DEAD_PED_COUNT_IN_LIST	traced	int	scope:Hash,nameHash:int,excludeIncapacitated:BOOL			
+6E372E2F4153D4BB	4466940	SCRIPT	_TAG_GET_IF_ANY_PED_IN_LIST_ALIVE	traced	BOOL	scope:Hash,nameHash:int,excludeIncapacitated:BOOL			
 101DC030D715D333	44669A0	SCRIPT	_TAG_GET_INCAPACITATED_PED_COUNT_IN_LIST	traced	int	scope:Hash,nameHash:int			
 6F91CCCA2BDFBA5F	4466A00	SCRIPT	_TAG_GET_ITEM	traced	Entity	nameHash:Hash			
 38FC5EA0A8D3624D	4466AC0	SCRIPT	_TAG_GET_LIST_ENTRIES	traced	Entity	nameHash:Hash			
@@ -5017,7 +5017,7 @@ E5E82BF5CFC982B5	4467DA0	SCRIPT	_TAG_IS_IN_LABEL_IN_SCOPE	vise:proposed	BOOL	nam
 262848AD7AC0EF83	4467E60	SCRIPT	_TAG_IS_IN_LIST	traced	BOOL	entity:Entity,listHash:Hash			
 13EDF6655820CE6F	4467EC0	SCRIPT	_TAG_IS_READY	traced	BOOL	nameHash:Hash			
 ED2B2554E328B4B2	4467F20	SCRIPT	_TAG_IS_REGISTERED	traced	BOOL	tagHash:Hash			
-562C7EF61621054C	4467F80	SCRIPT	_TAG_IS_VALID	traced	BOOL	tagHash:Hash,nameHash:Hash,b2:BOOL			
+562C7EF61621054C	4467F80	SCRIPT	_TAG_IS_VALID	traced	BOOL	tagHash:Hash,nameHash:Hash,excludeIncapacitated:BOOL			
 F57E4F527589A7B8	4467FE0	SCRIPT	_TAG_REGISTER_ITEM	traced	BOOL	tagHash:Hash,entity:Entity			
 BFF72BC0132D011F	4468100	SCRIPT	_TAG_REGISTER_SCENARIO_POINT	traced	BOOL	tagHash:Hash,entity:Entity			
 B9CEA79AAB8FE916	44681C0	SCRIPT	_TAG_REGISTER_WEAPON_PICKUP	traced	BOOL	tagHash:Hash,entity:Entity			
@@ -5396,10 +5396,10 @@ BCAEED0E7626033D	44C4720	TASK	TASK_CLIMB	traced	void	ped:Ped,usePlayerLaunchForc
 D7A5C7EB49367806	44C4690	TASK	TASK_CLIMB_LADDER	traced	void	ped:Ped,p1:float,b2:BOOL,p2:BOOL,f4:float,p3:BOOL,coords:Vector3			
 30660C9711C55BEB	44C4780	TASK	TASK_COMBAT_ANIMAL_CHARGE_PED	traced	void	ped:Ped,targetPed:Ped,unused4:int,unused5:BOOL			
 8499F169069F0C2A	44C4800	TASK	TASK_COMBAT_ANIMAL_WARN	traced	void	ped:Ped,targetPed:Ped,p2:int			
-5D642A687E7D4A9E	44C4890	TASK	TASK_COMBAT_HATED_TARGETS	traced	void	ped:Ped,coords:Vector3,f2:float,i3:int,i4:int,i5:int,i6:int,radius:float			
+5D642A687E7D4A9E	44C4890	TASK	TASK_COMBAT_HATED_TARGETS	traced	void	ped:Ped,coords:Vector3,f2:float,durationMs:int,i4:int,i5:int,i6:int,radius:float			
 A7C52ECA04D493C8	44C4930	TASK	TASK_COMBAT_HATED_TARGETS_NO_LOS_TEST	vise:named	void	entity:Entity,unused2:float			
 F8453B7B0E991B7B	44C4990	TASK	TASK_COMBAT_PED	traced	void	ped:Ped,targetPed:Ped,hash2:Hash,i3:int,combatFlags:int,threatResponseFlags:int			
-6445CE99F491AAEC	4BF9DB0	TASK	TASK_COMBAT_PED_AT_COORDS	vise:named	void	entity:Entity,entity2:Entity,f2:float,f3:float,f4:float			
+6445CE99F491AAEC	4BF9DB0	TASK	TASK_COMBAT_PED_AT_COORDS	vise:named	void	entity:Entity,entity2:Entity,f2:float,extentX:float,extentY:float			
 20A33A96C5D5DF8E	44C4A10	TASK	TASK_CONFRONT	traced	BOOL	targetPed:Ped,p2:Any*			
 716F71EAC14E0161	44C4A80	TASK	TASK_COWER	traced	void	ped:Ped,duration:int,pedToCowerFrom:Ped,emotionalPreset:Hash			
 D88C5E8ED0750F17	4BF9E30	TASK	TASK_DRIVE_BY	traced	void	driverPed:Ped,targetPed:Ped,targetVehicle:Vehicle,target:Vector3,distanceToShoot:float,pedAccuracy:int,pushUnderneathDrivingTaskIfDriving:BOOL,firingPattern:Hash			
@@ -5448,7 +5448,7 @@ FB1F984EF51BF79E	44C6EF0	TASK	TASK_JUMP	traced	void	ped:Ped,unused:BOOL
 F5B6A5D706FBD80F	44C7010	TASK	TASK_KNOCKED_OUT	traced	void	ped:Ped,duration:int,permanently:BOOL			
 CC398F7355E68EE2	44C7070	TASK	TASK_LEAD_AND_CONVERSE	cross-title-identity	void	entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,b18:BOOL,f19:float,f20:float,angle:float,f22:float,f23:float			
 C090DDB8AFB2AB20	44C7440	TASK	TASK_LEAVE_ANY_VEHICLE	traced	void	ped:Ped,delayTime:int,flags:int			
-5B6F41FD2C24319E	44C74A0	TASK	TASK_LEAVE_VEHICLE	traced	void	ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,any4:Any,delayTime:int			
+5B6F41FD2C24319E	44C74A0	TASK	TASK_LEAVE_VEHICLE	traced	void	ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,floatAndValue:Hash64,delayTime:int			
 794E332BFAC1C285	44C7530	TASK	TASK_LOOK_AT_ENTITY	traced	void	entity:Entity,unused2:int,unused3:int,i3:int,b4:BOOL,i5:int,unused7:int			
 4C72E4F5B7D3662F	44C7610	TASK	TASK_MELEE	traced	int	p6:Any*			
 5B775F9D69A86E56	4BFA0F0	TASK	TASK_OPEN_VEHICLE_DOOR	traced	void	ped:Ped,vehicle:Vehicle,timeOut:int,seat:int,speed:float			
@@ -5460,7 +5460,7 @@ C090DDB8AFB2AB20	44C7440	TASK	TASK_LEAVE_ANY_VEHICLE	traced	void	ped:Ped,delayTi
 1379A0B8ED06694C	44C78B0	TASK	TASK_PLACE_CARRIED_ENTITY_ON_MOUNT	vise:named	void	entity:Entity,mount:Entity,i2:int,moveBlendRatio:float			
 AB17C477DC8FC32E	44C7920	TASK	TASK_PLANE_MISSION	traced	void	pilot:Ped,aircraft:Vehicle,targetVehicle:Vehicle,targetPed:Ped,destination:Vector3,missionFlag:int,targetHeading:float,maxZ:float,minZ:float,precise:int,vec10:Vector3,vec11:Vector3			
 BF6EE7295731A94A	44C7A40	TASK	TASK_PLANE_TAXI	inferred-medium	void	pilot:Ped,aircraft:Vehicle,vec2:Vector3,coords:Vector3,targetReached:float	_TASK_PLANE_TAKE_OFF		
-77F8B2C300962D33	44C7AD0	TASK	TASK_PLANT_BOMB	inferred-medium	void	ped:Ped,coords:Vector3,i2:int	_TASK_PLAY_EVASIVE_ANIM_FROM_COORD		
+77F8B2C300962D33	44C7AD0	TASK	TASK_PLANT_BOMB	inferred-medium	void	ped:Ped,coords:Vector3,flags:int	_TASK_PLAY_EVASIVE_ANIM_FROM_COORD		
 A3F46D34A1C2DB17	4BFA1E0	TASK	TASK_POLICE	inferred-medium	BOOL	ped:Ped,unused2:BOOL			
 941E0131BE8DC6C1	44C7CF0	TASK	TASK_PUT_PED_DIRECTLY_INTO_COVER	traced	void	ped:Ped,coords:Vector3,timeout:int,p5:BOOL,unused6:float,unused7:BOOL,unused8:BOOL,coverpoint:ScrHandle,unused10:BOOL,p11:BOOL,unused12:BOOL			
 776285A45FA0C0DF	44C7D80	TASK	TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE	traced	void	p6:Any*			
@@ -5491,7 +5491,7 @@ B4957DE3332519CD	44C8B70	TASK	TASK_USE_SCENARIO_POINT	traced	void	ped:Ped,scenar
 07BB43F0BB83E161	44CBF90	TASK	TASK_VEHICLE_AIM_AT_COORD	traced	void	ped:Ped,coords:Vector3			
 D4F74F681BE77AA6	44CC000	TASK	TASK_VEHICLE_AIM_AT_PED	traced	void	ped:Ped,target:Ped			
 FC9C4CACC3F7571C	44C8F40	TASK	TASK_VEHICLE_CHASE	traced	void	driver:Ped,targetEnt:Entity,behaviorFlags:int			
-69A0F5D6F7600D04	44C9390	TASK	TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT	guide-order-conflict	void	driver:Ped,vehicle:Vehicle,coords:Vector3,p5:float,p6:float,flag:Hash,b6:BOOL			
+69A0F5D6F7600D04	44C9390	TASK	TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT	guide-order-conflict	void	driver:Ped,vehicle:Vehicle,coords:Vector3,speed:float,p6:float,flag:Hash,b6:BOOL			
 9A6288581D5D55D0	44C9120	TASK	TASK_VEHICLE_DRIVE_TO_COORD	traced	void	ped:Ped,vehicle:Vehicle,coords:Vector3,speed:float,drivingStyle:int,vehicleModel:Hash,drivingMode:int,stopRange:float,straightLineDist:float			
 EBCABA7C80DBE5F2	44C9250	TASK	TASK_VEHICLE_DRIVE_TO_DESTINATION	traced	void	driver:Ped,vehicle:Vehicle,coords:Vector3,speed:float,drivingFlags:Hash,p7:int,stoppingRange1:float,stoppingRange2:float,b8:BOOL,p10:BOOL			
 62CC82FFB7FEBD6A	44C9430	TASK	TASK_VEHICLE_DRIVE_WANDER	traced	void	ped:Ped,vehicle:Vehicle,speed:float,drivingStyle:Hash,b4:BOOL			
@@ -5788,14 +5788,14 @@ D3102DEA56E81C60	44C8680	TASK	_TASK_START_SCENARIO_IN_PLACE_2	traced	void	ped:Pe
 71D00491649F6893	44C8C90	TASK	_TASK_USE_SCHEDULE	traced	void	ped:Ped,schedule:int,b2:BOOL			
 7BB997E1B75ED3F8	44C8C30	TASK	_TASK_USE_SCHEDULE_SET	traced	void	ped:Ped,scheduleSet:int			
 143AE814E2EDA7EB	44C8D50	TASK	_TASK_VEHICLE_ADD_NEXT_DESTINATION	traced	void	vehicle:Vehicle,coords:Vector3			
-49303FCBD8C84B2C	44C8DC0	TASK	_TASK_VEHICLE_AUTOPILOT_MISSION_COORS_TARGET	traced	void	entity:Entity,coords:Vector3,f2:float,i3:int,i4:int,f5:float			
-A295A3E7493C5D63	44C8E40	TASK	_TASK_VEHICLE_AUTOPILOT_MISSION_PED_TARGET	traced	void	entity:Entity,targetPed:Entity,f2:float,i3:int,i4:int,f5:float			
-B79C24D385DE0363	44C8EC0	TASK	_TASK_VEHICLE_AUTOPILOT_TO_COORD	traced	void	vehicle:Vehicle,mode:int,coords:Vector3,f3:float,drivingStyle:Hash			
+49303FCBD8C84B2C	44C8DC0	TASK	_TASK_VEHICLE_AUTOPILOT_MISSION_COORS_TARGET	traced	void	entity:Entity,coords:Vector3,speed:float,drivingStyle:Hash,i4:int,f5:float			
+A295A3E7493C5D63	44C8E40	TASK	_TASK_VEHICLE_AUTOPILOT_MISSION_PED_TARGET	traced	void	entity:Entity,targetPed:Entity,speed:float,drivingStyle:Hash,i4:int,f5:float			
+B79C24D385DE0363	44C8EC0	TASK	_TASK_VEHICLE_AUTOPILOT_TO_COORD	traced	void	vehicle:Vehicle,mode:int,coords:Vector3,speed:float,drivingStyle:Hash			
 CA3844AB49934A59	44C8FB0	TASK	_TASK_VEHICLE_CRUISE	traced	BOOL	vehicle:Vehicle,i1:int,speed:float,i3:int			
 36B0DA5231CFE40B	44C9020	TASK	_TASK_VEHICLE_DOOR_INTERACT	vise:proposed	BOOL	entity:Entity,any1:Any,doorId:int,b3:BOOL			
 04EFA25D0FEF70FE	44C9090	TASK	_TASK_VEHICLE_DRIVE_TO_COORD_2	traced	void	ped:Ped,coords:Vector3,speed:float,drivingStyle:int,drivingMode:int,stopRange:float,straightLineDist:float			
 2C331D45C6EF8C46	44C91C0	TASK	_TASK_VEHICLE_DRIVE_TO_DESTINATION_2	traced	void	vehicle:Vehicle,coords:Vector3,speed:float,drivingFlags:Hash,p6:int,stoppingRange1:float,stoppingRange2:float			
-E17418369ADB5767	44C9310	TASK	_TASK_VEHICLE_DRIVE_TO_POINT_2	traced	void	vehicle:Vehicle,coords:Vector3,p4:float,p5:float,p6:Hash			
+E17418369ADB5767	44C9310	TASK	_TASK_VEHICLE_DRIVE_TO_POINT_2	traced	void	vehicle:Vehicle,coords:Vector3,speed:float,p5:float,drivingStyle:Hash			
 F0472BBAAAD07D6D	44C94B0	TASK	_TASK_VEHICLE_ENTRY_INTERACT	vise:proposed	BOOL	entity:Entity,any1:Any,i2:int,b3:BOOL			
 1DDE51CFFBE2E856	4A95C70	TASK	_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_2	traced	void	entity:Entity,i1:int,i2:int,i3:int,i4:int,i5:int,f6:float,b7:BOOL,f8:float,b9:BOOL,i10:int,f11:float,f12:float,entity2:Entity,unused16:Any*,f15:float,f16:float,b17:BOOL,f18:float,f19:float,i20:int	_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_NO_DRIVER		
 34E64E76400AF82E	4A95BE0	TASK	_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_ADVANCED	vise:proposed	void	entity:Entity,entity2:Entity,fields00:Hash64,fields08:Hash64,fields10:Hash64,flags18:Hash64,fields20:Hash64,fields28:Hash64,fields30:Hash64,fields38:Hash64,fields40:Hash64,fields48:Hash64,fields50:Hash64,fields58:Hash64			
@@ -5811,9 +5811,9 @@ B3BF6B4F52778969	44C9960	TASK	_TASK_VEHICLE_IS_DRIVING_TO_DESTINATION	traced	BOO
 CAB5B4FC7CB24446	44C9E90	TASK	_TASK_VEHICLE_ROUTE_TO_COORD	traced	void	entity:Entity,entity2:Entity,coords:Vector3,i3:int,i4:int			
 C794B27456A4CCE0	44C9F10	TASK	_TASK_VEHICLE_SAIL_AROUND	traced	void	entity:Entity,entity2:Entity,speed:float,i3:int,f4:float,f5:float			
 B885A724498124A9	44C9F90	TASK	_TASK_VEHICLE_SAIL_TO_COORD	traced	void	entity:Entity,entity2:Entity,coords:Vector3,speed:float,i4:int,f5:float,i6:int			
-8BE4B2446849EF14	44CA030	TASK	_TASK_VEHICLE_SAIL_WANDER	traced	void	entity:Entity,entity2:Entity,speed:float,i3:int,entity3:Entity,entity5:Entity,b6:BOOL			
+8BE4B2446849EF14	44CA030	TASK	_TASK_VEHICLE_SAIL_WANDER	traced	void	entity:Entity,entity2:Entity,speed:float,drivingStyle:Hash,entity3:Entity,entity5:Entity,b6:BOOL			
 45F6FB2EF464C2C6	44CA0E0	TASK	_TASK_VEHICLE_SEARCH_AREA	traced	void	entity:Entity,entity2:Entity,speed:float,hash3:Hash,vec4:Vector3,vec5:Vector3,f6:float,f7:float,f8:float,f9:float,b10:BOOL			
-A7AB46F8C7289882	44CA1D0	TASK	_TASK_VEHICLE_SEARCH_SCRIPT_AREA	traced	void	entity:Entity,entity2:Entity,speed:float,i3:int,area:int,f5:float,f6:float,f7:float,f8:float,f9:float,b10:BOOL			
+A7AB46F8C7289882	44CA1D0	TASK	_TASK_VEHICLE_SEARCH_SCRIPT_AREA	traced	void	entity:Entity,entity2:Entity,speed:float,drivingStyle:Hash,area:int,f5:float,f6:float,f7:float,f8:float,f9:float,b10:BOOL			
 485347F7F7732E64	44CA2C0	TASK	_TASK_VEHICLE_STORAGE_INTERACTION	traced	BOOL	entity:Entity,any1:Any*	_TASK_VEHICLE_SYNC_INTERACTION		
 393BD1B3CEC6C703	44CA330	TASK	_TASK_VEHICLE_TEMP_ACTION_ADVANCED	traced	void	entity:Entity,entity2:Entity,action:int,time:int,b4:BOOL,b5:BOOL			
 54FFAD20089058F9	44CA3C0	TASK	_TASK_VEHICLE_TEMP_ACTION_FOR_VEHICLE	traced	void	entity:Entity,action:int,duration:int			
@@ -6711,7 +6711,7 @@ A30CCB4C6C838EE9	4A8BA90	WEAPON	IS_WEAPON_VALID	traced	BOOL	weaponHash:Hash
 29A34B68232D56CB	4A8E1C0	WEAPON	SET_AMMO_IN_CLIP	corroborated	BOOL	ped:Ped,weaponGuid:InventoryGuid*,ammo:int			weaponGuid=in10
 3D3C62558A3AA67C	4A8EB60	WEAPON	SET_CURRENT_PED_VEHICLE_WEAPON	traced	BOOL	ped:Ped,weaponHash:Hash			
 AB6883F352096D4D	4A8ECA0	WEAPON	SET_CURRENT_PED_WEAPON	traced	void	ped:Ped,weaponHash:Hash32,equipNow:BOOL,attachPoint:int,b4:BOOL,b5:BOOL,i6:int			
-C2A86DC7ED046A01	4A8EBE0	WEAPON	SET_CURRENT_PED_WEAPON_BY_GUID	traced	void	ped:Ped,weaponUid:Any*,p2:BOOL,i3:int,p3:BOOL,p4:BOOL,p5:int			
+C2A86DC7ED046A01	4A8EBE0	WEAPON	SET_CURRENT_PED_WEAPON_BY_GUID	traced	void	ped:Ped,weaponUid:Any*,equipNow:BOOL,attachPoint:int,p3:BOOL,p4:BOOL,p5:int			
 EE189281A02E1E0F	4A90910	WEAPON	SET_PED_AMMO_BY_TYPE	xbox-behaviour-reviewed	void	ped:Ped,ammoInventoryKey:Hash32,desiredCount:int,transactionReasonKey:Hash32			
 6DD4FCE4589628AC	4A90970	WEAPON	SET_PED_CHANCE_OF_FIRING_BLANKS	inferred-high	void	ped:Ped,xBias:float,yBias:float			
 0212658FF8DA5B33	4A90A10	WEAPON	SET_PED_CURRENT_WEAPON_VISIBLE	traced	void	ped:Ped,deselectWeapon:BOOL,p3:BOOL,p4:BOOL			
