@@ -573,8 +573,8 @@ romevi-natives: SAFETY: the caller's promise, passed on.
 romevi-natives: SAFETY: the caller's promise: the header is readable.
 romevi-natives: SAFETY: the cell is the address of the call's own 64-cell buffer.
 romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated copy.
-romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated copy.
 romevi-natives: SAFETY: the cell is the address of the call's own object, alive while `call` is.
+romevi-natives: SAFETY: the cell is the address of the call's own object, alive with the call.
 romevi-natives: SAFETY: the first `count` of the call's argument cells are written.
 romevi-natives: SAFETY: the first `used` bytes are the arena's.
 romevi-natives: SAFETY: the object's NUL, right after its header.
