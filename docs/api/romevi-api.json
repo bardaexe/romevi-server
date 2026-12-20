@@ -32188,7 +32188,7 @@
             "type": "Ped"
           },
           {
-            "name": "toggle",
+            "name": "state",
             "type": "int"
           }
         ],
@@ -46326,7 +46326,7 @@
         "hash": "0xCACA84DF879BF2D4",
         "params": [
           {
-            "name": "cam",
+            "name": "index",
             "type": "int"
           }
         ],
@@ -94924,8 +94924,8 @@
             "type": "int"
           },
           {
-            "name": "hash1",
-            "type": "Hash"
+            "name": "durationMs",
+            "type": "int"
           }
         ],
         "returns": "BOOL",
@@ -99491,64 +99491,56 @@
             "type": "Object"
           },
           {
-            "name": "any1",
+            "name": "pickupDefinitionKey",
+            "type": "Hash"
+          },
+          {
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any2",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "i20",
+            "type": "int"
+          },
+          {
+            "name": "unused28",
             "type": "Any"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "rotation",
+            "type": "Vector3"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "rotationOrderAndFlags44",
+            "type": "Hash64"
           },
           {
-            "name": "ref5",
-            "type": "Any*"
+            "name": "key48",
+            "type": "Hash64"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "value50AndFloat54",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "value58AndFlags5C",
+            "type": "Hash64"
           },
           {
-            "name": "any8",
-            "type": "Any"
+            "name": "flags60",
+            "type": "Hash64"
           },
           {
-            "name": "ref9",
-            "type": "Any*"
-          },
-          {
-            "name": "any10",
-            "type": "Any"
-          },
-          {
-            "name": "ref11",
-            "type": "Any*"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
-          },
-          {
-            "name": "any14",
+            "name": "unused68",
             "type": "Any"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -99747,72 +99739,64 @@
         "hash": "0x5E25DF8A99A4AFA9",
         "params": [
           {
-            "name": "any0",
+            "name": "pickupDefinitionKey",
+            "type": "Hash"
+          },
+          {
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any1",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "i20",
+            "type": "int"
+          },
+          {
+            "name": "unused28",
             "type": "Any"
           },
           {
-            "name": "any2",
+            "name": "rotation",
+            "type": "Vector3"
+          },
+          {
+            "name": "rotationOrderAndFlags44",
+            "type": "Hash64"
+          },
+          {
+            "name": "key48",
+            "type": "Hash64"
+          },
+          {
+            "name": "value50AndFloat54",
+            "type": "Hash64"
+          },
+          {
+            "name": "value58AndFlags5C",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags60",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused68",
             "type": "Any"
           },
           {
-            "name": "any3",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "ref4",
-            "type": "Any*"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
-          },
-          {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "ref8",
-            "type": "Any*"
-          },
-          {
-            "name": "any9",
-            "type": "Any"
-          },
-          {
-            "name": "ref10",
-            "type": "Any*"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
-          },
-          {
-            "name": "any14",
-            "type": "Any"
-          },
-          {
-            "name": "i15",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -131652,7 +131636,7 @@
             "type": "int"
           },
           {
-            "name": "hasControl",
+            "name": "index",
             "type": "int"
           },
           {
@@ -138302,96 +138286,84 @@
         "hash": "0x2B0F9CBA8D1367CD",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "coords",
+            "type": "Vector3"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "entity",
+            "type": "Entity"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "vec3",
+            "type": "Vector3"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "flags30AndValue34",
+            "type": "Hash64"
           },
           {
-            "name": "ref4",
+            "name": "b7",
+            "type": "BOOL"
+          },
+          {
+            "name": "value40And44",
+            "type": "Hash64"
+          },
+          {
+            "name": "value48And4C",
+            "type": "Hash64"
+          },
+          {
+            "name": "ref50",
             "type": "Any*"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "i58",
+            "type": "int"
           },
           {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "ref8",
+            "name": "ref60",
             "type": "Any*"
           },
           {
-            "name": "any9",
-            "type": "Any"
+            "name": "i68",
+            "type": "int"
           },
           {
-            "name": "any10",
-            "type": "Any"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
-          },
-          {
-            "name": "any14",
-            "type": "Any"
-          },
-          {
-            "name": "any15",
-            "type": "Any"
-          },
-          {
-            "name": "ref16",
+            "name": "ref70",
             "type": "Any*"
           },
           {
-            "name": "any17",
-            "type": "Any"
+            "name": "i78",
+            "type": "int"
           },
           {
-            "name": "any18",
-            "type": "Any"
-          },
-          {
-            "name": "any19",
-            "type": "Any"
-          },
-          {
-            "name": "ref20",
+            "name": "ref80",
             "type": "Any*"
           },
           {
-            "name": "i21",
+            "name": "ref88",
+            "type": "Any*"
+          },
+          {
+            "name": "ref90",
+            "type": "Any*"
+          },
+          {
+            "name": "ref98",
+            "type": "Any*"
+          },
+          {
+            "name": "refA0",
+            "type": "Any*"
+          },
+          {
+            "name": "iA8",
             "type": "int"
           }
         ],
         "returns": "int",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -158842,11 +158814,11 @@
         "hash": "0xAAE34B2F8AF34C8E",
         "params": [
           {
-            "name": "p0",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "vehicle",
             "type": "Vehicle"
           },
           {
@@ -162989,67 +162961,59 @@
             "type": "Ped"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "routeHashAndMode",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any4",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "waypointRecordingAnd24",
+            "type": "Hash64"
+          },
+          {
+            "name": "value28AndFloat2C",
+            "type": "Hash64"
+          },
+          {
+            "name": "flag30AndValue34",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags38",
+            "type": "Hash64"
+          },
+          {
+            "name": "float40AndEntity44",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity48",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity50",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused58",
             "type": "Any"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "vector60",
+            "type": "Vector3"
           },
           {
-            "name": "ref6",
-            "type": "Any*"
+            "name": "f70",
+            "type": "float"
           },
           {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "any8",
-            "type": "Any"
-          },
-          {
-            "name": "any9",
-            "type": "Any"
-          },
-          {
-            "name": "ref10",
-            "type": "Any*"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
-          },
-          {
-            "name": "ref14",
-            "type": "Any*"
-          },
-          {
-            "name": "any15",
-            "type": "Any"
-          },
-          {
-            "name": "any16",
-            "type": "Any"
-          },
-          {
-            "name": "any17",
+            "name": "unused78",
             "type": "Any"
           },
           {
@@ -163065,7 +163029,7 @@
             "type": "float"
           },
           {
-            "name": "f21",
+            "name": "angle",
             "type": "float"
           },
           {
@@ -172364,80 +172328,76 @@
             "type": "Ped"
           },
           {
-            "name": "any2",
+            "name": "routeHashAndMode",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any3",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "waypointRecordingAnd24",
+            "type": "Hash64"
+          },
+          {
+            "name": "value28AndFloat2C",
+            "type": "Hash64"
+          },
+          {
+            "name": "flag30AndValue34",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags38",
+            "type": "Hash64"
+          },
+          {
+            "name": "float40AndEntity44",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity48",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity50",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused58",
             "type": "Any"
           },
           {
-            "name": "any4",
+            "name": "vector60",
+            "type": "Vector3"
+          },
+          {
+            "name": "f70",
+            "type": "float"
+          },
+          {
+            "name": "unused78",
             "type": "Any"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "floats00And04",
+            "type": "Hash64"
           },
           {
-            "name": "ref6",
-            "type": "Any*"
+            "name": "angle08AndFloat0C",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "any8",
-            "type": "Any"
-          },
-          {
-            "name": "any9",
-            "type": "Any"
-          },
-          {
-            "name": "ref10",
-            "type": "Any*"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
-          },
-          {
-            "name": "ref14",
-            "type": "Any*"
-          },
-          {
-            "name": "any15",
-            "type": "Any"
-          },
-          {
-            "name": "any16",
-            "type": "Any"
-          },
-          {
-            "name": "any17",
-            "type": "Any"
-          },
-          {
-            "name": "entity2",
-            "type": "Entity"
-          },
-          {
-            "name": "ref19",
-            "type": "Any*"
+            "name": "float10AndFlag14",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "_TASK_LEAD_PED_TO_COORD"
         ],
@@ -172462,84 +172422,80 @@
             "type": "Ped"
           },
           {
-            "name": "any2",
+            "name": "routeHashAndMode",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any3",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "waypointRecordingAnd24",
+            "type": "Hash64"
+          },
+          {
+            "name": "value28AndFloat2C",
+            "type": "Hash64"
+          },
+          {
+            "name": "flag30AndValue34",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags38",
+            "type": "Hash64"
+          },
+          {
+            "name": "float40AndEntity44",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity48",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity50",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused58",
             "type": "Any"
           },
           {
-            "name": "any4",
+            "name": "vector60",
+            "type": "Vector3"
+          },
+          {
+            "name": "f70",
+            "type": "float"
+          },
+          {
+            "name": "unused78",
             "type": "Any"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "floats00And04",
+            "type": "Hash64"
           },
           {
-            "name": "ref6",
+            "name": "angle08AndFloat0C",
+            "type": "Hash64"
+          },
+          {
+            "name": "float10AndFlag14",
+            "type": "Hash64"
+          },
+          {
+            "name": "speedSettings",
             "type": "Any*"
-          },
-          {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "any8",
-            "type": "Any"
-          },
-          {
-            "name": "any9",
-            "type": "Any"
-          },
-          {
-            "name": "ref10",
-            "type": "Any*"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
-          },
-          {
-            "name": "ref14",
-            "type": "Any*"
-          },
-          {
-            "name": "any15",
-            "type": "Any"
-          },
-          {
-            "name": "any16",
-            "type": "Any"
-          },
-          {
-            "name": "any17",
-            "type": "Any"
-          },
-          {
-            "name": "entity2",
-            "type": "Entity"
-          },
-          {
-            "name": "ref19",
-            "type": "Any*"
-          },
-          {
-            "name": "any20",
-            "type": "Any"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -174470,67 +174426,59 @@
             "type": "Entity"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "routeHashAndMode",
+            "type": "Hash64"
           },
           {
-            "name": "any2",
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any3",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "waypointRecordingAnd24",
+            "type": "Hash64"
+          },
+          {
+            "name": "value28AndFloat2C",
+            "type": "Hash64"
+          },
+          {
+            "name": "flag30AndValue34",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags38",
+            "type": "Hash64"
+          },
+          {
+            "name": "float40AndEntity44",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity48",
+            "type": "Hash64"
+          },
+          {
+            "name": "entity50",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused58",
             "type": "Any"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "vector60",
+            "type": "Vector3"
           },
           {
-            "name": "ref5",
-            "type": "Any*"
+            "name": "f70",
+            "type": "float"
           },
           {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "any8",
-            "type": "Any"
-          },
-          {
-            "name": "ref9",
-            "type": "Any*"
-          },
-          {
-            "name": "any10",
-            "type": "Any"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "ref13",
-            "type": "Any*"
-          },
-          {
-            "name": "any14",
-            "type": "Any"
-          },
-          {
-            "name": "any15",
-            "type": "Any"
-          },
-          {
-            "name": "any16",
+            "name": "unused78",
             "type": "Any"
           },
           {
@@ -174539,7 +174487,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -174566,7 +174514,7 @@
             "type": "float"
           },
           {
-            "name": "f3",
+            "name": "angle",
             "type": "float"
           },
           {

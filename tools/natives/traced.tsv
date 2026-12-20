@@ -110,7 +110,7 @@ D72BDB9D71FB0122		traced
 D742B065B5269106		traced			
 D7CA5AE9D45F5198		traced		modelKey:Hash64	
 D81D29F467466460		traced		camHash:Hash,pos:Vector3,rot:Vector3,fov:float,p8:BOOL,rotationOrder:int	
-D9EE36D7A7D55161		traced		player:int,hasControl:int,flags:int	
+D9EE36D7A7D55161		traced		player:int,index:int,flags:int	
 DA2DD28D9463378A		traced		modelKey:Hash64	
 DC3E99DC717BEE65		traced		modelKey:Hash64,model:Hash,hash2:Hash	
 DEDA33888CCE42E0		traced		modelKey:Hash64	
@@ -1772,7 +1772,7 @@ E7E736536514D7A2				conversationId:int
 80EDDF9E68B3948F				ped:Ped,b1:BOOL	
 FB20B8A5825E7177				ped:Ped,toggle:BOOL	
 A5376627704B4511					
-40EFC0472B82B810				ped:Ped,toggle:int	
+40EFC0472B82B810				ped:Ped,state:int	
 7E522A2A9192BA71				portal:int,i1:int	
 04D0F85B323D4C0B					
 F407B85AD006F6F0					
@@ -1811,7 +1811,7 @@ C7E1919B2766AE15				entity:Entity,i1:int,ref2:Any*
 24BA3073F323F757					
 1220024A2C5E21A7				entity:Entity	
 B996FBF1B9CC5802				cam:int	
-CACA84DF879BF2D4				cam:int	
+CACA84DF879BF2D4				index:int	
 480B3D4C08C4EA8E				i0:Hash,i1:int	
 C4BEC4FE44FB40C6				entity:Entity	
 9EB040991466AE6B					
@@ -2095,7 +2095,7 @@ F96536DD12A0B022
 8C811EE775562FF5				i0:int,coords:Vector3,f2:float,i3:int,i4:int,i5:int,b6:BOOL	
 7DB69A82C6DC136A					
 69186B2E7BEB8A53				entity:Entity	
-AAE34B2F8AF34C8E					
+AAE34B2F8AF34C8E				ped:Ped,vehicle:Vehicle,p2:BOOL,p3:BOOL	
 634900612E798E5C					
 7AE4A5CBB10B55CC				ped:Ped	
 BF5E0AC0FB7E20F1				ped:Ped	
@@ -3902,7 +3902,7 @@ BDC5878F83A3A124		traced		entity:Entity,i1:int,ref2:Any*,ref3:Any*,ref4:Any*
 0D46664DF32F38CB		traced		entity:Entity,ref1:Any*,ref2:Any*,ref3:Any*	
 05A39E4AC2EB3F37		traced			
 34F5EF7DD059B814		traced			
-F99B968CFED35C94		traced			
+F99B968CFED35C94		traced		i0:int,durationMs:int	
 9DBD999782D7B7F1		traced		i0:int,entity:Entity	
 5DE8427DFFAFF878		traced			
 AE2AA13AB3174218		traced			
@@ -5733,7 +5733,7 @@ CFA56EAFB3B46504		traced		vehicle:Vehicle,i1:int,b2:BOOL
 23484B47EED61BC4		traced		ped:Ped,heading:float	
 7E9A4699512D1E93		traced		ped:Ped,entity:Entity	
 8852786E0E699005		traced		ped:Ped,any1:Any*	
-A15B990021F374EB		traced		ped:Ped,f1:float,f2:float,f3:float,f4:float,f5:float	
+A15B990021F374EB		traced		ped:Ped,f1:float,f2:float,angle:float,f4:float,f5:float	
 4ED3FB8C7EAA94AF		traced		vehicle:Vehicle	
 D972C27B2C02FCC7		traced		vehicle:Vehicle	
 20A01C981840D3DE		traced		entity:Entity,acceleration:float	
@@ -6291,7 +6291,7 @@ E217F6D11336F48E				any0:Any,any1:Any,entity:Entity,any3:Any
 B58652BD3DB0AEAE		traced		rotation:Vector3,translation:Vector3,scale:Vector3,rotation2:Vector3,translation2:Vector3,scale2:Vector3	
 28BFE725421EEFC9		traced		rotation:Vector3,translation:Vector3,scale:Vector3,point:Vector3	
 81F5674876E7FB8D				pickupHash:Hash,coords:Vector3,rotation:Vector3,hash3:Hash,i4:int,i5:int,b6:BOOL,any7:Any,i8:int,f9:float,entity:Entity,i11:int	
-6A3EE91456A88ADE				object:Object,any1:Any,any2:Any,any3:Any,any4:Any,ref5:Any*,any6:Any,any7:Any,any8:Any,ref9:Any*,any10:Any,ref11:Any*,any12:Any,any13:Any,any14:Any	
+6A3EE91456A88ADE		traced		object:Object,pickupDefinitionKey:Hash,unused08:Any,coords:Vector3,i20:int,unused28:Any,rotation:Vector3,rotationOrderAndFlags44:Hash64,key48:Hash64,value50AndFloat54:Hash64,value58AndFlags5C:Hash64,flags60:Hash64,unused68:Any	
 1DAF9AF03C1C9880				object:Object,any1:Any	
 FCE6DF4CC56FA9C8				object:Object,f1:float	
 0BA017E7BE1AA375				entity:Entity,i1:int,i2:int,any3:Any	
@@ -6316,18 +6316,18 @@ DC6C6D4CFDF3DA2C				i0:int,i1:int,entity:Entity,any3:Any
 C4D79D4D2E1E1788				entity:Entity,i1:int,any2:Any	
 64582A4F8B3D4155				i0:int,entity:Entity,any2:Any,i3:int	
 11DECFABEA00D8D0				entity:Entity,ped:Ped,p1:Any,p2:Any,ref4:Any*,p3:Any,p4:Any,p5:Any	
-CC398F7355E68EE2				entity:Entity,ped:Ped,ref2:Any*,any3:Any,any4:Any,any5:Any,ref6:Any*,any7:Any,any8:Any,any9:Any,ref10:Any*,any11:Any,any12:Any,any13:Any,ref14:Any*,any15:Any,any16:Any,any17:Any,b18:BOOL,f19:float,f20:float,f21:float,f22:float,f23:float	
+CC398F7355E68EE2				entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,b18:BOOL,f19:float,f20:float,angle:float,f22:float,f23:float	
 62B93B18D3732493				ped:Ped,any1:Any,b2:BOOL,b3:BOOL	
 E66892DEEDA3D25F				entity:Entity,coords:Vector3,duration:int,any3:Any,f4:float,i5:int,entity2:Entity	
 1DA56D83E2C2BCFF				entity:Entity,coords:Vector3,duration:int,viaCoords:Vector3,any4:Any,f5:float,i6:int,entity2:Entity	
 EEA36FAE7FABEB0A				entity:Entity,targetEntity:Entity,i2:int,fleeFlags:Any,f4:float,i5:int,entity3:Entity	
 6387B378476E7A0A				entity:Entity,targetEntity:Entity,i2:int,viaCoords:Vector3,any4:Any,f5:float,i6:int,entity3:Entity	
-C16F576B054990AC				entity:Entity,ped:Ped,any2:Any,any3:Any,any4:Any,any5:Any,ref6:Any*,any7:Any,any8:Any,any9:Any,ref10:Any*,any11:Any,any12:Any,any13:Any,ref14:Any*,any15:Any,any16:Any,any17:Any,entity2:Entity,ref19:Any*	
-593B20376E51EA4A				entity:Entity,ped:Ped,any2:Any,any3:Any,any4:Any,any5:Any,ref6:Any*,any7:Any,any8:Any,any9:Any,ref10:Any*,any11:Any,any12:Any,any13:Any,ref14:Any*,any15:Any,any16:Any,any17:Any,entity2:Entity,ref19:Any*,any20:Any	
+C16F576B054990AC		traced		entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,floats00And04:Hash64,angle08AndFloat0C:Hash64,float10AndFlag14:Hash64	
+593B20376E51EA4A		traced		entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,floats00And04:Hash64,angle08AndFloat0C:Hash64,float10AndFlag14:Hash64,speedSettings:Any*	
 36B0DA5231CFE40B				entity:Entity,any1:Any,i2:int,b3:BOOL	
 F0472BBAAAD07D6D				entity:Entity,any1:Any,i2:int,b3:BOOL	
 34E64E76400AF82E				entity:Entity,entity2:Entity,any2:Any,any3:Any,any4:Any,any5:Any,ref6:Any*,any7:Any,any8:Any,any9:Any,ref10:Any*,any11:Any,any12:Any,any13:Any	
-C554E190C71CC675				entity:Entity,ref1:Any*,any2:Any,any3:Any,any4:Any,ref5:Any*,any6:Any,any7:Any,any8:Any,ref9:Any*,any10:Any,any11:Any,any12:Any,ref13:Any*,any14:Any,any15:Any,any16:Any,b17:BOOL	
+C554E190C71CC675		traced		entity:Entity,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,b17:BOOL	
 60C8B2411C930723				entity:Entity,i1:int,any2:Any,i3:int	
 CAC92F6C14265773				coords:Vector3,radius:float,any2:Any,i3:int,entity:Entity	
 067936C0C47A72C9				coords:Vector3,radius:float,any2:Any,i3:int,entity:Entity	
@@ -6547,3 +6547,5 @@ C25D404CF77FA2CD				model:Any
 E88BDD93351703EB				model:Any	
 266536A8D986F4B2				callback:Any	
 5860304CCB943C5F				callback:Any	
+5E25DF8A99A4AFA9		traced		pickupDefinitionKey:Hash,unused08:Any,coords:Vector3,i20:int,unused28:Any,rotation:Vector3,rotationOrderAndFlags44:Hash64,key48:Hash64,value50AndFloat54:Hash64,value58AndFlags5C:Hash64,flags60:Hash64,unused68:Any,cancelToken:Any,taskTypeToken:int	
+2B0F9CBA8D1367CD		traced		coords:Vector3,entity:Entity,vec3:Vector3,flags30AndValue34:Hash64,b7:BOOL,value40And44:Hash64,value48And4C:Hash64,ref50:Any*,i58:int,ref60:Any*,i68:int,ref70:Any*,i78:int,ref80:Any*,ref88:Any*,ref90:Any*,ref98:Any*,refA0:Any*,iA8:int	

@@ -880,3 +880,99 @@ float is scaled by; functions that are byte-identical copies are treated as one)
 - Read and not changed: `SET_PLAYER_ANGRY`'s second cell is refused when 7 or more (an enum, not a
   BOOL; it stays `toggle:int`, scripts give 0 and 1); `_PIN_MAP_ENTITY_BY_GUID`'s second cell is
   16 bytes handed to the pin lookup with the entity (left `Vector3`: no 16-byte id type).
+
+### Batch 14: the lead block, the pickup block, the interaction block, type notes
+
+Read field by field from the workers, with the layouts the game's scripts give the blocks
+(offsets from a block's start; a cell is 8 bytes, and where a cell holds two fields it is a
+`Hash64` named after both, as in batches 9-11).
+
+**The lead block** (`_TASK_LEAD_PED`, `_TASK_LEAD_PED_WITH_SPEED`, `TASK_LEAD_AND_CONVERSE`: cells
+4-19 after the entity and the ped; `_UPDATE_TASK_LEAD_AND_CONVERSE_DATA`: cells 2-17). 128 bytes,
+copied whole and read by `+0x4B78880` (into the task's record) and the workers `+0x44E2400`,
+`+0x44E2BF0`, `+0x44D1DA0`:
+
+| Block | Type | What the code does with it | Parameter |
+|---|---|---|---|
+| `+0x00` | u32 | to the task's `+0x240` (`+0x2D6E080`); the scripts put the same hash here as at `+0x20` | `routeHashAndMode:Hash64`, low half |
+| `+0x04` | u32 | the route's mode, to the record's `+0x40`; 2 = follow a waypoint recording (the scripts give 0 with a position, 2 with a recording) | high half |
+| `+0x08` | 8 bytes | not read | `unused08:Any` |
+| `+0x10` | Vector3 | to the record's `+0x60`; the scripts put a position here (from `_TAG_GET_TRANSFORM`) | `coords:Vector3` |
+| `+0x20` | u32 | in mode 2: the waypoint recording, refused unless loaded (`+0x1CA4790` -> `+0x294EF80`, the lookup `REQUEST_WAYPOINT_RECORDING` and the other recording natives reach) | `waypointRecordingAnd24:Hash64`, low half |
+| `+0x24` | u32 | to `+0x98` (scripts: 2, `0x8002`) | high half |
+| `+0x28`, `+0x2C` | u32, f32 | to `+0xB0` (scripts: 4) and `+0xCC` | `value28AndFloat2C:Hash64` |
+| `+0x30`, `+0x34` | u8, u32 | to `+0x108` and `+0x120` (scripts: 2 at `+0x34`) | `flag30AndValue34:Hash64` |
+| `+0x38` ... `+0x3D` | six u8 | to `+0x138`, `+0x150`, `+0x168`, `+0x180`, `+0x198`, `+0x1B0` (scripts set `+0x39` to 1) | `flags38:Hash64` |
+| `+0x40` | f32 | the record's `+0xEC` takes the larger of it and 2.0 | `float40AndEntity44:Hash64`, low half |
+| `+0x44` | 16 bytes, unaligned | an entity, resolved by `+0x350170` and set on the task (`+0x4B786A0`) | the high half, then `entity48:Hash64` and the low half of `entity50:Hash64` |
+| `+0x58` | 8 bytes | not read | `unused58:Any` |
+| `+0x60` | Vector3 | to the record's `+0x1E0` | `vector60:Vector3` |
+| `+0x70` | f32 | to `+0x204` | `f70:float` |
+| `+0x78` | 8 bytes | not read | `unused78:Any` |
+
+After the block, `_TASK_LEAD_PED` copies 24 bytes, five floats and a byte, that
+`+0x4B789B0` puts where `TASK_LEAD_AND_CONVERSE`'s five floats and BOOL go (task `+0x4F4`,
+`+0x554`, `+0x534`, `+0x514`, `+0x574`; the byte to the record's `+0x1C8`, as
+`TASK_LEAD_AND_CONVERSE`'s BOOL): they were typed `entity2:Entity` and `ref19:Any*`, and are now
+`floats00And04:Hash64`, `angle08AndFloat0C:Hash64`, `float10AndFlag14:Hash64` (the game's
+script gives 10.0, 100.0, pi, 5.0, 0 and 1). The third float is an angle in radians: the workers
+keep it when it is between 0 and pi and use -1 otherwise (`+0x44E26B1`, `+0x4B789F0`); the third
+float of `TASK_LEAD_AND_CONVERSE` and of `_UPDATE_TASK_LEAD_AND_CONVERSE_SPEEDS` (the same task
+fields, in the same order) is now `angle`. `_TASK_LEAD_PED_WITH_SPEED`'s last cell is the address
+of a 16-byte block (two floats, two dwords, to task `+0x590` ... `+0x59C`; `_TASK_LEAD_PED` hands a
+default of its own there): `speedSettings:Any*`.
+
+**The pickup block** (`_CREATE_PICKUP_OBJECT_ASYNC` cells 0-13, then the cancel token and the task
+type's token; `_APPLY_PICKUP_DATA_TO_OBJECT` cells 2-15 after the object). 112 bytes, read by
+`+0x4C20EE0` and by `+0x5870980`, which both natives reach (apply reads only the fields from
+`+0x20` and `+0x44` on):
+
+| Block | Type | What the code does with it | Parameter |
+|---|---|---|---|
+| `+0x00` | u32 | the pickup definition, looked up by `+0x17896E0` (as `VI_SET_DYNAMIC_ENTITY_PICKUP_DEFINITION_KEY`'s `pickupDefinitionKey`, `CREATE_PICKUP`'s `pickupHash`) | `pickupDefinitionKey:Hash` |
+| `+0x08` | 8 bytes | not read | `unused08:Any` |
+| `+0x10` | Vector3 | the position of the object's matrix (scripts: `GET_ENTITY_COORDS`) | `coords:Vector3` |
+| `+0x20` | i32 | to the pickup's `+0x34` when 0 or more (scripts: 50) | `i20:int` |
+| `+0x28` | 8 bytes | not seen read | `unused28:Any` |
+| `+0x30` | Vector3 | turned into the matrix's rotation with the order at `+0x40` (`+0x5F33EA0`; scripts: `GET_ENTITY_ROTATION`) | `rotation:Vector3` |
+| `+0x40`, `+0x44` | u32, u32 | the rotation order (1-5; others the default); flags for the object (`0x898` added when `+0x5D` is set, bit 20 tested) | `rotationOrderAndFlags44:Hash64` |
+| `+0x48` | u64 | used instead of the definition's own key (`+0x10` of it) when not 0; the scripts give a 64-bit hash constant (not proven to reach the model lookup) | `key48:Hash64` |
+| `+0x50`, `+0x54` | u32, f32 | when not 0 handed to `+0x1891660`; the float to the creation's `+0x18` | `value50AndFloat54:Hash64` |
+| `+0x58` ... `+0x5F` | u32, four u8 | `+0x58` to the pickup's `+0x17C` when not 0; `+0x5C` = 1 sets bit 7 of `+0x94`; `+0x5D` adds flags; `+0x5E` = 1 (scripts: 1) and `+0x60` tie it to a player; `+0x5F` inverted to the creation's `+0x40` | `value58AndFlags5C:Hash64` |
+| `+0x60` ... `+0x62` | u8 | `+0x61` = 1 takes another path (`+0x3AF9EF0`); `+0x62` to the creation's `+0x12` | `flags60:Hash64` |
+| `+0x68` | 8 bytes | not seen read | `unused68:Any` |
+
+**The standalone interaction block** (`_REGISTER_STANDALONE_INTERACTION_FROM_STRUCT`, 22 cells,
+`+0x4513AD0`): the first 64 bytes are `_REGISTER_STANDALONE_INTERACTION`'s arguments in a block
+(`+0x00` the position, `+0x10` the entity (resolved by `+0x350170`; the position is used without
+one), `+0x20` the vector handed with it, `+0x30` and `+0x31` its two BOOLs, `+0x34` its int, which
+goes with the entity to `+0x1FD3110`, `+0x38` its last BOOL); `+0x48` is the plain native's first
+int (when 0 it is found from `+0x44` through the table `+0x1AEF380` that
+`_REGISTER_INTERACTION_GROUP_FROM_STRUCT` also reads); the 112 bytes from `+0x40` go to
+`+0x59ED7C0`, which reads dwords at `+0x4C`, `+0x58`, `+0x68`, `+0x78` and `+0xA8` and addresses
+of script objects at `+0x50`, `+0x60` (a script array), `+0x70` and `+0x80` ... `+0xA0` (the game's
+scripts store references there). Typed so: `coords`, `entity`, `vec3`, `flags30AndValue34:Hash64`,
+`b7`, `value40And44:Hash64`, `value48And4C:Hash64`, then `ref50:Any*`, `i58:int`, `ref60:Any*`,
+`i68:int`, `ref70:Any*`, `i78:int`, `ref80` ... `refA0:Any*`, `iA8:int`.
+
+**Type notes:**
+- `_TRY_START_COOLDOWN`: the second cell is added to the game timer (`+0x5F2EF0`, what
+  `GET_GAME_TIMER` returns) as the cooldown's end; the scripts give 30000 to 600000:
+  `durationMs:int` (was `hash1:Hash`).
+- `GET_CAM_SPLINE_NODE_PHASE` takes an index -1..7 into the table of eight ids that
+  `GET_CAM_SPLINE_NODE_INDEX` searches (`0xAB42E40`), not a camera: `index:int`.
+  `GET_CAM_SPLINE_NODE_INDEX` returns the index of its id in that table (-1 when not there); what
+  the ids are is not known (`cam` kept, typed `int`).
+- `SET_PLAYER_CONTROL`: the second cell indexes an array of 16-byte entries (maps) in the
+  player's record (`+0x1A33B30`: `movsxd`, `shl 4`), with no bound check: `index:int`, not a
+  BOOL.
+- `DOES_SCRIPTED_COVER_POINT_EXIST_AT_COORDS`: cells 0-1 go to the ped lookup and 2-3 to the
+  vehicle lookup (`+0xD35050`), then two BOOLs: the types were right (`ped:Ped`,
+  `vehicle:Vehicle`); what it does fits the other name the sources give it,
+  `_DOES_VEHICLE_ALLOW_PED`, more than its own.
+- `SET_PLAYER_ANGRY`: the second cell is stored as a dword at `+0x258` of a component of the ped
+  (found by hash `0xE41402CA`) when it is below 7 (negative values pass): `state:int`, valid 0-6;
+  nothing else in the game reads or writes that field with this component's hash, so what the
+  states are is not known (the scripts give 0 and 1).
+- `_PIN_MAP_ENTITY_BY_GUID`: unchanged (the second 16 bytes are copied beside the entity into a
+  pin record, `+0x29EA310` -> `+0x2762EE0`; nothing shows what they are).
