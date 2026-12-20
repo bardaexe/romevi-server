@@ -30526,7 +30526,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -30590,7 +30590,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -30598,7 +30598,7 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "f3",
@@ -52031,7 +52031,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "float*"
           },
           {
             "name": "any2",
@@ -55511,15 +55511,15 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any4",
@@ -65331,7 +65331,7 @@
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Any",
@@ -71206,7 +71206,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "b2",
@@ -71490,7 +71490,7 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any3",
@@ -71498,7 +71498,7 @@
           },
           {
             "name": "any4",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i5",
@@ -76519,7 +76519,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any2",
@@ -82720,11 +82720,11 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "b3",
@@ -82791,8 +82791,8 @@
             "type": "Vector3"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "unused5",
+            "type": "int"
           },
           {
             "name": "any5",
@@ -90590,7 +90590,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any2",
@@ -93161,7 +93161,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "int*"
           },
           {
             "name": "any2",
@@ -93169,7 +93169,7 @@
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -95495,7 +95495,7 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "unused2",
             "type": "BOOL"
           },
           {
@@ -97169,7 +97169,7 @@
             "type": "Any"
           },
           {
-            "name": "b1",
+            "name": "unused1",
             "type": "BOOL"
           }
         ],
@@ -97194,7 +97194,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "int",
@@ -97257,7 +97257,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -98045,16 +98045,16 @@
         "hash": "0xDD0A6164C4CC9BD9",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "unused2",
+            "type": "int"
           },
           {
             "name": "any3",
@@ -100334,8 +100334,8 @@
         "hash": "0x582304C39FD40485",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "door",
+            "type": "Hash64"
           },
           {
             "name": "any1",
@@ -103539,7 +103539,7 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any3",
@@ -103570,7 +103570,7 @@
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "unused3",
             "type": "BOOL"
           },
           {
@@ -103578,7 +103578,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "unused5",
             "type": "BOOL"
           },
           {
@@ -113206,8 +113206,8 @@
             "type": "BOOL"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "unused7",
+            "type": "int"
           },
           {
             "name": "any7",
@@ -115216,7 +115216,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "unused4",
             "type": "BOOL"
           },
           {
@@ -115262,8 +115262,8 @@
             "type": "BOOL"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused4",
+            "type": "int"
           },
           {
             "name": "b4",
@@ -115456,8 +115456,8 @@
             "type": "BOOL"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "unused6",
+            "type": "int"
           },
           {
             "name": "any6",
@@ -121218,8 +121218,8 @@
         "hash": "0xF0959BCF3DE80019",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "door",
+            "type": "Hash64"
           },
           {
             "name": "any1",
@@ -121242,8 +121242,8 @@
         "hash": "0x8D486C72956C89A0",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "door",
+            "type": "Hash64"
           },
           {
             "name": "any1",
@@ -121266,8 +121266,8 @@
         "hash": "0x399E0B206844DDFF",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "door",
+            "type": "Hash64"
           },
           {
             "name": "any1",
@@ -121290,8 +121290,8 @@
         "hash": "0x313A665390F9BECD",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "door",
+            "type": "Hash64"
           },
           {
             "name": "any1",
@@ -129865,7 +129865,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any2",
@@ -148256,7 +148256,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -148271,8 +148271,8 @@
             "type": "Entity"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "unused5",
+            "type": "int"
           },
           {
             "name": "ref5",
@@ -149240,7 +149240,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i2",
@@ -152542,7 +152542,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -152557,8 +152557,8 @@
             "type": "Entity"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "unused5",
+            "type": "int"
           },
           {
             "name": "ref5",
@@ -157004,8 +157004,8 @@
             "type": "Any"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           },
           {
             "name": "object2",
@@ -157613,7 +157613,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i2",
@@ -158439,7 +158439,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -168649,8 +168649,8 @@
             "type": "Any"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "float",
@@ -170129,11 +170129,11 @@
             "type": "int"
           },
           {
-            "name": "any18",
-            "type": "Any"
+            "name": "unused19",
+            "type": "int"
           },
           {
-            "name": "b19",
+            "name": "unused20",
             "type": "BOOL"
           }
         ],
@@ -171097,8 +171097,8 @@
             "type": "Any"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           },
           {
             "name": "f2",
@@ -174909,7 +174909,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -184774,7 +184774,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "any1",
@@ -184798,7 +184798,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "any1",
@@ -194497,7 +194497,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -196560,76 +196560,76 @@
         "hash": "0x369B62E9F091CA37",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "unused2",
+            "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "unused4",
+            "type": "int"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "unused5",
+            "type": "int"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "unused6",
+            "type": "int"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "unused7",
+            "type": "int"
           },
           {
-            "name": "any8",
-            "type": "Any"
+            "name": "unused8",
+            "type": "int"
           },
           {
-            "name": "any9",
-            "type": "Any"
+            "name": "unused9",
+            "type": "int"
           },
           {
-            "name": "any10",
-            "type": "Any"
+            "name": "unused10",
+            "type": "int"
           },
           {
-            "name": "any11",
-            "type": "Any"
+            "name": "unused11",
+            "type": "int"
           },
           {
-            "name": "any12",
-            "type": "Any"
+            "name": "unused12",
+            "type": "int"
           },
           {
-            "name": "any13",
-            "type": "Any"
+            "name": "unused13",
+            "type": "int"
           },
           {
-            "name": "any14",
-            "type": "Any"
+            "name": "unused14",
+            "type": "int"
           },
           {
-            "name": "any15",
-            "type": "Any"
+            "name": "unused15",
+            "type": "int"
           },
           {
-            "name": "any16",
-            "type": "Any"
+            "name": "unused16",
+            "type": "int"
           },
           {
-            "name": "any17",
-            "type": "Any"
+            "name": "unused17",
+            "type": "int"
           },
           {
             "name": "any18",

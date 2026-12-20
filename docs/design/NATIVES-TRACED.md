@@ -667,3 +667,12 @@ the existing `CREATE_OBJECT` is not. Natives that read none of their arguments:
 `_SET_GAME_MODE_UI_STATE`, `_SUBMIT_SCRIPT_EVENT`, `_TAG_INIT`, `_STAT_SET_GOAL_CONTEXT_ACTIVE`,
 `_CLEAR_FORCED_INTERIOR`, `_FENCE_STOLEN_VEHICLES_METRIC`, `_WAS_PLAYER_SPEAKING`,
 `_GET_IS_VEHICLE_STUCK`.
+
+### Batch 6: rows with an unknown 64-bit cell
+
+Rows where a cell is read whole but only stored or handed on, so neither a value nor an address
+is proven (the sweep followed them six calls deep for this): that cell stays `Any`, a 32-bit
+number the framework checks against memory. The rest of each such row is fixed as above: 43
+rows, among them pointers sized by their accesses, unread cells named, and the door handles
+`_GET_DOOR_IS_FLAG_SET` and others hand to the door lookup further down. Those rows keep their
+group.
