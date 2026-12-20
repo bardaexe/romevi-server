@@ -113236,15 +113236,15 @@
         "hash": "0x84FAC91ED5FE7B56",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
-            "name": "vec1",
+            "name": "coords",
             "type": "Vector3"
           },
           {
-            "name": "f2",
+            "name": "heading",
             "type": "float"
           },
           {
@@ -113264,15 +113264,15 @@
             "type": "int"
           },
           {
-            "name": "any7",
+            "name": "any8",
             "type": "Any"
           },
           {
-            "name": "i8",
+            "name": "i9",
             "type": "int"
           },
           {
-            "name": "b9",
+            "name": "b10",
             "type": "BOOL"
           },
           {
@@ -113280,12 +113280,12 @@
             "type": "Entity"
           },
           {
-            "name": "i11",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [
           "_CREATE_PED_OUTFIT_VARIANT"
         ],
@@ -183446,64 +183446,60 @@
         "hash": "0xE964952958DEF7B3",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "populationSet",
+            "type": "Hash"
           },
           {
-            "name": "any2",
-            "type": "Any"
-          },
-          {
-            "name": "any3",
-            "type": "Any"
-          },
-          {
-            "name": "ref4",
+            "name": "hashList",
             "type": "Any*"
           },
           {
-            "name": "any5",
+            "name": "values18And1C",
+            "type": "Hash64"
+          },
+          {
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "heading",
+            "type": "float"
+          },
+          {
+            "name": "flags38",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags40",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags48",
+            "type": "Hash64"
+          },
+          {
+            "name": "f50",
+            "type": "float"
+          },
+          {
+            "name": "unused58",
             "type": "Any"
           },
           {
-            "name": "any6",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "ref8",
-            "type": "Any*"
-          },
-          {
-            "name": "any9",
-            "type": "Any"
-          },
-          {
-            "name": "any10",
-            "type": "Any"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "i13",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [
           "_CREATE_VEHICLE_FROM_SETUP_ASYNC"
         ],

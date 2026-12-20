@@ -25660,21 +25660,21 @@ function Native_Ped.STOP_PED_WEAPON_FIRING_WHEN_DROPPED(ped) end
 ---@return number # float
 function Native_Ped.TIME_SINCE_PED_LAST_SHOT(ped) end
 
----VI_CREATE_PED_ASYNC `0x84FAC91ED5FE7B56`. Name known: inferred-medium. [Reference](docs/natives/PED.md)
----@param any0 number|boolean|romevi.native.Handle Any
----@param vec1 Vector3 Vector3
----@param f2 number float
+---VI_CREATE_PED_ASYNC `0x84FAC91ED5FE7B56`. Name known: traced. [Reference](docs/natives/PED.md)
+---@param modelKey integer|string Hash64
+---@param coords Vector3 Vector3
+---@param heading number float
 ---@param b3 boolean BOOL
 ---@param b4 boolean BOOL
 ---@param b5 boolean BOOL
 ---@param unused7 integer int
----@param any7 number|boolean|romevi.native.Handle Any
----@param i8 integer int
----@param b9 boolean BOOL
+---@param any8 number|boolean|romevi.native.Handle Any
+---@param i9 integer int
+---@param b10 boolean BOOL
 ---@param entity romevi.native.Entity Entity
----@param i11 integer int
+---@param taskTypeToken integer int
 ---@return number # Any
-function Native_Ped.VI_CREATE_PED_ASYNC(any0, vec1, f2, b3, b4, b5, unused7, any7, i8, b9, entity, i11) end
+function Native_Ped.VI_CREATE_PED_ASYNC(modelKey, coords, heading, b3, b4, b5, unused7, any8, i9, b10, entity, taskTypeToken) end
 
 ---VI_GET_PED_VITAL `0x8A0D044446E8FB87`. Name known: verified-descriptive. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
@@ -29384,7 +29384,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field SPAWNPOINTS_START_SEARCH fun(coords: Vector3, width: number, p4: number, spawnpointsFlag: integer, p6: number, duration: integer, f6: number, p8: number)
 ---@field STOP_PED_WEAPON_FIRING_WHEN_DROPPED fun(ped: romevi.native.Entity)
 ---@field TIME_SINCE_PED_LAST_SHOT fun(ped: romevi.native.Entity)
----@field VI_CREATE_PED_ASYNC fun(any0: number|boolean|romevi.native.Handle, vec1: Vector3, f2: number, b3: boolean, b4: boolean, b5: boolean, unused7: integer, any7: number|boolean|romevi.native.Handle, i8: integer, b9: boolean, entity: romevi.native.Entity, i11: integer)
+---@field VI_CREATE_PED_ASYNC fun(modelKey: integer|string, coords: Vector3, heading: number, b3: boolean, b4: boolean, b5: boolean, unused7: integer, any8: number|boolean|romevi.native.Handle, i9: integer, b10: boolean, entity: romevi.native.Entity, taskTypeToken: integer)
 ---@field VI_GET_PED_VITAL fun(ped: romevi.native.Entity, index: integer)
 ---@field VI_GET_PED_VITAL_MAX fun(ped: romevi.native.Entity, index: integer)
 ---@field VI_IS_PED_USABLE fun(ped: romevi.native.Entity, allowFlags: integer)
@@ -45915,23 +45915,22 @@ function Native_Vehicle.TRACK_VEHICLE_VISIBILITY(vehicle) end
 ---@param recipeHash integer|string Hash32
 function Native_Vehicle.VI_APPLY_VEHICLE_LOOK_RECIPE(vehicle, recipeHash) end
 
----VI_CREATE_VEHICLE_ASYNC `0xE964952958DEF7B3`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
----@param any0 number|boolean|romevi.native.Handle Any
----@param any1 number|boolean|romevi.native.Handle Any
----@param any2 number|boolean|romevi.native.Handle Any
----@param any3 number|boolean|romevi.native.Handle Any
----@param ref4 romevi.native.Out Any*
----@param any5 number|boolean|romevi.native.Handle Any
----@param any6 number|boolean|romevi.native.Handle Any
----@param any7 number|boolean|romevi.native.Handle Any
----@param ref8 romevi.native.Out Any*
----@param any9 number|boolean|romevi.native.Handle Any
----@param any10 number|boolean|romevi.native.Handle Any
----@param any11 number|boolean|romevi.native.Handle Any
----@param any12 number|boolean|romevi.native.Handle Any
----@param i13 integer int
+---VI_CREATE_VEHICLE_ASYNC `0xE964952958DEF7B3`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---@param modelKey integer|string Hash64
+---@param populationSet integer|string Hash
+---@param hashList romevi.native.Out Any*
+---@param values18And1C integer Hash64
+---@param coords Vector3 Vector3
+---@param heading number float
+---@param flags38 integer Hash64
+---@param flags40 integer Hash64
+---@param flags48 integer Hash64
+---@param f50 number float
+---@param unused58 number|boolean|romevi.native.Handle Any
+---@param cancelToken number|boolean|romevi.native.Handle Any
+---@param taskTypeToken integer int
 ---@return number # Any
-function Native_Vehicle.VI_CREATE_VEHICLE_ASYNC(any0, any1, any2, any3, ref4, any5, any6, any7, ref8, any9, any10, any11, any12, i13) end
+function Native_Vehicle.VI_CREATE_VEHICLE_ASYNC(modelKey, populationSet, hashList, values18And1C, coords, heading, flags38, flags40, flags48, f50, unused58, cancelToken, taskTypeToken) end
 
 ---VI_GET_VEHICLE_TRANSFORM_BOUNDS `0x9CD285459F2C40F9`. Name known: xbox-reviewed-descriptive. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -48572,7 +48571,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field SUPPRESS_NEONS_ON_VEHICLE fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field TRACK_VEHICLE_VISIBILITY fun(vehicle: romevi.native.Entity)
 ---@field VI_APPLY_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
----@field VI_CREATE_VEHICLE_ASYNC fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle, any2: number|boolean|romevi.native.Handle, any3: number|boolean|romevi.native.Handle, ref4: romevi.native.Out, any5: number|boolean|romevi.native.Handle, any6: number|boolean|romevi.native.Handle, any7: number|boolean|romevi.native.Handle, ref8: romevi.native.Out, any9: number|boolean|romevi.native.Handle, any10: number|boolean|romevi.native.Handle, any11: number|boolean|romevi.native.Handle, any12: number|boolean|romevi.native.Handle, i13: integer)
+---@field VI_CREATE_VEHICLE_ASYNC fun(modelKey: integer|string, populationSet: integer|string, hashList: romevi.native.Out, values18And1C: integer, coords: Vector3, heading: number, flags38: integer, flags40: integer, flags48: integer, f50: number, unused58: number|boolean|romevi.native.Handle, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field VI_GET_VEHICLE_TRANSFORM_BOUNDS fun(vehicle: romevi.native.Entity, outMinimum: romevi.native.Out, outMaximum: romevi.native.Out)
 ---@field VI_HAS_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
 ---@field VI_REMOVE_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
