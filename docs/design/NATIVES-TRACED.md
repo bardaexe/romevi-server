@@ -1854,6 +1854,18 @@ shares), `_SET_PED_COMBAT_STYLE.p2` / `_CLEAR_PED_COMBAT_STYLE.p1` (0, 1, 2 mapp
 aligned 16-byte stores at `+0x0` and `+0x10` (then `+0x20` float, `+0x24` the key, `+0x28`, `+0x30`
 qwords); it fits a 16-aligned buffer but not a script struct at 8 mod 16.
 
+### Batch 33: the deep match after batch 32
+
+The match of batches 30 and 31 (`match_deep2.py 16`, `majority2.py` over the same follow) run again
+on the table with batch 32's names gave two parameters it had not offered before:
+
+| Native | Now | Shared place |
+|---|---|---|
+| `_PARSEDDATA_TRY_GET_VECTOR` | `fileHandle` | `+0x3CE0570`, `rcx`, as the other seven `_PARSEDDATA_TRY_GET_*` (7 of 7) |
+| `_UPDATE_BINK_MOVIE_ON_MAP_ENTITY` | `renderTargetIndex` | `_UPDATE_RENDER_TARGET_ON_ENTITY`'s `+0x1A01960`, `r9` |
+
+Its other offers are the ones batches 30 and 31 left, for the same reasons.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

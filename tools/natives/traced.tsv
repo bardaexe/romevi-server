@@ -2699,7 +2699,7 @@ EE789FBD9C38EDF3		traced		fileHandle:int,i1:int,outValue:Any*,i3:int
 3D4A679EFA8D90BC		traced		fileHandle:int,i1:int,outValue:int*,i3:int	
 1883A66F05E02502		traced		fileHandle:int,i1:int,outValue:int*,i3:int	
 BC20BCC96319F611		traced		fileHandle:int,i1:int,outValue:Any*,i3:int	
-393274A71CE3067D		traced		i0:int,i1:int,outValue:Any*,i3:int	
+393274A71CE3067D		traced		fileHandle:int,i1:int,outValue:Any*,i3:int	
 32BABBB5B1BD35A4		traced			
 11529EB50F2ABA3E		traced			
 93ABE68735F453C8		traced		level:int	
@@ -3068,7 +3068,7 @@ EC0416C84F509BFF		traced
 093061ED44F74207		traced			
 AEF262DAD70A4BA1		traced		effectName:Hash,coords:Vector3,rotation:Vector3,scale:float,xAxis:BOOL,yAxis:BOOL,zAxis:BOOL,unused9:BOOL,i8:int	
 B385BE27CFC70B7A		traced		entity:Entity,i1:int,i2:int	
-E309B60C1D5C5EFE		traced		pinId:int,i1:int,binkMovie:int	
+E309B60C1D5C5EFE		traced		pinId:int,renderTargetIndex:int,binkMovie:int	
 8322B5196D98C143		traced		entity:Entity,renderTargetIndex:int,i2:int	
 97EEEEFD6783B02A		traced			
 B34477990F300C57		traced		text:int	

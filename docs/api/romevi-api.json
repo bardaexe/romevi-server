@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6802,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3893,
+    "fully_documented": 3894,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -45057,7 +45057,7 @@
         "hash": "0x393274A71CE3067D",
         "params": [
           {
-            "name": "i0",
+            "name": "fileHandle",
             "type": "int"
           },
           {
@@ -64291,7 +64291,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "renderTargetIndex",
             "type": "int"
           },
           {
@@ -64303,7 +64303,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },

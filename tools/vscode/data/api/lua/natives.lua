@@ -4727,12 +4727,12 @@ function Native_Datafile._PARSEDDATA_TRY_GET_INT(fileHandle, i1, outValue, i3) e
 function Native_Datafile._PARSEDDATA_TRY_GET_INT64(fileHandle, i1, outValue, i3) end
 
 ---_PARSEDDATA_TRY_GET_VECTOR `0x393274A71CE3067D`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
----@param i0 integer int
+---@param fileHandle integer int
 ---@param i1 integer int
 ---@param outValue romevi.native.Out Any*
 ---@param i3 integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_VECTOR(i0, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_VECTOR(fileHandle, i1, outValue, i3) end
 
 ---_PARSEDDATA_UNLOAD_FILE `0x3FA07E46ED6A980F`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
@@ -4755,7 +4755,7 @@ function Native_Datafile._PARSEDDATA_UNLOAD_FILE(fileHandle) end
 ---@field _PARSEDDATA_TRY_GET_HASH fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out, i3: integer)
 ---@field _PARSEDDATA_TRY_GET_INT fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out, i3: integer)
 ---@field _PARSEDDATA_TRY_GET_INT64 fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out, i3: integer)
----@field _PARSEDDATA_TRY_GET_VECTOR fun(i0: integer, i1: integer, outValue: romevi.native.Out, i3: integer)
+---@field _PARSEDDATA_TRY_GET_VECTOR fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out, i3: integer)
 ---@field _PARSEDDATA_UNLOAD_FILE fun(fileHandle: integer)
 
 ---The game's natives of its DEBUG namespace.
@@ -10475,10 +10475,10 @@ function Native_Graphics._UPDATE_BINK_MOVIE_ON_ENTITY(entity, i1, i2) end
 
 ---_UPDATE_BINK_MOVIE_ON_MAP_ENTITY `0xE309B60C1D5C5EFE`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---@param pinId integer int
----@param i1 integer int
+---@param renderTargetIndex integer int
 ---@param binkMovie integer int
 ---@return boolean # BOOL
-function Native_Graphics._UPDATE_BINK_MOVIE_ON_MAP_ENTITY(pinId, i1, binkMovie) end
+function Native_Graphics._UPDATE_BINK_MOVIE_ON_MAP_ENTITY(pinId, renderTargetIndex, binkMovie) end
 
 ---_UPDATE_BINK_MOVIE_ON_MODEL `0x8355B9036B837360`. Name known: vise:proposed. [Reference](docs/natives/GRAPHICS.md)
 ---@param model integer Hash64
@@ -10762,7 +10762,7 @@ function Native_Graphics._UPDATE_VISUAL_STATE_ON_ENTITY(entity, visualState, b2)
 ---@field _TAKE_SCREENSHOT_CLEAR_CALLBACK fun()
 ---@field _TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD fun(effectName: integer|string, coords: Vector3, rotation: Vector3, scale: number, xAxis: boolean, yAxis: boolean, zAxis: boolean, unused9: boolean, i8: integer)
 ---@field _UPDATE_BINK_MOVIE_ON_ENTITY fun(entity: romevi.native.Entity, i1: integer, i2: integer)
----@field _UPDATE_BINK_MOVIE_ON_MAP_ENTITY fun(pinId: integer, i1: integer, binkMovie: integer)
+---@field _UPDATE_BINK_MOVIE_ON_MAP_ENTITY fun(pinId: integer, renderTargetIndex: integer, binkMovie: integer)
 ---@field _UPDATE_BINK_MOVIE_ON_MODEL fun(model: integer, renderTargetIndex: integer, binkMovie: integer)
 ---@field _UPDATE_RENDER_TARGET_ON_ENTITY fun(entity: romevi.native.Entity, renderTargetIndex: integer, i2: integer)
 ---@field _UPDATE_SCRIPTED_PREFETCH_FRUSTUM fun(frustum: number|boolean|romevi.native.Handle, vec1: Vector3, vec2: Vector3, f3: number, f4: number, radius: number)
