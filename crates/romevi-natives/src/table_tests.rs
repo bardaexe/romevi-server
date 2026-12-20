@@ -319,7 +319,7 @@ fn examples_of_natives_with_64_bit_keys_pass_the_argument_check() {
                     Kind::Bool => json!(false),
                     Kind::Float => json!(0.0),
                     Kind::Vector => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
-                    Kind::Text => json!(""),
+                    Kind::Text | Kind::ScriptString => json!(""),
                     Kind::Guid | Kind::Pointer(_) => Value::Null,
                     _ => json!(1),
                 }));

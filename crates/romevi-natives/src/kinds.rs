@@ -20,8 +20,11 @@ pub enum Kind {
     Guid,
     /// Three floats in two cells.
     Vector,
-    /// `const char*`.
+    /// `const char*`: plain NUL-terminated characters.
     Text,
+    /// `ScriptString`: text the handler reads as the game's script string object (a header,
+    /// then the characters), built by the call layer ([`crate::marshal`]). One cell.
+    ScriptString,
     /// A pointer to something the native reads or fills.
     Pointer(Pointee),
 }
@@ -49,6 +52,7 @@ impl Kind {
             "Vector3" => Self::Vector,
             "Entity" | "Ped" | "Vehicle" | "Object" | "Pickup" => Self::Guid,
             "const char*" => Self::Text,
+            "ScriptString" => Self::ScriptString,
             _ => match name.strip_suffix('*') {
                 Some("int" | "Hash" | "Hash32") => Self::Pointer(Pointee::Int),
                 Some("BOOL") => Self::Pointer(Pointee::Bool),

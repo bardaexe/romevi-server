@@ -21,6 +21,7 @@
 //! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none; or a shared entity's id (`{"entity": id}`, [`romevi_session::entity::EntityId`]), or a player (`{"player": id}`): the game turns either into its own entity for it ([`romevi_session::native_args::resolve_handles`]) |
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
+//! | `ScriptString` | a string (the game gets it as its script string object, [`Call`]) |
 //! | any other pointer | a string, or `{"out":"int"}`: room for the native to write into |
 //!
 //! The server never sends an address. A pointer parameter is only ever a string or a buffer

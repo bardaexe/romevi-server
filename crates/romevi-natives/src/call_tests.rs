@@ -534,7 +534,7 @@ fn natives_that_crash_the_game_are_refused_on_both_ends() {
             .parameters
             .iter()
             .map(|p| match p.kind {
-                Kind::Text => json!("x"),
+                Kind::Text | Kind::ScriptString => json!("x"),
                 _ => json!(1),
             })
             .collect();
@@ -559,7 +559,7 @@ fn every_native_can_be_laid_out_with_plain_values() {
                 Kind::Float => json!(1.5),
                 Kind::Guid => json!("00000000000000010000000000000002"),
                 Kind::Vector => json!({"x": 1, "y": 2, "z": 3}),
-                Kind::Text => json!("text"),
+                Kind::Text | Kind::ScriptString => json!("text"),
                 Kind::Pointer(_) => Value::Null,
             })
             .collect();
@@ -596,7 +596,7 @@ fn the_largest_call_any_native_allows_fits_the_scratch() {
                 .parameters
                 .iter()
                 .map(|p| match p.kind {
-                    Kind::Text => json!(long),
+                    Kind::Text | Kind::ScriptString => json!(long),
                     Kind::Pointer(_) if buffers => json!({"out": 32}),
                     Kind::Pointer(_) => json!(long),
                     Kind::Int if p.written == "Any" => json!(long),

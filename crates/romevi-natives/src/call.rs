@@ -51,7 +51,7 @@ impl Native {
                 .parameters
                 .iter()
                 .map(|parameter| match parameter.kind {
-                    Kind::Text => text,
+                    Kind::Text | Kind::ScriptString => text,
                     Kind::Pointer(_) => text.max(block(OUT_CELLS * CELL_BYTES)),
                     Kind::Int if parameter.written == "Any" => text,
                     _ => 0,
@@ -297,7 +297,7 @@ fn push_argument(
             call.push(float(x) | (float(y) << 32));
             call.push(float(z));
         }
-        Kind::Text => {
+        Kind::Text | Kind::ScriptString => {
             let address = text_address(call, wrong, value.as_str().ok_or_else(wrong)?)?;
             call.push(address);
         }
@@ -345,7 +345,7 @@ fn read(kind: Kind, cells: &[u64]) -> Value {
             "z": as_float(cells[1]),
         }),
         // A pointer the game gave back means nothing to the server.
-        Kind::Text | Kind::Pointer(_) => json!(cells[0] != 0),
+        Kind::Text | Kind::ScriptString | Kind::Pointer(_) => json!(cells[0] != 0),
         Kind::Int | Kind::Hash64 => json!(cells[0] as i64),
     }
 }
