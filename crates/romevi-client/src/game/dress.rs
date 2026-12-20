@@ -5,7 +5,9 @@
 //! pieces, and say which the game refused. Its clothes come off first (by category, never the
 //! body, face or hair), then each piece goes on through the one paced queue every ped shares
 //! (`romevi_game::outfit::queue`: one call a frame, four frames apart on one ped, under the
-//! game's own caps), then what landed is read back. One [`step`] a frame.
+//! game's own caps), then what landed is read back. One [`step`] a frame. A change to a ped
+//! dressed already ([`Dresser::change`]) takes off only the categories it names and puts on only
+//! the pieces it names, then reads back the whole look, and that what was to come off did.
 //!
 //! The rules follow SixM's `mods/sixm/src/outfit.rs` (`dress`, `step_queue`; GPL-3.0-or-later,
 //! commit `8bb87d7b`), adapted for ROME VI in December 2026: SixM dresses a copy again and again
@@ -44,8 +46,9 @@ pub(crate) trait Wardrobe {
     fn live(&mut self, ped: Guid) -> bool;
     fn dead(&mut self, ped: Guid) -> bool;
     fn model(&mut self, ped: Guid) -> Option<u64>;
-    /// Takes every piece of clothing off `ped`.
-    fn strip(&mut self, ped: Guid) -> Result<Stripped, String>;
+    /// Takes every piece of clothing off `ped`; with `may_go`, only the categories whose every
+    /// piece is one of those.
+    fn strip(&mut self, ped: Guid, may_go: Option<&[u32]>) -> Result<Stripped, String>;
     /// Asks for `item` on `ped`; `None` when the ped cannot be read.
     fn put_on(&mut self, ped: Guid, item: u32) -> Option<PutOn>;
     /// Whether `ped` wears `item`; `None` when it cannot be read.
@@ -56,7 +59,14 @@ pub(crate) trait Wardrobe {
 #[derive(Clone, Debug)]
 struct Job {
     model: u64,
+    /// The whole look, read back at the end.
     pieces: Vec<u32>,
+    /// The pieces to put on: the whole look, or a change's.
+    put: Vec<u32>,
+    /// A change: the pieces whose categories may come off (none: every category of clothes).
+    may_go: Option<Vec<u32>>,
+    /// A change: the pieces that are to come off; still on, the change is not done.
+    gone: Vec<u32>,
     source: Source,
     stripped: bool,
     /// The next piece to queue.
@@ -66,6 +76,25 @@ struct Job {
     /// The frame it started, and the frame a piece last went on.
     started: u64,
     last_put: Option<u64>,
+}
+
+impl Job {
+    /// A job that puts `put` on and reads `pieces` back, started at `frame`.
+    fn new(model: u64, pieces: Vec<u32>, source: Source, put: Vec<u32>, frame: u64) -> Self {
+        Self {
+            model,
+            pieces,
+            put,
+            may_go: None,
+            gone: Vec::new(),
+            source,
+            stripped: false,
+            next: 0,
+            refused: Vec::new(),
+            started: frame,
+            last_put: None,
+        }
+    }
 }
 
 /// Every ped being dressed, the queue they share, and the results not taken yet.
@@ -125,27 +154,31 @@ impl Dresser {
     /// Dress `ped` (of `model`) in `pieces`, from scratch: what it was being dressed in before
     /// is dropped. `source` says whose ped it is (the queue checks it again before each piece).
     pub(crate) fn dress(&mut self, ped: Guid, model: u64, pieces: &[u32], source: Source) {
+        let pieces = unique(pieces);
+        let job = Job::new(model, pieces.clone(), source, pieces, self.frame);
+        self.start(ped, job);
+    }
+
+    /// Change `ped`, dressed already, to `pieces`: only the categories whose every piece is in
+    /// `may_go` come off, only `put` goes on, and `gone` must be off at the end (else the change
+    /// is not done). What it was being dressed in before is dropped.
+    pub(crate) fn change(&mut self, ped: Guid, model: u64, pieces: &[u32], change: &Change) {
+        let mut job = Job::new(
+            model,
+            unique(pieces),
+            Source::Preview,
+            unique(&change.put),
+            self.frame,
+        );
+        job.may_go = Some(change.may_go.clone());
+        job.gone = change.gone.clone();
+        self.start(ped, job);
+    }
+
+    fn start(&mut self, ped: Guid, job: Job) {
         self.queue.cancel_ped(ped);
         self.finished.remove(&ped);
-        let mut unique: Vec<u32> = Vec::with_capacity(pieces.len());
-        for &piece in pieces {
-            if !unique.contains(&piece) {
-                unique.push(piece);
-            }
-        }
-        self.jobs.insert(
-            ped,
-            Job {
-                model,
-                pieces: unique,
-                source,
-                stripped: false,
-                next: 0,
-                refused: Vec::new(),
-                started: self.frame,
-                last_put: None,
-            },
-        );
+        self.jobs.insert(ped, job);
     }
 
     /// Stop dressing `ped` and forget its result.
@@ -195,27 +228,38 @@ impl Dresser {
                 })
                 .collect();
         }
-        self.prepare(wardrobe);
-        let mut ended = self.commit(wardrobe);
+        let mut ended = self.prepare(wardrobe);
+        ended.extend(self.commit(wardrobe));
         ended.extend(self.read_back(wardrobe));
         ended
     }
 
     /// Clothes off once per job, then as many pieces queued as the caps let in.
-    fn prepare(&mut self, wardrobe: &mut impl Wardrobe) {
+    fn prepare(&mut self, wardrobe: &mut impl Wardrobe) -> Vec<(Guid, Dressed)> {
+        let mut failed = Vec::new();
         for (&ped, job) in &mut self.jobs {
             if !job.stripped {
                 job.stripped = true;
-                match wardrobe.strip(ped) {
-                    Ok(stripped) => tracing::info!(
+                // A change that takes nothing off strips nothing.
+                let nothing_off = job.may_go.as_ref().is_some_and(Vec::is_empty);
+                let stripped = (!nothing_off).then(|| wardrobe.strip(ped, job.may_go.as_deref()));
+                match stripped {
+                    None => {}
+                    Some(Ok(stripped)) => tracing::info!(
                         "look: {ped:032X}: {} kinds of clothing taken off, {} kept",
                         stripped.off,
                         stripped.kept
                     ),
-                    Err(why) => tracing::info!("look: {ped:032X}: no clothes taken off ({why})"),
+                    Some(Err(why)) => {
+                        tracing::info!("look: {ped:032X}: no clothes taken off ({why})");
+                        if job.may_go.is_some() {
+                            failed.push(ped);
+                            continue;
+                        }
+                    }
                 }
             }
-            while let Some(&piece) = job.pieces.get(job.next) {
+            while let Some(&piece) = job.put.get(job.next) {
                 let queued = match job.source {
                     Source::Other => self.queue.enqueue(ped, job.model, piece, None),
                     Source::Own => self.queue.enqueue_own(ped, job.model, piece, None),
@@ -231,6 +275,19 @@ impl Dresser {
                 }
             }
         }
+        failed
+            .into_iter()
+            .map(|ped| {
+                let missing = self.jobs.get(&ped).map(|job| job.pieces.clone());
+                self.finish(
+                    ped,
+                    Dressed {
+                        done: false,
+                        missing: missing.unwrap_or_default(),
+                    },
+                )
+            })
+            .collect()
     }
 
     /// The queue's one step this frame; a ped it gave up on is finished, not done.
@@ -284,7 +341,7 @@ impl Dresser {
             .jobs
             .iter()
             .filter(|(ped, job)| {
-                job.next >= job.pieces.len() && self.queue.pending_for_ped(**ped) == 0
+                job.next >= job.put.len() && self.queue.pending_for_ped(**ped) == 0
             })
             .map(|(ped, _)| *ped)
             .collect();
@@ -308,18 +365,33 @@ impl Dresser {
                 ));
                 continue;
             }
+            // A piece the game cannot be asked about is counted missing, but not waited for:
+            // waiting would not tell more.
             let mut missing = job.refused.clone();
+            let mut unknown = 0;
             for &piece in &job.pieces {
-                if !missing.contains(&piece) && wardrobe.wearing(ped, piece) != Some(true) {
-                    missing.push(piece);
+                if missing.contains(&piece) {
+                    continue;
+                }
+                match wardrobe.wearing(ped, piece) {
+                    Some(true) => {}
+                    Some(false) => missing.push(piece),
+                    None => {
+                        missing.push(piece);
+                        unknown += 1;
+                    }
                 }
             }
-            let refused = job.refused.len();
-            if landed || missing.len() == refused {
+            let still_on = job
+                .gone
+                .iter()
+                .any(|&piece| wardrobe.wearing(ped, piece) == Some(true));
+            let settled = missing.len() == job.refused.len() + unknown && !still_on;
+            if landed || settled {
                 ended.push(self.finish(
                     ped,
                     Dressed {
-                        done: true,
+                        done: !still_on,
                         missing,
                     },
                 ));
@@ -353,6 +425,26 @@ impl Dresser {
     }
 }
 
+/// What changes a dressed ped: the pieces whose categories may come off, the pieces to put on,
+/// and the pieces that are to be off at the end.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Change {
+    pub(crate) may_go: Vec<u32>,
+    pub(crate) put: Vec<u32>,
+    pub(crate) gone: Vec<u32>,
+}
+
+/// `pieces` without repeats, in their order.
+fn unique(pieces: &[u32]) -> Vec<u32> {
+    let mut unique: Vec<u32> = Vec::with_capacity(pieces.len());
+    for &piece in pieces {
+        if !unique.contains(&piece) {
+            unique.push(piece);
+        }
+    }
+    unique
+}
+
 /// The one dresser of this game.
 static DRESSER: LazyLock<Mutex<Dresser>> = LazyLock::new(Mutex::default);
 
@@ -365,6 +457,11 @@ fn dresser() -> std::sync::MutexGuard<'static, Dresser> {
 /// Dress `ped` in `pieces` ([`Dresser::dress`]).
 pub(crate) fn dress(ped: Guid, model: u64, pieces: &[u32], source: Source) {
     dresser().dress(ped, model, pieces, source);
+}
+
+/// Change `ped`, dressed already ([`Dresser::change`]).
+pub(crate) fn change(ped: Guid, model: u64, pieces: &[u32], change: &Change) {
+    dresser().change(ped, model, pieces, change);
 }
 
 /// Stop dressing `ped` ([`Dresser::forget`]).
@@ -414,9 +511,9 @@ impl Wardrobe for InGame<'_, '_> {
         (model != 0).then_some(model)
     }
 
-    fn strip(&mut self, ped: Guid) -> Result<Stripped, String> {
+    fn strip(&mut self, ped: Guid, may_go: Option<&[u32]>) -> Result<Stripped, String> {
         // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
-        unsafe { romevi_game::outfit::strip(self.game.image(), ped, None) }
+        unsafe { romevi_game::outfit::strip(self.game.image(), ped, may_go) }
     }
 
     fn put_on(&mut self, ped: Guid, item: u32) -> Option<PutOn> {
@@ -431,6 +528,12 @@ impl Wardrobe for InGame<'_, '_> {
         )?;
         answer.first()?.as_bool()
     }
+}
+
+/// What `ped` is drawn in now, as (piece, category); none when it cannot be read.
+pub(crate) fn worn(game: &Game, ped: Guid) -> Option<Vec<(u32, u32)>> {
+    // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
+    unsafe { romevi_game::outfit::drawn(game.image(), ped) }
 }
 
 /// Once a frame: the dresser's step in this game.

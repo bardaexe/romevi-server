@@ -196,8 +196,8 @@ before their spawn goes out, so nobody sees the game's own character first.
 
 [`player:PreviewSkin(skin, position, heading)`](ref:method/Player:PreviewSkin) shows a person in
 that player's game only, standing still at `position` and turned to `heading` (degrees). A new
-preview replaces the one before; the new person is made before the old one goes, so it does not
-blink. Without `position`, it stands where the player stands. The preview goes when your
+preview replaces the one before; the person shown stays until its replacement is ready, so it
+does not blink. Without `position`, it stands where the player stands. The preview goes when your
 resource stops. It is also the way to try a piece on without saving it: show the player's skin
 with the piece added, beside them.
 
@@ -208,6 +208,33 @@ local function showBeside(player, skin)
     player:PreviewSkin(skin, Vector3(at.x + 1.5, at.y, at.z), 180)
 end
 ```
+
+### Changing the preview quickly
+
+A menu that shows each choice on the preview person can call `PreviewSkin` after every change:
+
+- **The same model** is changed on the person shown: only the pieces that changed come off and
+  go on, which takes a moment. When a piece the person wears cannot come off on its own (hair,
+  face and make-up pieces among them), or the model changes, a new person is made and dressed out
+  of sight, and it replaces the one shown once it is ready. Every piece goes on one after the
+  other, so a new person takes a second or two.
+- **Changes do not cancel each other.** While one change is under way, newer ones wait, and only
+  the newest is carried out next. The ones it replaced resolve with `made = false` and
+  `replaced = true`: not a failure, so a menu can leave them out of its messages.
+
+```lua
+local function preview(player, skin, at, heading)
+    player:PreviewSkin(skin, at, heading):Then(function(result)
+        if not result.made and not result.replaced then
+            print('the game could not show this look')
+        end
+    end)
+end
+```
+
+The first preview of a menu needs a person made from nothing. If your menu hides the player's
+own ped while they choose, hide it once that first preview resolved with `made = true`, so the
+player always sees someone.
 
 ## The radar
 

@@ -538,7 +538,11 @@ reasons = ["gone", "timeout"]
 name = "PreviewSkin"
 summary = "Shows a person only they see, standing still: a preview before a skin is chosen."
 description = """
-One a player: a new one replaces the one before (the new person is made before the old one goes).
+One a player: a new one replaces the one before, and the person shown stays until its
+replacement is ready. A look of the same model is changed on the person shown (only the pieces
+that changed come off and go on); another model, or a change the game cannot make in place, makes
+a new person, dressed out of sight. While one change is under way, newer ones wait and only the
+newest is carried out: the ones it replaced resolve with `made = false` and `replaced = true`.
 It stays until replaced, removed with nil, or the resource stops. Others never see it.
 """
 params = [
@@ -780,5 +784,6 @@ name = "SkinResult"
 summary = "What a player's game made of a skin."
 fields = [
   { name = "made", type = "boolean", doc = "Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first)." },
+  { name = "replaced", type = "boolean", doc = "True when it was not made because a newer skin of the same kind (`SetSkin` and `ClearSkin`, or `PreviewSkin`) was asked for before it was carried out: not a failure." },
   { name = "missing", type = "integer[]", doc = "The pieces the game refused; the person is made without them." },
 ]

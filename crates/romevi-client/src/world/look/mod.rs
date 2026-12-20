@@ -8,6 +8,7 @@
 //! dresser (`crate::game::dress`). Every step logs to `framework.log` with the prefix
 //! `look:`, so one log tells what happened. Other players' looks are `world::others`'.
 
+mod change;
 mod orders;
 mod own;
 mod preview;
