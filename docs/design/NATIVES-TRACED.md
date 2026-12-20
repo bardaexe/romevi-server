@@ -1781,6 +1781,79 @@ which one is the source is not shown), `_GET_ITEM_ROLE_MAX_LEVEL_COUNT.i0` (the 
 `_CLEAR_SCRIPT_TASK.i1`, `HAS_VEHICLE_GOT_PROJECTILE_ATTACHED.p3`,
 `_TASK_GO_TO_ENTITY_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD.f3` (three or four votes).
 
+### Batch 32: the area store, defensive areas, rows read by hand
+
+**The area store.** `+0x4F1F810` is one hashed store (a 32-bit key, mixed with the MurmurHash3
+finaliser, open addressing in a table of 16-byte slots) whose records carry a list of typed parts:
+`+0x4F93D60(record +0x24, record +0x28, kind)` returns the part of one kind. Every native that
+reaches it hands it the key of a script area, whatever the row called the key (`area`,
+`scriptArea`, `areaId`, `volume`, `robberySite`); what differs between them is the part they then
+ask for: `0x67` the jurisdiction (`_GET_JURISDICTION_ENTRY`, `_GET_COP_POPULATION_SET_FOR_JURISDICTION`),
+`0x6A` the entries (`_PICK_*_SCRIPT_AREA_ENTRY`), `0x71` the mission outcome
+(`_GET_CURRENT_MISSION_AREA_INFO`, `_SET_OUTCOME_COOLDOWN_FOR_AREA`), `0x93` spawn points, `0x95`
+the robbery site, `0x9B` the data values (`_GET_AREA_DATA_*`), `0x37` the content entity, `0x1E` the
+parent link (`+0x3C` the parent's key). So `area` and `scriptArea` name the same thing; the names
+already in the table were kept, and the placeholders that reach the store took `area`:
+
+| Native | Now | Evidence |
+|---|---|---|
+| `_GET_JURISDICTION_ENTRY_COUNT`, `_GET_JURISDICTION_ENTRY` | `area`, `entryType`, `index` | `+0x20A1820` / `+0x20A1790`: the jurisdiction part (`0x67`) holds lists of `0x18`-byte headers (`+0x5C` count, `+0x60` array); `entryType` (at most 2) is matched against each header's first dword; the count native returns that header's `+0xC`, the other native the `index`-th 48-byte element's 16 bytes at `+0x10` (`index` below that count) |
+| `_GET_COP_POPULATION_SET_FOR_JURISDICTION` | `area`, `populationSet:Hash` | `+0x18BE9A0` → `+0x18BE9F0`: the population set is looked up in the jurisdiction's sorted override pairs (`+0x2AF6770`) and returned replaced, or unchanged when there is no override |
+| `_SET_PED_TIMED_LAW_EXEMPTION` | `area` | batch 30's default: `0` becomes the key of the topmost area around the ped (`+0xB43950` finds the record, `+0x40B12E0` climbs part `0x1E` to the root and returns its `+0x40`, or the record's own key `+0x14`) |
+| `_IS_EXPLOSION_IN_SCRIPT_AREA` | `explosionType` | `+0x2549B80` compares it with each explosion's type (`-1` = any), as `_IS_EXPLOSION_IN_VOLUME`'s `explosionType` in `+0x2549AB0` |
+| `_GET_CURRENT_MISSION_AREA_INFO`, `DOES_LATEST_BRIEF_STRING_EXIST` (its proposed title `_DOES_NAVMESH_BLOCKING_AREA_EXIST`: it tests bit 4 of the record's `+0x61`), `_BLIP_ADD_FOR_MAP_AREA`(`_AT_COORDS`), `_STROLL_IN_AREA`, `_TASK_FACTION_PEDS_IN_AREA_WALK_AWAY`, `_TASK_VEHICLE_SEARCH_SCRIPT_AREA` | `area` | the cell is the store's key (`+0x4F1F810`, `rcx`) |
+
+Read and left: `_GIVE_FACTION_NOTORIETY.i1` (copied with the faction into a queued event,
+`+0x332E580`, `+0x14`; the event's reader was not found), `_GET_CURRENT_MISSION_AREA_INFO.i1` (a
+key searched in the outcome part's sorted table at `+0xC8`, stride `0x50`, and written to `+0x24`
+of the out block).
+
+**Defensive areas.** A ped's defensive areas sit at `+0x1B70` of its intelligence (`+0x526F780`):
+the primary one inline at `+0x20`, a secondary one behind the pointer at `+0x8` (made on first
+use). `+0x9E4B70(areas, which)` picks one: `0` the primary, `1` the secondary. Eight natives pass a
+BOOL there; it is now `useSecondaryArea` (in `REMOVE_PED_DEFENSIVE_AREA` it was named `toggle`):
+`GET_PED_DEFENSIVE_AREA_POSITION`, `IS_PED_DEFENSIVE_AREA_ACTIVE` (`+0x3CE1090` reads `+0x1B78` or
+`+0x1B90` by it), `REMOVE_PED_DEFENSIVE_AREA`, `SET_PED_DEFENSIVE_AREA_DIRECTION`,
+`SET_PED_DEFENSIVE_AREA_VOLUME`, `_SET_PED_DEFENSIVE_AREA_SHAPE`, `SET_PED_SPHERE_DEFENSIVE_AREA`
+(cell 6, the worker's first stack argument `+0x1C3C6D0`), `_SET_PED_CYLINDER_DEFENSIVE_AREA` (cell 7,
+`+0x3CDD4D0`). The sphere's cell 5 and the cylinder's cell 6 are written to the chosen area's
+`+0x3C` (`+0x18F83C0`), their last BOOL starts a follow-up on the ped (`+0x4E72530`); no named native
+reads either, so they stay.
+
+**Read by hand** (the scalar placeholders of MISC, TASK, PLAYER, PED and VEHICLE were each followed
+three calls deep with `celltrace.py`, and the compares and stores they reach were read):
+
+| Native | Now | Evidence |
+|---|---|---|
+| `IS_PED_IN_ANY_VEHICLE` (cell 1), `IS_PED_IN_VEHICLE` (cell 4), `GET_VEHICLE_PED_IS_USING` (cell 2) | `includeEntering` | when the ped sits in no vehicle, true falls back to the vehicle it is getting into: `+0xA88AC0` / `+0x2146630`, the same reader `GET_VEHICLE_PED_IS_ENTERING` and `IS_PED_GETTING_INTO_A_VEHICLE` use |
+| `GET_VEHICLE_PED_IS_ENTERING` | `anyStage` | `+0x4FD7720`: true returns the vehicle at any stage of getting in; false only at the stages in the hash list `+0x4E2E850` (the in-vehicle natives' `atGetIn` passes its inverse to the same check) |
+| `IS_VEHICLE_DRIVEABLE` | `isOnFireCheck` | `+0x4AA7C20`: true makes a burning vehicle (`+0x502F040`, `IS_ENTITY_ON_FIRE`'s check) not driveable |
+| `CHANGE_PLAYER_PED` | `unused3`, `unused4` | the handler passes cells 3 and 4 on, but `+0x284A940` never reads `r8`/`r9`; only cell 5 is used |
+| `GET_PLAYER_GROUP` | `interactionGroup` | `+0xFE7230`, the lookup of the 22 interaction group and action point natives (`interactionGroup` in 11); it returns the group's `+0x170` (the name is an earlier title's, not the player's group) |
+| `REMOVE_DISPATCH_SPAWN_BLOCKING_AREA` | `blockingArea` | an index below 16 into the slot table `_ADD_DISPATCH_SPAWN_BLOCKING_AREA` returns (`+0x2F39260` / `+0x2F395F0`) |
+| `REMOVE_POP_MULTIPLIER_SPHERE` | `sphere` | the id looked up by `+0x3B2CC50` (a record whose `+0x28` is 1) |
+| `GET_BREAKABLE_VEHICLE_LOCK_OBJECT` | `index` | `+0x1C0190`: an index into the vehicle's breakable parts (count `+0x34`, `0x90` bytes each) |
+| `TASK_VEHICLE_CHASE` | `behaviorFlags` | `+0x3C73A80` keeps its low 20 bits at `+0x178` of the task, the word `SET_TASK_VEHICLE_CHASE_BEHAVIOR_FLAG` sets bits of (`+0x3C73A90`) |
+| `TASK_SET_CROUCH_MOVEMENT` | `mode` | `+0x44DF180`: at most 4, stored at `+0x100` beside the BOOL at `+0x104` (`+0x3049940`) |
+| `_SET_SPECIAL_ABILITY_TYPE` | `abilityType`, `slot` (was `type`) | `+0x450FC60`: cell 2 indexes the ability table (`0xF0` bytes each, 8 read as 9, `-1` none, `+0x5EBD1B0`); cell 3, at most 1, picks one of two slots at `+0x70` (`+0x2D9F190`) |
+| `_TASK_VEHICLE_AUTOPILOT_TO_COORD` | `mode` | at most 6, branches the task setup and is stored at `+0x254` of the autopilot (`+0x44DB120`) |
+| `_REQUEST_AUTOPILOT_DRIVE_FLAG` | `toggle` | bit 1 of the autopilot's flag byte `+0x25C` set to it (`+0x4A0E510`) |
+
+Read and left: `SET_PLAYER_MODEL.p2` (queued at `+0x10` of a 16-entry request ring, `+0x451BDA0`; the
+reader was not found), `SET_WEATHER_TYPE.p1`/`p2`/`b5`/`p5` (they choose between four weather
+setters, `+0x2371E60`, `+0x2371FA0`, `+0x2370C10` and the blend `+0x2370EB0`, none of them named
+elsewhere), `IS_PED_IN_ANY_VEHICLE.b2` / `IS_PED_IN_VEHICLE.b3` (a second vehicle task state,
+`+0xA88AF0`, that no other native reads), `IS_PED_IN_GROUP.b1`, `SET_VEHICLE_BRAKE.f1` (a control
+value set through the input key `0xE83633C`), `SUPPRESS_CRIME_THIS_FRAME.p2`/`p3` (`p3 <= p2 < 9`,
+`p2` sizes an array), the vehicle light and siren state natives (an input slot below 64 and a
+priority below 3 handed to the control-input writer `+0x19B8E40`/`+0x6D920`, which no named native
+shares), `_SET_PED_COMBAT_STYLE.p2` / `_CLEAR_PED_COMBAT_STYLE.p1` (0, 1, 2 mapped to the levels 1,
+4, 6 by `+0x18DA820`).
+
+**For the buffer work:** `_GET_CURRENT_MISSION_AREA_INFO.outData` is an output block written with
+aligned 16-byte stores at `+0x0` and `+0x10` (then `+0x20` float, `+0x24` the key, `+0x28`, `+0x30`
+qwords); it fits a 16-aligned buffer but not a script struct at 8 mod 16.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6802,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3879,
+    "fully_documented": 3893,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -57778,7 +57778,7 @@
         "hash": "0x49C2A82A199DB28E",
         "params": [
           {
-            "name": "i0",
+            "name": "explosionType",
             "type": "int"
           },
           {
@@ -57790,7 +57790,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/FIRE.md",
         "examples": []
       },
@@ -58382,7 +58382,7 @@
         "hash": "0x9A14672A29C1B934",
         "params": [
           {
-            "name": "p0",
+            "name": "area",
             "type": "int"
           }
         ],
@@ -75180,15 +75180,15 @@
         "hash": "0xFB7FCD582A0EF376",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "entryType",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "index",
             "type": "int"
           }
         ],
@@ -75196,7 +75196,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -75208,11 +75208,11 @@
         "hash": "0x0679B1B4C9972BAE",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "entryType",
             "type": "int"
           }
         ],
@@ -75220,7 +75220,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -77076,7 +77076,7 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "area",
             "type": "int"
           },
           {
@@ -77088,7 +77088,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -77563,7 +77563,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "area",
             "type": "int"
           },
           {
@@ -77595,7 +77595,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "area",
             "type": "int"
           },
           {
@@ -79652,7 +79652,7 @@
         "hash": "0x797223A4B608AE09",
         "params": [
           {
-            "name": "p0",
+            "name": "blockingArea",
             "type": "int"
           }
         ],
@@ -79660,7 +79660,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -79672,7 +79672,7 @@
         "hash": "0x1ACBD22F4F52F0C1",
         "params": [
           {
-            "name": "i0",
+            "name": "sphere",
             "type": "int"
           },
           {
@@ -84181,11 +84181,11 @@
         "hash": "0x285428D440A82814",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
-            "name": "hash1",
+            "name": "populationSet",
             "type": "Hash"
           }
         ],
@@ -84193,7 +84193,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84320,7 +84320,7 @@
         "hash": "0xA427E8865CE9C046",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
@@ -107395,7 +107395,7 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           }
         ],
@@ -107403,7 +107403,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -107931,7 +107931,7 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "anyStage",
             "type": "BOOL"
           }
         ],
@@ -107939,7 +107939,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -107955,7 +107955,7 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "includeEntering",
             "type": "BOOL"
           }
         ],
@@ -107965,7 +107965,7 @@
           "GET_VEHICLE_PED_IS_IN"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -108384,7 +108384,7 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           }
         ],
@@ -108392,7 +108392,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -108904,7 +108904,7 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "includeEntering",
             "type": "BOOL"
           },
           {
@@ -109043,7 +109043,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "b2",
+            "name": "includeEntering",
             "type": "BOOL"
           },
           {
@@ -110134,7 +110134,7 @@
             "type": "Ped"
           },
           {
-            "name": "toggle",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           }
         ],
@@ -111661,7 +111661,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p4",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           }
         ],
@@ -111669,7 +111669,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -111693,7 +111693,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p3",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           },
           {
@@ -112627,7 +112627,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p6",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           },
           {
@@ -125219,7 +125219,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b5",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           },
           {
@@ -125403,7 +125403,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           }
         ],
@@ -130385,11 +130385,11 @@
             "type": "Ped"
           },
           {
-            "name": "b2",
+            "name": "unused3",
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "unused4",
             "type": "BOOL"
           },
           {
@@ -130602,7 +130602,7 @@
         "hash": "0xCF9B81F4F8A39054",
         "params": [
           {
-            "name": "i0",
+            "name": "interactionGroup",
             "type": "int"
           }
         ],
@@ -143069,11 +143069,11 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "abilityType",
             "type": "int"
           },
           {
-            "name": "type",
+            "name": "slot",
             "type": "int"
           }
         ],
@@ -143081,7 +143081,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -163839,7 +163839,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "mode",
             "type": "int"
           },
           {
@@ -164567,7 +164567,7 @@
             "type": "Entity"
           },
           {
-            "name": "i2",
+            "name": "behaviorFlags",
             "type": "int"
           }
         ],
@@ -164575,7 +164575,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -169812,7 +169812,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -169820,7 +169820,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -171230,7 +171230,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "area",
             "type": "int"
           },
           {
@@ -171731,7 +171731,7 @@
         "hash": "0x109B805CBD34042B",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
@@ -172993,7 +172993,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "mode",
             "type": "int"
           },
           {
@@ -173975,7 +173975,7 @@
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "area",
             "type": "int"
           },
           {
@@ -176599,7 +176599,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "index",
             "type": "int"
           }
         ],
@@ -178326,7 +178326,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "p1",
+            "name": "isOnFireCheck",
             "type": "BOOL"
           },
           {
