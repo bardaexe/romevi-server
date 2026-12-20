@@ -667,3 +667,41 @@ the existing `CREATE_OBJECT` is not. Natives that read none of their arguments:
 `_SET_GAME_MODE_UI_STATE`, `_SUBMIT_SCRIPT_EVENT`, `_TAG_INIT`, `_STAT_SET_GOAL_CONTEXT_ACTIVE`,
 `_CLEAR_FORCED_INTERIOR`, `_FENCE_STOLEN_VEHICLES_METRIC`, `_WAS_PLAYER_SPEAKING`,
 `_GET_IS_VEHICLE_STUCK`.
+
+### Batch 6: rows with an unknown 64-bit cell
+
+Rows where a cell is read whole but only stored or handed on, so neither a value nor an address
+is proven (the sweep followed them six calls deep for this): that cell stays `Any`, a 32-bit
+number the framework checks against memory. The rest of each such row is fixed as above: 43
+rows, among them pointers sized by their accesses, unread cells named, and the door handles
+`_GET_DOOR_IS_FLAG_SET` and others hand to the door lookup further down. Those rows keep their
+group.
+
+### Batch 7: placeholder ints that reach a hash lookup
+
+The sweep followed every 4-byte argument three calls down and noted the functions it reaches.
+Where a placeholder `int` reaches the same lookup as parameters already known to be hashes, and
+only that kind of lookup, it is a `Hash` named for the lookup: 38 parameters.
+
+- `weapon`: the weapon-info lookup `+0x81790` (and `+0x11FFE60`, `+0xFA3040`), which 20 known
+  weapon hashes reach: `CAN_USE_WEAPON_ON_PARACHUTE`, `_GET_DEFAULT_AMMO_ITEM_FOR_WEAPON`,
+  `_GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS`, `_SHOULD_WEAPON_HIDE_AMMO_DISPLAY` and the
+  `_IS_WEAPON_*` tests.
+- `perschar`: the persistent-character lookup `+0x4FCD1C0` (16 known hashes): the `_PERSCHAR_*`
+  and `_PERSISTENT_CHARACTER_*` natives that take one (not the two `_INDEXED_` ones, whose first
+  argument may be an index).
+- `kit`: the kit lookups `+0x3E24460` / `+0x65FB0` that `_GET_KIT_TYPE`'s and
+  `_IS_KIT_MANAGED`'s kits reach: `_GET_EXPANDED_KIT_HASHES`'s and
+  `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT`'s second.
+- `effect`: the screen-effect lookups `+0x28DFD70` / `+0x28DFCD0`, for the `ANIMPOSTFX` natives
+  only (a toggle reaches the same function elsewhere).
+
+Lookups that player indexes or toggles reach as well (`+0x1B36C20`, `+0xFE7230`) prove nothing
+and were left.
+
+### Batch 8: entity parameters named by their type
+
+A placeholder named for its type and position (`ped0`, `entity1`, `vehicle2`, `object0`) whose
+type the handler proves (the cell goes to the ped, entity, vehicle or object lookup) is named
+`ped`, `entity`, `vehicle` or `object` (then `ped2`... for a second one): 1,900 rows. Other
+placeholders (`i1`, `b2`, `f3`, `any4`) keep their names until something shows what they are.
