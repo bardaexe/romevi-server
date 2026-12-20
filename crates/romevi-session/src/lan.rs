@@ -6,9 +6,11 @@
 //! in the same house by its listed address.
 //!
 //! A launcher sends `ROMEVI-LAN? 1 <nonce>` in one UDP datagram to each of [`PORTS`] on this PC
-//! and the network's broadcast address. Each server listens on the first of those ports that is
-//! free (so several can run on one PC) and answers a question from a home address only
-//! ([`is_home`]) with `ROMEVI-LAN! 1 <nonce> <word>`: [`Found`] as one word
+//! and the broadcast address of each of its networks (virtual ones such as Radmin VPN, Hamachi,
+//! ZeroTier or Tailscale included). Each server listens on the first of those ports that is
+//! free (so several can run on one PC) and answers a question only from "this network"
+//! ([`on_network`]: a home address, or a host on the network of one of its own interfaces) with
+//! `ROMEVI-LAN! 1 <nonce> <word>`: [`Found`] as one word
 //! ([`crate::discovery::encode`]): its public facts, the game port to join at the address the
 //! answer came from, and its server key.
 //!
@@ -37,6 +39,14 @@ const KEY_DIGITS: usize = 64;
 const UNIQUE_LOCAL: (u16, u16) = (0xfe00, 0xfc00);
 /// IPv6 link-local addresses: `fe80::/10`'s first bits, masked.
 const LINK_LOCAL_V6: (u16, u16) = (0xffc0, 0xfe80);
+/// The widest IPv4 network of an interface that counts as "this network": a /8, as virtual
+/// networks such as Radmin VPN (26.0.0.0/8) and Hamachi (25.0.0.0/8) give their adapters. A
+/// wider one (a /0 would be the whole internet) is not counted.
+pub const WIDEST_V4: u8 = 8;
+/// The widest IPv6 network of an interface that counts: a /64, one link's network.
+pub const WIDEST_V6: u8 = 64;
+/// IPv4 prefixes from this length on (/31, /32) are point-to-point: no broadcast address.
+const POINT_TO_POINT_V4: u8 = 31;
 
 /// What a server says about itself on the home network.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -72,6 +82,57 @@ pub fn is_home(ip: IpAddr) -> bool {
                 || first & LINK_LOCAL_V6.0 == LINK_LOCAL_V6.1
         }
     }
+}
+
+/// A network one of this machine's interfaces is on: the interface's address and its prefix
+/// length (a virtual network's adapter, such as Radmin VPN's 26.x.y.z/8, is one).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Subnet {
+    /// The interface's own address.
+    pub address: IpAddr,
+    /// How many leading bits name the network.
+    pub prefix: u8,
+}
+
+impl Subnet {
+    /// Whether `ip` is a single host on this network: same family, the same leading bits, the
+    /// network no wider than [`WIDEST_V4`] / [`WIDEST_V6`], and not its broadcast, multicast or
+    /// unspecified address.
+    pub fn contains(&self, ip: IpAddr) -> bool {
+        match (self.address.to_canonical(), ip.to_canonical()) {
+            (IpAddr::V4(own), IpAddr::V4(ip)) => {
+                if !(WIDEST_V4..=32).contains(&self.prefix) || ip.is_unspecified() {
+                    return false;
+                }
+                let mask = u32::MAX
+                    .checked_shl(32 - u32::from(self.prefix))
+                    .unwrap_or(0);
+                // A /31 or /32 has no broadcast address.
+                let broadcast = self.prefix < POINT_TO_POINT_V4 && u32::from(ip) | mask == u32::MAX;
+                own == ip
+                    || (u32::from(own) & mask == u32::from(ip) & mask
+                        && !broadcast
+                        && !ip.is_multicast()
+                        && !ip.is_broadcast())
+            }
+            (IpAddr::V6(own), IpAddr::V6(ip)) => {
+                if !(WIDEST_V6..=128).contains(&self.prefix) || ip.is_unspecified() {
+                    return false;
+                }
+                let mask = u128::MAX
+                    .checked_shl(128 - u32::from(self.prefix))
+                    .unwrap_or(0);
+                own == ip || (u128::from(own) & mask == u128::from(ip) & mask && !ip.is_multicast())
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Whether `ip` is on "this network": a home address ([`is_home`]) or a host on one of `subnets`,
+/// the networks of this machine's interfaces that are up. Only those are answered.
+pub fn on_network(ip: IpAddr, subnets: &[Subnet]) -> bool {
+    is_home(ip) || subnets.iter().any(|subnet| subnet.contains(ip))
 }
 
 fn valid_nonce(nonce: &str) -> bool {
@@ -192,5 +253,64 @@ mod tests {
         for away in ["8.8.8.8", "100.64.0.1", "2001:db8::1", "::ffff:8.8.8.8"] {
             assert!(!is_home(away.parse().unwrap()), "{away}");
         }
+    }
+
+    fn subnet(address: &str, prefix: u8) -> Subnet {
+        Subnet {
+            address: address.parse().unwrap(),
+            prefix,
+        }
+    }
+
+    fn on(ip: &str, subnets: &[Subnet]) -> bool {
+        on_network(ip.parse().unwrap(), subnets)
+    }
+
+    #[test]
+    fn a_virtual_network_of_our_own_counts() {
+        let radmin = subnet("26.10.20.30", 8);
+        let hamachi = subnet("25.1.2.3", 8);
+        let tailscale = subnet("100.101.102.103", 10);
+        let ours = [radmin, hamachi, tailscale];
+        for friend in [
+            "26.99.1.2",
+            "::ffff:26.99.1.2",
+            "25.200.0.9",
+            "100.64.0.1",
+            "100.127.255.1",
+        ] {
+            assert!(on(friend, &ours), "{friend}");
+        }
+        // Not on one of our networks: refused, as is the public internet.
+        for away in ["27.0.0.1", "100.128.0.1", "8.8.8.8", "1.1.1.1"] {
+            assert!(!on(away, &ours), "{away}");
+        }
+        // Without such an interface, the same friends are refused.
+        for friend in ["26.99.1.2", "25.200.0.9", "100.64.0.1"] {
+            assert!(!on(friend, &[]), "{friend}");
+        }
+        // Home stays home without any interface.
+        assert!(on("192.168.1.5", &[]));
+    }
+
+    #[test]
+    fn broadcast_multicast_and_too_wide_networks_do_not_count() {
+        let radmin = subnet("26.10.20.30", 8);
+        assert!(!radmin.contains("26.255.255.255".parse().unwrap()));
+        assert!(!radmin.contains("0.0.0.0".parse().unwrap()));
+        assert!(!radmin.contains("255.255.255.255".parse().unwrap()));
+        // Wider than a /8 (up to the whole internet) is never "this network".
+        assert!(!subnet("26.10.20.30", 7).contains("27.0.0.1".parse().unwrap()));
+        assert!(!subnet("203.0.113.4", 0).contains("8.8.8.8".parse().unwrap()));
+        // A point-to-point /32 holds only its own address.
+        let point = subnet("100.80.0.2", 32);
+        assert!(point.contains("100.80.0.2".parse().unwrap()));
+        assert!(!point.contains("100.80.0.3".parse().unwrap()));
+        // IPv6: one /64 counts, a wider one does not; families never mix.
+        let six = subnet("2001:db8:1:2::7", 64);
+        assert!(six.contains("2001:db8:1:2::99".parse().unwrap()));
+        assert!(!six.contains("2001:db8:1:3::99".parse().unwrap()));
+        assert!(!subnet("2001:db8::7", 32).contains("2001:db8:9::1".parse().unwrap()));
+        assert!(!six.contains("26.1.1.1".parse().unwrap()));
     }
 }

@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Answering launchers on this PC and the home network ([`romevi_session::lan`]): a UDP socket
-//! on the first free port of [`lan::PORTS`], on a thread of its own. Only questions from home
-//! addresses are answered, at most [`ANSWERS_PER_SECOND`] a second, so the server cannot be
-//! used to send datagrams anywhere else.
-use romevi_session::lan::{self, Found};
+//! on the first free port of [`lan::PORTS`], on a thread of its own. Only questions from "this
+//! network" are answered ([`lan::on_network`]: a home address, or a host on the network of one
+//! of this machine's interfaces, such as a virtual network's adapter), only to the asker, at
+//! most [`ANSWERS_PER_SECOND`] a second, so the server cannot be used to send datagrams anywhere
+//! else.
+use romevi_session::lan::{self, Found, Subnet};
 use std::{
     io,
     net::{Ipv4Addr, SocketAddr, UdpSocket},
@@ -19,6 +21,9 @@ const ANSWERS_PER_SECOND: u32 = 20;
 const LISTEN_FOR: Duration = Duration::from_secs(1);
 /// A second.
 const SECOND: Duration = Duration::from_secs(1);
+/// How long the interfaces' networks are kept before they are read again (an adapter such as a
+/// virtual network's may come up after the server started).
+const REREAD_NETWORKS: Duration = Duration::from_secs(10);
 
 /// What a question is answered with: `None` once the server is gone, which ends the thread.
 pub(crate) type Answer = Arc<dyn Fn() -> Option<Found> + Send + Sync>;
@@ -69,24 +74,71 @@ pub(crate) fn start(answer: Answer) -> io::Result<Option<u16>> {
     Ok(Some(port))
 }
 
+/// The networks of this machine's interfaces, read again every [`REREAD_NETWORKS`].
+struct Networks {
+    read_at: Option<Instant>,
+    subnets: Vec<Subnet>,
+}
+
+impl Networks {
+    /// The networks at `now`, read again when the last reading is too old.
+    fn at(&mut self, now: Instant) -> &[Subnet] {
+        if self
+            .read_at
+            .is_none_or(|read_at| now.duration_since(read_at) >= REREAD_NETWORKS)
+        {
+            self.read_at = Some(now);
+            self.subnets = interfaces();
+        }
+        &self.subnets
+    }
+}
+
+/// The networks of this machine's interfaces that are up (none when they cannot be read).
+fn interfaces() -> Vec<Subnet> {
+    let Ok(interfaces) = if_addrs::get_if_addrs() else {
+        return Vec::new();
+    };
+    interfaces
+        .into_iter()
+        .filter(|interface| interface.is_oper_up() && !interface.is_loopback())
+        .map(|interface| match interface.addr {
+            if_addrs::IfAddr::V4(v4) => Subnet {
+                address: v4.ip.into(),
+                prefix: v4.prefixlen,
+            },
+            if_addrs::IfAddr::V6(v6) => Subnet {
+                address: v6.ip.into(),
+                prefix: v6.prefixlen,
+            },
+        })
+        .collect()
+}
+
 fn serve(socket: &UdpSocket, answer: &Answer) {
     let mut budget = Budget::new(Instant::now());
+    let mut networks = Networks {
+        read_at: None,
+        subnets: Vec::new(),
+    };
     let mut buffer = [0u8; lan::LARGEST];
     loop {
         let heard = socket.recv_from(&mut buffer);
         let Some(found) = answer() else { return };
         let Ok((read, from)) = heard else { continue };
-        if let Some(reply) = reply(&buffer[..read], from, &found)
-            && budget.take(Instant::now())
+        let now = Instant::now();
+        if let Some(reply) = reply(&buffer[..read], from, &found, networks.at(now))
+            && budget.take(now)
         {
             let _ = socket.send_to(&reply, from);
         }
     }
 }
 
-/// The answer to `datagram` from `from`: only a question, only from a home address.
-fn reply(datagram: &[u8], from: SocketAddr, found: &Found) -> Option<Vec<u8>> {
-    if !lan::is_home(from.ip()) {
+/// The answer to `datagram` from `from`: only a question, only from "this network" (a home
+/// address or a host on one of `subnets`).
+fn reply(datagram: &[u8], from: SocketAddr, found: &Found, subnets: &[Subnet]) -> Option<Vec<u8>> {
+    if !lan::on_network(from.ip(), subnets) {
         return None;
     }
     lan::answer(lan::read_question(datagram)?, found)
@@ -121,13 +173,28 @@ mod tests {
         let question = lan::question("00112233445566778899aabb").unwrap();
         let home: SocketAddr = "192.168.1.7:50000".parse().unwrap();
         let away: SocketAddr = "8.8.8.8:50000".parse().unwrap();
-        let answer = reply(&question, home, &found()).unwrap();
+        let answer = reply(&question, home, &found(), &[]).unwrap();
         assert_eq!(
             lan::read_answer(&answer, "00112233445566778899aabb"),
             Some(found())
         );
-        assert!(reply(&question, away, &found()).is_none());
-        assert!(reply(b"hello", home, &found()).is_none());
+        assert!(reply(&question, away, &found(), &[]).is_none());
+        assert!(reply(b"hello", home, &found(), &[]).is_none());
+    }
+
+    #[test]
+    fn a_friend_on_a_virtual_network_of_ours_is_answered() {
+        let question = lan::question("00112233445566778899aabb").unwrap();
+        let friend: SocketAddr = "26.40.50.60:50000".parse().unwrap();
+        let radmin = Subnet {
+            address: "26.1.2.3".parse().unwrap(),
+            prefix: 8,
+        };
+        assert!(reply(&question, friend, &found(), &[radmin]).is_some());
+        // Without that adapter (or from the internet) nothing is sent.
+        assert!(reply(&question, friend, &found(), &[]).is_none());
+        let away: SocketAddr = "8.8.8.8:50000".parse().unwrap();
+        assert!(reply(&question, away, &found(), &[radmin]).is_none());
     }
 
     #[test]
