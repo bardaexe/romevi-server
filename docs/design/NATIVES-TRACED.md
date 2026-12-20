@@ -2224,6 +2224,76 @@ float (task `+0x320`, passed to `+0x4B4A1F0` with the ped, and `+0x304`, compare
 not known), `_TRY_GET_RESTRICTION_EXPIRY_TIME.i1` (a byte folded into the key `(cell 0 << 16) +
 byte + 0x200`, `+0x2B2F65B`), the tracked subscription/callback natives (deep queues, not read).
 
+### Batch 42: the index scan redone, 29 more limits, 21 refused
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/44-index-scan`). Batch 41 found six unchecked indexes the first scan
+(`idxscan.py`) had passed over. Why: it never followed cell 0 (only later cells); it matched an
+index only as `[base + reg*2/4/8]`, so an index first scaled by `shl`/`imul`/`lea` and then used
+unscaled (`[base + reg]`, or as the base itself) went unseen; it lost a cell passed on in a stack
+argument or spilled to the frame; it took a `movzx` of a byte or word as a bound; and it treated a
+tail `jmp` into another function as a jump inside the same one. The second scan follows every
+cell, every register and stack slot it reaches (through pushes, spills and outgoing arguments),
+joins state at branch targets, reports any memory operand built from it (writes, reads, and calls
+or jumps through what it read), and counts as a bound only a relational compare, a `div` or an
+`and` with a mask. It finds all 75 parameters already limited. Over every allowed native it left
+164 groups with no bound (93 of them reads only) and 971 with a compare; each group of the first
+kind that writes or calls was read by hand.
+
+**Limits added** (`limits/arrays.rs`, tested in `array_limit_tests.rs`):
+
+| Natives | Parameter | Range | Evidence |
+|---|---|---|---|
+| `_ENABLE_FLOOR_OF_ELEVATOR`, `_DISABLE_FLOOR_OF_ELEVATOR` | `floor` | 0..31 | `+0x3C20C30`/`+0x3C20B90`: bit `floor` of the set at elevator `+0x80`, whose word count (`+0x88`) is run time; word 0 is always there |
+| `_SET_`/`_CLEAR_TAG_BIT_OF_LOCATION_GROUP` | `tagBit` | 0..63 | `+0x2F6BE80`: `[value + 0x68 + (b>>5)*4]`; the value is `+8` into a 0x78-byte entry (`+0x60BF10`), so it ends at `+0x70` |
+| `_SET_SCRIPT_STATE_BIT_OF_COMPOUND`, `_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET` | `bit`, `i1` | 0..31 | `+0x2AFA6E0`/`+0x2AFA720`: the compound's word at `+0`; the next field `+4` |
+| `_SET_STATE_FLAG_OF_COMPOUND`, `_IS_STATE_FLAG_OF_COMPOUND_SET` | `flag`, `i1` | 0..31 | `+0x2AFA750`/`+0x2AFA820`: the word at `+4`; `+0x2AFA8B0` writes `+8`..`+0x14` |
+| `_SET_MAP_LOCATION_FLAG_OF_COMPOUND` | `flagIndex` | 0..31 | `+0x2AFA960`: the word at `+0x20`; the next field `+0x24` |
+| `_SET_ATTRIBUTE_FLAG_OF_COMPOUND` | `flag` | 0..31 | `+0x2AFAA00`: the word at `+0x24`, read whole with `bt` (`+0x2AFAA40`) and cleared whole (`+0x2AFAA70`) |
+| `_UI_PROMPT_SET_ATTRIBUTE` | `attribute` | 0..127 | `+0x508870`: 64-bit words at prompt `+0xC0`; the prompt's next field is `+0xD0` (the 38 callers of the prompt lookup `+0x29E8D30`) |
+| `_UI_PROMPT_SET_TYPE` | `type` | 0..31 | `+0x450C1A0`: the word at prompt `+0xC60`, reset as one word (`+0x50B1F1`); the next field `+0xC64` |
+| `_SET_`/`_CLEAR_PLAYER_ACTION_PROMPT_KIND_BLOCKED` | `promptKind` | 0..31 | `+0x45112E0`: bit at `+0x1ADC` of the prompt state `[+0xA9B3E18]`; every other use reads it as one word (`+0x369DC11`, `+0x50727B1`, `+0x5072D5C`, `+0x50737DA`); the next field `+0x1AE4` |
+| `SET_PLAYER_CONTROL` | `index` | 0..8 | `+0x1A33B30`: the request slot `[state + 8 + slot*16]` (`movsxd`, no check); `+0x1A33F10` jumps through a table at `+0x78B0AB8` by slot whose second table starts nine entries on (`+0x2847E6D`) |
+| `_CLEAR_PLAYER_CHARACTER_STATE_REQUEST`, `_FOR_ALL`, `_SLOT` | `slot` (were `i1`, `i0`, `i1`) | 0..8 | the same slots: `+0x19D0A80`, `+0x2851AC0` > `+0x1171240`, `+0x284F020` (which also reaches `+0x1A33F10`) |
+| `_DISABLE_VEHICLE_BEHAVIOUR_FLAG` | `flag` | 0..31 | `+0x56B18C0`: bit of the word at `+0x40`, which `+0x4A67512` then tests whole for "none left" |
+| `_SET_SCRIPT_GLOBAL_FLAG` | `flag` | 0..63 | `+0x4AA0390`: bit of the set at `+0xA922EB0`, cleared as one 64-bit word (`+0x2ABBAD8`); the next global `+0xA922EB8` |
+| `_EVALUATE_EASING_CURVE`, `_LERP`, `_MAP_RANGE` | `curve` | 0..41 | `+0x5210E10` jumps through the `.rdata` table `+0x6510570` by curve (`movsxd`): 42 code addresses, then data |
+| `_QUEUE_BINK_MOVIE_DISPLAY_MEDIA` | `i0` | 0..7 | `+0x3A1AD40` writes the 28-byte slot at `+0x9165920 + i0*28`; `+0x39CC300` walks the array as eight slots |
+| `_RECORD_MESSAGE_HISTORY_ENTRY` | `i1` | 0..49 | `+0x1B91D10`: 0 records nothing, else `inc [history + 8 + i1*4]`; the record ring starts at `+0xD0` (100 entries of 16 bytes to `+0x710`) |
+| `_ROPE_SET_LENGTH` | `i2` | 0..1 | `+0xA83CA0` writes the 32-byte entry `+0x60 + i2*32` of the rope (a word index); every caller passes 0 or 1 (`+0x1D75D33`, `+0xA83BC1`, `+0x2535580`), and the rope's fields go on at `+0xA0` |
+| `_SET_POOL_TABLE_BALL_OBJECT`, `_SET_POOL_BALL_POSITION` | `i1` | 0..15 | `+0x38FEA40`/`+0x38FF550`: `+0x600 + i1*16` and `+0x700 + i1*128` of the table; a parallel per-ball array starts at `+0xF00` (`+0x38FF6D0`) |
+| `_CLEAR_GLOBAL_SCRIPT_SET` | `scriptSet` | 0..6 | `+0x2B1D110` clears the 16-byte set `[+0xA9EC928] + scriptSet*16` and calls through its entries; the manager is 0x80 bytes (`+0x2B1CDA4`) and its destructor frees seven sets (`+0x2B1CE10`) |
+
+**Refused** (`deny`; a write at the index into an array only sized at run time, so no fixed limit
+holds it): the nineteen managed light setters (`_SET_LIGHT_AREA_HEIGHT`/`_WIDTH`, `_COLOUR`,
+`_DIRECTION`, `_FALLOFF`, `_INTENSITY`, `_MOVING_SHADOWS`, `_POSITION`, `_SHADOWS_ENABLED`,
+`_TANGENT`, `_TYPE`, `_VISIBLE`, `_SET_PRESET_INDEX_OF_LIGHT`, the four `_SET_RECT_LIGHT_*_ANGLE_*`,
+`_SET_SPOT_LIGHT_INNER_`/`_OUTER_ANGLE`: e.g. `+0x4512520` writes `[lights + 0x28] + light*0x90`;
+the array grows as lights are added, `+0x2361BE0`); `SET_ANIM_FILTER` (with `b2` FALSE,
+`+0x3E969DC` writes `[list + i1*4]` of the filter's run-time list with no compare against its
+count); `_CLEAR_AMBIENT_SPAWN_GROUP_ENTRY` (`+0x451B600` checks the group and entry but not
+`pointIndex`, then `+0x25F410` writes the 28-byte point; the getter compares it with the entry's
+run-time count, `+0x4519E7A`).
+
+**Retyped**: `NETWORK_HANDLE_FROM_MEMBER_ID`/`_USER_ID`'s second cell is `gamerHandle:Any*` (was
+`gamerHandleSize:int`): it is read as a qword and handed on as the address `+0x186C090` zeroes 12
+bytes at and `+0x17595E0` writes the 12-byte handle to.
+
+**Read and left**: the pool handles (`SET_INTERIOR_ACTIVE`, `DISABLE_INTERIOR`, the instance
+natives `_SET_INSTANCE_ENABLED`/`_INITIALIZED`/`_PARENT`/`_STATE`,
+`_REFRESH_SCRIPT_INSTANCE_TIMER`, `_GET_INSTANCE_ITEM_WITHIN_CONDITIONS`: the slot `handle >> 8`
+is read from the pool's flag array with no compare against its run-time size, and used only when
+its flags hold the in-use mask and the handle's generation, as batch 39's volume handles); the
+inventory collections (`INVENTORY_COMPARE_GUIDS`, `_INVENTORY_APPLY_`/`_DESTROY_ITEM_COLLECTION`:
+checked below 15 by `+0x19111B0` first, a check in a callee the scan does not see);
+`_REGISTER_PED_EVENT_CALLBACK.event` (a key of an open-addressing table, `and` with its mask);
+nine `Any` cells that are buffers or objects, not indexes; and the 93 groups that only read
+(the managed light getters, shocking event types into `.rdata`, `SET_CLOCK_DATE.month` and the
+other month tables, tracked points, ball statistics, telemetry keys and others: at most a read
+where the value points, which can crash only the caller's own game). For the coordinator: a pool
+handle whose slot passes the size of the flag array reads past it, and a stray match there would
+let the instance setters write; a size check on pool handles would close that.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

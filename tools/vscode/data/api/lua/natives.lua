@@ -7465,6 +7465,8 @@ function Native_Entity._SET_ANIMPOSTFX_TRANSITION_PARAMS(effect, floats1, floats
 function Native_Entity._SET_ATMOSPHERE_TIMECYCLE_PARAM(i0, unused1, value) end
 
 ---_SET_ATTRIBUTE_FLAG_OF_COMPOUND `0xE34666972583A6E1`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---
+---A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
 ---@param compound integer|string Hash
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -9990,6 +9992,8 @@ function Native_Graphics._PLAY_ANIMPOSTFX_STACKHASH_TIMED(effect, durationMs) en
 function Native_Graphics._PREPARE_MOVIE_GROUP(movieGroup) end
 
 ---_QUEUE_BINK_MOVIE_DISPLAY_MEDIA `0xE0FCB7D6D18D9593`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---A resource may not give `i0` less than 0 or more than 7: there are eight movie display slots, and the game writes the one given without checking it.
 ---@param i0 integer int
 ---@param movieHash integer int
 ---@param i2 integer int
@@ -10218,6 +10222,8 @@ function Native_Graphics._SET_SCRIPT_RENDER_SCALE_LIMIT(limit) end
 function Native_Graphics._SET_SCRIPT_SEARCH_RANGE(range) end
 
 ---_SET_SCRIPT_STATE_BIT_OF_COMPOUND `0xBA025254EF860BBA`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---A resource may not give `bit` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
 ---@param compound integer|string Hash
 ---@param bit integer int
 ---@param toggle boolean BOOL
@@ -10258,6 +10264,8 @@ function Native_Graphics._SET_SIGN_TEXT_DIGITS(entity, i1, b2, i3, i4, i5, i6, i
 function Native_Graphics._SET_SIGN_TEXT_LABEL(entity, i1, textLabel) end
 
 ---_SET_STATE_FLAG_OF_COMPOUND `0x36F111084DF563F4`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
 ---@param compound integer|string Hash
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -11108,6 +11116,8 @@ function Native_Hud._IS_LOCALIZED_TEXT_EMPTY(text) end
 function Native_Hud._IS_UI_MESSAGE_QUEUE_EMPTY() end
 
 ---_RECORD_MESSAGE_HISTORY_ENTRY `0x14EE85DCABFB012E`. Name known: vise:proposed. [Reference](docs/natives/HUD.md)
+---
+---A resource may not give `i1` less than 0 or more than 49: the message history counts 49 kinds, and the game adds to the count of the one given without checking it.
 ---@param message romevi.native.Out|romevi.native.Struct? Any*
 ---@param i1 integer int
 function Native_Hud._RECORD_MESSAGE_HISTORY_ENTRY(message, i1) end
@@ -11540,6 +11550,8 @@ function Native_Hud._UI_PROMPT_REGISTER_END(prompt) end
 function Native_Hud._UI_PROMPT_SET_ALLOWED_ACTION(prompt, action) end
 
 ---_UI_PROMPT_SET_ATTRIBUTE `0x1D1E7FC0A9F1892A`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it.
 ---@param prompt integer Prompt
 ---@param attribute integer int
 ---@param enabled boolean BOOL
@@ -11642,6 +11654,8 @@ function Native_Hud._UI_PROMPT_SET_STANDARD_MODE(prompt, releaseMode) end
 function Native_Hud._UI_PROMPT_SET_TRANSPORT_MODE(prompt, mode) end
 
 ---_UI_PROMPT_SET_TYPE `0x6406DC4E0B5A3BAF`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it.
 ---@param prompt integer Prompt
 ---@param type integer int
 function Native_Hud._UI_PROMPT_SET_TYPE(prompt, type) end
@@ -15741,6 +15755,8 @@ function Native_Misc._CLEAR_ENABLED_LOCATION_GROUP(locationGroup) end
 function Native_Misc._CLEAR_EXTRA_CONTENT_LOCATION_TAGS(location) end
 
 ---_CLEAR_GLOBAL_SCRIPT_SET `0xA5DA8EB6B033F543`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `scriptSet` less than 0 or more than 6: there are seven global script sets, and the game clears the one given, calling through what it holds, without checking it.
 ---@param scriptSet integer int
 function Native_Misc._CLEAR_GLOBAL_SCRIPT_SET(scriptSet) end
 
@@ -15790,6 +15806,8 @@ function Native_Misc._CLEAR_STATE_FLAG_OF_CONTENT_LOCATION(location, stateFlag) 
 function Native_Misc._CLEAR_STORED_CHARACTER_ITEM_IN_SLOT(character, slot) end
 
 ---_CLEAR_TAG_BIT_OF_LOCATION_GROUP `0xB2BE85D00ECEEAB4`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.
 ---@param locationGroup integer int
 ---@param tagBit integer int
 function Native_Misc._CLEAR_TAG_BIT_OF_LOCATION_GROUP(locationGroup, tagBit) end
@@ -15984,6 +16002,8 @@ function Native_Misc._DETACH_SCRIPT_AREA_FROM_ENTITY(scriptArea, b1) end
 function Native_Misc._DISABLE_ALL_FLOORS_OF_ELEVATOR(elevator) end
 
 ---_DISABLE_FLOOR_OF_ELEVATOR `0x9742203B2FF3D67C`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.
 ---@param elevator integer int
 ---@param floor integer int
 function Native_Misc._DISABLE_FLOOR_OF_ELEVATOR(elevator, floor) end
@@ -16040,17 +16060,23 @@ function Native_Misc._DO_ANY_ACTIVE_INSTANCES_HAVE_FLAG() end
 function Native_Misc._ENABLE_ALL_FLOORS_OF_ELEVATOR(elevator) end
 
 ---_ENABLE_FLOOR_OF_ELEVATOR `0x912443527F91A3A9`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.
 ---@param elevator integer int
 ---@param floor integer int
 function Native_Misc._ENABLE_FLOOR_OF_ELEVATOR(elevator, floor) end
 
 ---_EVALUATE_EASING_CURVE `0x9A87E367ADB62BA4`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.
 ---@param curve integer int
 ---@param time number float
 ---@return number # float
 function Native_Misc._EVALUATE_EASING_CURVE(curve, time) end
 
 ---_EVALUATE_EASING_CURVE_LERP `0x1D77FD96640D7676`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.
 ---@param curve integer int
 ---@param time number float
 ---@param f2 number float
@@ -16059,6 +16085,8 @@ function Native_Misc._EVALUATE_EASING_CURVE(curve, time) end
 function Native_Misc._EVALUATE_EASING_CURVE_LERP(curve, time, f2, f3) end
 
 ---_EVALUATE_EASING_CURVE_MAP_RANGE `0x4957A61D1C70F2DF`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.
 ---@param curve integer int
 ---@param f1 number float
 ---@param f2 number float
@@ -17646,6 +17674,8 @@ function Native_Misc._IS_SAVE_IN_PROGRESS() end
 function Native_Misc._IS_SCRIPT_AREA_EVENT_TRIGGER_ACTIVE(scriptArea, i1) end
 
 ---_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET `0xF526872B6EA7D86B`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `i1` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
 ---@param compound integer|string Hash
 ---@param i1 integer int
 ---@return boolean # BOOL
@@ -17656,6 +17686,8 @@ function Native_Misc._IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET(compound, i1) end
 function Native_Misc._IS_STARTUP_SEQUENCE_PENDING() end
 
 ---_IS_STATE_FLAG_OF_COMPOUND_SET `0xCF5DB566FA7A2231`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `i1` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
 ---@param compound integer|string Hash
 ---@param i1 integer int
 ---@return boolean # BOOL
@@ -18288,6 +18320,8 @@ function Native_Misc._SET_INACTIVE_CONTENT_LOCATION(location, toggle) end
 function Native_Misc._SET_LOOTED_FLAGS_OF_COMPOUND(compound, flags) end
 
 ---_SET_MAP_LOCATION_FLAG_OF_COMPOUND `0xA07CFB5742F38176`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `flagIndex` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
 ---@param compound integer|string Hash
 ---@param flagIndex integer int
 ---@param toggle boolean BOOL
@@ -18306,6 +18340,8 @@ function Native_Misc._SET_PED_TRANSITION_DEEPLINK_CONSUMED() end
 function Native_Misc._SET_POOL_AIMING_ENABLED(table, enabled) end
 
 ---_SET_POOL_BALL_POSITION `0x70B8F3167CBC667E`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `i1` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.
 ---@param i0 integer int
 ---@param i1 integer int
 ---@param positionXY integer Hash64
@@ -18322,6 +18358,8 @@ function Native_Misc._SET_POOL_CUE_HEADING(table, heading) end
 function Native_Misc._SET_POOL_CUE_STRIKE_OFFSET(i0, offsetXY) end
 
 ---_SET_POOL_TABLE_BALL_OBJECT `0x031736BF9126F80D`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `i1` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.
 ---@param object romevi.native.Entity Object
 ---@param i1 integer int
 ---@param i2 integer int
@@ -18418,6 +18456,8 @@ function Native_Misc._SET_STATE_FLAG_OF_CONTENT_LOCATION(location, stateFlag) en
 function Native_Misc._SET_SUPPRESSED_ESTATE_FLAGS(flags, toggle) end
 
 ---_SET_TAG_BIT_OF_LOCATION_GROUP `0x627AE424B521075B`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.
 ---@param locationGroup integer int
 ---@param tagBit integer int
 function Native_Misc._SET_TAG_BIT_OF_LOCATION_GROUP(locationGroup, tagBit) end
@@ -20140,8 +20180,8 @@ function Native_Network.NETWORK_HANDLE_FROM_FRIEND(friendIndex, gamerHandle) end
 
 ---NETWORK_HANDLE_FROM_MEMBER_ID `0x29E1A3B35F02DE41`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---@param memberId string ScriptString
----@param gamerHandleSize integer int
-function Native_Network.NETWORK_HANDLE_FROM_MEMBER_ID(memberId, gamerHandleSize) end
+---@param gamerHandle romevi.native.Out|romevi.native.Struct? Any*
+function Native_Network.NETWORK_HANDLE_FROM_MEMBER_ID(memberId, gamerHandle) end
 
 ---NETWORK_HANDLE_FROM_PLAYER `0x938C494CC7714D47`. Name known: traced. [Reference](docs/natives/NETWORK.md)
 ---@param unused0 integer int
@@ -20155,8 +20195,8 @@ function Native_Network.NETWORK_HANDLE_FROM_STRING(string, outHandle) end
 
 ---NETWORK_HANDLE_FROM_USER_ID `0x078513A3232AE227`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---@param userId string ScriptString
----@param gamerHandleSize integer int
-function Native_Network.NETWORK_HANDLE_FROM_USER_ID(userId, gamerHandleSize) end
+---@param gamerHandle romevi.native.Out|romevi.native.Struct? Any*
+function Native_Network.NETWORK_HANDLE_FROM_USER_ID(userId, gamerHandle) end
 
 ---NETWORK_HASH_FROM_GAMER_HANDLE `0x30D35713A7A8A53C`. Name known: traced. [Reference](docs/natives/NETWORK.md)
 ---@param gamerHandle romevi.native.Out|romevi.native.Struct? Any*
@@ -20636,10 +20676,10 @@ function Native_Network._UNREGISTER_REPLICATED_OBJECT(unused0) end
 ---@field NETWORK_GET_PLAYER_INDEX_FROM_PED fun(ped: romevi.native.Entity)
 ---@field NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT fun()
 ---@field NETWORK_HANDLE_FROM_FRIEND fun(friendIndex: integer, gamerHandle: romevi.native.Out|romevi.native.Struct?)
----@field NETWORK_HANDLE_FROM_MEMBER_ID fun(memberId: string, gamerHandleSize: integer)
+---@field NETWORK_HANDLE_FROM_MEMBER_ID fun(memberId: string, gamerHandle: romevi.native.Out|romevi.native.Struct?)
 ---@field NETWORK_HANDLE_FROM_PLAYER fun(unused0: integer, gamerHandle: romevi.native.Out|romevi.native.Struct?)
 ---@field NETWORK_HANDLE_FROM_STRING fun(string: string, outHandle: number|boolean|romevi.native.Handle)
----@field NETWORK_HANDLE_FROM_USER_ID fun(userId: string, gamerHandleSize: integer)
+---@field NETWORK_HANDLE_FROM_USER_ID fun(userId: string, gamerHandle: romevi.native.Out|romevi.native.Struct?)
 ---@field NETWORK_HASH_FROM_GAMER_HANDLE fun(gamerHandle: romevi.native.Out|romevi.native.Struct?)
 ---@field NETWORK_HAS_AGE_RESTRICTIONS fun()
 ---@field NETWORK_HAS_CONTROL_OF_NETWORK_ID fun(unused0: romevi.native.Entity)
@@ -30674,6 +30714,8 @@ function Native_Physics._ROPE_RELEASE_FROM_END(entity, i1) end
 function Native_Physics._ROPE_SET_ENTITY_ATTACHMENTS_ENABLED(entity, toggle) end
 
 ---_ROPE_SET_LENGTH `0x1201450B0E4B25BA`. Name known: traced. [Reference](docs/natives/PHYSICS.md)
+---
+---A resource may not give `i2` less than 0 or more than 1: a rope has two ends, and the game writes the one given without checking it.
 ---@param entity romevi.native.Entity Entity
 ---@param any1 romevi.native.Out|romevi.native.Struct? Any*
 ---@param i2 integer int
@@ -31128,13 +31170,6 @@ function Native_Player.SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME(player) end
 ---@param player romevi.native.Entity Ped
 function Native_Player.SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(player) end
 
----SET_ANIM_FILTER `0x4EF83194F9141FBD`. Name known: vise:named. [Reference](docs/natives/PLAYER.md)
----@param any0 number|boolean|romevi.native.Handle Any
----@param i1 integer int
----@param b2 boolean BOOL
----@param i3 integer int
-function Native_Player.SET_ANIM_FILTER(any0, i1, b2, i3) end
-
 ---SET_CLOUD_SETTINGS_OVERRIDE `0x62D6FDFEA82F839E`. Name known: vise:named. [Reference](docs/natives/PLAYER.md)
 ---@param i0 integer int
 function Native_Player.SET_CLOUD_SETTINGS_OVERRIDE(i0) end
@@ -31180,6 +31215,8 @@ function Native_Player.SET_MAX_WANTED_LEVEL(maxWantedLevel) end
 function Native_Player.SET_PLAYER_CAN_LEAVE_PARACHUTE_SMOKE_TRAIL(player, toggle) end
 
 ---SET_PLAYER_CONTROL `0xD9EE36D7A7D55161`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `index` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
 ---@param player integer int
 ---@param index integer int
 ---@param flags integer int
@@ -31656,6 +31693,8 @@ function Native_Player._CLEAR_PLAYER_ACTION_POINT_DIALOGUE_CONTEXT(action) end
 function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_KEY_COUNT(action) end
 
 ---_CLEAR_PLAYER_ACTION_PROMPT_KIND_BLOCKED `0xFD4934121AAD0D2C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.
 ---@param promptKind integer int
 function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_KIND_BLOCKED(promptKind) end
 
@@ -31684,20 +31723,26 @@ function Native_Player._CLEAR_PLAYER_BEHAVIOUR_OVERRIDE_CAMERA() end
 function Native_Player._CLEAR_PLAYER_BEHAVIOUR_OVERRIDE_CONTROL() end
 
 ---_CLEAR_PLAYER_CHARACTER_STATE_REQUEST `0xCCFB5B184D9361EA`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
 ---@param storyCharacter integer|string Hash
----@param i1 integer int
+---@param slot integer int
 ---@param flags integer int
-function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST(storyCharacter, i1, flags) end
+function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST(storyCharacter, slot, flags) end
 
 ---_CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL `0x7BAA80094083D246`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param i0 integer int
+---
+---A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
+---@param slot integer int
 ---@param flags integer int
-function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL(i0, flags) end
+function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL(slot, flags) end
 
 ---_CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT `0xBDC33D7F6BA9DD3A`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
 ---@param storyCharacter integer|string Hash
----@param i1 integer int
-function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT(storyCharacter, i1) end
+---@param slot integer int
+function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT(storyCharacter, slot) end
 
 ---_CLEAR_PLAYER_INTERACTIVE_FOCUS `0x39D4C7A1A4BE6172`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param player integer int
@@ -33212,66 +33257,6 @@ function Native_Player._SET_IS_POSITIONED_LIGHT_EDITING_ACTIVE(toggle) end
 ---@param toggle boolean BOOL
 function Native_Player._SET_IS_SWITCH_PARTNER_ACTIVE(toggle) end
 
----_SET_LIGHT_AREA_HEIGHT `0x96E1A749575028DD`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param height number float
-function Native_Player._SET_LIGHT_AREA_HEIGHT(light, height) end
-
----_SET_LIGHT_AREA_WIDTH `0xF01696A418381024`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param width number float
-function Native_Player._SET_LIGHT_AREA_WIDTH(light, width) end
-
----_SET_LIGHT_COLOUR `0x35C71FAC24C9D519`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param colour Vector3 Vector3
-function Native_Player._SET_LIGHT_COLOUR(light, colour) end
-
----_SET_LIGHT_DIRECTION `0xC0BACCE30B51C3D2`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param direction Vector3 Vector3
-function Native_Player._SET_LIGHT_DIRECTION(light, direction) end
-
----_SET_LIGHT_FALLOFF `0x7EB0DE33FDE2E64E`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param falloff number float
-function Native_Player._SET_LIGHT_FALLOFF(light, falloff) end
-
----_SET_LIGHT_INTENSITY `0x30C8ED8D2018A988`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param intensity number float
-function Native_Player._SET_LIGHT_INTENSITY(light, intensity) end
-
----_SET_LIGHT_MOVING_SHADOWS `0x8472E3D7B337BF50`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param toggle boolean BOOL
-function Native_Player._SET_LIGHT_MOVING_SHADOWS(light, toggle) end
-
----_SET_LIGHT_POSITION `0x6DE1B7DFF88BCCBE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param coords Vector3 Vector3
-function Native_Player._SET_LIGHT_POSITION(light, coords) end
-
----_SET_LIGHT_SHADOWS_ENABLED `0xFD87F42BFDE69021`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param toggle boolean BOOL
-function Native_Player._SET_LIGHT_SHADOWS_ENABLED(light, toggle) end
-
----_SET_LIGHT_TANGENT `0x36689205015F57C6`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param tangent Vector3 Vector3
-function Native_Player._SET_LIGHT_TANGENT(light, tangent) end
-
----_SET_LIGHT_TYPE `0x878AF648126F5AA0`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param type integer int
-function Native_Player._SET_LIGHT_TYPE(light, type) end
-
----_SET_LIGHT_VISIBLE `0xE998671F8936516F`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param toggle boolean BOOL
-function Native_Player._SET_LIGHT_VISIBLE(light, toggle) end
-
 ---_SET_LOCAL_PLAYER_CONTROL_OVERRIDE `0x6C70E4773327B89A`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param unused0 integer int
 ---@param unused1 boolean BOOL
@@ -33438,6 +33423,8 @@ function Native_Player._SET_PLAYER_ACTION_PROMPT_KEY_MASH_PARAMS(action, i1, f2,
 function Native_Player._SET_PLAYER_ACTION_PROMPT_KEY_RHYTHM_PARAMS(action, i1, f2, f3) end
 
 ---_SET_PLAYER_ACTION_PROMPT_KIND_BLOCKED `0x35C0E668B47569B5`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.
 ---@param promptKind integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_KIND_BLOCKED(promptKind) end
 
@@ -33639,31 +33626,6 @@ function Native_Player._SET_PLAYER_WALK_AND_TALK_TARGET(player, entity, ref2) en
 ---@param ref1 romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._SET_PLAYER_WORLD_TRIGGER_TARGET(i0, ref1) end
 
----_SET_PRESET_INDEX_OF_LIGHT `0x0321DB0FF7E8A7FE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param index integer int
-function Native_Player._SET_PRESET_INDEX_OF_LIGHT(light, index) end
-
----_SET_RECT_LIGHT_HORIZONTAL_ANGLE_LEFT `0x68AB1A770D784686`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param angle number float
-function Native_Player._SET_RECT_LIGHT_HORIZONTAL_ANGLE_LEFT(light, angle) end
-
----_SET_RECT_LIGHT_HORIZONTAL_ANGLE_RIGHT `0xBC6DD5B70B37AD93`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param angle number float
-function Native_Player._SET_RECT_LIGHT_HORIZONTAL_ANGLE_RIGHT(light, angle) end
-
----_SET_RECT_LIGHT_VERTICAL_ANGLE_BOTTOM `0x83F2E001054E1B01`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param angle number float
-function Native_Player._SET_RECT_LIGHT_VERTICAL_ANGLE_BOTTOM(light, angle) end
-
----_SET_RECT_LIGHT_VERTICAL_ANGLE_TOP `0xDCB62106D19F9F6E`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param angle number float
-function Native_Player._SET_RECT_LIGHT_VERTICAL_ANGLE_TOP(light, angle) end
-
 ---_SET_RELATIONSHIP_STATE `0x3F29BC097139E9E0`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param state integer int
 function Native_Player._SET_RELATIONSHIP_STATE(state) end
@@ -33710,16 +33672,6 @@ function Native_Player._SET_SPECIAL_ABILITY_TYPE(player, abilityType, slot) end
 ---_SET_SPOT_LIGHT_ACTIVE_INDEX `0x52D6F505B13A14A4`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param index integer int
 function Native_Player._SET_SPOT_LIGHT_ACTIVE_INDEX(index) end
-
----_SET_SPOT_LIGHT_INNER_ANGLE `0x58ED5B3D7759DB80`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param angle number float
-function Native_Player._SET_SPOT_LIGHT_INNER_ANGLE(light, angle) end
-
----_SET_SPOT_LIGHT_OUTER_ANGLE `0x7F915646B0FA53CA`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param light integer int
----@param angle number float
-function Native_Player._SET_SPOT_LIGHT_OUTER_ANGLE(light, angle) end
 
 ---_SET_STORY_CHARACTER_TEMPERAMENT_CONDITION `0xB99BA0E3611EFFBB`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param storyCharacter integer int
@@ -34252,7 +34204,6 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field SET_AIR_DRAG_MULTIPLIER_FOR_PLAYERS_VEHICLE fun(player: integer, multiplier: number)
 ---@field SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME fun(player: romevi.native.Entity)
 ---@field SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME fun(player: romevi.native.Entity)
----@field SET_ANIM_FILTER fun(any0: number|boolean|romevi.native.Handle, i1: integer, b2: boolean, i3: integer)
 ---@field SET_CLOUD_SETTINGS_OVERRIDE fun(i0: integer)
 ---@field SET_DISABLE_AMBIENT_MELEE_MOVE fun(player: romevi.native.Entity, toggle: boolean)
 ---@field SET_DISPATCH_COPS_FOR_PLAYER fun(player: integer, toggle: boolean)
@@ -34336,9 +34287,9 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _CLEAR_PLAYER_ACTION_TARGET_ON_ENTITY fun(action: integer|string, entity: romevi.native.Entity)
 ---@field _CLEAR_PLAYER_BEHAVIOUR_OVERRIDE_CAMERA fun()
 ---@field _CLEAR_PLAYER_BEHAVIOUR_OVERRIDE_CONTROL fun()
----@field _CLEAR_PLAYER_CHARACTER_STATE_REQUEST fun(storyCharacter: integer|string, i1: integer, flags: integer)
----@field _CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL fun(i0: integer, flags: integer)
----@field _CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT fun(storyCharacter: integer|string, i1: integer)
+---@field _CLEAR_PLAYER_CHARACTER_STATE_REQUEST fun(storyCharacter: integer|string, slot: integer, flags: integer)
+---@field _CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL fun(slot: integer, flags: integer)
+---@field _CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT fun(storyCharacter: integer|string, slot: integer)
 ---@field _CLEAR_PLAYER_INTERACTIVE_FOCUS fun(player: integer)
 ---@field _CLEAR_PLAYER_MULTIPLIER_OVERRIDE fun(player: integer)
 ---@field _CLEAR_PLAYER_POSITION_OFFSET_FROM_VEHICLE fun(player: integer)
@@ -34633,18 +34584,6 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SET_IS_ACTION_MODE_FORCED_FOR_PLAYER fun(toggle: boolean)
 ---@field _SET_IS_POSITIONED_LIGHT_EDITING_ACTIVE fun(toggle: boolean)
 ---@field _SET_IS_SWITCH_PARTNER_ACTIVE fun(toggle: boolean)
----@field _SET_LIGHT_AREA_HEIGHT fun(light: integer, height: number)
----@field _SET_LIGHT_AREA_WIDTH fun(light: integer, width: number)
----@field _SET_LIGHT_COLOUR fun(light: integer, colour: Vector3)
----@field _SET_LIGHT_DIRECTION fun(light: integer, direction: Vector3)
----@field _SET_LIGHT_FALLOFF fun(light: integer, falloff: number)
----@field _SET_LIGHT_INTENSITY fun(light: integer, intensity: number)
----@field _SET_LIGHT_MOVING_SHADOWS fun(light: integer, toggle: boolean)
----@field _SET_LIGHT_POSITION fun(light: integer, coords: Vector3)
----@field _SET_LIGHT_SHADOWS_ENABLED fun(light: integer, toggle: boolean)
----@field _SET_LIGHT_TANGENT fun(light: integer, tangent: Vector3)
----@field _SET_LIGHT_TYPE fun(light: integer, type: integer)
----@field _SET_LIGHT_VISIBLE fun(light: integer, toggle: boolean)
 ---@field _SET_LOCAL_PLAYER_CONTROL_OVERRIDE fun(unused0: integer, unused1: boolean)
 ---@field _SET_LOCAL_PLAYER_STATE_FLAGS fun(player: integer, flags: integer, toggle: boolean)
 ---@field _SET_MAX_AMBIENT_PED_DENSITY_MULTIPLIER fun(multiplier: number)
@@ -34713,11 +34652,6 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SET_PLAYER_TARGETABILITY_OF_ENTITY fun(entity: romevi.native.Entity, targetability: integer)
 ---@field _SET_PLAYER_WALK_AND_TALK_TARGET fun(player: integer, entity: romevi.native.Entity, ref2: romevi.native.Out|romevi.native.Struct?)
 ---@field _SET_PLAYER_WORLD_TRIGGER_TARGET fun(i0: integer, ref1: romevi.native.Out|romevi.native.Struct?)
----@field _SET_PRESET_INDEX_OF_LIGHT fun(light: integer, index: integer)
----@field _SET_RECT_LIGHT_HORIZONTAL_ANGLE_LEFT fun(light: integer, angle: number)
----@field _SET_RECT_LIGHT_HORIZONTAL_ANGLE_RIGHT fun(light: integer, angle: number)
----@field _SET_RECT_LIGHT_VERTICAL_ANGLE_BOTTOM fun(light: integer, angle: number)
----@field _SET_RECT_LIGHT_VERTICAL_ANGLE_TOP fun(light: integer, angle: number)
 ---@field _SET_RELATIONSHIP_STATE fun(state: integer)
 ---@field _SET_RELATIONSHIP_VALUE fun(i0: integer, value: integer)
 ---@field _SET_RELATIONSHIP_VALUE_LOWER_BOUND fun(bound: integer)
@@ -34728,8 +34662,6 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SET_SNEAK_PROXIMITY_MIN_DISTANCE fun(distance: number)
 ---@field _SET_SPECIAL_ABILITY_TYPE fun(player: romevi.native.Entity, abilityType: integer, slot: integer)
 ---@field _SET_SPOT_LIGHT_ACTIVE_INDEX fun(index: integer)
----@field _SET_SPOT_LIGHT_INNER_ANGLE fun(light: integer, angle: number)
----@field _SET_SPOT_LIGHT_OUTER_ANGLE fun(light: integer, angle: number)
 ---@field _SET_STORY_CHARACTER_TEMPERAMENT_CONDITION fun(storyCharacter: integer, condition: integer)
 ---@field _SET_STORY_CHARACTER_TEMPERAMENT_STATE fun(storyCharacter: integer|string, state: integer)
 ---@field _SET_STORY_CHARACTER_TEMPERAMENT_SUPPRESSED fun(storyCharacter: integer|string, toggle: boolean)
@@ -34893,12 +34825,6 @@ function Native_Population._CLEAR_AMBIENT_SPAWN_GROUP_AT_COORDS(coords) end
 ---@param spawnGroup integer int
 function Native_Population._CLEAR_AMBIENT_SPAWN_GROUP_DENSITY(spawnGroup) end
 
----_CLEAR_AMBIENT_SPAWN_GROUP_ENTRY `0x9873BFAF9451F639`. Name known: traced. [Reference](docs/natives/POPULATION.md)
----@param spawnGroup integer int
----@param entry integer int
----@param pointIndex integer int
-function Native_Population._CLEAR_AMBIENT_SPAWN_GROUP_ENTRY(spawnGroup, entry, pointIndex) end
-
 ---_CLEAR_AMBIENT_SPAWN_GROUP_ITEM `0xD4FAA52DC6CF1944`. Name known: traced. [Reference](docs/natives/POPULATION.md)
 ---@param spawnGroup integer int
 ---@param item integer int
@@ -35047,7 +34973,6 @@ function Native_Population._SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES(ped, p1) end
 ---@field _CLEAR_AMBIENT_SPAWN_GROUP fun(spawnGroup: integer)
 ---@field _CLEAR_AMBIENT_SPAWN_GROUP_AT_COORDS fun(coords: Vector3)
 ---@field _CLEAR_AMBIENT_SPAWN_GROUP_DENSITY fun(spawnGroup: integer)
----@field _CLEAR_AMBIENT_SPAWN_GROUP_ENTRY fun(spawnGroup: integer, entry: integer, pointIndex: integer)
 ---@field _CLEAR_AMBIENT_SPAWN_GROUP_ITEM fun(spawnGroup: integer, item: integer)
 ---@field _ENABLE_AMBIENT_POPULATION_TYPE fun(toggle: boolean, type: integer)
 ---@field _ENABLE_POPULATION_SPAWN_POINT_AT_COORDS fun(coords: Vector3, toggle: boolean)
@@ -46320,6 +46245,8 @@ function Native_Vehicle._DEACTIVATE_VEHICLE_FLAG_OVERRIDE(vehicle, flag) end
 function Native_Vehicle._DETACH_VEHICLE_FROM_ANY_CARRIER(vehicle) end
 
 ---_DISABLE_VEHICLE_BEHAVIOUR_FLAG `0xDCDA5E7A5BF07361`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---A resource may not give `flag` less than 0 or more than 31: a vehicle's behaviour flags are one 32-bit word, and the game clears the bit given without checking it.
 ---@param entity romevi.native.Entity Entity
 ---@param flag integer int
 function Native_Vehicle._DISABLE_VEHICLE_BEHAVIOUR_FLAG(entity, flag) end
@@ -47863,6 +47790,8 @@ function Native_Vehicle._SET_SCRIPTED_VEHICLE_BEHAVIOUR_FLAG(vehicle, toggle) en
 function Native_Vehicle._SET_SCRIPTED_VEHICLE_DRIVER_FLAG(vehicle, toggle) end
 
 ---_SET_SCRIPT_GLOBAL_FLAG `0xB4856771BA4C94BC`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---A resource may not give `flag` less than 0 or more than 63: there are 64 script global flags, and the game changes the one given without checking it.
 ---@param flag integer int
 ---@param toggle boolean BOOL
 function Native_Vehicle._SET_SCRIPT_GLOBAL_FLAG(flag, toggle) end

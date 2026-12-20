@@ -11,7 +11,12 @@
 use super::Limit;
 
 /// A limit from 0 to `count - 1` on one parameter.
-const fn index(native: &'static str, parameter: usize, count: f64, why: &'static str) -> Limit {
+pub(super) const fn index(
+    native: &'static str,
+    parameter: usize,
+    count: f64,
+    why: &'static str,
+) -> Limit {
     Limit {
         native,
         parameter,

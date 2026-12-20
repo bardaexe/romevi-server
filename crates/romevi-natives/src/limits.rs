@@ -15,10 +15,12 @@
 //! argument held to the buffer's size ([`OUT_BYTES`]).
 //!
 //! A native that hands the game an index it uses unchecked (a slot, a flag bit, a table entry)
-//! has that index held to the array's real size ([`INDEX_LIMITS`]).
+//! has that index held to the array's real size ([`INDEX_LIMITS`], [`ARRAY_LIMITS`]).
 
+mod arrays;
 mod indexes;
 
+pub use arrays::ARRAY_LIMITS;
 pub use indexes::INDEX_LIMITS;
 
 use super::layout::OUT_BYTES;
@@ -70,7 +72,7 @@ pub const LIMITS: &[Limit] = &[
 
 /// Every limit: one per limited parameter.
 pub fn all_limits() -> impl Iterator<Item = &'static Limit> {
-    LIMITS.iter().chain(INDEX_LIMITS)
+    LIMITS.iter().chain(INDEX_LIMITS).chain(ARRAY_LIMITS)
 }
 
 impl Native {

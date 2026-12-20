@@ -316,12 +316,12 @@ const REFUSED: &[&str] = &[
     "_SET_PED_TARGET_ACTION_DISABLE_MASK",
 ];
 
-fn named(name: &str) -> &'static Native {
+pub(crate) fn named(name: &str) -> &'static Native {
     table().find(name).unwrap_or_else(|| panic!("{name}"))
 }
 
 /// Arguments up to and including parameter `at`, which is `value`; the rest left off.
-fn given(native: &Native, at: usize, value: f64) -> Vec<Value> {
+pub(crate) fn given(native: &Native, at: usize, value: f64) -> Vec<Value> {
     native.parameters[..=at]
         .iter()
         .enumerate()

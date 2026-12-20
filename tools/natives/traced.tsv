@@ -4722,9 +4722,9 @@ BF64780B15DB456B		traced		action:int
 A3F8F2105652CAD0		traced		action:Hash,entity:Entity	
 CC6B9B7C4603EBF7		traced			
 2B3D885A120B181C		traced			
-CCFB5B184D9361EA		traced		storyCharacter:Hash,i1:int,flags:int	
-7BAA80094083D246		traced		i0:int,flags:int	
-BDC33D7F6BA9DD3A		traced		storyCharacter:Hash,i1:int	
+CCFB5B184D9361EA		traced		storyCharacter:Hash,slot:int,flags:int	
+7BAA80094083D246		traced		slot:int,flags:int	
+BDC33D7F6BA9DD3A		traced		storyCharacter:Hash,slot:int	
 39D4C7A1A4BE6172		traced		player:int	
 8362737567DEB4D1		traced		player:int	
 A0AE833CB17398C0		traced		player:int	
@@ -4995,18 +4995,18 @@ EDDAD55304277265		traced		flag:int
 34F56E76DC3AA7C8		traced		toggle:BOOL	
 6FA839AEDCE7E1F0		traced		toggle:BOOL	
 9A6A856B3A41D3AB		traced		toggle:BOOL	
-96E1A749575028DD		traced		light:int,height:float	
-F01696A418381024		traced		light:int,width:float	
-35C71FAC24C9D519		traced		light:int,colour:Vector3	
-C0BACCE30B51C3D2		traced		light:int,direction:Vector3	
-7EB0DE33FDE2E64E		traced		light:int,falloff:float	
-30C8ED8D2018A988		traced		light:int,intensity:float	
-8472E3D7B337BF50		traced		light:int,toggle:BOOL	
-6DE1B7DFF88BCCBE		traced		light:int,coords:Vector3	
-FD87F42BFDE69021		traced		light:int,toggle:BOOL	
-36689205015F57C6		traced		light:int,tangent:Vector3	
-878AF648126F5AA0		traced		light:int,type:int	
-E998671F8936516F		traced		light:int,toggle:BOOL	
+96E1A749575028DD		traced		light:int,height:float	deny
+F01696A418381024		traced		light:int,width:float	deny
+35C71FAC24C9D519		traced		light:int,colour:Vector3	deny
+C0BACCE30B51C3D2		traced		light:int,direction:Vector3	deny
+7EB0DE33FDE2E64E		traced		light:int,falloff:float	deny
+30C8ED8D2018A988		traced		light:int,intensity:float	deny
+8472E3D7B337BF50		traced		light:int,toggle:BOOL	deny
+6DE1B7DFF88BCCBE		traced		light:int,coords:Vector3	deny
+FD87F42BFDE69021		traced		light:int,toggle:BOOL	deny
+36689205015F57C6		traced		light:int,tangent:Vector3	deny
+878AF648126F5AA0		traced		light:int,type:int	deny
+E998671F8936516F		traced		light:int,toggle:BOOL	deny
 6C70E4773327B89A		traced		unused0:int,unused1:BOOL	
 E0550C30FFE276C6		traced		player:int,flags:int,toggle:BOOL	
 370CEFE995818886		traced		multiplier:float	
@@ -5063,11 +5063,11 @@ AC416AA38CE5CC87		traced		player:int,entity:Entity,ref2:Any*
 E62D59D72E80E65E		traced		entity:Entity,targetability:int	
 AE02983B35A67F71		traced		player:int,entity:Entity,ref2:Any*	
 DE0658B8A0336CC0		traced			
-0321DB0FF7E8A7FE		traced		light:int,index:int	
-68AB1A770D784686		traced		light:int,angle:float	
-BC6DD5B70B37AD93		traced		light:int,angle:float	
-83F2E001054E1B01		traced		light:int,angle:float	
-DCB62106D19F9F6E		traced		light:int,angle:float	
+0321DB0FF7E8A7FE		traced		light:int,index:int	deny
+68AB1A770D784686		traced		light:int,angle:float	deny
+BC6DD5B70B37AD93		traced		light:int,angle:float	deny
+83F2E001054E1B01		traced		light:int,angle:float	deny
+DCB62106D19F9F6E		traced		light:int,angle:float	deny
 3F29BC097139E9E0		traced		state:int	
 E511D254B392363D		traced		i0:int,value:int	
 2A5FB5EBF1CD7145		traced		bound:int	
@@ -5076,8 +5076,8 @@ F876C0378780331F		traced		player:int,f1:float,f2:float
 3AF152C8B50EC629		traced		player:int,radius:float	
 7CFBFA5CE1F132D0		traced		distance:float	
 52D6F505B13A14A4		traced		index:int	
-58ED5B3D7759DB80		traced		light:int,angle:float	
-7F915646B0FA53CA		traced		light:int,angle:float	
+58ED5B3D7759DB80		traced		light:int,angle:float	deny
+7F915646B0FA53CA		traced		light:int,angle:float	deny
 B99BA0E3611EFFBB		traced		storyCharacter:int,condition:int	
 87AEEACD9CD27646		traced		storyCharacter:Hash,state:int	
 7EC277E8679C958F		traced		storyCharacter:Hash,toggle:BOOL	
@@ -5162,7 +5162,7 @@ AA022C2DAAC91D0E		traced
 8C2CE1A84EECE381		traced		spawnGroup:int	
 1C8DAE92414C774E		traced		coords:Vector3	
 E79FE3E332369F3B		traced		spawnGroup:int	
-9873BFAF9451F639		traced		spawnGroup:int,entry:int,pointIndex:int	
+9873BFAF9451F639		traced		spawnGroup:int,entry:int,pointIndex:int	deny
 D4FAA52DC6CF1944		traced		spawnGroup:int,item:int	
 BEF170AE2373F20A		traced		toggle:BOOL,type:int	
 340CF0692023033A		traced		coords:Vector3,toggle:BOOL	
@@ -6607,8 +6607,8 @@ B776F68AB1521E6B				perschar:int,i1:int,cancelToken:Any,taskTypeToken:int
 D6BD37C27B33065E				volume:Volume,itemSet:ItemSet,entityType:int,p3:int,modelKey:Hash64,p5:ScriptString	
 33BAC61B8087328A				text:ScriptString	
 36D40BF6D8EA1B16				string:ScriptString	
-29E1A3B35F02DE41				memberId:ScriptString,gamerHandleSize:int	
-078513A3232AE227				userId:ScriptString,gamerHandleSize:int	
+29E1A3B35F02DE41				memberId:ScriptString,gamerHandle:Any*	
+078513A3232AE227				userId:ScriptString,gamerHandle:Any*	
 144D456E691F7AD6			Hash64	item:Hash64	
 DD43AF1BE485C025				i0:int,outRopes:Any*	
 8D4DB9B0A2CE7065				any0:Any,textureDict:Any,x:float,y:float,width:float,height:float,rotation:float,r:int,g:int,b:int,a:int,f11:float,f12:float,f13:float,f14:float	
@@ -6628,3 +6628,4 @@ FFE079C8E451C6C2				i0:int,any1:Any,unused2:int
 516AB3462C14431D				inventoryId:int,i1:int,i2:int,any3:Any	
 0AB768C90340657C				playerIndex:int,replacementPed:Ped,unused3:BOOL,unused4:BOOL,b4:BOOL	
 15B993B9A8320786				cameraTypeHash:Hash32,active:BOOL	
+4EF83194F9141FBD					deny

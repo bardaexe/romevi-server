@@ -29593,9 +29593,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6787,
+    "callable": 6766,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4054,
+    "fully_documented": 4035,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -54370,6 +54370,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -62612,6 +62613,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `i0` less than 0 or more than 7: there are eight movie display slots, and the game writes the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -63672,6 +63674,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `bit` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -63860,6 +63863,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -66373,6 +66377,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 49: the message history counts 49 kinds, and the game adds to the count of the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68407,6 +68412,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68878,6 +68884,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -82259,6 +82266,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `scriptSet` less than 0 or more than 6: there are seven global script sets, and the game clears the one given, calling through what it holds, without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -82504,6 +82512,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -83367,6 +83376,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -83606,6 +83616,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -83630,6 +83641,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -83662,6 +83674,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -83702,6 +83715,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -90261,6 +90275,7 @@
           "_IS_SCRIPT_FLAG_OF_COMPOUND_SET"
         ],
         "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -90300,6 +90315,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -93078,6 +93094,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `flagIndex` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -93165,6 +93182,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -93241,6 +93259,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -93692,6 +93711,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -97474,15 +97494,15 @@
             "type": "ScriptString"
           },
           {
-            "name": "gamerHandleSize",
-            "type": "int"
+            "name": "gamerHandle",
+            "type": "Any*"
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
-        "fully_documented": true,
+        "fully_documented": false,
         "docs_page": "docs/natives/NETWORK.md",
         "examples": []
       },
@@ -97546,15 +97566,15 @@
             "type": "ScriptString"
           },
           {
-            "name": "gamerHandleSize",
-            "type": "int"
+            "name": "gamerHandle",
+            "type": "Any*"
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
-        "fully_documented": true,
+        "fully_documented": false,
         "docs_page": "docs/natives/NETWORK.md",
         "examples": []
       },
@@ -131873,6 +131893,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `i2` less than 0 or more than 1: a rope has two ends, and the game writes the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
@@ -133115,7 +133136,7 @@
         "returns": "void",
         "confidence": "vise:named",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -133292,6 +133313,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `index` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135393,6 +135415,7 @@
           "_CLEAR_PLAYER_INTERACTION_SCRIPT_FLAG"
         ],
         "refused": null,
+        "limit": "A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135527,7 +135550,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -135539,7 +135562,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -135551,7 +135575,7 @@
         "hash": "0x7BAA80094083D246",
         "params": [
           {
-            "name": "i0",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -135563,7 +135587,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -135579,7 +135604,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           }
         ],
@@ -135587,7 +135612,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142369,8 +142395,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142393,8 +142419,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142417,8 +142443,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142441,8 +142467,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142465,8 +142491,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142489,8 +142515,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142513,8 +142539,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142537,8 +142563,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142561,8 +142587,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142585,8 +142611,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142609,8 +142635,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -142633,8 +142659,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -143446,6 +143472,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -144376,8 +144403,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144400,8 +144427,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144424,8 +144451,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144448,8 +144475,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144472,8 +144499,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144734,8 +144761,8 @@
         "aliases": [
           "_SET_SPOTTING_CONE_INNER_ANGLE"
         ],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144760,8 +144787,8 @@
         "aliases": [
           "_SET_SPOTTING_CONE_OUTER_ANGLE"
         ],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -147179,8 +147206,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/POPULATION.md",
         "examples": []
       },
@@ -186755,6 +186782,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `flag` less than 0 or more than 31: a vehicle's behaviour flags are one 32-bit word, and the game clears the bit given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -193446,6 +193474,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `flag` less than 0 or more than 63: there are 64 script global flags, and the game changes the one given without checking it.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []

@@ -36,6 +36,8 @@ mod scratch;
 
 pub use scratch::{ALIGN, Exhausted, SCRATCH_BYTES, Scratch};
 
+#[cfg(test)]
+mod array_limit_tests;
 mod buffers;
 #[cfg(test)]
 mod buffers_tests;
@@ -66,7 +68,7 @@ pub use kinds::{Kind, Native, Parameter, Pointee};
 pub use layout::{
     CLASS_BYTES, CLASS_HASH_AT, CLASS_SIZE_AT, Class, HEADER_BYTES, Layout, OUT_BYTES,
 };
-pub use limits::{INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, all_limits};
+pub use limits::{ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, all_limits};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
 pub use structs::{FIELDS, Field, GUID_BYTES, get as struct_get};
 pub use table::{Domain, Table, domain_name, load, table};
