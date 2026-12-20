@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 2101,
+    "fully_documented": 2107,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -133041,35 +133041,31 @@
         "hash": "0xB15D6906AA057EBD",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -133081,35 +133077,31 @@
         "hash": "0xAE27153E35C785F7",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -133121,28 +133113,24 @@
         "hash": "0x00E281C3F67257A4",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           },
           {
             "name": "i6",
@@ -133150,7 +133138,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -133165,35 +133153,31 @@
         "hash": "0x9CC36EC490BF8052",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -133205,35 +133189,31 @@
         "hash": "0xBFA8DF38322848BE",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -133245,28 +133225,24 @@
         "hash": "0x68F80E1C8592CDC2",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           },
           {
             "name": "ref6",
@@ -133293,39 +133269,35 @@
         "hash": "0x1371DE4D38730410",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           },
           {
-            "name": "any5",
-            "type": "Any"
-          },
-          {
-            "name": "vec6",
+            "name": "coords",
             "type": "Vector3"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -133337,28 +133309,24 @@
         "hash": "0x8E837F46F857E020",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           },
           {
             "name": "i6",
@@ -133370,7 +133338,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -133385,28 +133353,24 @@
         "hash": "0xA752236B2DB6B400",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           },
           {
             "name": "any6",
@@ -133429,28 +133393,24 @@
         "hash": "0x4A38EC146ADCB8B0",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           },
           {
             "name": "any6",
@@ -133473,67 +133433,59 @@
         "hash": "0x88DEDACFB3A4908C",
         "params": [
           {
-            "name": "outVec0",
-            "type": "Vector3*"
+            "name": "actionIdAndEntity",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "actionEntity",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "actionEntityEnd",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "actionCoords",
+            "type": "Vector3"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "link00",
+            "type": "Hash64"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "link08",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "link10",
+            "type": "Hash64"
           },
           {
-            "name": "any8",
-            "type": "Any"
+            "name": "link18",
+            "type": "Hash64"
           },
           {
-            "name": "any9",
-            "type": "Any"
+            "name": "linkCoords",
+            "type": "Vector3"
           },
           {
-            "name": "ref10",
-            "type": "Any*"
+            "name": "link30",
+            "type": "Hash64"
           },
           {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "any12",
-            "type": "Any"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
+            "name": "link38",
+            "type": "int"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },

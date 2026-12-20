@@ -31360,120 +31360,108 @@ function Native_Player._ADD_STORY_CHARACTER_TEMPERAMENT_EVENT(i0, i1, entity) en
 ---@param i2 integer int
 function Native_Player._ADD_TO_PLAYER_ALT_LIST(i0, any1, i2) end
 
----_ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS `0xB15D6906AA057EBD`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
-function Native_Player._ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS(outVec0, any1, ref2, any3, any4, any5) end
+---_ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS `0xB15D6906AA057EBD`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
+function Native_Player._ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords) end
 
----_ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES `0xAE27153E35C785F7`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
-function Native_Player._ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES(outVec0, any1, ref2, any3, any4, any5) end
+---_ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES `0xAE27153E35C785F7`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
+function Native_Player._ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords) end
 
----_ALTER_PLAYER_ACTION_CLEAR_FLAG `0x00E281C3F67257A4`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
+---_ALTER_PLAYER_ACTION_CLEAR_FLAG `0x00E281C3F67257A4`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
 ---@param i6 integer int
-function Native_Player._ALTER_PLAYER_ACTION_CLEAR_FLAG(outVec0, any1, ref2, any3, any4, any5, i6) end
+function Native_Player._ALTER_PLAYER_ACTION_CLEAR_FLAG(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords, i6) end
 
----_ALTER_PLAYER_ACTION_CLEAR_LABEL `0x9CC36EC490BF8052`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
-function Native_Player._ALTER_PLAYER_ACTION_CLEAR_LABEL(outVec0, any1, ref2, any3, any4, any5) end
+---_ALTER_PLAYER_ACTION_CLEAR_LABEL `0x9CC36EC490BF8052`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
+function Native_Player._ALTER_PLAYER_ACTION_CLEAR_LABEL(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords) end
 
----_ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY `0xBFA8DF38322848BE`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
-function Native_Player._ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY(outVec0, any1, ref2, any3, any4, any5) end
+---_ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY `0xBFA8DF38322848BE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
+function Native_Player._ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords) end
 
 ---_ALTER_PLAYER_ACTION_SET_CONTEXT `0x68F80E1C8592CDC2`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
 ---@param ref6 romevi.native.Out Any*
 ---@param i7 integer int
-function Native_Player._ALTER_PLAYER_ACTION_SET_CONTEXT(outVec0, any1, ref2, any3, any4, any5, ref6, i7) end
+function Native_Player._ALTER_PLAYER_ACTION_SET_CONTEXT(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords, ref6, i7) end
 
----_ALTER_PLAYER_ACTION_SET_COORDS `0x1371DE4D38730410`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param ref0 romevi.native.Out Any*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
----@param vec6 Vector3 Vector3
-function Native_Player._ALTER_PLAYER_ACTION_SET_COORDS(ref0, any1, ref2, any3, any4, any5, vec6) end
+---_ALTER_PLAYER_ACTION_SET_COORDS `0x1371DE4D38730410`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
+---@param coords Vector3 Vector3
+function Native_Player._ALTER_PLAYER_ACTION_SET_COORDS(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords, coords) end
 
----_ALTER_PLAYER_ACTION_SET_FLAG `0x8E837F46F857E020`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
+---_ALTER_PLAYER_ACTION_SET_FLAG `0x8E837F46F857E020`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
 ---@param i6 integer int
 ---@param b7 boolean BOOL
-function Native_Player._ALTER_PLAYER_ACTION_SET_FLAG(outVec0, any1, ref2, any3, any4, any5, i6, b7) end
+function Native_Player._ALTER_PLAYER_ACTION_SET_FLAG(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords, i6, b7) end
 
 ---_ALTER_PLAYER_ACTION_SET_HELP_TEXT `0xA752236B2DB6B400`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
 ---@param any6 number|boolean|romevi.native.Handle Any
-function Native_Player._ALTER_PLAYER_ACTION_SET_HELP_TEXT(outVec0, any1, ref2, any3, any4, any5, any6) end
+function Native_Player._ALTER_PLAYER_ACTION_SET_HELP_TEXT(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords, any6) end
 
 ---_ALTER_PLAYER_ACTION_SET_LABEL `0x4A38EC146ADCB8B0`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
 ---@param any6 number|boolean|romevi.native.Handle Any
-function Native_Player._ALTER_PLAYER_ACTION_SET_LABEL(outVec0, any1, ref2, any3, any4, any5, any6) end
+function Native_Player._ALTER_PLAYER_ACTION_SET_LABEL(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords, any6) end
 
----_ALTER_PLAYER_ACTION_SET_LINKED_ENTITY `0x88DEDACFB3A4908C`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param outVec0 romevi.native.Out Vector3*
----@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
----@param any6 number|boolean|romevi.native.Handle Any
----@param any7 number|boolean|romevi.native.Handle Any
----@param any8 number|boolean|romevi.native.Handle Any
----@param any9 number|boolean|romevi.native.Handle Any
----@param ref10 romevi.native.Out Any*
----@param any11 number|boolean|romevi.native.Handle Any
----@param any12 number|boolean|romevi.native.Handle Any
----@param any13 number|boolean|romevi.native.Handle Any
-function Native_Player._ALTER_PLAYER_ACTION_SET_LINKED_ENTITY(outVec0, any1, ref2, any3, any4, any5, any6, any7, any8, any9, ref10, any11, any12, any13) end
+---_ALTER_PLAYER_ACTION_SET_LINKED_ENTITY `0x88DEDACFB3A4908C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param actionIdAndEntity integer Hash64
+---@param actionEntity integer Hash64
+---@param actionEntityEnd integer Hash64
+---@param unused3 integer int
+---@param actionCoords Vector3 Vector3
+---@param link00 integer Hash64
+---@param link08 integer Hash64
+---@param link10 integer Hash64
+---@param link18 integer Hash64
+---@param linkCoords Vector3 Vector3
+---@param link30 integer Hash64
+---@param link38 integer int
+function Native_Player._ALTER_PLAYER_ACTION_SET_LINKED_ENTITY(actionIdAndEntity, actionEntity, actionEntityEnd, unused3, actionCoords, link00, link08, link10, link18, linkCoords, link30, link38) end
 
 ---_ARE_ANY_PEDS_SUSPICIOUS_OF_PLAYER `0xCE3B788D5B3C6F40`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param i0 integer int
@@ -34173,17 +34161,17 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(i0, 
 ---@field _ADD_STORY_CHARACTER_TEMPERAMENT_DELTA fun(i0: integer, i1: integer, f2: number)
 ---@field _ADD_STORY_CHARACTER_TEMPERAMENT_EVENT fun(i0: integer, i1: integer, entity: romevi.native.Entity)
 ---@field _ADD_TO_PLAYER_ALT_LIST fun(i0: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
----@field _ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle)
----@field _ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle)
----@field _ALTER_PLAYER_ACTION_CLEAR_FLAG fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, i6: integer)
----@field _ALTER_PLAYER_ACTION_CLEAR_LABEL fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle)
----@field _ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle)
----@field _ALTER_PLAYER_ACTION_SET_CONTEXT fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, ref6: romevi.native.Out, i7: integer)
----@field _ALTER_PLAYER_ACTION_SET_COORDS fun(ref0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, vec6: Vector3)
----@field _ALTER_PLAYER_ACTION_SET_FLAG fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, i6: integer, b7: boolean)
----@field _ALTER_PLAYER_ACTION_SET_HELP_TEXT fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, any6: number|boolean|romevi.native.Handle)
----@field _ALTER_PLAYER_ACTION_SET_LABEL fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, any6: number|boolean|romevi.native.Handle)
----@field _ALTER_PLAYER_ACTION_SET_LINKED_ENTITY fun(outVec0: romevi.native.Out, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, any6: number|boolean|romevi.native.Handle, any7: number|boolean|romevi.native.Handle, any8: number|boolean|romevi.native.Handle, any9: number|boolean|romevi.native.Handle, ref10: romevi.native.Out, any11: number|boolean|romevi.native.Handle, any12: number|boolean|romevi.native.Handle, any13: number|boolean|romevi.native.Handle)
+---@field _ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3)
+---@field _ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3)
+---@field _ALTER_PLAYER_ACTION_CLEAR_FLAG fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3, i6: integer)
+---@field _ALTER_PLAYER_ACTION_CLEAR_LABEL fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3)
+---@field _ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3)
+---@field _ALTER_PLAYER_ACTION_SET_CONTEXT fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3, ref6: romevi.native.Out, i7: integer)
+---@field _ALTER_PLAYER_ACTION_SET_COORDS fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3, coords: Vector3)
+---@field _ALTER_PLAYER_ACTION_SET_FLAG fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3, i6: integer, b7: boolean)
+---@field _ALTER_PLAYER_ACTION_SET_HELP_TEXT fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3, any6: number|boolean|romevi.native.Handle)
+---@field _ALTER_PLAYER_ACTION_SET_LABEL fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3, any6: number|boolean|romevi.native.Handle)
+---@field _ALTER_PLAYER_ACTION_SET_LINKED_ENTITY fun(actionIdAndEntity: integer, actionEntity: integer, actionEntityEnd: integer, unused3: integer, actionCoords: Vector3, link00: integer, link08: integer, link10: integer, link18: integer, linkCoords: Vector3, link30: integer, link38: integer)
 ---@field _ARE_ANY_PEDS_SUSPICIOUS_OF_PLAYER fun(i0: integer)
 ---@field _BLOCK_PLAYER_ACTIVITY_FLAGS fun(i0: integer)
 ---@field _CHANGE_PLAYER_PERSCHAR_ASYNC fun(hash0: integer|string, b1: boolean, b2: boolean, b3: boolean, any4: number|boolean|romevi.native.Handle, i5: integer)

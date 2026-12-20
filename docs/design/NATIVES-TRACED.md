@@ -763,3 +763,16 @@ What the ports of other platforms' resources looked for, and what this build has
 | Plate text | none found: no native reaches a plate text. `_RESET_VEHICLE_NUMBER_PLATE_TEXT` reaches the vehicle's look component (`+0x3D45840`, the same code as `SET_VEHICLE_MOD_KIT` and `VI_SET_VEHICLE_LOOK_PRESET`), which formats a number and applies a look again |
 | Hiding the radar or HUD parts | none found by name or reach; the framework takes HUD parts off through the HUD manager's rules (`romevi_game::hud`) |
 | A frontend sound | the audio asset and sound-set natives (`_AUDIO_SOUND_SET_CREATE`, `_AUDIO_SOUND_SET_SOUND_CREATE`, `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND`) take handles of script objects the game's scripts make; not usable from a resource yet |
+
+### Batch 10: the player action block
+
+The eleven `_ALTER_PLAYER_ACTION_*` natives (handlers `+0x44FC...`) copy their first six cells
+as a 48-byte block and hand it to a worker (`+0x451C2D0` ... `+0x451CCC0`), each of which
+resolves it with `+0x451C630`: `+0x00` a dword that must not be 0 (the action), `+0x04` a
+16-byte entity handle (unaligned, resolved by `+0x350170`), `+0x18` not read, `+0x20` a position
+used when there is no entity. The cells are `actionIdAndEntity`, `actionEntity`,
+`actionEntityEnd` (`Hash64`, so no half is cut), `unused3` and `actionCoords` (a Vector3). After
+the block: `_SET_COORDS` a Vector3, `_SET_FLAG` a dword and a BOOL, `_CLEAR_FLAG` a dword,
+`_SET_LINKED_ENTITY` a 64-byte second block (`+0x00` and `+0x10` sixteen bytes each, `+0x20` a
+position, `+0x30` a byte and `+0x34` a dword, `+0x38` a byte). `_SET_CONTEXT`, `_SET_HELP_TEXT`
+and `_SET_LABEL` keep their last cells as they were (a qword handed on).
