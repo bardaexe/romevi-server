@@ -221,11 +221,9 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
         .iter()
         .filter(|n| n.parameters.iter().any(|p| p.kind == Kind::Hash64))
         .count();
-    // 17 model keys from the sources, and 9 traced (docs/design/NATIVES-TRACED.md): six
-    // natives take a door's 64-bit handle, three a model key. Four outfit natives take a
-    // 64-bit item, three an outfit request's first 8 bytes (`tools/natives/generate.py`'s
-    // corrections). Two refused kit listings take a model key.
-    assert_eq!(keyed, 35);
+    // Every whole 64-bit cell the handlers read as a value (docs/design/NATIVES-TRACED.md):
+    // model keys, doors' handles, outfit items and requests, and other 64-bit values.
+    assert_eq!(keyed, 146);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
@@ -367,11 +365,18 @@ fn results_come_back_typed() {
 
 #[test]
 fn only_natives_registered_under_a_name_run() {
-    let table = table();
+    // Every native of the built-in table has a name now; a table with one that has none still
+    // refuses it.
+    assert!(table().all().iter().all(Native::named));
+    let unnamed_table = super::table::Table::parse(
+        "94CF96E6CE45C1FD\t4BF4810\tAUDIO\t_0x94CF96E6CE45C1FD\tunnamed\tint\t\t\t\n",
+    )
+    .unwrap();
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
-    let unnamed: Vec<&Native> = table.all().iter().filter(|n| !n.named()).collect();
-    assert_eq!(unnamed.len(), 11);
+    let unnamed: Vec<&Native> = unnamed_table.all().iter().filter(|n| !n.named()).collect();
+    assert_eq!(unnamed.len(), 1);
     for native in unnamed {
+        let table = &unnamed_table;
         // By its hash, the only way to name it: refused by the server and by the game.
         let found = table.find(&format!("0x{:016X}", native.hash)).unwrap();
         let marshalled = marshal(found, &[], &mut scratch)
@@ -386,6 +391,7 @@ fn only_natives_registered_under_a_name_run() {
         }
     }
     // A proposed name (`_NAME`) is a name, and a hash that maps to a named native is it.
+    let table = table();
     let proposed = table
         .all()
         .iter()

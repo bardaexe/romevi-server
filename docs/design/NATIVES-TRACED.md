@@ -14,9 +14,13 @@ which vicehook made objects and gave weapons in the game. [What the game must
 confirm](#what-the-game-must-confirm) lists what is left.
 
 **Regenerating the table.** `tools/natives/generate.py` rebuilds `natives.tsv` from its
-sources and would drop these fixes. Give the fixes to the sources first, or apply them again
-after regenerating. The docs under `docs/natives/` were regenerated from the edited table with
-`generate.write_docs`.
+sources, then applies its `CORRECTIONS` and `tools/natives/traced.tsv`: one row a native whose
+handler was read (its name, confidence, result, parameters and flags; an empty field keeps the
+sources'). `python tools/natives/generate.py --table-only` applies `traced.tsv` to the table as
+it is and rewrites `docs/natives/`, for when the sources are not at hand. A row's confidence
+`traced` means its cells were read in the handler (the name stays the sources'; a leading `_`
+still marks it unproven); `traced-descriptive` means the native had no name and the name given
+says what the handler was seen doing, nothing more.
 
 ## How a handler reads its cells
 
@@ -486,3 +490,180 @@ differ per player and need a player online.
   one they do not; what `CLEAR_PED_DECORATIONS` takes off a tattooed skin.
 - Kits: what `_GET_KIT_TYPE`'s values and `_IS_KIT_MANAGED`'s yes or no mean, for a hair, a
   tattoo and a shirt (the wardrobe listing probe, step 2).
+
+## The unnamed natives
+
+The table's last 11 natives without a name (2026-12-20). No string, script name or earlier
+title proves a name for any of them, so each has a descriptive one (`traced-descriptive`) that
+says what its handler does. Their cells were already typed right; the names of the parameters
+are new. None of it has run in the game yet.
+
+| Native | Handler | What it does | Signature now |
+|---|---|---|---|
+| `0x94CF96E6CE45C1FD` | `+0x4BF4810` -> `+0x4C07F70` | an object from a global (`+0x4FD4560`), its radio component (`+0x1C0`) asked for its genre by `+0x245C070` (the function `_GET_ENTITY_RADIO_GENRE` uses); `0x52286504` when there is none | `Hash _GET_ACTIVE_RADIO_GENRE()` |
+| `0xBE5C23272279A9D1` | `+0x4BF5660` -> `+0x2F050F0` | the dword looked up in a hash map of 16-byte entries (the lookup `_TRY_GET_MATCHING_DISPLAY_MEDIA_WITH_FILTER` also reaches); the entry's record `+0x18`, a byte; false when not found | `BOOL _IS_DISPLAY_MEDIA_FLAG_SET(Hash media)` |
+| `0x37A6A63FE57FA549` | `+0x3E90DF0` -> `+0x3E95DE0` | a BOOL (`setne`) stored in one global byte when it differs; what reads the byte was not traced | `void _SET_MISC_GLOBAL_SWITCH(BOOL value)` |
+| `0x72B6A7519D066200` | `+0x4C17870` -> `+0x4C191D0` | the entity as a pickup (`+0x58979E0`, else the object `+0x59AC220`), then bit 46 of the pickup's flags set or cleared by `+0x1B6FBE0`, the setter of `BLOCK_PICKUP_FROM_PLAYER_COLLECTION` (bit 43), `SET_PICKUP_HIDDEN_WHEN_UNCOLLECTABLE` (22), `_SET_ENTITY_FLAG_PICKUP_PLACED` (56) and `_SET_ENTITY_PICKUP_REGISTERED` (20) | `void _SET_PICKUP_FLAG_46(Entity pickup, BOOL value)` |
+| `0xD694CD2B5ED980B4` | `+0x4BD0190` | resolves the ped (`+0x526E340`) and writes 0 to the result whatever it finds | `int _GET_PED_VALUE_ALWAYS_ZERO(Ped ped)` |
+| `0xB916583434FD0762` | `+0x4509060` -> `+0x450F890` | cell 0 read as a byte, the player (`+0x4B0330`: 0 the local player); when its ped passes `+0x4E52850`, the float goes to `+0xCA4` of the record at the player's `+0x10A8` | `void _SET_PLAYER_INFO_FLOAT(int player, float value)` |
+| `0xF4F8302A9720DDC6` | `+0x445C5A0` -> `+0x4488250` | the ped resolved; a record `{0xE7A8CDF1, byte, byte}` of the two BOOLs (the tag the no-collision list's entries carry) handed with the dword and the ped to `+0x2DE6450` | `void _SET_PED_TAGGED_SCRIPT_OPTIONS(int id, Ped ped, BOOL option1, BOOL option2)` |
+| `0x0027EED4D15D9B32` | `+0x44608F0` -> `+0x44821C0` -> `+0x2761320` | the calling script thread's id (`+0x4F61E80`); when a global flag's bit 3 is set and the global owner id is that thread's, a global dword is set to 0 | `void _RELEASE_THIS_SCRIPT_STREAMING_STATE()` |
+| `0x6C140CF048131153` | `+0x44BD890` -> `+0x5E53820` | the vehicle (`+0xD35050`), its task component (`+0x4FE39F0`, the one the drive-task natives use), handed to `+0x3797B0` | `void _RESET_VEHICLE_TASK_COMPONENT(Vehicle vehicle)` |
+| `0x7DC679BC88D6D0F1` | `+0x4A920F0` -> `+0x4A9ED50` -> `+0x3D1F540` | the vehicle's control-input component (`+0x4EC2D10`, the one `_SET_VEHICLE_CONTROL_INPUT_ENABLED` uses): bit 1 of `+0xFC` set to the BOOL; when true, `+0x5299B00(component, 0)` | `void _SET_VEHICLE_CONTROL_INPUT_FLAG(Vehicle vehicle, BOOL value)` |
+| `0xA6EC0A6FABFA920B` | `+0x4A91910` -> `+0x4A9F800` -> `+0x389DD90` | the vehicle's pick-up rope component (`+0x4E4F2E0`, the cargobob and tow truck natives'): when it holds a rope (`+0xD8`) and bit 2 of `+0x121` is set, the BOOL to the rope's `+0x286` | `void _SET_VEHICLE_PICK_UP_ROPE_FLAG(Vehicle vehicle, BOOL value)` |
+
+Three more natives take a game script's wait (the last two cells, as the six of
+[Appearance](#appearance)) and are refused: `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC`
+`0xA490361132B4E30A` (`+0x3E841C0` -> `+0x3EB4230`), `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT`
+`0x3917CCB414B4228D` (`+0x3E8F500` -> `+0x3E99700`) and `_REQUEST_OUTFIT_HASH_FOR_BODY_TYPE`
+`0xAC4EF8F92E5C040C` (`+0x3E8F6B0` -> `+0x3E97F80`). They were found by reading every handler
+and the functions it calls three levels down for the wait (`+0x1C17700`, `+0x5DC2E70`); the
+search finds the six refused before and no others.
+
+## Reading every handler
+
+From batch 2 on (2026-12-20), each native's handler is read by a sweep over the game executable
+and the functions the handler calls, three levels down. For each argument cell it records how
+the handler reads it: a dword, a float (`vmovss`), a BOOL (`cmp … 0` then `setne`), a byte, a
+whole 64-bit cell, 16 bytes at once (an entity's reference or a vector), or the cell's address.
+A 64-bit cell is followed into the functions it is handed to (in a register or on the stack):
+read or written through, it is an address (a pointer parameter, typed by the size it is read
+or written at); compared, stored or hashed, it is a value. A handler that marks the script
+heap's card for a cell (the address of the slot, minus the heap's base, shifted by 9) takes an
+address in the script heap there. The sweep also finds the game-script wait (`+0x1C17700`,
+`+0x5DC2E70`) and the task-type token (`+0x192D3C0`). A row becomes `traced` when every cell
+agrees with its type; its parameters keep the sources' names except as below.
+
+- **A cell never read** is named `unusedN` (N its cell). Its type stays.
+- **A one-cell value the game reads or writes through** becomes a pointer: `int*` for 4 bytes,
+  `float*`, `Vector3*` or `Entity*` for 16 bytes by what it is, `Any*` when the size says
+  nothing. A script gives `Native.Out(kind)` there, never a number.
+- **A cell read whole** is `Hash64` (all 64 bits reach the game, and the framework does not
+  check it against memory) only when it is proven a value: compared or computed with and
+  never handed on or stored, handed to the door lookup (`+0x686700`, as `IS_DOOR_CLOSED`'s
+  door), or given 64-bit constants by the game's scripts. A cell only stored or handed on
+  could still be used as an address further down: it stays `Any` (32 bits, checked).
+- **A model key**: a cell handed in `rcx` to `+0xBF810` (or `+0xE2A370`), the model lookup
+  `IS_MODEL_VALID` (`+0x166AE10`), `REQUEST_MODEL` and `IS_MODEL_IN_CDIMAGE` use, is
+  `modelKey:Hash64`: the 64-bit key `GET_ENTITY_MODEL` gives, or a model's name.
+
+### Batch 2: what Qbox needs, and every model key
+
+The 91 natives of the table that Qbox's resources call with an unknown parameter, and the 50
+natives that hand a cell to the model lookup. Typed 32-bit before, these model keys lost their
+upper half: `IS_PED_MODEL`, `IS_VEHICLE_MODEL`, `IS_THIS_MODEL_A_*`,
+`GET_DISPLAY_NAME_FROM_VEHICLE_MODEL`, `GET_MAKE_NAME_FROM_VEHICLE_MODEL`,
+`GET_VEHICLE_CLASS_FROM_NAME`, `GET_VEHICLE_MODEL_NUMBER_OF_SEATS`, `REQUEST_VEHICLE_ASSET`,
+`HAS_VEHICLE_ASSET_LOADED`, `REMOVE_VEHICLE_ASSET`, `SET_VEHICLE_MODEL_IS_SUPPRESSED`,
+`IS_ENTITY_TOUCHING_MODEL`, `PIN_CLOSEST_MAP_ENTITY`, `WOULD_ENTITY_BE_OCCLUDED` and the
+proposed-name model natives. Read by hand as well:
+
+| Native | Handler | What it reads | Signature now |
+|---|---|---|---|
+| `TASK_GO_STRAIGHT_TO_COORD` `0xB0E190742894A84B` | `+0x44C5BE0` -> `+0x44E7260` | the ped (cells 0-1), then cells 2-11 copied whole as one 80-byte block: a vector at `+0x00`, a float at `+0x10`, a dword at `+0x14` (a time in ms, -1 for none: `cvtsi2ss`, × 0.001), a byte at `+0x18`, floats at `+0x1C` and `+0x20`, 16 bytes at `+0x24`, a vector at `+0x40`. The fields are packed 4 bytes apart, not one a cell: the sources' one float a cell put y where the game reads z | `void (Ped ped, Vector3 target, Hash64 speedAndTimeout, Hash64 cell5, Hash64 cell6, Hash64 cell7, Hash64 cell8, Hash64 cell9, Vector3 vector10)`: a cell holding two fields takes them packed (`low | high << 32`) |
+| `GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL` `0xCB8BC0376085ADD5` | `+0x445F320` -> `+0x4483120` | cell 0 a dword; cells 1-5 addresses: 1 gets a dword (hit), 2 and 3 16 bytes each (end point, surface normal), 4 a dword (the material, `mov [rsi], eax` after `+0x4FC21D0`), 5 16 bytes (the entity hit, through `+0x2A6520`). The sources had cells 4-5 as one entity by value | `int (int shapeTestHandle, BOOL* outHit, Vector3* outEndCoords, Vector3* outSurfaceNormal, Hash* outMaterial, Entity* outEntityHit)` |
+| `GET_CLOSEST_PED` `0x58807E9B3CC54789` | `+0x4BCA8C0` -> `+0x4BEB910` | cell 5 handed on the stack; the worker writes 16 bytes there (`vmovups [rsi], xmm0`) | `outPed:Ped*` |
+| `DELETE_ENTITY`, `DELETE_PED`, `SET_ENTITY_AS_NO_LONGER_NEEDED` | | as `DELETE_VEHICLE`: the address of an entity's reference, read (two qwords) and cleared (16 bytes written) | `void (Entity* inOutEntity)` |
+| `REMOVE_BLIP` `0xB8555AB50D3C3625` | | the address of a blip: a dword read, then cleared | `void (int* inOutBlip)` |
+
+`DISABLE_PLAYER_FIRING` (`+0x44FE3D0`) reads neither of its cells: it calls `+0x451A430` with
+nothing, for the local player, whatever it is given.
+`PLAY_PED_AMBIENT_SPEECH_NATIVE`'s second cell is an address in the script heap (its handler
+marks the card), as the table had it.
+
+### Batch 3: the confirmed groups
+
+Every row of the confirmed groups (`corroborated`, `guide`, `verified-*`, `xbox-*`, `traced`)
+not yet in a batch: 1,773 natives. 1,549 agree cell for cell after the rules above and are
+`traced` now (rows already read in an earlier review keep their word). The rest wait for a
+reading by hand: their cells do not match the sources' count (a struct copied whole, a string
+the handler formats with arguments, a parameter list that is off by one) and their parameters
+stay as the sources had them.
+
+- **Model keys read whole:** `CREATE_MODEL_HIDE`, `CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS`,
+  `CREATE_MODEL_SWAP`, `REMOVE_MODEL_HIDE`, `REMOVE_MODEL_SWAP`, `CREATE_PICKUP`'s model,
+  `_ADD_MODEL_TO_EVENT_MONITOR` and `_GET_ENTITIES_FROM_PROP_SET` read their model as a whole
+  64-bit cell: `Hash64`. They do not reach the model lookup directly, so they take a key, not a
+  name.
+- **Waits:** `_ADD_INVENTORY_ITEM_TO_PED`, `_FETCH_OUTFIT_COLLECTION_KITS_ASYNC`,
+  `_FILL_OUTFIT_COLLECTION_ASYNC`, `_REQUEST_OUTFIT_FOR_PED_FROM_KIT` and
+  `_REQUEST_OUTFIT_NAMED` take a game script's wait: refused (`deny`).
+- **Natives that read none of their arguments** (they do nothing, or give a constant, in this
+  build): `CREATE_GROUP`, `GET_VEHICLE_NODE_IS_SWITCHED_OFF`, `IS_PED_AIMING_FROM_COVER`,
+  `IS_USING_KEYBOARD_AND_MOUSE`, `NETWORK_GET_ENTITY_IS_NETWORKED`,
+  `NETWORK_GET_PLAYER_FROM_GAMER_HANDLE`, `NETWORK_HANDLE_FROM_FRIEND`,
+  `NETWORK_HAS_CONTROL_OF_NETWORK_ID` (always TRUE), `NETWORK_REQUEST_CONTROL_OF_NETWORK_ID`,
+  `NETWORK_UNREGISTER_NETWORKED_ENTITY`, `REMOVE_ALL_STICKY_BOMBS_FROM_ENTITY`,
+  `SAVE_HIGH_QUALITY_PHOTO`, `SET_DISABLE_RANDOM_TRAINS_THIS_FRAME`,
+  `SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES`, `SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS`,
+  `SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER`, `TRIGGER_SONAR_BLIP`, `_CREATE_SPEED_VOLUME`,
+  `_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID`.
+
+### Hashes typed `int`
+
+The framework refuses a one-cell `int` (or `Any`) argument whose value, read as an address,
+points into memory in use, so that a script cannot hand the game an address. A hash is any
+32-bit value and can fall there: `IS_META_PED_USING_COMPONENT` refused the piece hash
+`0x244DC378` that way. Such parameters are `Hash`, which the check leaves alone.
+
+- `IS_META_PED_USING_COMPONENT` `0xB9548C32BD16DC09` (`+0x3E8BF70` -> `+0x3EA03D0`): the ped
+  (cells 0-1), then cell 2's dword is the key of four lookups in the ped's model data
+  (`+0x3E479A0`, `+0x65FB0`, `+0x3997FC0`, `+0x8746B0`): a component's hash.
+  `BOOL (Ped ped, Hash component)`.
+- 85 parameters the sources name as a string (`animDict`, `animName`, `clipSet`, `animSet`,
+  `propertyName`, `variableName`, `entitySetName`, `effectName`, `cameraDictionary`,
+  `scriptName`, `zoneName`, `shakeName`, `modifierName`, waypoint recordings' `name` and the
+  like) that the handler reads as a 4-byte value: in this game those are the names' hashes.
+- 32 parameters that the game's own scripts call with hash-like constants only (large, spread
+  out values; read from the call sites' constant pushes): the `_TAG_*`, perschar, goal-context,
+  collectable-category, telemetry and weapon-type natives among them. Parameters where the
+  constants are flags (driving modes, combat flags, blackboard values) stay `int`.
+- Three parameters the scripts give float constants are `float`: `CREATE_SCENARIO_POINT_HASH`'s
+  unread cell 6, `_BLIP_SET_ATTACHED_ENTITY`'s third and `_SET_INTENSITY_OF_PED_REACTION`'s
+  second.
+
+Many outfit, kit and collectable natives still have placeholder `int` parameters that may take
+hashes; each needs its handler read.
+
+### Batch 4: the likely groups
+
+The rows whose names are likely but not confirmed (`vise:named`, `inferred-*`,
+`cross-title-identity`, `guide-order-conflict`): 604 natives. 579 agree cell for cell with their
+handler after the rules above. Their parameters are fixed the same way, but a row keeps its
+group unless its name already carries the `_` of a proposed name (then it is `traced`): reading
+a handler proves the arguments, not the name. Natives that read none of their arguments:
+`SET_ENTITY_CAN_ONLY_BE_DAMAGED_BY_SCRIPT_PARTICIPANTS`, `SET_ENTITY_RECORDS_COLLISIONS`,
+`DISABLE_VEHICLE_DISTANTLIGHTS`, `NETWORK_BAIL`, `NETWORK_SET_VEHICLE_DRIVEN_LOCATION`,
+`REMOVE_OBJECT_HIGH_DETAIL_MODEL`, `SET_COVER_TASK_TARGET`, `DETACH_VEHICLE_FROM_ANY_TOW_TRUCK`.
+
+### Out-pointers sized by what the game writes
+
+A typed pointer (`int*`, `float*`, `Hash*`, `Vector3*`) makes a script give one cell or one
+vector. The sweep now records each access's offset: eight pointers the game reads or writes
+past that size are `Any*` (the script gives `Native.Out(cells)` for the size):
+`_ITEMDATABASE_FILLOUT_AWARD_ITEM_INFO`'s and `_ITEMDATABASE_GET_HAS_SLOT_INFO`'s third (12 bytes
+written), `_NETWORK_SPAWN_SEARCH_GET_RESULT`'s third (28 bytes written: give 4 cells), and
+inputs read past 4 bytes: `DATABINDING_ADD_DATA_BOOL_FROM_PATH`'s first (to +44),
+`INVENTORY_IS_INVENTORY_ITEM_EQUIPPED`'s second, `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA`'s
+second and `GET_PED_WEAPONTYPE_IN_SLOT`'s second (16 bytes each), and
+`_FILL_OUTFIT_COLLECTION_ASYNC`'s three filters (read at +8).
+
+### Batch 5: the proposed names
+
+The `vise:proposed` rows not in a batch yet: 4,275 natives. 3,912 agree cell for cell with their
+handler and are `traced` (their `_` names stay proposed). 37 door natives hand their first cell
+to the door lookup: `door:Hash64`, as `IS_DOOR_CLOSED`. 15 take a task-type token (the
+`_..._ASYNC` creators and lookups): callable only with a token the game gave; not refused, as
+the existing `CREATE_OBJECT` is not. Natives that read none of their arguments:
+`_ADD_ENTITY_CLEANUP_HANDLE`, `_REMOVE_COP_BLIP_FROM_PED`, `_BLOCK_LAW_RESPONSE_FOR_ENTITY`,
+`_EXCLUDE_WEATHER_TYPE`, `_FORCE_ENTITY_COP_BLIP_ALERT`, `_FORCE_ENTITY_COP_BLIP_SEARCH`,
+`_INSERT_POP_MULTIPLIER_SPHERE`, `_GET_LOCAL_ID_OF_REPLICATED_OBJECT`,
+`_GET_PHYSICAL_ENTITY_OWNER_PLAYER`, `_HAS_CONTROL_OF_REPLICATED_OBJECT`,
+`_IS_REPLICATED_OBJECT_LOCAL`, `_IS_REPLICATED_OBJECT_REGISTERED`,
+`_NETWORK_SET_REPLICATED_OBJECT_FLAGS`, `_SET_LOCAL_PED_NETWORK_VISIBLE`,
+`_UNREGISTER_REPLICATED_OBJECT`, `_ADD_OBJECT_CLEANUP_HANDLE`, `_SET_ENTITY_GHOSTED_FOR_TEAM`,
+`_REGISTER_GENERIC_MODEL_ACTIVE`, `_REGISTER_INTERACTION_GROUP_FROM_STRUCT`,
+`_RELAY_TRACKED_STATE_CHANGE`, `_SET_LOCAL_PLAYER_CONTROL_OVERRIDE`, `_REGISTER_GLOBAL_SAVE_DATA`,
+`_SET_GAME_MODE_UI_STATE`, `_SUBMIT_SCRIPT_EVENT`, `_TAG_INIT`, `_STAT_SET_GOAL_CONTEXT_ACTIVE`,
+`_CLEAR_FORCED_INTERIOR`, `_FENCE_STOLEN_VEHICLES_METRIC`, `_WAS_PLAYER_SPEAKING`,
+`_GET_IS_VEHICLE_STUCK`.
