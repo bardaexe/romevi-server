@@ -395,6 +395,27 @@
 ---@field intakes? VehicleIntakes Intake and air filter levels.
 ---@field brakes? string[] Brake levels.
 
+---One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it.
+---@class WardrobeCategory
+---@field category integer The category's hash.
+---@field name? string Its word (`'hair'`, `'tshirts'`); nil for a category known by its hash only.
+---@field group string `face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery` or `other`.
+---@field zone? string A tattoo category's body zone (`'Left arm'`).
+---@field count integer How many pieces `Wardrobe.GetPieces` gives.
+---@field own integer How many of them are the model's own.
+---@field everyBody boolean A category of styles: the pieces of other people are listed too, for a person.
+---@field several boolean A person wears several pieces of it at once (the tattoo categories); in every other category a new piece replaces the one worn.
+
+---One of the game's outfits for a model, as `Wardrobe.GetOutfits` gives it.
+---@class WardrobeOutfit
+---@field name integer The outfit's name hash.
+---@field picked boolean The game may dress a ped of the model in it by itself.
+---@field pieces integer[] Its pieces in the game's order, each once: with the model, a whole skin.
+
+---The options of `Wardrobe.GetPieces`.
+---@class WardrobePieceOptions
+---@field own? boolean The model's own pieces only, without the styles of other people.
+
 ---What `World.OnExplosion` hands over.
 ---@class WorldExplosion
 ---@field type integer The explosion type.
@@ -9680,6 +9701,113 @@ function Voice.SetVolume(listener, speaker, percent) end
 ---@param speaker Player|integer
 ---@return integer # 100 unless a resource changed it.
 function Voice.GetVolume(listener, speaker) end
+
+---What a ped model can wear, by category, and the game's outfits for it.
+---
+---The server carries a table of every ped model's wardrobe, made from the game catalog: each
+---category a model has pieces in, its pieces, and the outfits the game has for it. A clothing menu
+---builds itself from it: the categories are its rows, a category's pieces its choices, and an index
+---means the same piece until the server is updated. Every function answers at once, the same for
+---every player, with nobody online.
+---
+---A model is a name or its 64-bit key, a category a word (`'hair'`, `'tshirts'`) or its 32-bit hash,
+---a piece a name or its 32-bit hash; results are numbers. A person (a model whose wardrobe holds a
+---person's body) also lists, in the categories of styles (hair, facial hair, eyebrows, their
+---colours, make-up, tattoos, piercings, grills and nails), the styles other people wear, after its
+---own pieces. The table refuses nothing: `player:SetSkin` and `player:PreviewSkin` take any piece,
+---and a piece the game does not put on comes back in `missing`.
+---
+---**Dress a player in a random hair of their model**
+---```lua
+---Command.Register('randomhair', function(player)
+---    local skin = player:GetSkin()
+---    if not skin then return end
+---    local hair = Wardrobe.GetPieces(skin.model, 'hair')
+---    if #hair == 0 then return end
+---    local pieces = {}
+---    for _, piece in ipairs(skin.pieces) do
+---        if Wardrobe.GetCategory(piece) ~= Hash.Of('hair') then pieces[#pieces + 1] = piece end
+---    end
+---    pieces[#pieces + 1] = hair[math.random(#hair)]
+---    player:SetSkin({ model = skin.model, pieces = pieces })
+---end)
+---```
+---@class Wardrobe
+Wardrobe = {}
+
+---The categories a model has pieces in, with how many.
+---
+---In a fixed order: by group (`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery`,
+---`other`), then by word, then by hash. A category known by its hash only has no `name`.
+---
+---**Print the categories of a model, with how many pieces each has**
+---```lua
+---for _, category in ipairs(Wardrobe.GetCategories(0xF696E2E66386F821)) do
+---    print(category.group, category.name or string.format('0x%08X', category.category),
+---        category.count, category.own)
+---end
+---```
+---@param model string|integer A model's name or its 64-bit key (`player:GetSkin().model`).
+---@return WardrobeCategory[] # An empty list for a model the table does not have.
+function Wardrobe.GetCategories(model) end
+
+---The pieces of one category a model can wear.
+---
+---The model's own first, then, in a category of styles and for a person, every other style of the
+---category. Each once, in a fixed order (pieces with a known name by name, then by key), so
+---`pieces[index]` is the same piece every time. The count is the category's `count` in
+---`Wardrobe.GetCategories`.
+---
+---**Print how many hair styles a model has, and the first**
+---```lua
+---local hair = Wardrobe.GetPieces(0xF696E2E66386F821, 'hair')
+---local own = Wardrobe.GetPieces(0xF696E2E66386F821, 'hair', { own = true })
+---print(#hair .. ' hair styles, ' .. #own .. ' of them the model\'s own')
+---if hair[1] then print(string.format('the first: 0x%08X', hair[1])) end
+---```
+---@param model string|integer A model's name or its 64-bit key.
+---@param category string|integer A category's word (`'hair'`) or its 32-bit hash.
+---@param options WardrobePieceOptions? `own = true`: the model's own pieces only.
+---@return integer[] # Piece hashes; an empty list for an unknown model or category.
+function Wardrobe.GetPieces(model, category, options) end
+
+---The outfits the game has for a model: whole sets of pieces to start a skin from.
+---
+---In the game's order. A model and an outfit's pieces are a whole skin:
+---`{ model = model, pieces = Wardrobe.GetOutfits(model)[1].pieces }`.
+---
+---**Dress a player in their model's first outfit**
+---```lua
+---Command.Register('outfit', function(player)
+---    local skin = player:GetSkin()
+---    if not skin then return end
+---    local outfit = Wardrobe.GetOutfits(skin.model)[1]
+---    if outfit then player:SetSkin({ model = skin.model, pieces = outfit.pieces }) end
+---end)
+---```
+---@param model string|integer A model's name or its 64-bit key.
+---@return WardrobeOutfit[] # An empty list for a model the table does not have.
+function Wardrobe.GetOutfits(model) end
+
+---The category of a piece.
+---
+---What a menu uses to find the piece of a skin that a newly picked one replaces: in every category
+---but the tattoo ones (`several`), a new piece takes the place of the one worn.
+---
+---**Print the category of each piece a player wears**
+---```lua
+---Command.Register('pieces', function(player)
+---    local skin = player:GetSkin()
+---    if not skin then return end
+---    for _, piece in ipairs(skin.pieces) do
+---        local category = Wardrobe.GetCategory(piece)
+---        print(string.format('0x%08X', piece), category and string.format('0x%08X', category) or 'unknown')
+---    end
+---end)
+---```
+---@param piece string|integer A piece's name or its 32-bit hash.
+---@return integer? # The category's hash; nil for a piece the table does not have.
+function Wardrobe.GetCategory(piece) end
 
 ---A weapon a resource defines as a variant of one of the game's own: its own name, damage, range and headshot multiplier.
 ---

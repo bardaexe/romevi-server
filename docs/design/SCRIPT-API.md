@@ -54,7 +54,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -64,7 +64,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 37 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 38 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -692,6 +692,7 @@ hooks, and the hooks' payloads are `[[shape]]`s.
 | The `PascalCase` spelling of each native (`SetPedArmour`) | removed | One spelling: the game's. |
 | The 465 natives' older names (aliases) | removed as callable names | Search still finds the native by them. |
 | A call by hash (`0x...`) | removed | A native without a name is not in the API: 11 unnamed ones, and the 2 that crash the game on purpose. |
+| The drawable and texture counts (`GetNumberOfPedDrawableVariations`, `GetNumberOfPedPropDrawableVariations`, `GetNumberOfPedTextureVariations`, `GetNumberOfPedPropTextureVariations`, `GetNumHairColors`, the head overlay counts) | `#Wardrobe.GetPieces(model, category)`, the `count` of `Wardrobe.GetCategories(model)` | This game has no drawable or texture numbers: a component or prop slot is a category, a drawable is a piece, and another colour of a shop garment is another piece of the same category. The game's own kit listing natives hand over script arrays a resource cannot read, and are refused (3.39). |
 
 ---
 
@@ -1679,6 +1680,30 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
 - `Voice.IsEnabled()`; without voice every change answers `false, 'unsupported'`. Ranges and
   channels are the server's (they outlive the resource that set them); a player's choices,
   mutes and volumes go when they leave.
+
+### 3.39 `Wardrobe`
+
+What a ped model can wear, by category, and the game's outfits for it. **New.** Server-only;
+every function answers at once from the server's own table (`data/wardrobes.txt`, made from the
+game catalog), the same for every player, with nobody online: the server knows this without any
+game, and no native gives it (the game's kit listing natives hand over arrays of the game's
+script machine, and are refused).
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| `Wardrobe.GetCategories(model)` | `WardrobeCategory[]` | The categories a model has pieces in, by group (`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery`, `other`), then by word, then by hash. Empty for a model the table does not have. |
+| `Wardrobe.GetPieces(model, category, options?)` | `integer[]` | The pieces of one category a model can wear: its own first, then, in a category of styles and for a person, every other style of it. Each once, in a fixed order (named pieces by name, then by key). `options.own = true`: its own only. Empty for an unknown model or category. |
+| `Wardrobe.GetOutfits(model)` | `WardrobeOutfit[]` | The game's outfits for the model, in the game's order: `name` (hash), `picked` (the game may pick it by itself), `pieces` (a whole skin with the model; at most 64). |
+| `Wardrobe.GetCategory(piece)` | `integer?` | The category of a piece; nil for a piece the table does not have. |
+
+- `WardrobeCategory`: `category` (hash), `name` (its word, or nil), `group`, `zone` (a tattoo
+  category's body zone), `count`, `own`, `everyBody` (a category of styles), `several` (a person
+  wears several at once: the tattoo categories).
+- A person is a model whose wardrobe holds a person's body pieces (the generator marks it); a
+  category of styles is hair, facial hair, eyebrows, their colours, make-up, tattoos, piercings,
+  grills and nails (the generator marks it). The server holds neither list.
+- The table refuses nothing: `SetSkin` and `PreviewSkin` check shape only; a piece the game does
+  not put on is in `missing`.
 
 ## 4. Natives
 

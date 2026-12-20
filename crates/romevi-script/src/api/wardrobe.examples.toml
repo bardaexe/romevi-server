@@ -1,0 +1,72 @@
+# Examples of the entries wardrobe.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Wardrobe"]]
+title = "Dress a player in a random hair of their model"
+lua = '''
+Command.Register('randomhair', function(player)
+    local skin = player:GetSkin()
+    if not skin then return end
+    local hair = Wardrobe.GetPieces(skin.model, 'hair')
+    if #hair == 0 then return end
+    local pieces = {}
+    for _, piece in ipairs(skin.pieces) do
+        if Wardrobe.GetCategory(piece) ~= Hash.Of('hair') then pieces[#pieces + 1] = piece end
+    end
+    pieces[#pieces + 1] = hair[math.random(#hair)]
+    player:SetSkin({ model = skin.model, pieces = pieces })
+end)
+'''
+
+[["ref:function/Wardrobe.GetCategories"]]
+title = "Print the categories of a model, with how many pieces each has"
+lua = '''
+for _, category in ipairs(Wardrobe.GetCategories(0xF696E2E66386F821)) do
+    print(category.group, category.name or string.format('0x%08X', category.category),
+        category.count, category.own)
+end
+'''
+
+[["ref:function/Wardrobe.GetPieces"]]
+title = "Print how many hair styles a model has, and the first"
+lua = '''
+local hair = Wardrobe.GetPieces(0xF696E2E66386F821, 'hair')
+local own = Wardrobe.GetPieces(0xF696E2E66386F821, 'hair', { own = true })
+print(#hair .. ' hair styles, ' .. #own .. ' of them the model\'s own')
+if hair[1] then print(string.format('the first: 0x%08X', hair[1])) end
+'''
+
+[["ref:function/Wardrobe.GetOutfits"]]
+title = "Dress a player in their model's first outfit"
+lua = '''
+Command.Register('outfit', function(player)
+    local skin = player:GetSkin()
+    if not skin then return end
+    local outfit = Wardrobe.GetOutfits(skin.model)[1]
+    if outfit then player:SetSkin({ model = skin.model, pieces = outfit.pieces }) end
+end)
+'''
+
+[["ref:function/Wardrobe.GetCategory"]]
+title = "Print the category of each piece a player wears"
+lua = '''
+Command.Register('pieces', function(player)
+    local skin = player:GetSkin()
+    if not skin then return end
+    for _, piece in ipairs(skin.pieces) do
+        local category = Wardrobe.GetCategory(piece)
+        print(string.format('0x%08X', piece), category and string.format('0x%08X', category) or 'unknown')
+    end
+end)
+'''

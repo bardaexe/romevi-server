@@ -395,6 +395,27 @@
 ---@field intakes? VehicleIntakes Intake and air filter levels.
 ---@field brakes? string[] Brake levels.
 
+---One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it.
+---@class WardrobeCategory
+---@field category integer The category's hash.
+---@field name? string Its word (`'hair'`, `'tshirts'`); nil for a category known by its hash only.
+---@field group string `face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery` or `other`.
+---@field zone? string A tattoo category's body zone (`'Left arm'`).
+---@field count integer How many pieces `Wardrobe.GetPieces` gives.
+---@field own integer How many of them are the model's own.
+---@field everyBody boolean A category of styles: the pieces of other people are listed too, for a person.
+---@field several boolean A person wears several pieces of it at once (the tattoo categories); in every other category a new piece replaces the one worn.
+
+---One of the game's outfits for a model, as `Wardrobe.GetOutfits` gives it.
+---@class WardrobeOutfit
+---@field name integer The outfit's name hash.
+---@field picked boolean The game may dress a ped of the model in it by itself.
+---@field pieces integer[] Its pieces in the game's order, each once: with the model, a whole skin.
+
+---The options of `Wardrobe.GetPieces`.
+---@class WardrobePieceOptions
+---@field own? boolean The model's own pieces only, without the styles of other people.
+
 ---What `World.OnExplosion` hands over.
 ---@class WorldExplosion
 ---@field type integer The explosion type.
