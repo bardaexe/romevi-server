@@ -4137,76 +4137,76 @@ function Native_Collectable._COLLECTABLE_CATEGORY_GET_COLLECTABLES(category, col
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_ANY `0x2775E4827D907A69`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
+---@param subcategory integer int
+---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_ANY(category, i1, i2, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_ANY(category, subcategory, field, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_ARRAY_SIZE `0x2041CB14F92D92CD`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
+---@param subcategory integer int
 ---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_ARRAY_SIZE(category, i1, field, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_ARRAY_SIZE(category, subcategory, field, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_BOOL `0x9DF3B998E4196A44`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
+---@param subcategory integer int
+---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? BOOL*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_BOOL(category, i1, i2, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_BOOL(category, subcategory, field, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_FLOAT `0xE05824820DC40D83`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
+---@param subcategory integer int
+---@param field integer int
 ---@param outVector romevi.native.Out|romevi.native.Struct? Vector3*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_FLOAT(category, i1, i2, outVector) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_FLOAT(category, subcategory, field, outVector) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_HASH `0xD33450A27D183474`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
+---@param subcategory integer int
+---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_HASH(category, i1, i2, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_HASH(category, subcategory, field, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_HASH_ARRAY_ELEMENT `0x85D9F0FEF9001AA5`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
----@param i3 integer int
+---@param subcategory integer int
+---@param field integer int
+---@param index integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_HASH_ARRAY_ELEMENT(category, i1, i2, i3, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_HASH_ARRAY_ELEMENT(category, subcategory, field, index, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_INT `0xC6F3CEE762B06AB9`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
+---@param subcategory integer int
+---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_INT(category, i1, i2, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_INT(category, subcategory, field, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_STRING `0xE1799D7D31B0497C`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
+---@param subcategory integer int
+---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_STRING(category, i1, i2, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_STRING(category, subcategory, field, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_DATA_VECTOR `0x04B2C374EA2D9616`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
----@param i2 integer int
+---@param subcategory integer int
+---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? Vector3*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_VECTOR(category, i1, i2, outData) end
+function Native_Collectable._COLLECTABLE_CATEGORY_GET_DATA_VECTOR(category, subcategory, field, outData) end
 
 ---_COLLECTABLE_CATEGORY_GET_NUM_COLLECTABLES `0x9D152BCB9D354824`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param collectableCategory integer|string Hash
@@ -4255,9 +4255,9 @@ function Native_Collectable._COLLECTABLE_GET_CATEGORY(collectableItem) end
 
 ---_COLLECTABLE_GET_CATEGORY_NAME `0xF137BF05682CC249`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param category integer int
----@param i1 integer int
+---@param subcategory integer int
 ---@return integer # int
-function Native_Collectable._COLLECTABLE_GET_CATEGORY_NAME(category, i1) end
+function Native_Collectable._COLLECTABLE_GET_CATEGORY_NAME(category, subcategory) end
 
 ---_COLLECTABLE_GET_DATA_ANY `0xBB71524C3F619DEF`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param collectable integer int
@@ -4325,10 +4325,10 @@ function Native_Collectable._COLLECTABLE_GET_DATA_STRING(collectable, field, out
 
 ---_COLLECTABLE_GET_DATA_VECTOR `0x34C0078901D1C621`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param collectable integer int
----@param i1 integer int
+---@param field integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? Vector3*
 ---@return boolean # BOOL
-function Native_Collectable._COLLECTABLE_GET_DATA_VECTOR(collectable, i1, outData) end
+function Native_Collectable._COLLECTABLE_GET_DATA_VECTOR(collectable, field, outData) end
 
 ---_COLLECTABLE_GET_NUM_FOUND `0xB2C37E9607C2C225`. Name known: traced. [Reference](docs/natives/COLLECTABLE.md)
 ---@param collectableItem integer|string Hash
@@ -4403,15 +4403,15 @@ function Native_Collectable._TALLY_IS_COLLECTABLE_IN_GROUP(group, collectable) e
 ---@class romevi.native.send.Collectable
 ---@field COLLECTABLE_INCREMENT_NUM_TURNED_IN fun(b0: boolean)
 ---@field _COLLECTABLE_CATEGORY_GET_COLLECTABLES fun(category: integer|string, collectableSubcategory: integer|string, hash2: integer|string)
----@field _COLLECTABLE_CATEGORY_GET_DATA_ANY fun(category: integer, i1: integer, i2: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_ARRAY_SIZE fun(category: integer, i1: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_BOOL fun(category: integer, i1: integer, i2: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_FLOAT fun(category: integer, i1: integer, i2: integer, outVector: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_HASH fun(category: integer, i1: integer, i2: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_HASH_ARRAY_ELEMENT fun(category: integer, i1: integer, i2: integer, i3: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_INT fun(category: integer, i1: integer, i2: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_STRING fun(category: integer, i1: integer, i2: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_CATEGORY_GET_DATA_VECTOR fun(category: integer, i1: integer, i2: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_ANY fun(category: integer, subcategory: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_ARRAY_SIZE fun(category: integer, subcategory: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_BOOL fun(category: integer, subcategory: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_FLOAT fun(category: integer, subcategory: integer, field: integer, outVector: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_HASH fun(category: integer, subcategory: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_HASH_ARRAY_ELEMENT fun(category: integer, subcategory: integer, field: integer, index: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_INT fun(category: integer, subcategory: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_STRING fun(category: integer, subcategory: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_CATEGORY_GET_DATA_VECTOR fun(category: integer, subcategory: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _COLLECTABLE_CATEGORY_GET_NUM_COLLECTABLES fun(collectableCategory: integer|string, collectableSubcategory: integer|string)
 ---@field _COLLECTABLE_CATEGORY_GET_NUM_COLLECTED fun(category: integer|string)
 ---@field _COLLECTABLE_CATEGORY_GET_NUM_DISCOVERED fun(category: integer|string, collectableSubcategory: integer|string)
@@ -4420,7 +4420,7 @@ function Native_Collectable._TALLY_IS_COLLECTABLE_IN_GROUP(group, collectable) e
 ---@field _COLLECTABLE_CATEGORY_HAS_ITEM fun(category: integer, item: integer)
 ---@field _COLLECTABLE_GET_ASSOCIATED_ITEM fun(collectable: integer|string)
 ---@field _COLLECTABLE_GET_CATEGORY fun(collectableItem: integer|string)
----@field _COLLECTABLE_GET_CATEGORY_NAME fun(category: integer, i1: integer)
+---@field _COLLECTABLE_GET_CATEGORY_NAME fun(category: integer, subcategory: integer)
 ---@field _COLLECTABLE_GET_DATA_ANY fun(collectable: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _COLLECTABLE_GET_DATA_ARRAY_SIZE fun(collectable: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _COLLECTABLE_GET_DATA_BOOL fun(collectable: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
@@ -4430,7 +4430,7 @@ function Native_Collectable._TALLY_IS_COLLECTABLE_IN_GROUP(group, collectable) e
 ---@field _COLLECTABLE_GET_DATA_HASH_AT_INDEX fun(collectable: integer, field: integer, index: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _COLLECTABLE_GET_DATA_INT fun(collectable: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _COLLECTABLE_GET_DATA_STRING fun(collectable: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _COLLECTABLE_GET_DATA_VECTOR fun(collectable: integer, i1: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _COLLECTABLE_GET_DATA_VECTOR fun(collectable: integer, field: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _COLLECTABLE_GET_NUM_FOUND fun(collectableItem: integer|string)
 ---@field _COLLECTABLE_GET_NUM_TURNED_IN fun(collectableItem: integer|string)
 ---@field _COLLECTABLE_GET_PART_FOUND fun(collectable: integer, part: integer)
@@ -4598,17 +4598,17 @@ function Native_Datafile._PARSEDDATA_DOES_FILE_EXIST(file) end
 
 ---_PARSEDDATA_FIND_CHILD `0x989C88F1B5DBE932`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
----@param ref2 romevi.native.Out|romevi.native.Struct? int*
----@param i3 integer int
+---@param key integer int
+---@param outNode romevi.native.Out|romevi.native.Struct? int*
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_FIND_CHILD(fileHandle, i1, ref2, i3) end
+function Native_Datafile._PARSEDDATA_FIND_CHILD(fileHandle, key, outNode, node) end
 
 ---_PARSEDDATA_GET_NUM_CHILDREN `0xAE6A18549414E972`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param p1 integer int
+---@param node integer int
 ---@return integer # int
-function Native_Datafile._PARSEDDATA_GET_NUM_CHILDREN(fileHandle, p1) end
+function Native_Datafile._PARSEDDATA_GET_NUM_CHILDREN(fileHandle, node) end
 
 ---_PARSEDDATA_LOAD_FILE_HASH `0xA0EA9D0D2682726F`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHash integer|string Hash
@@ -4624,67 +4624,67 @@ function Native_Datafile._PARSEDDATA_REQUEST_FILE_ASYNC(i0, any1, i2) end
 
 ---_PARSEDDATA_TRY_GET_ANY `0xEE789FBD9C38EDF3`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
+---@param key integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
----@param i3 integer int
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_ANY(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_ANY(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_TRY_GET_BOOL `0x8FC37BBA67E67836`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
+---@param key integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? BOOL*
----@param i3 integer int
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_BOOL(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_BOOL(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_TRY_GET_FLOAT `0x8FB1D17D678986D9`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
+---@param key integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? float*
----@param i3 integer int
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_FLOAT(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_FLOAT(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_TRY_GET_GUID `0x8D855A807AA0B5BB`. Name known: vise:proposed. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
----@param outValue number|boolean|romevi.native.Handle Any
----@param i3 integer int
+---@param key integer int
+---@param outValue romevi.native.Out|romevi.native.Struct? Any*
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_GUID(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_GUID(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_TRY_GET_HASH `0x3D4A679EFA8D90BC`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
+---@param key integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? int*
----@param i3 integer int
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_HASH(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_HASH(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_TRY_GET_INT `0x1883A66F05E02502`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
+---@param key integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? int*
----@param i3 integer int
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_INT(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_INT(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_TRY_GET_INT64 `0xBC20BCC96319F611`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
+---@param key integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
----@param i3 integer int
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_INT64(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_INT64(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_TRY_GET_VECTOR `0x393274A71CE3067D`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
----@param i1 integer int
+---@param key integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
----@param i3 integer int
+---@param node integer int
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_TRY_GET_VECTOR(fileHandle, i1, outValue, i3) end
+function Native_Datafile._PARSEDDATA_TRY_GET_VECTOR(fileHandle, key, outValue, node) end
 
 ---_PARSEDDATA_UNLOAD_FILE `0x3FA07E46ED6A980F`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHandle integer int
@@ -4695,18 +4695,18 @@ function Native_Datafile._PARSEDDATA_UNLOAD_FILE(fileHandle) end
 ---@field PARSEDDATA_IS_FILE_LOADED fun(fileHandle: integer)
 ---@field _PARSEDDATA_CLOSE_FILE fun(file: integer)
 ---@field _PARSEDDATA_DOES_FILE_EXIST fun(file: integer)
----@field _PARSEDDATA_FIND_CHILD fun(fileHandle: integer, i1: integer, ref2: romevi.native.Out|romevi.native.Struct?, i3: integer)
----@field _PARSEDDATA_GET_NUM_CHILDREN fun(fileHandle: integer, p1: integer)
+---@field _PARSEDDATA_FIND_CHILD fun(fileHandle: integer, key: integer, outNode: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_GET_NUM_CHILDREN fun(fileHandle: integer, node: integer)
 ---@field _PARSEDDATA_LOAD_FILE_HASH fun(fileHash: integer|string)
 ---@field _PARSEDDATA_REQUEST_FILE_ASYNC fun(i0: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
----@field _PARSEDDATA_TRY_GET_ANY fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?, i3: integer)
----@field _PARSEDDATA_TRY_GET_BOOL fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?, i3: integer)
----@field _PARSEDDATA_TRY_GET_FLOAT fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?, i3: integer)
----@field _PARSEDDATA_TRY_GET_GUID fun(fileHandle: integer, i1: integer, outValue: number|boolean|romevi.native.Handle, i3: integer)
----@field _PARSEDDATA_TRY_GET_HASH fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?, i3: integer)
----@field _PARSEDDATA_TRY_GET_INT fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?, i3: integer)
----@field _PARSEDDATA_TRY_GET_INT64 fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?, i3: integer)
----@field _PARSEDDATA_TRY_GET_VECTOR fun(fileHandle: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?, i3: integer)
+---@field _PARSEDDATA_TRY_GET_ANY fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_TRY_GET_BOOL fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_TRY_GET_FLOAT fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_TRY_GET_GUID fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_TRY_GET_HASH fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_TRY_GET_INT fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_TRY_GET_INT64 fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
+---@field _PARSEDDATA_TRY_GET_VECTOR fun(fileHandle: integer, key: integer, outValue: romevi.native.Out|romevi.native.Struct?, node: integer)
 ---@field _PARSEDDATA_UNLOAD_FILE fun(fileHandle: integer)
 
 ---The game's natives of its DEBUG namespace.
@@ -13123,12 +13123,12 @@ function Native_Itemdatabase._GET_MODIFIER_ITEM_KEYS(modifier, outItemKeys) end
 function Native_Itemdatabase._GET_MODIFIER_TAGS(modifier, outTags) end
 
 ---_ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY `0xA88BD51A7A9006D3`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
 ---@param key integer|string Hash
 ---@param category integer|string Hash
 ---@param slotId integer|string Hash
+---@param unused3 integer int
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY(i0, key, category, slotId) end
+function Native_Itemdatabase._ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY(key, category, slotId, unused3) end
 
 ---_ITEMDATABASE_CREATE_ITEM_COLLECTION `0x65186BF78E105866`. Name known: guide. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param filter00 integer Hash64
@@ -13235,10 +13235,10 @@ function Native_Itemdatabase._ITEMDATABASE_FILLOUT_UI_DATA(key, outData, i2) end
 function Native_Itemdatabase._ITEMDATABASE_GET_ACQUIRE_COST(key, index, outData, i3, i4) end
 
 ---_ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT `0x6D2FBEBBFE02252C`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer|string Hash
 ---@param key integer|string Hash
+---@param unused1 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT(i0, key) end
+function Native_Itemdatabase._ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT(key, unused1) end
 
 ---_ITEMDATABASE_GET_AWARD_COST_MODIFIERS `0x5C7B18AA17E2FC87`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param award integer|string Hash
@@ -13261,17 +13261,17 @@ function Native_Itemdatabase._ITEMDATABASE_GET_AWARD_ITEMS(award, outItems, unus
 function Native_Itemdatabase._ITEMDATABASE_GET_AWARD_ITEM_COUNT(award, unused1) end
 
 ---_ITEMDATABASE_GET_AWARD_POOL_ITEM_AT_INDEX `0x8F4C0D000EAB7E44`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param i1 integer int
+---@param pool integer|string Hash
+---@param index integer int
 ---@param unused2 integer int
 ---@return integer # int
-function Native_Itemdatabase._ITEMDATABASE_GET_AWARD_POOL_ITEM_AT_INDEX(i0, i1, unused2) end
+function Native_Itemdatabase._ITEMDATABASE_GET_AWARD_POOL_ITEM_AT_INDEX(pool, index, unused2) end
 
 ---_ITEMDATABASE_GET_AWARD_POOL_ITEM_COUNT `0xCBAAABFE40F0766F`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param i1 integer int
+---@param pool integer|string Hash
+---@param unused1 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_GET_AWARD_POOL_ITEM_COUNT(i0, i1) end
+function Native_Itemdatabase._ITEMDATABASE_GET_AWARD_POOL_ITEM_COUNT(pool, unused1) end
 
 ---_ITEMDATABASE_GET_AWARD_UNLOCK_FLAG_COUNT `0x386C7DC8B7DD631F`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param award integer|string Hash
@@ -13288,16 +13288,16 @@ function Native_Itemdatabase._ITEMDATABASE_GET_AWARD_UNLOCK_FLAG_COUNT(award, un
 function Native_Itemdatabase._ITEMDATABASE_GET_BUNDLE_ACQUIRE_COST(bundle, index, outData, unused3) end
 
 ---_ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT `0x96D4162485CA58D5`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
 ---@param bundle integer|string Hash
+---@param unused1 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT(i0, bundle) end
+function Native_Itemdatabase._ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT(bundle, unused1) end
 
 ---_ITEMDATABASE_GET_BUNDLE_ID `0xF494897576E5BA69`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
 ---@param bundle integer|string Hash
+---@param unused1 integer int
 ---@return integer # int
-function Native_Itemdatabase._ITEMDATABASE_GET_BUNDLE_ID(i0, bundle) end
+function Native_Itemdatabase._ITEMDATABASE_GET_BUNDLE_ID(bundle, unused1) end
 
 ---_ITEMDATABASE_GET_BUNDLE_INFO `0xCD3C022E858E82B5`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param bundle integer|string Hash
@@ -13344,10 +13344,10 @@ function Native_Itemdatabase._ITEMDATABASE_GET_BUNDLE_PRICE_MODIFIERS(key, outDa
 function Native_Itemdatabase._ITEMDATABASE_GET_COMPONENT_ITEM(collectionId, index, outKey) end
 
 ---_ITEMDATABASE_GET_FITS_SLOT_COUNT `0x403064B9D68F2E29`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
 ---@param category integer|string Hash
+---@param unused1 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_GET_FITS_SLOT_COUNT(i0, category) end
+function Native_Itemdatabase._ITEMDATABASE_GET_FITS_SLOT_COUNT(category, unused1) end
 
 ---_ITEMDATABASE_GET_FITS_SLOT_INFO `0x9312AD9E88DEF3EB`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param category integer|string Hash
@@ -13358,10 +13358,10 @@ function Native_Itemdatabase._ITEMDATABASE_GET_FITS_SLOT_COUNT(i0, category) end
 function Native_Itemdatabase._ITEMDATABASE_GET_FITS_SLOT_INFO(category, index, outSlotId, key) end
 
 ---_ITEMDATABASE_GET_HAS_SLOT_COUNT `0xA86288EFBB6EAF97`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
 ---@param category integer|string Hash
+---@param unused1 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_GET_HAS_SLOT_COUNT(i0, category) end
+function Native_Itemdatabase._ITEMDATABASE_GET_HAS_SLOT_COUNT(category, unused1) end
 
 ---_ITEMDATABASE_GET_HAS_SLOT_INFO `0x817C893075642F24`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param category integer|string Hash
@@ -13372,11 +13372,11 @@ function Native_Itemdatabase._ITEMDATABASE_GET_HAS_SLOT_COUNT(i0, category) end
 function Native_Itemdatabase._ITEMDATABASE_GET_HAS_SLOT_INFO(category, index, outSlotId, key) end
 
 ---_ITEMDATABASE_GET_ITEM_PATHSET `0xCEE738C70BBAD317`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
 ---@param key integer|string Hash
----@param defaultPathset integer|string Hash
+---@param i1 integer int
+---@param unused2 integer int
 ---@return integer # int
-function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_PATHSET(i0, key, defaultPathset) end
+function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_PATHSET(key, i1, unused2) end
 
 ---_ITEMDATABASE_GET_ITEM_PRICE_MODIFIERS `0x8654F3B7B14C8554`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param key integer|string Hash
@@ -13410,18 +13410,18 @@ function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_COST(key, index, any2, 
 function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_MODIFIER_INFO(i0, outData, unused2) end
 
 ---_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT `0x007D089A5F4A8CBA`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param i1 integer int
+---@param key integer|string Hash
+---@param unused1 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT(i0, i1) end
+function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT(key, unused1) end
 
 ---_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO `0xF1F90ECDD790EABF`. Name known: vise:proposed. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param i1 integer int
+---@param key integer|string Hash
+---@param index integer int
 ---@param any2 number|boolean|romevi.native.Handle Any
 ---@param unused3 integer int
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO(i0, i1, any2, unused3) end
+function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO(key, index, any2, unused3) end
 
 ---_ITEMDATABASE_GET_ITEM_SOURCE_LIST `0x8BFBFDE2CEE11699`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param i0 integer int
@@ -13471,26 +13471,26 @@ function Native_Itemdatabase._ITEMDATABASE_IS_AWARD_DISABLED(award, unused1) end
 
 ---_ITEMDATABASE_IS_BUNDLE_VALID `0x916359D1BCF77ED5`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param bundle integer|string Hash
----@param mode integer int
+---@param unused1 integer int
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_IS_BUNDLE_VALID(bundle, mode) end
+function Native_Itemdatabase._ITEMDATABASE_IS_BUNDLE_VALID(bundle, unused1) end
 
 ---_ITEMDATABASE_IS_INTRINSIC_ITEM `0x5F9C66A1CC80771C`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
 ---@param key integer|string Hash
+---@param unused1 integer int
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_IS_INTRINSIC_ITEM(i0, key) end
+function Native_Itemdatabase._ITEMDATABASE_IS_INTRINSIC_ITEM(key, unused1) end
 
 ---_ITEMDATABASE_IS_ITEM_BLOCKED `0x5244C93E0454924A`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
+---@param key integer|string Hash
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_IS_ITEM_BLOCKED(i0) end
+function Native_Itemdatabase._ITEMDATABASE_IS_ITEM_BLOCKED(key) end
 
 ---_ITEMDATABASE_IS_KEY_VALID `0x77CCC02E92A2AE4E`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param key integer|string Hash
----@param mode integer int
+---@param unused1 integer int
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_IS_KEY_VALID(key, mode) end
+function Native_Itemdatabase._ITEMDATABASE_IS_KEY_VALID(key, unused1) end
 
 ---_ITEMDATABASE_IS_SOURCE_LIST_ITEM `0xD790C2F4B1F419C5`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param i0 integer int
@@ -13502,32 +13502,32 @@ function Native_Itemdatabase._ITEMDATABASE_IS_KEY_VALID(key, mode) end
 function Native_Itemdatabase._ITEMDATABASE_IS_SOURCE_LIST_ITEM(i0, i1, i2, i3, i4) end
 
 ---_ITEMDATABASE_LOCALIZATION_GET_NUM_LABEL_TYPES `0x76EFB79531395BE1`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param p0 integer int
+---@param key integer|string Hash
+---@param unused1 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_NUM_LABEL_TYPES(i0, p0) end
+function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_NUM_LABEL_TYPES(key, unused1) end
 
 ---_ITEMDATABASE_LOCALIZATION_GET_NUM_VALUES `0x5EC11515B677A27D`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param p0 integer int
+---@param key integer|string Hash
+---@param labelType integer int
 ---@param unused2 integer int
 ---@return integer # Hash
-function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_NUM_VALUES(i0, p0, unused2) end
+function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_NUM_VALUES(key, labelType, unused2) end
 
 ---_ITEMDATABASE_LOCALIZATION_GET_TYPE `0x2FF8C2B53540A2BE`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param p0 integer int
+---@param key integer|string Hash
+---@param index integer int
 ---@param unused2 integer int
 ---@return integer # int
-function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_TYPE(i0, p0, unused2) end
+function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_TYPE(key, index, unused2) end
 
 ---_ITEMDATABASE_LOCALIZATION_GET_VALUE `0x23129158651A9EF0`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param p0 integer int
----@param label integer|string Hash
+---@param key integer|string Hash
+---@param labelType integer int
+---@param index integer int
 ---@param unused3 integer int
 ---@return integer # int
-function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_VALUE(i0, p0, label, unused3) end
+function Native_Itemdatabase._ITEMDATABASE_LOCALIZATION_GET_VALUE(key, labelType, index, unused3) end
 
 ---_ITEMDATABASE_RELEASE_ITEM_COLLECTION `0x056CC52134484912`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param collectionId integer int
@@ -13559,7 +13559,7 @@ function Native_Itemdatabase._ITEMDATABASE_RELEASE_ITEM_COLLECTION(collectionId)
 ---@field _GET_MODIFICATION_ITEM_LIST fun(item: integer)
 ---@field _GET_MODIFIER_ITEM_KEYS fun(modifier: integer, outItemKeys: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_MODIFIER_TAGS fun(modifier: integer, outTags: romevi.native.Out|romevi.native.Struct?)
----@field _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY fun(i0: integer, key: integer|string, category: integer|string, slotId: integer|string)
+---@field _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY fun(key: integer|string, category: integer|string, slotId: integer|string, unused3: integer)
 ---@field _ITEMDATABASE_CREATE_ITEM_COLLECTION fun(filter00: integer, filter08: integer, filter10: integer, filter18: integer, filter20: integer, filter28: integer, flags30: integer, flag38: boolean, size: romevi.native.Out|romevi.native.Struct?, i9: integer, comparisonType: integer)
 ---@field _ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG fun(i0: integer, entity: romevi.native.Entity, tags: romevi.native.Out|romevi.native.Struct?, unused4: integer)
 ---@field _ITEMDATABASE_DOES_ITEM_HAVE_TAG fun(item: integer|string, tag: integer|string, tagType: integer|string)
@@ -13573,33 +13573,33 @@ function Native_Itemdatabase._ITEMDATABASE_RELEASE_ITEM_COLLECTION(collectionId)
 ---@field _ITEMDATABASE_FILLOUT_ITEM_EFFECT_IDS fun(key: integer|string, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_FILLOUT_UI_DATA fun(key: integer|string, outData: romevi.native.Out|romevi.native.Struct?, i2: integer)
 ---@field _ITEMDATABASE_GET_ACQUIRE_COST fun(key: integer|string, index: integer, outData: romevi.native.Out|romevi.native.Struct?, i3: integer, i4: integer)
----@field _ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT fun(i0: integer|string, key: integer|string)
+---@field _ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT fun(key: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_GET_AWARD_COST_MODIFIERS fun(award: integer|string, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_AWARD_ITEMS fun(award: integer|string, outItems: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_AWARD_ITEM_COUNT fun(award: integer|string, unused1: integer)
----@field _ITEMDATABASE_GET_AWARD_POOL_ITEM_AT_INDEX fun(i0: integer, i1: integer, unused2: integer)
----@field _ITEMDATABASE_GET_AWARD_POOL_ITEM_COUNT fun(i0: integer, i1: integer)
+---@field _ITEMDATABASE_GET_AWARD_POOL_ITEM_AT_INDEX fun(pool: integer|string, index: integer, unused2: integer)
+---@field _ITEMDATABASE_GET_AWARD_POOL_ITEM_COUNT fun(pool: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_GET_AWARD_UNLOCK_FLAG_COUNT fun(award: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_GET_BUNDLE_ACQUIRE_COST fun(bundle: integer|string, index: integer, outData: romevi.native.Out|romevi.native.Struct?, unused3: integer)
----@field _ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT fun(i0: integer, bundle: integer|string)
----@field _ITEMDATABASE_GET_BUNDLE_ID fun(i0: integer, bundle: integer|string)
+---@field _ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT fun(bundle: integer|string, unused1: integer)
+---@field _ITEMDATABASE_GET_BUNDLE_ID fun(bundle: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_GET_BUNDLE_INFO fun(bundle: integer|string, any1: integer, i2: integer)
 ---@field _ITEMDATABASE_GET_BUNDLE_ITEM_COUNT fun(bundleId: integer, data: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_BUNDLE_ITEM_DATA fun(bundle: integer|string, i1: integer, outData: romevi.native.Out|romevi.native.Struct?, unused3: integer)
 ---@field _ITEMDATABASE_GET_BUNDLE_ITEM_INFO fun(bundleId: integer, data: romevi.native.Out|romevi.native.Struct?, outItems: romevi.native.Out|romevi.native.Struct?, unused3: integer)
 ---@field _ITEMDATABASE_GET_BUNDLE_PRICE_MODIFIERS fun(key: integer|string, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_COMPONENT_ITEM fun(collectionId: integer, index: integer, outKey: romevi.native.Out|romevi.native.Struct?)
----@field _ITEMDATABASE_GET_FITS_SLOT_COUNT fun(i0: integer, category: integer|string)
+---@field _ITEMDATABASE_GET_FITS_SLOT_COUNT fun(category: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_GET_FITS_SLOT_INFO fun(category: integer|string, index: integer, outSlotId: romevi.native.Out|romevi.native.Struct?, key: integer|string)
----@field _ITEMDATABASE_GET_HAS_SLOT_COUNT fun(i0: integer, category: integer|string)
+---@field _ITEMDATABASE_GET_HAS_SLOT_COUNT fun(category: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_GET_HAS_SLOT_INFO fun(category: integer|string, index: integer, outSlotId: romevi.native.Out|romevi.native.Struct?, key: integer|string)
----@field _ITEMDATABASE_GET_ITEM_PATHSET fun(i0: integer, key: integer|string, defaultPathset: integer|string)
+---@field _ITEMDATABASE_GET_ITEM_PATHSET fun(key: integer|string, i1: integer, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_PRICE_MODIFIERS fun(key: integer|string, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SET_ENTRIES fun(i0: integer, i1: integer, i2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SHOP_COST fun(key: integer|string, index: integer, any2: number|boolean|romevi.native.Handle, i3: integer, i4: integer, i5: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SHOP_MODIFIER_INFO fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
----@field _ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT fun(i0: integer, i1: integer)
----@field _ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO fun(i0: integer, i1: integer, any2: number|boolean|romevi.native.Handle, unused3: integer)
+---@field _ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT fun(key: integer|string, unused1: integer)
+---@field _ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO fun(key: integer|string, index: integer, any2: number|boolean|romevi.native.Handle, unused3: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SOURCE_LIST fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SOURCE_RULES fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SUBSETS fun(i0: integer, any1: number|boolean|romevi.native.Handle, unused2: integer)
@@ -13607,15 +13607,15 @@ function Native_Itemdatabase._ITEMDATABASE_RELEASE_ITEM_COLLECTION(collectionId)
 ---@field _ITEMDATABASE_GET_ITEM_TINT_INDEX fun(tint: integer|string, i1: integer)
 ---@field _ITEMDATABASE_GET_PRIORITY_ACCESS_AWARD fun(award: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_IS_AWARD_DISABLED fun(award: integer|string, unused1: integer)
----@field _ITEMDATABASE_IS_BUNDLE_VALID fun(bundle: integer|string, mode: integer)
----@field _ITEMDATABASE_IS_INTRINSIC_ITEM fun(i0: integer, key: integer|string)
----@field _ITEMDATABASE_IS_ITEM_BLOCKED fun(i0: integer)
----@field _ITEMDATABASE_IS_KEY_VALID fun(key: integer|string, mode: integer)
+---@field _ITEMDATABASE_IS_BUNDLE_VALID fun(bundle: integer|string, unused1: integer)
+---@field _ITEMDATABASE_IS_INTRINSIC_ITEM fun(key: integer|string, unused1: integer)
+---@field _ITEMDATABASE_IS_ITEM_BLOCKED fun(key: integer|string)
+---@field _ITEMDATABASE_IS_KEY_VALID fun(key: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_IS_SOURCE_LIST_ITEM fun(i0: integer, i1: integer, i2: integer, i3: integer, i4: integer)
----@field _ITEMDATABASE_LOCALIZATION_GET_NUM_LABEL_TYPES fun(i0: integer, p0: integer)
----@field _ITEMDATABASE_LOCALIZATION_GET_NUM_VALUES fun(i0: integer, p0: integer, unused2: integer)
----@field _ITEMDATABASE_LOCALIZATION_GET_TYPE fun(i0: integer, p0: integer, unused2: integer)
----@field _ITEMDATABASE_LOCALIZATION_GET_VALUE fun(i0: integer, p0: integer, label: integer|string, unused3: integer)
+---@field _ITEMDATABASE_LOCALIZATION_GET_NUM_LABEL_TYPES fun(key: integer|string, unused1: integer)
+---@field _ITEMDATABASE_LOCALIZATION_GET_NUM_VALUES fun(key: integer|string, labelType: integer, unused2: integer)
+---@field _ITEMDATABASE_LOCALIZATION_GET_TYPE fun(key: integer|string, index: integer, unused2: integer)
+---@field _ITEMDATABASE_LOCALIZATION_GET_VALUE fun(key: integer|string, labelType: integer, index: integer, unused3: integer)
 ---@field _ITEMDATABASE_RELEASE_ITEM_COLLECTION fun(collectionId: integer)
 
 ---The game's natives of its ITEMSET namespace.
@@ -43635,9 +43635,9 @@ function Native_Unlock.UNLOCK_IS_UNLOCKED(unlockHash, unused1) end
 
 ---UNLOCK_IS_UNLOCK_FLAG_SET `0xF79734D90E203BC7`. Name known: vise:named. [Reference](docs/natives/UNLOCK.md)
 ---@param unlockHash integer|string Hash
----@param flag integer int
+---@param unused1 integer int
 ---@return boolean # BOOL
-function Native_Unlock.UNLOCK_IS_UNLOCK_FLAG_SET(unlockHash, flag) end
+function Native_Unlock.UNLOCK_IS_UNLOCK_FLAG_SET(unlockHash, unused1) end
 
 ---UNLOCK_IS_VISIBLE `0x8A50F6947A775EB4`. Name known: traced. [Reference](docs/natives/UNLOCK.md)
 ---@param unlockHash integer|string Hash
@@ -43672,7 +43672,7 @@ function Native_Unlock._UNLOCK_SET_NEW(unlockHash, b1, unused2) end
 ---UNLOCK natives sent to a player's game: nothing comes back.
 ---@class romevi.native.send.Unlock
 ---@field UNLOCK_IS_UNLOCKED fun(unlockHash: integer|string, unused1: integer)
----@field UNLOCK_IS_UNLOCK_FLAG_SET fun(unlockHash: integer|string, flag: integer)
+---@field UNLOCK_IS_UNLOCK_FLAG_SET fun(unlockHash: integer|string, unused1: integer)
 ---@field UNLOCK_IS_VISIBLE fun(unlockHash: integer|string, unused1: integer)
 ---@field _UNLOCK_IS_LOOTABLE fun(unlockHash: integer|string, unused1: integer)
 ---@field _UNLOCK_IS_NEW fun(unlockHash: integer|string, unused1: integer)

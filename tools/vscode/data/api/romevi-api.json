@@ -29595,7 +29595,7 @@
     "count": 6829,
     "callable": 6766,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4035,
+    "fully_documented": 4066,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -43181,11 +43181,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43213,7 +43213,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
@@ -43229,7 +43229,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43245,11 +43245,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43261,7 +43261,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43277,11 +43277,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43293,7 +43293,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43309,11 +43309,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43325,7 +43325,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43341,15 +43341,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "index",
             "type": "int"
           },
           {
@@ -43361,7 +43361,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43377,11 +43377,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43393,7 +43393,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43409,11 +43409,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43425,7 +43425,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43441,11 +43441,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43457,7 +43457,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43655,7 +43655,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "subcategory",
             "type": "int"
           }
         ],
@@ -43663,7 +43663,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -43935,7 +43935,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "field",
             "type": "int"
           },
           {
@@ -43947,7 +43947,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/COLLECTABLE.md",
         "examples": []
       },
@@ -44791,15 +44791,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
-            "name": "ref2",
+            "name": "outNode",
             "type": "int*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -44807,7 +44807,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/DATAFILE.md",
         "examples": []
       },
@@ -44823,7 +44823,7 @@
             "type": "int"
           },
           {
-            "name": "p1",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -44831,7 +44831,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/DATAFILE.md",
         "examples": []
       },
@@ -44847,7 +44847,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "node",
             "type": "int"
           },
           {
@@ -44927,7 +44927,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
@@ -44935,7 +44935,7 @@
             "type": "Any*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -44959,7 +44959,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
@@ -44967,7 +44967,7 @@
             "type": "BOOL*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -44975,7 +44975,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/DATAFILE.md",
         "examples": []
       },
@@ -44991,7 +44991,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
@@ -44999,7 +44999,7 @@
             "type": "float*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -45007,7 +45007,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/DATAFILE.md",
         "examples": []
       },
@@ -45023,15 +45023,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
             "name": "outValue",
-            "type": "Any"
+            "type": "Any*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -45055,7 +45055,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
@@ -45063,7 +45063,7 @@
             "type": "int*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -45071,7 +45071,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/DATAFILE.md",
         "examples": []
       },
@@ -45087,7 +45087,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
@@ -45095,7 +45095,7 @@
             "type": "int*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -45103,7 +45103,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/DATAFILE.md",
         "examples": []
       },
@@ -45119,7 +45119,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
@@ -45127,7 +45127,7 @@
             "type": "Any*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -45151,7 +45151,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "key",
             "type": "int"
           },
           {
@@ -45159,7 +45159,7 @@
             "type": "Any*"
           },
           {
-            "name": "i3",
+            "name": "node",
             "type": "int"
           }
         ],
@@ -73190,10 +73190,6 @@
         "hash": "0xA88BD51A7A9006D3",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
             "name": "key",
             "type": "Hash"
           },
@@ -73204,13 +73200,17 @@
           {
             "name": "slotId",
             "type": "Hash"
+          },
+          {
+            "name": "unused3",
+            "type": "int"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -73640,19 +73640,19 @@
         "hash": "0x6D2FBEBBFE02252C",
         "params": [
           {
-            "name": "i0",
+            "name": "key",
             "type": "Hash"
           },
           {
-            "name": "key",
-            "type": "Hash"
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -73746,11 +73746,11 @@
         "hash": "0x8F4C0D000EAB7E44",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "pool",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "index",
             "type": "int"
           },
           {
@@ -73762,7 +73762,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -73774,11 +73774,11 @@
         "hash": "0xCBAAABFE40F0766F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "pool",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "unused1",
             "type": "int"
           }
         ],
@@ -73786,7 +73786,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -73856,19 +73856,19 @@
         "hash": "0x96D4162485CA58D5",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
             "name": "bundle",
             "type": "Hash"
+          },
+          {
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -73880,19 +73880,19 @@
         "hash": "0xF494897576E5BA69",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
             "name": "bundle",
             "type": "Hash"
+          },
+          {
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74080,19 +74080,19 @@
         "hash": "0x403064B9D68F2E29",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
             "name": "category",
             "type": "Hash"
+          },
+          {
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74136,19 +74136,19 @@
         "hash": "0xA86288EFBB6EAF97",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
             "name": "category",
             "type": "Hash"
+          },
+          {
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74192,16 +74192,16 @@
         "hash": "0xCEE738C70BBAD317",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
             "name": "key",
             "type": "Hash"
           },
           {
-            "name": "defaultPathset",
-            "type": "Hash"
+            "name": "i1",
+            "type": "int"
+          },
+          {
+            "name": "unused2",
+            "type": "int"
           }
         ],
         "returns": "int",
@@ -74344,11 +74344,11 @@
         "hash": "0x007D089A5F4A8CBA",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "unused1",
             "type": "int"
           }
         ],
@@ -74356,7 +74356,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74368,11 +74368,11 @@
         "hash": "0xF1F90ECDD790EABF",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "index",
             "type": "int"
           },
           {
@@ -74590,7 +74590,7 @@
             "type": "Hash"
           },
           {
-            "name": "mode",
+            "name": "unused1",
             "type": "int"
           }
         ],
@@ -74610,19 +74610,19 @@
         "hash": "0x5F9C66A1CC80771C",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
             "name": "key",
             "type": "Hash"
+          },
+          {
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74634,15 +74634,15 @@
         "hash": "0x5244C93E0454924A",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74658,7 +74658,7 @@
             "type": "Hash"
           },
           {
-            "name": "mode",
+            "name": "unused1",
             "type": "int"
           }
         ],
@@ -74714,11 +74714,11 @@
         "hash": "0x76EFB79531395BE1",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
-            "name": "p0",
+            "name": "unused1",
             "type": "int"
           }
         ],
@@ -74726,7 +74726,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74738,11 +74738,11 @@
         "hash": "0x5EC11515B677A27D",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
-            "name": "p0",
+            "name": "labelType",
             "type": "int"
           },
           {
@@ -74754,7 +74754,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74766,11 +74766,11 @@
         "hash": "0x2FF8C2B53540A2BE",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
-            "name": "p0",
+            "name": "index",
             "type": "int"
           },
           {
@@ -74782,7 +74782,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -74794,16 +74794,16 @@
         "hash": "0x23129158651A9EF0",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
-            "name": "p0",
-            "type": "int"
-          },
-          {
-            "name": "label",
+            "name": "key",
             "type": "Hash"
+          },
+          {
+            "name": "labelType",
+            "type": "int"
+          },
+          {
+            "name": "index",
+            "type": "int"
           },
           {
             "name": "unused3",
@@ -74814,7 +74814,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
       },
@@ -178020,7 +178020,7 @@
             "type": "Hash"
           },
           {
-            "name": "flag",
+            "name": "unused1",
             "type": "int"
           }
         ],

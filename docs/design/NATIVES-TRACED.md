@@ -2294,6 +2294,41 @@ where the value points, which can crash only the caller's own game). For the coo
 handle whose slot passes the size of the flag array reads past it, and a stray match there would
 let the instance setters write; a size check on pool handles would close that.
 
+### Batch 43: data file keys and nodes, collectable categories, item database cells moved
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/45-data-files-and-item-keys`). Rows with two placeholders left first; a scan of
+named cells the worker overwrites before reading (as batch 38's `deadreg.py`, but walking
+through conditional jumps) found the item database rows whose names sat one cell too far right.
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| the eight `_PARSEDDATA_TRY_GET_*` | `key` (cell 1), `node` (cell 3) | `+0x3CE0570`: the file (`+0x1663B90`) must be loaded (`+0x1663BA0`) and `node` below its node count (`[file+8]+0x44`, `+0x1663BB0`, unsigned); `key` goes into the lookup record (`+0x221E9B0`, at `+0x88`), and `+0xF6C570` compares it with dword 0 of each 16-byte child of node `node` (`[file+8]+0x48`). Whether the key is a name hash is not shown, so the type stays `int` |
+| `_PARSEDDATA_FIND_CHILD` | `key`, `outNode`, `node` | `+0x3CE0E60`: the same file and node checks; `key` (must not be 0, `+0x8E`) is the lookup's first element, and the child found is written to `outNode` as its index (`+0x1F67920`) |
+| `_PARSEDDATA_GET_NUM_CHILDREN`, `_PARSEDDATA_GET_SUBNODES` | `node` | `+0x19FDD90` / `+0x1663AA0`: the same node count check |
+| `_PARSEDDATA_TRY_GET_GUID` | `outValue:Any*` (was `Any`) | the cell is an address: `+0x3CE0820` hands it to `+0x1898B60`, which writes the value found through it, as the `INT64`/`VECTOR` siblings do |
+| the seven `_COLLECTABLE_CATEGORY_GET_DATA_*`, `..._HASH_ARRAY_ELEMENT`, `..._ARRAY_SIZE`, `_COLLECTABLE_GET_CATEGORY_NAME` | `subcategory` (cell 1), `field`, `index` | `+0x3CEA290`: a two-level map (`+0x504440` by `category`, then `+0x1760CF0` by cell 1) gives a record whose field list is searched by `field` (`+0x1787C50`, batch 38's `field`); `index` is passed to the field's virtual `+0x80` beside it, as `_COLLECTABLE_GET_DATA_HASH_AT_INDEX.index`. `subcategory` is **inferred**: scripts pass 0 to `_COLLECTABLE_GET_CATEGORY_NAME`'s cell 1, and the `_COLLECTABLE_CATEGORY_GET_NUM_*` natives take `(category, subcategory)` with 0 meaning the category itself |
+| `_COLLECTABLE_GET_DATA_VECTOR` | `field` | the same `+0x3CE9EC0` as the other nine `_COLLECTABLE_GET_DATA_*` (deep match) |
+| `_ITEMDATABASE_IS_INTRINSIC_ITEM`, `_GET_ACQUIRE_COSTS_COUNT`, `_GET_ITEM_SHOP_OVERRIDES_COUNT`, `_IS_ITEM_BLOCKED` | `key:Hash` on cell 0, `unused1` | the item key is cell 0: `+0x3E9B470` (`+0xB1ED80` in the item table), `+0x20A0680` and `+0x3E9B950` (sorted tables at `+0x38`/`+0x68` of the database), `+0x3E9B440` (the blocked-item check `+0x93E910`/`+0x33397D0`); each overwrites `edx` before reading it, so cell 1 is unread (the name `key` was on it) |
+| `_ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT`, `_GET_BUNDLE_ID` | `bundle:Hash` on cell 0, `unused1` | the same `+0x20A0680`, and `+0x1477370` (item lookup, then `+0x14`); cell 1 unread |
+| `_ITEMDATABASE_GET_FITS_SLOT_COUNT`, `_GET_HAS_SLOT_COUNT` | `category:Hash` on cell 0, `unused1` | `+0x5DC35E0`/`+0x5DC35B0`: the category table (`+0x138C5C0`, the one `_GET_FITS_SLOT_INFO.category` reaches) by cell 0; the counts at `+0x30` and `+0x20`; cell 1 unread |
+| `_ITEMDATABASE_IS_KEY_VALID`, `_IS_BUNDLE_VALID`, `UNLOCK_IS_UNLOCK_FLAG_SET` | `unused1` (were `mode`, `mode`, `flag`) | `+0x20A0480`, `+0x3E9B4A0`, `+0x20F4290` overwrite `edx` with cell 0 first; the unlock check tests the fixed flag 8 (`+0x93E920`) |
+| `_ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY` | `key`, `category`, `slotId`, `unused3` (names moved one cell left) | `+0x3E9F890`: the item by cell 0, then `+0x333A3F0(item, item category, cell 1, cell 2)`: cell 1 must differ from the item's own category and is looked up in the category table, whose slot list (`+0x18`, count `+0x20`) is searched for cell 2, which the item's list (`+0x28`/`+0x30`) must hold; cell 3 is never read |
+| the four `_ITEMDATABASE_LOCALIZATION_*` | `key:Hash`, `index`, `labelType`, `unused1` | the item key (cell 0, blocked check first) found in the sorted 48-byte table at `+0x110`; its 24-byte label-type entries (`+0x10`, count `+0x18`): `_GET_NUM_LABEL_TYPES` returns the count (cell 1 unread), `_GET_TYPE` dword 0 of entry `index` (checked `js`/`jbe`), `_GET_NUM_VALUES` searches the entries for `labelType` and returns its value count (`+0x10`), `_GET_VALUE` returns value `index` of it (the cell named `label` is that index) |
+| `_ITEMDATABASE_GET_AWARD_POOL_ITEM_COUNT`, `_AT_INDEX` | `pool:Hash`, `index`, `unused1` | `+0x16265E0`: the table at `+0x30` by cell 0 (name from the natives' names, inferred); `index` checked against the count `+0x18` (`js`/`jbe`); the count native never reads cell 1 |
+| `_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO` | `key:Hash`, `index` | `+0x3E9B9E0`: the same table as the overrides count; `index` compared signed with the count (`jle`): a negative index reads before the array, read only (left callable, as batch 42's read-only groups) |
+| `_ITEMDATABASE_GET_ITEM_PATHSET` | `key:Hash` on cell 0, `i1` (was `key`), `unused2` (was `defaultPathset`) | `+0x138C560`: the item by cell 0, its category (`+0xC`), then the category's 8-byte pairs searched by cell 1 for the value returned; cell 2 is never read. What cell 1 selects is not shown, so it keeps a placeholder |
+
+Read and left: the door swing natives' `f1` (multiplied by the door's virtual `+0x30` value into
+`+0x3C` of the door, sign by direction; no named reader) and `b2` (bit 0 of `+0x96`); the
+blackboard natives' two keys (an outer map by cell 0 with 24-byte entries, inner key cell 1: no
+named sibling); `_SET_OBJECT_EFFECT_PARAM_*` (a 64-bit key `cell1 << 32 | cell2`, `+0xFD4780`);
+`WAYPOINT_PLAYBACK_START_SHOOTING_*` / `_AIMING_AT_PED` (BOOL to task `+0x320`, float to `+0x304`,
+`+0x4B53100`; no reader found); `GET_POSIX_TIME`'s field order (a virtual call); the robbery
+event natives; the other `ITEMDATABASE` source-list natives. The scan's other hits are stack or
+struct arguments the handler builds itself (false positives: the worker reloads the register
+from the stack).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the
