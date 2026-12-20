@@ -821,3 +821,8 @@ checked by the vehicle creation's position check `+0x4AB8720`), `+0x20` and `+0x
   values come from (which native produced a variable, and which named parameters the same
   variable is passed to). Where nothing supported a meaning the placeholder stays. 67 `int`
   parameters that get hash constants, or that the native's name says are hashes, became `Hash`.
+- **`_ANIMSCRIPT_SET_*`**: the four `_LIMITS` natives read their three cells as listed (the
+  context's address, read through twice to its `+0x28`, then two floats): `traced`.
+  `_ANIMSCRIPT_SET_VECTOR_PARAMS` / `_VECTOR2_PARAMS` copy cells 1-2 as a script array view (a
+  pointer to entries, `+0x08` their count; each entry a vector with two bytes after it,
+  `+0x4E58610` / `+0x3182B00`): `params:Any*`, `paramCount:int`, not an entity.

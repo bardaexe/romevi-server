@@ -2267,7 +2267,7 @@ AD41E5E73182066B
 4BBD850EEB898E4A				vehicle:Vehicle,toggle:BOOL	
 3D4DCE627CB666A2				vehicle:Vehicle,toggle:BOOL	
 039B66B0C22181AA				vehicle:Vehicle,doorId:int,toggle:BOOL	
-DC8C912209CD9763				vehicle:Vehicle,i1:int	
+DC8C912209CD9763				vehicle:Vehicle,range:int	
 080B82B65DBB2DCF					
 9408EC238C9C66B2					
 588ADBCC60B33179					
@@ -2309,7 +2309,7 @@ B82FF7B0B35A7223
 F73BB8B4588F1292				ped:Ped	
 4FF564622CF523FA					
 2B04D92D74EB602D				vehicle:Vehicle,instantlyLower:BOOL	
-2E5EA8FE0EB8929E				weaponHash:Hash,b1:BOOL	
+2E5EA8FE0EB8929E				weaponHash:Hash,explode:BOOL	
 6DD4FCE4589628AC					
 74A4D9418BADF123				ped:Ped,toggle:BOOL	
 FCD1F30D09AB4611		traced		search:int,index:int,outCoords:Any*	
@@ -6267,8 +6267,8 @@ EE98B7EB81B808CC				modelHash:Hash64,tags:Any
 4F7A7C3A9D5F296E				any0:Any*,any1:Any	
 369B62E9F091CA37				unused0:int,unused1:int,unused2:int,unused3:int,unused4:int,unused5:int,unused6:int,unused7:int,unused8:int,unused9:int,unused10:int,unused11:int,unused12:int,unused13:int,unused14:int,unused15:int,unused16:int,unused17:int,any18:Any,i19:int	
 51E810D95B44FFF6				effect:Hash,f1:float,f2:float,f3:float	
-C42E612F78EF8E8D				context:Any*,entity:Entity	
-25AB2756110D7FD8				context:Any*,entity:Entity	
+C42E612F78EF8E8D		traced		context:Any*,params:Any*,paramCount:int	
+25AB2756110D7FD8		traced		context:Any*,params:Any*,paramCount:int	
 C66E5C39D8F38065				vehicle:Vehicle,i1:int,i2:int,b3:BOOL,b4:BOOL,b5:BOOL,any6:Any,i7:int	
 7DDC3C721FC840F9				entity:Entity,otherEntity:Entity,thisFrameOnly:BOOL	
 27306B56B7FA2D4E				entity:Entity,boneIndex:int	
@@ -6380,10 +6380,10 @@ C681A377D032AD75				volume:Volume,flags:Hash64
 40B49B1BA7BD7DB7				ped:Ped,coords:Vector3,fleeType:int,fleeFlags:Hash64	
 9202831602BAE8A5				ped:Ped,fleeFromTarget:Ped,fleeType:int,fleeFlags:Hash64	
 4F3FC8D791D557F4				door:Hash64,flag:int	
-C20A8681434F3F40				context:Any*,min:float,max:float	
-532057B50B55360F				context:Any*,min:float,max:float	
-1E250D26787BFAE6				context:Any*,min:float,max:float	
-0FB59CA149FB9AD1				context:Any*,min:float,max:float	
+C20A8681434F3F40		traced		context:Any*,min:float,max:float	
+532057B50B55360F		traced		context:Any*,min:float,max:float	
+1E250D26787BFAE6		traced		context:Any*,min:float,max:float	
+0FB59CA149FB9AD1		traced		context:Any*,min:float,max:float	
 0207ADBAA8BE3B91				callback:Any,i1:int	
 D3DCFAF693C353C9				callback:Any,i1:int	
 3C7EE4BEEE8AD7EC				callback:Any	

@@ -30312,7 +30312,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -30340,7 +30340,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -30368,7 +30368,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -30396,7 +30396,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -30415,12 +30415,16 @@
             "type": "Any*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "params",
+            "type": "Any*"
+          },
+          {
+            "name": "paramCount",
+            "type": "int"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -30439,12 +30443,16 @@
             "type": "Any*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "params",
+            "type": "Any*"
+          },
+          {
+            "name": "paramCount",
+            "type": "int"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -181659,7 +181667,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "range",
             "type": "int"
           }
         ],
@@ -196140,7 +196148,7 @@
             "type": "Hash"
           },
           {
-            "name": "b1",
+            "name": "explode",
             "type": "BOOL"
           }
         ],

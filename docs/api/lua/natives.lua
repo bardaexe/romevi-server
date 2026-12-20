@@ -245,39 +245,41 @@ function Native_Animscript._ANIMSCRIPT_IS_PED_IN_ANY_VEHICLE(context) end
 ---@return boolean # BOOL
 function Native_Animscript._ANIMSCRIPT_IS_PED_MALE(context) end
 
----_ANIMSCRIPT_SET_HEADING_LIMITS `0xC20A8681434F3F40`. Name known: vise:proposed. [Reference](docs/natives/ANIMSCRIPT.md)
+---_ANIMSCRIPT_SET_HEADING_LIMITS `0xC20A8681434F3F40`. Name known: traced. [Reference](docs/natives/ANIMSCRIPT.md)
 ---@param context romevi.native.Out Any*
 ---@param min number float
 ---@param max number float
 function Native_Animscript._ANIMSCRIPT_SET_HEADING_LIMITS(context, min, max) end
 
----_ANIMSCRIPT_SET_PITCH_LIMITS `0x532057B50B55360F`. Name known: vise:proposed. [Reference](docs/natives/ANIMSCRIPT.md)
+---_ANIMSCRIPT_SET_PITCH_LIMITS `0x532057B50B55360F`. Name known: traced. [Reference](docs/natives/ANIMSCRIPT.md)
 ---@param context romevi.native.Out Any*
 ---@param min number float
 ---@param max number float
 function Native_Animscript._ANIMSCRIPT_SET_PITCH_LIMITS(context, min, max) end
 
----_ANIMSCRIPT_SET_ROLL_LIMITS `0x1E250D26787BFAE6`. Name known: vise:proposed. [Reference](docs/natives/ANIMSCRIPT.md)
+---_ANIMSCRIPT_SET_ROLL_LIMITS `0x1E250D26787BFAE6`. Name known: traced. [Reference](docs/natives/ANIMSCRIPT.md)
 ---@param context romevi.native.Out Any*
 ---@param min number float
 ---@param max number float
 function Native_Animscript._ANIMSCRIPT_SET_ROLL_LIMITS(context, min, max) end
 
----_ANIMSCRIPT_SET_TWIST_LIMITS `0x0FB59CA149FB9AD1`. Name known: vise:proposed. [Reference](docs/natives/ANIMSCRIPT.md)
+---_ANIMSCRIPT_SET_TWIST_LIMITS `0x0FB59CA149FB9AD1`. Name known: traced. [Reference](docs/natives/ANIMSCRIPT.md)
 ---@param context romevi.native.Out Any*
 ---@param min number float
 ---@param max number float
 function Native_Animscript._ANIMSCRIPT_SET_TWIST_LIMITS(context, min, max) end
 
----_ANIMSCRIPT_SET_VECTOR2_PARAMS `0xC42E612F78EF8E8D`. Name known: vise:proposed. [Reference](docs/natives/ANIMSCRIPT.md)
+---_ANIMSCRIPT_SET_VECTOR2_PARAMS `0xC42E612F78EF8E8D`. Name known: traced. [Reference](docs/natives/ANIMSCRIPT.md)
 ---@param context romevi.native.Out Any*
----@param entity romevi.native.Entity Entity
-function Native_Animscript._ANIMSCRIPT_SET_VECTOR2_PARAMS(context, entity) end
+---@param params romevi.native.Out Any*
+---@param paramCount integer int
+function Native_Animscript._ANIMSCRIPT_SET_VECTOR2_PARAMS(context, params, paramCount) end
 
----_ANIMSCRIPT_SET_VECTOR_PARAMS `0x25AB2756110D7FD8`. Name known: vise:proposed. [Reference](docs/natives/ANIMSCRIPT.md)
+---_ANIMSCRIPT_SET_VECTOR_PARAMS `0x25AB2756110D7FD8`. Name known: traced. [Reference](docs/natives/ANIMSCRIPT.md)
 ---@param context romevi.native.Out Any*
----@param entity romevi.native.Entity Entity
-function Native_Animscript._ANIMSCRIPT_SET_VECTOR_PARAMS(context, entity) end
+---@param params romevi.native.Out Any*
+---@param paramCount integer int
+function Native_Animscript._ANIMSCRIPT_SET_VECTOR_PARAMS(context, params, paramCount) end
 
 ---_CREATE_BLACKBOARD_BOOL_LISTENER `0x9278B505EEAE400F`. Name known: vise:proposed. [Reference](docs/natives/ANIMSCRIPT.md)
 ---@param any0 number|boolean|romevi.native.Handle Any
@@ -350,8 +352,8 @@ function Native_Animscript._GET_ANIM_SCRIPT_DATA(nameHash, unused1) end
 ---@field _ANIMSCRIPT_SET_PITCH_LIMITS fun(context: romevi.native.Out, min: number, max: number)
 ---@field _ANIMSCRIPT_SET_ROLL_LIMITS fun(context: romevi.native.Out, min: number, max: number)
 ---@field _ANIMSCRIPT_SET_TWIST_LIMITS fun(context: romevi.native.Out, min: number, max: number)
----@field _ANIMSCRIPT_SET_VECTOR2_PARAMS fun(context: romevi.native.Out, entity: romevi.native.Entity)
----@field _ANIMSCRIPT_SET_VECTOR_PARAMS fun(context: romevi.native.Out, entity: romevi.native.Entity)
+---@field _ANIMSCRIPT_SET_VECTOR2_PARAMS fun(context: romevi.native.Out, params: romevi.native.Out, paramCount: integer)
+---@field _ANIMSCRIPT_SET_VECTOR_PARAMS fun(context: romevi.native.Out, params: romevi.native.Out, paramCount: integer)
 ---@field _CREATE_BLACKBOARD_BOOL_LISTENER fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle)
 ---@field _CREATE_BLACKBOARD_FLOAT_LISTENER fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle)
 ---@field _CREATE_BLACKBOARD_QUATERNION_LISTENER fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle)
@@ -45374,8 +45376,8 @@ function Native_Vehicle.SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE(vehicle, t
 
 ---SET_VEHICLE_EXTENDED_REMOVAL_RANGE `0xDC8C912209CD9763`. Name known: vise:named. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
----@param i1 integer int
-function Native_Vehicle.SET_VEHICLE_EXTENDED_REMOVAL_RANGE(vehicle, i1) end
+---@param range integer int
+function Native_Vehicle.SET_VEHICLE_EXTENDED_REMOVAL_RANGE(vehicle, range) end
 
 ---SET_VEHICLE_FIXED `0x562E51A9867EED7D`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
@@ -48487,7 +48489,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field SET_VEHICLE_ENGINE_ON fun(vehicle: romevi.native.Entity, value: boolean, instantly: boolean, disableAutoStart: boolean)
 ---@field SET_VEHICLE_EXCLUSIVE_DRIVER fun(vehicle: romevi.native.Entity, ped: romevi.native.Entity, index: integer)
 ---@field SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE fun(vehicle: romevi.native.Entity, toggle: boolean)
----@field SET_VEHICLE_EXTENDED_REMOVAL_RANGE fun(vehicle: romevi.native.Entity, i1: integer)
+---@field SET_VEHICLE_EXTENDED_REMOVAL_RANGE fun(vehicle: romevi.native.Entity, range: integer)
 ---@field SET_VEHICLE_FIXED fun(vehicle: romevi.native.Entity)
 ---@field SET_VEHICLE_FORWARD_SPEED fun(vehicle: romevi.native.Entity, speed: number, b2: boolean)
 ---@field SET_VEHICLE_FRICTION_OVERRIDE fun(vehicle: romevi.native.Entity, friction: number)
@@ -49838,8 +49840,8 @@ function Native_Weapon.MAKE_PED_RELOAD(ped) end
 
 ---REMOVE_ALL_PROJECTILES_OF_TYPE `0x2E5EA8FE0EB8929E`. Name known: vise:named. [Reference](docs/natives/WEAPON.md)
 ---@param weaponHash integer|string Hash
----@param b1 boolean BOOL
-function Native_Weapon.REMOVE_ALL_PROJECTILES_OF_TYPE(weaponHash, b1) end
+---@param explode boolean BOOL
+function Native_Weapon.REMOVE_ALL_PROJECTILES_OF_TYPE(weaponHash, explode) end
 
 ---SET_ALLOW_ANY_WEAPON_DROP `0x9827464987FCF387`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---
@@ -50653,7 +50655,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field LOWER_CONVERTIBLE_ROOF fun(vehicle: romevi.native.Entity, instantlyLower: boolean)
 ---@field MAKE_PED_DROP_WEAPON fun(ped: romevi.native.Entity, p1: boolean, attachPoint: integer, p3: boolean, p4: boolean)
 ---@field MAKE_PED_RELOAD fun(ped: romevi.native.Entity)
----@field REMOVE_ALL_PROJECTILES_OF_TYPE fun(weaponHash: integer|string, b1: boolean)
+---@field REMOVE_ALL_PROJECTILES_OF_TYPE fun(weaponHash: integer|string, explode: boolean)
 ---@field SET_ALLOW_ANY_WEAPON_DROP fun(ped: romevi.native.Entity, toggle: boolean)
 ---@field SET_AMMO_IN_CLIP fun(ped: romevi.native.Entity, weaponHash: integer|string, ammo: integer)
 ---@field SET_CURRENT_PED_VEHICLE_WEAPON fun(ped: romevi.native.Entity, weaponHash: integer|string)
