@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game's entities: their pools, the local player, making peds, vehicles and objects, and
-//! the weapons' attachment lists.
+//! the weapons' attachment lists; and the script pools whose handles natives take.
 
 pub mod player;
 pub mod pools;
+pub mod script_pools;
 pub mod spawn;
 pub mod weapons;

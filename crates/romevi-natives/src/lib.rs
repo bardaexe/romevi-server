@@ -51,6 +51,9 @@ mod index_limit_tests;
 mod kinds;
 mod layout;
 mod limits;
+pub mod pools;
+#[cfg(test)]
+mod pools_tests;
 mod prepare;
 mod script_string;
 #[cfg(test)]
@@ -73,6 +76,7 @@ pub use layout::{
 pub use limits::{
     ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, SIGNED_LIMITS, all_limits,
 };
+pub use pools::{NotAHandle, Pool, PoolHandle, admit};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
 pub use structs::{FIELDS, Field, GUID_BYTES, get as struct_get};
 pub use table::{Domain, Table, domain_name, load, table};

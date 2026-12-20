@@ -4,6 +4,7 @@
 //! What a native takes and gives: the kinds of its parameters and its result.
 
 use super::layout::Layout;
+use super::pools::PoolHandle;
 
 /// What a parameter or a result is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +117,9 @@ pub struct Native {
     pub aliases: Vec<&'static str>,
     /// Never callable: it crashes the game.
     pub denied: bool,
+    /// The parameters that are handles of the game's pools ([`crate::pools`]), in the table's
+    /// order.
+    pub pools: Vec<PoolHandle>,
 }
 
 impl Native {
@@ -137,6 +141,14 @@ impl Native {
         } else {
             None
         }
+    }
+
+    /// Whether parameter `index` itself (not a field of its buffer) is a pool handle: it takes a
+    /// whole number only.
+    pub fn takes_pool_handle(&self, index: usize) -> bool {
+        self.pools
+            .iter()
+            .any(|entry| entry.parameter == index && entry.offset.is_none())
     }
 
     /// The argument cells a call fills.

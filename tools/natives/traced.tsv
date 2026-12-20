@@ -4112,7 +4112,7 @@ A0CB60782A68AC03		traced
 DE33FBD1D032C36C		traced		area:int,i1:int	
 C49EC99CF953A24B		traced		junction:int	
 BF7F799A6B0EEE29		traced		search:int	
-4194D89441A3EFEF		traced		any0:Any*	
+4194D89441A3EFEF		traced		any0:Any*	deny
 9DD1D317E14F1501		traced		outType:int*	
 9504A68AF6E55DAB		traced		junction:int,coords:Vector3	
 59B3347D71B7FBF2		traced		coords:Vector3,outJunctionId:int*	
@@ -6012,7 +6012,7 @@ FED1D54B28B0B6C3		traced		vehicle:Vehicle,toggle:BOOL
 82C5FC3BCF4C3D2F		traced		instance:int,toggle:BOOL	
 9EBFC4FFDE6EFF9F		traced		instance:int	
 76FFD428E41FDC9E		traced		instance:int,toggle:BOOL	
-B720A727ED600671		traced		instance:int,parent:int	
+B720A727ED600671		traced		instance:int,parent:int	-
 DC187D6CAD049810		traced		instance:int,state:int	
 F572D40E6E37C972		traced		vehicle:Vehicle,red:int,green:int,blue:int	
 5575CDEB38C8B5A0		traced		vehicle:Vehicle,level:float	

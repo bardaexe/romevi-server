@@ -2138,8 +2138,8 @@ array's elements.
 **Read and left** (reads with no static bound; the most they do is read where the value points,
 which can crash the caller's own game): the volume and item set handles of `_IS_ENTITY_INSIDE_VOLUME`,
 `TASK_ANIMAL_UNALERTED`, `_GET_DISPATCHED_LAW_PEDS_FOR_PED` (`+0x8BC570` reads the pool's flag
-array at `handle >> 8` with no compare against the pool's size, a size only known at run time);
-`_ADD_MEMBER_TO_AI_GROUP.i1` (an entry of a group's array, compared with -1 only; the count is run
+array at `handle >> 8` with no compare against the pool's size; these are now held to the pool
+before the call, see "Pool handles" below); `_ADD_MEMBER_TO_AI_GROUP.i1` (an entry of a group's array, compared with -1 only; the count is run
 time); `_ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET` / `_ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET` (read
 the bit sets with the script array's elements). The tyre natives index their bone tables with a
 byte (`movzx sil`): at most 1 KiB into `.rdata`, never past it. For the coordinator: a per-element
@@ -2280,19 +2280,16 @@ run-time count, `+0x4519E7A`).
 bytes at and `+0x17595E0` writes the 12-byte handle to.
 
 **Read and left**: the pool handles (`SET_INTERIOR_ACTIVE`, `DISABLE_INTERIOR`, the instance
-natives `_SET_INSTANCE_ENABLED`/`_INITIALIZED`/`_PARENT`/`_STATE`,
-`_REFRESH_SCRIPT_INSTANCE_TIMER`, `_GET_INSTANCE_ITEM_WITHIN_CONDITIONS`: the slot `handle >> 8`
-is read from the pool's flag array with no compare against its run-time size, and used only when
-its flags hold the in-use mask and the handle's generation, as batch 39's volume handles); the
+natives `_SET_INSTANCE_ENABLED`/`_INITIALIZED`/`_STATE`, `_REFRESH_SCRIPT_INSTANCE_TIMER`,
+`_GET_INSTANCE_ITEM_WITHIN_CONDITIONS`: now held to their pools before the call, and
+`_SET_INSTANCE_PARENT`, which checks nothing at all; see "Pool handles" below); the
 inventory collections (`INVENTORY_COMPARE_GUIDS`, `_INVENTORY_APPLY_`/`_DESTROY_ITEM_COLLECTION`:
 checked below 15 by `+0x19111B0` first, a check in a callee the scan does not see);
 `_REGISTER_PED_EVENT_CALLBACK.event` (a key of an open-addressing table, `and` with its mask);
 nine `Any` cells that are buffers or objects, not indexes; and the 93 groups that only read
 (the managed light getters, shocking event types into `.rdata`, `SET_CLOCK_DATE.month` and the
 other month tables, tracked points, ball statistics, telemetry keys and others: at most a read
-where the value points, which can crash only the caller's own game). For the coordinator: a pool
-handle whose slot passes the size of the flag array reads past it, and a stray match there would
-let the instance setters write; a size check on pool handles would close that.
+where the value points, which can crash only the caller's own game).
 
 ### Batch 43: data file keys and nodes, collectable categories, item database cells moved
 
@@ -2499,6 +2496,132 @@ current frame from `+0xC06950`; `100.0` at `+0x6159C58`). So it returns how far 
 played, in percent: nothing on the way is a camera or a spline. The name is kept (no evidence of
 the real one); the parameter is renamed `binkMovie` (was `index`), as the other Bink natives'
 (the batch 44 limit is by position and stays).
+
+## Pool handles
+
+Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:
+that the four pointers below hold pools of this class at run time with these slot sizes (the
+framework logs each pool's capacity the first time it checks one).
+
+Some natives take a handle of one of the game's pools as a plain number. The game finds the
+object by the handle's slot and reads the pool's word for that slot **without comparing the
+slot with the pool's capacity**: a slot past the end reads past the word array (up to 64 MiB
+past it), and in the shared pool the next step is a virtual call (`[object vtable + 8]`, the
+object's type test) on whatever pointer a stray match finds. The framework now holds each such
+handle to its pool before the call (`romevi-natives` `pools.rs`, the client's
+`game/natives/pool_handles.rs`).
+
+**One pool class.** Every pool here is made by `+0x1895E90(pool, capacity, slotSize)`, the
+class `romevi-game` already reads for the entity pools. Its 0x38-byte header:
+
+| Offset | Field | Evidence (`+0x1895E90`) |
+|---|---|---|
+| `+0x00` | first slot (address) | `mov [rsi], rax` after allocating `capacity * slotSize` |
+| `+0x08` | slot size, u32 | `mov [rsi + 8], ebx` |
+| `+0x0C` | capacity, u32 | `mov [rsi + 0xc], edi` |
+| `+0x10` | slots in use, u32 | `lock dec [rcx + 0x10]` on free (`+0x3227AE2`) |
+| `+0x28` | a u32 word per slot (address) | allocated as `capacity * 4` bytes |
+| `+0x30` | live mask, u32 | `mov dword [rsi + 0x30], 0xffffff` |
+
+A slot is in use when its word has every bit of the live mask; bits 24 to 30 of the word are
+its generation. A script handle is `slot << 8 | generation` (generation in the low 7 bits: the
+lookups do `shr h, 8`, then `shl h, 0x18; xor word; test 0x7f000000`). Each pool's capacity is
+asked of a configuration map by name hash (`+0x50CEF40`, default 1) when the pool is made, so it
+is only known at run time.
+
+**The four pools** (the table's `pools` column names them; `tools/natives/pools.tsv` is its
+source):
+
+| Pool | Pointer at | Name hash, slot size (creator) | Lookups |
+|---|---|---|---|
+| `handles`: the shared script handle pool (volumes, item sets, prompts, interactions, actions, cover points, blocking areas, looped particle effects, shape tests and more) | `+0x98F84A0` | `0x7311A8D7`, 0x20 (`+0x5C8FE20`) | one, `+0x8BC570`, behind 22 typed lookups (`+0x15A98F0` volumes, `+0x8BC530` item sets, `+0x29E8D30` prompts, `+0x2985370` particle effects, `+0x1ABA320` shape tests ...) |
+| `instances`: script instances | `+0xA922EC8` | `0xD7455258`, 0x60 (`+0x5CED560`) | 19 inline, and `+0x4AA1AD0` with no check |
+| `interiors` | `+0x9E576C8` | `0x529485A1`, 0x150 (`+0x5AD81C0`) | 14 inline (`+0x3E936F6` `SET_INTERIOR_ACTIVE`, `+0x3EB976C` `DISABLE_INTERIOR` ...) |
+| `texts`: localized texts | `+0x8FDCA48` | `0x559D2541`, 0x30 (`+0x5B403B0`) | one, `+0x37597A0`, then `lock inc word [text + 8]` |
+
+Five more pools have unchecked lookups (`+0x7C34AD8`, `+0x7F039E0`, `+0x92D7D90`, `+0x999ED30`,
+`+0x99FF440`). No native reaches four of them within six calls; the fifth (`+0x92D7D90`, the tag
+natives) gets a handle the game stored itself in its tag map (`+0x299B4EE: mov edx, [rcx]` from
+the map entry). They need nothing. `+0x182A1D0` (a 17-bit slot lookup of the pool at
+`+0x9EDDC80`, reached by `_CREATE_NEW_SCRIPTED_CONVERSATION_WITH_HASH` six calls down) is
+another form, not one of these.
+
+**Lookup forms.**
+
+- *Checked*: the camera pool (`+0x3CE3B70`: `shr edx, 8; cmp edx, [rax + 0xc]; jae`). Camera
+  handles need nothing.
+- *Unchecked*: the 42 sites `poolsites.py` lists (`shr r32, 8`, the word read, the live mask
+  and the generation test, no compare with `[pool + 0xC]`). `+0x8BC570` takes 0 and -1 as none
+  before it reads anything (`lea eax, [rcx + 1]; cmp eax, 2; jb`); the inline lookups of the
+  other three pools do not (0 reads slot 0, inside the pool; -1 reads slot `0xFFFFFF`).
+- *None*: `_SET_INSTANCE_PARENT(instance, parent)` (`+0x4A8FF70` > `+0x4AA1AD0`) copies the
+  dword at `[slots + (parent >> 8) * size + 4]` to `[slots + (instance >> 8) * size + 0x1C]`
+  with no look at the slot words, the generations or the capacity. Its entries are strict
+  (`instances!`): both handles must name live instances.
+
+**The check** (in the game only, right before the call, after the "number is not an address"
+check): the slot must be below the pool's capacity, read from its header on every call that has
+a pool parameter; a strict entry also needs the slot in use and the generation equal. A stale but
+in-range handle still runs, and the game treats it as no such object, as before. `handles` lets
+0 and -1 through; the others refuse -1. A pool whose header cannot be read or does not look as
+this build makes it (pointer null, slot size not the one above, capacity 0 or above `0xFFFFFF`,
+live mask not `0xFFFFFF`, word array not a heap address) refuses the call. A pool parameter typed
+`Any` takes a whole number only, on the server and in the game.
+
+**Entity handles need none of this.** `Entity`, `Ped`, `Vehicle`, `Object` and `Pickup` are
+16-byte GUIDs. Both resolvers (`+0x7BA630`, `+0x526E340`) call `+0x4372D0`, which finds the GUID
+in a hash table by key (`+0x55AA800`: hashed, masked with the table's own mask, the stored key
+compared). No part of a GUID is an index. Scenario points are 16-byte map keys (batch 28).
+
+**Which parameter is a handle.** `poolscan_run.py` + `poolscan.py` follow every one-cell
+whole-number cell of every allowed native (5,627 cells, typed handles included, nine calls deep,
+conditional tail jumps followed) to the 42 sites: 249 parameters (215 `handles`, 18 `instances`,
+2 `instances!`, 13 `interiors`, 1 `texts`), the `scan` rows of `pools.tsv`. Some carry names that
+hide what they are, and are handles all the same (`IS_PLAYER_CONTROL_ON.player`,
+`_SET_INTERACTION_FLAG.flag`, `_SET_`/`_CLEAR_PLAYER_ACTION_LABEL_FOR_HASH.hash`,
+`_GET_PLAYER_GROUP_*.group`, `_CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS.i3`,
+`_REMOVE_AMBIENT_PEDS_IN_VOLUME.i5`, `_GET_ENTITIES_OF_INTERIOR_ENTITY_SET.i0`,
+`_CREATE_LOCALIZED_TEXT_FROM_INT.value`).
+
+**Read by hand** (`poolreach.py` lists natives that reach a lookup with no parameter in the
+scan; the `hand` rows):
+
+- Handles lost in a spill or a stack argument: `GET_MATCHING_ENTITIES` and
+  `_GET_ENTITIES_IN_VOLUME` (`volume` > `+0x5B81748` the volume lookup, `itemSet` >
+  `+0x5B81779` the item set lookup), `_GET_ENTITIES_NEAR_POINT.itemSet` (`+0x133172B`),
+  `_GET_MATCHING_ENTITIES_IN_SCRIPT_AREA.itemSet` and `GET_ENTITY_ALBEDO.itemset` (the same
+  worker, `+0x1DB08C8`), `_FIND_SCENARIO_POINTS_IN_VOLUME.volume` (`+0x4486642`),
+  `_GET_ALL_LAW_WITNESSES_OF_PED.itemset` (`+0x3EB36D5`).
+- No entry: the script area of `_GET_MATCHING_ENTITIES_IN_SCRIPT_AREA`, `GET_ENTITY_ALBEDO.i0`,
+  `_CLEAR_GENERATED_POPULATION_IN_SCRIPT_AREA.area` and `_SET_`/`_RESET_VOLUME_RESTRICTION_FLAG.volume`
+  first goes to the script area map `+0x4F1F810` (key hashed and compared): an id not in it
+  stops there. `_TAG_SET_VOLUME.volumeHash` is a key of the tag maps (`+0xEE3110`).
+  `ADD_VEHICLE_STUCK_CHECK_WITH_WARP` hands the lookup the vehicle's own script handle
+  (`+0x1FBBA70` at `+0x4ABDD08`), not a cell.
+- Instance pool, no entry: `_TRY_ACQUIRE_VOLUME_LOCK`, `_TRY_CHECK_VOLUME_LOCKS_FOR_GUID`,
+  `_IS_OBJECT_GUID_CONDITION_MET` (and `_WITH_REASON`), `_TRY_CHECK_SCRIPT_INSTANCE_READY`,
+  `_SHUTDOWN_UNAVAILABLE_INSTANCES` and `_TRY_BEGIN_SCRIPT_INSTANCE_FOR_GUID` reach `+0x188FF50`,
+  whose handle is `[entry + 4]` of an entry of the object's own list (`+0x188FFC7`);
+  `_TRY_BEGIN_SCRIPT_INSTANCE_FOR_GUID` also reaches `+0x1A385C0` with a handle the game builds
+  from its own slot pointer (`+0x1B9BEE8`-`+0x1B9BF11`).
+- Refused (`deny`): `_CREATE_ROAD_SPAWN_SEARCH`. Its struct holds two pointers (`+0x60`,
+  `+0x68`) to lists of volume handles the game looks up (`+0x15A9112`: `[list + i * stride +
+  0x2C]` > `+0x15A98F0`) and a qword at `+0xA8` kept for the search that runs later, whose use is
+  not read; a string there is an address the resource chooses.
+
+**Same kind** (`kind` rows): a parameter the scan cannot reach (a handle freed through each
+script thread's handler, `+0xBD3130 call [vtable + 0xA8]`, or one typed as a handle and never
+passed in the scan) gets the entry of the scanned parameter that carries the same kind of
+handle: `DELETE_VOLUME.volume`, `SET_PED_OWNS_ANIMAL.volume`, `DESTROY_ITEMSET.itemset`,
+`_UI_PROMPT_DELETE.prompt`, `REMOVE_COVER_POINT.coverpoint`, `IS_VALID_INTERIOR.interior`,
+`UNPIN_INTERIOR.interior`. `REMOVE_SHOCKING_EVENT.event` gets none: it is compared with each
+shocking event's `+0x10C` in the event list (`+0x1DF2918`), not a pool slot.
+
+The tools (`poolsites.py`, `poolraw.py`, `poolscan_run.py`, `poolscan.py`, `poolreach.py`,
+`poolrows.py`) are kept with the other research tools, outside the repository. What they cannot
+see: cells stored into a struct on the stack and read back in a callee, and virtual calls; a
+native that reaches a pool lookup only through one, with a parameter not typed as a handle, is
+not found by them.
 
 ## The script string object
 

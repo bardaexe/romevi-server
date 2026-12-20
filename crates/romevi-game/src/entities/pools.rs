@@ -52,7 +52,7 @@ pub mod field {
 }
 
 /// Fields of a pool's header.
-mod header {
+pub(crate) mod header {
     pub const BASE: usize = 0x00;
     pub const STRIDE: usize = 0x08;
     pub const CAPACITY: usize = 0x0C;

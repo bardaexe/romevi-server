@@ -29593,7 +29593,7 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6726,
+    "callable": 6725,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
     "fully_documented": 4086,
     "refused_names": [
@@ -46569,6 +46569,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -47339,6 +47340,7 @@
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused. `itemSet` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -51065,6 +51067,7 @@
           "_GET_ENTITY_ALL_IN_VOLUME"
         ],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused. `itemSet` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -51097,6 +51100,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemSet` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -52404,6 +52408,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemSet` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -53076,6 +53081,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -58128,6 +58134,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/FIRE.md",
         "examples": []
@@ -58726,6 +58733,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59494,6 +59502,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59706,6 +59715,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59742,6 +59752,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59770,6 +59781,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59802,6 +59814,7 @@
         "confidence": "guide-order-conflict",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59826,6 +59839,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59854,6 +59868,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59878,6 +59893,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -60222,6 +60238,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -60783,6 +60800,7 @@
           "_ADD_OWNED_ENTITY_VOLUME_RESOURCE"
         ],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -60995,6 +61013,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -63259,6 +63278,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`ptfxHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -65490,6 +65510,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65514,6 +65535,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65538,6 +65560,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65562,6 +65585,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65586,6 +65610,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65779,6 +65804,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`value` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68126,6 +68152,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68150,6 +68177,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68174,6 +68202,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused. `volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68200,6 +68229,7 @@
           "_UI_PROMPT_CONTEXT_SET_ENTITY"
         ],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68220,6 +68250,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68255,6 +68286,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68277,6 +68309,7 @@
           "_UI_PROMPT_IS_PROMPT_ENABLED"
         ],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68297,6 +68330,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68317,6 +68351,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68337,6 +68372,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68374,6 +68410,7 @@
           "_UI_PROMPT_END_REGISTRATION"
         ],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68398,6 +68435,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68426,7 +68464,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it.",
+        "limit": "A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it. `prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68451,6 +68489,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68475,6 +68514,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68503,6 +68543,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68523,6 +68564,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68551,6 +68593,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68571,6 +68614,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68607,6 +68651,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68631,6 +68676,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68655,6 +68701,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68679,6 +68726,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68703,6 +68751,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68735,6 +68784,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68759,6 +68809,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68783,6 +68834,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68826,6 +68878,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68850,6 +68903,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68874,6 +68928,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68898,7 +68953,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it.",
+        "limit": "A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it. `prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68923,6 +68978,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -68947,6 +69003,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -69281,6 +69338,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -69334,6 +69392,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -69358,6 +69417,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -69386,6 +69446,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -69533,6 +69594,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": [
@@ -69652,6 +69714,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -69672,6 +69735,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": [
@@ -69719,6 +69783,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": [
@@ -69744,6 +69809,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": [
@@ -69773,6 +69839,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": [
@@ -69802,6 +69869,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -69822,6 +69890,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": [
@@ -69871,6 +69940,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -69895,6 +69965,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/INTERIOR.md",
         "examples": []
@@ -72858,6 +72929,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -72913,6 +72985,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -72933,6 +73006,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -72953,6 +73027,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -72973,6 +73048,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -72993,6 +73069,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -74894,6 +74971,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMSET.md",
         "examples": [
@@ -74923,6 +75001,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMSET.md",
         "examples": []
@@ -74943,6 +75022,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMSET.md",
         "examples": []
@@ -74963,6 +75043,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMSET.md",
         "examples": [
@@ -74992,6 +75073,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`item` takes a handle the game gave: any other number is refused. `itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMSET.md",
         "examples": []
@@ -75012,6 +75094,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/ITEMSET.md",
         "examples": []
@@ -75564,6 +75647,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -75608,6 +75692,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`i3` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -75764,6 +75849,7 @@
           "_CREATE_INCIDENT_WITH_ENTITY"
         ],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -75832,6 +75918,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -76080,6 +76167,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -78598,6 +78686,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
@@ -81521,6 +81610,7 @@
           "_INSERT_DISPATCH_BLOCKING_VOLUME"
         ],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -82603,6 +82693,7 @@
         "confidence": "guide",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -83328,6 +83419,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -83461,6 +83553,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`item` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85914,6 +86007,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -86086,6 +86180,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -86110,6 +86205,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`i0` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -86130,6 +86226,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`item` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -86908,6 +87005,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -86985,6 +87083,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`handle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -87289,6 +87388,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -87787,6 +87887,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`item` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -87926,6 +88027,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`item` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -87966,6 +88068,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`item` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -89073,6 +89176,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`item` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -98842,6 +98946,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/NETWORK.md",
         "examples": []
@@ -98878,6 +98983,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/NETWORK.md",
         "examples": []
@@ -99028,6 +99134,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/NETWORK.md",
         "examples": []
@@ -104719,7 +104826,7 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
@@ -106227,6 +106334,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
@@ -106936,6 +107044,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
@@ -107833,6 +107942,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -111525,6 +111635,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`blockingArea` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -112966,6 +113077,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -113530,6 +113642,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -114958,6 +115071,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -115054,6 +115168,7 @@
           "_CLEAR_GENERATED_SCENARIOS_IN_VOLUME"
         ],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -115279,6 +115394,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -117091,6 +117207,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -119674,6 +119791,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -121636,6 +121754,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`blockingArea` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -123414,6 +123533,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -132166,6 +132286,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -132556,6 +132677,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`player` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -134112,6 +134234,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -134180,6 +134303,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -134204,6 +134328,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -134228,6 +134353,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135270,6 +135396,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`flag` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135320,6 +135447,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135340,6 +135468,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`hash` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135360,6 +135489,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135380,6 +135510,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135400,6 +135531,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135420,6 +135552,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135463,6 +135596,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135483,6 +135617,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136065,6 +136200,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136247,6 +136383,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136267,6 +136404,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136386,6 +136524,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136646,6 +136785,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`group` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136670,6 +136810,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`group` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136694,6 +136835,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`group` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136718,6 +136860,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`group` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136738,6 +136881,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`player` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136762,6 +136906,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`player` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136782,6 +136927,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`player` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137534,6 +137680,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137554,6 +137701,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137574,6 +137722,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137594,6 +137743,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137653,6 +137803,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137693,6 +137844,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137713,6 +137865,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137753,6 +137906,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137773,6 +137927,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137793,6 +137948,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -137813,6 +137969,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -138010,6 +138167,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -138030,6 +138188,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -138050,6 +138209,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -138074,6 +138234,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139621,6 +139782,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139645,6 +139807,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139693,6 +139856,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139857,6 +140021,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139881,6 +140046,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139905,6 +140071,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139929,6 +140096,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140305,6 +140473,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`i5` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140424,6 +140593,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140508,6 +140678,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140532,6 +140703,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140556,6 +140728,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -141402,6 +141575,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -142341,6 +142515,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`flag` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143085,6 +143260,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143109,6 +143285,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143141,6 +143318,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`hash` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143161,6 +143339,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143185,6 +143364,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143209,6 +143389,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143233,6 +143414,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143257,6 +143439,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143281,6 +143464,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143309,6 +143493,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143337,6 +143522,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143361,6 +143547,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143385,6 +143572,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143409,6 +143597,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143449,6 +143638,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143481,6 +143671,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143526,6 +143717,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143550,6 +143742,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143574,6 +143767,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143598,6 +143792,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143622,6 +143817,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143646,6 +143842,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143682,6 +143879,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143706,6 +143904,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143734,6 +143933,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -146522,6 +146722,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -146566,6 +146767,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -146630,6 +146832,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -146654,6 +146857,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -146678,6 +146882,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -146702,6 +146907,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -147068,6 +147274,7 @@
           "_ADD_AMBIENT_VOLUME_AVOIDANCE_RESTRICTION"
         ],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/POPULATION.md",
         "examples": []
@@ -147690,6 +147897,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/POPULATION.md",
         "examples": []
@@ -147916,6 +148124,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`itemSet` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PROPSET.md",
         "examples": []
@@ -149009,6 +149218,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -149717,6 +149927,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -149737,6 +149948,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -150067,6 +150279,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -150091,6 +150304,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -154515,6 +154729,7 @@
         "confidence": "xbox-abi-reviewed",
         "aliases": [],
         "refused": null,
+        "limit": "`shapeTestHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/SHAPETEST.md",
         "examples": []
@@ -154555,6 +154770,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`shapeTestHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/SHAPETEST.md",
         "examples": []
@@ -154775,6 +154991,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`shapeTestHandle` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/SHAPETEST.md",
         "examples": []
@@ -158509,6 +158726,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
@@ -159642,6 +159860,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
@@ -160215,6 +160434,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "`coverpoint` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -161045,6 +161265,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`coverpoint` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -161830,6 +162051,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`coverpoint` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -162480,6 +162702,7 @@
         "confidence": "guide-order-conflict",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -165673,6 +165896,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`coverpoint` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -167667,6 +167891,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -169925,6 +170150,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -170633,6 +170859,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`blockingArea` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -172219,6 +172446,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -174449,6 +174677,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -175007,6 +175236,7 @@
           "_TASK_PUT_PED_DIRECTLY_INTO_COVER_FROM_TARGET"
         ],
         "refused": null,
+        "limit": "`coverpoint` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -191670,6 +191900,7 @@
           "_SET_ALL_VEHICLE_GENERATORS_ACTIVE_WITHIN_VOLUME"
         ],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -192620,6 +192851,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -192664,6 +192896,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -192684,6 +192917,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -192708,6 +192942,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -192732,6 +192967,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave, still in use: any other number is refused. `parent` takes a handle the game gave, still in use: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -192756,6 +192992,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`instance` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -196208,6 +196445,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196233,6 +196471,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196258,6 +196497,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196303,6 +196543,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196328,6 +196569,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196357,6 +196599,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196406,6 +196649,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196435,6 +196679,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196464,6 +196709,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
@@ -196489,6 +196735,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -196513,6 +196760,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused. `aggregate` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -196557,6 +196805,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -196785,6 +197034,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused. `otherVolume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -196837,6 +197087,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -196899,6 +197150,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -196919,6 +197171,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -197085,6 +197338,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -197149,6 +197403,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -197177,6 +197432,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "`volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []

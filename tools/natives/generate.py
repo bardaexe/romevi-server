@@ -14,7 +14,7 @@ this file for where each input comes from and under which licence.
 
 One row a native, tab separated:
 
-    hash  rva  namespace  name  confidence  return  parameters  aliases  flags  layout
+    hash  rva  namespace  name  confidence  return  parameters  aliases  flags  layout  [pools]
 
 - hash: the native's 64-bit id; rva: its handler's offset in the game image (build 1.0.2.1).
 - name: the best name known, `_0x<hash>` when nobody has named it. A leading `_` marks a name
@@ -29,6 +29,12 @@ One row a native, tab separated:
 - layout: how pointer parameters' buffers are laid out, from layouts.tsv beside this file:
   `parameter=token,token` entries separated by `;` (tokens: `at8`, `in<hex>`, `ptr<hex>`,
   `size<hex>`, `class<hash>|<hash>`; crates/romevi-natives/src/layout.rs says what each means).
+- pools: written only on rows that have entries. Which of the game's pools a parameter's handle
+  is a slot of, from pools.tsv beside this file: `name=pool` entries separated by `;`, in
+  parameter order. Pools: `handles`, `instances`, `interiors`, `texts`; a trailing `!` asks for
+  a live handle (slot in use, generation equal), not only a slot inside the pool; `name+<hex>`
+  names the dword at that offset of a pointer parameter's buffer.
+  crates/romevi-natives/src/pools.rs says how the game checks them.
 
 The sources are corrected by CORRECTIONS below, where this build's handlers were read and found
 to take something else.
@@ -245,7 +251,7 @@ def correct(natives):
 # hash, then the name, confidence, return, parameters and flags as the table writes them. An
 # empty field keeps what the sources say; `-` in flags clears a `deny`. Applied after CORRECTIONS.
 TRACED = Path(__file__).resolve().parent / "traced.tsv"
-COLUMNS = "# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags\tlayout"
+COLUMNS = "# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags\tlayout\tpools"
 TRACED_FIELDS = ("name", "confidence", "returns", "parameters", "flags")
 
 
@@ -302,6 +308,61 @@ def apply_layouts(natives):
             sys.exit(f"layouts.tsv: {native['name']}.{fields['parameter']}: `{fields['layout']}`")
         if native["layouts"].setdefault(fields["parameter"], fields["layout"]) != fields["layout"]:
             sys.exit(f"layouts.tsv: {native['name']}.{fields['parameter']} is there twice")
+
+
+# Pool handles of parameters (docs/design/NATIVES-TRACED.md, "Pool handles"): hash, parameter
+# (`name` or `name+<hex>` for a dword of its buffer), pool (`handles`, `instances`, `interiors`,
+# `texts`, `!` for a live handle), by (`scan`, `hand` or `kind`), evidence. Applied after layouts.
+POOLS = Path(__file__).resolve().parent / "pools.tsv"
+POOL_FIELDS = ("hash", "parameter", "pool", "by", "evidence")
+POOL_NAMES = ("handles", "instances", "interiors", "texts")
+POOL_PARAMETER = re.compile(r"^([A-Za-z0-9_]+)(?:\+([0-9a-f]+))?$")
+# The one-cell whole numbers a handle may be given as.
+POOL_KINDS = {"int", "Any", "Hash", "Volume", "ItemSet", "Prompt", "Interior", "ScrHandle", "Cam", "Blip",
+              "AnimScene", "FireId"}
+# Every buffer a native gets (crates/romevi-natives/src/layout.rs, OUT_BYTES).
+OUT_BYTES = 512
+
+
+def apply_pools(natives):
+    """Give parameters their pools; a row naming a native or parameter the table lacks, an unknown
+    pool, an offset on a parameter that is not a pointer with a layout, no offset on a pointer,
+    or a parameter and offset named twice stops the run."""
+    for native in natives.values():
+        native["pools"] = []
+    if not POOLS.exists():
+        return
+    for line in POOLS.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = dict(zip(POOL_FIELDS, line.split("\t")))
+        if len(line.split("\t")) != len(POOL_FIELDS) or fields["by"] not in ("scan", "hand", "kind"):
+            sys.exit(f"pools.tsv: {line}: {len(POOL_FIELDS)} columns, `by` scan, hand or kind")
+        native = natives.get(int(fields["hash"], 16))
+        if native is None:
+            sys.exit(f"pools.tsv: {fields['hash']} is not in the table")
+        match = POOL_PARAMETER.match(fields["parameter"])
+        if match is None:
+            sys.exit(f"pools.tsv: {native['name']}: `{fields['parameter']}` is not `name` or `name+<hex>`")
+        name, offset = match.group(1), match.group(2)
+        kinds = dict(native["parameters"])
+        if name not in kinds:
+            sys.exit(f"pools.tsv: {native['name']} takes no `{name}`")
+        if fields["pool"].rstrip("!") not in POOL_NAMES or fields["pool"].count("!") > 1:
+            sys.exit(f"pools.tsv: {native['name']}.{name}: `{fields['pool']}` is not a pool")
+        if offset is None and kinds[name] not in POOL_KINDS:
+            sys.exit(f"pools.tsv: {native['name']}.{name} is not a one-cell whole number")
+        if offset is not None and (name not in native.get("layouts", {}) or int(offset, 16) + 4 > OUT_BYTES):
+            sys.exit(f"pools.tsv: {native['name']}.{fields['parameter']}: an offset needs a pointer with a layout")
+        if any(entry[0] == fields["parameter"] for entry in native["pools"]):
+            sys.exit(f"pools.tsv: {native['name']}.{fields['parameter']} is there twice")
+        native["pools"].append((fields["parameter"], fields["pool"]))
+
+
+def pools_column(native):
+    order = [name for name, _ in native["parameters"]]
+    entries = sorted(native.get("pools", []), key=lambda entry: (order.index(entry[0].split("+")[0]), entry[0]))
+    return ";".join(f"{parameter}={pool}" for parameter, pool in entries)
 
 
 def layout_column(native):
@@ -393,6 +454,7 @@ def table_only(out, docs):
                 refused.append((match.group(1), by_name[match.group(2)]))
     apply_traced(natives)
     apply_layouts(natives)
+    apply_pools(natives)
     header = [line for line in header if not line.startswith("# hash\t")] + [COLUMNS]
     rows = sorted(natives.values(), key=lambda n: (n["namespace"], n["name"]))
     write_table(out, header, rows)
@@ -417,6 +479,7 @@ def write_table(out, header, rows):
                     "deny" if n["deny"] else "",
                     layout_column(n),
                 ]
+                + ([pools_column(n)] if n.get("pools") else [])
             )
         )
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -543,6 +606,7 @@ def main():
         native["namespace"] = native["namespace"] or "UNSORTED"
     apply_traced(natives)
     apply_layouts(natives)
+    apply_pools(natives)
 
     rows = sorted(natives.values(), key=lambda n: (n["namespace"], n["name"]))
     header = [

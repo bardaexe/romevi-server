@@ -5,7 +5,8 @@
 
 use super::call::RESULT_CELLS;
 use super::kinds::{Kind, Native, Parameter};
-use super::layout::parse_column;
+use super::layout::{OUT_BYTES, parse_column};
+use super::pools::{self, PoolHandle};
 use super::search::squash;
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -48,7 +49,11 @@ impl Domain {
 
 /// One line of `natives.tsv`, read; `bad` says which line was wrong.
 fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native, String> {
-    let fields: Vec<&'static str> = line.split('\t').collect();
+    let mut fields: Vec<&'static str> = line.split('\t').collect();
+    // The pools column is written only on rows that have entries.
+    if fields.len() == TEN_COLUMNS {
+        fields.push("");
+    }
     let [
         hash,
         offset,
@@ -60,9 +65,10 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         aliases,
         flags,
         layouts,
+        pool_column,
     ] = fields[..]
     else {
-        return Err(bad("ten columns are expected"));
+        return Err(bad("ten or eleven columns are expected"));
     };
     let hash = u64::from_str_radix(hash, 16).map_err(|_| bad("the hash"))?;
     let offset = u64::from_str_radix(offset, 16).map_err(|_| bad("the handler"))?;
@@ -82,6 +88,7 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         .ok_or_else(|| bad("a parameter"))?;
     let mut parameters = parameters;
     give_layouts(&mut parameters, layouts, bad)?;
+    let pools = pool_handles(&parameters, pool_column, bad)?;
     let (kind, cells) = match returns.split_once('/') {
         Some((kind, cells)) => (kind, Some(cells.parse().map_err(|_| bad("the result"))?)),
         None => (returns, None),
@@ -104,7 +111,61 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         result_cells,
         aliases,
         denied: flags == "deny",
+        pools,
     })
+}
+
+/// A row's columns without the pools column.
+const TEN_COLUMNS: usize = 10;
+
+/// The pools column's entries, each checked against its parameter: a name the native lacks, a
+/// handle that is not a one-cell whole number, an offset on a parameter that is not a pointer
+/// with a layout or past its buffer, or a parameter and offset named twice is refused.
+fn pool_handles(
+    parameters: &[Parameter],
+    column: &str,
+    bad: &dyn Fn(&str) -> String,
+) -> Result<Vec<PoolHandle>, String> {
+    let mut entries: Vec<PoolHandle> = Vec::new();
+    for pools::Written {
+        name,
+        offset,
+        pool,
+        live,
+    } in pools::parse_column(column).map_err(|why| bad(&format!("the pools: {why}")))?
+    {
+        let index = parameters
+            .iter()
+            .position(|parameter| parameter.name == name)
+            .ok_or_else(|| bad(&format!("the pools name `{name}`, which it does not take")))?;
+        let parameter = &parameters[index];
+        let fits = match offset {
+            None => matches!(parameter.kind, Kind::Int | Kind::Int32 | Kind::Hash),
+            Some(at) => {
+                matches!(parameter.kind, Kind::Pointer(_))
+                    && parameter.layout.is_some()
+                    && at + size_of::<u32>() <= OUT_BYTES
+            }
+        };
+        if !fits {
+            return Err(bad(&format!(
+                "the pool of `{name}`: a one-cell whole number, or a field of a laid-out buffer"
+            )));
+        }
+        if entries
+            .iter()
+            .any(|entry| entry.parameter == index && entry.offset == offset)
+        {
+            return Err(bad(&format!("the pools name `{name}` twice")));
+        }
+        entries.push(PoolHandle {
+            parameter: index,
+            offset,
+            pool,
+            live,
+        });
+    }
+    Ok(entries)
 }
 
 /// The layout column's entries given to their parameters: a name the native lacks, a parameter

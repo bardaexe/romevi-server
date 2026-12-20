@@ -234,11 +234,18 @@ fn push_argument(
     let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
     match parameter.kind {
         Kind::Int | Kind::Int32 => match value {
-            Value::String(text) if parameter.written == "Any" => {
+            // A pool handle is a whole number only.
+            Value::String(text)
+                if parameter.written == "Any" && !native.takes_pool_handle(index) =>
+            {
                 let address = text_address(call, wrong, text, Kind::Text)?;
                 call.push(address);
             }
-            Value::Number(number) if parameter.written == "Any" && whole(value).is_none() => {
+            Value::Number(number)
+                if parameter.written == "Any"
+                    && whole(value).is_none()
+                    && !native.takes_pool_handle(index) =>
+            {
                 let number = number.as_f64().ok_or_else(wrong)?;
                 call.push_number((number as f32).to_bits());
             }

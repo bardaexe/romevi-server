@@ -183,10 +183,17 @@ fn checked(
     Ok(match parameter.kind {
         Kind::Int | Kind::Int32 => match &value {
             // `Any` may be a float or a string: the game's scripts pass both in one cell.
-            Value::Number(number) if parameter.written == "Any" && whole(&value).is_none() => {
+            // A pool handle is a whole number only.
+            Value::Number(number)
+                if parameter.written == "Any"
+                    && whole(&value).is_none()
+                    && !native.takes_pool_handle(index) =>
+            {
                 json!(number.as_f64().unwrap_or(0.0))
             }
-            Value::String(_) if parameter.written == "Any" => text(native, index, value)?,
+            Value::String(_) if parameter.written == "Any" && !native.takes_pool_handle(index) => {
+                text(native, index, value)?
+            }
             // A one-cell number is 32 bits: what is above them is not sent.
             _ => {
                 json!(whole(&value).ok_or_else(|| mistake(native, index, "a whole number"))? as u32)

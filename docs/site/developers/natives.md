@@ -61,14 +61,17 @@ front always tells them apart.
   name stops working, and the release notes list it; the old name stays findable in search.
 - A native's older names (aliases) are for search only. They cannot be called.
 - A native without a name cannot be called (none today: the last were given names that say what
-  they do, and their reference entries say `traced-descriptive`). 39 are refused: the two that
-  crash the game on purpose; three that take a script array, which a script cannot give
+  they do, and their reference entries say `traced-descriptive`). 65 are refused: the two that
+  crash the game on purpose; four that take a script array, which a script cannot give
   (`_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, `_GET_ALL_TYPES_OF_KIT`,
-  `_GET_INCLUDED_KITS_FOR_MODEL`); eleven outfit and kit natives that need a game script's own
-  data; and 23 that read through an address stored inside what they are given (the
+  `_GET_INCLUDED_KITS_FOR_MODEL`, `_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG`); eleven outfit and kit natives that need a game script's own
+  data; 24 that read through an address stored inside what they are given (the
   `_ANIMSCRIPT_` setters, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`,
-  `START_NEW_SCRIPT_WITH_NAME_HASH` and a few others), which a resource cannot give either. Each
-  one's reference entry says it is refused.
+  `START_NEW_SCRIPT_WITH_NAME_HASH`, `_CREATE_ROAD_SPAWN_SEARCH` and a few others), which a
+  resource cannot give either; and 24 that write at an index into a list whose length the game
+  only knows while it runs (the managed light setters, `SET_ANIM_FILTER`,
+  `_CLEAR_AMBIENT_SPAWN_GROUP_ENTRY` and the three natives that clear several flags at once).
+  Each one's reference entry says it is refused.
 - A name that is built at run time is indexed, and what that gives is called as usual:
   `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
 - A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
@@ -347,6 +350,18 @@ errors you may see:
   `_DOES_VEHICLE_HAVE_ANY_TAG`), `_REMOVE_WEAPON_OBJECT_COMPONENTS`, the
   `_ENABLE_PED_CONVERSE_` area and volume lists and the texture dictionary requests that take a
   list.
+- **A handle must be one the game gave.** Volumes, item sets, prompts, interactions, cover
+  points, scenario blocking areas, looped particle effects, shape tests, interiors, script
+  instances, localized texts and the other numbered handles are found by the game in its own
+  lists without a check of their own, so before the call each is held to the game's list: a
+  number that is not such a handle is refused, with an error naming the native, the value and
+  the list, and the native does not run. 0 and -1 still mean "none" where the native takes them
+  (volumes, item sets, prompts and the other handles of the shared list); for interiors, script
+  instances and texts -1 is refused. A handle whose object is gone is not an error: the native
+  finds nothing, as before, so testing an old handle keeps working.
+  [`_SET_INSTANCE_PARENT`](ref:native/_SET_INSTANCE_PARENT) checks nothing itself, so both its
+  handles must name live script instances. Each native's reference says which of its
+  parameters take such a handle.
 - **Time never runs slow.** [`SET_TIME_SCALE`](ref:native/SET_TIME_SCALE) with a value below
   `1.0` is refused, with an error naming the native, the value and your resource: every player
   shares one world, and slow motion in one game would slow the cars and people that game runs for
