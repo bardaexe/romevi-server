@@ -1651,6 +1651,67 @@ could not follow were traced again with `booltrace.py`; the BOOLs of `SET_VEHICL
 (`+0x1E38C0`: picks a 0 or a constant passed to `+0x1E4C00`, and skips a later check) and
 `SET_BLIP_SPRITE` (byte `+0x14` of the blip's sprite record, `+0xC1BA00`) still show no meaning.
 
+### Batch 30: the cell follow across branches and spills; faction defaults; elevators
+
+Batch 22's follow read each function in a straight line: a value that a branch jumped around was
+lost where the branches joined, and so was one parked in a stack slot and read back. The common
+shape `test edx, edx; jne L; mov edx, <default>; L:` (zero means "the ped's own") hid the cell
+from everything after it. The follow now carries the registers it holds along every forward jump
+inside a function and joins them at the target, clears them after a `ret` or an unconditional
+jump, keeps a cell stored to `[rsp+d]` and reloaded from there, and records the address of such
+a slot handed to a call (a cell passed by reference). Batch 22's rule then gave 45 parameters
+(a place reached by at most sixteen natives, all named parameters there agreeing), and two more
+from shared first workers:
+
+| Native | Now | Shared place |
+|---|---|---|
+| `_GET_LAW_ALERT_VEHICLE`, `_GET_CRIME_DISPATCH_TYPE_FOR_PLAYER`, `_CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS`, `_GET_RECOGNITION_VALUE_FOR_PED_KIT` | `faction` | the per-faction law slot `+0x81740(record, faction)` (faction table `+0xC5F790`, index `+0x74`, stride `0x1E0` at `+0x56F0`); `0` is replaced by the record's own faction (`+0xCC00`) |
+| `_ENABLE_VEHICLE_PART_BREAKING`, `_DISABLE_VEHICLE_PART_BREAKING` | `part` | `_FIND_VEHICLE_PART`'s part lookup `+0x14498F0` |
+| `_TASK_PED_REMOVE_HELMET`, `_REQUEST_OUTFIT_FOR_PED_FROM_KIT` | `kit:Hash` | the kit lookups `_DOES_KIT_EXIST` and `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT` use (`+0x1A67880`, `+0x3E479C0`) |
+| `_EQUIP_VEHICLE_SETUP_FORCED`, `_CLEANUP_BAKED_VEHICLE_SETUP` | `presetHash:Hash` | `_EQUIP_VEHICLE_SETUP_IF_VALID`'s preset lookup `+0x32E87B0` |
+| `_DOES_OUTFIT_EXIST` | `bodyType` | `_REQUEST_OUTFIT_HASH_FOR_BODY_TYPE`'s `+0x3E479C0` |
+| `TASK_COWER` | `emotionalPreset:Hash` | compared where `_HAS_PED_EMOTIONAL_PRESET_LOADED`'s preset is (`+0x19E6220`) |
+| `_CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL` | `flags` | `_CLEAR_PLAYER_CHARACTER_STATE_REQUEST`'s `+0x1171280` |
+| `DRAW_SPRITE_ARX_WITH_UV` | `textureDict`, `height`, `rotation`, `r`, `g`, `b`, `a` | `_DRAW_SPRITE_WITH_UV`'s and `DRAW_BINK_MOVIE`'s draw call `+0x3C34710`, same stack slots |
+| `CREATE_PICKUP_ROTATE` | `modelHash:Hash64` | `CREATE_PICKUP`'s model key slot of `+0x3341CA0` |
+| `_CREATE_PED_OUTFIT` | `modelKey:Hash64` | `VI_CREATE_PED_ASYNC`'s model lookup `+0x115B2F0` |
+| `TASK_GO_TO_COORD_ANY_MEANS` | `maxRangeToShootTargets` | stored at `+0x1A0` of the task by `+0xE048C0`, as the `_EXTRA_PARAMS` natives' |
+| `_ITEMDATABASE_GET_FITS_SLOT_INFO` | `key:Hash` | `_ITEMDATABASE_GET_HAS_SLOT_INFO`'s `+0x138C5C0` |
+| `_DECREASE_PERSCHAR_DIRT_LEVELS` | `perschar` | the perschar lookup `+0x27C2F60` of the other dirt natives |
+| `_CREATE_LOCALIZED_TEXT_WITH_ARGS`, `_CREATE_LOCALIZED_TEXT` | `textBlock`, `text` | the text block lookup `+0x3758D90` (`DOES_TEXT_BLOCK_EXIST`) and `UI_PROMPT_SET_TEXT`'s text; the plain native shares the first worker `+0x3758B00` |
+| `TASK_START_SCENARIO_AT_POSITION` | `conditionalAnim:Hash` | `TASK_USE_SCENARIO_POINT`'s `+0x1C87010` |
+| `_CREATE_PED_VARIANT`, `_CREATE_PED_POPULATION_SET`, `_CREATE_PED_WITH_FLAGS` | `taskTypeToken` | the token slot of the ped creation `+0x115B2F0` / `+0x4BEC380` (`_FORCE_SPAWN_PERSCHAR_ASYNC`) |
+| `GET_VEHICLE_ACCELERATION` | `joint` | below 3, handed to the articulated joint reader `+0x682120` as `_SET_VEHICLE_ARTICULATED_JOINT_ANGLE`'s joint |
+| `_STUFF_ROBBERY_ITEM_FROM_OBJECT` | `siteHash:Hash` | the robbery site lookup `+0x17AC7D0` |
+| `_QUEUE_BINK_MOVIE_DISPLAY_MEDIA` | `movieHash` | `_SET_BINK_MOVIE_FROM_HASH`'s `+0x3A15F00` |
+| `_SET_USE_NULL_CONV_PED_FOR_VOICE` | `nameHash:Hash` | the null conversation ped's `+0x2AA6C00` (`SET_ENTITY_FOR_NULL_CONV_PED`) |
+| `_GET_KIT_PROPERTY_VALUES`, `_GET_IDENTIFIERS_OF_KIT_ATTRIBUTE` | `tag` | `_REMOVE_OUTFIT_COLLECTION_ITEMS_WITH_TAG`'s tag compare `+0x6A9C0` |
+| `TASK_ANIMAL_UNALERTED` | `volume` | the volume lookup `+0x15A98F0` of the volume natives |
+
+Not taken: `_REQUEST_SCRIPT_TAG_ENTRY.i1` (would be a second `tag` beside the one the row has),
+`_REMOVE_AMBIENT_PEDS_IN_VOLUME.i5` (a second `volume`), `_INVENTORY_CREATE_ITEM_COLLECTION_BY_SLOT.i1`,
+`INVENTORY_GET_GUID_FROM_ITEMID.p2`, `_CREATE_COMBAT_GROUP.any0`, `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH.any1`
+and `_REGISTER_SCRIPT_ENTITY_EVENT_HANDLER.any1` (the types disagree, or the names do).
+
+Read by hand:
+
+| Native | Now | Evidence |
+|---|---|---|
+| `_CLEAR_PED_LAW_JURISDICTION` | `faction` | `+0x3EB86D0`: `0` becomes the record's `+0xCC00`; `+0x2DC4890` hands it to `+0x81740` and `+0x1BA2A00` → `+0xE6B1C0` (the faction table's `+0x74`) |
+| `_ARE_ANY_LAW_PEDS_INVESTIGATING` | `toggle` | `+0x3E94EE0`: bit 23 of the ped's law record word `+0x10` set to the BOOL (the native returns nothing: a setter despite its name) |
+| `SET_PED_AS_GROUP_LEADER` | `replaceLeader` | `+0x59283F0`: when false and the group already has a leader (`[group +0xE80]` resolves, `+0x4F3A220`), nothing changes; when true the ped is made leader (`+0x1817330`, which compares it with the leader at that field) |
+| `_INSTRUCT_ELEVATOR_TO_GO_TO_FLOOR`, `_TO_HOLD`, `_TO_OPEN_DOORS`, `_TO_CLOSE_DOORS` | `floor`, `callFirst`, `callFloor` | all four hand `+0x2C11320` the elevator, the address of their second cell (the floor of the instruction, read as `[rdx]`), an instruction kind (3, 2, 0, 1), the BOOL and the last int. With the BOOL true it first calls the elevator through `+0x2C0FFC0`, the call `_CALL_ELEVATOR_TO_FLOOR` makes, to the last int (a negative one picks the floor nearest a position, `+0x4F8C5C0`); false skips that |
+
+Read and left: `_SET_ENTITY_THREAT_TIER.p2` (the tier is written to `+0x84` only when it is
+true: `+0x50A060`), `SET_PED_CAPSULE.b2` (bit 5 of `+0xB79` beside the value at `+0x900`),
+`_SET_EFFECT_LEVEL_FOR_PED.b2` (or-ed into a flag word with `0xC`, `+0x123A7A0`),
+`_SET_PED_MODE_TYPE.b2` (handed on to `+0xA00F00`), `_IS_GUARD_PED_INVESTIGATING.b1` (also counts a
+component flag `+0x2C` bit 3), `_APPLY_APPEARANCE_HEAT.i0`/`i1`/`b2` (a small table keyed by `i1`,
+`+0x2637350`, sent on as an event), `_SET_PED_TIMED_LAW_EXEMPTION.i1` (`0` becomes the id of the
+area around the ped, `+0xB43950` → `+0x40B12E0`, which walks a parent chain of hashed records;
+what the area is was not shown), `_GET_JURISDICTION_ENTRY_COUNT` (its first cell is a key of the
+hashed record store `+0x4F1F810`, its second at most 2).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the
