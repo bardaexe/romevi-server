@@ -1142,6 +1142,76 @@ each reaches (the analyzer's `deeper` record), and each group's function read on
   `_NAVMESH_*_SWAP`, `REQUEST_STREAMED_TEXTURE_DICT`,
   `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH`).
 
+### Batch 19: task tokens, 64-bit keys, location slots
+
+- **Task tokens.** Every native that reaches one of the six script task token routines
+  (`+0x192D3C0`, `+0x1ACDB30`, `+0x1C17700`, `+0x5D53770`, `+0x5DC2E70`, `+0x5E51CE0`: the same
+  code, which takes the address of a 64-bit cell and a dword, finds the running thread's task
+  table and binary-searches it by the dword) was listed with the two cells it hands them. In each
+  the qword cell is the one before last and the dword the last one. 27 natives whose pair still had
+  placeholder names now take `cancelToken:Any, taskTypeToken:int`, the names `CREATE_OBJECT` uses
+  (among them `GIVE_LOADOUT_TO_PED`, `_CLONE_PED_ASYNC`, `_REQUEST_MODEL_ASYNC`,
+  `_TEXTURE_REQUEST_ASYNC`, `_LOAD_STREAMING_GROUP_ASYNC`, `_TAG_UPDATE_SCOPE_ASYNC`, the two
+  `_FORCE_POPULATION_REFRESH_*TASK`s and the save-game waits); `_REQUEST_OUTFIT_FROM_PED` takes
+  `wait`/`waitSlot` like the other outfit requests that reach `+0x5DC2E70`. Names only: a
+  resource cannot make a token, so these natives are still not for resources.
+  `VI_CREATE_PED_ASYNC`/`_CREATE_PED_OUTFIT` keep their rows (the token's cell comes from the
+  stack after a 12-byte pair, batch 9).
+- **Texture requests.** `_TEXTURE_REQUEST_HAS_LOADED`/`_HAS_FAILED` hand cell 0 whole to
+  `+0x274D8B0`, which divides it by the map size and compares it with each entry's qword:
+  `request:Hash64`. (0 in either cell gives TRUE without a lookup.)
+- **Deeplink arguments.** The four `_GET_DEEPLINK_ARG_*` parse the argument's text into their
+  second cell's address: `_INT` writes a dword (`+0x221F4C0`, `outValue:int*`), `_GUID` 16 bytes
+  (`+0x114D230` clears 16 then fills them: `outGuid:Any*`, give two cells).
+- **Gamer handles.** `_NETWORK_CHECK_PRIVILEGE_FOR_GAMER_HANDLE`, `_NETWORK_GET_DISPLAY_NAME_FROM_HANDLE`
+  and `_NETWORK_GET_PROFILE_DATA_FROM_HANDLE` hand cell 0 to `+0x17592B0` -> `+0x1A373B0`, which
+  reads 12 bytes from that address as a bit stream: `gamerHandle:Any*`, as
+  `NETWORK_GET_PLAYER_FROM_GAMER_HANDLE` already had.
+- **Script references at the call sites.** `_CREATE_PROPERTY_LISTENER`'s second cell is a delegate
+  the game's scripts build right before the call (`callback:Any*`); `_GET_SCRIPT_GAME_MODE_PARAMS`'s
+  and `_GET_ALL_MATCHING_VOLUMES`'s second cells get a local's address (`Any*`). Left `Any` (the
+  call sites push a local's value, not an address, and the callee only marks it):
+  `CREATE_ANIM_SCENE.any1`, `_CREATE_LOCALIZED_TEXT_FROM_LABEL_WITH_ARG.arg`,
+  `_CREATE_LOCALIZED_TEXT_WITH_ARGS.any2`.
+- **Model and asset keys compared whole.** `_IS_ESTATE_ENTRY_ENTITY_MODEL` and
+  `_SYNC_GET_DATA_FOR_MODEL` (`+0x447B030`: the key compared with `cmp qword` at `+0x1D8` and in
+  the 48-byte list at `+0x40`; the second writes the matching entry's id, a dword:
+  `outData:int*`), `_ADD_INTERACTION_ENTITY_MODEL` / `_REQUEST_INTERACTION_ENTITY_MODEL_RELEASE`
+  (`+0x17B81F0` / `+0x1626660`: a hash map keyed by the whole qword), `_UNMARK_ACTIVE_MODEL`
+  (`+0x2870210`, likewise): `model:Hash64`. `_LOAD_GUID_ASSET_WITH_KEY` /
+  `_REMOVE_LOADED_GUID_ASSET_WITH_KEY` compare their key with `cmp qword`: `key:Hash64`.
+- **64-bit values.** `_COLLECTABLE_SET_TIME_FOUND` stores its time whole and keeps the largest
+  (`+0x2F637E0`, an unsigned qword compare); `_TELEMETRY_EVENT_SET_INT64` writes its value whole
+  into the event's 64-bit field (field type 3): both `Hash64`.
+- **Location slots.** The natives that take a `locationSlot` (`_CLEAR_POSITION_OVERRIDE_FOR_LOCATION_SLOT`,
+  `_OVERRIDE_LOCATION_SLOT_COORDS`, `_SET_ENTITY_FOR_CONTENT_LOCATION_SLOT`,
+  `_GET_PERSCHAR_OF_CONTENT_LOCATION_SLOT`) and `_GET_ELEMENT_ENTITY_OF_LOCATION` /
+  `_GET_ELEMENT_ENTRY_HASHES_OF_LOCATION` read one 64-bit cell: the low dword is the location's id
+  (the location map `+0x2F04FE0`, keyed by a dword, as `_GET_HIDDEN_FLAG_OF_LOCATION`'s
+  `location:int`), the high dword (`shr …, 0x20`) the slot's index, checked against the
+  location's slot count. `Hash64`, given packed (`location | slot << 32`).
+- Not concluded: `_EVICT_IPL_HASH` / `_UNLOAD_IPL_HASH` (`+0x23D72A0` only stores the cell),
+  `_TEXTURE_REQUEST_ASYNC`'s first two cells (stored in the task at `+0x14C`/`+0x154`).
+
+### Batch 20: 64-bit flag masks read past the entity lookup
+
+The Any-left grouping names the first function a cell reaches; for these the cell only rides
+along through the entity lookup (`+0x7BA630`) or a task builder, and is used later:
+
+- `_GET_ENTITY_ITEM_HAS_FLAGS` (`+0x2084D30`: `andn` of the entity's flags with the cell, the low
+  60 bits tested) and `_SET_ALL_ENTITY_CARRYING_FLAGS` (`+0x3C28920`: the cell cut to its low bits
+  with `bzhi` and compared with the stored qword): `flags:Hash64`.
+- `_GET_DOOR_IS_FLAG_SET` (`+0x3CE2990` -> `+0x30AA960`): the cell is compared whole with
+  single-bit 64-bit constants (`+0x30AA6B0` maps each to a bit index below 29): `flag:Hash64`.
+- `_TASK_FLEE_PED_ADVANCED` / `_TASK_FLEE_COORD_ADVANCED`: the qword cell 5 goes to the flee task
+  builder (`+0x5B4DBC0`), which tests and shifts it as a 64-bit mask (`bt`, `shl …, 0x1E`,
+  `andn`): `fleeFlags:Hash64` (the coord variant's `any3` had no name).
+- `_SET_ENTITY_WEAPON_STORAGE`'s third cell is an address the game reads through (`+0x44EF440`:
+  tested for null, then `+0x8`, `+0x10` and entries from `+0x28`): `storage:Any*`.
+- Read, nothing to change: `UI_PROMPT_SET_TAG.tag` and `_SET_PLAYER_ACTION_PROMPT_PROFILE.profile`
+  (the first function they reach only looks the prompt or action up; the cell is used later and
+  was not followed).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

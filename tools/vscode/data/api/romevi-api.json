@@ -30571,8 +30571,8 @@
             "type": "Any*"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "callback",
+            "type": "Any*"
           }
         ],
         "returns": "Any",
@@ -34483,11 +34483,11 @@
             "type": "BOOL"
           },
           {
-            "name": "any6",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i7",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -44080,7 +44080,7 @@
           },
           {
             "name": "time",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -51220,7 +51220,7 @@
           },
           {
             "name": "flags",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -53971,7 +53971,7 @@
           },
           {
             "name": "flags",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -61740,7 +61740,7 @@
         "params": [
           {
             "name": "outParams",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -67336,11 +67336,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -71275,11 +71275,11 @@
             "type": "BOOL"
           },
           {
-            "name": "any4",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i5",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -81284,7 +81284,7 @@
         "params": [
           {
             "name": "locationSlot",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -82853,11 +82853,11 @@
             "type": "int"
           },
           {
-            "name": "any5",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i6",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -84428,8 +84428,8 @@
             "type": "int"
           },
           {
-            "name": "outValue",
-            "type": "Any"
+            "name": "outGuid",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -84477,7 +84477,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -84807,7 +84807,7 @@
         "params": [
           {
             "name": "location",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "Entity",
@@ -84827,7 +84827,7 @@
         "params": [
           {
             "name": "location",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "Any",
@@ -86807,7 +86807,7 @@
         "params": [
           {
             "name": "locationSlot",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "int",
@@ -88757,8 +88757,8 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "model",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -89982,7 +89982,7 @@
         "params": [
           {
             "name": "locationSlot",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "coords",
@@ -91766,7 +91766,7 @@
         "params": [
           {
             "name": "locationSlot",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "entity",
@@ -93331,11 +93331,11 @@
           },
           {
             "name": "model",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -93574,7 +93574,7 @@
           },
           {
             "name": "value",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -97199,8 +97199,8 @@
         "hash": "0x7CA254F9DFD62ED1",
         "params": [
           {
-            "name": "handle",
-            "type": "Any"
+            "name": "gamerHandle",
+            "type": "Any*"
           },
           {
             "name": "unused1",
@@ -97223,8 +97223,8 @@
         "hash": "0xE469432E8083F500",
         "params": [
           {
-            "name": "handle",
-            "type": "Any"
+            "name": "gamerHandle",
+            "type": "Any*"
           },
           {
             "name": "outName",
@@ -97286,8 +97286,8 @@
         "hash": "0x3F5312683BF8A426",
         "params": [
           {
-            "name": "handle",
-            "type": "Any"
+            "name": "gamerHandle",
+            "type": "Any*"
           },
           {
             "name": "outData",
@@ -99699,11 +99699,11 @@
             "type": "BOOL"
           },
           {
-            "name": "any4",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i5",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -100345,7 +100345,7 @@
           },
           {
             "name": "flag",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -115226,11 +115226,11 @@
             "type": "BOOL"
           },
           {
-            "name": "any5",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i6",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -115272,11 +115272,11 @@
             "type": "BOOL"
           },
           {
-            "name": "any5",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i6",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -128673,11 +128673,11 @@
             "type": "Entity"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -129304,11 +129304,11 @@
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i3",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -129352,11 +129352,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -132432,7 +132432,7 @@
         "params": [
           {
             "name": "model",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -133501,11 +133501,11 @@
             "type": "BOOL"
           },
           {
-            "name": "any4",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i5",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -136971,11 +136971,11 @@
         "hash": "0x9F27CDC3B3F9CCBF",
         "params": [
           {
-            "name": "any0",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i1",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -138754,7 +138754,7 @@
         "params": [
           {
             "name": "model",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -138996,11 +138996,11 @@
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i3",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
@@ -144737,7 +144737,7 @@
         "params": [
           {
             "name": "model",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -145770,11 +145770,11 @@
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i3",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -145798,11 +145798,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -148545,11 +148545,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -152115,11 +152115,11 @@
             "type": "int"
           },
           {
-            "name": "any3",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i4",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -157423,7 +157423,7 @@
           },
           {
             "name": "key",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "Any",
@@ -157446,11 +157446,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -157638,7 +157638,7 @@
           },
           {
             "name": "key",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -157709,11 +157709,11 @@
             "type": "Hash64"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -157737,11 +157737,11 @@
             "type": "Hash"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -171703,8 +171703,8 @@
             "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "fleeFlags",
+            "type": "Hash64"
           },
           {
             "name": "f4",
@@ -171796,7 +171796,7 @@
           },
           {
             "name": "fleeFlags",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "f4",
@@ -174773,11 +174773,11 @@
             "type": "Any*"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -174805,11 +174805,11 @@
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i3",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -174830,7 +174830,7 @@
         "params": [
           {
             "name": "request",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "i1",
@@ -174854,7 +174854,7 @@
         "params": [
           {
             "name": "request",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "i1",
@@ -174924,11 +174924,11 @@
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i3",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -186125,11 +186125,11 @@
             "type": "BOOL"
           },
           {
-            "name": "any4",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i5",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -189057,11 +189057,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -194354,7 +194354,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -195505,11 +195505,11 @@
             "type": "Hash"
           },
           {
-            "name": "any3",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i4",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -196480,11 +196480,11 @@
             "type": "int"
           },
           {
-            "name": "any18",
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "i19",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -199092,8 +199092,8 @@
             "type": "Entity"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "storage",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
