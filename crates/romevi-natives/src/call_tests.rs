@@ -223,8 +223,9 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
         .count();
     // Every whole 64-bit cell the handlers read as a value (docs/design/NATIVES-TRACED.md):
     // model keys, doors' handles, outfit items and requests, texture dictionary keys, 64-bit
-    // flag masks, packed location slots and other 64-bit values.
-    assert_eq!(keyed, 255);
+    // flag masks, packed location slots, navmesh swap names, interior types and other 64-bit
+    // values.
+    assert_eq!(keyed, 260);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
@@ -259,11 +260,10 @@ fn hashes_strings_and_pointers_never_carry_an_address() {
     let print = table.find("PRINTSTRING").unwrap();
     let wire = prepare(print, &[json!("hello")]).unwrap();
     let call = marshal(print, &wire, &mut scratch).unwrap();
-    // The string is the call's own copy, in its scratch.
-    let base = call.cells()[0] as usize;
-    // SAFETY: the cell is the address of the call's own NUL-terminated copy.
-    let text = unsafe { std::ffi::CStr::from_ptr(base as *const std::ffi::c_char) };
-    assert_eq!(text.to_str().unwrap(), "hello");
+    // The string is the call's own script string object, in its scratch.
+    // SAFETY: the cell is the address of the call's own object, alive with the call.
+    let text = unsafe { super::script_string::read_as_handler(call.cells()[0]) };
+    assert_eq!(text.unwrap(), b"hello");
     drop(call);
     assert!(prepare(print, &[json!(0xDEAD_BEEFu64)]).is_err());
     assert!(marshal(print, &[json!(0xDEAD_BEEFu64)], &mut scratch).is_err());
@@ -534,7 +534,7 @@ fn natives_that_crash_the_game_are_refused_on_both_ends() {
             .parameters
             .iter()
             .map(|p| match p.kind {
-                Kind::Text => json!("x"),
+                Kind::Text | Kind::ScriptString => json!("x"),
                 _ => json!(1),
             })
             .collect();
@@ -559,7 +559,7 @@ fn every_native_can_be_laid_out_with_plain_values() {
                 Kind::Float => json!(1.5),
                 Kind::Guid => json!("00000000000000010000000000000002"),
                 Kind::Vector => json!({"x": 1, "y": 2, "z": 3}),
-                Kind::Text => json!("text"),
+                Kind::Text | Kind::ScriptString => json!("text"),
                 Kind::Pointer(_) => Value::Null,
             })
             .collect();
@@ -596,7 +596,7 @@ fn the_largest_call_any_native_allows_fits_the_scratch() {
                 .parameters
                 .iter()
                 .map(|p| match p.kind {
-                    Kind::Text => json!(long),
+                    Kind::Text | Kind::ScriptString => json!(long),
                     Kind::Pointer(_) if buffers => json!({"out": 32}),
                     Kind::Pointer(_) => json!(long),
                     Kind::Int if p.written == "Any" => json!(long),

@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3702,
+    "fully_documented": 3701,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -44276,7 +44276,7 @@
         "params": [
           {
             "name": "path",
-            "type": "const char*"
+            "type": "Any*"
           },
           {
             "name": "nameHash",
@@ -44287,7 +44287,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": true,
+        "fully_documented": false,
         "docs_page": "docs/natives/DATABINDING.md",
         "examples": []
       },
@@ -45156,7 +45156,7 @@
         "params": [
           {
             "name": "text",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "void",
@@ -45218,7 +45218,7 @@
         "params": [
           {
             "name": "text",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "void",
@@ -45255,7 +45255,7 @@
         "params": [
           {
             "name": "text",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "void",
@@ -47169,12 +47169,12 @@
             "type": "int"
           },
           {
-            "name": "p4",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "p5",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -52233,7 +52233,7 @@
           },
           {
             "name": "str5",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -57638,7 +57638,7 @@
           },
           {
             "name": "soundsetName",
-            "type": "const char*"
+            "type": "ScriptString"
           },
           {
             "name": "p7",
@@ -59272,7 +59272,7 @@
         "params": [
           {
             "name": "textureDict",
-            "type": "const char*"
+            "type": "Any*"
           },
           {
             "name": "p1",
@@ -65215,7 +65215,7 @@
         "params": [
           {
             "name": "text",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "void",
@@ -68864,7 +68864,7 @@
           },
           {
             "name": "interiorType",
-            "type": "const char*"
+            "type": "Hash64"
           }
         ],
         "returns": "Interior",
@@ -78792,7 +78792,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Hash",
@@ -78841,7 +78841,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -83558,7 +83558,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -84759,7 +84759,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -85919,7 +85919,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -85939,7 +85939,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -86286,7 +86286,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -87412,7 +87412,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -87432,7 +87432,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -87452,7 +87452,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -87472,7 +87472,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -87492,7 +87492,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -87512,7 +87512,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -87670,7 +87670,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -87773,7 +87773,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "Any",
@@ -87793,7 +87793,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -87813,7 +87813,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "int",
@@ -96205,7 +96205,7 @@
         "params": [
           {
             "name": "memberId",
-            "type": "const char*"
+            "type": "ScriptString"
           },
           {
             "name": "gamerHandleSize",
@@ -96253,7 +96253,7 @@
         "params": [
           {
             "name": "string",
-            "type": "const char*"
+            "type": "ScriptString"
           },
           {
             "name": "outHandle",
@@ -96277,7 +96277,7 @@
         "params": [
           {
             "name": "userId",
-            "type": "const char*"
+            "type": "ScriptString"
           },
           {
             "name": "gamerHandleSize",
@@ -105423,7 +105423,7 @@
         "params": [
           {
             "name": "name",
-            "type": "const char*"
+            "type": "Hash64"
           }
         ],
         "returns": "int",
@@ -105465,7 +105465,7 @@
         "params": [
           {
             "name": "name",
-            "type": "const char*"
+            "type": "Hash64"
           }
         ],
         "returns": "int",
@@ -105487,7 +105487,7 @@
         "params": [
           {
             "name": "name",
-            "type": "const char*"
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -162306,7 +162306,7 @@
           },
           {
             "name": "unused15",
-            "type": "const char*"
+            "type": "ScriptString"
           }
         ],
         "returns": "void",
@@ -172706,7 +172706,7 @@
           },
           {
             "name": "unused4",
-            "type": "const char*"
+            "type": "ScriptString"
           },
           {
             "name": "p3",

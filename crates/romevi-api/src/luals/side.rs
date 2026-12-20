@@ -79,7 +79,7 @@ pub(super) fn lua_type(written: &str) -> &'static str {
         "float" => "number",
         "Hash" | "Hash32" => "integer|string",
         "Hash64" => "integer",
-        "const char*" => "string",
+        "const char*" | "ScriptString" => "string",
         "Any" => "any",
         other if other.ends_with('*') => "any",
         _ => "integer",

@@ -70,7 +70,7 @@ AC4EF8F92E5C040C		traced		bodyType:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny
 6E20D1C36CF323AE		traced		vehicle:Vehicle,windowIndex:int	
 7075537FD7A862E4		traced		startCoords:Vector3,endCoords:Vector3,radius:float,flags:int,entity:Entity,options:int	
 71172154609F503F		traced		toggle:BOOL	
-7564A64B94C1FF5E		traced			
+7564A64B94C1FF5E		traced		textureDict:Any*,p1:BOOL	
 75B661AD90CF97DA		traced		modelKey:Hash64,coords:Vector3,flags:int	
 794E332BFAC1C285		traced		entity:Entity,unused2:int,unused3:int,i3:int,b4:BOOL,i5:int,unused7:int	
 7991D342A806DA20		traced		modelKey:Hash64,suppressed:BOOL	
@@ -105,7 +105,7 @@ CB8BC0376085ADD5		traced	int	shapeTestHandle:int,outHit:BOOL*,outEndCoords:Vecto
 CCC0F63B0EA170A2		traced			
 CE0179A02562841D		traced		modelKey:Hash64,i1:int,i2:int	
 D21824F5CAB09D98		traced			
-D3102DEA56E81C60		traced		ped:Ped,unused2:Entity,unused4:const char*,p3:int,p4:BOOL,p5:float,p6:BOOL	
+D3102DEA56E81C60		traced		ped:Ped,unused2:Entity,unused4:ScriptString,p3:int,p4:BOOL,p5:float,p6:BOOL	
 D72BDB9D71FB0122		traced			
 D742B065B5269106		traced			
 D7CA5AE9D45F5198		traced		modelKey:Hash64	
@@ -138,7 +138,7 @@ F848F103C6D37271		traced
 F85AE000CC47E5D3		traced		interior:Interior,entitySetName:Hash,p2:BOOL	
 F8B2C59E03D79819		traced		cam:Cam,entity:Entity,offset:Vector3,isRelative:BOOL	
 F9F5FD94F97BC258		traced		entity:Entity,coords:Vector3,xAxis:BOOL,yAxis:BOOL,zAxis:BOOL,clearArea:BOOL,f6:float	
-FBAFC777947C9E81		traced			
+FBAFC777947C9E81		traced		coords:Vector3,p4:float,soundsetName:ScriptString,p7:float,p8:int	
 FC75A31343651E99		traced			
 FE1F80AD8D9CCCDA		traced			
 2A060376D68F6D60		traced		unused0:int,unused1:BOOL	
@@ -269,7 +269,7 @@ B2C37E9607C2C225		traced
 0C793668C159D1A9		traced			
 D1358F29436A2C51		traced		p0:int,nameHash:Hash,value:BOOL	
 A4497DA86744EBCB		traced		p0:int,nameHash:Hash	
-8717141B28246B54		traced		path:const char*,nameHash:Hash	
+8717141B28246B54		traced		path:Any*,nameHash:Hash	
 0BCAF521D9806AD8		traced		p0:int,nameHash:Hash,value:int	
 92832914A11042B4		traced			
 FABE0D25F5166C72		traced			
@@ -563,7 +563,7 @@ CBD44B3A990614BB		traced
 4035EC575E89D2A4		traced			
 B36896BA43D65676		traced			
 A3B96F8F322C9361		traced			
-5CC4EC3F5529E8F5		traced			
+5CC4EC3F5529E8F5		traced		coords:Vector3,interiorType:Hash64	
 DE705969AFAB2E5A		traced			
 A89B909E4BE89767		traced			
 0EDA39AA4375D7E0		traced			
@@ -830,10 +830,10 @@ C3486628DBF6EAFB		traced		route:int
 C0D6F978EF6166C8		traced		blockingObject:int,coords:Vector3,vec2:Vector3,p7:float,flags:int	
 D0DD7829E638A982		traced			
 A4747B395C86E46E		traced			
-26DEA6ED83CCB00B		traced			
+26DEA6ED83CCB00B		traced		name:Hash64	
 00888BD299E44E1E		traced			
-FC4479F9AD84683D		traced			
-EA91A0BBA53F6BB3		traced			
+FC4479F9AD84683D		traced		name:Hash64	
+EA91A0BBA53F6BB3		traced		name:Hash64	
 F8FC2DD02B8F8DA1		traced			
 11DD6E37C5F07D09		traced			
 BEF1499677FF8891		traced			
@@ -2118,7 +2118,7 @@ EBD307C0D2ACD155				ped:Ped,entity:Entity,aimEntity:Entity,b3:BOOL,i4:int,f5:flo
 021421D81C64B00B					
 D49F6A56CC71810A				entity:Entity,targetEntity:Entity,duration:int,f3:float,f4:float,f5:float,f6:float,i7:int	
 7BBFF09D6FE42966				entity:Entity,aimEntity:Entity,b2:BOOL,i3:int,f4:float,f5:float,f6:float,f7:float,i8:int	
-ACE584FD471329E0				ped:Ped,coords:Vector3,moveBlendRatio:float,vehicle:Vehicle,useLongRangeVehiclePathing:BOOL,drivingFlags:Hash,maxRangeToShootTargets:float,extraVehToTargetDistToPreferVehicle:float,driveStraightLineDistance:float,extraFlags:int,cruiseSpeed:float,targetArriveDist:float,unused15:const char*	
+ACE584FD471329E0				ped:Ped,coords:Vector3,moveBlendRatio:float,vehicle:Vehicle,useLongRangeVehiclePathing:BOOL,drivingFlags:Hash,maxRangeToShootTargets:float,extraVehToTargetDistToPreferVehicle:float,driveStraightLineDistance:float,extraFlags:int,cruiseSpeed:float,targetArriveDist:float,unused15:ScriptString	
 152651B84D5E9BBB				entity:Entity,coords:Vector3,aimEntity:Entity,targetRadius:float,slowDistance:float,i5:int,instantBlendToAim:int,firingPattern:Hash,entity3:Entity	
 2CADEF1668B9A779				entity:Entity,targetEntity:Entity,aimEntity:Entity,targetRadius:float,slowDistance:float,i5:int,instantBlendToAim:int,firingPattern:Hash	
 1379A0B8ED06694C				entity:Entity,mount:Entity,i2:int,f3:float	
@@ -2790,7 +2790,7 @@ FAEE8DE190FD4A1A		traced		entity:Entity
 42941DA5FAB0C91A		traced		compound:int	
 3BFBC0CDD9318DB2		traced		entity:Entity	
 58257ED08C62A66A		traced		compound:Hash	
-F264E6DA6193AEFB		traced		area:int,itemSet:int,entityType:int,flags:int,any4:Hash64,str5:const char*	
+F264E6DA6193AEFB		traced		area:int,itemSet:int,entityType:int,flags:int,any4:Hash64,str5:ScriptString	
 2B2BAEAC460E8369		traced		entity:Entity,outSize:Any*	
 E692F121AA0A2CCA		traced		tag:int,i1:int,ref2:Any*	
 0A39FD3BB0CC7794		traced		entity:Entity	
@@ -6394,11 +6394,11 @@ D3DCFAF693C353C9				callback:Any,i1:int
 62632AEC5980F4FC				value:BOOL	
 9610EA9C780FFA36				value:float	
 CF25848518D1DCB4				value:int	
-5B0F1F5A271C2DD5				text:const char*	
+5B0F1F5A271C2DD5				text:ScriptString	
 BF463411DC335470				value:Vector3	
 8FF02DDB3D89C6BE				value:int	
-2F379AA0F02C1306				text:const char*	
-AA05BD7BCC3E29C1				text:const char*	
+2F379AA0F02C1306				text:ScriptString	
+AA05BD7BCC3E29C1				text:ScriptString	
 19ABD85B91CEBB7D				tag:int,any1:Any,i2:int,ref3:Any*	
 6A19993CF58EAD74				faction:int,index:int,outEntry:Any	
 3FB8B0D662E10230				model:Hash64	
@@ -6445,34 +6445,34 @@ CF65B110D1B61FD3				callback:Any*
 2979BE146454AA8E				callback:Any*	
 C97EB5637561E5B9				callback:Any*	
 931FB9A64F52A3C5				callback:Any*	
-80C6E1F184E0E32E				string:const char*	
+80C6E1F184E0E32E				string:ScriptString	
 EBBF995F42C62BAA				locationSlot:Hash64	
 CEEF9DE3BABB7872				coords:Vector3,radius:float,type:int,b3:BOOL,b4:BOOL,i5:int,any6:Any	
 1D08D64CD52A2376				coords:Vector3,radius:float,type:int,i3:int,i4:int,i5:int,any6:Any	
-E6F5EF355D60987E				string:const char*	
+E6F5EF355D60987E				string:ScriptString	
 E56563B97106A934				arg:int,outGuid:Any*	
 382121B2748F00E4				arg:int,outValue:int*	
-953E3D745EBD5F97				string:const char*	
+953E3D745EBD5F97				string:ScriptString	
 279EBA5C6B88DD2F				outfit:int,any1:Any,i2:int	
 884A4CF4F8B77332				location:Hash64	
 E903678CC2989C3D				location:Hash64	
 EE7226110FF2DCC4				any0:Any,i1:int,outData:Any*	
 D2FA4DD15D9B71AD				kit:Any,outItems:Any*	
-B328887994A50698				string:const char*	
-1738B5FC246D29A8				string:const char*	
-B89BD7319094ADD8				string:const char*	
+B328887994A50698				string:ScriptString	
+1738B5FC246D29A8				string:ScriptString	
+B89BD7319094ADD8				string:ScriptString	
 7C18D4585F0BA630				locationSlot:Hash64	
 709FD3E754324D2A				scriptArea:int,outInfo:Any	
-57DDE4CA53308CAD				string:const char*	
-355B7C1AFF13C265				string:const char*	
-71824647B793C743				string:const char*	
-C301F0251E3B2F53				string:const char*	
-D37EFD1FF61FC00A				string:const char*	
-32B7558ED047F5E5				string:const char*	
-7E79460914D3E425				string:const char*	
-3B786C0D6288906E				string:const char*	
-7BE95D5FB0856A94				string:const char*	
-79CCE2275741E1B9				string:const char*	
+57DDE4CA53308CAD				string:ScriptString	
+355B7C1AFF13C265				string:ScriptString	
+71824647B793C743				string:ScriptString	
+C301F0251E3B2F53				string:ScriptString	
+D37EFD1FF61FC00A				string:ScriptString	
+32B7558ED047F5E5				string:ScriptString	
+7E79460914D3E425				string:ScriptString	
+3B786C0D6288906E				string:ScriptString	
+7BE95D5FB0856A94				string:ScriptString	
+79CCE2275741E1B9				string:ScriptString	
 EF7CC25AAD09B971				any0:Any,areaType:Hash	
 D888AA4834E08439				locationSlot:Hash64,coords:Vector3	
 DBE365C142E3A6C4				i0:int,model:Hash64,outData:int*	
@@ -6480,7 +6480,7 @@ BA779A3EF147D6B7				event:int,key:int,value:Hash64
 E7A071149A73631C				i0:int,outInfo:Any	
 E303B820846F6E53				location:int,outInfo:Any	
 8FA3EB75D0CF4B5B				any0:Any,any1:Any,outData:Any*	
-16F673F7EF8D8444				string:const char*,outHandle:Any	
+16F673F7EF8D8444				string:ScriptString,outHandle:Any	
 086F87AEE620131E				item:Any	
 38DF8677F06E106C				kit:int,coords:Vector3,vec2:Vector3,b3:BOOL,cancelToken:Any,taskTypeToken:int	
 D43C85B2C1B32EA3				any0:Any,coords:Vector3	
@@ -6602,3 +6602,10 @@ AACEC5D9D51B3526				i0:int,cancelToken:Any,taskTypeToken:int
 B776F68AB1521E6B				i0:int,i1:int,cancelToken:Any,taskTypeToken:int	
 6616897E9C93C20C				i0:int,cancelToken:Any,taskTypeToken:int	
 525936EE924FE9ED				i0:int,model:Hash64	
+# Text parameters read as the game's script string object, and the cells first written as text that
+# take none (docs/design/NATIVES-TRACED.md, "The script string object").
+D6BD37C27B33065E				volume:Volume,itemSet:ItemSet,entityType:int,p3:int,modelKey:Hash64,p5:ScriptString	
+33BAC61B8087328A				text:ScriptString	
+36D40BF6D8EA1B16				string:ScriptString	
+29E1A3B35F02DE41				memberId:ScriptString,gamerHandleSize:int	
+078513A3232AE227				userId:ScriptString,gamerHandleSize:int	

@@ -109,7 +109,7 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
         .parameters
         .iter()
         .map(|p| match (p.written, p.kind) {
-            ("Any" | "const char*", _) => json!(long),
+            ("Any" | "const char*" | "ScriptString", _) => json!(long),
             (_, romevi_natives::Kind::Pointer(_)) => json!(long),
             (_, romevi_natives::Kind::Guid | romevi_natives::Kind::Vector) => Value::Null,
             _ => json!(0),

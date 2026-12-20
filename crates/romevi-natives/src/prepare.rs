@@ -157,7 +157,7 @@ fn prepare_with(native: &Native, given: &[Value], exact: bool) -> Result<Vec<Val
                 Kind::Bool => json!(false),
                 Kind::Float => json!(0.0),
                 Kind::Vector => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
-                Kind::Text => json!(""),
+                Kind::Text | Kind::ScriptString => json!(""),
                 Kind::Guid | Kind::Pointer(_) => Value::Null,
             },
             (_, Some(_)) => given.next().cloned().unwrap_or(Value::Null),
@@ -225,7 +225,7 @@ fn checked(
                 vector(&value).ok_or_else(|| mistake(native, index, "x, y, z or a vector"))?;
             json!({"x": x, "y": y, "z": z})
         }
-        Kind::Text => text(native, index, value)?,
+        Kind::Text | Kind::ScriptString => text(native, index, value)?,
         Kind::Pointer(declared) => match &value {
             Value::String(_) => text(native, index, value)?,
             _ => {
