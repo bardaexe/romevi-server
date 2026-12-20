@@ -546,3 +546,35 @@ fields = [
     { offset = 0x6C, kind = "bool" },
     { offset = 0x70, kind = "bool" },
 ]
+
+# Read by the worker `+0x44EC7D0`: the item is taken from the address at 0x48
+# when it is not 0 (a script GUID, converted by `+0x10FF7B0`), else from the 16 bytes at 0x50.
+[[struct]]
+native = "_START_ITEM_INTERACTION"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "int", note = "used when 0x14 is not above 0" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "int64", note = "0x18 to 0x27: 16 bytes copied together; both 0 skips them" },
+    { offset = 0x20, kind = "int64" },
+    { offset = 0x28, kind = "float" },
+    { offset = 0x2C, kind = "float" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x38, kind = "byte" },
+    { offset = 0x39, kind = "byte" },
+    { offset = 0x3A, kind = "byte" },
+    { offset = 0x3B, kind = "byte" },
+    { offset = 0x3C, kind = "byte" },
+    { offset = 0x3D, kind = "byte" },
+    { offset = 0x3E, kind = "byte" },
+    { offset = 0x3F, kind = "byte" },
+    { offset = 0x42, kind = "byte" },
+    { offset = 0x48, kind = "pointer", note = "a script GUID's address the game follows; stays empty" },
+    { offset = 0x50, kind = "int64", note = "0x50 to 0x5F: the item's GUID in the game's own form, used when 0x48 is empty" },
+    { offset = 0x58, kind = "int64" },
+]

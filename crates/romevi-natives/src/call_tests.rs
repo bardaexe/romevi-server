@@ -224,9 +224,9 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     // Every whole 64-bit cell the handlers read as a value (docs/design/NATIVES-TRACED.md):
     // model keys, doors' handles, outfit items and requests, texture dictionary keys, 64-bit
     // flag masks, packed location slots, packed kit entries, item keys, navmesh swap names,
-    // interior types, packed argument blocks, the leave-vehicle option pair and other 64-bit
-    // values.
-    assert_eq!(keyed, 272);
+    // interior types, packed argument blocks, the leave-vehicle option pair, the tag natives'
+    // option bytes and other 64-bit values.
+    assert_eq!(keyed, 285);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();

@@ -2044,6 +2044,47 @@ are script arrays: `+0x2E892A2` loads the pointer, tests it, reads its count at 
 size at `+0x10`) and `_ROPE_CREATE` (`+0x8` the same, `+0x4480223`): real pointers, so no `in`
 layout. `_START_ITEM_INTERACTION.any1` (`ptr48`) not read yet.
 
+### Batch 38: keys, option bytes and indexes
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/40-keys-options-and-indexes`). Rows whose last placeholder could be named first.
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| the eight `_TAG_GET_OR_ADD_*`, `_TAG_UPDATE_SCOPE`, `_TAG_CLEANUP_SCOPE_LIST` (cell 2); `_TAG_CLEANUP_SCOPE_REQUEST`, `_TAG_CLEANUP_SCOPE_ENTITIES`, `_TAG_ACTIVATE_SCOPE` (cell 1) | `options:Hash64` (was `int`) | the handlers copy 7 bytes of the cell (`[cell]` and `[cell+3]`; `_TAG_UPDATE_SCOPE` 6 bytes); `+0x2A064F0` folds bytes 0-4 into one flag byte (bit per byte) and keeps bytes 5 and 6. An `int` set only the first 4 |
+| `_DATABINDING_ADD_DATA_BOOL_BY_HASH`, `_ADD_DATA_INT_BY_HASH`, `_ADD_DATA_CONTAINER_BY_HASH`, `DATABINDING_ADD_DATA_FLOAT` | `parentId` (and `nameHash:Hash` for the float one's cell 1) | the binding store `0x9E24970`: the cell is the id `+0x1A2C290` looks up (`+0x15414B0`) to add the new entry under; the name goes where the `_BY_HASH` siblings put their `nameHash` |
+| `_DATABINDING_WRITE_DATA_BOOL`/`_INT`/`_FLOAT`, `_DATABINDING_READ_DATA_BOOL`, `DATABINDING_READ_INT` | `entryId` | the same store, the entry looked up by id (`+0x1541500`), as `_DATABINDING_REMOVE_DATA_ENTRY.entryId` |
+| the five `_TRY_GET_LOCATION_ATTRIBUTE_*` | `attribute` | `+0x450E5B0` and siblings: the outer sorted table (32-byte records) is searched by this cell, the inner one by `location` |
+| the five `_GET_GLOBAL_SETTINGS_INSTANCE_ATTRIBUTE_*_ARRAY` | `record`, `instance`, `attribute` (were `instance`, `attribute`, `i2`) | `+0x4518480`: the outer table is searched by cell 2, as `_GET_GLOBAL_SETTINGS_RECORD_*_ARRAY` search theirs by `attribute`; the inner table by a 64-bit key, cell 0 in the high half and cell 1 in the low half, where the record natives use `record` alone |
+| the ten `_COLLECTABLE_GET_DATA_*`, `_COLLECTABLE_CATEGORY_GET_DATA_ARRAY_SIZE` | `field` | `+0x1787C50`: the collectable's field list (`+0x60`, count `+0x68`) is searched for the field whose `+8` equals the cell; its value is read by the field's own virtual `+0x20` |
+| `_IS_ANY_SCRIPTED_CONVERSATION_PLAYING`/`_PAUSED`/`_ONGOING`/`_STOPPING`, `_IS_ANY_CONVERSATION_PLAYING` | `thisScriptOnly` | when set, `+0x4F61E80` takes the calling script's id (the thread at `gs:[0x58]` `+0x1478`) and the check is limited to it; 0 checks all |
+| `UNLOCK_IS_UNLOCKED`, `UNLOCK_IS_VISIBLE`, `_UNLOCK_IS_VALID`, `_ITEMDATABASE_IS_AWARD_DISABLED` | `unused1` | the handler loads the cell into `edx`, and the worker overwrites `edx` before reading it (`+0x150039F`, `+0x44D251F`, `+0x20F4270`, `+0x20A04C4`) |
+| `_REGISTER_VEHICLE_STUCK_TIMEOUT`, `_UNREGISTER_VEHICLE_STUCK_TIMEOUT` | `timeoutIndex`; both now `deny` | the cell indexes a dword array at `+0x230` of the vehicle's object (`+0x5E8BA23`, `+0x4A98F1F`) with no bound: any value writes 4 bytes at a place the script chooses |
+| `_CLEAR_AMBIENT_SPAWN_GROUP_ENTRY`, `_GET_COORDS_OF_AMBIENT_SPAWN_GROUP_ENTRY`, `_..._FORWARD_VECTOR` | `pointIndex` | the third index, after `spawnGroup` and `entry`: an element of the entry's list (`+8`, count `+0x10`), bounds-checked (`+0x4519E30`, `+0x451B600`) |
+| `_EQUIP_VEHICLE_SETUP_FORCED`, `_EQUIP_VEHICLE_SETUP_IF_VALID` | `setup` | the key `+0x24EF550` searches the vehicle setup list by (`[entry+0x10]`); `presetHash` goes to `+0x32E87B0` afterwards |
+| the six stored/slotted character item natives | `character` (and `_REGISTER_STORED_CHARACTER_ITEM_IN_SLOT`'s `item`) | cell 0 searches a sorted table of 0x948-byte records (`+0x27CB3E0`); the slot is checked against 22; the item is compared with the slot's current one |
+| `_GET_ROUTE_NODE_LINK_TARGETS`/`_LOOKUP_VALUES`/`_VALUE_PAIRS` | `link` | the 0x40-byte link records of the route node are searched by it (`+0x2B32540`...), as `_GET_ROUTE_NODE_LINK_ENTRY_COUNT.link` |
+| the eight `_SC_INBOX_*` natives with an inbox cell | `inbox:Hash` (was `i0:int` or `hash0`) | `+0x32400B0` compares it with the first dword of the inbox kind's static record (`+0x323CF00`); the game's scripts pass `0xF10E895C` |
+| `_GET_DESCRIPTOR_ID_FOR_KIND_0`, `_KIND_1` | `id` | the handler returns the cell as it is |
+| `_QUEUE_SAVEGAME_OPERATION`, `_GET_STATUS_OF_SAVEGAME_OPERATION` (and `_WITH_PARAM`), `_PLM_QUEUE_SAVEGAME_OPERATION_WITH_PARAM`, `_PLM_QUEUE_SAVEGAME_DELETE` | `operation` | 0 or 1 (above 1: nothing queued, status 2); `+0x193B8B0` maps it to one of two operation records |
+| `_SPECIAL_ABILITY_SET_ACTIVATE`, `_SPECIAL_ABILITY_SET_DISABLED` | `abilityType` | the ped's ability array at `+0x70` indexed by it (`+0x450F6E0`), as `IS_SPECIAL_ABILITY_ACTIVE.abilityType`. None of these natives bounds the index (the slot read is a pointer whose virtual function is called): not made `deny` here, listed for the framework |
+| `_CAN_RESERVE_SCRIPT_ENTITIES` | `count` | `+0x1642A80`: TRUE when the reserved count plus this stays below 101 |
+
+**Struct**: `_START_ITEM_INTERACTION` (`args`, was `any1`), layout `in60,ptr48` (hand). The worker
+`+0x44EC7D0` takes the item from the address at `0x48` when it is not 0 (a script GUID, converted
+by `+0x10FF7B0`), else from the 16 bytes at `0x50`: the `ptr48` token keeps the address zero, so
+a resource gives the item at `0x50`. `0x18`-`0x27` are 16 bytes copied as a value (both halves 0
+skips them); the rest are ints, two floats (`0x28`, `0x2C`) and bytes. No field is named: no
+named sibling builds the block.
+
+Read and left: the trailing int of the seven `_START_PTFX_*`/`_START_PARTICLE_FX_*`/`_TRIGGER_PARTICLE_FX_*`
+natives (it reaches the effect pool's allocator `+0x58310` as its sixth argument through
+`+0x29E84E0` and `+0x2985040`), the script signal natives' cell 1 (the low half of the signal's
+64-bit key; `_POST_SCRIPT_SIGNAL` posts with 0), the radio on/off BOOLs (they choose which owner id
+`+0x19770A0` files the request under), the elevator natives' `f3`, `_MARK_DISCOVERABLE_*.i1`,
+the `_STAT_*` telemetry ints (queued into an event record, never read here),
+`_CLEAR_PLAYER_CHARACTER_STATE_REQUEST*.i1`.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

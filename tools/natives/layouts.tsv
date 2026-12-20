@@ -64,3 +64,4 @@ D7510256C5C1AE15	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 26DCE7A7FFB4EFE4	any4	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 26DCE7A7FFB4EFE4	inData	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 D323463F4E179BC7	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
+ABA16E88DDC31078	args	in60,ptr48	hand	+0x44EC7D0 (+0x44EC8F0): +0x48 a script GUID's address, followed (+0x10FF7B0) only when not 0 (kept zero), else the 16 bytes at +0x50; +0x18 16 bytes copied as a value; other fields ints, floats, bytes
