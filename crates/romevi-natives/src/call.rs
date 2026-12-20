@@ -6,6 +6,7 @@
 use super::kinds::{Kind, Native, Parameter, Pointee};
 use super::prepare::{MAX_TEXT, Out, guid, mistake, model, out, vector, whole};
 use super::scratch::{ALIGN, Exhausted, Scratch};
+use super::script_string;
 use serde_json::{Value, json};
 use std::ptr::NonNull;
 
@@ -51,7 +52,8 @@ impl Native {
                 .parameters
                 .iter()
                 .map(|parameter| match parameter.kind {
-                    Kind::Text | Kind::ScriptString => text,
+                    Kind::Text => text,
+                    Kind::ScriptString => block(script_string::bytes(MAX_TEXT)),
                     Kind::Pointer(_) => text.max(block(OUT_CELLS * CELL_BYTES)),
                     Kind::Int if parameter.written == "Any" => text,
                     _ => 0,
@@ -113,6 +115,17 @@ impl Call<'_> {
                 .as_ptr()
                 .copy_from_nonoverlapping(text.as_ptr(), text.len())
         };
+        Ok(block.as_ptr() as u64)
+    }
+
+    /// `text` as the game's script string object ([`script_string`]), in the scratch: its
+    /// address.
+    fn script_string(&mut self, text: &str) -> Result<u64, Failure> {
+        let bytes = script_string::bytes(text.len());
+        let block = self.scratch.take(bytes)?;
+        // SAFETY: the block is `bytes` zeroed bytes of the scratch, held by the call.
+        let object = unsafe { std::slice::from_raw_parts_mut(block.as_ptr(), bytes) };
+        script_string::write(object, text.as_bytes());
         Ok(block.as_ptr() as u64)
     }
 
@@ -257,7 +270,7 @@ fn push_argument(
     match parameter.kind {
         Kind::Int | Kind::Int32 => match value {
             Value::String(text) if parameter.written == "Any" => {
-                let address = text_address(call, wrong, text)?;
+                let address = text_address(call, wrong, text, Kind::Text)?;
                 call.push(address);
             }
             Value::Number(number) if parameter.written == "Any" && whole(value).is_none() => {
@@ -298,12 +311,13 @@ fn push_argument(
             call.push(float(z));
         }
         Kind::Text | Kind::ScriptString => {
-            let address = text_address(call, wrong, value.as_str().ok_or_else(wrong)?)?;
+            let text = value.as_str().ok_or_else(wrong)?;
+            let address = text_address(call, wrong, text, parameter.kind)?;
             call.push(address);
         }
         Kind::Pointer(declared) => match value {
             Value::String(text) => {
-                let address = text_address(call, wrong, text)?;
+                let address = text_address(call, wrong, text, Kind::Text)?;
                 call.push(address);
             }
             _ => {
@@ -316,17 +330,27 @@ fn push_argument(
     Ok(())
 }
 
-/// A text argument copied into the call's scratch: its address. Too long a text, or one with
-/// a NUL in it, is `wrong`.
+/// A text argument in the call's scratch, as `kind` takes it: plain characters
+/// ([`Kind::Text`]) or the game's script string object ([`Kind::ScriptString`]). Its address.
+/// Too long a text, or one with a NUL in it, is `wrong`.
 fn text_address(
     call: &mut Call<'_>,
     wrong: impl Fn() -> Failure,
     text: &str,
+    kind: Kind,
 ) -> Result<u64, Failure> {
-    if text.len() > MAX_TEXT || text.contains('\0') {
+    if !fits(text) {
         return Err(wrong());
     }
-    call.text(text)
+    match kind {
+        Kind::ScriptString => call.script_string(text),
+        _ => call.text(text),
+    }
+}
+
+/// Whether a text may be handed to a native: at most [`MAX_TEXT`] bytes, no NUL in it.
+fn fits(text: &str) -> bool {
+    text.len() <= MAX_TEXT && !text.contains('\0')
 }
 
 fn read(kind: Kind, cells: &[u64]) -> Value {

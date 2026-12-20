@@ -40,6 +40,9 @@ mod hash;
 mod kinds;
 mod limits;
 mod prepare;
+mod script_string;
+#[cfg(test)]
+mod script_string_tests;
 mod search;
 mod table;
 #[cfg(test)]
