@@ -132,6 +132,12 @@ fn categories() -> Vec<u32> {
     out
 }
 
+/// Whether pieces in `category` come off when a ped is stripped (clothes and accessories; never
+/// the body, face, hair or skin).
+pub fn comes_off(category: u32) -> bool {
+    categories().contains(&category)
+}
+
 /// What a strip did: categories taken off, and clothing categories left on
 /// because they held a piece that couldn't be put back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -295,6 +301,8 @@ mod tests {
         let off = categories();
         for name in never {
             assert!(!off.contains(&joaat(name)), "{name}");
+            assert!(!comes_off(joaat(name)), "{name}");
         }
+        assert!(comes_off(joaat("tshirts")) && comes_off(joaat("altshirts")));
     }
 }

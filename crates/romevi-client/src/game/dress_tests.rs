@@ -20,6 +20,12 @@ struct Fake {
     worn: BTreeSet<(Guid, u32)>,
     /// Pieces put on that never show.
     lost: BTreeSet<u32>,
+    /// Pieces the game cannot be asked about.
+    unreadable: BTreeSet<u32>,
+    /// The `may_go` of each strip.
+    may_go: Vec<Option<Vec<u32>>>,
+    /// Pieces a strip leaves on.
+    stuck: BTreeSet<u32>,
 }
 
 impl Fake {
@@ -48,8 +54,13 @@ impl Wardrobe for Fake {
     fn model(&mut self, ped: Guid) -> Option<u64> {
         self.peds.get(&ped).copied()
     }
-    fn strip(&mut self, ped: Guid) -> Result<Stripped, String> {
+    fn strip(&mut self, ped: Guid, may_go: Option<&[u32]>) -> Result<Stripped, String> {
         self.stripped.push(ped);
+        self.may_go.push(may_go.map(<[u32]>::to_vec));
+        let stuck = &self.stuck;
+        self.worn.retain(|&(of, item)| {
+            of != ped || stuck.contains(&item) || may_go.is_some_and(|ok| !ok.contains(&item))
+        });
         Ok(Stripped { off: 3, kept: 0 })
     }
     fn put_on(&mut self, ped: Guid, item: u32) -> Option<PutOn> {
@@ -66,6 +77,9 @@ impl Wardrobe for Fake {
         Some(PutOn::Asked)
     }
     fn wearing(&mut self, ped: Guid, item: u32) -> Option<bool> {
+        if self.unreadable.contains(&item) {
+            return None;
+        }
         Some(self.worn.contains(&(ped, item)))
     }
 }
@@ -207,4 +221,95 @@ fn peds_share_the_pacing() {
     }
     // One piece a frame, whichever ped; never two on one ped in a row.
     assert_eq!(game.put, vec![(PED, 1), (ME, 5)]);
+}
+
+/// Steps until something finishes: the frames it took and what finished.
+fn frames_to_finish(dresser: &mut Dresser, game: &mut Fake) -> (u64, Vec<(Guid, Dressed)>) {
+    for frame in 1..=LANDING_TICKS * 2 {
+        let ended = dresser.step(game);
+        if !ended.is_empty() {
+            return (frame, ended);
+        }
+    }
+    (u64::MAX, Vec::new())
+}
+
+#[test]
+fn a_piece_the_game_cannot_be_asked_about_is_missing_but_not_waited_for() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.unreadable.insert(2);
+    dresser.dress(PED, MODEL, &[1, 2, 3], Source::Preview);
+    let (frames, ended) = frames_to_finish(&mut dresser, &mut game);
+    assert_eq!(
+        ended,
+        vec![(
+            PED,
+            Dressed {
+                done: true,
+                missing: vec![2]
+            }
+        )]
+    );
+    assert!(frames < LANDING_TICKS, "done in {frames} frames");
+}
+
+#[test]
+fn a_change_takes_off_and_puts_on_only_its_pieces_then_reads_back_the_whole_look() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    dresser.dress(PED, MODEL, &[1, 2, 3], Source::Preview);
+    run(&mut dresser, &mut game, 400);
+    game.put.clear();
+    let change = Change {
+        may_go: vec![2],
+        put: vec![4],
+        gone: vec![2],
+    };
+    dresser.change(PED, MODEL, &[1, 3, 4], &change);
+    let (_, ended) = frames_to_finish(&mut dresser, &mut game);
+    assert_eq!(
+        ended,
+        vec![(
+            PED,
+            Dressed {
+                done: true,
+                missing: vec![]
+            }
+        )]
+    );
+    assert_eq!(game.put, vec![(PED, 4)], "only the new piece goes on");
+    assert_eq!(game.may_go.last(), Some(&Some(vec![2])));
+    assert!(game.worn.contains(&(PED, 1)) && !game.worn.contains(&(PED, 2)));
+}
+
+#[test]
+fn a_change_whose_piece_stays_on_is_not_done() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    dresser.dress(PED, MODEL, &[1, 2], Source::Preview);
+    run(&mut dresser, &mut game, 400);
+    game.stuck.insert(2);
+    let change = Change {
+        may_go: vec![2],
+        put: vec![],
+        gone: vec![2],
+    };
+    dresser.change(PED, MODEL, &[1], &change);
+    let (_, ended) = frames_to_finish(&mut dresser, &mut game);
+    assert_eq!(ended.len(), 1);
+    assert!(!ended[0].1.done);
+}
+
+#[test]
+fn a_change_that_takes_nothing_off_strips_nothing() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    dresser.dress(PED, MODEL, &[1], Source::Preview);
+    run(&mut dresser, &mut game, 400);
+    let change = Change {
+        may_go: vec![],
+        put: vec![5],
+        gone: vec![],
+    };
+    dresser.change(PED, MODEL, &[1, 5], &change);
+    let (_, ended) = frames_to_finish(&mut dresser, &mut game);
+    assert!(ended[0].1.done && ended[0].1.missing.is_empty());
+    assert_eq!(game.stripped.len(), 1, "only the first dressing stripped");
 }

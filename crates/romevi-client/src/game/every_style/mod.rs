@@ -7,17 +7,19 @@
 //! Every style on every body, before the dresser (`crate::game::dress`): a look's styles that only
 //! street people wear are brought into the kit store first ([`bring`]), then fitted to the body
 //! that wears them (`romevi_game::every_style`), then the dresser puts the pieces on. Looks go
-//! through here instead of straight to the dresser; the dresser itself is unchanged.
+//! through here instead of straight to the dresser. A change to a dressed ped ([`change`]) goes
+//! the same way and is handed to the dresser as a change.
 
 mod bring;
 
+use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 
 use romevi_game::every_style::{Request, body_of_model, store};
 use romevi_game::outfit::{Guid, Source};
 use serde_json::json;
 
-use crate::game::dress::Dressed;
+use crate::game::dress::{Change, Dressed};
 use crate::game::{Game, native};
 use bring::{Bringer, Kits, Ready};
 
@@ -32,6 +34,8 @@ struct State {
     let_go: Vec<Guid>,
     let_everyone_go: bool,
     frame: u64,
+    /// The peds whose look is a change, once their styles are in.
+    changes: BTreeMap<Guid, Change>,
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
@@ -46,7 +50,18 @@ fn state() -> std::sync::MutexGuard<'static, State> {
 pub(crate) fn dress(ped: Guid, model: u64, pieces: &[u32], source: Source) {
     let mut state = state();
     state.let_go.retain(|&gone| gone != ped);
+    state.changes.remove(&ped);
     state.bringer.dress(ped, model, pieces, source);
+    crate::game::dress::forget(ped);
+}
+
+/// Change preview person `ped` (of `model`), dressed already, to `pieces`, once their styles are
+/// in ([`crate::game::dress::Dresser::change`]).
+pub(crate) fn change(ped: Guid, model: u64, pieces: &[u32], change: Change) {
+    let mut state = state();
+    state.let_go.retain(|&gone| gone != ped);
+    state.changes.insert(ped, change);
+    state.bringer.dress(ped, model, pieces, Source::Preview);
     crate::game::dress::forget(ped);
 }
 
@@ -54,6 +69,7 @@ pub(crate) fn dress(ped: Guid, model: u64, pieces: &[u32], source: Source) {
 pub(crate) fn forget(ped: Guid) {
     let mut state = state();
     state.bringer.forget(ped);
+    state.changes.remove(&ped);
     state.let_go.push(ped);
     crate::game::dress::forget(ped);
 }
@@ -72,6 +88,7 @@ pub(crate) fn take(ped: Guid) -> Option<Dressed> {
 pub(crate) fn clear() {
     let mut state = state();
     state.bringer.clear();
+    state.changes.clear();
     state.let_go.clear();
     state.let_everyone_go = true;
     crate::game::dress::clear();
@@ -163,5 +180,9 @@ fn hand_on(game: &Game, look: Ready) {
             None => store::release(image, look.ped),
         }
     }
-    crate::game::dress::dress(look.ped, look.model, &look.pieces, look.source);
+    let change = state().changes.remove(&look.ped);
+    match change {
+        Some(change) => crate::game::dress::change(look.ped, look.model, &look.pieces, &change),
+        None => crate::game::dress::dress(look.ped, look.model, &look.pieces, look.source),
+    }
 }
