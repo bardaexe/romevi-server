@@ -1036,24 +1036,11 @@ Each handler read again, with the functions its cells reach:
   seconds broken into a date by `+0x51ACFB0`; cells 2-7 are six addresses the worker
   (`+0x13D9CB0`) writes dwords to, the last one the year less 1970 (`outYears:int*`) and the one
   before it the month less 1. The others stay placeholders (`int*`).
-- **Natives that take a script string object** (an open framework question, nothing changed in
-  the table): 29 handlers read their `const char*` cell as the address of the game's script
-  string object, not of characters: `test byte [s+0x14], 4` chooses between characters kept in
-  the object at `+0x28` and a pointer to them at `+0x28` (`PRINTSTRING` `+0x3CCFDD0`). The
-  framework passes the address of plain characters (`romevi_natives::call`), so for these the
-  game reads a flag from the text's 21st byte and the text from its 41st, or follows a pointer
-  made of text bytes. The 29: `PRINTSTRING`, `VI_CRASH_NOW_STRING` (refused), `_PRINT_LINE`,
-  `GET_MATCHING_ENTITIES`, `_GET_MATCHING_ENTITIES_IN_SCRIPT_AREA`, `START_SCRIPT_FIRE`,
-  `_BUSYSPINNER_SET_TEXT`, `GET_HASH_KEY`, `GET_LENGTH_OF_LITERAL_STRING`,
-  `_GET_ARBITRARY_STRING_HASH`, `_GET_DYNAMIC_HASH_STRING`, `_GET_LEGACY_STRING_HASH`,
-  `_GET_LEGACY_STRING_ID`, `_GET_NONFINAL_HASH_FROM_STRING`, `_GET_SCRIPT_CLASS_NAME_HASH_KEY`,
-  `_GET_SCRIPT_ENUM_VALUE_NAME_HASH_KEY`, `_GET_SCRIPT_EVENT_NAME_HASH_KEY`,
-  `_GET_SCRIPT_FIELD_NAME_HASH_KEY`, `_GET_SCRIPT_HASH_KEY_64`, `_GET_SCRIPT_METHOD_NAME_HASH_KEY`,
-  `_GET_STAT_HASH_KEY`, `_GET_TYPED_HASH_KEY_2`, `_GET_TYPED_HASH_KEY_7`, `_GET_TYPED_HASH_KEY_8`,
-  `NETWORK_HANDLE_FROM_MEMBER_ID`, `NETWORK_HANDLE_FROM_STRING`, `NETWORK_HANDLE_FROM_USER_ID`,
-  `TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS_WITH_CRUISE_SPEED`, `_TASK_START_SCENARIO_IN_PLACE_2`.
-  Passing them a text needs the framework to build such an object (the layout beyond `+0x14` and
-  `+0x28` is not read here), or the natives refused until it does.
+- **Natives that take a script string object**: 29 handlers read their text cell as the
+  address of the game's script string object, not of characters (`PRINTSTRING` `+0x3CCFDD0`).
+  Settled: the table types that cell `ScriptString`, and the call layer builds the object in the
+  call's scratch (see "The script string object" below for the layout, the 29 and the rule that
+  finds them). The six other `const char*` cells take no text and were retyped there.
 
 ### Batch 17: the last mismatches and the argument blocks
 
@@ -1154,3 +1141,86 @@ each reaches (the analyzer's `deeper` record), and each group's function read on
   `const char*` parameters it changes (`GET_INTERIOR_AT_COORDS_WITH_TYPE`, the three
   `_NAVMESH_*_SWAP`, `REQUEST_STREAMED_TEXTURE_DICT`,
   `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH`).
+
+## The script string object
+
+Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the
+script programs); no text of the game is kept, only offsets, counts and names.
+
+A script string is the script machine's array object with one-byte elements and its own class:
+a header of 0x28 bytes, then the characters.
+
+| Offset | Size | What | A string made by the game |
+|---|---|---|---|
+| `+0x00` | 8 | The class | image `+0xABC3FE0` (the string class) |
+| `+0x08` | 4 | Count: the length in bytes, without the NUL | `len` |
+| `+0x0C` | 4 | Capacity | `len + 1` |
+| `+0x10` | 4 | Element size | `1` |
+| `+0x14` | 4 | Flags (only the low byte is used). Bit 0: the elements are references (0 for characters). Bit 2 (`4`): the elements are **out of line**, and `+0x28` holds a pointer to them | `0` |
+| `+0x18` | 8 | The element type's kind word (copied from the type's `+8`) | `9` |
+| `+0x20` | 8 | The element type | image `+0xABC4068` on the heap, `+0xABC4640` for a literal |
+| `+0x28` | `len + 1` | The characters, NUL-terminated (or, with flag 4, an 8-byte pointer to them) | |
+
+Sources, each agreeing with the others:
+
+- **The constructor**, `+0x6B19E0 (chars, len, capacity or 0)`: allocates `capacity or len + 1`
+  elements of the char type through the array allocator (`+0x51A42F0`, header size 0x28; header
+  written by `+0x51A4400`: count `+8`, capacity `+0xC`, element size `+0x10`, type `+0x20`, flag
+  bit 0, `+0x18`), sets `[obj] = string class` and `[obj+8] = len`, copies `len` bytes to
+  `obj+0x28` and writes the NUL. Always inline, whatever the length (the length is a `u32`). The
+  class and the element type are loaded by `lea` at `+0x6B1A17` and `+0x6B1A28`.
+- **A literal** (opcode 52 `push_string`, the VM at `+0x3DE76A7`): the object is prebuilt in the
+  program's data (`[program+0xF0] + operand`); the VM pushes its address and writes only the class
+  (`+0`) and the type (`+0x20`) into it. All 55 literal uses in the 746 programs have the header
+  `0, count 0, capacity 1, element size 1, flags 0, 9, 0` (the empty string).
+- **A live one**: the one string object in the dump (script heap) has class `+0xABC3FE0`, count 0,
+  capacity 1, element size 1, flags 0, `+0x18` 9, type `+0xABC4068`.
+- **The readers**: every reader in the image uses `test byte [s+0x14], 4` / `lea r, [s+0x28]` /
+  (if set) `mov r, [r]`. Nothing that sets flag 4 on a string was found; the flag belongs to the
+  generic array object.
+
+**Ownership.** Heap strings belong to the script machine's garbage-collected heap (base at image
+`+0xABCE178`, 16 MiB, 512-byte cards, card table at `+0xABCE1F8`; allocation through `+0x68F130`).
+Nothing frees one by hand; literals live in the program's data. A handler that keeps a reference
+marks the heap card of the slot only if the object's address is inside the heap.
+
+**Which natives take it (the rule).** Search the image for the reader idiom (`F6 4x 14 04` within
+14 bytes of a `lea r, [r+0x28]`), map each hit to its function (`.pdata`), and intersect with the
+table's handler offsets. 123 functions hold the idiom; exactly 29 are table handlers, and the table
+types their text cell `ScriptString` (a table test keeps that list). Each of them only derives the
+character pointer and hands it to its worker: none reads another field of the object, keeps it or
+passes it on, and a null cell is accepted. The other 94 functions are the script machine's string
+library and class-method thunks (`+0x3DFD990` ... `+0x3E057D0`, `+0x3EDCB90` ... `+0x3EDEAC0`),
+which a resource cannot call. Nine more natives read a string inside a larger script object they
+are handed (`PLAY_PED_AMBIENT_SPEECH_NATIVE` and its three siblings, `TASK_ENTER_TRANSPORT`,
+`TASK_EXIT_TRANSPORT`, `TASK_ENTER_VEHICLE`, `_SERIALIZE_SCRIPT_OBJECT`,
+`_SETUP_INTERACTION_PARAMETERS`): those are `Any*` argument blocks, not text parameters. A new
+`const char*` row needs its handler read first: in this build a text parameter is a `ScriptString`
+unless its handler takes characters, and none does. Repeat the scan on a new build.
+
+**What ROME VI hands over.** The call layer (`romevi_natives`, `script_string.rs`) builds the
+object in the call's scratch: count, capacity, element size 1, flags 0, kind word 9, the
+characters and a NUL at `+0x28`, always inline. The class and the element type stay zero, as in a
+literal before the VM patches it: none of the 29 handlers reads them, and the crate stays free of
+game addresses. No game allocator is used: the handlers keep nothing, and an address outside the
+script heap is never card-marked or traced by the collector. Limits are those of plain text (at
+most 4096 bytes, no NUL).
+
+**The six `const char*` cells that take no text:**
+
+| Native | What the handler does with the cell | Type |
+|---|---|---|
+| `GET_INTERIOR_AT_COORDS_WITH_TYPE` (`+0x3E85CE0`) | Compared as 64 bits with `[interior+0x110]` (`+0x1B825FE`); 0 means any | `interiorType:Hash64` |
+| `_NAVMESH_ACTIVATE_SWAP` (`+0x4BD29B0`) | Stored as 64 bits in a 16-byte table entry (`+0x3A92141`) | `name:Hash64` |
+| `_NAVMESH_DEACTIVATE_SWAP` (`+0x4BD2A10`) | The same table | `name:Hash64` |
+| `_NAVMESH_IS_SWAP_ACTIVE` (`+0x4BD2A70`) | Compared as 64 bits with the entries (`+0x19F1641`) | `name:Hash64` |
+| `REQUEST_STREAMED_TEXTURE_DICT` (`+0x3C11A90`) | Read as a script array object: count at `+8`, element size at `+0x10`, 16-byte elements from `+0x28` (`+0x3C29170`) | `textureDict:Any*` |
+| `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH` (`+0x44BBE70`) | Read as a script array of 32-bit hashes: count at `+8`, element size at `+0x10`, a dword per element from `+0x28`, zeros skipped (`+0x44F9330`) | `path:Any*` |
+
+Strings given for `Any` and for pointer parameters stay plain characters: nothing was found that
+reads those as string objects.
+
+**Two notes on the hash natives.** `GET_HASH_KEY`'s worker (`+0x4FC2180`) picks a hash function
+by kind from a table (kind 0). `GET_LENGTH_OF_LITERAL_STRING`'s worker is the same dispatcher as
+`_GET_ARBITRARY_STRING_HASH`'s (`+0x4F66800`, kind 0xF against kind 5), so it returns a hash, not
+a length. Both need checking in the game.
