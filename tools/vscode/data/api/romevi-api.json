@@ -86726,7 +86726,7 @@
         "domain": "Misc",
         "hash": "0x720E1FEEB8C2F549",
         "params": [],
-        "returns": "BOOL",
+        "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
@@ -184425,40 +184425,36 @@
         "hash": "0xD726B338CE1546BF",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "trainConfig",
+            "type": "Hash"
           },
           {
             "name": "any1",
             "type": "Any"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "coords",
+            "type": "Vector3"
           },
           {
-            "name": "any3",
+            "name": "floats20And24",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags28",
+            "type": "int"
+          },
+          {
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
-          },
-          {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "i7",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "_CREATE_VEHICLE_ASYNC"
         ],

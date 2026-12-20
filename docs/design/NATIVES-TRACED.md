@@ -776,3 +776,18 @@ the block: `_SET_COORDS` a Vector3, `_SET_FLAG` a dword and a BOOL, `_CLEAR_FLAG
 `_SET_LINKED_ENTITY` a 64-byte second block (`+0x00` and `+0x10` sixteen bytes each, `+0x20` a
 position, `+0x30` a byte and `+0x34` a dword, `+0x38` a byte). `_SET_CONTEXT`, `_SET_HELP_TEXT`
 and `_SET_LABEL` keep their last cells as they were (a qword handed on).
+
+### Batch 11: the train creation block
+
+`_CREATE_TRAIN_ASYNC` (`0xD726B338CE1546BF`, handler `+0x4A801F0`) copies cells 0-5 as a
+48-byte block and hands it with cell 6 (a qword, the cancel token) and cell 7 (a dword, the task
+type's token) to `+0x4AB94C0`, which returns a script task. In the block: `+0x00` a dword looked
+up by `+0x7957A0` (the train configuration: `_GET_NUM_CARS_FROM_TRAIN_CONFIG`, `_GET_TRAIN_MODEL_FROM_TRAIN_CONFIG_BY_CAR_INDEX` and `_HAS_SPACE_FOR_MISSION_TRAIN` reach the same lookup), `+0x10` the position (put into a vehicle block and
+checked by the vehicle creation's position check `+0x4AB8720`), `+0x20` and `+0x24` floats
+(`+0x24` to the train's `+0x790`), `+0x28` and `+0x29` bytes as the vehicle block's `+0x38` and
+`+0x39` (`+0x29` cleared when `+0x28` is 0), `+0x2A`, `+0x2B` bytes to the train's `+0x770` to
+`+0x773`. `+0x08` is kept `Any` (not seen read).
+
+`_GET_PAUSE_STATE_FLAGS` (`0x720E1FEEB8C2F549`, `+0x3E86BE0`) returns a byte of flags from
+`+0x3EB0870`, not a BOOL: bit 0 from `+0x4F7B6A0`, bit 1 from `+0x523C900`, bit 2 from
+`+0x523C910`, bit 7 from `+0x4EEC1E0`. Which of them is the pause menu is not known yet.

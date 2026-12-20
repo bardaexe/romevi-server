@@ -3601,7 +3601,7 @@ AE0CB4A1F40EDF81		traced		i0:int,entity:Entity
 94EEF9AB986182A1		traced			
 A1A61CD4B04C12D2		traced			
 EC3033DE5262205E		traced			
-720E1FEEB8C2F549		traced			
+720E1FEEB8C2F549		traced	int		
 527163D2EBCE5901		traced			
 BD9503EBA72EEA97		traced			
 DDDB538E4C474272		traced			
@@ -6359,3 +6359,4 @@ BFA8DF38322848BE		traced		actionIdAndEntity:Hash64,actionEntity:Hash64,actionEnt
 A752236B2DB6B400				actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,any6:Any	
 4A38EC146ADCB8B0				actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,any6:Any	
 88DEDACFB3A4908C		traced		actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,link00:Hash64,link08:Hash64,link10:Hash64,link18:Hash64,linkCoords:Vector3,link30:Hash64,link38:int	
+D726B338CE1546BF		traced		trainConfig:Hash,any1:Any,coords:Vector3,floats20And24:Hash64,flags28:int,cancelToken:Any,taskTypeToken:int	

@@ -17033,7 +17033,7 @@ function Native_Misc._GET_OUTFIT_TAG_HASHES(i0) end
 function Native_Misc._GET_OVERRIDE_ITEM_ID(any0) end
 
 ---_GET_PAUSE_STATE_FLAGS `0x720E1FEEB8C2F549`. Name known: traced. [Reference](docs/natives/MISC.md)
----@return boolean # BOOL
+---@return integer # int
 function Native_Misc._GET_PAUSE_STATE_FLAGS() end
 
 ---_GET_PED_FROM_INDEXED_ITEM `0xBF98232BC004EAAC`. Name known: traced. [Reference](docs/natives/MISC.md)
@@ -46130,17 +46130,16 @@ function Native_Vehicle._CLEAR_VEHICLE_DAMAGE_HISTORY(vehicle) end
 ---@param b1 boolean BOOL
 function Native_Vehicle._CLEAR_VEHICLE_SMOULDERING(vehicle, b1) end
 
----_CREATE_TRAIN_ASYNC `0xD726B338CE1546BF`. Name known: vise:proposed. [Reference](docs/natives/VEHICLE.md)
----@param any0 number|boolean|romevi.native.Handle Any
+---_CREATE_TRAIN_ASYNC `0xD726B338CE1546BF`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---@param trainConfig integer|string Hash
 ---@param any1 number|boolean|romevi.native.Handle Any
----@param ref2 romevi.native.Out Any*
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
----@param any5 number|boolean|romevi.native.Handle Any
----@param any6 number|boolean|romevi.native.Handle Any
----@param i7 integer int
+---@param coords Vector3 Vector3
+---@param floats20And24 integer Hash64
+---@param flags28 integer int
+---@param cancelToken number|boolean|romevi.native.Handle Any
+---@param taskTypeToken integer int
 ---@return number # Any
-function Native_Vehicle._CREATE_TRAIN_ASYNC(any0, any1, ref2, any3, any4, any5, any6, i7) end
+function Native_Vehicle._CREATE_TRAIN_ASYNC(trainConfig, any1, coords, floats20And24, flags28, cancelToken, taskTypeToken) end
 
 ---_DEACTIVATE_VEHICLE_FLAG_OVERRIDE `0x6619251BCEC81237`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -48599,7 +48598,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field _CLEAR_PARKED_VEHICLE_DENSITY_MULTIPLIER fun()
 ---@field _CLEAR_VEHICLE_DAMAGE_HISTORY fun(vehicle: romevi.native.Entity)
 ---@field _CLEAR_VEHICLE_SMOULDERING fun(vehicle: romevi.native.Entity, b1: boolean)
----@field _CREATE_TRAIN_ASYNC fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle, ref2: romevi.native.Out, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, any6: number|boolean|romevi.native.Handle, i7: integer)
+---@field _CREATE_TRAIN_ASYNC fun(trainConfig: integer|string, any1: number|boolean|romevi.native.Handle, coords: Vector3, floats20And24: integer, flags28: integer, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field _DEACTIVATE_VEHICLE_FLAG_OVERRIDE fun(vehicle: romevi.native.Entity, i1: integer)
 ---@field _DETACH_VEHICLE_FROM_ANY_CARRIER fun(vehicle: romevi.native.Entity)
 ---@field _DISABLE_VEHICLE_BEHAVIOUR_FLAG fun(entity: romevi.native.Entity, i1: integer)
