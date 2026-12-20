@@ -6815,7 +6815,7 @@ function Player_methods:GetSkin() end
 ---@return Promise # Resolves with a `SkinResult`; rejects with `'gone'` or `'timeout'` as `SetSkin` does.
 function Player_methods:ClearSkin() end
 
----Shows a person only they see, standing still: a character screen's preview.
+---Shows a person only they see, standing still: a preview before a skin is chosen.
 ---
 ---One a player: a new one replaces the one before (the new person is made before the old one goes).
 ---It stays until replaced, removed with nil, or the resource stops. Others never see it.

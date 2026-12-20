@@ -12360,14 +12360,6 @@ function Native_Inventory.INVENTORY_IS_INVENTORY_ITEM_EQUIPPED(i0, any1, b2) end
 ---@return boolean # BOOL
 function Native_Inventory.INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS() end
 
----_ADD_INVENTORY_ITEM_TO_PED `0xCB938A84ADA7AA53`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
----@param ped0 romevi.native.Entity Ped
----@param i1 integer int
----@param any2 number|boolean|romevi.native.Handle Any
----@param i3 integer int
----@return number # Any
-function Native_Inventory._ADD_INVENTORY_ITEM_TO_PED(ped0, i1, any2, i3) end
-
 ---_APPLY_INVENTORY_ITEM_TO_PED `0x33E80177B03DA5B6`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
 ---@param ped romevi.native.Entity Ped
 ---@param request integer Hash64
@@ -12935,7 +12927,6 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity0, p0) end
 ---@field INVENTORY_GET_INVENTORY_ITEM fun(inventoryId: integer, inData: romevi.native.Out, outData: romevi.native.Out, p3: boolean)
 ---@field INVENTORY_IS_INVENTORY_ITEM_EQUIPPED fun(i0: integer, any1: number|boolean|romevi.native.Handle, b2: boolean)
 ---@field INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS fun()
----@field _ADD_INVENTORY_ITEM_TO_PED fun(ped0: romevi.native.Entity, i1: integer, any2: number|boolean|romevi.native.Handle, i3: integer)
 ---@field _APPLY_INVENTORY_ITEM_TO_PED fun(ped: romevi.native.Entity, request: integer, requestPart: integer, b3: boolean)
 ---@field _APPLY_INVENTORY_UPDATES fun()
 ---@field _CHECK_MISSION_INVENTORY_ACTIVE fun(b0: boolean)
@@ -15993,11 +15984,11 @@ function Native_Misc._DISABLE_SCRIPT_AREA(i0) end
 ---@return boolean # BOOL
 function Native_Misc._DOES_ITEM_HAVE_VALID_BASE(item) end
 
----_DOES_KIT_EXIST `0xE1E167B6AC1CD34E`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param i1 integer int
+---_DOES_KIT_EXIST `0xE1E167B6AC1CD34E`. Name known: traced. [Reference](docs/natives/MISC.md)
+---@param store integer int
+---@param kit integer|string Hash
 ---@return boolean # BOOL
-function Native_Misc._DOES_KIT_EXIST(i0, i1) end
+function Native_Misc._DOES_KIT_EXIST(store, kit) end
 
 ---_DOES_OUTFIT_EXIST `0x28E82D6395957260`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -16076,24 +16067,6 @@ function Native_Misc._FADE_OUT_WEATHER_EFFECT(f0) end
 ---@param any2 number|boolean|romevi.native.Handle Any
 ---@return boolean # BOOL
 function Native_Misc._FETCH_COMPOUND_SLOT_DATA(i0, i1, any2) end
-
----_FETCH_OUTFIT_COLLECTION_KITS_ASYNC `0x7CB2C44217AD78A0`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
----@param i2 integer int
----@return number # Any
-function Native_Misc._FETCH_OUTFIT_COLLECTION_KITS_ASYNC(i0, any1, i2) end
-
----_FILL_OUTFIT_COLLECTION_ASYNC `0x28C06A9D385C0DAE`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
----@param any2 number|boolean|romevi.native.Handle Any
----@param any3 number|boolean|romevi.native.Handle Any
----@param b4 boolean BOOL
----@param any5 number|boolean|romevi.native.Handle Any
----@param i6 integer int
----@return number # Any
-function Native_Misc._FILL_OUTFIT_COLLECTION_ASYNC(i0, any1, any2, any3, b4, any5, i6) end
 
 ---_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC `0xA490361132B4E30A`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -16847,10 +16820,22 @@ function Native_Misc._GET_IS_UNLOCKED_FOR_GUID(entity0) end
 ---@return integer # Hash
 function Native_Misc._GET_ITEM_TYPE(handle) end
 
----_GET_KIT_CATEGORY `0xDD880D8F2B9452E2`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@return integer # int
-function Native_Misc._GET_KIT_CATEGORY(i0) end
+---_GET_KIT_CATEGORY `0xDD880D8F2B9452E2`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---**Print a wardrobe piece's category: a tattoo's zone, hair, a shirt's kind**
+---```lua
+----- `/kitcategory <piece>`: the piece's name or hash. The category is a hash (hair is
+----- Hash.Of('hair')); 0 while the piece is not loaded in the player's game.
+---Command.Register('kitcategory', function(player, args)
+---    if not player or not args[1] then return end
+---    local piece = tonumber(args[1]) or args[1]
+---    local category = player.Native.Await.Misc._GET_KIT_CATEGORY(piece)
+---    print(('%s: category 0x%08X'):format(args[1], category))
+---end)
+---```
+---@param kit integer|string Hash
+---@return integer # Hash
+function Native_Misc._GET_KIT_CATEGORY(kit) end
 
 ---_GET_KIT_ENTRIES_FOR_MODEL `0xE8BF3A800EA89901`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param any0 number|boolean|romevi.native.Handle Any
@@ -19248,7 +19233,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _DISABLE_PLAYER_CONTROL_OF_ELEVATOR fun(i0: integer, b1: boolean)
 ---@field _DISABLE_SCRIPT_AREA fun(i0: integer)
 ---@field _DOES_ITEM_HAVE_VALID_BASE fun(item: integer)
----@field _DOES_KIT_EXIST fun(i0: integer, i1: integer)
+---@field _DOES_KIT_EXIST fun(store: integer, kit: integer|string)
 ---@field _DOES_OUTFIT_EXIST fun(i0: integer, i1: integer)
 ---@field _DOES_RAY_INTERSECT_SPHERE fun(vec0: Vector3, vec1: Vector3, vec2: Vector3, f3: number, entity4: romevi.native.Entity, ref5: romevi.native.Out)
 ---@field _DOOR_SYSTEM_IS_LOCATION_OF_TYPE fun(i0: integer, i1: integer)
@@ -19262,8 +19247,6 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _FADE_IN_WEATHER_EFFECT fun(f0: number)
 ---@field _FADE_OUT_WEATHER_EFFECT fun(f0: number)
 ---@field _FETCH_COMPOUND_SLOT_DATA fun(i0: integer, i1: integer, any2: number|boolean|romevi.native.Handle)
----@field _FETCH_OUTFIT_COLLECTION_KITS_ASYNC fun(i0: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
----@field _FILL_OUTFIT_COLLECTION_ASYNC fun(i0: integer, any1: number|boolean|romevi.native.Handle, any2: number|boolean|romevi.native.Handle, any3: number|boolean|romevi.native.Handle, b4: boolean, any5: number|boolean|romevi.native.Handle, i6: integer)
 ---@field _FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC fun(i0: integer, any1: number|boolean|romevi.native.Handle, any2: number|boolean|romevi.native.Handle, b3: boolean, any4: number|boolean|romevi.native.Handle, i5: integer)
 ---@field _FIND_ALL_SCRIPT_AREAS_WITH_SPAWN_POINTS fun(ref0: romevi.native.Out)
 ---@field _FIND_BEST_RESPAWN_POINT_ASYNC fun(i0: integer, f1: number, i2: integer, vec3: Vector3, any4: number|boolean|romevi.native.Handle, any5: number|boolean|romevi.native.Handle, i6: integer)
@@ -19393,7 +19376,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _GET_IS_CONTROL_SETTING_ENABLED fun()
 ---@field _GET_IS_UNLOCKED_FOR_GUID fun(entity0: romevi.native.Entity)
 ---@field _GET_ITEM_TYPE fun(handle: integer)
----@field _GET_KIT_CATEGORY fun(i0: integer)
+---@field _GET_KIT_CATEGORY fun(kit: integer|string)
 ---@field _GET_KIT_ENTRIES_FOR_MODEL fun(any0: number|boolean|romevi.native.Handle)
 ---@field _GET_KIT_PROPERTY_VALUES fun(i0: integer, i1: integer, ref2: romevi.native.Out)
 ---@field _GET_KIT_TYPE fun(i0: integer)
@@ -26582,11 +26565,11 @@ function Native_Ped._GET_IS_PED_ELIGIBLE_FOR_TRACKED_TYPE(ped0, i1) end
 ---@return boolean # BOOL
 function Native_Ped._GET_IS_PED_IN_DISPUTE_WITH_PED(ped, pedInDisputeWith) end
 
----_GET_ITEMSLOT_KIT_FOR_PED `0x8822848B713C385E`. Name known: vise:proposed. [Reference](docs/natives/PED.md)
----@param ped0 romevi.native.Entity Ped
----@param i1 integer int
----@return integer # int
-function Native_Ped._GET_ITEMSLOT_KIT_FOR_PED(ped0, i1) end
+---_GET_ITEMSLOT_KIT_FOR_PED `0x8822848B713C385E`. Name known: traced. [Reference](docs/natives/PED.md)
+---@param ped romevi.native.Entity Ped
+---@param slot integer|string Hash
+---@return integer # Hash
+function Native_Ped._GET_ITEMSLOT_KIT_FOR_PED(ped, slot) end
 
 ---_GET_LOCAL_PLAYER_IGNORED_BY_ENTITY `0x70F28D9770A7C5A7`. Name known: vise:proposed. [Reference](docs/natives/PED.md)
 ---@param entity0 romevi.native.Entity Entity
@@ -27376,11 +27359,22 @@ function Native_Ped._IS_PED_USING_VEHICLE_RIDE_POINT(ped0, b1) end
 ---@return boolean # BOOL
 function Native_Ped._IS_PED_VISIBILITY_TRACKED(ped) end
 
----_IS_PED_WEARING_ITEM_IN_CATEGORY `0xEF6490AA6C162BBA`. Name known: vise:proposed. [Reference](docs/natives/PED.md)
----@param ped0 romevi.native.Entity Ped
----@param i1 integer int
+---_IS_PED_WEARING_ITEM_IN_CATEGORY `0xEF6490AA6C162BBA`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---**Print whether the player wears a piece of a category (not yet confirmed in the game)**
+---```lua
+----- Categories are hashes of words such as 'hair', 'beard' or 'tattooface'. Read from the game's
+----- code; not yet confirmed in the game.
+---Command.Register('wearing', function(player, args)
+---    if not player or not args[1] then return end
+---    local category = tonumber(args[1]) or args[1]
+---    print(player.Native.Await.Ped._IS_PED_WEARING_ITEM_IN_CATEGORY(player, category))
+---end)
+---```
+---@param ped romevi.native.Entity Ped
+---@param category integer|string Hash
 ---@return boolean # BOOL
-function Native_Ped._IS_PED_WEARING_ITEM_IN_CATEGORY(ped0, i1) end
+function Native_Ped._IS_PED_WEARING_ITEM_IN_CATEGORY(ped, category) end
 
 ---_IS_PED_WEARING_ITEM_WITH_TAG `0x71047516D733B7C2`. Name known: vise:proposed. [Reference](docs/natives/PED.md)
 ---@param ped0 romevi.native.Entity Ped
@@ -27746,10 +27740,21 @@ function Native_Ped._REMOVE_MOOD_FROM_PED(ped0, hash1) end
 ---@param ped romevi.native.Entity Ped
 function Native_Ped._REMOVE_MOTION_TYPE_ASSET(nameHash, ped) end
 
----_REMOVE_OUTFIT_KIT_FROM_PED `0xD91AA37E72B91618`. Name known: vise:proposed. [Reference](docs/natives/PED.md)
----@param ped0 romevi.native.Entity Ped
----@param i1 integer int
-function Native_Ped._REMOVE_OUTFIT_KIT_FROM_PED(ped0, i1) end
+---_REMOVE_OUTFIT_KIT_FROM_PED `0xD91AA37E72B91618`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---**Take one piece off the player in their own game only (not yet confirmed in the game)**
+---```lua
+----- Changes this player's game only: everyone else keeps seeing the skin the server keeps, and
+----- the piece comes back with the next skin. To take a piece off for good, call SetSkin without it.
+---Command.Register('unkit', function(player, args)
+---    if not player or not args[1] then return end
+---    local piece = tonumber(args[1]) or args[1]
+---    player.Native.Ped._REMOVE_OUTFIT_KIT_FROM_PED(player, piece)
+---end)
+---```
+---@param ped romevi.native.Entity Ped
+---@param kit integer|string Hash
+function Native_Ped._REMOVE_OUTFIT_KIT_FROM_PED(ped, kit) end
 
 ---_REMOVE_PED_ACTIVE_ITEM `0x85733301156C236F`. Name known: vise:proposed. [Reference](docs/natives/PED.md)
 ---@param ped0 romevi.native.Entity Ped
@@ -29541,7 +29546,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped0) end
 ---@field _GET_IS_PED_ALLOWED_TO_INTERACT fun(ped0: romevi.native.Entity)
 ---@field _GET_IS_PED_ELIGIBLE_FOR_TRACKED_TYPE fun(ped0: romevi.native.Entity, i1: integer)
 ---@field _GET_IS_PED_IN_DISPUTE_WITH_PED fun(ped: romevi.native.Entity, pedInDisputeWith: romevi.native.Entity)
----@field _GET_ITEMSLOT_KIT_FOR_PED fun(ped0: romevi.native.Entity, i1: integer)
+---@field _GET_ITEMSLOT_KIT_FOR_PED fun(ped: romevi.native.Entity, slot: integer|string)
 ---@field _GET_LOCAL_PLAYER_IGNORED_BY_ENTITY fun(entity0: romevi.native.Entity)
 ---@field _GET_NUM_ACTIVE_BULLETS_FOR_PED fun(ped0: romevi.native.Entity)
 ---@field _GET_NUM_ACTIVE_BULLET_BATCHES_FOR_PED fun(ped0: romevi.native.Entity)
@@ -29686,7 +29691,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped0) end
 ---@field _IS_PED_USING_HAND_ITEM fun(ped0: romevi.native.Entity)
 ---@field _IS_PED_USING_VEHICLE_RIDE_POINT fun(ped0: romevi.native.Entity, b1: boolean)
 ---@field _IS_PED_VISIBILITY_TRACKED fun(ped: romevi.native.Entity)
----@field _IS_PED_WEARING_ITEM_IN_CATEGORY fun(ped0: romevi.native.Entity, i1: integer)
+---@field _IS_PED_WEARING_ITEM_IN_CATEGORY fun(ped: romevi.native.Entity, category: integer|string)
 ---@field _IS_PED_WEARING_ITEM_WITH_TAG fun(ped0: romevi.native.Entity, i1: integer, i2: integer)
 ---@field _IS_PERSISTENT_AI_GROUP_VALID fun(entity0: romevi.native.Entity)
 ---@field _IS_RAGDOLL_TIMER_ACTIVE_FOR_PED fun(ped0: romevi.native.Entity)
@@ -29758,7 +29763,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped0) end
 ---@field _REMOVE_MEMBER_FROM_AI_GROUPS fun(ped0: romevi.native.Entity, b1: boolean)
 ---@field _REMOVE_MOOD_FROM_PED fun(ped0: romevi.native.Entity, hash1: integer|string)
 ---@field _REMOVE_MOTION_TYPE_ASSET fun(nameHash: integer|string, ped: romevi.native.Entity)
----@field _REMOVE_OUTFIT_KIT_FROM_PED fun(ped0: romevi.native.Entity, i1: integer)
+---@field _REMOVE_OUTFIT_KIT_FROM_PED fun(ped: romevi.native.Entity, kit: integer|string)
 ---@field _REMOVE_PED_ACTIVE_ITEM fun(ped0: romevi.native.Entity, b1: boolean, b2: boolean)
 ---@field _REMOVE_PED_BLACKBOARD_BOOL fun(ped: romevi.native.Entity, variableName: integer)
 ---@field _REMOVE_PED_BLACKBOARD_FLOAT fun(ped: romevi.native.Entity, variableName: integer)
@@ -32761,23 +32766,6 @@ function Native_Player._REQUEST_OUTFIT_COLLECTION() end
 ---@return number # Any
 function Native_Player._REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT(i0, i1, i2, b3, any4, i5) end
 
----_REQUEST_OUTFIT_FOR_PED_FROM_KIT `0xAAB1DA038E5C18C0`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param ped0 romevi.native.Entity Ped
----@param i1 integer int
----@param i2 integer int
----@param any3 number|boolean|romevi.native.Handle Any
----@param i4 integer int
----@return number # Any
-function Native_Player._REQUEST_OUTFIT_FOR_PED_FROM_KIT(ped0, i1, i2, any3, i4) end
-
----_REQUEST_OUTFIT_FROM_MODEL `0xF5232E6708E87849`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param any0 number|boolean|romevi.native.Handle Any
----@param i1 integer int
----@param any2 number|boolean|romevi.native.Handle Any
----@param i3 integer int
----@return number # Any
-function Native_Player._REQUEST_OUTFIT_FROM_MODEL(any0, i1, any2, i3) end
-
 ---_REQUEST_OUTFIT_FROM_PED `0x0D705C30D6E46F42`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
 ---@param ped0 romevi.native.Entity Ped
 ---@param i1 integer int
@@ -32794,13 +32782,6 @@ function Native_Player._REQUEST_OUTFIT_FROM_PED(ped0, i1, any2, i3) end
 ---@param i4 integer int
 ---@return number # Any
 function Native_Player._REQUEST_OUTFIT_HASH_FOR_BODY_TYPE(i0, i1, b2, any3, i4) end
-
----_REQUEST_OUTFIT_NAMED `0x9E4F889A82485E21`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
----@param i2 integer int
----@return number # Any
-function Native_Player._REQUEST_OUTFIT_NAMED(i0, any1, i2) end
 
 ---_REQUEST_OUTFIT_PRELOAD `0xF2713A2FA9ED06EC`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
 ---@param i0 integer int
@@ -34471,11 +34452,8 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(i0, 
 ---@field _REQUEST_LISTENER_RELEASE fun(i0: integer)
 ---@field _REQUEST_OUTFIT_COLLECTION fun()
 ---@field _REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT fun(i0: integer, i1: integer, i2: integer, b3: boolean, any4: number|boolean|romevi.native.Handle, i5: integer)
----@field _REQUEST_OUTFIT_FOR_PED_FROM_KIT fun(ped0: romevi.native.Entity, i1: integer, i2: integer, any3: number|boolean|romevi.native.Handle, i4: integer)
----@field _REQUEST_OUTFIT_FROM_MODEL fun(any0: number|boolean|romevi.native.Handle, i1: integer, any2: number|boolean|romevi.native.Handle, i3: integer)
 ---@field _REQUEST_OUTFIT_FROM_PED fun(ped0: romevi.native.Entity, i1: integer, any2: number|boolean|romevi.native.Handle, i3: integer)
 ---@field _REQUEST_OUTFIT_HASH_FOR_BODY_TYPE fun(i0: integer, i1: integer, b2: boolean, any3: number|boolean|romevi.native.Handle, i4: integer)
----@field _REQUEST_OUTFIT_NAMED fun(i0: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
 ---@field _REQUEST_OUTFIT_PRELOAD fun(i0: integer)
 ---@field _REQUEST_POLICE_SPAWN_AT_COORDS fun(vec0: Vector3, vec1: Vector3, i2: integer, ped3: romevi.native.Entity, i4: integer, b5: boolean)
 ---@field _REQUEST_POPULATE_AMBIENT_SPAWN_GROUP fun(i0: integer)
@@ -41943,9 +41921,19 @@ function Native_Task._SET_SCRIPTED_PLAYER_MOVE_SPEED_MULTIPLIER(f0, b1) end
 ---@param f2 number float
 function Native_Task._SET_SCRIPTED_VEHICLE_CHASE_PARAMS(vehicle0, i1, f2) end
 
----_SET_SHOW_MINIMAP_OVERRIDE `0xA1EA197B49682366`. Name known: vise:proposed. [Reference](docs/natives/TASK.md)
----@param b0 boolean BOOL
-function Native_Task._SET_SHOW_MINIMAP_OVERRIDE(b0) end
+---_SET_SHOW_MINIMAP_OVERRIDE `0xA1EA197B49682366`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---**Switch the radar's override on and off (which value hides it is not yet confirmed)**
+---```lua
+----- `/radar on` or `/radar off`. The game's code stores the value as one switch; whether true
+----- shows or hides the radar, and whether it holds, is not yet confirmed in the game.
+---Command.Register('radar', function(player, args)
+---    if not player then return end
+---    player.Native.Task._SET_SHOW_MINIMAP_OVERRIDE(args[1] == 'on')
+---end)
+---```
+---@param value boolean BOOL
+function Native_Task._SET_SHOW_MINIMAP_OVERRIDE(value) end
 
 ---_SET_TEMP_VEHICLE_MISSION_TASK_PARAMS `0xA0B7BC9237C2D41B`. Name known: vise:proposed. [Reference](docs/natives/TASK.md)
 ---@param vehicle0 romevi.native.Entity Vehicle
@@ -43195,7 +43183,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped0, b1) end
 ---@field _SET_SCENARIO_POINT_RADIUS fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle, f2: number)
 ---@field _SET_SCRIPTED_PLAYER_MOVE_SPEED_MULTIPLIER fun(f0: number, b1: boolean)
 ---@field _SET_SCRIPTED_VEHICLE_CHASE_PARAMS fun(vehicle0: romevi.native.Entity, i1: integer, f2: number)
----@field _SET_SHOW_MINIMAP_OVERRIDE fun(b0: boolean)
+---@field _SET_SHOW_MINIMAP_OVERRIDE fun(value: boolean)
 ---@field _SET_TEMP_VEHICLE_MISSION_TASK_PARAMS fun(vehicle0: romevi.native.Entity, b1: boolean, i2: integer, f3: number, i4: integer, b5: boolean, b6: boolean)
 ---@field _SHOULD_USE_ANIM_ITEM_DATABASE fun()
 ---@field _START_ITEM_INTERACTION fun(entity0: romevi.native.Entity, any1: number|boolean|romevi.native.Handle)

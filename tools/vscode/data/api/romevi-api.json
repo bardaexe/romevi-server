@@ -14852,7 +14852,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Shows a person only they see, standing still: a character screen's preview.",
+          "summary": "Shows a person only they see, standing still: a preview before a skin is chosen.",
           "description": "One a player: a new one replaces the one before (the new person is made before the old one goes).\nIt stays until replaced, removed with nil, or the resource stops. Others never see it.",
           "params": [
             {
@@ -26245,8 +26245,8 @@
     {
       "id": "ref:setting/character_creator",
       "name": "character_creator",
-      "summary": "Whether the server's built-in character screen runs: a new player chooses a face, a body and clothes before their first spawn.",
-      "description": "On when not set. The screen is a resource of the server's own, `character`, started first of all; a resource of that name in the resources folder or from the portal runs in its place (`romevi-server export-resource character` writes it out). Off: new players start as the game's story character, or as your resources make them; skins kept for accounts are still made when their players come back (`skin_clear` removes them). Read at start.",
+      "summary": "Skipped with a note: the server no longer carries a character screen; a resource makes players' skins.",
+      "description": "",
       "type": "text",
       "takes": "text",
       "range": null,
@@ -26254,13 +26254,9 @@
       "live": false,
       "console": null,
       "convar": false,
-      "status": "active",
+      "status": "ignored",
       "example": "set character_creator \"off\"",
-      "see": [
-        "ref:method/Player:SetSkin",
-        "ref:method/Player:SetSpawnHold",
-        "ref:command/skin_clear"
-      ],
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -29207,9 +29203,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6815,
+    "callable": 6809,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 824,
+    "fully_documented": 830,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -69243,26 +69239,26 @@
         "hash": "0xCB938A84ADA7AA53",
         "params": [
           {
-            "name": "ped0",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "collection",
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i3",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -82019,19 +82015,19 @@
         "hash": "0xE1E167B6AC1CD34E",
         "params": [
           {
-            "name": "i0",
+            "name": "store",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -82374,22 +82370,22 @@
         "hash": "0x7CB2C44217AD78A0",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -82402,7 +82398,7 @@
         "hash": "0x28C06A9D385C0DAE",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           },
           {
@@ -82422,18 +82418,18 @@
             "type": "BOOL"
           },
           {
-            "name": "any5",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i6",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85498,17 +85494,22 @@
         "hash": "0xDD880D8F2B9452E2",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
-        "returns": "int",
-        "confidence": "vise:proposed",
+        "returns": "Hash",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print a wardrobe piece's category: a tattoo's zone, hair, a shirt's kind",
+            "lua": "-- `/kitcategory <piece>`: the piece's name or hash. The category is a hash (hair is\n-- Hash.Of('hair')); 0 while the piece is not loaded in the player's game.\nCommand.Register('kitcategory', function(player, args)\n    if not player or not args[1] then return end\n    local piece = tonumber(args[1]) or args[1]\n    local category = player.Native.Await.Misc._GET_KIT_CATEGORY(piece)\n    print(('%s: category 0x%08X'):format(args[1], category))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_GET_KIT_ENTRIES_FOR_MODEL",
@@ -116638,19 +116639,19 @@
         "hash": "0x8822848B713C385E",
         "params": [
           {
-            "name": "ped0",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "slot",
+            "type": "Hash"
           }
         ],
-        "returns": "int",
-        "confidence": "vise:proposed",
+        "returns": "Hash",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -119817,21 +119818,26 @@
         "hash": "0xEF6490AA6C162BBA",
         "params": [
           {
-            "name": "ped0",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "category",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print whether the player wears a piece of a category (not yet confirmed in the game)",
+            "lua": "-- Categories are hashes of words such as 'hair', 'beard' or 'tattooface'. Read from the game's\n-- code; not yet confirmed in the game.\nCommand.Register('wearing', function(player, args)\n    if not player or not args[1] then return end\n    local category = tonumber(args[1]) or args[1]\n    print(player.Native.Await.Ped._IS_PED_WEARING_ITEM_IN_CATEGORY(player, category))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_IS_PED_WEARING_ITEM_WITH_TAG",
@@ -121459,21 +121465,26 @@
         "hash": "0xD91AA37E72B91618",
         "params": [
           {
-            "name": "ped0",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Take one piece off the player in their own game only (not yet confirmed in the game)",
+            "lua": "-- Changes this player's game only: everyone else keeps seeing the skin the server keeps, and\n-- the piece comes back with the next skin. To take a piece off for good, call SetSkin without it.\nCommand.Register('unkit', function(player, args)\n    if not player or not args[1] then return end\n    local piece = tonumber(args[1]) or args[1]\n    player.Native.Ped._REMOVE_OUTFIT_KIT_FROM_PED(player, piece)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_REMOVE_PED_ACTIVE_ITEM",
@@ -138730,7 +138741,7 @@
         "hash": "0xAAB1DA038E5C18C0",
         "params": [
           {
-            "name": "ped0",
+            "name": "ped",
             "type": "Ped"
           },
           {
@@ -138742,18 +138753,18 @@
             "type": "int"
           },
           {
-            "name": "any3",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i4",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -138774,18 +138785,18 @@
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i3",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -138866,22 +138877,22 @@
         "hash": "0x9E4F889A82485E21",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "outfit",
+            "type": "Hash"
           },
           {
-            "name": "any1",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i2",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -170873,17 +170884,22 @@
         "hash": "0xA1EA197B49682366",
         "params": [
           {
-            "name": "b0",
+            "name": "value",
             "type": "BOOL"
           }
         ],
         "returns": "void",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Switch the radar's override on and off (which value hides it is not yet confirmed)",
+            "lua": "-- `/radar on` or `/radar off`. The game's code stores the value as one switch; whether true\n-- shows or hides the radar, and whether it holds, is not yet confirmed in the game.\nCommand.Register('radar', function(player, args)\n    if not player then return end\n    player.Native.Task._SET_SHOW_MINIMAP_OVERRIDE(args[1] == 'on')\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_SET_TEMP_VEHICLE_MISSION_TASK_PARAMS",
