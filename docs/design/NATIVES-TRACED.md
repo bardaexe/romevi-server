@@ -624,3 +624,26 @@ points into memory in use, so that a script cannot hand the game an address. A h
 
 Many outfit, kit and collectable natives still have placeholder `int` parameters that may take
 hashes; each needs its handler read.
+
+### Batch 4: the likely groups
+
+The rows whose names are likely but not confirmed (`vise:named`, `inferred-*`,
+`cross-title-identity`, `guide-order-conflict`): 604 natives. 579 agree cell for cell with their
+handler after the rules above. Their parameters are fixed the same way, but a row keeps its
+group unless its name already carries the `_` of a proposed name (then it is `traced`): reading
+a handler proves the arguments, not the name. Natives that read none of their arguments:
+`SET_ENTITY_CAN_ONLY_BE_DAMAGED_BY_SCRIPT_PARTICIPANTS`, `SET_ENTITY_RECORDS_COLLISIONS`,
+`DISABLE_VEHICLE_DISTANTLIGHTS`, `NETWORK_BAIL`, `NETWORK_SET_VEHICLE_DRIVEN_LOCATION`,
+`REMOVE_OBJECT_HIGH_DETAIL_MODEL`, `SET_COVER_TASK_TARGET`, `DETACH_VEHICLE_FROM_ANY_TOW_TRUCK`.
+
+### Out-pointers sized by what the game writes
+
+A typed pointer (`int*`, `float*`, `Hash*`, `Vector3*`) makes a script give one cell or one
+vector. The sweep now records each access's offset: eight pointers the game reads or writes
+past that size are `Any*` (the script gives `Native.Out(cells)` for the size):
+`_ITEMDATABASE_FILLOUT_AWARD_ITEM_INFO`'s and `_ITEMDATABASE_GET_HAS_SLOT_INFO`'s third (12 bytes
+written), `_NETWORK_SPAWN_SEARCH_GET_RESULT`'s third (28 bytes written: give 4 cells), and
+inputs read past 4 bytes: `DATABINDING_ADD_DATA_BOOL_FROM_PATH`'s first (to +44),
+`INVENTORY_IS_INVENTORY_ITEM_EQUIPPED`'s second, `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA`'s
+second and `GET_PED_WEAPONTYPE_IN_SLOT`'s second (16 bytes each), and
+`_FILL_OUTFIT_COLLECTION_ASYNC`'s three filters (read at +8).

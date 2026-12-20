@@ -29498,7 +29498,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 1213,
+    "fully_documented": 1216,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -32349,7 +32349,7 @@
             "type": "int"
           },
           {
-            "name": "ref2",
+            "name": "unused3",
             "type": "Any*"
           },
           {
@@ -44106,7 +44106,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i1",
@@ -49429,15 +49429,15 @@
         "hash": "0xA209FC5638E6AE66",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           },
           {
-            "name": "b2",
+            "name": "unused2",
             "type": "BOOL"
           }
         ],
@@ -50425,7 +50425,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "cross-title-identity",
+        "confidence": "traced",
         "aliases": [
           "_DELETE_ENTITY_DEFERRED"
         ],
@@ -57962,7 +57962,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b16",
+            "name": "unused19",
             "type": "BOOL"
           }
         ],
@@ -58304,8 +58304,8 @@
         "hash": "0x2E0E737BE23808C2",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           }
         ],
         "returns": "void",
@@ -58370,8 +58370,8 @@
             "type": "Vehicle"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused2",
+            "type": "int"
           }
         ],
         "returns": "int",
@@ -69494,7 +69494,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "b2",
@@ -70436,7 +70436,7 @@
           },
           {
             "name": "p4",
-            "type": "int*"
+            "type": "Any*"
           }
         ],
         "returns": "Any",
@@ -72553,7 +72553,7 @@
           },
           {
             "name": "outData",
-            "type": "Hash*"
+            "type": "Any*"
           },
           {
             "name": "i3",
@@ -73343,7 +73343,7 @@
           },
           {
             "name": "outSlotId",
-            "type": "Hash*"
+            "type": "Any*"
           },
           {
             "name": "i3",
@@ -82676,15 +82676,15 @@
           },
           {
             "name": "any1",
-            "type": "int*"
+            "type": "Any*"
           },
           {
             "name": "any2",
-            "type": "int*"
+            "type": "Any*"
           },
           {
             "name": "any3",
-            "type": "int*"
+            "type": "Any*"
           },
           {
             "name": "b4",
@@ -95976,8 +95976,8 @@
         "hash": "0x12B59CE98E74147F",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           }
         ],
         "returns": "void",
@@ -96552,7 +96552,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -96596,7 +96596,7 @@
         "hash": "0x07B414C1EA578383",
         "params": [
           {
-            "name": "b0",
+            "name": "unused0",
             "type": "BOOL"
           }
         ],
@@ -97213,12 +97213,12 @@
         "hash": "0xFABC43C22287F902",
         "params": [],
         "returns": "int",
-        "confidence": "cross-title-identity",
+        "confidence": "traced",
         "aliases": [
           "_NETWORK_GET_FRIEND_COUNT"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/NETWORK.md",
         "examples": []
       },
@@ -97874,7 +97874,7 @@
           },
           {
             "name": "outVec2",
-            "type": "Vector3*"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -98857,8 +98857,8 @@
         "hash": "0x9C50EA5369F459D8",
         "params": [
           {
-            "name": "object",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           }
         ],
         "returns": "void",
@@ -112218,7 +112218,7 @@
             "type": "Ped"
           },
           {
-            "name": "f1",
+            "name": "unused2",
             "type": "float"
           }
         ],
@@ -147157,10 +147157,10 @@
         "hash": "0x05E7E4A941827EB3",
         "params": [],
         "returns": "void",
-        "confidence": "cross-title-identity",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -148019,12 +148019,12 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "cross-title-identity",
+        "confidence": "traced",
         "aliases": [
           "_IS_AUDIO_MIX_SCENE_ACTIVE"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -160029,36 +160029,36 @@
         "hash": "0x32EE013EC1515AEE",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "unused2",
+            "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "unused4",
+            "type": "int"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "unused5",
+            "type": "int"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "unused6",
+            "type": "int"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "unused7",
+            "type": "int"
           }
         ],
         "returns": "void",
@@ -160991,7 +160991,7 @@
             "type": "Entity"
           },
           {
-            "name": "f1",
+            "name": "unused2",
             "type": "float"
           }
         ],
@@ -161581,11 +161581,11 @@
             "type": "Ped"
           },
           {
-            "name": "b2",
+            "name": "unused4",
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "unused5",
             "type": "BOOL"
           },
           {
@@ -161598,7 +161598,7 @@
           },
           {
             "name": "any6",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "f7",
@@ -162400,7 +162400,7 @@
             "type": "float"
           },
           {
-            "name": "str12",
+            "name": "unused15",
             "type": "const char*"
           }
         ],
@@ -163587,7 +163587,7 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "unused2",
             "type": "BOOL"
           }
         ],
@@ -164962,7 +164962,7 @@
             "type": "Entity"
           },
           {
-            "name": "ref15",
+            "name": "unused18",
             "type": "Any*"
           },
           {
@@ -173364,7 +173364,7 @@
             "type": "Entity"
           },
           {
-            "name": "ref14",
+            "name": "unused16",
             "type": "Any*"
           },
           {
@@ -173393,7 +173393,7 @@
           }
         ],
         "returns": "void",
-        "confidence": "cross-title-identity",
+        "confidence": "traced",
         "aliases": [
           "_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_NO_DRIVER"
         ],
@@ -176022,7 +176022,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "p1",
+            "name": "unused2",
             "type": "BOOL"
           }
         ],
@@ -176116,11 +176116,11 @@
             "type": "Entity"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "unused4",
+            "type": "int"
           },
           {
-            "name": "vec3",
+            "name": "unused5",
             "type": "Vector3"
           }
         ],
@@ -176176,11 +176176,11 @@
             "type": "Entity"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "unused4",
+            "type": "int"
           },
           {
-            "name": "vec3",
+            "name": "unused5",
             "type": "Vector3"
           }
         ],
@@ -176382,7 +176382,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "b1",
+            "name": "unused2",
             "type": "BOOL"
           }
         ],
@@ -176506,12 +176506,12 @@
         "hash": "0x2A6CF278FD7300BD",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "unused0",
+            "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused1",
+            "type": "int"
           }
         ],
         "returns": "int",
@@ -182907,12 +182907,12 @@
             "type": "Vehicle"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "unused2",
+            "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "unused3",
+            "type": "int"
           }
         ],
         "returns": "void",
@@ -194074,7 +194074,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -195517,7 +195517,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
