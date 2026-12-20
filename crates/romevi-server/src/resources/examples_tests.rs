@@ -69,6 +69,7 @@ fn every_example_resource_starts_without_an_error() {
             "nui-demo",
             "phone-demo",
             "valet",
+            "wardrobe",
             "world-clock"
         ],
         "a new example is started by this test too"
