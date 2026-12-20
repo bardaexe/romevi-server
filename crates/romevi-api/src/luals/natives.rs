@@ -162,3 +162,18 @@ pub(super) fn native_params(native: &Native) -> Vec<(String, &'static str, Strin
     }
     list
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_script_string_parameter_takes_a_lua_string() {
+        let param = |kind: &str| crate::model::NativeParam {
+            name: "text".into(),
+            kind: kind.into(),
+        };
+        assert_eq!(new_param_type(&param("ScriptString")), "string");
+        assert_eq!(new_param_type(&param("Any*")), "romevi.native.Out");
+    }
+}
