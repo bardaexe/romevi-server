@@ -12,6 +12,8 @@ mod catalog;
 #[cfg(test)]
 mod character_tests;
 mod exchange;
+#[cfg(test)]
+mod exchange_tests;
 mod gameui;
 /// The asset tools of the program (`asset check`, `asset survey`).
 pub use assets::tools as asset_tools;

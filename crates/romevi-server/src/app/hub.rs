@@ -73,7 +73,8 @@ pub(crate) struct Hub {
     /// The world and its seats, under the server's one lock ([`Hub::world`]). While it is held
     /// a thread may take a seat's viewer lock, the links', the launchers' or the removals' lock,
     /// and read the convars or the permissions; never the other way round. The push streams'
-    /// lock (`streams`) is never taken under it.
+    /// lock (`streams`) is never taken under it, and no script or resource step runs under it
+    /// (scripts take it themselves).
     pub(crate) lobby: Mutex<Lobby>,
     /// The world's `changes`, read without its lock: whether the players and seats the script
     /// host read may have changed since.
@@ -132,6 +133,55 @@ thread_local! {
     /// How many times this thread took the world's lock through [`Hub::world`]: the tests count
     /// what one sync costs with it.
     static WORLD_LOCKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Whether this thread holds the world's lock through [`Hub::world`] now.
+    static WORLD_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The world's lock held by this thread, in the tests: taking it again on the same thread (which
+/// outside the tests waits forever, and every other thread with it) fails the test at once.
+#[cfg(test)]
+struct WorldHeld;
+
+#[cfg(test)]
+impl WorldHeld {
+    fn enter() -> Self {
+        let again = WORLD_HELD.with(|held| held.replace(true));
+        assert!(
+            !again,
+            "the world's lock was taken again on the thread that holds it: a deadlock"
+        );
+        Self
+    }
+}
+
+#[cfg(test)]
+impl Drop for WorldHeld {
+    fn drop(&mut self) {
+        WORLD_HELD.with(|held| held.set(false));
+    }
+}
+
+/// The world's lock, held ([`Hub::lock_world`]).
+pub(crate) struct WorldLock<'hub> {
+    /// The world, locked; dropped before `_held`.
+    lobby: std::sync::MutexGuard<'hub, Lobby>,
+    /// This thread holds the world's lock, in the tests.
+    #[cfg(test)]
+    _held: WorldHeld,
+}
+
+impl std::ops::Deref for WorldLock<'_> {
+    type Target = Lobby;
+
+    fn deref(&self) -> &Lobby {
+        &self.lobby
+    }
+}
+
+impl std::ops::DerefMut for WorldLock<'_> {
+    fn deref_mut(&mut self) -> &mut Lobby {
+        &mut self.lobby
+    }
 }
 
 /// How many times this thread took the world's lock through [`Hub::world`] so far.
@@ -145,8 +195,19 @@ impl Hub {
     pub(crate) fn world<T>(&self, rule: impl FnOnce(&mut Lobby) -> T) -> T {
         #[cfg(test)]
         WORLD_LOCKS.with(|count| count.set(count.get() + 1));
-        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        rule(&mut lobby)
+        rule(&mut self.lock_world())
+    }
+
+    /// The world's lock, held until the guard is dropped: for a step that does more than one
+    /// rule's work under it. Nothing that may take it again runs while it is held.
+    pub(crate) fn lock_world(&self) -> WorldLock<'_> {
+        #[cfg(test)]
+        let held = WorldHeld::enter();
+        WorldLock {
+            lobby: self.lobby.lock().unwrap_or_else(|e| e.into_inner()),
+            #[cfg(test)]
+            _held: held,
+        }
     }
 
     /// The moment a rule runs at: now, the server's clock and whether players must be spawned.
@@ -184,10 +245,7 @@ impl Hub {
     /// launcher shows prompts, go with it to the portal (profiles.rs).
     pub(crate) fn profile_call(&self, player: u64, id: u64, fields: Vec<String>) {
         let (account, lease) = self
-            .lobby
-            .lock()
-            .ok()
-            .and_then(|lobby| {
+            .world(|lobby| {
                 let seat = lobby.seats.get(&PlayerId::new(player))?;
                 Some((seat.account.clone(), seat.link.launcher.clone()))
             })

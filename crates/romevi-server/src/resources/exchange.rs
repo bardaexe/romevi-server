@@ -71,13 +71,19 @@ impl Seen {
 
 /// Carry out what the resources asked of the world, hand the push streams what the resources
 /// sent, and log what failed in the scripts.
+///
+/// The host's step runs before the world's lock is taken, never under it: it runs scripts' hooks
+/// and carries out their calls, which take the world's lock themselves (a profile call, a
+/// vehicle's health); under the lock that is the thread waiting on itself, and every other
+/// thread after it.
 pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     use host::WorldAction;
     let (mut moderation, mut confirmed) = (Vec::new(), Vec::new());
     let (timing, mut decisions) = (server.blast_timing(), Decisions::default());
+    let actions = host.outgoing();
     {
-        let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        for action in host.outgoing() {
+        let mut lobby = server.lock_world();
+        for action in actions {
             match action {
                 WorldAction::Moderate(command) => moderation.push(command),
                 WorldAction::Enter {
