@@ -52,6 +52,12 @@ while they run, even when they are not in the public list and no port is open. J
 any server. These entries come from the servers themselves, so your game still checks each
 server's key when it joins: a server that names a page on the portal must match it.
 
+A virtual network counts too: when you and the server's PC are in the same Radmin VPN, Hamachi
+or ZeroTier network, the server shows under **On this network** while you are connected to it,
+and you join it there. If it does not show, the server's owner checks their firewall and
+settings ([Virtual networks](../owners/server-cfg.md#reach)). Networks that carry no broadcasts,
+such as Tailscale, do not show servers in the list.
+
 ## Links from the web
 
 A server's page on the portal can open the launcher. The launcher asks first: "Join *name*?",

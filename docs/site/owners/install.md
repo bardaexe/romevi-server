@@ -122,7 +122,8 @@ The port is yours to choose.
 ([Reach](server-cfg.md#reach) has the details):
 
 - Players on your own PC or home network always find the server in their launcher, under
-  **On this network**.
+  **On this network**. So do friends in the same virtual network as your PC (Radmin VPN,
+  Hamachi, ZeroTier).
 - `set sv_upnp on` asks your router to forward the port by itself (UPnP), if the router allows it.
 - Even with no port forwarded, most home routers let players in from the server list: the
   portal introduces their game and your server, and your server sends first (hole punching).

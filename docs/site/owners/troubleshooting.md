@@ -192,6 +192,12 @@ how the server is reached ([Reach](server-cfg.md#reach)):
 - Players on the home network do not see the server under **On this network**: the system
   firewall on the server's PC must let UDP 46070 in (46070 to 46077 when several servers run on
   it), and both PCs must be on the same network (not a guest Wi-Fi that keeps devices apart).
+- Friends on a virtual network (Radmin VPN, Hamachi, ZeroTier) do not see the server under
+  **On this network**: the server must listen on every address (`endpoint_add_udp
+  "0.0.0.0:46060"`), and the firewall must let UDP 46060 and 46070 to 46077 in on the virtual
+  network's adapter, which Windows often counts as a public network. Both PCs must be connected
+  to the virtual network, and a network that carries no broadcasts (Tailscale) does not show the
+  server in the list ([Virtual networks](server-cfg.md#reach)).
 
 **Players are refused when they join.** What the player sees tells you why:
 
