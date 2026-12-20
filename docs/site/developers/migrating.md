@@ -44,8 +44,7 @@ now blends over 125 milliseconds, as the game's own scripts do.
 ## What protocol 20 adds
 
 Players' own characters. Five methods of [`Player`](ref:class/Player) make a player a person of
-their own and hold their spawn for a screen; the server carries a character screen of its own,
-on by default. See [Characters](characters.md).
+their own and hold their spawn for a screen. See [Characters and clothing](characters.md).
 
 It also adds the game systems: the phone, the wheels, the police and the rest, switches in
 `server.cfg` that a resource may change for one player
@@ -62,8 +61,7 @@ and adds the [`Voice`](voice.md) group: as many named ranges as you like, and ch
 | Where | What is new | What you do |
 | --- | --- | --- |
 | [`Player`](ref:class/Player) | [`SetSkin`](ref:method/Player:SetSkin), [`GetSkin`](ref:method/Player:GetSkin), [`ClearSkin`](ref:method/Player:ClearSkin), [`PreviewSkin`](ref:method/Player:PreviewSkin), [`SetSpawnHold`](ref:method/Player:SetSpawnHold) | Nothing, unless you make looks |
-| Spawning | A new player's spawn waits while the built-in character screen is shown; a returning player's, while their skin is made (up to 20 seconds) | Nothing: `player:Spawn` goes out when they are ready |
-| Resources | The server starts its own resource, `character`, first, unless `set character_creator off` | A resource of yours named `character` runs in its place: rename it, or keep it on purpose |
+| Spawning | A returning player's spawn waits while their skin is made (up to 20 seconds) | Nothing: `player:Spawn` goes out when they are ready |
 | Console | [`skin_clear`](ref:command/skin_clear) | Nothing |
 | Reasons | [`'timeout'`](ref:reason/timeout): a player's game did not answer in time | Handle it where you handle `'gone'` |
 | [`Voice`](voice.md) | Ranges, channels, talking, radio and listening | Nothing, unless you use voice |
@@ -95,6 +93,24 @@ that tools read.
 `server.cfg` and the console share one list of commands now, so a command has the same name in
 both. [`server.cfg`](../owners/server-cfg.md) files load as before, and lines that are gone keep
 their notes.
+
+## The built-in character screen is gone
+
+The server no longer carries a character screen of its own (the resource `character`, started
+first of all). Nothing a resource calls changed.
+
+- **What went:** the `character` resource inside the server, the `set character_creator`
+  setting (a line that still sets it is skipped with a note in the log) and the
+  `romevi-server export-resource` command.
+- **What stays:** every skin method ([`SetSkin`](ref:method/Player:SetSkin),
+  [`GetSkin`](ref:method/Player:GetSkin), [`ClearSkin`](ref:method/Player:ClearSkin),
+  [`PreviewSkin`](ref:method/Player:PreviewSkin), [`SetSpawnHold`](ref:method/Player:SetSpawnHold)),
+  the skins kept for players' accounts, which are made again before each spawn, and the
+  console's [`skin_clear`](ref:command/skin_clear).
+- **What to do:** a game mode that relied on the screen gives new players their skins itself,
+  from a resource that calls `SetSkin` (see [Characters and clothing](characters.md)). A copy of
+  the screen written out with `export-resource` is an ordinary resource now: `ensure character`
+  starts it. A resource of yours named `character` no longer stands in for anything.
 
 ## Safe zones are gone
 

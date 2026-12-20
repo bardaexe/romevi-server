@@ -152,9 +152,9 @@ them crouch; other players act out what they do (their shots, punches, jumps, cl
 falls), and a hit looks like a hit.
 
 It also adds players' own characters: the server can make a player a person of their own (a
-face, a body, clothes), and a **character screen** is built in, where a new player chooses
-theirs before the first spawn. It is on unless you set `set character_creator off`; see
-[Players' characters](characters.md).
+face, a body, clothes) and keeps it for their account; see [Players' skins](characters.md). (A
+character screen that came built in with this version was removed later: a `set
+character_creator` line is now skipped with a note.)
 
 Other players' cars, aircraft and boats follow their drivers more smoothly: they are pushed
 along by the driver's speed and left to their own wheels and suspension instead of being put

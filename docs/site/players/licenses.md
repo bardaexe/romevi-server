@@ -22,7 +22,6 @@ free software stay free software under the GNU General Public License (GPL), ver
 | The key-prompt code of the framework, the game's own UI it shows for server resources, its code for other players' bodies, and its voice's speech chain (noise suppression, levelling, the open microphone) | GPL: they come from VODKA, larp and Darner, and from SixM and FasterMP |
 | The framework's code for cars' controls | GPL: it comes from FasterMP and GotTwoApples |
 | The framework's code that dresses players' characters | GPL: it comes from SixM, and from ExtendedShops for styles of the other body and of the city's people |
-| The character screen built into the server | GNU Lesser General Public License (LGPL), version 3 or later: it is XEL's character creator, by Xeltax. Its list of every style of the game is GPL: it comes from ExtendedShops, by iMex6K |
 | The script examples, the scripting API definitions, the editor extension, and the code examples in these docs | MIT License |
 | The native reference data and the native pages | Creative Commons Attribution 4.0 (CC BY 4.0) |
 | The portal, romevi.net, these docs and the community bot | The ROME VI Source-Available License |
@@ -58,7 +57,7 @@ official builds only.
 ## Credits
 
 ROME VI is built on the work of many people: VODKA, larp, Darner, SixM, FasterMP and GotTwoApples for the framework's
-game code, XEL and ExtendedShops for the character screen, VILauncher, Mandyhub, XSEmu and Ignition for the launcher, AutumnSoftwares for the
+game code, ExtendedShops for every style on every body, VILauncher, Mandyhub, XSEmu and Ignition for the launcher, AutumnSoftwares for the
 first version of the server, the ScriptHook VI NativeDB for the native data, and more.
 [Credits](credits.md) names them all, with what ROME VI uses of theirs and its license.
 

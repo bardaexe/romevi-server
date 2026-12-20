@@ -207,6 +207,23 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `GetHashKey(name)`, `` `name` `` | `Hash.Of(name)`: 32-bit, for weapons, relationship groups, controls, weather |
 | `GetHashKey(model)` | the model's name, or `Hash.Model(name)`: a 64-bit key |
 
+**Appearance** (GTA VI dresses a person as a model wearing pieces of its wardrobe, 32-bit
+hashes; no drawables, textures, props, head blends, overlays or colour indexes)
+
+| FiveM | ROME VI |
+| --- | --- |
+| `SetPedComponentVariation`, `SetPedPropIndex`, `ClearPedProp`, their getters and counts | `player:SetSkin({ model = ..., pieces = { ... } })`: clothes, hats, glasses, watches are pieces (`get_catalog` peds' wardrobes, `clothing`) |
+| `SetPedHeadBlendData`, `SetPedFaceFeature` | none: a face is a head piece with its eyes, teeth and eye caps, and a skin piece |
+| `SetPedHeadOverlay`, `SetPedHairColor`, `SetPedEyeColor`, their colours and counts | a piece of each category (beard, eyebrows, make-up) and a colour piece beside it (`haircolor`, `beardcolor`, `browscolor`); another eyes piece; `get_catalog` kind `styles` |
+| `AddPedDecorationFromHashes`, `ClearPedDecorations` | a tattoo piece in the skin's `pieces` (its category is its body zone); off: a skin without it |
+| `SetPlayerModel` | `player:SetSkin({ model = name })` |
+| a clothing shop's try-on | `player:PreviewSkin(skin, position, heading)` |
+| reading what a ped wears | `player:GetSkin()`; in a game `_IS_PED_WEARING_ITEM_IN_CATEGORY`, `_GET_KIT_CATEGORY` |
+| `DisplayRadar` | `_SET_SHOW_MINIMAP_OVERRIDE` in an in-game function (which value hides it is unconfirmed) |
+
+A native that changes clothes changes one game only; the skin is what everyone sees and what
+the server keeps. Keep the resource's menus and saved looks; turn each look into a skin.
+
 **Natives**
 
 | FiveM | ROME VI |

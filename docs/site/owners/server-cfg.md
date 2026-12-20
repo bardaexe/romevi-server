@@ -148,7 +148,6 @@ Your server learns a player's address only when that player joins it.
 | --- | --- | --- |
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | live |
-| [`set character_creator on\|off`](ref:setting/character_creator) | The built-in character screen, where a new player chooses a face, a body and clothes before their first spawn. On when not set: see [Players' characters](characters.md) | restart |
 
 ```cfg
 sv_maxclients 32

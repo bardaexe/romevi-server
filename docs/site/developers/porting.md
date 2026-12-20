@@ -269,6 +269,33 @@ has every argument and result.
 | `GetRelationshipBetweenGroups`, `ClearRelationshipBetweenGroups` | [`group:GetFeeling(other)`](ref:method/RelationshipGroup:GetFeeling), [`group:ClearFeeling(other)`](ref:method/RelationshipGroup:ClearFeeling) | |
 | `SetPedRelationshipGroupHash`, `GetPedRelationshipGroupHash` | [`ped:SetGroup(group)`](ref:method/Ped:SetGroup), [`ped:GetGroup()`](ref:method/Ped:GetGroup) | |
 
+### Appearance: clothes, faces, hair, make-up and tattoos
+
+GTA VI dresses a person differently from GTA V. A person is a model wearing **pieces** of its own
+wardrobe, each a 32-bit hash: the head, eyes, hair, a shirt, a hat, a tattoo. There are no
+drawable or texture numbers, no props apart from clothes, no head blend or face sliders and no
+colour indexes: another colour is another piece. A player's look is their skin: the server keeps
+it for their account and every game shows it. See [Characters and clothing](characters.md).
+
+| FiveM (GTA V) | ROME VI | Note |
+| --- | --- | --- |
+| `SetPedComponentVariation`, `GetPedDrawableVariation`, `GetPedTextureVariation`, `GetNumberOfPedDrawableVariations`, `GetNumberOfPedTextureVariations`, `SetPedDefaultComponentVariation`, `SetPedRandomComponentVariation` | [`player:SetSkin({ model, pieces })`](ref:method/Player:SetSkin) | Clothes are pieces of the model's wardrobe, listed by category in the catalog's [peds](/catalog/peds) and [clothing](/catalog/clothing). Back to the model as the game makes it: a skin with no pieces; to the game's own character: [`player:ClearSkin()`](ref:method/Player:ClearSkin). |
+| `SetPedPropIndex`, `ClearPedProp`, `ClearAllPedProps`, `GetPedPropIndex`, `GetPedPropTextureIndex`, `GetNumberOfPedPropDrawableVariations` | the same: hats, glasses, watches and jewellery are pieces | [`KNOCK_OFF_PED_PROP`](ref:native/KNOCK_OFF_PED_PROP) exists. |
+| `SetPedHeadBlendData`, `SetPedFaceFeature`, `GetPedHeadBlendData` | none | A face is a head piece with its eyes, teeth and eye caps, and a skin piece. No blends, no sliders. |
+| `SetPedHeadOverlay`, `SetPedHeadOverlayColor`, `GetPedHeadOverlayValue`, `GetNumHeadOverlayValues` | a piece of each category: beard, moustache, eyebrows, lipstick, eyeliner, eyeshadow, blush | Listed in the catalog's [hair, make-up and tattoos](/catalog/styles). |
+| `SetPedHairColor` (colour and highlight), `GetNumHairColors`, `GetPedHairRgbColor`, `GetNumMakeupColors`, `GetPedMakeupRgbColor` | a colour piece beside the hair, beard or eyebrows (`haircolor`, `beardcolor`, `browscolor`) | No RGB values and no colour indexes. |
+| `SetPedEyeColor`, `GetPedEyeColor` | another eyes piece | |
+| `AddPedDecorationFromHashes` (tattoos, hair fades) | a tattoo piece in the skin's `pieces` | A tattoo's category is its body zone; there are no collections. Taking one off is a skin without it. |
+| `ClearPedDecorations` | a skin without the tattoos | [`CLEAR_PED_DECORATIONS`](ref:native/CLEAR_PED_DECORATIONS) exists; what it clears in GTA VI is not known. |
+| `SetPlayerModel` | [`player:SetSkin({ model = name })`](ref:method/Player:SetSkin) | Kept and shown to everyone. |
+| Reading what a ped wears | [`_IS_PED_WEARING_ITEM_IN_CATEGORY`](ref:native/_IS_PED_WEARING_ITEM_IN_CATEGORY), [`_GET_KIT_CATEGORY`](ref:native/_GET_KIT_CATEGORY), [`_GET_ITEMSLOT_KIT_FOR_PED`](ref:native/_GET_ITEMSLOT_KIT_FOR_PED), or [`player:GetSkin()`](ref:method/Player:GetSkin) | The skin is what the server knows. |
+| A clothing shop's try-on | [`player:PreviewSkin(skin, position, heading)`](ref:method/Player:PreviewSkin) | A person only that player sees, not saved. |
+| `DisplayRadar` | [`_SET_SHOW_MINIMAP_OVERRIDE`](ref:native/_SET_SHOW_MINIMAP_OVERRIDE) in an in-game function | Which value hides the radar is not yet confirmed in the game. |
+
+A native that changes clothes in one game changes that game only: the other players keep seeing
+the skin the server keeps. Port an appearance resource by keeping its menus and its saved looks,
+and turning each saved look into a skin: a model and a list of pieces.
+
 ### Objects, pickups and doors
 
 | FiveM | ROME VI | Note |

@@ -112,10 +112,8 @@ ensure chat
 ensure nui-demo
 ```
 
-`server.cfg` is the only start list, with one exception: the server's own character screen,
-`character`, starts first of all unless `set character_creator off` (see
-[Players' characters](characters.md)). Besides it, a server with no `ensure` lines starts with
-no resources. A server runs at most 64 resources, the character screen counted.
+`server.cfg` is the only start list: a server with no `ensure` lines starts with no resources. A
+server runs at most 64 resources.
 
 ## The resource commands
 

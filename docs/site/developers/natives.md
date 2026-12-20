@@ -200,6 +200,10 @@ What the server already tracks needs no native either: who is online
 ([`Player.All()`](ref:function/Player.All)), where players are
 ([`player:GetPosition()`](ref:method/Player:GetPosition)), a shared vehicle's state.
 
+A player's appearance (their model, clothes, hair, make-up and tattoos) is their skin: GTA VI
+has no natives that dress a ped by numbers, and the ones it has read a person or take one piece
+off in one game. See [Natives for appearance](characters.md#natives-for-appearance).
+
 ## It is not instant
 
 From the server, a call travels to the player's game, runs on its next frame, and the answer
