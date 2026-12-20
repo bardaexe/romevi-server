@@ -1,4 +1,4 @@
-# Natives traced: peds, objects and doors
+# Natives traced: peds, objects, doors and appearance
 
 The natives the shared world's peds, objects and doors use, traced in the game executable:
 each handler's address, what it calls, and how it reads its argument cells. The table
@@ -340,6 +340,64 @@ Traced for the blip names and colours, the screen fades and passing through othe
   scripts pass their program's name hash as the owner, 0 or 500 ms to fade out, 0 to 6000 ms to
   fade back, 0 and `false` for `i2` to `i6`, and 21 as the kind in every call.
 
+## Appearance
+
+Traced for wardrobe pieces, tattoos and the radar (2026-12-20). The rows are `traced` in the
+table; their parameters are in `tools/natives/generate.py`'s corrections. None of it has run in
+the game yet.
+
+A ped in this game is a model wearing items (a 32-bit key, the hash of the item's lowercase
+name) and kits (a kit groups items; for a style the kit's hash is the item key). Every part of a
+person is an item of a category (a 32-bit hash, for most the hash of a word): head, eyes, teeth,
+eye caps, upper and lower body, skin, hair, hair colour, beard, moustache, eyebrows and their
+colours, make-up, piercings, nails, grills, tattoos (one category a body zone) and the clothes.
+There are no drawable or texture numbers, no head blend, face feature, overlay, hair colour or
+eye colour native: no such name is in the table's 6,829 natives. ROME VI dresses a ped with the
+game's own functions inside the framework (`romevi-game/src/outfit/`), behind `SetSkin` and
+`PreviewSkin`.
+
+| Native | Handler | What it does | Signature now |
+|---|---|---|---|
+| `_GET_KIT_CATEGORY` `0xDD880D8F2B9452E2` | `+0x3E862D0` -> `+0x3EB11F0` | cell 0 a dword; looked up in kit store 0 (`+0x65FB0(0, kit)`); the record's `+0x18`, or 0 when the kit is not in the store | `Hash (Hash kit)` |
+| `_DOES_KIT_EXIST` `0xE1E167B6AC1CD34E` | `+0x3E83CF0` -> `+0x1A67880` | cell 0 read as a byte, cell 1 a dword | `BOOL (int store, Hash kit)` |
+| `_REMOVE_OUTFIT_KIT_FROM_PED` `0xD91AA37E72B91618` | `+0x3E8F1D0` -> `+0x3E99E20` | the ped (`+0x526E340`), its model's kit store (`+0x2799490` on `[[ped+0x20]+0x60]`), the kit found there (`+0x65FB0`) and taken off by the ped's id at `+0x9C` (`+0x19E50C0(id, kit, 0)`); a kit not in that store goes through `+0x3E479A0` and `+0x27AB790(id, kit)` | `void (Ped ped, Hash kit)` |
+| `_GET_ITEMSLOT_KIT_FOR_PED` `0x8822848B713C385E` | `+0x3E86040` -> `+0x3EB12B0` | the ped's component (`+0x50A16E0` on the id at `+0x9C`), the slot looked up (`+0x3997F50`); the record's `+8`, or 0 | `Hash (Ped ped, Hash slot)` |
+| `_IS_PED_WEARING_ITEM_IN_CATEGORY` `0xEF6490AA6C162BBA` | `+0x3E8C160` -> `+0x3EA02F0` -> `+0x225380` | false for category 0 or no ped; an earlier read found 99 category hashes accepted | `BOOL (Ped ped, Hash category)` |
+| `_IS_PED_WEARING_ITEM_WITH_TAG` `0x71047516D733B7C2` | `+0x3E8C1C0` -> `+0x3EA0270` -> `+0x27AA550` | false when either dword is 0 | unchanged: `BOOL (Ped, int, int)` |
+| `_ADD_INVENTORY_ITEM_TO_PED` `0xCB938A84ADA7AA53` | `+0x3E829C0` -> `+0x3EB9110` | the ped, a dword refused at `0xFFFF` as a collection is, then a wait (below) | `Any (Ped, int collection, Any wait, int waitSlot)`; **refused** |
+| `_FETCH_OUTFIT_COLLECTION_KITS_ASYNC` `0x7CB2C44217AD78A0` | `+0x3E840E0` -> `+0x3EB5E50` | the collection's load: refuses collection `0xFFFF`, registers the wait, calls the game's collection load `+0x27993D0` with owner 6 and its callbacks | `Any (int collection, Any wait, int waitSlot)`; **refused** |
+| `_FILL_OUTFIT_COLLECTION_ASYNC` `0x28C06A9D385C0DAE` | `+0x3E84140` -> `+0x3EB50E0` | cells 5 and 6 are the wait | **refused** |
+| `_REQUEST_OUTFIT_NAMED` `0x9E4F889A82485E21` | `+0x3E8F720` -> `+0x3E97600` | cell 0 an outfit looked up by `+0x14739B0`; cells 1 and 2 the wait (`+0x5DC2E70`) | **refused** |
+| `_REQUEST_OUTFIT_FOR_PED_FROM_KIT` `0xAAB1DA038E5C18C0` | `+0x3E8F570` -> `+0x3E98F10` | the ped, two dwords, cells 4 and 5 the wait | **refused** |
+| `_REQUEST_OUTFIT_FROM_MODEL` `0xF5232E6708E87849` | `+0x3E8F5E0` -> `+0x3E98E80` -> `+0x3E987A0` | cell 0 a whole cell, a dword, cells 2 and 3 the wait | **refused** |
+| `_SET_SHOW_MINIMAP_OVERRIDE` `0xA1EA197B49682366` | `+0x44C3CF0` -> `+0x44ED850` | one BOOL (`setne`), stored as a byte at `+0x488` of what `+0x178A960` returns | `void (BOOL value)` |
+| `CLEAR_PED_DECORATIONS` `0x2B125D88CA7D6825` | `+0x4BC7D90` -> `+0x586CE10` -> `+0x586CE30` | takes the ped, reads its id at `+0x9C`, reaches a component at `+0x9C0`; what it clears in this game is not known | unchanged |
+
+Handlers read only for their cells, not corrected: `_REQUEST_OUTFIT_COLLECTION` (no cell; `+0x1AD8D40`
+gives the collection), `_COPY_PED_OUTFIT_TO_COLLECTION`, `_COPY_PED_BASE_OUTFIT_TO_COLLECTION` and
+`_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION` (the ped and a dword; `+0x1AAB2B0`),
+`_REMOVE_OUTFIT_COLLECTION_ITEM` (two dwords; `+0x2777040`), `_RELEASE_OUTFIT_COLLECTION` (one
+dword; `+0x2776B30`, `+0x1AD8A70`), `_GET_ITEM_CATEGORY` (one dword; `+0x5E8C010`), `_GET_KIT_TYPE`
+(one dword; 0 for 0, else `+0x3E4B130`). `_CREATE_PED_OUTFIT`, `SET_PLAYER_MODEL` and `IS_PED_MALE`
+were not read again.
+
+- **The wait.** `+0x1C17700` (and its twin `+0x5DC2E70`) takes a whole cell and a dword from the
+  native's cells. It reads the running script thread from thread-local storage (`gs:[0x58]`,
+  `+0x1478`, the thread's `+0x20` method), then looks the dword up in that thread's program
+  (entries at `+0x148`, count `+0x144`, 0x88-byte records). A negative dword goes to a static
+  table or `+0x14A2270`. When the program has no entry, it calls `+0x12D1D40(0, 0)`, which reads
+  `[0 + 8]` while the global count at `+0x98C16EC` is not zero: the same fault the object
+  creation's zero token meets. A resource cannot give a program's entry, so the six natives that
+  take a wait are refused.
+- **Why natives alone do not dress a ped.** The game's own route is: request a collection, copy
+  the ped's outfit into it, insert or remove items, load the collection
+  (`_FETCH_OUTFIT_COLLECTION_KITS_ASYNC`), get its appearance request, wait for it, apply it,
+  release. The load needs the wait above, and applying a collection that was not loaded crashed
+  the game for ExtendedShops. That is why dressing is the framework's own work behind `SetSkin`.
+- **Reading and removing** have natives: `_GET_KIT_CATEGORY`, `_IS_PED_WEARING_ITEM_IN_CATEGORY`,
+  `_GET_ITEMSLOT_KIT_FOR_PED`, `_REMOVE_OUTFIT_KIT_FROM_PED`. A native changes one game only;
+  what everyone sees and what is kept is the skin.
+
 ## What the game must confirm
 
 - Weapon attachments (`world/attachments/`): that a part put on with
@@ -378,3 +436,8 @@ Traced for the blip names and colours, the screen fades and passing through othe
   moves each frame behaves while it overlaps.
 - Fades: that the pair works from the framework's script thread; what `i2` to `i6` and the kind
   are; that a request never taken back keeps the screen black.
+- Appearance (`clothing-probe` steps): which `_SET_SHOW_MINIMAP_OVERRIDE` value hides the radar
+  and whether it stays hidden; `_GET_KIT_CATEGORY` for a worn tattoo, a hair item and a shirt;
+  whether `_REMOVE_OUTFIT_KIT_FROM_PED` takes a piece off the player's own person and whether the
+  next skin puts it back; `_IS_PED_WEARING_ITEM_IN_CATEGORY` for a category the person wears and
+  one they do not; what `CLEAR_PED_DECORATIONS` takes off a tattooed skin.

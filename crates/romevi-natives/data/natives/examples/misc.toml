@@ -254,3 +254,16 @@ Player.OnSpawned(function(player)
     player.Native.Misc.SET_WIND_SPEED(5.0)
 end)
 '''
+
+[["ref:native/_GET_KIT_CATEGORY"]]
+title = "Print a wardrobe piece's category: a tattoo's zone, hair, a shirt's kind"
+lua = '''
+-- `/kitcategory <piece>`: the piece's name or hash. The category is a hash (hair is
+-- Hash.Of('hair')); 0 while the piece is not loaded in the player's game.
+Command.Register('kitcategory', function(player, args)
+    if not player or not args[1] then return end
+    local piece = tonumber(args[1]) or args[1]
+    local category = player.Native.Await.Misc._GET_KIT_CATEGORY(piece)
+    print(('%s: category 0x%08X'):format(args[1], category))
+end)
+'''

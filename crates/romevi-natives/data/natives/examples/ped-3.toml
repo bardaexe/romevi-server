@@ -1,4 +1,4 @@
-# Examples of the natives of `Native.Ped`, keyed by id (`ref:native/<NAME>`): part 3 of 3, SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE to _GET_NUM_FREE_SLOTS_IN_PED_POOL.
+# Examples of the natives of `Native.Ped`, keyed by id (`ref:native/<NAME>`): part 3 of 3, SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE to _REMOVE_OUTFIT_KIT_FROM_PED.
 #
 # Each example is a server script, written as the examples brief says (section 10 of the
 # scripting API's spec): `Native.Ped.<NAME>(...)` inside an in-game function, or
@@ -379,5 +379,29 @@ lua = '''
 Command.Register('t', function(player, args)
     if not player then return end
     print(player.Native.Await.Ped._GET_NUM_FREE_SLOTS_IN_PED_POOL())
+end)
+'''
+
+[["ref:native/_IS_PED_WEARING_ITEM_IN_CATEGORY"]]
+title = "Print whether the player wears a piece of a category (not yet confirmed in the game)"
+lua = '''
+-- Categories are hashes of words such as 'hair', 'beard' or 'tattooface'. Read from the game's
+-- code; not yet confirmed in the game.
+Command.Register('wearing', function(player, args)
+    if not player or not args[1] then return end
+    local category = tonumber(args[1]) or args[1]
+    print(player.Native.Await.Ped._IS_PED_WEARING_ITEM_IN_CATEGORY(player, category))
+end)
+'''
+
+[["ref:native/_REMOVE_OUTFIT_KIT_FROM_PED"]]
+title = "Take one piece off the player in their own game only (not yet confirmed in the game)"
+lua = '''
+-- Changes this player's game only: everyone else keeps seeing the skin the server keeps, and
+-- the piece comes back with the next skin. To take a piece off for good, call SetSkin without it.
+Command.Register('unkit', function(player, args)
+    if not player or not args[1] then return end
+    local piece = tonumber(args[1]) or args[1]
+    player.Native.Ped._REMOVE_OUTFIT_KIT_FROM_PED(player, piece)
 end)
 '''

@@ -116,6 +116,69 @@ CORRECTIONS = {
     # _REMOVE_ALL_NO_COLLISION_ENTITIES (`@3C10990` -> `@3C2A170` -> `@3BE3B50`): the entity
     # whose no-collision list is emptied.
     0xFB9CDD3093F62E7C: {"parameters": [("entity", "Entity")]},
+    # Appearance (docs/design/NATIVES-TRACED.md, "Appearance"); `traced` applied by hand.
+    # _GET_KIT_CATEGORY (`@3E862D0` -> `@3EB11F0`): a dword, looked up in kit store 0
+    # (`@65FB0(0, kit)`); the record's `+0x18`, 0 when the kit is not in the store.
+    0xDD880D8F2B9452E2: {"parameters": [("kit", "Hash")], "returns": "Hash"},
+    # _DOES_KIT_EXIST (`@3E83CF0` -> `@1A67880`): cell 0 read as a byte (`mov cl, [args]`), cell 1
+    # a dword.
+    0xE1E167B6AC1CD34E: {"parameters": [("store", "int"), ("kit", "Hash")]},
+    # _REMOVE_OUTFIT_KIT_FROM_PED (`@3E8F1D0` -> `@3E99E20`): the ped, a dword kit, found in the
+    # ped's model's kit store (`@2799490`, `@65FB0`) and taken off by the ped's id (`+0x9C`).
+    0xD91AA37E72B91618: {"parameters": [("ped", "Ped"), ("kit", "Hash")]},
+    # _GET_ITEMSLOT_KIT_FOR_PED (`@3E86040` -> `@3EB12B0`): the ped and a dword slot, through the
+    # ped's component (`@50A16E0`, `@3997F50`); the record's `+8`, 0 for none.
+    0x8822848B713C385E: {"parameters": [("ped", "Ped"), ("slot", "Hash")], "returns": "Hash"},
+    # _IS_PED_WEARING_ITEM_IN_CATEGORY (`@3E8C160` -> `@3EA02F0` -> `@225380`): the ped and a dword
+    # category; false for 0.
+    0xEF6490AA6C162BBA: {"parameters": [("ped", "Ped"), ("category", "Hash")]},
+    # The six below take a wait: a whole cell and a dword handed to `@1C17700` (or its twin
+    # `@5DC2E70`), which looks the dword up in the running script thread's program and, when the
+    # program has no such entry, calls `@12D1D40(0, 0)`: a read through a null pointer while a
+    # global count is not zero. A resource cannot give a program's entry: refused.
+    # _ADD_INVENTORY_ITEM_TO_PED (`@3E829C0` -> `@3EB9110`): the ped, a dword (refused at 0xFFFF,
+    # as a collection is), then the wait.
+    0xCB938A84ADA7AA53: {
+        "parameters": [("ped", "Ped"), ("collection", "int"), ("wait", "Any"), ("waitSlot", "int")],
+        "deny": True,
+    },
+    # _FETCH_OUTFIT_COLLECTION_KITS_ASYNC (`@3E840E0` -> `@3EB5E50`): the collection's load.
+    0x7CB2C44217AD78A0: {
+        "parameters": [("collection", "int"), ("wait", "Any"), ("waitSlot", "int")],
+        "deny": True,
+    },
+    # _FILL_OUTFIT_COLLECTION_ASYNC (`@3E84140` -> `@3EB50E0`): cells 5 and 6 are the wait.
+    0x28C06A9D385C0DAE: {
+        "parameters": [
+            ("collection", "int"),
+            ("any1", "Any"),
+            ("any2", "Any"),
+            ("any3", "Any"),
+            ("b4", "BOOL"),
+            ("wait", "Any"),
+            ("waitSlot", "int"),
+        ],
+        "deny": True,
+    },
+    # _REQUEST_OUTFIT_NAMED (`@3E8F720` -> `@3E97600`): cells 1 and 2 are the wait.
+    0x9E4F889A82485E21: {
+        "parameters": [("outfit", "Hash"), ("wait", "Any"), ("waitSlot", "int")],
+        "deny": True,
+    },
+    # _REQUEST_OUTFIT_FOR_PED_FROM_KIT (`@3E8F570` -> `@3E98F10`): cells 4 and 5 are the wait.
+    0xAAB1DA038E5C18C0: {
+        "parameters": [("ped", "Ped"), ("i1", "int"), ("i2", "int"), ("wait", "Any"), ("waitSlot", "int")],
+        "deny": True,
+    },
+    # _REQUEST_OUTFIT_FROM_MODEL (`@3E8F5E0` -> `@3E98E80` -> `@3E987A0`): cell 0 a whole cell
+    # (what it holds is not traced), cells 2 and 3 the wait.
+    0xF5232E6708E87849: {
+        "parameters": [("any0", "Any"), ("i1", "int"), ("wait", "Any"), ("waitSlot", "int")],
+        "deny": True,
+    },
+    # _SET_SHOW_MINIMAP_OVERRIDE (`@44C3CF0` -> `@44ED850`): one BOOL, stored as a byte at `+0x488`
+    # of what `@178A960` returns. Whether true shows or hides needs the game.
+    0xA1EA197B49682366: {"parameters": [("value", "BOOL")]},
     # Not corrected, as this table has no way to: _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
     # (`@3E84630` -> `@3EB3960` -> `@2772770`) does not dress the ped. It only reads the ped and
     # completes the collection for it (base outfits filled in, conflicts resolved); the proposed
