@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 178, unsafe fn 50, unsafe impl 5
+romevi-client: blocks 179, unsafe fn 50, unsafe impl 5
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -174,6 +174,7 @@ romevi-client: SAFETY: the system's XInputGetState, with a state of its layout.
 romevi-client: SAFETY: the systems' step runs once a frame on the game's main thread, inside the framework's script scope (`frame/schedule.rs`).
 romevi-client: SAFETY: the test's own list of objects, and a live object.
 romevi-client: SAFETY: the third cell points at `list`, laid out as the native reads it, which lives through the call; the first two are the entity, checked live just above.
+romevi-client: SAFETY: this thread's own pseudo-handle, valid for the call.
 romevi-client: SAFETY: this thread's own queue, the message ours.
 romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
@@ -561,7 +562,7 @@ romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated
 romevi-natives: SAFETY: the first `count` of the call's argument cells are written.
 romevi-natives: SAFETY: the first `used` bytes are the arena's.
 romevi-natives: SAFETY: two disjoint, aligned runs of the scratch the call holds for its life.
-romevi-nui: blocks 98, unsafe fn 7, unsafe impl 2
+romevi-nui: blocks 99, unsafe fn 7, unsafe impl 2
 romevi-nui: SAFETY: COM is initialised on this thread (`Com`); plain object creation.
 romevi-nui: SAFETY: COM is initialised on this thread; every object is used within the block.
 romevi-nui: SAFETY: COM is initialised on this thread; every object is used within the call.
@@ -647,6 +648,7 @@ romevi-nui: SAFETY: the index is within the count; the ACE lives in the ACL.
 romevi-nui: SAFETY: the job and process handles are ours. The process too: under Wine it may not be in the job.
 romevi-nui: SAFETY: the mapping is plain memory, reached only through atomics and the sequence protocol.
 romevi-nui: SAFETY: the pipe end this process was handed.
+romevi-nui: SAFETY: the process handle is ours; the four times are written for the call.
 romevi-nui: SAFETY: the process handle is ours; the wait is bounded.
 romevi-nui: SAFETY: the process's first thread, ours, started once.
 romevi-nui: SAFETY: the sample's first buffer, locked while it is copied, then unlocked.

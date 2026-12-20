@@ -57,6 +57,7 @@ impl Canvas {
                 stats.paint += painted - started;
                 stats.read += drawn - painted;
                 stats.write += written - drawn;
+                stats.pictured(written);
             }
             return;
         }
@@ -82,6 +83,7 @@ impl Canvas {
             stats.read += read - painted;
             stats.convert += converted - read;
             stats.write += converted.elapsed();
+            stats.pictured(Instant::now());
         }
     }
 

@@ -14,11 +14,11 @@
 //!
 //! One thread (`main`) does everything the player sees: the engine's turns, the game's words
 //! and input, the pictures. Another (`romevi-nui-alive`) tells the game once a second how long
-//! ago that loop last finished a turn and which step it is in ([`FromHost::Alive`]), so a host
-//! that gets no processor time is told from one whose loop is stuck. A panic in any thread is
-//! written to the game's log before the program ends.
+//! ago that loop last finished a turn and which step it is in
+//! ([`FromHost::Alive`](romevi_nui::ipc::FromHost::Alive)), so a host that gets no processor
+//! time is told from one whose loop is stuck. A panic in any thread is written to the game's
+//! log before the program ends.
 use romevi_nui::{
-    ipc::{self, FromHost},
     shm::{self, Shared},
     web::{self, Pages},
 };
@@ -30,10 +30,9 @@ use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet, VecDeque},
     fs::File,
-    io::Write,
     os::windows::io::{FromRawHandle, RawHandle},
     rc::Rc,
-    sync::{Mutex, PoisonError, atomic::Ordering},
+    sync::{Mutex, atomic::Ordering},
     time::{Duration, Instant},
 };
 
@@ -158,6 +157,7 @@ fn main() {
     };
     let mut ticked = Instant::now();
     'run: loop {
+        let turn_began = Instant::now();
         phase(Phase::Spin);
         host.servo.spin_event_loop();
         phase(Phase::Serve);
@@ -172,31 +172,8 @@ fn main() {
             ticked = Instant::now();
             host.tick();
         }
-        if let Some(note) = host.stats.as_mut().and_then(Stats::note) {
-            host.delegate.note(note);
-        }
-        let mut notes: Vec<String> = host.delegate.log.borrow_mut().drain(..).collect();
-        notes.extend(host.views.notes());
-        host.outbox
-            .extend(notes.into_iter().map(|text| FromHost::Log { text }));
-        #[cfg(feature = "media")]
-        host.outbox.extend(
-            romevi_nui::h264::notes()
-                .into_iter()
-                .map(|text| FromHost::Log { text }),
-        );
-        let outbox = std::mem::take(&mut host.outbox);
-        if !outbox.is_empty() {
-            let Some(output) = OUTPUT.get() else {
-                break 'run;
-            };
-            let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
-            for message in outbox {
-                if ipc::write(&mut *output, &message).is_err() {
-                    break 'run;
-                }
-            }
-            let _ = output.flush();
+        if !tell(&mut host) {
+            break 'run;
         }
         // The screen's pages first, then the pages drawn into the world, in turn.
         host.publish();
@@ -210,6 +187,9 @@ fn main() {
         phase(Phase::Spin);
         host.servo.spin_event_loop();
         TURNED.store(since_born().max(1), Ordering::Release);
+        if let Some(stats) = host.stats.as_mut() {
+            stats.turned(turn_began.elapsed());
+        }
         phase(Phase::Rest);
         std::thread::sleep(Duration::from_millis(2));
     }

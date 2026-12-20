@@ -5,7 +5,7 @@
 //! process ([`host`]), their picture drawn into the game's frames ([`compose`]), pages drawn
 //! into the world ([`dui`]), their files and their talk with the server ([`files`]), and the
 //! framework's notice ([`notice`]), profile prompt ([`profile_prompt`]) and the server's radio
-//! station ([`radio`]).
+//! station ([`radio`]), and their numbers when asked for ([`stats`]).
 
 pub mod compose;
 pub(crate) mod dui;
@@ -14,4 +14,5 @@ pub mod host;
 pub(crate) mod notice;
 pub(crate) mod profile_prompt;
 pub(crate) mod radio;
+pub(crate) mod stats;
 pub(crate) mod voice_badge;

@@ -26,6 +26,7 @@ use romevi_session::packet::ToServer;
 
 use super::builtin::Builtin;
 use super::input::Polled;
+use super::talk::Waiting;
 use super::turn::{Carried, WAIT_FOR_WORDS, WAIT_WHILE_ARRIVING, Watch};
 use super::watchdog::{Ended, Failure, Heard, supervise};
 use super::{HOST, HOST_FOLDER};
@@ -79,6 +80,8 @@ pub(super) struct Nui {
     pub(super) picture: Shared,
     to_host: Mutex<mpsc::Sender<Out>>,
     pub(super) callbacks: Mutex<mpsc::Receiver<ToServer>>,
+    /// How many of them wait, so the session sends them at once instead of at its next turn.
+    pub(super) waiting: Waiting,
     /// Which resources' pages have the focus, and whether with the mouse.
     pub(super) focus: Mutex<BTreeMap<String, bool>>,
     pub(super) keys: AtomicBool,
@@ -192,6 +195,7 @@ fn launch() -> Result<Nui, String> {
         picture,
         to_host: Mutex::new(to_host),
         callbacks: Mutex::new(callbacks),
+        waiting: Waiting::default(),
         focus: Mutex::default(),
         keys: AtomicBool::new(false),
         cursor: AtomicBool::new(false),
@@ -273,6 +277,7 @@ impl Nui {
             if let Some(ended) = watch.judged(&host, &now, started) {
                 return ended;
             }
+            crate::pages::stats::host(host.processor_time(), options.limits.processors);
             if let Some(ended) =
                 self.restart_for_pages(&host, &mut output, &mut watch, &now, started)
             {
@@ -395,6 +400,28 @@ fn hear(
     Ok(())
 }
 
+/// Raise the calling thread to above-normal priority. The threads that carry words between the
+/// game and the host (this file's `romevi-nui-in`, the supervisor) run inside a game whose own
+/// threads are raised: at normal priority they wait for a time slice whenever the game fills
+/// the processor, and a page's click, picture or callback waits with them. They sleep on a pipe
+/// or a queue the rest of the time, so they take little. A failure is logged and ignored.
+pub(super) fn raise_this_thread(name: &str) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Threading::{
+            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
+        };
+        // SAFETY: this thread's own pseudo-handle, valid for the call.
+        if let Err(error) =
+            unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) }
+        {
+            tracing::warn!("pages (NUI): {name} stays at normal priority: {error}");
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = name;
+}
+
 /// The words of host `run`, as they come: callbacks for the server, files to read, the log,
 /// and whether it runs.
 fn listen(
@@ -404,6 +431,7 @@ fn listen(
     called: &mpsc::Sender<ToServer>,
     run: u64,
 ) {
+    raise_this_thread("the thread that hears the host");
     let mut input = BufReader::new(reader);
     loop {
         let message = match ipc::read::<FromHost>(&mut input) {
@@ -436,13 +464,16 @@ fn listen(
                 body,
                 ..
             } => {
+                crate::pages::stats::heard(id);
                 let callback = ToServer::NuiCallback {
                     resource,
                     name,
                     id,
                     body,
                 };
+                nui.waiting.heard();
                 if called.send(callback).is_err() {
+                    nui.waiting.taken(1);
                     return;
                 }
             }

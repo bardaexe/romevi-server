@@ -794,7 +794,14 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    it runs at normal): it is a background process without a window, and beside a game that
    fills every core it got no processor time at normal priority, so pages lagged and the
    watchdog took it for hung. The job's processor cap stays: priority decides who runs first,
-   the cap how much the host may take in all.
+   the cap how much the host may take in all. The cap is half of the PC's processors, at least
+   two processors' worth, a hard cap (`launch::Limits`): with a quarter, a page whose script
+   works 50 ms in a row (a menu that opens or re-renders) froze for 100 to 270 ms about once a
+   second beside a game that fills every core, although the host used under one processor of
+   its two (see "The engine" below for the measurements). The two threads in the game that
+   carry words between it and the host (`romevi-nui-in`, which hears the host, and the
+   supervisor `romevi-nui`, which writes to it) run above normal priority too, as the game's
+   own threads do, so they do not wait for a time slice when the game fills the processor.
    **Watchdog.** A thread of the host (`romevi-nui-alive`) says `FromHost::Alive { turned_ms,
    phase }` once a second: how long ago its main loop last finished a turn, and the step it is
    in (`start` until its first turn is done, then `spin`, `serve`, `messages`, `write`,
@@ -821,7 +828,10 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    handlers get; the page's `Nui.call(name, data)`, from a small script put first in every HTML
    file (`assets/bridge.js`), goes to its own address (with a secret only that page has, its body
    in a header), is held by the host until the server's `Nui.OnCallback` handler answers, and
-   travels as a packet (`PUSH`). Packets from the server come over the player's push stream (`DATA`) the moment the server has them; see "Push
+   travels as a packet (`PUSH`). It leaves when it is made: between two of its 50 ms turns the
+   session thread waits for the server's pushes 5 ms at a time and sends the pages' waiting
+   callbacks after each wait (`net/session/play.rs`, `CALLBACK_LOOK`), instead of at its next
+   turn (25 ms later on average on every click). Packets from the server come over the player's push stream (`DATA`) the moment the server has them; see "Push
    stream" below.
 4. **Picture and input.** The runtime knows nothing of pages. It calls two hooks of the DLL
    (its seam table: `docs/UPDATING-BASE.md` in romevi-client-artifacts). `romevi_present_v1`,
@@ -862,18 +872,58 @@ written, and a new picture painted, read back and handed to the game when the en
 then the game's words that came meanwhile are handed over and the engine runs once more before
 the 2 ms pause, so a click that came during a paint reaches its page in the same turn.
 `ROMEVI_NUI_STATS=1` makes it log, every 5 seconds, the pictures a second and where their time
-went (painting, reading back, handing over). `cargo run -p romevi-nui --example drive` drives
+went (painting, reading back, handing over), the longest turn of its main loop, and the time
+from input handed to the engine to the next picture handed over (average and longest), as
+`page: pictures: ...` lines in `framework.log`. The same switch has the game count its side
+(`pages/stats.rs`; nothing is counted without it) and log every 5 seconds a line
+`pages (NUI) numbers: ...`: the game's input polls and presents a second, the pictures put
+into its frames a second with the time of each upload (average/longest), the copies lost (the
+host wrote over a picture while it was copied), the pages' callbacks with the time from the
+page's call to the server and to its answer, and the processors' worth the host used of what
+its cap allows. What to change when one of these numbers is high:
+
+| Number | Then |
+|---|---|
+| host "reading back" over 6 ms a picture on average | Read through a pixel buffer object in `Canvas::read_direct` (`canvas.rs`): ask this turn, map the next. |
+| host "longest turn" over 50 ms while processors used is under half the allowed | The engine itself stalls: profile the host. |
+| host processors used within 10 % of allowed | A page uses its whole share: name the page (the host's per-page script threads) before changing the cap. |
+| polls a second under 45 and the pointer feels late | A pointer thread in the framework (`pages/host/input.rs`): while a page has the mouse, sample position and buttons every 8 ms, through the same `Polled` state. |
+| uploads longest over 4 ms, or copies lost over 2 a second | Look at the upload on the present path (`compose/upload.rs`) first; changed-area pictures only after that. |
+| callbacks "answered" over 60 ms on a local server | The server's script is slow for that callback: a resource matter. |
+ `cargo run -p romevi-nui --example drive` drives
 it without the game; `--load 7` keeps 7 threads busy beside it, above normal (as a game that
 fills the processor raises its own; `--load-priority highest` puts them at the host's own
-level), and `--priority normal` starts it the old way, for comparison. On an 8-thread PC, 7
+level), and `--priority normal` starts it the old way, for comparison. `--latency <n>` presses
+the left button n times at a point of the page and prints the median and longest time until a
+picture changed there (`examples/pages/work/` flips its colour on every press). On an 8-thread PC, 7
 busy threads at the host's level leave it about 19 pictures a second and a loop that never
 waits more than a fraction of a second; at normal priority it says nothing for 17 seconds and
-then makes a picture every few seconds. A known limit of the test: 8 threads spinning on all 8
-cores above normal also starve something outside the host that the engine waits for (none of
-the host's threads is then ready to run: they all wait), and then even a host above normal,
-whose loop keeps turning, shows the page once and never animates it (the same
-with the host before this change). A game that left no processor free at all would likely
-show the same.
+then makes a picture every few seconds. 8 threads spinning on all 8 cores above normal no
+longer stop the pages: a page that moves a square makes 61 pictures a second (its animation
+frames at most 20 ms apart), and 47 a second with the 8 threads at the host's own level.
+(Written before the cap became half of the PC: with 8 such threads the host showed the page
+once and never animated it. Rerun on 20 December 2026 with the same host, that no longer
+happens at either cap, so it came from something else on the PC that day.)
+
+The cap was measured with a page that works as a busy menu does
+(`romevi-nui/examples/pages/work/`: every 250 ms it rebuilds 300 rows, about 50 ms of script,
+and counts its animation frames), at 1920x1080 on an 8-thread PC, 13 s a run:
+
+| PC | Cap (`--processors`) | Pictures a second | Longest gap between animation frames, each second |
+|---|---|---|---|
+| idle | 2 of 8 (the old default) | 53 | 65 to 72 ms |
+| idle | 1 of 8 | 44 | 100 to 130 ms |
+| 8 busy threads | 2 of 8 (the old default) | 37 to 43 | 70 to 296 ms, most seconds over 120 |
+| 8 busy threads | 3 of 8 | 53 | 70 to 74 ms (one 107) |
+| 8 busy threads | 4 of 8 (the default now) | 51 to 54 | 68 to 82 ms (a few 110 to 121) |
+| 8 busy threads | 8 of 8 | 53 | 70 to 81 ms (one 116) |
+| 6 busy threads | 2 of 8 | 43 | 82 to 162 ms |
+
+65 to 75 ms is the page's own 50 ms of work and a frame: the best it can do. The host used
+0.75 of a processor in the "8 busy, cap 2" runs, far under its cap; Windows holds a hard cap
+per scheduling interval, so a thread that needs 50 ms in a row is paused once its interval's
+share is used. A light page (one moving square) is not hurt by either cap: the cap hurts pages
+when they work.
 
 **Sound and video.** Built with the `media` feature, Servo plays `<audio>`, `<video>` and
 WebAudio through GStreamer 1.26, inside `romevi-nui.exe`: nothing of it runs in the game. The

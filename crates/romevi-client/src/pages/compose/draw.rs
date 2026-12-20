@@ -42,6 +42,7 @@ pub fn drawn_lately() -> bool {
 /// `present` is valid for the call, as `romevi_present_v1` says.
 pub unsafe fn present(present: *const Present) -> bool {
     let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
+    crate::pages::stats::presented();
     if present.is_null() || BROKEN.load(Ordering::Acquire) {
         return false;
     }
@@ -172,6 +173,7 @@ impl Compose {
         {
             // Straight from the shared memory into the upload memory; nothing when the host
             // wrote meanwhile (next frame tries again).
+            let (began, mut taken) = (std::time::Instant::now(), false);
             // SAFETY: the caller's contract.
             unsafe {
                 upload(
@@ -179,11 +181,15 @@ impl Compose {
                     list,
                     &mut self.texture,
                     &mut self.uploads,
-                    &mut |memory, pitch| picture.read_rows(peek, memory, pitch).is_some(),
+                    &mut |memory, pitch| {
+                        taken = picture.read_rows(peek, memory, pitch).is_some();
+                        taken
+                    },
                     (peek.width, peek.height, peek.sequence),
                     keep,
                 )?
             };
+            crate::pages::stats::uploaded(began.elapsed(), taken);
         }
         let Some(resource) = self.texture.as_ref().map(|t| t.resource.clone()) else {
             return Ok(false);
