@@ -274,14 +274,14 @@ mod tests {
         }
         // `Any` too; a string there is ROME VI's own pointer and goes through.
         let any = romevi_natives::table()
-            .find("_CREATE_BLACKBOARD_FLOAT_LISTENER")
+            .find("_SET_UIAPP_EVENT_HANDLER")
             .unwrap();
-        let asked = request(any.name, vec![json!("a key"), json!(shared)]);
+        let asked = request(any.name, vec![json!(7), json!(0), json!(shared)]);
         assert!(matches!(
             laid_out(&mut scratch, &asked),
-            Err(Failed::Refused(error)) if error.contains("argument 2 (`Any any1`) from hud")
+            Err(Failed::Refused(error)) if error.contains("argument 3 (`Any handler`) from hud")
         ));
-        let asked = request(any.name, vec![json!("a key"), json!(250)]);
+        let asked = request(any.name, vec![json!(7), json!(0), json!(250)]);
         assert!(laid_out(&mut scratch, &asked).is_ok());
         assert_eq!(scratch.used(), 0);
     }
