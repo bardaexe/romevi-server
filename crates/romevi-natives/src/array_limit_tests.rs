@@ -233,3 +233,15 @@ fn the_run_time_array_writers_are_refused() {
         assert!(named(name).refusal().is_some(), "{name}");
     }
 }
+
+/// Natives whose arguments are a script array (its address and its count side by side), which a
+/// resource cannot build: the game reads as many elements as the count says from the address
+/// (batch 45: `+0x3E9F2F0` reads the tag list of `_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG`).
+const SCRIPT_ARRAY_READERS: &[&str] = &["_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG"];
+
+#[test]
+fn the_script_array_readers_are_refused() {
+    for name in SCRIPT_ARRAY_READERS {
+        assert!(named(name).refusal().is_some(), "{name}");
+    }
+}

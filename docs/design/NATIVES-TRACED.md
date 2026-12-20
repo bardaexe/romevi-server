@@ -2403,6 +2403,23 @@ no named cell reaches), the tracked subscription natives. Not renamed yet: the p
 parameters the pool handle work lists (`IS_PLAYER_CONTROL_ON.player` and others), until its table
 of pool handles is on main.
 
+### Batch 45: inventory and item cells, script task ids, a tag array refused
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/48-inventory-items-and-task-ids`). Leads from a list of every placeholder cell
+with the names other natives' cells have at the same place, all of them and not only a majority
+(`weakmatch.py`), each read by hand.
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `_GET_ITEM_ROLE_MAX_LEVEL_COUNT` | `inventoryId` on cell 0 (was `i0`), `item:Hash` on cell 1 (was named `inventoryId`) | `+0x3EA7A00`: cell 0 goes to the inventory lookup `+0xB44D50` (63 `inventoryId` cells reach it); cell 1 goes on to `+0x149E500`, which looks it up in the item database (`+0x3339ED0`) when the role (cell 2) is 0 |
+| `INVENTORY_GET_GUID_FROM_ITEMID` | `item` (was `p2`) | the same item lookup `+0x3339ED0` (three `eInventoryItem` cells reach it) |
+| `_INVENTORY_TRANSFER_ITEM` | `inventoryId`, `otherInventoryId` (were `i0`, `i1`; which one gives is not shown), `outGuid:InventoryGuid*` (was `ref6:Any*`) | `+0x3EA55F0`: both looked up with `+0xB44D50`; the seventh argument receives the 16-byte GUID the transfer makes (`vmovups [r13]`, `+0x3EA56D0`) |
+| `_GET_ITEM_SLOT_MAX_COUNT` | `key:Hash` (was `i0:int`) | `+0x1729700`: the item table lookup `+0xB1ED80` by cell 0, as batch 43's item keys |
+| `_CLEAR_SCRIPT_TASK` | `taskId` (was `i1`) | `+0x44D1860` (0x7D becomes 0x7E), then the ped's task of that id (`+0x1F7D210`): the same as `GET_SCRIPT_TASK_STATUS.taskId` |
+| `RETURN_TRAIN_INFO_FROM_HANDLE` | `setup` (was `i1`) | `+0x4AA4990` hands the vehicle and cell 1 to `+0x24EF550`, the worker of `_EQUIP_VEHICLE_SETUP_FORCED`/`_IF_VALID` (`setup`) |
+| `_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG` | `key:Hash`, `tags:Any*`, `tagCount:int`, `outIndex:int*`, `unused4` (were `i0`, `entity:Entity` over two cells, `tags:Any*`, `unused4`); **refused** | `+0x3E9F2F0`: the item by cell 0 (`+0xB1ED80`); cells 1 and 2 are a script array, its address and count (`[rdi]`, `[rdi+8]`), whose dwords are compared with the item's tags; cell 3 receives the index of the tag found (-1 first). A resource cannot build the array, and the game reads as many elements as the count says: refused, as the other script array natives |
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

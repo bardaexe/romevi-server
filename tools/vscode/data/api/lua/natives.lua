@@ -12317,11 +12317,11 @@ function Native_Inventory.INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventoryId, guid
 ---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---@param inventoryId integer int
 ---@param guid romevi.native.Entity InventoryGuid*
----@param p2 integer|string Hash
+---@param item integer|string Hash
 ---@param slotId integer|string Hash
 ---@param outGuid romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Inventory.INVENTORY_GET_GUID_FROM_ITEMID(inventoryId, guid, p2, slotId, outGuid) end
+function Native_Inventory.INVENTORY_GET_GUID_FROM_ITEMID(inventoryId, guid, item, slotId, outGuid) end
 
 ---INVENTORY_GET_INVENTORY_ITEM `0x3B546F7668FF1710`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---
@@ -12379,18 +12379,18 @@ function Native_Inventory._GET_ALL_INVENTORY_ITEMS_FOR_SLOT(inventoryId, eInvent
 function Native_Inventory._GET_DEFAULT_ITEM_SLOT_INFO(key, item, unused2) end
 
 ---_GET_ITEM_ROLE_MAX_LEVEL_COUNT `0xF130826A5222E183`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
----@param i0 integer int
 ---@param inventoryId integer int
+---@param item integer|string Hash
 ---@param eRoleMaxLevel integer|string Hash
 ---@return integer # int
-function Native_Inventory._GET_ITEM_ROLE_MAX_LEVEL_COUNT(i0, inventoryId, eRoleMaxLevel) end
+function Native_Inventory._GET_ITEM_ROLE_MAX_LEVEL_COUNT(inventoryId, item, eRoleMaxLevel) end
 
 ---_GET_ITEM_SLOT_MAX_COUNT `0x1D895AB517F1AF41`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
----@param i0 integer int
+---@param key integer|string Hash
 ---@param provision integer|string Hash
 ---@param slotId integer|string Hash
 ---@return integer # int
-function Native_Inventory._GET_ITEM_SLOT_MAX_COUNT(i0, provision, slotId) end
+function Native_Inventory._GET_ITEM_SLOT_MAX_COUNT(key, provision, slotId) end
 
 ---_GET_MODIFIER_KEYS_OF_WEAPON `0x63D7BB8E3FF9C42E`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---
@@ -12826,15 +12826,15 @@ function Native_Inventory._INVENTORY_SWAP_INVENTORY_ITEM(inventoryId, guid2) end
 ---`any2`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
 ---
 ---`any4`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
----@param i0 integer int
----@param i1 integer int
+---@param inventoryId integer int
+---@param otherInventoryId integer int
 ---@param any2 romevi.native.Entity InventoryGuid*
 ---@param any3 number|boolean|romevi.native.Handle Any
 ---@param any4 romevi.native.Entity InventoryGuid*
 ---@param i5 integer int
----@param ref6 romevi.native.Out|romevi.native.Struct? Any*
+---@param outGuid romevi.native.Out|romevi.native.Struct? InventoryGuid*
 ---@return boolean # BOOL
-function Native_Inventory._INVENTORY_TRANSFER_ITEM(i0, i1, any2, any3, any4, i5, ref6) end
+function Native_Inventory._INVENTORY_TRANSFER_ITEM(inventoryId, otherInventoryId, any2, any3, any4, i5, outGuid) end
 
 ---_INVENTORY_TRY_GET_ITEMS_BY_PATHSET `0x3804B0766C7C3C45`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
 ---@param inventoryId integer int
@@ -12928,7 +12928,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@class romevi.native.send.Inventory
 ---@field INVENTORY_COMPARE_GUIDS fun(collection: integer, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field INVENTORY_GET_CHILDREN_IN_SLOT_COUNT fun(inventoryId: integer, guid: romevi.native.Entity, slotId: integer|string)
----@field INVENTORY_GET_GUID_FROM_ITEMID fun(inventoryId: integer, guid: romevi.native.Entity, p2: integer|string, slotId: integer|string, outGuid: romevi.native.Out|romevi.native.Struct?)
+---@field INVENTORY_GET_GUID_FROM_ITEMID fun(inventoryId: integer, guid: romevi.native.Entity, item: integer|string, slotId: integer|string, outGuid: romevi.native.Out|romevi.native.Struct?)
 ---@field INVENTORY_GET_INVENTORY_ITEM fun(inventoryId: integer, inData: romevi.native.Entity, outData: romevi.native.Out|romevi.native.Struct?, unused3: boolean)
 ---@field INVENTORY_IS_INVENTORY_ITEM_EQUIPPED fun(inventoryId: integer, guid: romevi.native.Entity, b2: boolean)
 ---@field INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS fun()
@@ -12937,8 +12937,8 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _CHECK_MISSION_INVENTORY_ACTIVE fun(b0: boolean)
 ---@field _GET_ALL_INVENTORY_ITEMS_FOR_SLOT fun(inventoryId: integer, eInventoryItem: integer|string, slotId: integer, i3: integer, any4: number|boolean|romevi.native.Handle)
 ---@field _GET_DEFAULT_ITEM_SLOT_INFO fun(key: integer|string, item: integer|string, unused2: integer|string)
----@field _GET_ITEM_ROLE_MAX_LEVEL_COUNT fun(i0: integer, inventoryId: integer, eRoleMaxLevel: integer|string)
----@field _GET_ITEM_SLOT_MAX_COUNT fun(i0: integer, provision: integer|string, slotId: integer|string)
+---@field _GET_ITEM_ROLE_MAX_LEVEL_COUNT fun(inventoryId: integer, item: integer|string, eRoleMaxLevel: integer|string)
+---@field _GET_ITEM_SLOT_MAX_COUNT fun(key: integer|string, provision: integer|string, slotId: integer|string)
 ---@field _GET_MODIFIER_KEYS_OF_WEAPON fun(inventoryId: integer, guid: romevi.native.Entity, ref2: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_ROLE_ITEMS_IN_INVENTORY fun(inventoryId: integer, eInventoryItem: integer|string, i2: integer, i3: integer, any4: number|boolean|romevi.native.Handle)
 ---@field _HAS_PLAYER_GOT_MISSION_INVENTORY fun()
@@ -13007,7 +13007,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_SET_TRANSFER_CALLBACK fun(ref0: romevi.native.Out|romevi.native.Struct?, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_SPEND_ITEM fun(inventoryId: integer, ref1: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_SWAP_INVENTORY_ITEM fun(inventoryId: integer, guid2: romevi.native.Out|romevi.native.Struct?)
----@field _INVENTORY_TRANSFER_ITEM fun(i0: integer, i1: integer, any2: romevi.native.Entity, any3: number|boolean|romevi.native.Handle, any4: romevi.native.Entity, i5: integer, ref6: romevi.native.Out|romevi.native.Struct?)
+---@field _INVENTORY_TRANSFER_ITEM fun(inventoryId: integer, otherInventoryId: integer, any2: romevi.native.Entity, any3: number|boolean|romevi.native.Handle, any4: romevi.native.Entity, i5: integer, outGuid: romevi.native.Out|romevi.native.Struct?)
 ---@field _INVENTORY_TRY_GET_ITEMS_BY_PATHSET fun(inventoryId: integer, i1: integer, i2: integer, any3: number|boolean|romevi.native.Handle)
 ---@field _INVENTORY_TRY_GET_ITEMS_BY_PATHSET_DEEP fun(inventoryId: integer, i1: integer, i2: integer, any3: number|boolean|romevi.native.Handle)
 ---@field _INVENTORY_UNEQUIP_ITEM fun(inventoryId: integer, ref1: romevi.native.Out|romevi.native.Struct?)
@@ -13174,14 +13174,6 @@ function Native_Itemdatabase._ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY(key, categ
 ---@param comparisonType integer int
 ---@return integer # int
 function Native_Itemdatabase._ITEMDATABASE_CREATE_ITEM_COLLECTION(filter00, filter08, filter10, filter18, filter20, filter28, flags30, flag38, size, i9, comparisonType) end
-
----_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG `0x3B4847F6025E2FB2`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
----@param entity romevi.native.Entity Entity
----@param tags romevi.native.Out|romevi.native.Struct? Any*
----@param unused4 integer int
----@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG(i0, entity, tags, unused4) end
 
 ---_ITEMDATABASE_DOES_ITEM_HAVE_TAG `0xA52A97A900A04A9F`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param item integer|string Hash
@@ -13593,7 +13585,6 @@ function Native_Itemdatabase._ITEMDATABASE_RELEASE_ITEM_COLLECTION(collectionId)
 ---@field _GET_MODIFIER_TAGS fun(modifier: integer, outTags: romevi.native.Out|romevi.native.Struct?)
 ---@field _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY fun(key: integer|string, category: integer|string, slotId: integer|string, unused3: integer)
 ---@field _ITEMDATABASE_CREATE_ITEM_COLLECTION fun(filter00: integer, filter08: integer, filter10: integer, filter18: integer, filter20: integer, filter28: integer, flags30: integer, flag38: boolean, size: romevi.native.Out|romevi.native.Struct?, i9: integer, comparisonType: integer)
----@field _ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG fun(i0: integer, entity: romevi.native.Entity, tags: romevi.native.Out|romevi.native.Struct?, unused4: integer)
 ---@field _ITEMDATABASE_DOES_ITEM_HAVE_TAG fun(item: integer|string, tag: integer|string, tagType: integer|string)
 ---@field _ITEMDATABASE_DOES_PRICE_MODIFIER_APPLY fun(i0: integer, i1: integer, inventoryId: integer)
 ---@field _ITEMDATABASE_FILLOUT_AWARD_ITEM_INFO fun(award: integer|string, index: integer, outData: romevi.native.Out|romevi.native.Struct?, unused3: integer)
@@ -40964,9 +40955,9 @@ function Native_Task._CLEAR_PED_TASKS_ADVANCED(ped, b1, unused3, b3, b4, b5) end
 
 ---_CLEAR_SCRIPT_TASK `0xA270090D76B26A72`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
+---@param taskId integer int
 ---@param b2 boolean BOOL
-function Native_Task._CLEAR_SCRIPT_TASK(ped, i1, b2) end
+function Native_Task._CLEAR_SCRIPT_TASK(ped, taskId, b2) end
 
 ---_CLEAR_SPECIFIC_PED_TASK `0x8D9A217ED906DA86`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -43110,7 +43101,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _CLEAR_PED_MOVE_TARGET fun(ped: romevi.native.Entity)
 ---@field _CLEAR_PED_REACTION_TASK fun(ped: romevi.native.Entity)
 ---@field _CLEAR_PED_TASKS_ADVANCED fun(ped: romevi.native.Entity, b1: boolean, unused3: boolean, b3: boolean, b4: boolean, b5: boolean)
----@field _CLEAR_SCRIPT_TASK fun(ped: romevi.native.Entity, i1: integer, b2: boolean)
+---@field _CLEAR_SCRIPT_TASK fun(ped: romevi.native.Entity, taskId: integer, b2: boolean)
 ---@field _CLEAR_SPECIFIC_PED_TASK fun(ped: romevi.native.Entity)
 ---@field _CLEAR_VEHICLE_TASKS fun(vehicle: romevi.native.Entity)
 ---@field _CLEAR_VEHICLE_TASKS_SECONDARY fun(vehicle: romevi.native.Entity)
@@ -44736,10 +44727,10 @@ function Native_Vehicle.RESET_VEHICLE_WHEELS(vehicle, toggle) end
 
 ---RETURN_TRAIN_INFO_FROM_HANDLE `0x14E5F2782BB15189`. Name known: vise:named. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
----@param i1 integer int
+---@param setup integer int
 ---@param flags integer int
 ---@return boolean # BOOL
-function Native_Vehicle.RETURN_TRAIN_INFO_FROM_HANDLE(vehicle, i1, flags) end
+function Native_Vehicle.RETURN_TRAIN_INFO_FROM_HANDLE(vehicle, setup, flags) end
 
 ---ROLL_DOWN_WINDOW `0x295C2A6C00FD3840`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
 ---
@@ -48573,7 +48564,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field REQUEST_VEHICLE_HIGH_DETAIL_MODEL fun(vehicle: romevi.native.Entity)
 ---@field RESET_VEHICLE_STUCK_TIMER fun(vehicle: romevi.native.Entity, nullAttributes: integer)
 ---@field RESET_VEHICLE_WHEELS fun(vehicle: romevi.native.Entity, toggle: boolean)
----@field RETURN_TRAIN_INFO_FROM_HANDLE fun(vehicle: romevi.native.Entity, i1: integer, flags: integer)
+---@field RETURN_TRAIN_INFO_FROM_HANDLE fun(vehicle: romevi.native.Entity, setup: integer, flags: integer)
 ---@field ROLL_DOWN_WINDOW fun(vehicle: romevi.native.Entity, windowIndex: integer)
 ---@field ROLL_DOWN_WINDOWS fun(vehicle: romevi.native.Entity)
 ---@field ROLL_UP_WINDOW fun(vehicle: romevi.native.Entity, windowIndex: integer)

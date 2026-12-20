@@ -29593,9 +29593,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6766,
+    "callable": 6765,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4076,
+    "fully_documented": 4078,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -70039,7 +70039,7 @@
             "guid": true
           },
           {
-            "name": "p2",
+            "name": "item",
             "type": "Hash"
           },
           {
@@ -70356,12 +70356,12 @@
         "hash": "0xF130826A5222E183",
         "params": [
           {
-            "name": "i0",
+            "name": "inventoryId",
             "type": "int"
           },
           {
-            "name": "inventoryId",
-            "type": "int"
+            "name": "item",
+            "type": "Hash"
           },
           {
             "name": "eRoleMaxLevel",
@@ -70374,7 +70374,7 @@
           "_INVENTORY_GET_ITEM_QUANTITY_IN_PATHSET"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -70386,8 +70386,8 @@
         "hash": "0x1D895AB517F1AF41",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
             "name": "provision",
@@ -70404,7 +70404,7 @@
           "_ITEMDATABASE_GET_ITEM_MAX_COUNT_IN_SLOT"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -72310,11 +72310,11 @@
         "hash": "0x7145869C1D7EF209",
         "params": [
           {
-            "name": "i0",
+            "name": "inventoryId",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "otherInventoryId",
             "type": "int"
           },
           {
@@ -72338,8 +72338,8 @@
             "type": "int"
           },
           {
-            "name": "ref6",
-            "type": "Any*"
+            "name": "outGuid",
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "BOOL",
@@ -73297,16 +73297,20 @@
         "hash": "0x3B4847F6025E2FB2",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
-            "name": "entity",
-            "type": "Entity"
+            "name": "key",
+            "type": "Hash"
           },
           {
             "name": "tags",
             "type": "Any*"
+          },
+          {
+            "name": "tagCount",
+            "type": "int"
+          },
+          {
+            "name": "outIndex",
+            "type": "int*"
           },
           {
             "name": "unused4",
@@ -73316,7 +73320,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -168790,7 +168794,7 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "taskId",
             "type": "int"
           },
           {
@@ -181496,7 +181500,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "setup",
             "type": "int"
           },
           {
