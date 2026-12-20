@@ -522,3 +522,31 @@ proposed-name model natives. Read by hand as well:
 nothing, for the local player, whatever it is given.
 `PLAY_PED_AMBIENT_SPEECH_NATIVE`'s second cell is an address in the script heap (its handler
 marks the card), as the table had it.
+
+### Batch 3: the confirmed groups
+
+Every row of the confirmed groups (`corroborated`, `guide`, `verified-*`, `xbox-*`, `traced`)
+not yet in a batch: 1,773 natives. 1,549 agree cell for cell after the rules above and are
+`traced` now (rows already read in an earlier review keep their word). The rest wait for a
+reading by hand: their cells do not match the sources' count (a struct copied whole, a string
+the handler formats with arguments, a parameter list that is off by one) and their parameters
+stay as the sources had them.
+
+- **Model keys read whole:** `CREATE_MODEL_HIDE`, `CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS`,
+  `CREATE_MODEL_SWAP`, `REMOVE_MODEL_HIDE`, `REMOVE_MODEL_SWAP`, `CREATE_PICKUP`'s model,
+  `_ADD_MODEL_TO_EVENT_MONITOR` and `_GET_ENTITIES_FROM_PROP_SET` read their model as a whole
+  64-bit cell: `Hash64`. They do not reach the model lookup directly, so they take a key, not a
+  name.
+- **Waits:** `_ADD_INVENTORY_ITEM_TO_PED`, `_FETCH_OUTFIT_COLLECTION_KITS_ASYNC`,
+  `_FILL_OUTFIT_COLLECTION_ASYNC`, `_REQUEST_OUTFIT_FOR_PED_FROM_KIT` and
+  `_REQUEST_OUTFIT_NAMED` take a game script's wait: refused (`deny`).
+- **Natives that read none of their arguments** (they do nothing, or give a constant, in this
+  build): `CREATE_GROUP`, `GET_VEHICLE_NODE_IS_SWITCHED_OFF`, `IS_PED_AIMING_FROM_COVER`,
+  `IS_USING_KEYBOARD_AND_MOUSE`, `NETWORK_GET_ENTITY_IS_NETWORKED`,
+  `NETWORK_GET_PLAYER_FROM_GAMER_HANDLE`, `NETWORK_HANDLE_FROM_FRIEND`,
+  `NETWORK_HAS_CONTROL_OF_NETWORK_ID` (always TRUE), `NETWORK_REQUEST_CONTROL_OF_NETWORK_ID`,
+  `NETWORK_UNREGISTER_NETWORKED_ENTITY`, `REMOVE_ALL_STICKY_BOMBS_FROM_ENTITY`,
+  `SAVE_HIGH_QUALITY_PHOTO`, `SET_DISABLE_RANDOM_TRAINS_THIS_FRAME`,
+  `SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES`, `SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS`,
+  `SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER`, `TRIGGER_SONAR_BLIP`, `_CREATE_SPEED_VOLUME`,
+  `_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID`.
