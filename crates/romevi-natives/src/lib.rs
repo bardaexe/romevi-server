@@ -59,6 +59,8 @@ mod script_string;
 #[cfg(test)]
 mod script_string_tests;
 mod search;
+#[cfg(test)]
+mod signed_limit_tests;
 mod structs;
 mod table;
 #[cfg(test)]
@@ -71,7 +73,9 @@ pub use kinds::{Kind, Native, Parameter, Pointee};
 pub use layout::{
     CLASS_BYTES, CLASS_HASH_AT, CLASS_SIZE_AT, Class, HEADER_BYTES, Layout, OUT_BYTES,
 };
-pub use limits::{ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, all_limits};
+pub use limits::{
+    ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, SIGNED_LIMITS, all_limits,
+};
 pub use pools::{NotAHandle, Pool, PoolHandle, admit};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
 pub use structs::{FIELDS, Field, GUID_BYTES, get as struct_get};

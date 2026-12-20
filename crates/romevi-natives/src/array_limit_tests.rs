@@ -1,9 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Each limit of the second index scan held (`docs/design/NATIVES-TRACED.md`, batch 42): its
-//! native, parameter and bounds, refused one past each end and kept at each end, on the server
-//! and again in the game; and the natives that scan refused.
+//! Each limit of the second index scan held (`docs/design/NATIVES-TRACED.md`, batches 42 and
+//! 44): its native, parameter and bounds, refused one past each end and kept at each end, on the
+//! server and again in the game; and the natives that scan refused.
 
 use serde_json::json;
 
@@ -123,13 +123,31 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ),
     ("_RECORD_MESSAGE_HISTORY_ENTRY", "i1", Some(0.0), Some(49.0)),
     ("_ROPE_SET_LENGTH", "i2", Some(0.0), Some(1.0)),
-    ("_SET_POOL_TABLE_BALL_OBJECT", "i1", Some(0.0), Some(15.0)),
-    ("_SET_POOL_BALL_POSITION", "i1", Some(0.0), Some(15.0)),
+    ("_SET_POOL_TABLE_BALL_OBJECT", "ball", Some(0.0), Some(15.0)),
+    ("_SET_POOL_BALL_POSITION", "ball", Some(0.0), Some(15.0)),
     (
         "_CLEAR_GLOBAL_SCRIPT_SET",
         "scriptSet",
         Some(0.0),
         Some(6.0),
+    ),
+    (
+        "_MARK_CONTENT_LOCATION_GROUP_FLAG",
+        "flag",
+        Some(0.0),
+        Some(63.0),
+    ),
+    (
+        "_UNMARK_CONTENT_LOCATION_GROUP_FLAG",
+        "flag",
+        Some(0.0),
+        Some(63.0),
+    ),
+    (
+        "_SET_ATMOSPHERE_TIMECYCLE_PARAM",
+        "index",
+        Some(0.0),
+        Some(3.0),
     ),
 ];
 
@@ -212,6 +230,18 @@ fn a_value_past_either_end_of_an_array_is_refused_and_each_end_is_kept() {
 #[test]
 fn the_run_time_array_writers_are_refused() {
     for name in REFUSED {
+        assert!(named(name).refusal().is_some(), "{name}");
+    }
+}
+
+/// Natives whose arguments are a script array (its address and its count side by side), which a
+/// resource cannot build: the game reads as many elements as the count says from the address
+/// (batch 45: `+0x3E9F2F0` reads the tag list of `_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG`).
+const SCRIPT_ARRAY_READERS: &[&str] = &["_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG"];
+
+#[test]
+fn the_script_array_readers_are_refused() {
+    for name in SCRIPT_ARRAY_READERS {
         assert!(named(name).refusal().is_some(), "{name}");
     }
 }

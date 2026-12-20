@@ -61,10 +61,10 @@ front always tells them apart.
   name stops working, and the release notes list it; the old name stays findable in search.
 - A native's older names (aliases) are for search only. They cannot be called.
 - A native without a name cannot be called (none today: the last were given names that say what
-  they do, and their reference entries say `traced-descriptive`). 64 are refused: the two that
-  crash the game on purpose; three that take a script array, which a script cannot give
+  they do, and their reference entries say `traced-descriptive`). 65 are refused: the two that
+  crash the game on purpose; four that take a script array, which a script cannot give
   (`_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, `_GET_ALL_TYPES_OF_KIT`,
-  `_GET_INCLUDED_KITS_FOR_MODEL`); eleven outfit and kit natives that need a game script's own
+  `_GET_INCLUDED_KITS_FOR_MODEL`, `_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG`); eleven outfit and kit natives that need a game script's own
   data; 24 that read through an address stored inside what they are given (the
   `_ANIMSCRIPT_` setters, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`,
   `START_NEW_SCRIPT_WITH_NAME_HASH`, `_CREATE_ROAD_SPAWN_SEARCH` and a few others), which a

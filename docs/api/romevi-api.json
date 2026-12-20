@@ -29593,9 +29593,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6765,
+    "callable": 6764,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4066,
+    "fully_documented": 4078,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -32062,6 +32062,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `flag` less than 0: the game only checks that an audio flag is not too high, and writes the bit of a negative one far outside its flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -46470,6 +46471,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `index` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -48657,6 +48659,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -48681,6 +48684,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -48705,6 +48709,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -50160,6 +50165,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -50188,6 +50194,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -50961,6 +50968,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -54336,7 +54344,7 @@
             "type": "int"
           },
           {
-            "name": "unused1",
+            "name": "index",
             "type": "int"
           },
           {
@@ -54348,6 +54356,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `index` less than 0 or more than 3: the parameter is a vector of four floats, and the game writes the one given into a copy on its own stack without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -54670,6 +54679,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -58806,6 +58816,7 @@
           "DRAW_RECT_RT"
         ],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -59337,6 +59348,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -60201,6 +60213,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -62546,6 +62559,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -70096,7 +70110,7 @@
             "guid": true
           },
           {
-            "name": "p2",
+            "name": "item",
             "type": "Hash"
           },
           {
@@ -70413,12 +70427,12 @@
         "hash": "0xF130826A5222E183",
         "params": [
           {
-            "name": "i0",
+            "name": "inventoryId",
             "type": "int"
           },
           {
-            "name": "inventoryId",
-            "type": "int"
+            "name": "item",
+            "type": "Hash"
           },
           {
             "name": "eRoleMaxLevel",
@@ -70431,7 +70445,7 @@
           "_INVENTORY_GET_ITEM_QUANTITY_IN_PATHSET"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -70443,8 +70457,8 @@
         "hash": "0x1D895AB517F1AF41",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
             "name": "provision",
@@ -70461,7 +70475,7 @@
           "_ITEMDATABASE_GET_ITEM_MAX_COUNT_IN_SLOT"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -70991,6 +71005,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `slotId` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72366,11 +72381,11 @@
         "hash": "0x7145869C1D7EF209",
         "params": [
           {
-            "name": "i0",
+            "name": "inventoryId",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "otherInventoryId",
             "type": "int"
           },
           {
@@ -72394,8 +72409,8 @@
             "type": "int"
           },
           {
-            "name": "ref6",
-            "type": "Any*"
+            "name": "outGuid",
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "BOOL",
@@ -73359,16 +73374,20 @@
         "hash": "0x3B4847F6025E2FB2",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
-            "name": "entity",
-            "type": "Entity"
+            "name": "key",
+            "type": "Hash"
           },
           {
             "name": "tags",
             "type": "Any*"
+          },
+          {
+            "name": "tagCount",
+            "type": "int"
+          },
+          {
+            "name": "outIndex",
+            "type": "int*"
           },
           {
             "name": "unused4",
@@ -73378,7 +73397,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -74465,6 +74484,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
         "fully_documented": false,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -85081,11 +85101,11 @@
         "hash": "0x8456A4A63BF91AF7",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "ball",
             "type": "int"
           },
           {
@@ -85109,7 +85129,7 @@
         "hash": "0x6C2973E1EC132C3D",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
@@ -85145,7 +85165,7 @@
         "hash": "0x06453B8AE7AE3E39",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
@@ -87557,11 +87577,11 @@
         "hash": "0xB92F90AC7F21B6AD",
         "params": [
           {
-            "name": "ball",
+            "name": "table",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "ball",
             "type": "int"
           }
         ],
@@ -87569,7 +87589,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -87581,11 +87601,11 @@
         "hash": "0x8BAC713CC3A0E4B8",
         "params": [
           {
-            "name": "ball",
+            "name": "table",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "ball",
             "type": "int"
           }
         ],
@@ -87593,7 +87613,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -87633,11 +87653,11 @@
         "hash": "0x767DF28F7ACBEBBB",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "ball",
             "type": "int"
           },
           {
@@ -89408,7 +89428,7 @@
         "hash": "0xB26F723EC6E0F618",
         "params": [
           {
-            "name": "i0",
+            "name": "thread",
             "type": "int"
           }
         ],
@@ -89416,7 +89436,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -89491,7 +89511,7 @@
         "hash": "0x18CF65CAE4C1D544",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
@@ -91060,11 +91080,11 @@
         "hash": "0x46CAAF7F04EBA75E",
         "params": [
           {
-            "name": "i0",
+            "name": "group",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "flag",
             "type": "int"
           }
         ],
@@ -91072,7 +91092,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flag bits, and the game changes the one given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91368,7 +91389,7 @@
         "hash": "0x0C684A9E1350568E",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
@@ -92268,7 +92289,7 @@
         "hash": "0x5620AB87BC663474",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           }
         ],
@@ -92276,7 +92297,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -93270,11 +93291,11 @@
         "hash": "0x70B8F3167CBC667E",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "ball",
             "type": "int"
           },
           {
@@ -93286,7 +93307,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `i1` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -93323,7 +93344,7 @@
         "hash": "0xFBEE0B72DA4A38F0",
         "params": [
           {
-            "name": "i0",
+            "name": "table",
             "type": "int"
           },
           {
@@ -93351,11 +93372,11 @@
             "type": "Object"
           },
           {
-            "name": "i1",
+            "name": "ball",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "table",
             "type": "int"
           }
         ],
@@ -93363,8 +93384,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `i1` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
-        "fully_documented": false,
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -93404,7 +93425,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "table",
             "type": "int"
           }
         ],
@@ -93412,7 +93433,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96369,11 +96390,11 @@
         "hash": "0xAE2AA13AB3174218",
         "params": [
           {
-            "name": "i0",
+            "name": "group",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "flag",
             "type": "int"
           }
         ],
@@ -96381,7 +96402,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flag bits, and the game changes the one given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -101203,6 +101225,7 @@
           "_DAMAGE_OBJECT_FRAGMENT_CHILD"
         ],
         "refused": null,
+        "limit": "A resource may not give `index` less than 0: the game only checks that the fragment is below the object's count, and a negative one reads far past its fragments.",
         "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -102946,6 +102969,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -104731,7 +104755,7 @@
         "hash": "0xDE33FBD1D032C36C",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
@@ -105253,7 +105277,7 @@
         "hash": "0x289C5B70BC28D030",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           }
         ],
@@ -105261,7 +105285,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -109627,15 +109651,15 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
-            "type": "int"
+            "name": "weaponHash",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -114410,26 +114434,27 @@
         "hash": "0x380A916FD7F381C5",
         "params": [
           {
-            "name": "randomInt",
+            "name": "index",
             "type": "int"
           },
           {
             "name": "x",
-            "type": "Vector3*"
+            "type": "float*"
           },
           {
             "name": "y",
-            "type": "Vector3*"
+            "type": "float*"
           },
           {
             "name": "z",
-            "type": "Vector3*"
+            "type": "float*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": [
@@ -114767,6 +114792,7 @@
           "_SET_PED_ARMOUR_ZONE_HEALTH"
         ],
         "refused": null,
+        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and changes an entry before the array for a negative one.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -117628,6 +117654,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `bodyPart` less than 0: the game only checks that the index is not too high, and changes an entry before the array for a negative one.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -136004,6 +136031,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `stat` less than 0: the game only checks that a stat is not too high, and reaches a negative one before its stats.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -139379,7 +139407,7 @@
         "hash": "0xB330F335BBABBCF7",
         "params": [
           {
-            "name": "i0",
+            "name": "dataItem",
             "type": "int"
           }
         ],
@@ -141965,7 +141993,7 @@
         "params": [
           {
             "name": "character",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "stat",
@@ -141980,6 +142008,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `stat` less than 0: the game only checks that a stat is not too high, and reaches a negative one before its stats.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -147075,7 +147104,7 @@
         "hash": "0x041DB127F268CA75",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
@@ -148120,6 +148149,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `scope` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
         "fully_documented": true,
         "docs_page": "docs/natives/PROPSET.md",
         "examples": []
@@ -151059,7 +151089,7 @@
         "hash": "0xC148E39994ED217E",
         "params": [
           {
-            "name": "i0",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -151071,6 +151101,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `slot` less than 0: the game only checks that the slot is not too high, and walks an entry before its ten slots for a negative one.",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -151103,7 +151134,7 @@
         "hash": "0x36A8BA7B778D681D",
         "params": [
           {
-            "name": "i0",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -151115,6 +151146,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `slot` less than 0: the game only checks that the slot is not too high, and walks an entry before its ten slots for a negative one.",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -158707,7 +158739,7 @@
         "hash": "0x96C6E47F52783B96",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
@@ -168987,7 +169019,7 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "taskId",
             "type": "int"
           },
           {
@@ -170501,6 +170533,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `menuItem` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -181697,7 +181730,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "setup",
             "type": "int"
           },
           {
@@ -188955,6 +188988,7 @@
           "_GET_BOXCAR_MODEL_FROM_TRAIN_CONFIG"
         ],
         "refused": null,
+        "limit": "A resource may not give `trainCarIndex` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
