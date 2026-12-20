@@ -705,3 +705,89 @@ A placeholder named for its type and position (`ped0`, `entity1`, `vehicle2`, `o
 type the handler proves (the cell goes to the ped, entity, vehicle or object lookup) is named
 `ped`, `entity`, `vehicle` or `object` (then `ped2`... for a second one): 1,900 rows. Other
 placeholders (`i1`, `b2`, `f3`, `any4`) keep their names until something shows what they are.
+
+### Batch 9: the vehicle creation block, and what ports need
+
+`VI_CREATE_VEHICLE_ASYNC` (`0xE964952958DEF7B3`, handler `+0x4A80260`) copies cells 0-11 as a
+96-byte block, hands it with cell 12 (a qword, the cancel token) and cell 13 (a dword, the task
+type's token) to `+0x4AB82C0`, and returns a script task. The block, as `+0x4AB91F0`,
+`+0x4AB8720`, `+0x4AB8800` and `+0x4AB8920` read it (offsets from the block's start; cell =
+offset / 8):
+
+| Block | Type | What the code does with it | Parameter |
+|---|---|---|---|
+| `+0x00` | u64 | the model key, looked up by `+0xBF810` (as `CREATE_OBJECT`'s). When `+0x46` or `+0x47` is 1, its low dword is instead a hash searched in one of two sorted tables (and the model taken from the entry) | `modelKey:Hash64` |
+| `+0x08` | u32 | when not 0: looked up in the metadata store `0xA9EC8E0` as type 2, the store `GET_NUM_MODELS_IN_POPULATION_SET` and `_PICK_VEHICLE_MODEL_FROM_POPULATION_SET` use. With a model, the model must be in the set (`+0x4A2380`) or the creation fails; without one, a model is picked from the set (`+0x115ABC0`) | `populationSet:Hash` |
+| `+0x10` | pointer | a script array (count `u32` at `+0x08`, item size at `+0x10`, items from `+0x28`): up to 7 dwords copied into the creation's `+0xE8` ... `+0x118`; null or empty skips it | `hashList:Any*` (what the dwords are is not known) |
+| `+0x18`, `+0x1C` | u32, u32 | `+0x18` to the creation's `+0xE0` when not 0; `+0x1C` to `+0xDC` (the game's calls give -1) | `values18And1C:Hash64` (both halves kept) |
+| `+0x20` | Vector3 | the position; refused unless \|x\|, \|y\| < 32768 and \|z\| < 2700. At z <= -100 the ground's height is found there (`+0xFDBA70`) and the model's lower bound taken off | `coords:Vector3` |
+| `+0x30` | f32 | the heading in degrees, brought into one turn | `heading:float` |
+| `+0x34` | f32 | with `+0x3A`: to the creation's `+0x620` (left 0 by the float cell) | (high half of `heading`'s cell) |
+| `+0x38` | u8 | to `+0x6C4`; when 0, `+0x39` is cleared first | `flags38:Hash64`, byte 0 |
+| `+0x39` | u8 | handed with the calling script to `+0xC16810`, which asks the script's network handler (`+0x378` of the script) and, when the byte is 1, a method of it: owned by the script's host | byte 1 |
+| `+0x3A`, `+0x3B` | u8 | `+0x3A` = 1 sets `+0x270` and takes `+0x34`; `+0x3B` = 1 then sets `+0x27C` to 9 | bytes 2, 3 |
+| `+0x3C` | u32 | to `+0x2DC` | bytes 4-7 |
+| `+0x45` | u8 | when 1: `+0x6C8` set and `+0x6CC` from `+0x126CDA0(position)` | `flags40:Hash64`, byte 5 |
+| `+0x46`, `+0x47` | u8 | the model's low dword is a set's hash (see `+0x00`); it also goes to the creation's `+0x120` / `+0xD8` | bytes 6, 7 |
+| `+0x48` | u8 | to the creation's `+0x693` and `+0x694` | `flags48:Hash64`, byte 0 |
+| `+0x49` | u32 | to `+0x98` (four bytes, unaligned) | bytes 1-4 |
+| `+0x4D`, `+0x4E` | u8 | to `+0x6D6`, `+0x6D7` | bytes 5, 6 |
+| `+0x50` | f32 | to `+0x6D8` | `f50:float` |
+| `+0x54` | f32 | to `+0x278` only when above 0 (the game's calls give -1.0; the float cell leaves 0, the same) | (high half of `f50`'s cell) |
+| `+0x58` | 8 bytes | not read | `unused58:Any` |
+
+The game's scripts build the block with a library function and then set `+0x30`, `+0x34`
+(0.2 in one call), the bytes `+0x38`, `+0x39`, `+0x3A`, `+0x3B`, `+0x45`, `+0x46`, `+0x47`,
+`+0x48`, `+0x4B`, `+0x4C`, `+0x10` (an array of the caller's) and `+0x18`; one script sets
+`+0x38`, `+0x39`, `+0x3A`, `+0x45`, `+0x3B` from bits 1, 2 (inverted), 4 (inverted), 6 and 8
+(inverted) of its own flags. The framework's vehicles are made with model, position, heading,
+`+0x1C` = -1, the flag bytes `0x10100` and `+0x54` = -1.0 (`romevi_game::spawn::vehicle_cells`).
+A resource does not need the native: the server's entities make vehicles for every player.
+
+`VI_CREATE_PED_ASYNC` (`0x84FAC91ED5FE7B56`, handler `+0x4BC8CF0`) reads its cells one by one
+and hands them to `+0x4BEDAB0`: cell 0 a qword (the model key the framework gives it, as for
+vehicles), 1-2 the position, 3 the heading (float), 4-6 tested as BOOLs, 7 not read, 8 a qword
+and 9 a dword handed together as a 12-byte pair (stored, not proven a value: `any8` stays
+`Any`), 10 a BOOL, 11-12 sixteen bytes handed on (an entity), 13 the task type's token.
+
+What the ports of other platforms' resources looked for, and what this build has:
+
+| Wanted | In this build |
+|---|---|
+| Weather setters | `SET_WEATHER_TYPE` (verified-high), `SET_CURR_WEATHER_STATE`, `_SET_WEATHER_TYPE_FROZEN`, `CLEAR_OVERRIDE_WEATHER` (traced) |
+| Clock setters | `SET_CLOCK_TIME` (verified-high), `PAUSE_CLOCK`, `ADVANCE_CLOCK_TIME_TO`, `ADD_TO_CLOCK_TIME` (traced) |
+| Street names | `GET_STREET_NAME_AT_COORD` (traced): writes two hashes (the street and the crossing road), not text |
+| Playing an animation | `PLAY_ENTITY_SCRIPTED_ANIM` with its block ([The animation block](#the-animation-block)) |
+| Vehicle parts | `VI_APPLY_VEHICLE_LOOK_RECIPE` / `VI_REMOVE_VEHICLE_LOOK_RECIPE` (a part key) |
+| Network id of an entity | none: `NETWORK_HAS_CONTROL_OF_NETWORK_ID`, `NETWORK_REQUEST_CONTROL_OF_NETWORK_ID`, `SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES` and `_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID` read none of their cells in this build |
+| Plate text | none found: no native reaches a plate text. `_RESET_VEHICLE_NUMBER_PLATE_TEXT` reaches the vehicle's look component (`+0x3D45840`, the same code as `SET_VEHICLE_MOD_KIT` and `VI_SET_VEHICLE_LOOK_PRESET`), which formats a number and applies a look again |
+| Hiding the radar or HUD parts | none found by name or reach; the framework takes HUD parts off through the HUD manager's rules (`romevi_game::hud`) |
+| A frontend sound | the audio asset and sound-set natives (`_AUDIO_SOUND_SET_CREATE`, `_AUDIO_SOUND_SET_SOUND_CREATE`, `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND`) take handles of script objects the game's scripts make; not usable from a resource yet |
+
+### Batch 10: the player action block
+
+The eleven `_ALTER_PLAYER_ACTION_*` natives (handlers `+0x44FC...`) copy their first six cells
+as a 48-byte block and hand it to a worker (`+0x451C2D0` ... `+0x451CCC0`), each of which
+resolves it with `+0x451C630`: `+0x00` a dword that must not be 0 (the action), `+0x04` a
+16-byte entity handle (unaligned, resolved by `+0x350170`), `+0x18` not read, `+0x20` a position
+used when there is no entity. The cells are `actionIdAndEntity`, `actionEntity`,
+`actionEntityEnd` (`Hash64`, so no half is cut), `unused3` and `actionCoords` (a Vector3). After
+the block: `_SET_COORDS` a Vector3, `_SET_FLAG` a dword and a BOOL, `_CLEAR_FLAG` a dword,
+`_SET_LINKED_ENTITY` a 64-byte second block (`+0x00` and `+0x10` sixteen bytes each, `+0x20` a
+position, `+0x30` a byte and `+0x34` a dword, `+0x38` a byte). `_SET_CONTEXT`, `_SET_HELP_TEXT`
+and `_SET_LABEL` keep their last cells as they were (a qword handed on).
+
+### Batch 11: the train creation block
+
+`_CREATE_TRAIN_ASYNC` (`0xD726B338CE1546BF`, handler `+0x4A801F0`) copies cells 0-5 as a
+48-byte block and hands it with cell 6 (a qword, the cancel token) and cell 7 (a dword, the task
+type's token) to `+0x4AB94C0`, which returns a script task. In the block: `+0x00` a dword looked
+up by `+0x7957A0` (the train configuration: `_GET_NUM_CARS_FROM_TRAIN_CONFIG`, `_GET_TRAIN_MODEL_FROM_TRAIN_CONFIG_BY_CAR_INDEX` and `_HAS_SPACE_FOR_MISSION_TRAIN` reach the same lookup), `+0x10` the position (put into a vehicle block and
+checked by the vehicle creation's position check `+0x4AB8720`), `+0x20` and `+0x24` floats
+(`+0x24` to the train's `+0x790`), `+0x28` and `+0x29` bytes as the vehicle block's `+0x38` and
+`+0x39` (`+0x29` cleared when `+0x28` is 0), `+0x2A`, `+0x2B` bytes to the train's `+0x770` to
+`+0x773`. `+0x08` is kept `Any` (not seen read).
+
+`_GET_PAUSE_STATE_FLAGS` (`0x720E1FEEB8C2F549`, `+0x3E86BE0`) returns a byte of flags from
+`+0x3EB0870`, not a BOOL: bit 0 from `+0x4F7B6A0`, bit 1 from `+0x523C900`, bit 2 from
+`+0x523C910`, bit 7 from `+0x4EEC1E0`. Which of them is the pause menu is not known yet.

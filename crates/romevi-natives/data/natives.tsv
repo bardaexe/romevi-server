@@ -2328,7 +2328,7 @@ AE0CB4A1F40EDF81	4A84EF0	MISC	_GET_OPEN_ACTIVITIES_OF_TYPE	traced	int	i0:int,ent
 A1A61CD4B04C12D2	3E86B30	MISC	_GET_OR_CREATE_BLIP_FOR_LOCATION	traced	int	i0:int		
 EC3033DE5262205E	3E86B90	MISC	_GET_OUTFIT_TAG_HASHES	traced	Any	i0:int		
 144D456E691F7AD6	3C0BD90	MISC	_GET_OVERRIDE_ITEM_ID	vise:proposed	Any	any0:Any		
-720E1FEEB8C2F549	3E86BE0	MISC	_GET_PAUSE_STATE_FLAGS	traced	BOOL			
+720E1FEEB8C2F549	3E86BE0	MISC	_GET_PAUSE_STATE_FLAGS	traced	int			
 BF98232BC004EAAC	3E86C30	MISC	_GET_PED_FROM_INDEXED_ITEM	traced	Ped	item:ScrHandle		
 527163D2EBCE5901	4D02420	MISC	_GET_PERLIN_NOISE_3D	traced	float	vec0:Vector3		
 BD9503EBA72EEA97	3E86C90	MISC	_GET_PERSCHAR_FROM_INDEXED_ITEM	traced	Entity	i0:int		
@@ -3413,7 +3413,7 @@ CD5AC2445A790414	4BDC1E0	PED	SPAWNPOINTS_IS_SEARCH_COMPLETE	traced	BOOL
 6F52AD9BD206FC73	4BDC280	PED	SPAWNPOINTS_START_SEARCH	traced	void	coords:Vector3,width:float,p4:float,spawnpointsFlag:int,p6:float,duration:int,f6:float,p8:float		
 5D6B73FD4A1FFE7F	4BDC3D0	PED	STOP_PED_WEAPON_FIRING_WHEN_DROPPED	vise:named	void	ped:Ped		
 38D4FA96D7A2C93A	4BDC590	PED	TIME_SINCE_PED_LAST_SHOT	traced	float	ped:Ped		
-84FAC91ED5FE7B56	4BC8CF0	PED	VI_CREATE_PED_ASYNC	inferred-medium	Any	any0:Any,vec1:Vector3,f2:float,b3:BOOL,b4:BOOL,b5:BOOL,unused7:int,any7:Any,i8:int,b9:BOOL,entity:Entity,i11:int	_CREATE_PED_OUTFIT_VARIANT	
+84FAC91ED5FE7B56	4BC8CF0	PED	VI_CREATE_PED_ASYNC	traced	Any	modelKey:Hash64,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,b5:BOOL,unused7:int,any8:Any,i9:int,b10:BOOL,entity:Entity,taskTypeToken:int	_CREATE_PED_OUTFIT_VARIANT	
 8A0D044446E8FB87	4BCB960	PED	VI_GET_PED_VITAL	verified-descriptive	float	ped:Ped,index:int	_GET_PED_ARMOUR_ON_BODY_PART	
 9B2B5774602469A3	4BCD1B0	PED	VI_GET_PED_VITAL_MAX	verified-descriptive	float	ped:Ped,index:int	_GET_PED_MAX_ARMOUR_ON_BODY_PART,GET_PED_LASSO_HOGTIE_FLAG	
 2E7315027B8AAD03	4BCFBB0	PED	VI_IS_PED_USABLE	verified-descriptive	BOOL	ped:Ped,allowFlags:int	_IS_PED_ACTIVE	
@@ -4238,17 +4238,17 @@ B2320252A44A6C95	44FE090	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_TARGET_AT_COORDS	t
 4049F64BD9922282	44FC170	PLAYER	_ADD_STORY_CHARACTER_TEMPERAMENT_DELTA	traced	void	i0:int,i1:int,f2:float		
 708516B9C4A33070	44FC1C0	PLAYER	_ADD_STORY_CHARACTER_TEMPERAMENT_EVENT	traced	void	i0:int,i1:int,entity:Entity		
 F7C6A5E3507AB2AC	44FC220	PLAYER	_ADD_TO_PLAYER_ALT_LIST	vise:proposed	void	i0:int,any1:Any,i2:int		
-B15D6906AA057EBD	44FC340	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any		
-AE27153E35C785F7	44FC3A0	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any		
-00E281C3F67257A4	44FC400	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_FLAG	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,i6:int		
-9CC36EC490BF8052	44FC470	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_LABEL	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any		
-BFA8DF38322848BE	44FC4D0	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any		
-68F80E1C8592CDC2	44FC530	PLAYER	_ALTER_PLAYER_ACTION_SET_CONTEXT	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,ref6:Any*,i7:int		
-1371DE4D38730410	44FC5B0	PLAYER	_ALTER_PLAYER_ACTION_SET_COORDS	vise:proposed	void	ref0:Any*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,vec6:Vector3		
-8E837F46F857E020	44FC620	PLAYER	_ALTER_PLAYER_ACTION_SET_FLAG	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,i6:int,b7:BOOL		
-A752236B2DB6B400	44FC690	PLAYER	_ALTER_PLAYER_ACTION_SET_HELP_TEXT	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,any6:Any		
-4A38EC146ADCB8B0	44FC760	PLAYER	_ALTER_PLAYER_ACTION_SET_LABEL	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,any6:Any		
-88DEDACFB3A4908C	44FC830	PLAYER	_ALTER_PLAYER_ACTION_SET_LINKED_ENTITY	vise:proposed	void	outVec0:Vector3*,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,any6:Any,any7:Any,any8:Any,any9:Any,ref10:Any*,any11:Any,any12:Any,any13:Any		
+B15D6906AA057EBD	44FC340	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_ALL_FLAGS	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3		
+AE27153E35C785F7	44FC3A0	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_ALL_OVERRIDES	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3		
+00E281C3F67257A4	44FC400	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_FLAG	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,i6:int		
+9CC36EC490BF8052	44FC470	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_LABEL	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3		
+BFA8DF38322848BE	44FC4D0	PLAYER	_ALTER_PLAYER_ACTION_CLEAR_LINKED_ENTITY	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3		
+68F80E1C8592CDC2	44FC530	PLAYER	_ALTER_PLAYER_ACTION_SET_CONTEXT	vise:proposed	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,ref6:Any*,i7:int		
+1371DE4D38730410	44FC5B0	PLAYER	_ALTER_PLAYER_ACTION_SET_COORDS	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,coords:Vector3		
+8E837F46F857E020	44FC620	PLAYER	_ALTER_PLAYER_ACTION_SET_FLAG	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,i6:int,b7:BOOL		
+A752236B2DB6B400	44FC690	PLAYER	_ALTER_PLAYER_ACTION_SET_HELP_TEXT	vise:proposed	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,any6:Any		
+4A38EC146ADCB8B0	44FC760	PLAYER	_ALTER_PLAYER_ACTION_SET_LABEL	vise:proposed	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,any6:Any		
+88DEDACFB3A4908C	44FC830	PLAYER	_ALTER_PLAYER_ACTION_SET_LINKED_ENTITY	traced	void	actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,link00:Hash64,link08:Hash64,link10:Hash64,link18:Hash64,linkCoords:Vector3,link30:Hash64,link38:int		
 CE3B788D5B3C6F40	44FC8B0	PLAYER	_ARE_ANY_PEDS_SUSPICIOUS_OF_PLAYER	traced	BOOL	i0:int		
 CB97AF87361838B0	44FCBA0	PLAYER	_BLOCK_PLAYER_ACTIVITY_FLAGS	traced	void	i0:int		
 A0A1CFBB9A79C349	44FCE20	PLAYER	_CHANGE_PLAYER_PERSCHAR_ASYNC	vise:proposed	Any	hash0:Hash,b1:BOOL,b2:BOOL,b3:BOOL,any4:Any,i5:int		
@@ -6188,7 +6188,7 @@ AB0EAE71BC5183FC	4A95500	VEHICLE	SKIP_TIME_IN_PLAYBACK_RECORDED_VEHICLE	inferred
 2D3301DFFC5A2B99	4A959E0	VEHICLE	SUPPRESS_NEONS_ON_VEHICLE	inferred-medium	void	vehicle:Vehicle,toggle:BOOL	_STOP_VEHICLE_ALARM	
 868063AAEC38E430	4A96330	VEHICLE	TRACK_VEHICLE_VISIBILITY	inferred-medium	void	vehicle:Vehicle	_TRIGGER_ENGINE_FAILURE	
 F8D9720AB9633C40	4A7E390	VEHICLE	VI_APPLY_VEHICLE_LOOK_RECIPE	xbox-reviewed-descriptive	void	vehicle:Vehicle,recipeHash:Hash32	_ADD_MOD_ITEM_TO_VEHICLE	
-E964952958DEF7B3	4A80260	VEHICLE	VI_CREATE_VEHICLE_ASYNC	inferred-medium	Any	any0:Any,any1:Any,any2:Any,any3:Any,ref4:Any*,any5:Any,any6:Any,any7:Any,ref8:Any*,any9:Any,any10:Any,any11:Any,any12:Any,i13:int	_CREATE_VEHICLE_FROM_SETUP_ASYNC	
+E964952958DEF7B3	4A80260	VEHICLE	VI_CREATE_VEHICLE_ASYNC	traced	Any	modelKey:Hash64,populationSet:Hash,hashList:Any*,values18And1C:Hash64,coords:Vector3,heading:float,flags38:Hash64,flags40:Hash64,flags48:Hash64,f50:float,unused58:Any,cancelToken:Any,taskTypeToken:int	_CREATE_VEHICLE_FROM_SETUP_ASYNC	
 9CD285459F2C40F9	4A86340	VEHICLE	VI_GET_VEHICLE_TRANSFORM_BOUNDS	xbox-reviewed-descriptive	void	vehicle:Vehicle,outMinimum:Vector3*,outMaximum:Vector3*	_GET_VEHICLE_DIMENSIONS	
 2A3EF9B7C56C783A	4A89070	VEHICLE	VI_HAS_VEHICLE_LOOK_RECIPE	xbox-reviewed-descriptive	BOOL	vehicle:Vehicle,recipeHash:Hash32	_IS_MOD_INSTALLED_ON_VEHICLE	
 BAF45734DD937C4E	4A8CF40	VEHICLE	VI_REMOVE_VEHICLE_LOOK_RECIPE	xbox-reviewed-descriptive	void	vehicle:Vehicle,recipeHash:Hash32	_REMOVE_MOD_ITEM_FROM_VEHICLE	
@@ -6228,7 +6228,7 @@ BF4D48DAFE1A0EC1	4A7F9C0	VEHICLE	_CLEAR_CUSTOM_VEHICLE_ACCESS_FLAGS	traced	void	
 EDDCDDDD92A5C845	4A7FB90	VEHICLE	_CLEAR_PARKED_VEHICLE_DENSITY_MULTIPLIER	traced	void			
 CF82A1E0E40A9013	2B78AE0	VEHICLE	_CLEAR_VEHICLE_DAMAGE_HISTORY	traced	void	vehicle:Vehicle		
 4DE55F6043573D55	4A7FDA0	VEHICLE	_CLEAR_VEHICLE_SMOULDERING	traced	void	vehicle:Vehicle,b1:BOOL		
-D726B338CE1546BF	4A801F0	VEHICLE	_CREATE_TRAIN_ASYNC	vise:proposed	Any	any0:Any,any1:Any,ref2:Any*,any3:Any,any4:Any,any5:Any,any6:Any,i7:int	_CREATE_VEHICLE_ASYNC	
+D726B338CE1546BF	4A801F0	VEHICLE	_CREATE_TRAIN_ASYNC	traced	Any	trainConfig:Hash,any1:Any,coords:Vector3,floats20And24:Hash64,flags28:int,cancelToken:Any,taskTypeToken:int	_CREATE_VEHICLE_ASYNC	
 6619251BCEC81237	4A80440	VEHICLE	_DEACTIVATE_VEHICLE_FLAG_OVERRIDE	traced	void	vehicle:Vehicle,i1:int		
 C6FD67CD328ED51C	4A806F0	VEHICLE	_DETACH_VEHICLE_FROM_ANY_CARRIER	traced	void	vehicle:Vehicle		
 DCDA5E7A5BF07361	44BDAC0	VEHICLE	_DISABLE_VEHICLE_BEHAVIOUR_FLAG	traced	void	entity:Entity,i1:int		
