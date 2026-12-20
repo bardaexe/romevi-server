@@ -79,7 +79,11 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
         ("REQUEST_MODEL", vec![json!(0x1234_5678_9ABC_DEF0u64)]),
         (
             "_CREATE_BLACKBOARD_FLOAT_LISTENER",
-            vec![json!("a string"), json!(0.25)],
+            vec![json!("a string"), json!("another string")],
+        ),
+        (
+            "_SET_UIAPP_EVENT_HANDLER",
+            vec![json!(7), json!(0), json!(0.25)],
         ),
         ("GET_MODEL_DIMENSIONS", vec![json!(7)]),
         (

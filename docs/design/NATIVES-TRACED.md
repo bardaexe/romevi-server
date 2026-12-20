@@ -1106,3 +1106,51 @@ a filter copied whole (`+0x3E9F480`; the game's script fills it with dwords), ce
 BOOL bytes folded into a flag mask (`flags30`, `flag38`), cell 8 the address the collection's
 size is written to. `TASK_GO_STRAIGHT_TO_COORD` and `VI_GIVE_ITEM_TO_PED_ASYNC` keep their
 batch 2 and 9 rows.
+
+### Batch 18: the remaining `Any` cells by the function they reach
+
+The one-cell `Any` parameters left (305 before this batch) were grouped by the first function
+each reaches (the analyzer's `deeper` record), and each group's function read once.
+
+- **Model keys compared whole.** `_GET_RENDERTARGET_NUM_OF_MODEL`, `_GET_RENDERTARGET_HASH_OF_MODEL`,
+  `_UPDATE_BINK_MOVIE_ON_MODEL` (the render target map, `+0x171F5C0` / `+0x260DDB0`: the 64-bit
+  key compared with `cmp qword`, its own bits used as the map's hash), `_REMOVE_PARTICLE_FX_FROM_MODEL`
+  (`+0x29E6C10`, a sorted list searched by the 64-bit key), `_REGISTER_ENTITY_VISUAL_STATE_MODEL`
+  (`+0x2617F00`, stored as a map key), `_GET_MODEL_PART_OFFSET` / `_GET_MODEL_PART_SCALE`
+  (`+0x24E8790`, a binary search on the 64-bit key), and the item database's model records
+  (`cmp qword [record+0x20], key`: `_GET_MODEL_ITEMS`, `_GET_MODEL_ITEM_KEYS`,
+  `_GET_ALL_VEHICLE_MODEL_TAGS`, and the eight `_GET_VEHICLE_*_FROM_MODEL`): `model:Hash64`. They
+  are not shown to reach the model lookup itself, so their names stay `model`.
+- **Model keys through the model lookup.** `GET_RANDOM_VEHICLE_IN_SPHERE` and its front and back
+  bumper variants hand cell 4 to `+0xBF810` (`+0x4AAD680`; 0 = any model): `modelKey:Hash64`.
+- **Scenario points are 16-byte handles.** The scenario map (`+0x74A300`, `+0x1930A50`) is keyed
+  by the handle's first 8 bytes, compared whole; the natives that already took a scenario point as
+  `entity:Entity` (`DOES_SCENARIO_POINT_EXIST` and others) read the same two cells. So
+  `_GET_PED_USING_SCENARIO_POINT`, `_GET_SCENARIO_POINT_TIME_TILL_PED_LEAVES`,
+  `_GET_SCENARIO_POINT_TYPE`, `_IS_SCENARIO_POINT_FLAG_SET`, `_SET_SCENARIO_POINT_RADIUS` and
+  `_CLEAR_HANDOFF_OBJECT_FOR_POINT` take `scenarioPoint:Entity` (their `scenario:int` /
+  `unused1:int` was the handle's second half).
+- **Vehicle control inputs.** The five `_SET_VEHICLE_CONTROL_INPUT_*` / `_TRY_GET_VEHICLE_CONTROL_INPUT_*`
+  natives take the input as one 64-bit cell whose halves are swapped (`rorx … 0x20`) and used as
+  two keys (`+0x5D96B10`, `+0x3826E60`); the game's scripts write an input hash to its low half
+  and 0 to its high half: `input:Hash64`. `_TRY_GET_VEHICLE_CONTROL_INPUT_INT` writes a dword to
+  its last cell's address: `outValue:int*`.
+- **Script references.** Cells whose callee marks the heap card of the address (the pattern of
+  batch 16) or that the game's scripts fill with a delegate (`new_builtin`) right before the call:
+  the five `_CREATE_BLACKBOARD_*_LISTENER`s' second cell (`+0x81B9B0`: `callback:Any*`; the first
+  cell is the blackboard object), the nine `_EVENTS_UI_NOTIFY_ARRAY_*` (`+0x1C294F0`: the address
+  of an array field inside a script object, `array:Any*`), and the callbacks of
+  `_UNREGISTER_SCRIPTED_AUDIO(_SCENE)_CALLBACK`, `_SYNC_TRY_REGISTER_SCREENSHOT_CALLBACK`,
+  `_REGISTER_DIALOG_CALLBACK`, `_REGISTER_UI_MESSAGE_CALLBACK`, the four law record callbacks,
+  `_REGISTER_ON_ANY_DOOR_EVENT`, the four `_REGISTER_ON_DOOR_*`, `_REGISTER_GAMEMODE_CALLBACK`,
+  `_UNREGISTER_CALLBACK_FOR_THIS_SCRIPT` and `_REGISTER_PAGE_CALLBACK`: `callback:Any*`.
+  (`_REGISTER_SCRIPTED_AUDIO(_SCENE)_CALLBACK`, `_REGISTER_HASH_CALLBACK` and
+  `_SET_UIAPP_EVENT_HANDLER` stay `Any`: their call sites do not show what the cell holds.)
+- **Two string natives (coordinator's reading, rows left for the script string work):**
+  `GET_LENGTH_OF_LITERAL_STRING`'s worker is the same hash dispatcher as
+  `_GET_ARBITRARY_STRING_HASH`'s (`+0x4F66800`, kind `0xF` against kind 5): it returns a hash
+  of the text, not its length. `GET_HASH_KEY`'s worker (`+0x4FC2180`) picks the hash function by
+  kind from a table (kind 0). Their parameter types are left to that work, as are the six other
+  `const char*` parameters it changes (`GET_INTERIOR_AT_COORDS_WITH_TYPE`, the three
+  `_NAVMESH_*_SWAP`, `REQUEST_STREAMED_TEXTURE_DICT`,
+  `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH`).
