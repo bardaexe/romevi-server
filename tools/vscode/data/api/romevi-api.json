@@ -29211,7 +29211,7 @@
     "count": 6829,
     "callable": 6817,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 1210,
+    "fully_documented": 1211,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -29759,7 +29759,7 @@
           },
           {
             "name": "archetype",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -30459,7 +30459,7 @@
           },
           {
             "name": "groupName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p2",
@@ -30980,7 +30980,7 @@
         "params": [
           {
             "name": "radioStation",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -31626,7 +31626,7 @@
         "params": [
           {
             "name": "zoneName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p1",
@@ -32215,7 +32215,7 @@
         "params": [
           {
             "name": "newsStory",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -39004,7 +39004,7 @@
         "params": [
           {
             "name": "shakeName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "intensity",
@@ -39898,7 +39898,7 @@
         "params": [
           {
             "name": "cameraDictionary",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -39955,7 +39955,7 @@
         "params": [
           {
             "name": "cameraDictionary",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -40619,7 +40619,7 @@
         "params": [
           {
             "name": "cameraDictionary",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -42715,7 +42715,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -44985,7 +44985,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -45009,7 +45009,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -45033,7 +45033,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -45053,7 +45053,7 @@
         "params": [
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "type",
@@ -45077,7 +45077,7 @@
         "params": [
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "type",
@@ -45120,7 +45120,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -45144,7 +45144,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -45172,7 +45172,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -45228,7 +45228,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -45256,7 +45256,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "timestamp",
@@ -45345,7 +45345,7 @@
         "params": [
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "type",
@@ -46124,11 +46124,11 @@
           },
           {
             "name": "animDict",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "animName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "float",
@@ -46177,7 +46177,7 @@
           },
           {
             "name": "boneName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -47710,11 +47710,11 @@
           },
           {
             "name": "animDict",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "animName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "taskFlag",
@@ -49428,11 +49428,11 @@
           },
           {
             "name": "animation",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "animGroup",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p3",
@@ -54994,7 +54994,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "b2",
@@ -55570,7 +55570,7 @@
           },
           {
             "name": "dofName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "fillState",
@@ -56950,7 +56950,7 @@
           },
           {
             "name": "eventName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p2",
@@ -58969,7 +58969,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -59126,7 +59126,7 @@
           },
           {
             "name": "propertyName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "amount",
@@ -59288,11 +59288,11 @@
         "params": [
           {
             "name": "oldAsset",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "newAsset",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -59481,7 +59481,7 @@
         "params": [
           {
             "name": "modifierName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "transition",
@@ -59590,7 +59590,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -60259,7 +60259,7 @@
         "params": [
           {
             "name": "effectName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "Hash",
@@ -60345,7 +60345,7 @@
         "params": [
           {
             "name": "effectName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p1",
@@ -60375,7 +60375,7 @@
         "params": [
           {
             "name": "effectName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "strength",
@@ -60447,7 +60447,7 @@
         "params": [
           {
             "name": "effectName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -68373,7 +68373,7 @@
           },
           {
             "name": "entitySetName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p2",
@@ -68430,7 +68430,7 @@
           },
           {
             "name": "entitySetName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p2",
@@ -68752,7 +68752,7 @@
           },
           {
             "name": "entitySetName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -68995,7 +68995,7 @@
           },
           {
             "name": "entitySetName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -69685,7 +69685,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -72528,7 +72528,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "key",
@@ -74390,7 +74390,7 @@
         "params": [
           {
             "name": "guardZoneName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "coords",
@@ -77447,7 +77447,7 @@
           },
           {
             "name": "i2",
-            "type": "int"
+            "type": "float"
           },
           {
             "name": "i3",
@@ -80014,11 +80014,11 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i2",
@@ -81806,7 +81806,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -85224,7 +85224,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -87404,7 +87404,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -88740,7 +88740,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -90699,7 +90699,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "b2",
@@ -93277,7 +93277,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -93329,7 +93329,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -97893,7 +97893,7 @@
           },
           {
             "name": "cancelToken",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "taskTypeToken",
@@ -99071,7 +99071,7 @@
           },
           {
             "name": "cancelToken",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "taskTypeToken",
@@ -106761,7 +106761,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -106785,7 +106785,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "float",
@@ -106809,7 +106809,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -107799,19 +107799,19 @@
         "hash": "0xB9548C32BD16DC09",
         "params": [
           {
-            "name": "ped0",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "component",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:named",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -109579,11 +109579,11 @@
           },
           {
             "name": "animName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "animDict",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -115354,7 +115354,7 @@
           },
           {
             "name": "any6",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "b7",
@@ -115366,7 +115366,7 @@
           },
           {
             "name": "any9",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "i10",
@@ -116836,7 +116836,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -116860,7 +116860,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "float",
@@ -116884,7 +116884,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "Hash",
@@ -117778,7 +117778,7 @@
           },
           {
             "name": "propName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "detachProp",
@@ -118122,7 +118122,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -118162,7 +118162,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -118657,7 +118657,7 @@
           },
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -120322,7 +120322,7 @@
           },
           {
             "name": "presetName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "targetPed",
@@ -121533,7 +121533,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -121557,7 +121557,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -121581,7 +121581,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -121605,7 +121605,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -121653,7 +121653,7 @@
           },
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -122073,7 +122073,7 @@
           },
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -123971,7 +123971,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "float"
           }
         ],
         "returns": "void",
@@ -124411,7 +124411,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -124443,7 +124443,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -124475,7 +124475,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -124507,7 +124507,7 @@
           },
           {
             "name": "variableName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -129088,7 +129088,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "hash1",
@@ -133853,7 +133853,7 @@
           },
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -133951,7 +133951,7 @@
           },
           {
             "name": "model",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "hash2",
@@ -135444,7 +135444,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -135484,7 +135484,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "float",
@@ -138996,7 +138996,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -146172,7 +146172,7 @@
         "params": [
           {
             "name": "scriptName",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -146500,7 +146500,7 @@
         "params": [
           {
             "name": "nameHash",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -149267,7 +149267,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "b2",
@@ -149695,7 +149695,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "b1",
@@ -150143,7 +150143,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -150455,7 +150455,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -150615,7 +150615,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -150695,7 +150695,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -151065,11 +151065,11 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "Entity",
@@ -151317,7 +151317,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "hash2",
@@ -151569,7 +151569,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -155336,7 +155336,7 @@
         "params": [
           {
             "name": "animSet",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -155358,7 +155358,7 @@
         "params": [
           {
             "name": "clipSet",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -155802,7 +155802,7 @@
         "params": [
           {
             "name": "animSet",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -155824,7 +155824,7 @@
         "params": [
           {
             "name": "clipSet",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -155936,7 +155936,7 @@
         "params": [
           {
             "name": "clipSet",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -157501,7 +157501,7 @@
           },
           {
             "name": "any1",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "i2",
@@ -157509,7 +157509,7 @@
           }
         ],
         "returns": "Any",
-        "confidence": "traced",
+        "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -158445,7 +158445,7 @@
           },
           {
             "name": "unused6",
-            "type": "int"
+            "type": "float"
           },
           {
             "name": "p6",
@@ -158765,7 +158765,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -159108,7 +159108,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "point",
@@ -159671,7 +159671,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -159691,7 +159691,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -160176,11 +160176,11 @@
           },
           {
             "name": "animDictionary",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "animationName",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "blendDelta",
@@ -162866,7 +162866,7 @@
           },
           {
             "name": "any4",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "i5",
@@ -164202,7 +164202,7 @@
           },
           {
             "name": "conditionalAnim",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "p3",
@@ -165869,7 +165869,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "coords",
@@ -165905,7 +165905,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "point",
@@ -165933,7 +165933,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "points",
@@ -165957,7 +165957,7 @@
         "params": [
           {
             "name": "name",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "point",
@@ -168031,7 +168031,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "scenario",
@@ -168039,7 +168039,7 @@
           }
         ],
         "returns": "Ped",
-        "confidence": "traced",
+        "confidence": "guide",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -168383,7 +168383,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "scenario",
@@ -168391,7 +168391,7 @@
           }
         ],
         "returns": "Hash",
-        "confidence": "traced",
+        "confidence": "guide",
         "aliases": [
           "_GET_SCENARIO_TYPE_OF_POINT"
         ],
@@ -169171,7 +169171,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Hash64"
+            "type": "Any"
           },
           {
             "name": "scenario",
@@ -169183,7 +169183,7 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "traced",
+        "confidence": "guide",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -178823,7 +178823,7 @@
           },
           {
             "name": "vehicleAsset",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -197361,7 +197361,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -198722,7 +198722,7 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Hash"
           }
         ],
         "returns": "void",

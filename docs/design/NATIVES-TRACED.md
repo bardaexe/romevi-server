@@ -493,8 +493,11 @@ agrees with its type; its parameters keep the sources' names except as below.
 - **A one-cell value the game reads or writes through** becomes a pointer: `int*` for 4 bytes,
   `float*`, `Vector3*` or `Entity*` for 16 bytes by what it is, `Any*` when the size says
   nothing. A script gives `Native.Out(kind)` there, never a number.
-- **A cell read whole and never used as an address** is `Hash64`, so all 64 bits reach the
-  game (an `int`, `Hash` or `Any` kept only 32).
+- **A cell read whole** is `Hash64` (all 64 bits reach the game, and the framework does not
+  check it against memory) only when it is proven a value: compared or computed with and
+  never handed on or stored, handed to the door lookup (`+0x686700`, as `IS_DOOR_CLOSED`'s
+  door), or given 64-bit constants by the game's scripts. A cell only stored or handed on
+  could still be used as an address further down: it stays `Any` (32 bits, checked).
 - **A model key**: a cell handed in `rcx` to `+0xBF810` (or `+0xE2A370`), the model lookup
   `IS_MODEL_VALID` (`+0x166AE10`), `REQUEST_MODEL` and `IS_MODEL_IN_CDIMAGE` use, is
   `modelKey:Hash64`: the 64-bit key `GET_ENTITY_MODEL` gives, or a model's name.
@@ -550,3 +553,29 @@ stay as the sources had them.
   `SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES`, `SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS`,
   `SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER`, `TRIGGER_SONAR_BLIP`, `_CREATE_SPEED_VOLUME`,
   `_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID`.
+
+### Hashes typed `int`
+
+The framework refuses a one-cell `int` (or `Any`) argument whose value, read as an address,
+points into memory in use, so that a script cannot hand the game an address. A hash is any
+32-bit value and can fall there: `IS_META_PED_USING_COMPONENT` refused the piece hash
+`0x244DC378` that way. Such parameters are `Hash`, which the check leaves alone.
+
+- `IS_META_PED_USING_COMPONENT` `0xB9548C32BD16DC09` (`+0x3E8BF70` -> `+0x3EA03D0`): the ped
+  (cells 0-1), then cell 2's dword is the key of four lookups in the ped's model data
+  (`+0x3E479A0`, `+0x65FB0`, `+0x3997FC0`, `+0x8746B0`): a component's hash.
+  `BOOL (Ped ped, Hash component)`.
+- 85 parameters the sources name as a string (`animDict`, `animName`, `clipSet`, `animSet`,
+  `propertyName`, `variableName`, `entitySetName`, `effectName`, `cameraDictionary`,
+  `scriptName`, `zoneName`, `shakeName`, `modifierName`, waypoint recordings' `name` and the
+  like) that the handler reads as a 4-byte value: in this game those are the names' hashes.
+- 32 parameters that the game's own scripts call with hash-like constants only (large, spread
+  out values; read from the call sites' constant pushes): the `_TAG_*`, perschar, goal-context,
+  collectable-category, telemetry and weapon-type natives among them. Parameters where the
+  constants are flags (driving modes, combat flags, blackboard values) stay `int`.
+- Three parameters the scripts give float constants are `float`: `CREATE_SCENARIO_POINT_HASH`'s
+  unread cell 6, `_BLIP_SET_ATTACHED_ENTITY`'s third and `_SET_INTENSITY_OF_PED_REACTION`'s
+  second.
+
+Many outfit, kit and collectable natives still have placeholder `int` parameters that may take
+hashes; each needs its handler read.

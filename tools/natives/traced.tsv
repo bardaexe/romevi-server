@@ -16,7 +16,7 @@ A490361132B4E30A		traced		collection:int,any1:Any,any2:Any,b3:BOOL,wait:Any,wait
 AC4EF8F92E5C040C		traced		i0:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny
 00C5E83C65A878C9		traced		modelKey:Hash64	
 0121BBE16337CEB2		traced			
-0565F19B487129C6				i0:int,vec1:Vector3,f2:float,b3:BOOL,b4:BOOL,b5:BOOL,any6:Hash64,b7:BOOL,f8:float,any9:Hash64,i10:int	
+0565F19B487129C6				i0:int,vec1:Vector3,f2:float,b3:BOOL,b4:BOOL,b5:BOOL,any6:Any,b7:BOOL,f8:float,any9:Any,i10:int	
 0655B748BDA840CC		traced		f0:float,f1:float,f2:float,f3:float,any4:Any*	
 066C9A3A33F10EBF		traced		inOutPed:Entity*	
 098A5D55219FEBD4		traced			
@@ -55,7 +55,7 @@ AC4EF8F92E5C040C		traced		i0:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny
 54F86920946442C7		traced			
 557C530415DC3B61		traced		coords:Vector3,heading:float,p4:int,unused4:BOOL,p6:Entity,p7:BOOL	
 58807E9B3CC54789		traced		coords:Vector3,radius:float,p4:BOOL,p5:BOOL,outPed:Ped*,p7:BOOL,p8:BOOL,p9:BOOL,pedType:BOOL	
-5B6F41FD2C24319E				ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,any4:Hash64,i5:int	
+5B6F41FD2C24319E				ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,any4:Any,i5:int	
 5CE1AA79C886F927		traced			
 5F709C16F2C4A451		traced			
 60ED09180606D50B		traced			
@@ -64,7 +64,7 @@ AC4EF8F92E5C040C		traced		i0:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny
 622A2E49ED7C4747		traced			
 6241EB3F464A92E9		traced		modelKey:Hash64	
 62CC82FFB7FEBD6A		traced			
-62D7F2A8EC299D67				modelKey:Hash64,coords:Vector3,b3:BOOL,b4:BOOL,unused5:int,b6:BOOL,i7:int,cancelToken:Hash64,taskTypeToken:int	
+62D7F2A8EC299D67				modelKey:Hash64,coords:Vector3,b3:BOOL,b4:BOOL,unused5:int,b6:BOOL,i7:int,cancelToken:Any,taskTypeToken:int	
 656F4E4D7BF52DB0		traced			
 6C00D67ECAB9054D		traced		modelKey:Hash64,coords:Vector3,unused3:BOOL	
 6E20D1C36CF323AE		traced			
@@ -77,7 +77,7 @@ AC4EF8F92E5C040C		traced		i0:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny
 7FB384F8DD8F14DF		traced			
 834CDF67555CB075		traced			
 895CEAF912BFC7FF		traced			
-8D3BF9249A7145EE		traced		modelKey:Hash64,any1:Hash64,i2:int	
+8D3BF9249A7145EE		vise:proposed		modelKey:Hash64,any1:Any,i2:int	
 8E930071290C4928		traced			
 904F5A6D023F2080		traced			
 92E8F3C3EA28A89F		traced		entity:Entity,unused2:BOOL	
@@ -91,12 +91,12 @@ B0E190742894A84B		traced		ped:Ped,target:Vector3,speedAndTimeout:Hash64,cell5:Ha
 B41E31626C906982		traced			
 B436EC3746CA0CEA		traced		modelKey:Hash64	
 B5A5A173743AAAFC		traced		hash0:Hash,modelKey:Hash64	
-B5D931480F975EE7				modelKey:Hash64,coords:Vector3,b3:BOOL,b4:BOOL,unused5:int,b6:BOOL,b7:BOOL,i8:int,cancelToken:Hash64,taskTypeToken:int	
+B5D931480F975EE7				modelKey:Hash64,coords:Vector3,b3:BOOL,b4:BOOL,unused5:int,b6:BOOL,b7:BOOL,i8:int,cancelToken:Any,taskTypeToken:int	
 B6C9BC961EBC05DD				coords:Vector3,radius:float,modelKey:Hash64,isMission:BOOL,p5:BOOL,unused6:BOOL	
 B8555AB50D3C3625		traced		inOutBlip:int*	
 B8BE88D853EF6F30		traced		i0:int,modelKey:Hash64	
 B9874E62FB539C94		traced		modelKey:Hash64	
-B9F054C57E5EA7EE		traced		modelKey:Hash64,vehicleAsset:int	
+B9F054C57E5EA7EE		traced		modelKey:Hash64,vehicleAsset:Hash	
 C564DBE7301F124C		traced		i0:int,i1:int,modelKey:Hash64	
 C9BAE7E4AD0BA2FC		traced		coords:Vector3,radius:float,modelKey:Hash64,flags:int	
 CA75A408362AA4E5		traced		ped:Ped,modelKey:Hash64	
@@ -112,7 +112,7 @@ D7CA5AE9D45F5198		traced		modelKey:Hash64
 D81D29F467466460		traced			
 D9EE36D7A7D55161		traced			
 DA2DD28D9463378A		traced		modelKey:Hash64	
-DC3E99DC717BEE65		traced		modelKey:Hash64,model:int,hash2:Hash	
+DC3E99DC717BEE65		traced		modelKey:Hash64,model:Hash,hash2:Hash	
 DEDA33888CCE42E0		traced		modelKey:Hash64	
 E2DA35F466854298		traced			
 E2E62E57B89518D3		traced			
@@ -125,7 +125,7 @@ E9D4698BB68E2D07		traced		inOutEntity:Entity*
 EAFCEB0E8164EABF		traced		modelKey:Hash64	
 ECCBF9DEA3198DF7		traced		i0:int,entity1:Entity,vec2:Vector3,vec3:Vector3,f4:float,b5:BOOL,b6:BOOL,b7:BOOL,unused11:BOOL,i9:int	
 ED60C59FF0F96510		traced			
-EE3128C6E8B2F554		traced			
+EE3128C6E8B2F554		traced		interior:Interior,entitySetName:Hash,p2:int,b3:BOOL	
 EEACAC53A52DC2BF		traced		ped:Ped,targetEntity:Entity,duration:int,unused5:float,p4:float,unused7:float	
 EF835089D65467A5		traced			
 F3059961D8B11E46		traced			
@@ -135,7 +135,7 @@ F64ADA162607BAAB		traced
 F774ECC4DD68F0C5		traced		ptfxHandle:int,unused1:BOOL	
 F812ADA38B08B2CD		traced			
 F848F103C6D37271		traced			
-F85AE000CC47E5D3		traced			
+F85AE000CC47E5D3		traced		interior:Interior,entitySetName:Hash,p2:BOOL	
 F8B2C59E03D79819		traced			
 F9F5FD94F97BC258		traced			
 FBAFC777947C9E81		traced			
@@ -154,11 +154,11 @@ E5C12AEA0013B4F5		traced
 1231FF17EA610A49		traced			
 C2F89CE1D1D1F9FD		traced			
 8D7698A948F860B3		traced			
-9AA2150E664D5D1C		traced			
+9AA2150E664D5D1C		traced		ped:Ped,archetype:Hash	
 D6FBF21F5B371DC1		traced			
 A2B82B1AA25ED1FD		traced			
 45D148872FEFFA2D		traced			
-6601767FEAC68C54		traced			
+6601767FEAC68C54		traced		entity:Entity,groupName:Hash,p2:float	
 BBC6A9186A260B43		traced			
 B01105C17BA003C5		traced			
 898F4E904B06F050		traced			
@@ -169,7 +169,7 @@ E34E91B0CC2AE07F		traced
 3BEBAF84185F2DC2		traced			
 AF1FE2180E9DF134		traced			
 3F95236C1750883B		traced			
-FB9357464D7135EA		traced			
+FB9357464D7135EA		traced		radioStation:Hash	
 66F840526F8D374B		traced			
 A05C61368D6F8DCA		traced			
 E70BFDF3FB616C80		traced			
@@ -179,7 +179,7 @@ D099E30AE1338986		traced
 338F7B0B33655E72		traced			
 9328D4ED7ACF5288		traced			
 3BE0D15FE714B730		traced			
-AFF7A1B9425F81A6		traced			
+AFF7A1B9425F81A6		traced		zoneName:Hash,p1:BOOL,p2:BOOL	
 0CC9F90A76D49547		traced			
 F7A6B2F189297C3E		traced			
 1CEEAF1D4D21C514		traced			
@@ -190,7 +190,7 @@ F7A6B2F189297C3E		traced
 859E14FF699C0194		traced			
 907E26F2862D0F19		traced			
 ACBAA14528621104		traced			
-DB74D23E4E9A5483		traced			
+DB74D23E4E9A5483		traced		newsStory:Hash	
 CADBD4B810AEDBD1		traced			
 9C643B9A8D1B2E3B		traced			
 897996699400483D		traced			
@@ -241,17 +241,17 @@ E3C5BF3D6B74C6CB		traced
 47C2B2F55B844000		traced			
 3B5BB7C7A8F1CA0A		traced			
 2FAF2B180658430A		traced			
-AFADFAD6264CE4B9		traced			
+AFADFAD6264CE4B9		traced		shakeName:Hash,intensity:float	
 CA838E0E35E4CF5C		traced			
 8F99EB4F48733B4B		traced			
 6F049A061F21BC2D		traced			
 30F1AEAC73838008		traced			
-1A708DE222F483A5		traced			
-389BC6BE95B2DDB0		traced			
+1A708DE222F483A5		traced		cameraDictionary:Hash	
+389BC6BE95B2DDB0		traced		cameraDictionary:Hash	
 11C1E06D679085AE		traced			
 0B0E404D1B486BA1		traced			
 E48A98CDEE0CD449		traced			
-6C6C9CD486741BC3		traced			
+6C6C9CD486741BC3		traced		cameraDictionary:Hash	
 88FE2CC95483DAE3		traced			
 1772F4E2FE7B8AF5		traced			
 9AFE13AD1B3472ED		traced			
@@ -280,13 +280,13 @@ C8994726CCA3C094		traced
 AE6A18549414E972		traced			
 A0EA9D0D2682726F		traced			
 3FA07E46ED6A980F		traced			
-CB9B2320262E3240		traced			
-8E544E68210C0E4F		traced			
-889D0264BB249D8D		traced			
-3F960D8D8DCAAD87		traced			
-B1C3C94CF4DAC29B		traced			
-85F775E2D4580A78		traced			
-7748093DBA78C8B0		traced			
+CB9B2320262E3240		traced		entity:Entity,propertyName:Hash	
+8E544E68210C0E4F		traced		entity:Entity,propertyName:Hash	
+889D0264BB249D8D		traced		entity:Entity,propertyName:Hash	
+3F960D8D8DCAAD87		traced		propertyName:Hash,type:int	
+B1C3C94CF4DAC29B		traced		propertyName:Hash,type:int	
+85F775E2D4580A78		traced		entity:Entity,propertyName:Hash	
+7748093DBA78C8B0		traced		propertyName:Hash,type:int,isNetworked:BOOL	
 6F9A64F38E2B40A7		traced			
 ACCB24C8CE258313		traced		entity:Entity,forceType:int,coords:Vector3,unused5:BOOL,isDirectionRel:BOOL,isForceRel:BOOL,p8:BOOL	
 5E9BCB7E49D65BC3		traced		entity2:Entity,p18:Any*	
@@ -303,9 +303,9 @@ C2B0E577B36169B8		traced
 294E68AB82610485		traced			
 3C9102249E6EBDF6		traced			
 B050D415E44AFE9D		traced			
-61D7758C9D8ADFC7		traced			
+61D7758C9D8ADFC7		traced		entity:Entity,animDict:Hash,animName:Hash	
 75A99B7EA928EC77		traced			
-3893EDB145357016		traced			
+3893EDB145357016		traced		entity:Entity,boneName:Hash	
 0D0FFA028A20618C		traced			
 F0BA562555D0522C		traced			
 A44F6468DBED263F		traced			
@@ -346,7 +346,7 @@ F5E9E6C1F3D9CB3B		traced
 53BB98DC221A3EDA		traced			
 7B9BA9DBEBFE7717		traced			
 272487E09EC3EA2A		traced			
-593B6EB7211B62A3		traced			
+593B6EB7211B62A3		traced		entity:Entity,animDict:Hash,animName:Hash,taskFlag:int	
 5F09479E79B97520		traced			
 B3C37BDC65DCFB59		traced			
 2B04D9A709095027		traced			
@@ -384,7 +384,7 @@ CF6A2BCFB8CA6797		traced
 A45A5C19C51DD214		traced			
 C9AB631CDA6A22BD		traced			
 BE729DC69D64058B		traced			
-79216EA6879A6E26		traced			
+79216EA6879A6E26		traced		entity:Entity,animation:Hash,animGroup:Hash,p3:float	
 AFC7210CE526DD54		traced			
 CDE1A593D6456087		traced			
 50E65678F2F24D49		traced			
@@ -415,7 +415,7 @@ E2F865451423ED79		traced
 46014ACA5080CF66		traced			
 AC03F3022BA44764		traced			
 734164F8B4BC9453		traced			
-4D610E569969AA00		traced			
+4D610E569969AA00		traced		entity:Entity,expressionType:int,dofName:Hash,fillState:float	
 C812A8A62D46387A		traced			
 F9F29CAB624B81E9		traced			
 D546F23B2B85E973		traced			
@@ -430,7 +430,7 @@ C465D7B835ECEA3C		traced
 391E1C575270DBDB		traced			
 315A427E7DD5FFE4		traced			
 916B012A395823AB		traced			
-C2C39DAF44E1BE22		traced			
+C2C39DAF44E1BE22		traced		ped:Ped,eventName:Hash,p2:int	
 80BB7D9E49B9049A		traced			
 0519E1F7069E8439		traced			
 31DA83C1E4283C8E		traced			
@@ -468,7 +468,7 @@ D14F4477B658DFAA		traced
 FD6FD4BF7921A605		traced			
 863676D6BA6A670A		traced		ptfxHandle:int,unused1:BOOL	
 359DC497784A6FA1		traced			
-0818D210D8B4C254		traced			
+0818D210D8B4C254		traced		name:Hash	
 8949756EA89C6027		traced			
 DCB08FAB77879189		traced			
 25F5285564FB2B8E		traced			
@@ -476,14 +476,14 @@ DCB08FAB77879189		traced
 672F6C48E561E3F2		traced			
 58FD9315175CA6C7		traced			
 9A885CA49F47A412		traced			
-6163816A418EE5E9		traced			
+6163816A418EE5E9		traced		oldAsset:Hash,newAsset:Hash	
 E374C7EB303387C6		traced			
 3AB3C0C80248B363		traced			
 BFB2B0D309025C2B		traced			
 DF26AA2B44938F80		traced			
-0B7E27F3006D85F6		traced			
+0B7E27F3006D85F6		traced		modifierName:Hash,transition:float	
 AFB0FFCEB90DB929		traced			
-3DCB22ED5EF24F80		traced			
+3DCB22ED5EF24F80		traced		name:Hash	
 59FEB2B005D13387		traced			
 0C1416C020317316		traced			
 9105B6B43CB611E1		traced			
@@ -491,14 +491,14 @@ AFB0FFCEB90DB929		traced
 EACAFCDC3907E032		traced			
 CAC3F6CA6A721426		traced			
 E17466CC42CCDBD7		traced			
-6E0032647BD3336B		traced			
+6E0032647BD3336B		traced		effectName:Hash	
 651F95D81107C58A		traced			
 4750A74C6472A2B3		traced			
 D4042B270C1FC6CD		traced			
-E923AD9F068D0F54		traced			
-A4D48DB9354B22D2		traced			
+E923AD9F068D0F54		traced		effectName:Hash,p1:int,potency:float	
+A4D48DB9354B22D2		traced		effectName:Hash,strength:float	
 0A91EC79125A3413		traced			
-ABE54678528B3DD5		traced			
+ABE54678528B3DD5		traced		effectName:Hash	
 EE61E22EAF3EBCD7		traced			
 953D811632D7B1D0		traced			
 84E2FFF3873A9475		traced			
@@ -571,13 +571,13 @@ C3D4FD797BAE1782		traced
 61E0B9FCD8284908		traced			
 14AD5039F891B91F		traced			
 AE81DA4D0D6EC694		traced			
-EDA0A7BDCD7EF35D		traced			
+EDA0A7BDCD7EF35D		traced		interior:Interior,entitySetName:Hash	
 2BA240376BEA9F2D		traced			
 A6086093FE83E4CE		traced			
 4097FE9742C2CC15		traced			
 A0E940A3A429E98C		traced			
 7EB09FAAF802E5F4		traced			
-8EF037D92A900E8F		traced			
+8EF037D92A900E8F		traced		interior:Interior,entitySetName:Hash	
 60C53ABAFCC11B47		traced			
 E7A37576779202C1		traced			
 3B546F7668FF1710		traced		inventoryId:int,inData:Any*,outData:Any*,unused3:BOOL	
@@ -612,7 +612,7 @@ C8D72D9C8B3C4EF6		traced
 23AA44196C86419F		traced			
 2398539F4790833D		traced			
 985DA88A988D57C3		traced			
-6D2FBEBBFE02252C		traced			
+6D2FBEBBFE02252C		traced		i0:Hash,key:Hash	
 5C7B18AA17E2FC87		traced			
 86A6E89EC0556D75		traced			
 386C7DC8B7DD631F		traced			
@@ -648,7 +648,7 @@ B7E09B7422A029FE		traced
 6E0B837F3F717FB3		traced			
 D8FBD72A131C3CB4		traced			
 9CA6B8E35DD3B90E		traced			
-9DB8A12CF2B48817		traced			
+9DB8A12CF2B48817		traced		guardZoneName:Hash,coords:Vector3	
 5B81B0768A340DF4		traced			
 B59B3DEC8EFBB72B		traced			
 3C94A39B6A9AEF07		traced			
@@ -873,9 +873,9 @@ ED6802C6E75C1611		traced
 1343F329C80B52A9		traced			
 2A016C13A3319724		traced			
 30DC1268AEBAAB7C		traced			
-6D246732B6ED201B		traced			
-BACEE1485D602FF2		traced			
-67070F9848E46E4C		traced			
+6D246732B6ED201B		traced		ped:Ped,variableName:Hash	
+BACEE1485D602FF2		traced		ped:Ped,variableName:Hash	
+67070F9848E46E4C		traced		ped:Ped,variableName:Hash	
 4D2D23A6E9001BD5		traced			
 03514C0A2156DBED		traced			
 2471D05F0626080D		traced			
@@ -957,7 +957,7 @@ A837DD93CB2953EE		traced
 0A8CF4A1EE838F2E		traced			
 C99EA0B790287E95		traced		ped:Ped,unused2:BOOL,p2:BOOL,p3:BOOL,p4:BOOL	
 83D657BEBA443458		traced			
-5363FF121E19A357		traced			
+5363FF121E19A357		traced		ped:Ped,animName:Hash,animDict:Hash	
 407CAB016DDD0CFF		traced			
 5C7123A3278C9102		traced			
 05CB045DD0DA2651		traced			
@@ -1070,9 +1070,9 @@ FF836F94EC5E4F9E		traced
 EDFEB46DCCEAAF4D		traced			
 9E355B979D21B90F		traced			
 887E6440A3E97AAD		traced			
-67D296BAB670D188		traced			
-EE704BA1A91A72B2		traced			
-4406F5C340A186E4		traced			
+67D296BAB670D188		traced		ped:Ped,variableName:Hash	
+EE704BA1A91A72B2		traced		ped:Ped,variableName:Hash	
+4406F5C340A186E4		traced		ped:Ped,variableName:Hash	
 BBA013AE1394A641		traced			
 91D61B1C33D4DFA6		traced			
 0174F4B57710012A		traced			
@@ -1086,14 +1086,14 @@ BB4954CB6B81BC0A		traced
 4507736D2852C381		traced			
 625203BDE08EB185		traced			
 49EC11AA34BD501D		traced			
-743FFF14B2F2D1C2		traced			
+743FFF14B2F2D1C2		traced		ped:Ped,propName:Hash,detachProp:BOOL	
 9D606DF3D4562840		traced			
 76C5574A88A5E358		traced			
 A65F76A47DA0922A		traced			
 09CB540F1897814D		traced			
 D60941296D371535		traced			
 9EC01035D60317DA		traced			
-D96A260621C6FB4D		traced			
+D96A260621C6FB4D		traced		ped:Ped,name:Hash	
 94781DCF48244D67		traced			
 E63EAC6E775AA9B4		traced			
 4972AD4AA69BCBDB		traced			
@@ -1108,20 +1108,20 @@ AF04EE80F87F8954		traced
 144626C96E5A0634		traced			
 87B5595CE1FE8BFB		traced			
 D45080B26CA3091B		traced			
-B74A8687554FAF25		traced			
+B74A8687554FAF25		traced		ped:Ped,presetName:Hash,targetPed:Ped,duration:int,flag:int	
 21F60CB9D4B31E8F		traced			
 CBD9917D3B6B3895		traced			
 CA87839BF9056B37		traced			
 BB6F93202184D4BE		traced			
-ACC865CD59098413		traced			
-E47FDF45BEEE761A		traced			
-BDEA986FF1E8C879		traced			
-587EC1987E48ABD7		traced			
-FE57DAA503C454E7		traced			
+ACC865CD59098413		traced		ped:Ped,variableName:Hash	
+E47FDF45BEEE761A		traced		ped:Ped,variableName:Hash	
+BDEA986FF1E8C879		traced		ped:Ped,variableName:Hash	
+587EC1987E48ABD7		traced		ped:Ped,variableName:Hash	
+FE57DAA503C454E7		traced		ped:Ped,name:Hash	
 2D24BE0AF354BFB3		traced			
 C2735C01B8F8163D		traced			
 656E61FC0815DAF4		traced			
-52E66EA0A3C3AA15		traced			
+52E66EA0A3C3AA15		traced		ped:Ped,name:Hash	
 2570FD4B126A7D4C		traced			
 E01E29BB0FF71F45		traced			
 38FC39F2C9AEC500		traced			
@@ -1133,10 +1133,10 @@ DFBB931DB8709466		traced
 57C5EAAF21E4E6F8		traced			
 18E46995002AB260		traced			
 378F4D204D7A52F1		traced			
-E734F08A346BFE06		traced			
-B0141D42BC83F724		traced			
-30E9A1F2589D3629		traced			
-B3C09450A0ACFEF3		traced			
+E734F08A346BFE06		traced		ped:Ped,variableName:Hash,value:BOOL,removeTimer:int	
+B0141D42BC83F724		traced		ped:Ped,variableName:Hash,value:float,removeTimer:int	
+30E9A1F2589D3629		traced		ped:Ped,variableName:Hash,value:int,removeTimer:int	
+B3C09450A0ACFEF3		traced		ped:Ped,variableName:Hash,value:int,removeTimer:int	
 D7732A927457C33B		traced			
 20881BB60296BC49		traced			
 BE1B8DA3428AAFFE		traced			
@@ -1216,7 +1216,7 @@ A12259A42077DD3A		traced		i0:int,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,p5
 B99FE417F7A7479E		traced			
 2A828C7687AE881B		traced			
 8D34043E3C6231B9		traced		i0:int,unused1:BOOL	
-BDA0EE0E3985B6EF		traced			
+BDA0EE0E3985B6EF		traced		i0:int,name:Hash	
 84F88E65F88D0782		traced			
 13EB5E998516C3BA		traced			
 F8F71B7DE5AE4019		traced			
@@ -1277,13 +1277,13 @@ EF3A1097B7E42095		traced
 FB320DA195FE7B16		traced			
 1B6C104179335083		traced			
 B1AD8D7227C4DDBC		traced			
-25E33C4DE0DC2949		traced			
+25E33C4DE0DC2949		traced		clipSet:Hash	
 6EC70A299A448D0D		traced			
 AD6886E212DF34E0		traced			
-1183290F7E805E4E		traced			
+1183290F7E805E4E		traced		clipSet:Hash	
 61E37E5D0DF7997D		traced			
 AF2E76B07C5728E9		traced			
-857DFED91089EE4A		traced			
+857DFED91089EE4A		traced		clipSet:Hash	
 9D5FCC36F5C8DF0E		traced			
 43F2B1700D4DCAC4		traced			
 70B42CF66AA5122A		traced			
@@ -1298,14 +1298,14 @@ D1BF6B5B6BD836B2		traced		scenarioType:Hash,unused1:BOOL
 06DF28F8E8931309		traced			
 63B77273C7BEBDD1		traced			
 619C9F34C618D436		traced			
-BE24A75E6B48BA31		traced		entity0:Entity,scenarioHash:Hash,coords:Vector3,heading:float,unused6:int,p6:float,p7:BOOL	
+BE24A75E6B48BA31		traced		entity0:Entity,scenarioHash:Hash,coords:Vector3,heading:float,unused6:float,p6:float,p7:BOOL	
 658BF9B286B54EC8		traced		entity0:Entity,entity:Entity,scenarioHash:Hash,coords:Vector3,heading:float,unused8:int,p7:float,p8:BOOL	
 69182E8B867EFC85		traced			
 068F2E6F0ACC2970		traced			
 1A12B354ACB51459		traced			
 BC363069F33018D4		traced			
 3855BEAA4F89FCCE		traced			
-5FF9C3A234B17417		traced			
+5FF9C3A234B17417		traced		name:Hash	
 442FF77C7FBBDA3B		traced			
 390A1492955C235D		traced			
 238B29D2390A3F43		traced			
@@ -1317,7 +1317,7 @@ AFFE1F6BD8DF5558		traced
 01E1CACCFF56FEF3		traced			
 03991EA667DB3007		traced			
 7461A442BE949D53		traced			
-789C1B685A4896FA		traced			
+789C1B685A4896FA		traced		name:Hash,point:int	
 FE6656C62B279C93		traced			
 0567EB1DDB5D528B		traced			
 7D37D33C55ECA06B		traced			
@@ -1338,8 +1338,8 @@ D6F67CB29840312D		traced
 D9461ED4177AB5BC		traced			
 37863328D6A1C331		traced			
 C276E8EA51D7836D		traced			
-5E3DA23700E474B5		traced			
-4D84A86D611049D1		traced			
+5E3DA23700E474B5		traced		name:Hash	
+4D84A86D611049D1		traced		name:Hash	
 82CE26F7A3647B42		traced			
 827750982531E41C		traced			
 460F48B9BFB5A556		traced			
@@ -1349,7 +1349,7 @@ D392D44633276DE6		traced
 C9F2CE183399A553		traced			
 5341B1229C649BD0		traced			
 2DC73A2E11F7366D		traced			
-2BF15FF56800C95E		traced			
+2BF15FF56800C95E		traced		entity:Entity,animDictionary:Hash,animationName:Hash,blendDelta:float	
 6780E0C26C46C5C8		traced			
 D0373A9A68626CC8		traced			
 E87A8D4E0C465875		traced			
@@ -1418,7 +1418,7 @@ F53C7A8EE2256CF5		traced
 818FD74C6025E4C2		traced			
 9991D4F1CDD40215		traced			
 C094893CA71D1F0D		traced			
-B4957DE3332519CD		traced			
+B4957DE3332519CD		traced		ped:Ped,entity1:Entity,conditionalAnim:Hash,p3:int,p4:BOOL,p5:BOOL,p6:Hash,p7:BOOL,p8:float,b9:BOOL,p9:BOOL	
 07BB43F0BB83E161		traced			
 D4F74F681BE77AA6		traced			
 FC9C4CACC3F7571C		traced			
@@ -1458,10 +1458,10 @@ E3EE692DB50BA708		traced
 F07C6F2318F45846		traced			
 14471D15B8105FBF		traced			
 4ED2F7FF9A6627CB		traced			
-F7E0789049D65D67		traced			
-A36F4C9ED04768BF		traced			
-FE5F8DCBACBCACD3		traced			
-43CC5356FFA9DD51		traced			
+F7E0789049D65D67		traced		name:Hash,coords:Vector3,point:int*,i3:int,i4:int	
+A36F4C9ED04768BF		traced		name:Hash,point:int,coord:Vector3*	
+FE5F8DCBACBCACD3		traced		name:Hash,points:int*	
+43CC5356FFA9DD51		traced		name:Hash,point:int	
 312C8DA5170E5A4B		traced			
 7283AAD6EBE439B3		traced			
 F5A0B2E8145DF7E1		traced			
@@ -1469,12 +1469,12 @@ B0A5FD7C7E6B7201		traced
 C965D763891674AD		traced			
 705AD601A6AD205C		traced			
 58EB2497FA5FEFF1		traced			
-AC964F1DA459A66A		traced		any0:Hash64,scenario:int	
+AC964F1DA459A66A		guide		any0:Any,scenario:int	
 DE9F8FD657BAD22C		traced			
 1682C3978B98E9A1		traced			
 B4557A3C46C158E7		traced			
 90ADCA6520866CCA		traced			
-5197855056DBAF4A		traced		any0:Hash64,scenario:int	
+5197855056DBAF4A		guide		any0:Any,scenario:int	
 AA78625DD2FA8E44		traced			
 DA0746BD58EF23A2		traced			
 E26C9985A159AA0F		traced			
@@ -1482,7 +1482,7 @@ E26C9985A159AA0F		traced
 2AD242DA563387A9		traced			
 1C090F3BAF70AFAC		traced			
 A9FF9AF6F33C92BE		traced			
-D047F9AF7A963C72		traced		any0:Hash64,scenario:int,flag:int	
+D047F9AF7A963C72		guide		any0:Any,scenario:int,flag:int	
 7648196AFD1444C6		traced			
 B91E61D3008BA4FC		traced			
 CAC66A344CAC8F2A		traced			
@@ -1701,3 +1701,43 @@ ED257DEECF183E94		traced
 14344DEBE47C3F21		traced			
 ADC7CC1D3363BC6C		traced			
 A3F368F3981DE533		traced			
+F526872B6EA7D86B				i0:Hash,i1:int	
+30A139CBBDC97C89				i0:Hash,b1:BOOL,b2:BOOL	
+B08642659114809D				i0:Hash,i1:Hash,i2:int	
+0556C8FC52328DC2				i0:Hash	
+0E21C2761D0FB0EB				hash0:Hash,i1:Hash	
+E52EA7D1124F58AF				i0:int,i1:Hash,b2:BOOL	
+AC78197D136FD94B				i0:Hash	
+E7175C2A1C48FDFE				i0:Hash,i1:int	
+F96D675C5F6AC723				entity0:Entity,i1:Hash,b2:BOOL	
+B97DFBC724BFCF47				i0:Hash	
+62918CED7CBC0752				i0:int,entity1:Entity,i2:float,i3:int,b4:BOOL	
+45651669594B90BA				i0:Hash	
+75E00FA63758A428				hash0:Hash,i1:Hash	
+8E7E5529D775CC9F				i0:Hash	
+316D9E331851B805				any0:Hash,i1:int	
+B5B47C81DEFFDD2D				hash0:Hash,i1:Hash	
+DBC5FD94E329B1B7				i0:Hash	
+7BF294AA422DDE1A				i0:Hash,i1:int,hash2:Hash	
+D6F4C201E1AFE58E				i0:Hash,hash1:Hash,b2:BOOL	
+E5E82BF5CFC982B5				i0:int,i1:Hash,hash2:Hash	
+EA2BB98924C11E6C				ped0:Ped,i1:int,any2:Hash	
+7C576EEA9CAD3220				hash0:Hash,i1:Hash,b2:BOOL	
+72E02A6409A77DFF				ped0:Ped,any1:float	
+71BFC8A6314BF498				i0:Hash	
+97EF00AE2929FDB1				i0:int,i1:Hash	
+30C707A4C482EF90				i0:Hash,i1:Hash	
+D682BA28A7788719				ped0:Ped,i1:Hash	
+FA02F38E107861D7				i0:int,i1:Hash	
+E0A3C79332FCC599				hash0:Hash,i1:Hash	
+EDEF53DAB6ED3CC8				i0:Hash	
+B9548C32BD16DC09		traced		ped:Ped,component:Hash	
+64E3C88D01D91B9F				entity:Entity,propertyName:Hash,value:BOOL	
+AD59F6F01770B280				entity:Entity,propertyName:Hash,value:int	
+00850203F98E3E5C				entity:Entity,propertyName:Hash,value:int	
+D7B73299BFA908E6				entity:Entity,propertyName:Hash,timestamp:int	
+4F05327FC98B0C76				ptfxHandle:int,propertyName:Hash,amount:float,noNetwork:BOOL	
+A30F4C78C1697E9D				scriptName:Hash	
+2C024B662D58A645				nameHash:Hash	
+AA54B6477A470FBA				animSet:Hash	
+8FBDCB9F60CB7219				animSet:Hash	
