@@ -762,7 +762,7 @@ A player connected to the server. Server scripts only.
 | `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces, in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
 | `player:GetSkin()` | `Skin?` | The skin they have, or nil for the story character. **New.** |
 | `player:ClearSkin()` | `Promise` | Back to the story character; the kept skin is removed. **New.** |
-| `player:PreviewSkin(skin?, position?, heading?)` | `Promise` | A still person only they see (a character screen's preview); nil removes it; it goes when the resource stops. **New.** |
+| `player:PreviewSkin(skin?, position?, heading?)` | `Promise` | A still person only they see (a preview before a skin is chosen); nil removes it; it goes when the resource stops. **New.** |
 | `player:SetSpawnHold(held)` | `boolean` | Holds their spawn while this resource needs it (a screen before the world); goes with the resource. **New.** |
 | `player:SetTeam(team?)` | `boolean` | Their team, for friendly fire: a name of 1 to 64 bytes, or nil for none. |
 | `player:SetCollidesWith(other, collides)` | `boolean` | `false`: they and `other` pass through each other in every game, on foot and in cars; `true` lets go. Held per resource; the server keeps at most 4,096 pairs; each game applies the nine nearest. **New** (protocol 21). |

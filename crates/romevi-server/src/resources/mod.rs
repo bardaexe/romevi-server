@@ -7,10 +7,7 @@
 
 mod api;
 pub(crate) mod assets;
-pub mod builtin;
 mod catalog;
-#[cfg(test)]
-mod character_tests;
 mod exchange;
 #[cfg(test)]
 mod exchange_tests;

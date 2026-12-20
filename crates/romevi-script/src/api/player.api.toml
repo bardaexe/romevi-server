@@ -536,7 +536,7 @@ reasons = ["gone", "timeout"]
 
 [[class.method]]
 name = "PreviewSkin"
-summary = "Shows a person only they see, standing still: a character screen's preview."
+summary = "Shows a person only they see, standing still: a preview before a skin is chosen."
 description = """
 One a player: a new one replaces the one before (the new person is made before the old one goes).
 It stays until replaced, removed with nil, or the resource stops. Others never see it.

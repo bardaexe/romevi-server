@@ -133,7 +133,7 @@ fn a_returning_player_s_spawn_waits_for_their_look_or_the_wait() {
 #[test]
 fn a_resource_s_order_not_answered_in_time_times_out() {
     let (mut looks, now) = (Looks::default(), start());
-    let (token, _) = looks.preview(1, "character", Some(&look()), [1.0, 2.0, 3.0], 0.5, now);
+    let (token, _) = looks.preview(1, "wardrobe", Some(&look()), [1.0, 2.0, 3.0], 0.5, now);
     assert!(looks.expired(now + ANSWER_WITHIN / 2).is_empty());
     let late = looks.expired(now + ANSWER_WITHIN);
     assert_eq!(late.len(), 1);
@@ -146,36 +146,36 @@ fn a_resource_s_order_not_answered_in_time_times_out() {
 #[test]
 fn a_preview_of_nothing_removes_the_person_shown() {
     let (mut looks, now) = (Looks::default(), start());
-    let (_, order) = looks.preview(1, "character", None, [0.0; 3], 0.0, now);
+    let (_, order) = looks.preview(1, "wardrobe", None, [0.0; 3], 0.0, now);
     assert!(matches!(&order, Order::LookPreview(p) if p.model == 0 && p.pieces.is_empty()));
 }
 
 #[test]
 fn a_hold_keeps_the_spawn_until_every_resource_lets_go() {
     let mut looks = Looks::default();
-    looks.hold(1, "character", true);
+    looks.hold(1, "wardrobe", true);
     looks.hold(1, "intro", true);
     assert!(looks.spawn_waits(1));
-    looks.hold(1, "character", false);
+    looks.hold(1, "wardrobe", false);
     assert!(looks.spawn_waits(1), "another still holds");
     assert!(looks.take_released().is_empty());
     looks.hold(1, "intro", false);
     assert!(!looks.spawn_waits(1));
     assert_eq!(looks.take_released(), vec![1]);
     // Letting go of a hold that was never there releases nothing.
-    looks.hold(2, "character", false);
+    looks.hold(2, "wardrobe", false);
     assert!(looks.take_released().is_empty());
 }
 
 #[test]
 fn a_hold_goes_with_its_resource_and_with_the_player() {
     let mut looks = Looks::default();
-    looks.hold(1, "character", true);
-    looks.hold(2, "character", true);
+    looks.hold(1, "wardrobe", true);
+    looks.hold(2, "wardrobe", true);
     looks.hold(2, "intro", true);
-    looks.preview(2, "character", Some(&look()), [0.0; 3], 0.0, start());
+    looks.preview(2, "wardrobe", Some(&look()), [0.0; 3], 0.0, start());
     looks.preview(1, "intro", Some(&look()), [0.0; 3], 0.0, start());
-    assert_eq!(looks.stopped("character"), vec![2], "its person is to go");
+    assert_eq!(looks.stopped("wardrobe"), vec![2], "its person is to go");
     assert!(!looks.spawn_waits(1));
     assert!(looks.spawn_waits(2), "intro still holds");
     assert_eq!(looks.take_released(), vec![1]);
@@ -190,7 +190,7 @@ fn a_reconnect_ends_what_the_old_game_was_to_answer_and_keeps_the_look() {
     looks.joined(1, Some(look()));
     looks.entered(1, now).expect("an order");
     let (token, _) = looks.become_look(1, Look::new(BODY, vec![HEAD]), now);
-    looks.hold(1, "character", true);
+    looks.hold(1, "wardrobe", true);
     let gone = looks.reconnected(1);
     assert_eq!(gone.len(), 2);
     assert!(gone.iter().all(|settled| settled.outcome == Outcome::Gone));

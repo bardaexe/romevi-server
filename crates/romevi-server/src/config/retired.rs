@@ -60,6 +60,12 @@ pub const SETTINGS: &[Retired] = &[
             "is no longer used (the shared world's population was removed); remove the line",
         ),
     ),
+    retired(
+        "character_creator",
+        Fate::Note(
+            "was removed (the server no longer carries a character screen: a resource makes players' skins); remove the line",
+        ),
+    ),
     retired("sv_description", PORTAL),
     retired("sv_tags", PORTAL),
     retired("sv_region", PORTAL),

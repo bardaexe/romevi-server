@@ -52,15 +52,6 @@ pub(crate) enum Command {
         #[arg(long, default_value = ACCOUNTS)]
         accounts: PathBuf,
     },
-    /// Write a resource built into the program (`character`) into the resources folder, to
-    /// change it there: the copy then runs in its place
-    ExportResource {
-        /// The built-in resource: `character`
-        name: String,
-        /// The resources folder
-        #[arg(long, default_value = "resources")]
-        resources: PathBuf,
-    },
     /// Check streamed assets: a resource against the server's rules, or a folder of game files
     #[command(subcommand)]
     Asset(AssetCommand),
@@ -257,14 +248,8 @@ mod tests {
         assert!(parse(&["bot", "--seat", "1"]).is_err());
         assert!(parse(&["bot", "--at", "1,2"]).is_err());
         assert!(parse(&["bot", "--license-key", "x"]).is_err());
-        match parse(&["export-resource", "character"]).unwrap().command {
-            Some(Command::ExportResource { name, resources }) => {
-                assert_eq!(name, "character");
-                assert_eq!(resources, PathBuf::from("resources"));
-            }
-            other => panic!("{other:?}"),
-        }
-        assert!(parse(&["export-resource"]).is_err(), "a name is needed");
+        // The built-in character screen went, and its export command with it.
+        assert!(parse(&["export-resource", "character"]).is_err());
         assert!(matches!(
             parse(&["asset", "check", "resources/garage"])
                 .unwrap()

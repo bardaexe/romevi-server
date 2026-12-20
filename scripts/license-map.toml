@@ -54,24 +54,12 @@ match = [
 ]
 
 # Every style on every body: ported from ExtendedShops, which is GPL version 3 only, so these
-# are too. Bringing street people's styles into the kit store and fitting them to the body, and
-# the character screen's list of every style made from its tables. Before the character
-# creator's LGPL rule below.
+# are too: bringing street people's styles into the kit store and fitting them to the body.
 [[paths]]
 license = "GPL-3.0-only"
 match = [
     "crates/romevi-game/src/every_style/**",
     "crates/romevi-client/src/game/every_style/**",
-    "builtin/resources/character/every_style/**",
-]
-
-# The built-in character creator: adapted from XEL's xel_character (LGPL-3.0-or-later). The new
-# files in the folder take the same license, so the folder has one.
-[[paths]]
-license = "LGPL-3.0-or-later"
-copyright = ""
-match = [
-    "builtin/resources/character/**",
 ]
 
 # Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades table, game data like the natives table's, takes the same license.

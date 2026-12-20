@@ -201,16 +201,17 @@ fn set_lines_store_variables_and_check_the_servers_own_settings() {
     run(&mut key, &format!("set license_key {longest}")).unwrap();
     assert!(fails(&format!("set license_key {longest}a")).contains("license_key must be"));
 
-    // The built-in character screen's switch: checked, and kept for the start.
+    // The built-in character screen went: its switch loads with a note and sets nothing.
     let mut character = Settings::default();
-    run(&mut character, "set character_creator off").unwrap();
+    for line in ["set character_creator off", "set character_creator on"] {
+        run(&mut character, line).unwrap();
+    }
     assert!(
-        character
+        !character
             .convars
             .iter()
-            .any(|(name, value)| name == "character_creator" && value == "off")
+            .any(|(name, _)| name == "character_creator")
     );
-    assert!(fails("set character_creator maybe").contains("character_creator"));
 
     let mut ignored = Settings::default();
     for line in [

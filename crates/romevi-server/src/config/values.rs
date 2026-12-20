@@ -71,8 +71,8 @@ impl Settings {
                 crate::log::set_level(level);
             }
             _ => match registry.setting(key) {
-                // A variable, or a setting read at start from the variables (the built-in
-                // resources' `character_creator`): checked, then kept with the variables.
+                // A variable, or a setting read at start from the variables (`sv_upnp`):
+                // checked, then kept with the variables.
                 Some(setting) if setting.variable || setting.when == When::Start => {
                     setting.check(value)?;
                     put_variable(&mut self.convars, key, value.trim());

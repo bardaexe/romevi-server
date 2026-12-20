@@ -21,7 +21,6 @@ a shipped package:
 |---|---|
 | Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
 | `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-game/src/phone/`, `crates/romevi-client/src/gameui/mod.rs`, `crates/romevi-game/src/guards/`, `crates/romevi-game/src/clock/`, `crates/romevi-game/src/outfit/`, `crates/romevi-client/src/game/dress.rs`, `crates/romevi-game/src/pose/`, `crates/romevi-game/src/vehicle_input/`, `crates/romevi-client/src/voice/speech/` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
-| `builtin/resources/character/` (the built-in character creator, its font excepted) | `LGPL-3.0-or-later` (`LICENSES/LGPL-3.0-or-later.txt`) |
 | `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-natives/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
 | `crates/romevi-natives/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
 
@@ -29,8 +28,7 @@ In the programs built from this repository: `romevi-server` and `romevi-lua.dll`
 code; `romevi-client.dll` (the framework) holds the GPL key-prompt code, the game's own UI for server
 resources, the game's own phone for server resources, the game's crash guards, the shared
 clock's hooks, the dressing of peds, the body pose code, the cars' control component and the
-voice's speech chain listed above. `romevi-server` carries the character creator (LGPL) as readable files it runs as a resource and writes out on request
-(`romevi-server export-resource character`).
+voice's speech chain listed above.
 
 ## ROME VI contributors
 
@@ -62,13 +60,7 @@ ported from another project names its source in its first lines.
 | **SixM** by traidy2222, https://github.com/traidy2222/sixm (its outfit code) | commit `8bb87d7b4cf63f05b6ec86d750ae46b15d38f507` | `mods/sixm/src/outfit.rs`, `outfit_own.rs`, `outfit_strip.rs`, `outfit_queue.rs`, `outfit_variants.rs` → dressing a ped in a list of wardrobe pieces: the first-bytes checks, reading what a ped wears, putting a piece on, taking clothes off by category, the paced queue and its tests (`crates/romevi-game/src/outfit/`), and the dresser's steps over them (`crates/romevi-client/src/game/dress.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
 | **GotTwoApples** by TideOPL, https://github.com/TideOPL/GotTwoApples, as SixM carries it | as SixM took it | `mp/src/sync/players/looks.rs` and `crates/gottwoapples-game/src/ped/looks.rs`, portions of which SixM's outfit code ported → `crates/romevi-game/src/outfit/` | GPL-3.0-or-later |
 | **Kerosene** by ACDevkit and the Kerosene contributors, https://github.com/ACDevkit/Kerosene, as SixM carries it | as SixM took it | Its MetaPed research (`src/metaped.cpp`): the removal routine, its first bytes and flags, where a piece's category is kept, which categories are clothes → `crates/romevi-game/src/outfit/` | MIT, Copyright (c) 2026 ACDevkit and the Kerosene contributors |
-| **XEL** by Xeltax, https://github.com/xel-framework/xel (its `resources/xel_character`) | commit `2d36c50f04862a5b0ca751629302409180a04c50` | The character creator: its catalogue of faces, hair, clothes and colours for two bodies, its rules for a whole look, its page (HTML, CSS, JavaScript, icons) and its thumbnail sheets → `builtin/resources/character/`, adapted for ROME VI in December 2026 as its `LICENSE.md` and each file's header say | LGPL-3.0-or-later |
-| **ExtendedShops** by iMex6K, https://github.com/iMex6K/ExtendedShops | commit `1e21ca9efa3f4d2d4f735d3865d6b13d6c5b1aa4` | Every style on every body. Ported: the request that loads a street person's first outfit without making them, with its addresses and first-bytes checks (`src/styles/npc_outfits.cpp`, `request_outfit`) → `crates/romevi-game/src/every_style/outfits.rs`; the kit store's layout and fitting a kit's parts to the other body, with the hidden head piece and the grill's material sets (`src/fit/body_fit.cpp`, `build_index_into`, `kit_record`, `fit_kit`) → `crates/romevi-game/src/every_style/store.rs`, `fit.rs`; its rules for asking for outfits and keeping them (a few at a time, five tries, 90 seconds idle, 60 at most) → `crates/romevi-client/src/game/every_style/`. Data from its tables of the game's styles (`src/generated/npc_kit_models.hpp`, `rig_pairs.hpp`, `npc_kit_categories.hpp`, `identical_styles.hpp`, `hair_duplicates.hpp`, `hair_colour_families.hpp`, `tattoo_poses.hpp`, `style_rigs.hpp`, `docs/styles/shop_items.csv`) → `crates/romevi-game/src/every_style/data/` and `builtin/resources/character/every_style/styles.lua`, written by `tools/every-style/generate.py`. Not taken: its converter, installer, menus, shops, fonts, VISE and vise-menu files, and its tables from the Z-ROX/Modmee data (`appearance_items.hpp`, `virtual_hair.hpp`, `virtual_styles.hpp`). Changed and extended as each file's header says | GPL-3.0 |
-
-XEL credits, for the data the character creator holds: "The hashes of vehicles and people come
-from Kerosene (https://github.com/ACDevkit/Kerosene) (MIT). The names of the clothes come from
-the community hash database of NotHGM (https://github.com/NotHGM) (MIT)." The character
-creator holds hashes only, no names.
+| **ExtendedShops** by iMex6K, https://github.com/iMex6K/ExtendedShops | commit `1e21ca9efa3f4d2d4f735d3865d6b13d6c5b1aa4` | Every style on every body. Ported: the request that loads a street person's first outfit without making them, with its addresses and first-bytes checks (`src/styles/npc_outfits.cpp`, `request_outfit`) → `crates/romevi-game/src/every_style/outfits.rs`; the kit store's layout and fitting a kit's parts to the other body, with the hidden head piece and the grill's material sets (`src/fit/body_fit.cpp`, `build_index_into`, `kit_record`, `fit_kit`) → `crates/romevi-game/src/every_style/store.rs`, `fit.rs`; its rules for asking for outfits and keeping them (a few at a time, five tries, 90 seconds idle, 60 at most) → `crates/romevi-client/src/game/every_style/`. Data from two of its tables of the game's styles (`src/generated/npc_kit_models.hpp`, `rig_pairs.hpp`) → `crates/romevi-game/src/every_style/data/`, written by `tools/every-style/generate.py`. Not taken: its converter, installer, menus, shops, fonts, VISE and vise-menu files, and its tables from the Z-ROX/Modmee data (`appearance_items.hpp`, `virtual_hair.hpp`, `virtual_styles.hpp`). Changed and extended as each file's header says | GPL-3.0 |
 
 The working copy of Sprint Indoors & Hotel Fast Travel that was studied had no `LICENSE`
 file; the text below is the one in its commit (`git show 1d09979:LICENSE`), which its README
@@ -122,7 +114,6 @@ Built into the programs of this component. The full list with every license text
 | Item | Author | License |
 |---|---|---|
 | ROME VI name, logos and artwork | ROME VI | All rights reserved; not covered by any code license |
-| **Barlow Condensed** (600 and 700, Latin and Latin Extended, WOFF2), in the character creator's page (`builtin/resources/character/ui/fonts/`), as XEL carries it | The Barlow Project Authors, https://github.com/jpt/barlow | SIL Open Font License 1.1; its text is beside the font files (`barlow-condensed-OFL.txt`) |
 
 ## License texts
 

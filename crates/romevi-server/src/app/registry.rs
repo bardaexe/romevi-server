@@ -6,7 +6,7 @@
 use crate::config::Setting;
 
 /// The settings of the server: the world's, voice's, reach's, streamed assets', the license key,
-/// updates, the built-in resources' and the log's level.
+/// updates and the log's level.
 pub(crate) const SETTINGS: &[&[Setting]] = &[
     &crate::world::SETTINGS,
     crate::net::voice::SETTINGS,
@@ -14,6 +14,5 @@ pub(crate) const SETTINGS: &[&[Setting]] = &[
     crate::resources::assets::SETTINGS,
     crate::portal::lease::SETTINGS,
     crate::update::SETTINGS,
-    crate::resources::builtin::SETTINGS,
     crate::config::registry::SETTINGS,
 ];

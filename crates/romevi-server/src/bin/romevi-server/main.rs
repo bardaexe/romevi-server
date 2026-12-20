@@ -53,16 +53,6 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Some(Command::ExportResource { name, resources }) => {
-            for path in romevi_server::builtin::export(&name, &resources)? {
-                println!("Wrote {}", path.display());
-            }
-            println!(
-                "The copy in {} now runs in place of the built-in one.",
-                resources.join(&name).display()
-            );
-            Ok(())
-        }
         Some(Command::Asset(AssetCommand::Check { resource })) => {
             match romevi_server::asset_tools::check_resource(&resource) {
                 Ok(text) => {
