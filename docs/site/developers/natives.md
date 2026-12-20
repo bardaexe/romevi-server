@@ -92,13 +92,17 @@ By the type the reference gives each parameter:
 | `Hash`, `Hash32` | The 32-bit hash, or the name (hashed as [`Hash.Of`](ref:function/Hash.Of)). | The hash. |
 | `Hash64` named `modelKey` | The model's 64-bit key, or its name (as [`Hash.Model`](ref:function/Hash.Model)). | The key. |
 | Any other `Hash64` | The 64-bit number. | The number. |
-| `const char*` | A string. | A string. |
+| `ScriptString` | A string (up to 4,096 bytes, no NUL character). | (No native returns one.) |
 | `Vector3` | A `Vector3` (three numbers in a row are accepted too). | A `Vector3`. |
 | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
 | `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
 | `Any` | A number, a boolean or a handle. | A number. |
 | A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`. | What the native wrote, after its own result. |
 | `void` | | Nothing. |
+
+Text is handed to the game in the form the game's own scripts use, so
+`Native.Misc.GET_HASH_KEY('adder')` works as written. A string given for an `Any` or a pointer
+parameter is handed over as plain characters.
 
 **Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
 that means something only in that one player's game, and only while the entity lives. It can be
