@@ -11343,7 +11343,7 @@ function Native_Hud._SET_WORLD_OBJECTIVE_MARKER(i0, i1, i2, coords) end
 ---@param i0 integer int
 ---@param i1 integer int
 ---@param any2 romevi.native.Out|romevi.native.Struct? Any*
----@param i3 integer int
+---@param i3 integer|string Hash
 ---@return number # Any
 function Native_Hud._SHOW_DIALOG_WITH_OPTIONS(i0, i1, any2, i3) end
 
@@ -11768,7 +11768,7 @@ function Native_Hud._UPDATE_LIST_MENU_ITEM_TEXT(any0, i1) end
 ---@field _SET_VERTICAL_INDICATOR_ON_BLIP fun(blip: integer, toggle: boolean)
 ---@field _SET_WALK_AND_TALK_STYLE fun(ped: romevi.native.Entity, style: integer)
 ---@field _SET_WORLD_OBJECTIVE_MARKER fun(i0: integer, i1: integer, i2: integer, coords: Vector3)
----@field _SHOW_DIALOG_WITH_OPTIONS fun(i0: integer, i1: integer, any2: romevi.native.Out|romevi.native.Struct?, i3: integer)
+---@field _SHOW_DIALOG_WITH_OPTIONS fun(i0: integer, i1: integer, any2: romevi.native.Out|romevi.native.Struct?, i3: integer|string)
 ---@field _SHOW_DIRECTIONAL_INDICATOR fun(i0: integer, i1: integer, i2: integer)
 ---@field _SIGNAL_STAMINA_HUD_METER fun()
 ---@field _STOP_ALL_HUD_MESSAGES_OF_TYPE fun(type: integer)
@@ -15567,7 +15567,7 @@ function Native_Misc._ANNOUNCE_ACTIVITY_END(b0, i1, i2) end
 ---_ANNOUNCE_ACTIVITY_START `0x652BC3636B839F7A`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param b0 boolean BOOL
 ---@param i1 integer int
----@param i2 integer int
+---@param i2 integer|string Hash
 function Native_Misc._ANNOUNCE_ACTIVITY_START(b0, i1, i2) end
 
 ---_APPLY_PRESET_TO_SCRIPT_AREA `0xD83ECC83805F6A82`. Name known: traced. [Reference](docs/natives/MISC.md)
@@ -18668,7 +18668,7 @@ function Native_Misc._TELEMETRY_SHOP_ITEM_EQUIPPED(entity) end
 
 ---_TELEMETRY_SHOP_TV_TOGGLED `0x7880016D630AF556`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param entity romevi.native.Entity Entity
----@param i1 integer int
+---@param i1 integer|string Hash
 function Native_Misc._TELEMETRY_SHOP_TV_TOGGLED(entity, i1) end
 
 ---_TELEMETRY_SHOP_WARDROBE_CHANGE `0xEF80ED90D5803629`. Name known: traced. [Reference](docs/natives/MISC.md)
@@ -19133,7 +19133,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _ADJUST_COMPOUND_SNAPSHOT_FLAGS fun(compound: integer|string, i1: integer, i2: integer)
 ---@field _ADJUST_COORD_TO_GROUND fun(coords: romevi.native.Out|romevi.native.Struct?)
 ---@field _ANNOUNCE_ACTIVITY_END fun(b0: boolean, i1: integer, i2: integer)
----@field _ANNOUNCE_ACTIVITY_START fun(b0: boolean, i1: integer, i2: integer)
+---@field _ANNOUNCE_ACTIVITY_START fun(b0: boolean, i1: integer, i2: integer|string)
 ---@field _APPLY_PRESET_TO_SCRIPT_AREA fun(scriptArea: integer, preset: integer|string)
 ---@field _ATTACH_SCRIPT_AREA_TO_ENTITY fun(scriptArea: integer, entity: romevi.native.Entity, offset: Vector3, b3: boolean, b4: boolean, i5: integer)
 ---@field _ATTACH_SCRIPT_AREA_TO_ENTITY_AT_CURRENT_POSITION fun(scriptArea: integer, entity: romevi.native.Entity, b2: boolean, b3: boolean, i4: integer)
@@ -19691,7 +19691,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _TELEMETRY_SHOP_ENTRY fun(i0: integer, entity: romevi.native.Entity)
 ---@field _TELEMETRY_SHOP_EXIT fun()
 ---@field _TELEMETRY_SHOP_ITEM_EQUIPPED fun(entity: romevi.native.Entity)
----@field _TELEMETRY_SHOP_TV_TOGGLED fun(entity: romevi.native.Entity, i1: integer)
+---@field _TELEMETRY_SHOP_TV_TOGGLED fun(entity: romevi.native.Entity, i1: integer|string)
 ---@field _TELEMETRY_SHOP_WARDROBE_CHANGE fun(entity: romevi.native.Entity)
 ---@field _TELEMETRY_TRACKED_ACTIVITY_SET_CHECKPOINT fun(entity: romevi.native.Entity, i1: integer)
 ---@field _TELEMETRY_TRACKED_ACTIVITY_STOP fun(entity: romevi.native.Entity)

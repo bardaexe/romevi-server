@@ -67324,7 +67324,7 @@
           },
           {
             "name": "i3",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "Any",
@@ -81033,7 +81033,7 @@
           },
           {
             "name": "i2",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -94363,7 +94363,7 @@
           },
           {
             "name": "i1",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",

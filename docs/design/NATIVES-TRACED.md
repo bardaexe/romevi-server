@@ -1959,6 +1959,16 @@ list at player `+0xF8`/`+0x108`, never read as anything else), `_GET_MESSAGE_FOR
 (1, 2 or 3 picks one of three lookups no other native reaches), `_GIVE_FACTION_NOTORIETY.i1` and
 the defensive area flag at `+0x3C` (no reader found, as in batch 32).
 
+### Batch 35: the scan of the remaining namespaces; ints compared with name hashes
+
+The scan was run over the other 41 namespaces (370 cells); ten compare hits, none naming a
+parameter. Across all the scans, three placeholder `int`s are compared with 32-bit name hashes, so
+they are typed `Hash` (names unknown, kept): `_SHOW_DIALOG_WITH_OPTIONS.i3` (`+0x44CEE80`, eight
+hash constants), `_TELEMETRY_SHOP_TV_TOGGLED.i1` (`+0x44D469C`, two), `_ANNOUNCE_ACTIVITY_START.i2`
+(`+0x263BC9C`). Read and left: `_SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES.p1` (0 to 2, stored at
+`+0x10D0` of the ped's info, no reader found), `GET_POSITION_BY_SIDE_OF_ROAD.p3` (0, 1 or other
+choose three searches), `_SET_PED_USE_TRANSPORT_SEAT_PREFERENCE.p3` (bits 4 and `0x18` tested).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the
