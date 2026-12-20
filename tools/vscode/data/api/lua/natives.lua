@@ -13774,9 +13774,9 @@ function Native_Law._ABSOLVE_PED_BY_FACTION(entity, faction, b2) end
 
 ---_ABSOLVE_PED_CRIMES `0x86C2F731EA528E4D`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
----@param i1 integer int
+---@param factionType integer int
 ---@param filterPed romevi.native.Entity Entity
-function Native_Law._ABSOLVE_PED_CRIMES(entity, i1, filterPed) end
+function Native_Law._ABSOLVE_PED_CRIMES(entity, factionType, filterPed) end
 
 ---_ABSOLVE_PED_FROM_WITNESSES `0x18C604751D80CE34`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -13786,9 +13786,9 @@ function Native_Law._ABSOLVE_PED_FROM_WITNESSES(ped, faction, b2) end
 
 ---_ABSOLVE_PED_RECOGNITION `0x765EEACC6CBCDD50`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
----@param i1 integer int
----@param entity2 romevi.native.Entity Entity
-function Native_Law._ABSOLVE_PED_RECOGNITION(entity, i1, entity2) end
+---@param faction integer int
+---@param filterPed romevi.native.Entity Entity
+function Native_Law._ABSOLVE_PED_RECOGNITION(entity, faction, filterPed) end
 
 ---_APPLY_APPEARANCE_HEAT `0xD317566F3DD50699`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param i0 integer int
@@ -13996,18 +13996,18 @@ function Native_Law._GET_LAW_PED_THAT_LAST_SAW_PED(ped, faction, anyIncidentStat
 ---_GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE `0x5637C66490F80792`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
 ---@param factionType integer int
----@param entity2 romevi.native.Entity Entity
+---@param filterPed romevi.native.Entity Entity
 ---@param outData romevi.native.Out Any*
 ---@return integer # int
-function Native_Law._GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE(entity, factionType, entity2, outData) end
+function Native_Law._GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE(entity, factionType, filterPed, outData) end
 
 ---_GET_PED_CRIMES_BY_FACTION_TYPE `0x6FA1A1E83DD2C8BE`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
 ---@param factionType integer int
----@param entity2 romevi.native.Entity Entity
+---@param filterPed romevi.native.Entity Entity
 ---@param outData romevi.native.Out Any*
 ---@return integer # int
-function Native_Law._GET_PED_CRIMES_BY_FACTION_TYPE(entity, factionType, entity2, outData) end
+function Native_Law._GET_PED_CRIMES_BY_FACTION_TYPE(entity, factionType, filterPed, outData) end
 
 ---_GET_PED_CRIMES_ENTRY `0xB508B6766FBBCC27`. Name known: vise:proposed. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
@@ -14172,10 +14172,10 @@ function Native_Law._GIVE_FACTION_NOTORIETY(faction, i1) end
 ---_HAS_ENTITY_CRIMES_FOR_FACTION_TYPE `0x15FA506FF1BA23FF`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
 ---@param factionType integer int
----@param entity2 romevi.native.Entity Entity
+---@param filterPed romevi.native.Entity Entity
 ---@param b3 boolean BOOL
 ---@return boolean # BOOL
-function Native_Law._HAS_ENTITY_CRIMES_FOR_FACTION_TYPE(entity, factionType, entity2, b3) end
+function Native_Law._HAS_ENTITY_CRIMES_FOR_FACTION_TYPE(entity, factionType, filterPed, b3) end
 
 ---_HAS_LAW_LOST_TRACK_OF_PED `0x67F550CEA2069617`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -14332,13 +14332,13 @@ function Native_Law._SET_ESCALATION_TIME(escalation, time) end
 ---_SET_FACTION_STANDING_FOR_ENTITY `0xBB220F6518A9D70E`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
 ---@param faction integer int
----@param entity2 romevi.native.Entity Entity
+---@param otherPed romevi.native.Entity Entity
 ---@param i3 integer int
 ---@param b4 boolean BOOL
 ---@param b5 boolean BOOL
----@param f6 number float
+---@param durationMinutes number float
 ---@param b7 boolean BOOL
-function Native_Law._SET_FACTION_STANDING_FOR_ENTITY(entity, faction, entity2, i3, b4, b5, f6, b7) end
+function Native_Law._SET_FACTION_STANDING_FOR_ENTITY(entity, faction, otherPed, i3, b4, b5, durationMinutes, b7) end
 
 ---_SET_FORCE_LAW_IGNORE_PED `0x8A9EF83DB9739893`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -14395,11 +14395,11 @@ function Native_Law._SET_PED_TIMED_LAW_EXEMPTION(ped, i1, duration) end
 
 ---_SET_RECOGNITION_FOR_PED `0xA5A37B524A8B714E`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
----@param i1 integer int
----@param entity2 romevi.native.Entity Entity
+---@param faction integer int
+---@param filterPed romevi.native.Entity Entity
 ---@param b3 boolean BOOL
 ---@param b4 boolean BOOL
-function Native_Law._SET_RECOGNITION_FOR_PED(entity, i1, entity2, b3, b4) end
+function Native_Law._SET_RECOGNITION_FOR_PED(entity, faction, filterPed, b3, b4) end
 
 ---_SET_WANTED_RESPONSE_MODE `0x701688175A848643`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param mode integer int
@@ -14438,9 +14438,9 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field IS_LAW_INCIDENT_ACTIVE fun(player: romevi.native.Entity, faction: integer, anyIncidentState: boolean)
 ---@field NUM_CRIMES_SUPPRESSED fun(player: romevi.native.Entity, crimeType: integer|string)
 ---@field _ABSOLVE_PED_BY_FACTION fun(entity: romevi.native.Entity, faction: integer, b2: boolean)
----@field _ABSOLVE_PED_CRIMES fun(entity: romevi.native.Entity, i1: integer, filterPed: romevi.native.Entity)
+---@field _ABSOLVE_PED_CRIMES fun(entity: romevi.native.Entity, factionType: integer, filterPed: romevi.native.Entity)
 ---@field _ABSOLVE_PED_FROM_WITNESSES fun(ped: romevi.native.Entity, faction: integer, b2: boolean)
----@field _ABSOLVE_PED_RECOGNITION fun(entity: romevi.native.Entity, i1: integer, entity2: romevi.native.Entity)
+---@field _ABSOLVE_PED_RECOGNITION fun(entity: romevi.native.Entity, faction: integer, filterPed: romevi.native.Entity)
 ---@field _APPLY_APPEARANCE_HEAT fun(i0: integer, i1: integer, b2: boolean)
 ---@field _ARE_ANY_LAW_PEDS_AWARE_OF_PED fun(ped: romevi.native.Entity)
 ---@field _ARE_ANY_LAW_PEDS_INVESTIGATING fun(ped: romevi.native.Entity, b1: boolean)
@@ -14476,8 +14476,8 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _GET_LAW_FACTION_OF_PED fun(ped: romevi.native.Entity)
 ---@field _GET_LAW_PEDS_IN_SPHERE fun(coords: Vector3, radius: number, itemset: integer)
 ---@field _GET_LAW_PED_THAT_LAST_SAW_PED fun(ped: romevi.native.Entity, faction: integer, anyIncidentState: boolean)
----@field _GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, entity2: romevi.native.Entity, outData: romevi.native.Out)
----@field _GET_PED_CRIMES_BY_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, entity2: romevi.native.Entity, outData: romevi.native.Out)
+---@field _GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, filterPed: romevi.native.Entity, outData: romevi.native.Out)
+---@field _GET_PED_CRIMES_BY_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, filterPed: romevi.native.Entity, outData: romevi.native.Out)
 ---@field _GET_PED_CRIMES_ENTRY fun(entity: romevi.native.Entity, any1: number|boolean|romevi.native.Handle, outData: romevi.native.Out)
 ---@field _GET_PED_CRIMES_FOR_FACTION fun(entity: romevi.native.Entity, faction: integer, filterPed: romevi.native.Entity, outData: romevi.native.Out)
 ---@field _GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT fun(ped: romevi.native.Entity, collection: integer, faction: integer, b3: boolean, unused5: boolean, b5: boolean, b6: boolean)
@@ -14499,7 +14499,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _GET_WANTED_LAW_INCIDENT_POSITION fun(incidentId: integer, anyIncidentState: boolean)
 ---@field _GET_WANTED_LAW_INCIDENT_RADIUS_FLAG fun(incidentId: integer, anyIncidentState: boolean)
 ---@field _GIVE_FACTION_NOTORIETY fun(faction: integer, i1: integer)
----@field _HAS_ENTITY_CRIMES_FOR_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, entity2: romevi.native.Entity, b3: boolean)
+---@field _HAS_ENTITY_CRIMES_FOR_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, filterPed: romevi.native.Entity, b3: boolean)
 ---@field _HAS_LAW_LOST_TRACK_OF_PED fun(ped: romevi.native.Entity)
 ---@field _HAS_LAW_WANTED_INCIDENT_FOR_PED fun(ped: romevi.native.Entity, faction: integer)
 ---@field _HAS_LAW_WANTED_INCIDENT_LOCATION fun(incidentId: integer, locationId: integer)
@@ -14527,7 +14527,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _SET_ESCALATION_AREA fun(escalation: integer, area: integer)
 ---@field _SET_ESCALATION_CHARACTERS fun(escalation: integer, toggle: boolean)
 ---@field _SET_ESCALATION_TIME fun(escalation: integer, time: integer)
----@field _SET_FACTION_STANDING_FOR_ENTITY fun(entity: romevi.native.Entity, faction: integer, entity2: romevi.native.Entity, i3: integer, b4: boolean, b5: boolean, f6: number, b7: boolean)
+---@field _SET_FACTION_STANDING_FOR_ENTITY fun(entity: romevi.native.Entity, faction: integer, otherPed: romevi.native.Entity, i3: integer, b4: boolean, b5: boolean, durationMinutes: number, b7: boolean)
 ---@field _SET_FORCE_LAW_IGNORE_PED fun(ped: romevi.native.Entity, ignore: boolean)
 ---@field _SET_FORCE_SUPPRESS_INCIDENTS fun(toggle: boolean)
 ---@field _SET_FOUND_FACTION fun(faction: integer)
@@ -14539,7 +14539,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _SET_MISSION_DISPATCH_ENABLED fun(i0: integer, enabled: boolean)
 ---@field _SET_PED_LAW_BEHAVIOUR fun(ped: romevi.native.Entity, behaviour: integer)
 ---@field _SET_PED_TIMED_LAW_EXEMPTION fun(ped: romevi.native.Entity, i1: integer, duration: number)
----@field _SET_RECOGNITION_FOR_PED fun(entity: romevi.native.Entity, i1: integer, entity2: romevi.native.Entity, b3: boolean, b4: boolean)
+---@field _SET_RECOGNITION_FOR_PED fun(entity: romevi.native.Entity, faction: integer, filterPed: romevi.native.Entity, b3: boolean, b4: boolean)
 ---@field _SET_WANTED_RESPONSE_MODE fun(mode: integer)
 ---@field _SHOULD_LAW_SEARCH_POSITION fun(ped: romevi.native.Entity, coords: Vector3, b2: boolean, b3: boolean)
 ---@field _SUPPRESS_LAW_REACTIONS_TO_PED fun(ped: romevi.native.Entity, toggle: boolean)

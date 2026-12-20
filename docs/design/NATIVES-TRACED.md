@@ -1617,6 +1617,40 @@ each have their own worker; two of them return early without the second ped
 `SET_PLANE_TURBULENCE_MULTIPLIER.b2` also writes the multiplier to a second component (`+0x5057780`,
 `+0x334`) whose kind is not shown.
 
+### Batch 29: the law record's ped map, faction keys and the crime filters
+
+The first entity's law record is reached the same way in all of these: its relationship group
+(`+0x9C`, the value `_SET_ENTITY_FACTION` and `SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH` reach
+through `+0xC7FF90`) gives a record whose map (`+0xDDC560`) is keyed by ped (pool index, `0x1FFFF`
+= none; `+0x2AEFC80` / `+0x573C0E0`). Each ped's entry holds a second map keyed by a dword. That
+key is a faction: `_CLEAR_PED_CRIMES_FOR_FACTION` (`+0x2AF4E00` → `+0x2AEFCC0`) looks its
+`faction` up there, and also hands it to the faction table (`+0xC5F790`) to repeat the lookup for
+each of that faction's child factions (`+0x40`, count `+0x48`).
+
+Batch 28 said that two of the workers return early without the second ped; read again, none
+does: when the second entity is not a ped, every worker takes a second path that walks every ped
+entry of the map instead of one. So the second entity is a filter in all of them:
+
+| Native | Now | Evidence |
+|---|---|---|
+| `_ABSOLVE_PED_RECOGNITION` | `faction:int, filterPed:Entity` | `+0x3C395B0` → `+0x2AF5650`: the ped's entry (or each entry, `+0x2AF5776`) has its inner map searched for `faction`; the items found go to `+0x5AB5180` |
+| `_SET_RECOGNITION_FOR_PED` | `faction:int, filterPed:Entity` | `+0x3C1B600` → `+0x2AF52B0`: the same two paths (`+0x2AF53EF` walks every entry) |
+| `_ABSOLVE_PED_CRIMES` | `factionType:int` | `+0x2AF4EE0` → `+0x2AF0420`: each inner key is passed with the cell to `+0x2EB220`, which compares the faction record's first dword with it; `+0x2EB220` is the test `_GET_PED_CRIMES_BY_FACTION_TYPE`, `_GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE` and `_IS_WANTED_BY_FACTION_TYPE` use for their `factionType` |
+| `_GET_PED_CRIMES_BY_FACTION_TYPE` | `filterPed:Entity` | `+0x1DCCDE0`: not a ped → `+0x1DCD05F`, which walks every ped entry |
+| `_GET_PED_CRIMES_AT_POSITION_BY_FACTION_TYPE` | `filterPed:Entity` | `+0x2082660`: not a ped → `+0x2082999`, the same walk |
+| `_HAS_ENTITY_CRIMES_FOR_FACTION_TYPE` | `filterPed:Entity` | `+0xD36890` passes the ped's index or `0x1FFFF`; `+0x51AC800` → `+0x51AC8E0` walks every entry when there is no ped |
+| `_SET_FACTION_STANDING_FOR_ENTITY` | `otherPed:Entity`, `durationMinutes:float` | `+0x3C250A0`: returns at once unless the second entity is a ped (`+0x37C0820`); it is stored beside the first in the standing record (`+0x1C`, the first at `+0x18`, `faction` at `+0x20`, `i3` at `+0x24`). The float is `-1.0` for none, otherwise multiplied by 60000 and divided by the clock's milliseconds per game minute (`+0x10344A0`), stored at `+0x38` |
+
+Read and left: `_HAS_ENTITY_CRIMES_FOR_FACTION_TYPE.b3` (true hands the entity's position to each
+entry's test `+0x51ACAA0`, false a zero vector; what the test does with it was not followed), the
+BOOLs of `_SET_RECOGNITION_FOR_PED` and `_SET_FACTION_STANDING_FOR_ENTITY` (bytes `+0x3D`..`+0x3F`
+of the record), `_SET_FACTION_STANDING_FOR_ENTITY.i3`, `_GIVE_FACTION_NOTORIETY.i1` (queued into
+an event beside the faction, `+0x332E580`, read later), `_SET_PED_TIMED_LAW_EXEMPTION.i1` (0 is
+replaced by an id the game takes from the ped, `+0xB43950` → `+0x40B12E0`). The setters batch 27
+could not follow were traced again with `booltrace.py`; the BOOLs of `SET_VEHICLE_FORWARD_SPEED`
+(`+0x1E38C0`: picks a 0 or a constant passed to `+0x1E4C00`, and skips a later check) and
+`SET_BLIP_SPRITE` (byte `+0x14` of the blip's sprite record, `+0xC1BA00`) still show no meaning.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

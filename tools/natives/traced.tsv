@@ -3267,9 +3267,9 @@ A5E78ACDE0708B78		traced		i0:int,outData:Any*,unused2:int
 5244C93E0454924A		traced			
 D790C2F4B1F419C5		traced			
 F617195306751EC8		traced		entity:Entity,faction:int,b2:BOOL	
-86C2F731EA528E4D		traced		entity:Entity,i1:int,filterPed:Entity	
+86C2F731EA528E4D		traced		entity:Entity,factionType:int,filterPed:Entity	
 18C604751D80CE34		traced		ped:Ped,faction:int,b2:BOOL	
-765EEACC6CBCDD50		traced		entity:Entity,i1:int,entity2:Entity	
+765EEACC6CBCDD50		traced		entity:Entity,faction:int,filterPed:Entity	
 D317566F3DD50699		traced			
 CCDE4ED762A365A5		traced		ped:Ped	
 6FD10A05F266475D		traced		incidentId:int,anyIncidentState:BOOL	
@@ -3298,8 +3298,8 @@ DF23DD34C99FFEF8		traced		ped:Ped
 9AB9EA8A6F0865EC		traced		ped:Ped	
 8B9AAE89F3C6D24C		traced		coords:Vector3,radius:float,itemset:ItemSet	
 F956E9F9C834CCDA		traced		ped:Ped,faction:int,anyIncidentState:BOOL	
-5637C66490F80792		traced		entity:Entity,factionType:int,entity2:Entity,outData:Any*	
-6FA1A1E83DD2C8BE		traced		entity:Entity,factionType:int,entity2:Entity,outData:Any*	
+5637C66490F80792		traced		entity:Entity,factionType:int,filterPed:Entity,outData:Any*	
+6FA1A1E83DD2C8BE		traced		entity:Entity,factionType:int,filterPed:Entity,outData:Any*	
 1B177E3B8759EB29		traced		entity:Entity,faction:int,filterPed:Entity,outData:Any*	
 10C356DB91BC37FE		traced		ped:Ped,collection:int,faction:int,b3:BOOL,unused5:BOOL,b5:BOOL,b6:BOOL	
 13862361F7FDA81F		traced		ped:Ped,faction:int,b2:BOOL,unused4:BOOL,b4:BOOL,b5:BOOL	
@@ -3318,7 +3318,7 @@ B26AD661DC03CFB8		traced		incidentId:int,anyIncidentState:BOOL
 0AD17D3FEACC4526		traced		incidentId:int,anyIncidentState:BOOL	
 7889750644D82A6E		traced		incidentId:int,anyIncidentState:BOOL	
 E387A5FDBE0D5C96		traced		faction:int,i1:int	
-15FA506FF1BA23FF		traced		entity:Entity,factionType:int,entity2:Entity,b3:BOOL	
+15FA506FF1BA23FF		traced		entity:Entity,factionType:int,filterPed:Entity,b3:BOOL	
 67F550CEA2069617		traced		ped:Ped	
 F0A0B942B6F71A39		traced		ped:Ped,faction:int	
 A63AF79C781BB541		traced		incidentId:int,locationId:int	
@@ -3342,7 +3342,7 @@ A3DD97FFE6B3D281		traced		ped:Ped,i1:int
 AD448C4FA59E71C8		traced		escalation:int,area:int	
 FC0CDB7461436D3E		traced		escalation:int,toggle:BOOL	
 4390F967CB756C77		traced		escalation:int,time:int	
-BB220F6518A9D70E		traced		entity:Entity,faction:int,entity2:Entity,i3:int,b4:BOOL,b5:BOOL,f6:float,b7:BOOL	
+BB220F6518A9D70E		traced		entity:Entity,faction:int,otherPed:Entity,i3:int,b4:BOOL,b5:BOOL,durationMinutes:float,b7:BOOL	
 8A9EF83DB9739893		traced		ped:Ped,ignore:BOOL	
 D41C3E867A5D4652		traced		toggle:BOOL	
 C6C58556C9D87144		traced		faction:int	
@@ -3353,7 +3353,7 @@ F851225DB2846A9D		traced		incidentId:int,coords:Vector3
 3C5C1656AED113D2		traced		ped:Ped,ignore:BOOL	
 D7E57470B7F6F964		traced		i0:int,enabled:BOOL	
 2353393EF86BDFC2		traced		ped:Ped,i1:int,duration:float	
-A5A37B524A8B714E		traced		entity:Entity,i1:int,entity2:Entity,b3:BOOL,b4:BOOL	
+A5A37B524A8B714E		traced		entity:Entity,faction:int,filterPed:Entity,b3:BOOL,b4:BOOL	
 701688175A848643		traced		mode:int	
 6F76FDF36D014BBC		traced		ped:Ped,coords:Vector3,b2:BOOL,b3:BOOL	
 7B8DBF7F6AEE79ED		traced		ped:Ped,toggle:BOOL	

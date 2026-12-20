@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6802,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3846,
+    "fully_documented": 3848,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -74390,7 +74390,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "factionType",
             "type": "int"
           },
           {
@@ -74402,7 +74402,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -74446,11 +74446,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "faction",
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "filterPed",
             "type": "Entity"
           }
         ],
@@ -74458,7 +74458,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -75360,7 +75360,7 @@
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "filterPed",
             "type": "Entity"
           },
           {
@@ -75392,7 +75392,7 @@
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "filterPed",
             "type": "Entity"
           },
           {
@@ -76068,7 +76068,7 @@
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "filterPed",
             "type": "Entity"
           },
           {
@@ -76802,7 +76802,7 @@
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "otherPed",
             "type": "Entity"
           },
           {
@@ -76818,7 +76818,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f6",
+            "name": "durationMinutes",
             "type": "float"
           },
           {
@@ -77104,11 +77104,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "faction",
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "filterPed",
             "type": "Entity"
           },
           {
