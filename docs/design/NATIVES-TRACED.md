@@ -1926,6 +1926,39 @@ not settle `_LOG_EVENT_END`, `_START_PLAYER_MULTI_SWITCH`, `TASK_CONFRONT`,
 `_DELETE_SCENARIO_POINT` and `_REQUEST_TEXTURE_DICTS_ASYNC` (a callee it did not follow); they
 stay as they were.
 
+### Batch 34: interaction slots, the vehicle mission block, tag ped checks, scan of more namespaces
+
+The cell scan of batch 32 (every scalar placeholder followed three calls deep, compares and stores
+read) was run again over MISC, TASK, PLAYER, PED and VEHICLE and over thirteen more namespaces
+(SCRIPT, ENTITY, AUDIO, GRAPHICS, INVENTORY, WEAPON, OBJECT, STATS, ITEMDATABASE, HUD, STREAMING,
+CAM, NETWORK: 1,055 cells). Taken:
+
+| Native | Now | Evidence |
+|---|---|---|
+| `_SET_ENTITY_INTERACTION_TYPE`, `_MODE`, `_PROMPT`, `_REQUIREMENT`, `_END_ANIM`, `_ENFORCED`, `_TRIGGER_DISTANCE`, `_GET_ENTITY_INTERACTION_ENABLED` | `slot` (was `i1`) | each worker refuses a value above 3 before the entity lookup, as the `_CLEAR_ENTITY_INTERACTION_SLOT_*` natives' `slot` (`+0x3C361C0`, `+0x2084DC0`, `+0x2083310`) |
+| `_SET_ENTITY_INTERACTION_MODE`, `_SET_ENTITY_INTERACTION_REQUIREMENT` | `mode`, `requirement` | the slot's value of the setter; `0` clears it (`+0x2FF25E0` jumps to the clear) |
+| `_UPDATE_BINK_MOVIE_ON_ENTITY` | `renderTargetIndex`, `binkMovie` | the same worker as `_UPDATE_BINK_MOVIE_ON_MAP_ENTITY` (`+0x13EB740`: the movie id looked up by `+0xDC57F0`, `-1` none; the index handed to `+0x1A01820`) |
+| `_ATTACH_BINK_MOVIE_TO_ENTITY_RENDER_TARGET` | `renderTarget:Hash` | compared with name hashes and searched in a sorted table of hashes (`+0x3A17AB9`) |
+| `SET_CURRENT_PED_WEAPON_BY_GUID` | `equipNow`, `attachPoint` | the cells take `SET_CURRENT_PED_WEAPON`'s places into the same worker; `+0x4AA2F10` refuses an attach point above `0x11` or outside the mask `0x3C003` |
+| `TASK_PLANT_BOMB` | `flags` | its low 21 bits become the task's flag word `+0x280` (`+0x213E740`), to which the builder adds `0x20` |
+| `TASK_COMBAT_HATED_TARGETS` | `durationMs` | multiplied by 0.001 into the task's first timer `+0x1F4` (`+0x44EAD90` → `+0x1BFCF10`) |
+| `TASK_COMBAT_PED_AT_COORDS` | `extentX`, `extentY` | when both are 0 they become the size of the ped's vehicle model plus 1 (`[info+0x40] + 1 - [info+0x30]`, `+0x4BFCF50`); the task keeps them at `+0x154` / `+0x174` |
+| `TASK_LEAVE_VEHICLE` | `floatAndValue:Hash64` (was `any4:Any`) | one whole cell, never an address: its low half is compared as a float with the exit block's `+0x1C0` and its high half as a dword with `+0x1C4`, then both are stored (`+0x44E1F00`) |
+| `_IS_ENTITY_INSIDE_VOLUME`, `_IS_ENTITY_IN_BOUNDS_OF_SCRIPT_AREA`, `_IS_ENTITY_INSIDE_SCRIPT_AREA`, `IS_ENTITY_AT_COORD`, `IS_ENTITY_AT_ENTITY`, `IS_ENTITY_IN_AREA` | `inVehicleFilter` | `+0x1BEEBD0` (all six pass the cell there): for a ped, `1` counts only a ped in no vehicle, `2` only a ped in one (bit `0x20` of `+0x10`, the flag behind `+0x4DD7510`'s vehicle), `0` any |
+| `_TAG_IS_VALID`, `_TAG_GET_COUNT_OF_PEDS_IN_LIST`, `_TAG_GET_EACH_PED_IN_LIST_ALIVE`, `_TAG_GET_IF_ANY_PED_IN_LIST_ALIVE`, `_TAG_GET_HURT_OR_DEAD_PED_COUNT_IN_LIST` | `excludeIncapacitated` | `+0x4471370`: when set, an entry counts only if it is a ped that `IS_PED_INCAPACITATED`'s check (`+0x3CE1050`) rejects |
+| `_HAS_ENTITY_CRIMES_FOR_FACTION_TYPE` | `withinCrimeArea` | true hands the entity's position to each crime's test (`+0x51ACC30` → `+0x2EB290`): the position must lie in the crime's shapes or its sphere (`+0x100`, radius `+0x110`); false skips the test |
+| `_TASK_VEHICLE_AUTOPILOT_MISSION_COORS_TARGET`, `_PED_TARGET`, `_TASK_VEHICLE_AUTOPILOT_TO_COORD`, `TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT`, `_TASK_VEHICLE_DRIVE_TO_POINT_2` | `speed` | stored at `+0xD4` of the vehicle mission block, where `TASK_VEHICLE_DRIVE_WANDER` puts its `speed` |
+| the two autopilot mission natives, `_TASK_VEHICLE_SAIL_WANDER`, `_TASK_VEHICLE_SEARCH_SCRIPT_AREA`, `_TASK_VEHICLE_DRIVE_TO_POINT_2` | `drivingStyle:Hash` | stored at `+0x40` of the same block, where `TASK_VEHICLE_DRIVE_WANDER`'s `drivingStyle` goes (`+0x1B7E0E0`, default `0x104083`) |
+
+Read and left: `TASK_COMBAT_HATED_TARGETS.f2` / `i4` / `i5` / `i6`, `TASK_SEEK_CLEAR_LOS_TO_ENTITY.p2`-`p4`,
+`TASK_COMBAT_PED_AT_COORDS.f2` (floats kept in the task's 0x20-byte value blocks, read only by the
+task's own update), the second float of the drive-straight worker (`+0x44DA3A0`, at least a
+constant, then the maximum stored at `+0x5C`; the named natives that fill `+0x5C` were not
+followed that far), the player list natives' `any1` (a 64-bit key compared for equality in a
+list at player `+0xF8`/`+0x108`, never read as anything else), `_GET_MESSAGE_FOR_CHARACTER.i2`
+(1, 2 or 3 picks one of three lookups no other native reaches), `_GIVE_FACTION_NOTORIETY.i1` and
+the defensive area flag at `+0x3C` (no reader found, as in batch 32).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

@@ -29595,7 +29595,7 @@
     "count": 6829,
     "callable": 6790,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3894,
+    "fully_documented": 3915,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -47843,7 +47843,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p9",
+            "name": "inVehicleFilter",
             "type": "int"
           }
         ],
@@ -47883,7 +47883,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p7",
+            "name": "inVehicleFilter",
             "type": "int"
           }
         ],
@@ -48048,7 +48048,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p9",
+            "name": "inVehicleFilter",
             "type": "int"
           }
         ],
@@ -50131,15 +50131,15 @@
             "type": "Entity"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "renderTarget",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -51304,7 +51304,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           }
         ],
@@ -51312,7 +51312,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -52985,7 +52985,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "inVehicleFilter",
             "type": "int"
           }
         ],
@@ -52993,7 +52993,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -53013,7 +53013,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "inVehicleFilter",
             "type": "int"
           }
         ],
@@ -53021,7 +53021,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -53041,7 +53041,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "inVehicleFilter",
             "type": "int"
           }
         ],
@@ -53049,7 +53049,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55109,7 +55109,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -55123,7 +55123,7 @@
           "_SET_ENTITY_INTERACTION_ANIM"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55139,7 +55139,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -55151,7 +55151,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55243,11 +55243,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "mode",
             "type": "int"
           }
         ],
@@ -55255,7 +55255,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55271,7 +55271,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -55283,7 +55283,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55299,11 +55299,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "requirement",
             "type": "int"
           }
         ],
@@ -55311,7 +55311,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55375,7 +55375,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -55387,7 +55387,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -55403,7 +55403,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "slot",
             "type": "int"
           },
           {
@@ -55415,7 +55415,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -64356,11 +64356,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "renderTargetIndex",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "binkMovie",
             "type": "int"
           }
         ],
@@ -64368,7 +64368,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76204,7 +76204,7 @@
             "type": "Entity"
           },
           {
-            "name": "b3",
+            "name": "withinCrimeArea",
             "type": "BOOL"
           }
         ],
@@ -76212,7 +76212,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -150840,7 +150840,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "excludeIncapacitated",
             "type": "BOOL"
           }
         ],
@@ -150848,7 +150848,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -150868,7 +150868,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "excludeIncapacitated",
             "type": "BOOL"
           }
         ],
@@ -150876,7 +150876,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -151056,7 +151056,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "excludeIncapacitated",
             "type": "BOOL"
           }
         ],
@@ -151064,7 +151064,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -151084,7 +151084,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "excludeIncapacitated",
             "type": "BOOL"
           }
         ],
@@ -151092,7 +151092,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -152298,7 +152298,7 @@
             "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "excludeIncapacitated",
             "type": "BOOL"
           }
         ],
@@ -152306,7 +152306,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -161546,7 +161546,7 @@
             "type": "float"
           },
           {
-            "name": "i3",
+            "name": "durationMs",
             "type": "int"
           },
           {
@@ -161658,11 +161658,11 @@
             "type": "float"
           },
           {
-            "name": "f3",
+            "name": "extentX",
             "type": "float"
           },
           {
-            "name": "f4",
+            "name": "extentY",
             "type": "float"
           }
         ],
@@ -163786,8 +163786,8 @@
             "type": "Ped"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "floatAndValue",
+            "type": "Hash64"
           },
           {
             "name": "delayTime",
@@ -163798,7 +163798,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -164195,7 +164195,7 @@
             "type": "Vector3"
           },
           {
-            "name": "i2",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -165272,7 +165272,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p5",
+            "name": "speed",
             "type": "float"
           },
           {
@@ -173590,12 +173590,12 @@
             "type": "Vector3"
           },
           {
-            "name": "f2",
+            "name": "speed",
             "type": "float"
           },
           {
-            "name": "i3",
-            "type": "int"
+            "name": "drivingStyle",
+            "type": "Hash"
           },
           {
             "name": "i4",
@@ -173630,12 +173630,12 @@
             "type": "Entity"
           },
           {
-            "name": "f2",
+            "name": "speed",
             "type": "float"
           },
           {
-            "name": "i3",
-            "type": "int"
+            "name": "drivingStyle",
+            "type": "Hash"
           },
           {
             "name": "i4",
@@ -173674,7 +173674,7 @@
             "type": "Vector3"
           },
           {
-            "name": "f3",
+            "name": "speed",
             "type": "float"
           },
           {
@@ -173686,7 +173686,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -173858,7 +173858,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p4",
+            "name": "speed",
             "type": "float"
           },
           {
@@ -173866,7 +173866,7 @@
             "type": "float"
           },
           {
-            "name": "p6",
+            "name": "drivingStyle",
             "type": "Hash"
           }
         ],
@@ -174540,8 +174540,8 @@
             "type": "float"
           },
           {
-            "name": "i3",
-            "type": "int"
+            "name": "drivingStyle",
+            "type": "Hash"
           },
           {
             "name": "entity3",
@@ -174644,8 +174644,8 @@
             "type": "float"
           },
           {
-            "name": "i3",
-            "type": "int"
+            "name": "drivingStyle",
+            "type": "Hash"
           },
           {
             "name": "area",
@@ -196924,11 +196924,11 @@
             "type": "Any*"
           },
           {
-            "name": "p2",
+            "name": "equipNow",
             "type": "BOOL"
           },
           {
-            "name": "i3",
+            "name": "attachPoint",
             "type": "int"
           },
           {
