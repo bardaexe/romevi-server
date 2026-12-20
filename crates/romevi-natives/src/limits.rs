@@ -13,6 +13,13 @@
 //!
 //! A native that writes as many bytes as an argument says into a buffer it is given has that
 //! argument held to the buffer's size ([`OUT_BYTES`]).
+//!
+//! A native that hands the game an index it uses unchecked (a slot, a flag bit, a table entry)
+//! has that index held to the array's real size ([`INDEX_LIMITS`]).
+
+mod indexes;
+
+pub use indexes::INDEX_LIMITS;
 
 use super::layout::OUT_BYTES;
 
@@ -41,7 +48,7 @@ pub struct Limit {
 /// The least size of a text label buffer: room for the NUL.
 const LEAST_BUFFER: f64 = 1.0;
 
-/// Every limit, one per native.
+/// The limits that are not indexes.
 pub const LIMITS: &[Limit] = &[
     Limit {
         native: "SET_TIME_SCALE",
@@ -61,10 +68,21 @@ pub const LIMITS: &[Limit] = &[
     },
 ];
 
+/// Every limit: one per limited parameter.
+pub fn all_limits() -> impl Iterator<Item = &'static Limit> {
+    LIMITS.iter().chain(INDEX_LIMITS)
+}
+
 impl Native {
-    /// The limit on what a resource may give this native, if it has one.
-    pub fn limit(&self) -> Option<&'static Limit> {
-        LIMITS.iter().find(|limit| limit.native == self.name)
+    /// The limits on what a resource may give this native, one per limited parameter.
+    pub fn limits(&self) -> impl Iterator<Item = &'static Limit> + '_ {
+        all_limits().filter(move |limit| limit.native == self.name)
+    }
+
+    /// Every limit of this native in sentences, for the reference, or none.
+    pub fn limit_note(&self) -> Option<String> {
+        let notes: Vec<String> = self.limits().map(|limit| limit.note(self)).collect();
+        (!notes.is_empty()).then(|| notes.join(" "))
     }
 }
 
@@ -114,15 +132,37 @@ impl Limit {
     }
 }
 
-/// Whether `args` (in the wire's form, or as a script gave them) keep to `native`'s limit. A
+/// Whether `args` (in the wire's form, or as a script gave them) keep to `native`'s limits. A
 /// value that is not a number is left to the argument checks.
 pub(crate) fn check(native: &Native, args: &[Value]) -> Result<(), String> {
-    let Some(limit) = native.limit() else {
-        return Ok(());
-    };
+    native
+        .limits()
+        .try_for_each(|limit| check_one(native, limit, args))
+}
+
+/// Where a whole number's 32 bits read as unsigned (the wire's form of `-1` is `4294967295`).
+const UNSIGNED_START: f64 = 2_147_483_648.0;
+const WORD_VALUES: f64 = 4_294_967_296.0;
+
+/// An `int` as the game reads it: 32 bits, signed, whether the script gave it signed or the
+/// wire carries it unsigned.
+fn signed(native: &Native, parameter: usize, given: f64) -> f64 {
+    let whole = native
+        .parameters
+        .get(parameter)
+        .is_some_and(|parameter| parameter.kind == super::kinds::Kind::Int32);
+    if whole && (UNSIGNED_START..WORD_VALUES).contains(&given) {
+        given - WORD_VALUES
+    } else {
+        given
+    }
+}
+
+fn check_one(native: &Native, limit: &Limit, args: &[Value]) -> Result<(), String> {
     let Some(given) = args.get(limit.parameter).and_then(Value::as_f64) else {
         return Ok(());
     };
+    let given = signed(native, limit.parameter, given);
     if limit.keeps(given) {
         return Ok(());
     }
@@ -150,7 +190,7 @@ mod tests {
 
     #[test]
     fn every_limit_names_a_callable_native_and_one_of_its_parameters() {
-        for limit in LIMITS {
+        for limit in all_limits() {
             let native = table()
                 .all()
                 .iter()
@@ -162,7 +202,16 @@ mod tests {
                 "{}",
                 limit.native
             );
-            assert_eq!(native.limit(), Some(limit));
+            assert!(native.limits().any(|own| own == limit), "{}", limit.native);
+            assert_eq!(
+                native
+                    .limits()
+                    .filter(|own| own.parameter == limit.parameter)
+                    .count(),
+                1,
+                "{}: one limit per parameter",
+                limit.native
+            );
         }
     }
 
@@ -198,7 +247,7 @@ mod tests {
     #[test]
     fn natives_without_a_limit_are_not_checked() {
         let native = table().callable("Misc", "SET_WIND_SPEED").unwrap();
-        assert_eq!(native.limit(), None);
+        assert!(native.limits().next().is_none());
         assert!(prepare_exact(native, &[json!(0.0)]).is_ok());
     }
 
@@ -251,7 +300,7 @@ mod tests {
                 .any(|parameter| matches!(parameter.kind, crate::Kind::Pointer(_)));
             if let (Some(at), true) = (sized, pointer) {
                 assert!(
-                    native.limit().is_some_and(|limit| limit.parameter == at)
+                    native.limits().any(|limit| limit.parameter == at)
                         || KNOWN.contains(&native.name),
                     "{}: a size argument with no limit",
                     native.name
@@ -263,13 +312,13 @@ mod tests {
     #[test]
     fn the_note_names_the_parameter_and_the_least_value() {
         let native = time_scale();
-        let note = native.limit().unwrap().note(native);
+        let note = native.limits().next().unwrap().note(native);
         assert!(
             note.starts_with("A resource may not give `timeScale` less than 1.0:"),
             "{note}"
         );
         let label = text_label();
-        let note = label.limit().unwrap().note(label);
+        let note = label.limits().next().unwrap().note(label);
         assert!(
             note.starts_with("A resource may not give `bufferSize` less than 1 or more than 512:"),
             "{note}"

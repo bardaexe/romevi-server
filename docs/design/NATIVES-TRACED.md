@@ -2085,6 +2085,66 @@ natives (it reaches the effect pool's allocator `+0x58310` as its sixth argument
 the `_STAT_*` telemetry ints (queued into an event record, never read here),
 `_CLEAR_PLAYER_CHARACTER_STATE_REQUEST*.i1`.
 
+### Batch 39: unchecked indexes held to their arrays (safety)
+
+**The scan.** Every scalar cell (`int`, `Hash`, `Any`, `BOOL`) of every native that is not refused
+(7,370 cells) was followed from the handler's load through register copies (`lea`/`imul` of the
+cell kept) into the callees four deep, and every memory access that uses a register holding the
+cell as a scaled index (`[base + reg*N + d]`) was listed, with whether a `cmp` of such a register,
+a modulo (`div`), a mask (`and reg, imm`) or a byte/word `movzx` came before it on the way. The
+57 accesses with none were read by hand, and so was every "bounded" one whose only compare was an
+equality (`cmp reg, -1`), an assert (`setae` into a call) or signed. Hash map lookups (`div` by the
+bucket count), swiss tables (`and` with the group mask), loop counters and byte indexes into
+`.rdata` tables were not findings. The scan is linear and does not follow pointers: an index read
+from a script array (a pointer parameter) is not in it.
+
+Each limit is the array's size as the game's own code shows it (`limits/indexes.rs`, tested in
+`index_limit_tests.rs`); a value past it is refused on the server and again in the game. An `int`
+limit reads the value as the game does, 32 bits signed (the wire carries `-2` as `4294967294`;
+before this batch a limit compared the unsigned form).
+
+| Natives | Index | Unchecked use | Size from | Limit |
+|---|---|---|---|---|
+| `IS_SPECIAL_ABILITY_ACTIVE`, `IS_SPECIAL_ABILITY_ENABLED`, `VI_CHARGE_SPECIAL_ABILITY`, `VI_FILL_PLAYER_SPECIAL_ABILITY_PART`, `VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT`, `VI_RESET_PLAYER_SPECIAL_ABILITY`, `_MODIFY_INFINITE_TRAIL_VISION`, `_SET_PLAYER_DEAD_EYE_AURA_BY_HASH`, `_SET_PLAYER_SPECIAL_ABILITY_METER`, `_SET_PLAYER_SPECIAL_ABILITY_PARAMS`, `_SPECIAL_ABILITY_SET_ACTIVATE`, `_SPECIAL_ABILITY_SET_DISABLED` | cell 1, renamed `slot` (was `abilityType`/`i1`: it is the slot, not the type) | `movsxd` then `[component + slot*8 + 0x70]` (component `+0x504FD60`, type 0x41), the object read is called through its vtable (`+0x450F6F4` and the others) | `_SET_SPECIAL_ABILITY_TYPE`'s worker `+0x2D9F190` refuses `slot > 1` (`cmp r8d, 1; ja`) before filling the array; `+0x44EC80` treats 2 as "either of the two" | 0..1 |
+| `_REGISTER_VEHICLE_STUCK_TIMEOUT`, `_UNREGISTER_VEHICLE_STUCK_TIMEOUT` (batch 38's `deny` lifted) | `timeoutIndex` | dword write `[component + i*4 + 0x230]` (`+0x5E8BA23`, `+0x4A98F1F`) | `_UNREGISTER_ALL_VEHICLE_STUCK_TIMEOUTS` clears the whole array with one 16-byte store (`+0x4A98F6D`) | 0..3 |
+| `_SET_EVENT_TRACKER_FOR_PED` (`p2`), `_EVENT_GET_TIME_SINCE_EVENT` / `_EVENT_GET_SOURCE_ENTITY_FROM_EVENT` (`p3`), `_EVENT_FLUSH_TRACKER_FOR_PED` (`i1`), `_DOES_EVENT_TRACKER_EXIST_FOR_PED` (`eventType`), all renamed `slot` | tracker slot | `[component + slot*8 + 0xBF0]` (`+0x4FDF400`); the setter writes a new tracker's address there (`+0x1BA8E2C`) and a dword at `+0xCA8 + slot*24` | `+0x271498A` copies the slots whole as one 32-byte block; the parallel 24-byte array at `+0xCA8` ends before the next field `+0xD40`; scripts pass 0 and 3 | 0..3 |
+| `_EVENT_GET_TIME_SINCE_EVENT`, `_EVENT_GET_SOURCE_ENTITY_FROM_EVENT` (`eventType`, retyped `Hash` → `int`), `_EVENT_HAS_PED_TRACKED_EVENT_WITHIN_TIME` (`eventType`, uses slot 3 `+0xC08`) | event type; and `p2` / `i3` | `+0x271A260` / `+0x271A280` read `tracker + half*0x36D0 + type*20 + 4` | `+0x1BA8DC4` fills two tables of 701 entries of 20 bytes (`+4` to `+0x36D8`, `+0x36D4` to `+0x6DA8`); scripts pass 0xC5-0x224 | type 0..700, half 0..1 |
+| `_PED_SET_RECEIVED_EVENT` | `event` | `xchg [component + 0x10 + event*4]` (`+0x5478AF2`, component `+0x4F3AEF0`) | `_GET_HAS_PED_RECEIVED_EVENT` refuses `event > 0x123` (`+0x4BEB42E`) before reading the same array; next field `+0x4A8` | 0..291 |
+| `_GET_HAS_PED_EVENT_MEMORY`, `_GET_PED_HAS_EVENT_MEMORY_WITHIN_TIME` | `event` | read `[component + 0x4D0 + event*12]` (`+0x68E100`, `+0x68E110`) | next field of the component at `+0xA50` (117 entries); scripts pass up to 97 | 0..116 |
+| `_IS_AI_DECISION_FLAG_SET`, `_SUPPRESS_PED_EVENT_TYPE`, `_UNBLOCK_PED_EVENT_TYPE` | `flag` / `eventType` | `or [rsp + (i>>5)*4 + 0x20]`: a bit set on the handler's own stack (`+0x4BE855A`, `+0x4BDE766`, `+0x4BDDB46`): past it, the return address | the set is the 16 bytes zeroed at `[rsp + 0x20]` (frame `sub rsp, 0x38`); scripts pass up to 94 | 0..127 |
+| `_SET_PED_MELEE_ACTION_DISABLE_FLAG`, `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAG` | `flag` | `or`/`and [component + (f>>5)*4 + 0x610]` (component `+0x4EDA700`) | the next indexed set starts at `+0x620`; scripts pass up to 51 | 0..127 |
+| `SET_PED_TARGET_ACTION_DISABLE_FLAG`, `CLEAR_PED_TARGET_ACTION_DISABLE_FLAG` | `flag` | `+0x620` | next indexed set at `+0x628`; scripts pass up to 47 | 0..63 |
+| `_SET_PED_MELEE_REACTION_FLAG` (via `+0x58A9110`, the same component), `_CLEAR_PED_MELEE_RESPONSE_FLAG`, `_IS_PED_MELEE_FLAG_SET` | `flag` | `+0x628` | next indexed set at `+0x630` | 0..63 |
+| `SET_PED_LASSO_HOGTIE_FLAG` | `flagId` | `+0x162C` of `+0x4FA1860` | the next dword field `+0x1630` | 0..31 |
+| `_SET_BIT_IN_PED_HEALTH_CONFIG_FLAGS` | `bit` | `+0x1C4` of `+0x4BDD5B0` | next field `+0x1C8` | 0..31 |
+| `_SET_AMBIENT_VEHICLE_BEHAVIOUR_FLAG`, `_CLEAR_ALLOW_VEHICLE_FLAG` / `_SET_AMBIENT_VEHICLE_AI_FLAG`, `_CLEAR_AI_VEHICLE_FLAG` | `flag` | `+4` / `+8` of `+0x1755D40`, and the copies `+0x302C` / `+0x3030` (+`0xE88`) of `+0x1155000` | the AI set starts 4 bytes after the behaviour set in both objects; next field `+0xC` | 0..31 |
+| `_SET_EXTRA_OBJECT_FLAG`, `_CLEAR_EXTRA_OBJECT_FLAG` | `flag` | `[entry + (f>>5)*4 + 0x18]` in 16-byte map entries (`+0x36E4090`) | a new entry clears one dword at `+0x18` (`+0x36E4126`); the next entry's object pointer is 8 bytes on | 0..31 |
+| `_SET_ENTITY_BEHAVIOUR_FLAG` | `flag` | `+0x10` of component `+0x3C27DF0` | the game reads and writes the dword at `+0x10` whole; nothing past it is shown | 0..31 |
+| `_SET_SPORTS_PED_FLAG` | `flag` | `+0x5C` of `+0x282F270` | `_GET_SPORTS_PED_FLAG` reads one dword at `+0x5C` and `bt`s it (`+0x4333BEA`) | 0..31 |
+| `_SET_PED_GAMEPLAY_FLAG` / `_GET_PED_FLAG`, `_SET_PED_GAMEPLAY_RESPONSE_FLAG` / `_GET_PED_GAMEPLAY_RESPONSE_FLAG` | `flag` | `+0x2F0` / `+0x2F4` and `+0x2F8` / `+0x2FC` of `+0x4EDA820` (`b3` picks the word) | the two sets of each pair interleave one dword apart; next field `+0x300` | 0..31 |
+| `_HAS_PED_ROBBERY_SITE_FLAG` (`i2` renamed `flag`) | `flag` | read `+0x18` of the site (`+0x6E5EA0`) | the game reads the dword at `+0x18` whole | 0..31 |
+| `_SET_SCENARIO_POINT_FLAG`, `_IS_SCENARIO_POINT_FLAG_SET` / `_IS_SCENARIO_INFO_FLAG_SET` | `flag` | `+0x50` of the point / `+0x28` of its info (`+0x4F1BA00`) | next fields `+0x70` (tested by the setter) / `+0x48`; scripts pass up to 114 / 149 | 0..255 |
+| `SET_TRANSPORT_CONFIG_FLAG` | `flagId` | `+0x10` of component `+0xF7490` | `GET_TRANSPORT_CONFIG_FLAG` refuses above 0x60 (`+0x5E8FE77`) on the same set | 0..96 |
+| `IS_VEHICLE_WINDOW_INTACT`, `REMOVE_VEHICLE_WINDOW`, `ROLL_DOWN_WINDOW`, `ROLL_UP_WINDOW`, `SMASH_VEHICLE_WINDOW`, `_EJECT_VEHICLE_WINDOW` | `windowIndex` | `movsxd` into the bone table `+0x66CEA70` | the table holds 12 bone ids (0x53-0x5C, 0x51, 0x52) and a hash follows | 0..11 |
+| `GET_CURRENT_PED_WEAPON`, `GET_CURRENT_PED_WEAPON_ENTITY_INDEX`, `_IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT` | `attachPoint` | `shrx` of the mask 0x60F by the point (the count wraps at 64), then the point indexes a table and the weapon slot found is read and followed | the mask's width | at most 63 |
+| `_UPDATE_BINK_MOVIE_ON_ENTITY`/`_ON_MAP_ENTITY`/`_ON_MODEL` | `binkMovie` | `+0xDC57F0`: `cmp edx, -1; je`, `cmp edx, 7; jg`, then `movsxd` into a table: values below -1 pass | -1 is "none" | at least -1 |
+
+**Refused** (`deny`): `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAGS` (each element of the script array is
+`or`ed into a bit set on the stack, `+0x4BE09D9`), `_CLEAR_PED_TARGET_ACTION_DISABLE_MULTIPLE_FLAGS`
+and `_SET_PED_TARGET_ACTION_DISABLE_MASK` (both reach `+0x4BE0120`, which writes
+`[component + (element>>5)*4 + 0x620]` for every element). No limit on one argument can hold an
+array's elements.
+
+**Read and left** (reads with no static bound; the most they do is read where the value points,
+which can crash the caller's own game): the volume and item set handles of `_IS_ENTITY_INSIDE_VOLUME`,
+`TASK_ANIMAL_UNALERTED`, `_GET_DISPATCHED_LAW_PEDS_FOR_PED` (`+0x8BC570` reads the pool's flag
+array at `handle >> 8` with no compare against the pool's size, a size only known at run time);
+`_ADD_MEMBER_TO_AI_GROUP.i1` (an entry of a group's array, compared with -1 only; the count is run
+time); `_ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET` / `_ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET` (read
+the bit sets with the script array's elements). The tyre natives index their bone tables with a
+byte (`movzx sil`): at most 1 KiB into `.rdata`, never past it. For the coordinator: a per-element
+limit for script arrays would let the three refused natives back.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

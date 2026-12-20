@@ -329,6 +329,17 @@ errors you may see:
   says, the size is limited to what the call gives it:
   [`_STRING_TO_TEXT_LABEL`](ref:native/_STRING_TO_TEXT_LABEL)'s `bufferSize` is 1 to 512, and
   anything else is refused naming the native and the value.
+- **An index is held to its array.** Some natives hand the game a slot, a flag or a table entry
+  that the game uses without checking it, so a value past the end would reach memory that is not
+  part of the array. Those values are refused, naming the native and the value, and each
+  native's reference says its range. Among them: a special ability `slot` is 0 or 1; a vehicle's
+  `timeoutIndex` 0 to 3 and `windowIndex` 0 to 11; an event tracker `slot` 0 to 3 and its
+  `eventType` 0 to 700; `_PED_SET_RECEIVED_EVENT`'s `event` 0 to 291; the ped, vehicle,
+  scenario, transport and object flag natives' `flag` to the size of their flag set (31, 63,
+  96, 127 or 255); a weapon `attachPoint` at most 63; a Bink movie at least -1.
+  `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAGS`, `_CLEAR_PED_TARGET_ACTION_DISABLE_MULTIPLE_FLAGS` and
+  `_SET_PED_TARGET_ACTION_DISABLE_MASK` are refused outright: they take every flag of an array
+  unchecked. Use the one-flag natives instead.
 - **Time never runs slow.** [`SET_TIME_SCALE`](ref:native/SET_TIME_SCALE) with a value below
   `1.0` is refused, with an error naming the native, the value and your resource: every player
   shares one world, and slow motion in one game would slow the cars and people that game runs for
